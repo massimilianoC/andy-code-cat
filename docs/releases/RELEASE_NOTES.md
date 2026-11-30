@@ -10,6 +10,28 @@ database.
 
 ---
 
+## 2026.11.30.9 — Arcade exit and errors, forms always active
+
+### Features
+
+- Arcade (SDK v4): an ✕ button leaves a game at any time; a game silent for 5 seconds gets the
+  "Il gioco non risponde" screen (restart, exit, wait — also from the controller); script errors and
+  links or popups blocked in the Arcade are listed behind a ⚠ chip. New games are one full screen
+  with no page, chat, text field, form, link or iframe around them.
+- Forms are always active: every non-game preset gets the platform form contract, and a version that
+  declares a form turns capture on by itself (submissions in the data panel), with the account owner
+  as controller and the platform privacy page `/privacy/moduli`. Settings the owner already chose are
+  never changed. Fixes sites whose hand-written form posted to a non-existent endpoint (404).
+
+### Upgrade notes
+
+- **Reseed presets** (Arcade module changed).
+- `CORS_ORIGIN` must contain the app's https origin: it builds the privacy link of default forms.
+  Without one, a declared form is not activated and the owner is notified.
+- The privacy page text needs a legal review before production use.
+
+---
+
 ## 2026.11.30.8 — Workspace turns in the background
 
 ### Features

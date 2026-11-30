@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import request from "supertest";
+import { withServer } from "./withServer";
 import { ObjectId } from "mongodb";
 import type { Express } from "express";
 import jwt from "jsonwebtoken";
@@ -119,13 +120,16 @@ describe("project path scope", () => {
         const routes = projectRoutes(app);
         expect(routes.length).toBeGreaterThan(40);
         const accepted: string[] = [];
-        for (const route of routes) {
-            const path = route.path
-                .replace(":projectId", aliceProject)
-                .replace(/:[A-Za-z]+/g, "64b0000000000000000000ff");
-            const res = await request(app)[route.method as "get"](path).set(headersFor(bob, bobProject)).send({});
-            if (res.status !== 403) accepted.push(`${route.method.toUpperCase()} ${route.path} → ${res.status}`);
-        }
+        // One listening server for the ~100 requests (withServer.ts: request(app) per call reuses ports under load).
+        await withServer(app, async (server) => {
+            for (const route of routes) {
+                const path = route.path
+                    .replace(":projectId", aliceProject)
+                    .replace(/:[A-Za-z]+/g, "64b0000000000000000000ff");
+                const res = await request(server)[route.method as "get"](path).set(headersFor(bob, bobProject)).send({});
+                if (res.status !== 403) accepted.push(`${route.method.toUpperCase()} ${route.path} → ${res.status}`);
+            }
+        });
         expect(accepted).toEqual([]);
     });
 });

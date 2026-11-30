@@ -1273,7 +1273,16 @@
       "fullscreen": "Full screen",
       "shelf": "Back to the shelf"
     },
-    "initialsControls": "START / Enter saves · A / Space next letter · B previous letter · SELECT / Esc skips"
+    "initialsControls": "START / Enter saves · A / Space next letter · B previous letter · SELECT / Esc skips",
+    "exitGame": "Exit the game",
+    "gameErrors_one": "{{count}} game error",
+    "gameErrors_other": "{{count}} game errors",
+    "errorLine": "line {{line}}",
+    "hungTitle": "The game is not responding",
+    "hungBody": "The game has shown no sign of life for a few seconds. You can restart it, leave or keep waiting.",
+    "hungRestart": "Restart",
+    "hungWait": "Wait",
+    "hungControls": "START / Enter restarts · SELECT / Esc exits"
   },
   "projectData": {
     "title": "Project data",

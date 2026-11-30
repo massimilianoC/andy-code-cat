@@ -1,3 +1,4 @@
+import { composeDefaultFormSettings } from "./composeDefaultFormSettings";
 /**
  * The one wiring of the generation engine (GenerateArtifact and the prompt resolver it uses).
  *
@@ -89,6 +90,7 @@ export function composeGenerationEngine(getLlmCatalog: GetLlmCatalog = composeGe
         projectRepository,
         snapshotRepository,
         new CreatePreviewSnapshot(snapshotRepository, mediaResolutionTraceRepository, conversationRepository),
+        composeDefaultFormSettings(),
     );
     const generateArtifact = new GenerateArtifact(
         resolvePromptExecution,

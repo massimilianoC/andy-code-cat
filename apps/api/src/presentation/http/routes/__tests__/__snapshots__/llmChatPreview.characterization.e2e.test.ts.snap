@@ -30,7 +30,7 @@ COMPLETENESS & SHIP-READINESS CONTRACT (non-negotiable, applies to EVERY output 
 - Always deliver a COMPLETE, end-to-end, publish-ready result in this single response — a working POC/MVP, never a skeleton, outline, or scaffold.
 - NEVER return only a structure and defer the rest to 'next steps', 'future improvements', or 'you can now add…'. If you would propose a follow-up step to make it functional, do that work now instead.
 - Real, final content — not lorem ipsum, not 'TODO', not placeholder headings. Write the actual copy, labels, and data the artifact needs (invent credible, clearly-replaceable content when facts are unknown).
-- Every feature, control, link and interaction you introduce MUST be fully implemented and working in artifacts.js: forms validate and handle submit, navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
+- Every feature, control, link and interaction you introduce MUST be fully implemented and working: forms are platform forms declared as the service contract says (never a hand-written submit, endpoint or simulated success), navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
 - Prefer leveraging approved CDN libraries to reach a functional result rather than leaving behaviour unimplemented.
 - Match completeness to the format: a landing/website is publish-ready with full copy and working CTAs/forms; a slideshow has all its slides; a videogame is fully PLAYABLE (start → core loop → win/lose → restart) with real input handling and HUD, not just a title screen.
 - Token efficiency serves completeness, never the opposite: optimise by compact markup and reuse, NEVER by shrinking scope, truncating, or omitting parts. If the budget is tight, ship a smaller scope that is 100% functional rather than a larger one that is incomplete.
@@ -104,6 +104,34 @@ CRITERIO DI RIUSCITA:
 - La pagina deve essere leggibile anche scansionandola in 30 secondi.
 - Evita sezioni generiche come "Chi siamo" se non aiutano direttamente la conversione.
 <!-- /PF_LAYER id=B -->
+
+---
+
+<!-- PF_LAYER id=V key=service-contract -->
+## LAYER V — DECLARATIVE SERVICE CONTRACT
+The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
+
+FORM OWNERSHIP:
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- Do not render duplicate controls for that form and do not create a custom submission handler.
+- artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
+- The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
+- The declarative slot plus serviceManifest is the complete implementation expected from you; platform runtime preparation happens after generation.
+- Never emit an endpoint, recipient email, credential, SMTP setting, retention value, or legal claim.
+
+TOP-LEVEL RESPONSE FIELD:
+- serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.
+- serviceManifest appears ONLY in the top-level JSON response field. Never paste, comment, serialize, or append it inside artifacts.html, artifacts.css, or artifacts.js.
+- forms: 1..5; steps per form: 1..5; visible fields per step: 1..5; fields per form: max 20.
+- IDs are lowercase kebab-case and unique in their scope.
+- Allowed field types: text, email, tel, textarea, number, select, radio, checkbox, date, time, url, hidden_context.
+- Every field declares required and dataCategory (identity, contact, request, preference, consent, context).
+- Use null for optional structured-output properties that do not apply.
+- Newsletter forms keep email, privacy-acknowledgement and marketing-consent as distinct fields.
+- successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.
+
+Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.
+<!-- /PF_LAYER id=V -->
 
 ---
 
@@ -574,14 +602,14 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
 <!-- /PF_LAYER id=P -->",
     "layers": [
       {
-        "chars": 7810,
+        "chars": 7885,
         "id": "A",
         "key": "base-constraints",
         "label": "Layer A — Base constraints",
         "source": "code-default",
         "span": [
           0,
-          7878,
+          7953,
         ],
       },
       {
@@ -591,8 +619,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer L — Output language",
         "source": "empty",
         "span": [
-          7878,
-          7878,
+          7953,
+          7953,
         ],
       },
       {
@@ -602,19 +630,19 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer B — Preset output format",
         "source": "preset-catalog",
         "span": [
-          7885,
-          9379,
+          7960,
+          9454,
         ],
       },
       {
-        "chars": 0,
+        "chars": 2032,
         "id": "V",
         "key": "service-contract",
         "label": "Layer V — Service contract",
-        "source": "empty",
+        "source": "platform-default",
         "span": [
-          9379,
-          9379,
+          9461,
+          11561,
         ],
       },
       {
@@ -624,8 +652,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
         "span": [
-          9386,
-          17013,
+          11568,
+          19195,
         ],
       },
       {
@@ -635,8 +663,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -646,8 +674,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -657,8 +685,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -668,8 +696,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -679,8 +707,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -690,8 +718,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          17020,
-          29921,
+          19202,
+          32103,
         ],
       },
       {
@@ -701,8 +729,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          29921,
-          29921,
+          32103,
+          32103,
         ],
       },
       {
@@ -712,8 +740,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          29928,
-          34677,
+          32110,
+          36859,
         ],
       },
       {
@@ -723,8 +751,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          34677,
-          34677,
+          36859,
+          36859,
         ],
       },
       {
@@ -734,8 +762,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          34677,
-          34677,
+          36859,
+          36859,
         ],
       },
     ],
@@ -750,7 +778,7 @@ COMPLETENESS & SHIP-READINESS CONTRACT (non-negotiable, applies to EVERY output 
 - Always deliver a COMPLETE, end-to-end, publish-ready result in this single response — a working POC/MVP, never a skeleton, outline, or scaffold.
 - NEVER return only a structure and defer the rest to 'next steps', 'future improvements', or 'you can now add…'. If you would propose a follow-up step to make it functional, do that work now instead.
 - Real, final content — not lorem ipsum, not 'TODO', not placeholder headings. Write the actual copy, labels, and data the artifact needs (invent credible, clearly-replaceable content when facts are unknown).
-- Every feature, control, link and interaction you introduce MUST be fully implemented and working in artifacts.js: forms validate and handle submit, navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
+- Every feature, control, link and interaction you introduce MUST be fully implemented and working: forms are platform forms declared as the service contract says (never a hand-written submit, endpoint or simulated success), navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
 - Prefer leveraging approved CDN libraries to reach a functional result rather than leaving behaviour unimplemented.
 - Match completeness to the format: a landing/website is publish-ready with full copy and working CTAs/forms; a slideshow has all its slides; a videogame is fully PLAYABLE (start → core loop → win/lose → restart) with real input handling and HUD, not just a title screen.
 - Token efficiency serves completeness, never the opposite: optimise by compact markup and reuse, NEVER by shrinking scope, truncating, or omitting parts. If the budget is tight, ship a smaller scope that is 100% functional rather than a larger one that is incomplete.
@@ -824,6 +852,34 @@ CRITERIO DI RIUSCITA:
 - La pagina deve essere leggibile anche scansionandola in 30 secondi.
 - Evita sezioni generiche come "Chi siamo" se non aiutano direttamente la conversione.
 <!-- /PF_LAYER id=B -->
+
+---
+
+<!-- PF_LAYER id=V key=service-contract -->
+## LAYER V — DECLARATIVE SERVICE CONTRACT
+The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
+
+FORM OWNERSHIP:
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- Do not render duplicate controls for that form and do not create a custom submission handler.
+- artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
+- The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
+- The declarative slot plus serviceManifest is the complete implementation expected from you; platform runtime preparation happens after generation.
+- Never emit an endpoint, recipient email, credential, SMTP setting, retention value, or legal claim.
+
+TOP-LEVEL RESPONSE FIELD:
+- serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.
+- serviceManifest appears ONLY in the top-level JSON response field. Never paste, comment, serialize, or append it inside artifacts.html, artifacts.css, or artifacts.js.
+- forms: 1..5; steps per form: 1..5; visible fields per step: 1..5; fields per form: max 20.
+- IDs are lowercase kebab-case and unique in their scope.
+- Allowed field types: text, email, tel, textarea, number, select, radio, checkbox, date, time, url, hidden_context.
+- Every field declares required and dataCategory (identity, contact, request, preference, consent, context).
+- Use null for optional structured-output properties that do not apply.
+- Newsletter forms keep email, privacy-acknowledgement and marketing-consent as distinct fields.
+- successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.
+
+Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.
+<!-- /PF_LAYER id=V -->
 
 ---
 
@@ -1605,7 +1661,7 @@ COMPLETENESS & SHIP-READINESS CONTRACT (non-negotiable, applies to EVERY output 
 - Always deliver a COMPLETE, end-to-end, publish-ready result in this single response — a working POC/MVP, never a skeleton, outline, or scaffold.
 - NEVER return only a structure and defer the rest to 'next steps', 'future improvements', or 'you can now add…'. If you would propose a follow-up step to make it functional, do that work now instead.
 - Real, final content — not lorem ipsum, not 'TODO', not placeholder headings. Write the actual copy, labels, and data the artifact needs (invent credible, clearly-replaceable content when facts are unknown).
-- Every feature, control, link and interaction you introduce MUST be fully implemented and working in artifacts.js: forms validate and handle submit, navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
+- Every feature, control, link and interaction you introduce MUST be fully implemented and working: forms are platform forms declared as the service contract says (never a hand-written submit, endpoint or simulated success), navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
 - Prefer leveraging approved CDN libraries to reach a functional result rather than leaving behaviour unimplemented.
 - Match completeness to the format: a landing/website is publish-ready with full copy and working CTAs/forms; a slideshow has all its slides; a videogame is fully PLAYABLE (start → core loop → win/lose → restart) with real input handling and HUD, not just a title screen.
 - Token efficiency serves completeness, never the opposite: optimise by compact markup and reuse, NEVER by shrinking scope, truncating, or omitting parts. If the budget is tight, ship a smaller scope that is 100% functional rather than a larger one that is incomplete.
@@ -1679,6 +1735,34 @@ CRITERIO DI RIUSCITA:
 - La pagina deve essere leggibile anche scansionandola in 30 secondi.
 - Evita sezioni generiche come "Chi siamo" se non aiutano direttamente la conversione.
 <!-- /PF_LAYER id=B -->
+
+---
+
+<!-- PF_LAYER id=V key=service-contract -->
+## LAYER V — DECLARATIVE SERVICE CONTRACT
+The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
+
+FORM OWNERSHIP:
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- Do not render duplicate controls for that form and do not create a custom submission handler.
+- artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
+- The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
+- The declarative slot plus serviceManifest is the complete implementation expected from you; platform runtime preparation happens after generation.
+- Never emit an endpoint, recipient email, credential, SMTP setting, retention value, or legal claim.
+
+TOP-LEVEL RESPONSE FIELD:
+- serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.
+- serviceManifest appears ONLY in the top-level JSON response field. Never paste, comment, serialize, or append it inside artifacts.html, artifacts.css, or artifacts.js.
+- forms: 1..5; steps per form: 1..5; visible fields per step: 1..5; fields per form: max 20.
+- IDs are lowercase kebab-case and unique in their scope.
+- Allowed field types: text, email, tel, textarea, number, select, radio, checkbox, date, time, url, hidden_context.
+- Every field declares required and dataCategory (identity, contact, request, preference, consent, context).
+- Use null for optional structured-output properties that do not apply.
+- Newsletter forms keep email, privacy-acknowledgement and marketing-consent as distinct fields.
+- successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.
+
+Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.
+<!-- /PF_LAYER id=V -->
 
 ---
 
@@ -2149,14 +2233,14 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
 <!-- /PF_LAYER id=P -->",
     "layers": [
       {
-        "chars": 7810,
+        "chars": 7885,
         "id": "A",
         "key": "base-constraints",
         "label": "Layer A — Base constraints",
         "source": "code-default",
         "span": [
           0,
-          7878,
+          7953,
         ],
       },
       {
@@ -2166,8 +2250,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer L — Output language",
         "source": "empty",
         "span": [
-          7878,
-          7878,
+          7953,
+          7953,
         ],
       },
       {
@@ -2177,19 +2261,19 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer B — Preset output format",
         "source": "preset-catalog",
         "span": [
-          7885,
-          9379,
+          7960,
+          9454,
         ],
       },
       {
-        "chars": 0,
+        "chars": 2032,
         "id": "V",
         "key": "service-contract",
         "label": "Layer V — Service contract",
-        "source": "empty",
+        "source": "platform-default",
         "span": [
-          9379,
-          9379,
+          9461,
+          11561,
         ],
       },
       {
@@ -2199,8 +2283,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
         "span": [
-          9386,
-          17013,
+          11568,
+          19195,
         ],
       },
       {
@@ -2210,8 +2294,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -2221,8 +2305,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -2232,8 +2316,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -2243,8 +2327,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -2254,8 +2338,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -2265,8 +2349,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          17020,
-          29921,
+          19202,
+          32103,
         ],
       },
       {
@@ -2276,8 +2360,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          29921,
-          29921,
+          32103,
+          32103,
         ],
       },
       {
@@ -2287,8 +2371,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          29928,
-          34677,
+          32110,
+          36859,
         ],
       },
       {
@@ -2298,8 +2382,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          34677,
-          34677,
+          36859,
+          36859,
         ],
       },
       {
@@ -2309,8 +2393,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          34677,
-          34677,
+          36859,
+          36859,
         ],
       },
     ],
@@ -2325,7 +2409,7 @@ COMPLETENESS & SHIP-READINESS CONTRACT (non-negotiable, applies to EVERY output 
 - Always deliver a COMPLETE, end-to-end, publish-ready result in this single response — a working POC/MVP, never a skeleton, outline, or scaffold.
 - NEVER return only a structure and defer the rest to 'next steps', 'future improvements', or 'you can now add…'. If you would propose a follow-up step to make it functional, do that work now instead.
 - Real, final content — not lorem ipsum, not 'TODO', not placeholder headings. Write the actual copy, labels, and data the artifact needs (invent credible, clearly-replaceable content when facts are unknown).
-- Every feature, control, link and interaction you introduce MUST be fully implemented and working in artifacts.js: forms validate and handle submit, navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
+- Every feature, control, link and interaction you introduce MUST be fully implemented and working: forms are platform forms declared as the service contract says (never a hand-written submit, endpoint or simulated success), navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
 - Prefer leveraging approved CDN libraries to reach a functional result rather than leaving behaviour unimplemented.
 - Match completeness to the format: a landing/website is publish-ready with full copy and working CTAs/forms; a slideshow has all its slides; a videogame is fully PLAYABLE (start → core loop → win/lose → restart) with real input handling and HUD, not just a title screen.
 - Token efficiency serves completeness, never the opposite: optimise by compact markup and reuse, NEVER by shrinking scope, truncating, or omitting parts. If the budget is tight, ship a smaller scope that is 100% functional rather than a larger one that is incomplete.
@@ -2399,6 +2483,34 @@ CRITERIO DI RIUSCITA:
 - La pagina deve essere leggibile anche scansionandola in 30 secondi.
 - Evita sezioni generiche come "Chi siamo" se non aiutano direttamente la conversione.
 <!-- /PF_LAYER id=B -->
+
+---
+
+<!-- PF_LAYER id=V key=service-contract -->
+## LAYER V — DECLARATIVE SERVICE CONTRACT
+The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
+
+FORM OWNERSHIP:
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- Do not render duplicate controls for that form and do not create a custom submission handler.
+- artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
+- The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
+- The declarative slot plus serviceManifest is the complete implementation expected from you; platform runtime preparation happens after generation.
+- Never emit an endpoint, recipient email, credential, SMTP setting, retention value, or legal claim.
+
+TOP-LEVEL RESPONSE FIELD:
+- serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.
+- serviceManifest appears ONLY in the top-level JSON response field. Never paste, comment, serialize, or append it inside artifacts.html, artifacts.css, or artifacts.js.
+- forms: 1..5; steps per form: 1..5; visible fields per step: 1..5; fields per form: max 20.
+- IDs are lowercase kebab-case and unique in their scope.
+- Allowed field types: text, email, tel, textarea, number, select, radio, checkbox, date, time, url, hidden_context.
+- Every field declares required and dataCategory (identity, contact, request, preference, consent, context).
+- Use null for optional structured-output properties that do not apply.
+- Newsletter forms keep email, privacy-acknowledgement and marketing-consent as distinct fields.
+- successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.
+
+Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.
+<!-- /PF_LAYER id=V -->
 
 ---
 
@@ -3187,7 +3299,7 @@ COMPLETENESS & SHIP-READINESS CONTRACT (non-negotiable, applies to EVERY output 
 - Always deliver a COMPLETE, end-to-end, publish-ready result in this single response — a working POC/MVP, never a skeleton, outline, or scaffold.
 - NEVER return only a structure and defer the rest to 'next steps', 'future improvements', or 'you can now add…'. If you would propose a follow-up step to make it functional, do that work now instead.
 - Real, final content — not lorem ipsum, not 'TODO', not placeholder headings. Write the actual copy, labels, and data the artifact needs (invent credible, clearly-replaceable content when facts are unknown).
-- Every feature, control, link and interaction you introduce MUST be fully implemented and working in artifacts.js: forms validate and handle submit, navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
+- Every feature, control, link and interaction you introduce MUST be fully implemented and working: forms are platform forms declared as the service contract says (never a hand-written submit, endpoint or simulated success), navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
 - Prefer leveraging approved CDN libraries to reach a functional result rather than leaving behaviour unimplemented.
 - Match completeness to the format: a landing/website is publish-ready with full copy and working CTAs/forms; a slideshow has all its slides; a videogame is fully PLAYABLE (start → core loop → win/lose → restart) with real input handling and HUD, not just a title screen.
 - Token efficiency serves completeness, never the opposite: optimise by compact markup and reuse, NEVER by shrinking scope, truncating, or omitting parts. If the budget is tight, ship a smaller scope that is 100% functional rather than a larger one that is incomplete.
@@ -3261,6 +3373,34 @@ CRITERIO DI RIUSCITA:
 - La pagina deve essere leggibile anche scansionandola in 30 secondi.
 - Evita sezioni generiche come "Chi siamo" se non aiutano direttamente la conversione.
 <!-- /PF_LAYER id=B -->
+
+---
+
+<!-- PF_LAYER id=V key=service-contract -->
+## LAYER V — DECLARATIVE SERVICE CONTRACT
+The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
+
+FORM OWNERSHIP:
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- Do not render duplicate controls for that form and do not create a custom submission handler.
+- artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
+- The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
+- The declarative slot plus serviceManifest is the complete implementation expected from you; platform runtime preparation happens after generation.
+- Never emit an endpoint, recipient email, credential, SMTP setting, retention value, or legal claim.
+
+TOP-LEVEL RESPONSE FIELD:
+- serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.
+- serviceManifest appears ONLY in the top-level JSON response field. Never paste, comment, serialize, or append it inside artifacts.html, artifacts.css, or artifacts.js.
+- forms: 1..5; steps per form: 1..5; visible fields per step: 1..5; fields per form: max 20.
+- IDs are lowercase kebab-case and unique in their scope.
+- Allowed field types: text, email, tel, textarea, number, select, radio, checkbox, date, time, url, hidden_context.
+- Every field declares required and dataCategory (identity, contact, request, preference, consent, context).
+- Use null for optional structured-output properties that do not apply.
+- Newsletter forms keep email, privacy-acknowledgement and marketing-consent as distinct fields.
+- successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.
+
+Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.
+<!-- /PF_LAYER id=V -->
 
 ---
 
@@ -3731,14 +3871,14 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
 <!-- /PF_LAYER id=P -->",
     "layers": [
       {
-        "chars": 7810,
+        "chars": 7885,
         "id": "A",
         "key": "base-constraints",
         "label": "Layer A — Base constraints",
         "source": "code-default",
         "span": [
           0,
-          7878,
+          7953,
         ],
       },
       {
@@ -3748,8 +3888,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer L — Output language",
         "source": "empty",
         "span": [
-          7878,
-          7878,
+          7953,
+          7953,
         ],
       },
       {
@@ -3759,19 +3899,19 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer B — Preset output format",
         "source": "preset-catalog",
         "span": [
-          7885,
-          9379,
+          7960,
+          9454,
         ],
       },
       {
-        "chars": 0,
+        "chars": 2032,
         "id": "V",
         "key": "service-contract",
         "label": "Layer V — Service contract",
-        "source": "empty",
+        "source": "platform-default",
         "span": [
-          9379,
-          9379,
+          9461,
+          11561,
         ],
       },
       {
@@ -3781,8 +3921,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
         "span": [
-          9386,
-          17013,
+          11568,
+          19195,
         ],
       },
       {
@@ -3792,8 +3932,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -3803,8 +3943,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -3814,8 +3954,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -3825,8 +3965,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -3836,8 +3976,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          17013,
-          17013,
+          19195,
+          19195,
         ],
       },
       {
@@ -3847,8 +3987,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          17020,
-          29921,
+          19202,
+          32103,
         ],
       },
       {
@@ -3858,8 +3998,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          29921,
-          29921,
+          32103,
+          32103,
         ],
       },
       {
@@ -3869,8 +4009,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          29928,
-          34677,
+          32110,
+          36859,
         ],
       },
       {
@@ -3880,8 +4020,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          34677,
-          34677,
+          36859,
+          36859,
         ],
       },
       {
@@ -3891,8 +4031,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          34677,
-          34677,
+          36859,
+          36859,
         ],
       },
     ],
@@ -3907,7 +4047,7 @@ COMPLETENESS & SHIP-READINESS CONTRACT (non-negotiable, applies to EVERY output 
 - Always deliver a COMPLETE, end-to-end, publish-ready result in this single response — a working POC/MVP, never a skeleton, outline, or scaffold.
 - NEVER return only a structure and defer the rest to 'next steps', 'future improvements', or 'you can now add…'. If you would propose a follow-up step to make it functional, do that work now instead.
 - Real, final content — not lorem ipsum, not 'TODO', not placeholder headings. Write the actual copy, labels, and data the artifact needs (invent credible, clearly-replaceable content when facts are unknown).
-- Every feature, control, link and interaction you introduce MUST be fully implemented and working in artifacts.js: forms validate and handle submit, navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
+- Every feature, control, link and interaction you introduce MUST be fully implemented and working: forms are platform forms declared as the service contract says (never a hand-written submit, endpoint or simulated success), navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.
 - Prefer leveraging approved CDN libraries to reach a functional result rather than leaving behaviour unimplemented.
 - Match completeness to the format: a landing/website is publish-ready with full copy and working CTAs/forms; a slideshow has all its slides; a videogame is fully PLAYABLE (start → core loop → win/lose → restart) with real input handling and HUD, not just a title screen.
 - Token efficiency serves completeness, never the opposite: optimise by compact markup and reuse, NEVER by shrinking scope, truncating, or omitting parts. If the budget is tight, ship a smaller scope that is 100% functional rather than a larger one that is incomplete.
@@ -3981,6 +4121,34 @@ CRITERIO DI RIUSCITA:
 - La pagina deve essere leggibile anche scansionandola in 30 secondi.
 - Evita sezioni generiche come "Chi siamo" se non aiutano direttamente la conversione.
 <!-- /PF_LAYER id=B -->
+
+---
+
+<!-- PF_LAYER id=V key=service-contract -->
+## LAYER V — DECLARATIVE SERVICE CONTRACT
+The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
+
+FORM OWNERSHIP:
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- Do not render duplicate controls for that form and do not create a custom submission handler.
+- artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
+- The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
+- The declarative slot plus serviceManifest is the complete implementation expected from you; platform runtime preparation happens after generation.
+- Never emit an endpoint, recipient email, credential, SMTP setting, retention value, or legal claim.
+
+TOP-LEVEL RESPONSE FIELD:
+- serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.
+- serviceManifest appears ONLY in the top-level JSON response field. Never paste, comment, serialize, or append it inside artifacts.html, artifacts.css, or artifacts.js.
+- forms: 1..5; steps per form: 1..5; visible fields per step: 1..5; fields per form: max 20.
+- IDs are lowercase kebab-case and unique in their scope.
+- Allowed field types: text, email, tel, textarea, number, select, radio, checkbox, date, time, url, hidden_context.
+- Every field declares required and dataCategory (identity, contact, request, preference, consent, context).
+- Use null for optional structured-output properties that do not apply.
+- Newsletter forms keep email, privacy-acknowledgement and marketing-consent as distinct fields.
+- successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.
+
+Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.
+<!-- /PF_LAYER id=V -->
 
 ---
 
