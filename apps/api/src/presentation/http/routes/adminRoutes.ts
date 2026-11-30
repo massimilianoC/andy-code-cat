@@ -2,7 +2,7 @@ import { z } from "zod";
 import { pipeFileToResponse } from "../pipeFileToResponse";
 import { Router } from "express";
 import { setAuthenticatedUserFileHeaders } from "../security/userFileHeaders";
-import { adminDraftProjectTemplateSchema, adminLlmModelActivationSchema, adminLlmModelPatchSchema, adminProjectPresetPatchSchema, adminSeedLlmRegistrySchema, adminSeedPresetRegistrySchema, createBrandAssetTextSchema, promoteBrandAssetSchema, updateBrandAssetSchema } from "@andy-code-cat/contracts";
+import { adminDraftProjectTemplateSchema, adminLlmModelActivationSchema, adminLlmModelPatchSchema, adminProjectListFiltersSchema, adminProjectPresetPatchSchema, adminSeedLlmRegistrySchema, adminSeedPresetRegistrySchema, createBrandAssetTextSchema, promoteBrandAssetSchema, updateBrandAssetSchema } from "@andy-code-cat/contracts";
 import { authMiddleware } from "../middlewares/authMiddleware";
 import { requireSuperAdmin } from "../middlewares/requireSuperAdmin";
 import { MongoUserRepository } from "../../../infra/repositories/MongoUserRepository";
@@ -567,13 +567,12 @@ export function createAdminRoutes(): Router {
         try {
             const page = Math.max(1, Number(req.query.page) || 1);
             const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
-            const result = await adminListProjects.execute({
-                page,
-                limit,
-                search: req.query.search as string | undefined,
-                ownerId: req.query.ownerId as string | undefined,
-                presetId: req.query.presetId as string | undefined,
+            const filters = adminProjectListFiltersSchema.parse({
+                search: req.query.search || undefined,
+                ownerId: req.query.ownerId || undefined,
+                presetId: req.query.presetId || undefined,
             });
+            const result = await adminListProjects.execute({ page, limit, ...filters });
 
             // Augment each project with the public address of its active deployment. The stored
             // deployment.url is always /p/{publishId}; publicUrl is derived from the installation's
