@@ -207,7 +207,7 @@ describe("published sites and user files — security regressions", () => {
             try {
                 // A host that is neither the app (CORS_ORIGIN) nor the sites host — e.g. one missing from CORS_ORIGIN.
                 const other = await request(app).get("/my-site/style.css").set("X-Forwarded-Host", "forgotten-app-alias.example.test");
-                expect(other.status).toBe(301);
+                expect(other.status).toBe(302);
                 expect(other.headers.location).toBe("https://sites.example.test:8443/my-site/style.css");
 
                 const served = await request(app).get("/my-site/").set("X-Forwarded-Host", "sites.example.test");

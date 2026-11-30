@@ -365,7 +365,7 @@ export function createPublishRoutes() {
             sitePath,
         });
         if (decision.action === "redirect") {
-            res.redirect(301, decision.location);
+            res.redirect(302, decision.location);
             return true;
         }
         if (decision.action === "refuse") {
@@ -422,7 +422,7 @@ export function createPublishRoutes() {
      */
     async function sendSiteIndex(req: Request, res: Response, publishId: string, canonicalPath: string, deploymentRecord: SiteDeployment) {
         if (!(req.originalUrl.split("?")[0] ?? "").endsWith("/")) {
-            res.redirect(301, canonicalPath);
+            res.redirect(302, canonicalPath);
             return;
         }
         if (await rejectSuspended(res, deploymentRecord)) return;
