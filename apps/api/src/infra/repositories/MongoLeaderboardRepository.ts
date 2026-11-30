@@ -31,27 +31,19 @@ export function literalCaseInsensitivePattern(text: string): RegExp {
     return new RegExp(text.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&"), "i");
 }
 
-let indexesReady: Promise<unknown> | null = null;
-
 export class MongoLeaderboardRepository implements LeaderboardRepository {
     private async col(): Promise<Collection<LeaderboardDocument>> {
         const db = await getDb();
-        const col = db.collection<LeaderboardDocument>(COLLECTION);
-        indexesReady ??= Promise.all([
-            col.createIndex(
-                { ownerUserId: 1, projectId: 1, boardId: 1, score: -1, createdAt: 1 },
-                { name: "leaderboard_scope_rank" },
-            ),
-            col.createIndex(
-                { ownerUserId: 1, projectId: 1, createdAt: -1 },
-                { name: "leaderboard_project_newest" },
-            ),
-        ]).catch((error) => {
-            indexesReady = null;
-            throw error;
-        });
-        await indexesReady;
-        return col;
+        return db.collection<LeaderboardDocument>(COLLECTION);
+    }
+
+    /** Called once by the boot index step (infra/db/ensureDatabaseIndexes.ts). */
+    async ensureIndexes(): Promise<void> {
+        const col = await this.col();
+        await Promise.all([
+            col.createIndex({ ownerUserId: 1, projectId: 1, boardId: 1, score: -1, createdAt: 1 }, { name: "leaderboard_scope_rank" }),
+            col.createIndex({ ownerUserId: 1, projectId: 1, createdAt: -1 }, { name: "leaderboard_project_newest" }),
+        ]);
     }
 
     async create(scope: LeaderboardScope, entry: { player: string; score: number }): Promise<LeaderboardEntry> {
