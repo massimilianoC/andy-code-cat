@@ -12,14 +12,19 @@ audio code.
 
 ## 1. Where the SDK runs
 
-The same script is injected, before any game code, wherever a game runs:
+The SDK is the `arcade` module of the platform runtime ([ANDY_RUNTIME.md](ANDY_RUNTIME.md)): one
+bundle, loaded by one tag right after `<head>`, before any game code, wherever a game runs.
+`Andy.arcade === AndyArcade`.
 
-| Place | When | Injected by |
+| Place | When | Delivered by |
 |---|---|---|
-| Arcade shell (`/arcade`) | always, for every game | `injectArcadeRuntime()` in `apps/web/app/arcade/page.tsx` |
+| Arcade shell (`/arcade`) | always, for every game | `buildPreviewDoc(…, { forceModules: ["arcade"] })` in `apps/web/app/arcade/page.tsx` |
 | Workspace preview, admin version preview | when the HTML or JS references `AndyArcade` | `buildPreviewDoc()` |
-| Published site | when the HTML or JS references `AndyArcade` | `PublishProject` (publish and republish) |
-| ZIP export | never | — the game falls back to the keyboard |
+| Published site | when the HTML or JS references `AndyArcade` | `PublishProject` (publish and republish), file `pf-runtime.<hash12>.js` |
+| ZIP export | when the HTML or JS references `AndyArcade` | `ExportLayer1Zip`, the same file as publish |
+
+A site published before the runtime bundle keeps the inline SDK it was published with until it is
+republished.
 
 Inside the Arcade the game runs in an iframe sandboxed with `allow-scripts allow-pointer-lock`
 (opaque origin, no access to the app's storage or tokens) and talks to the shell by `postMessage`.
@@ -86,10 +91,14 @@ the shell, the shell calls the API with the player's session
   every load and save, and runs requests one at a time. A write over a newer save (another tab) is
   refused with `STATE_REVISION_STALE`, never retried over it; the game can `load` and save again.
 - **Outside the shell** (workspace preview, published site, ZIP export) every call rejects with
-  `STATE_UNAVAILABLE` and the game plays on without saves. Saves on published sites need per-visitor
+  `STATE_UNAVAILABLE` and the game plays on without saves. Saves go through the runtime's `state`
+  transport (ANDY_RUNTIME.md §3); the platform one is the shell bridge, so the export kit can add a
+  local one without changing the SDK. Saves on published sites need per-visitor
   identity (phase D4, `visitor_own`).
-- **Errors** reject with an `Error` whose `code` is one of `ARCADE_STATE_ERROR_CODES`; a request
-  without an answer in 15 s rejects with `STATE_UNAVAILABLE`.
+- **Errors** reject with an `Error` whose `code` is one of `ARCADE_STATE_ERROR_CODES` (any other
+  code becomes `STATE_UNAVAILABLE`); a request without an answer in 15 s rejects with
+  `STATE_UNAVAILABLE`. Every rejection also emits `andy:refused` on `document` with
+  `{ capability: "state", op, code }` (ANDY_RUNTIME.md §4).
 - **Owner:** the data panel lists saves as "Arcade saves" (one group per key, one record per player),
   exports, deletes and clears them; project deletion purges them through the registry.
 

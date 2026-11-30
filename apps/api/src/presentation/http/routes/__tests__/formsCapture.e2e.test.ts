@@ -184,16 +184,53 @@ describe("forms capture — public submit and project data", () => {
     });
 
     it("publishes a capture form whose runtime config carries the same-origin submit path", async () => {
-        const config = fs.readFileSync(path.join(DATA_DIR, "www", publishA, "pf-runtime-config.v1.js"), "utf8");
-        expect(config).toContain(`"submitUrls":{"contact":"/p/${publishA}/_pf/forms/contact/submit"}`);
-        expect(fs.existsSync(path.join(DATA_DIR, "www", publishA, "pf-forms-capture.v1.js"))).toBe(true);
-        expect(fs.existsSync(path.join(DATA_DIR, "www", publishA, "pf-forms-mailto.v1.js"))).toBe(false);
-        expect(fs.readFileSync(path.join(DATA_DIR, "www", publishA, "script.js"), "utf8")).toContain("window.generated = true;");
+        const { readAndyRuntimeConfig } = await import("@andy-code-cat/contracts");
+        const dir = path.join(DATA_DIR, "www", publishA);
+        const html = fs.readFileSync(path.join(dir, "index.html"), "utf8");
+        expect(readAndyRuntimeConfig(html)?.forms?.submitUrls).toEqual({ contact: `/p/${publishA}/_pf/forms/contact/submit` });
+        const bundles = fs.readdirSync(dir).filter((name) => name.startsWith("pf-runtime."));
+        expect(bundles).toHaveLength(1);
+        expect(fs.readdirSync(dir).filter((name) => /^pf-.*\.v1\.js$/.test(name))).toEqual([]);
+        const bundle = fs.readFileSync(path.join(dir, bundles[0]!), "utf8");
+        expect(bundle).toContain("core.registerAdapter(\"capture\"");
+        expect(bundle).not.toContain("core.registerAdapter(\"mailto\"");
+        expect(fs.readFileSync(path.join(dir, "script.js"), "utf8")).toContain("window.generated = true;");
 
         const page = await request(app).get(`/p/${publishA}/`);
         expect(page.status).toBe(200);
         expect(page.text).toContain("data-pf-form-id='contact'");
-        expect(page.text).toContain("pf-forms-capture.v1.js");
+        expect(page.text).toContain(`<script src="${bundles[0]}"`);
+        const served = await request(app).get(`/p/${publishA}/${bundles[0]}`);
+        expect(served.status).toBe(200);
+        expect(served.text).toBe(bundle);
+    });
+
+    it("keeps serving a copy published before the runtime bundle unchanged, and its form still submits", async () => {
+        // A frozen directory as releases before P2 wrote it: per-module files and PageForgeRuntime.
+        const dir = path.join(DATA_DIR, "www", publishA);
+        const frozen: Record<string, string> = {
+            "index.html": "<!doctype html><html><head><title>Old</title></head><body><form class='pf-form' data-pf-form-runtime=\"service-manifest-v1\" data-pf-form-id='contact'></form>\n"
+                + "<script data-pf-runtime-module='runtime-core' src='pf-runtime-core.v1.js?v=0123456789ab'></script>\n"
+                + "<script data-pf-runtime-module='runtime-config' src='pf-runtime-config.v1.js?v=0123456789ab'></script>\n</body></html>",
+            "pf-runtime-core.v1.js": ";(() => { window.PageForgeRuntime = { version: \"runtime-core-v1\" }; })();",
+            "pf-runtime-config.v1.js": `;window.PageForgeRuntime.configure({"forms":{"submitUrls":{"contact":"/p/${publishA}/_pf/forms/contact/submit"}}});`,
+        };
+        const before = Object.fromEntries(fs.readdirSync(dir).map((name) => [name, fs.readFileSync(path.join(dir, name))]));
+        try {
+            for (const [name, content] of Object.entries(frozen)) fs.writeFileSync(path.join(dir, name), content);
+            for (const [name, content] of Object.entries(frozen)) {
+                const res = await request(app).get(`/p/${publishA}/${name === "index.html" ? "" : name}`);
+                expect(res.status, name).toBe(200);
+                expect(res.text, name).toBe(content);
+            }
+            const res = await submit(publishA, validBody);
+            expect(res.status).toBe(201);
+        } finally {
+            // The tests below count this project's submissions from zero.
+            await (await db()).collection("form_submissions").deleteMany({ projectId: projA });
+            for (const name of Object.keys(frozen)) if (!(name in before)) fs.rmSync(path.join(dir, name));
+            for (const [name, content] of Object.entries(before)) fs.writeFileSync(path.join(dir, name), content);
+        }
     });
 
     it("stores a valid submission for the live deployment, scoped and without the raw IP", async () => {

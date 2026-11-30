@@ -112,7 +112,7 @@ CRITERIO DI RIUSCITA:
 The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
 
 FORM OWNERSHIP:
-- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-andy-form='contact'></div>.
 - Do not render duplicate controls for that form and do not create a custom submission handler.
 - artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
 - The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
@@ -635,14 +635,14 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         ],
       },
       {
-        "chars": 2032,
+        "chars": 2031,
         "id": "V",
         "key": "service-contract",
         "label": "Layer V — Service contract",
         "source": "platform-default",
         "span": [
           9461,
-          11561,
+          11560,
         ],
       },
       {
@@ -652,8 +652,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
         "span": [
-          11568,
-          19195,
+          11567,
+          19194,
         ],
       },
       {
@@ -663,8 +663,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -674,8 +674,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -685,8 +685,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -696,8 +696,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -707,8 +707,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -718,8 +718,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          19202,
-          32103,
+          19201,
+          32102,
         ],
       },
       {
@@ -729,8 +729,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          32103,
-          32103,
+          32102,
+          32102,
         ],
       },
       {
@@ -740,8 +740,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          32110,
-          36859,
+          32109,
+          36858,
         ],
       },
       {
@@ -751,8 +751,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          36859,
-          36859,
+          36858,
+          36858,
         ],
       },
       {
@@ -762,8 +762,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          36859,
-          36859,
+          36858,
+          36858,
         ],
       },
     ],
@@ -860,7 +860,7 @@ CRITERIO DI RIUSCITA:
 The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
 
 FORM OWNERSHIP:
-- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-andy-form='contact'></div>.
 - Do not render duplicate controls for that form and do not create a custom submission handler.
 - artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
 - The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
@@ -1743,7 +1743,7 @@ CRITERIO DI RIUSCITA:
 The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
 
 FORM OWNERSHIP:
-- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-andy-form='contact'></div>.
 - Do not render duplicate controls for that form and do not create a custom submission handler.
 - artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
 - The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
@@ -2266,14 +2266,14 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         ],
       },
       {
-        "chars": 2032,
+        "chars": 2031,
         "id": "V",
         "key": "service-contract",
         "label": "Layer V — Service contract",
         "source": "platform-default",
         "span": [
           9461,
-          11561,
+          11560,
         ],
       },
       {
@@ -2283,8 +2283,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
         "span": [
-          11568,
-          19195,
+          11567,
+          19194,
         ],
       },
       {
@@ -2294,8 +2294,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -2305,8 +2305,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -2316,8 +2316,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -2327,8 +2327,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -2338,8 +2338,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -2349,8 +2349,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          19202,
-          32103,
+          19201,
+          32102,
         ],
       },
       {
@@ -2360,8 +2360,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          32103,
-          32103,
+          32102,
+          32102,
         ],
       },
       {
@@ -2371,8 +2371,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          32110,
-          36859,
+          32109,
+          36858,
         ],
       },
       {
@@ -2382,8 +2382,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          36859,
-          36859,
+          36858,
+          36858,
         ],
       },
       {
@@ -2393,8 +2393,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          36859,
-          36859,
+          36858,
+          36858,
         ],
       },
     ],
@@ -2491,7 +2491,7 @@ CRITERIO DI RIUSCITA:
 The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
 
 FORM OWNERSHIP:
-- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-andy-form='contact'></div>.
 - Do not render duplicate controls for that form and do not create a custom submission handler.
 - artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
 - The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
@@ -3381,7 +3381,7 @@ CRITERIO DI RIUSCITA:
 The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
 
 FORM OWNERSHIP:
-- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-andy-form='contact'></div>.
 - Do not render duplicate controls for that form and do not create a custom submission handler.
 - artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
 - The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
@@ -3904,14 +3904,14 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         ],
       },
       {
-        "chars": 2032,
+        "chars": 2031,
         "id": "V",
         "key": "service-contract",
         "label": "Layer V — Service contract",
         "source": "platform-default",
         "span": [
           9461,
-          11561,
+          11560,
         ],
       },
       {
@@ -3921,8 +3921,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
         "span": [
-          11568,
-          19195,
+          11567,
+          19194,
         ],
       },
       {
@@ -3932,8 +3932,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -3943,8 +3943,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -3954,8 +3954,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -3965,8 +3965,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -3976,8 +3976,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          19195,
-          19195,
+          19194,
+          19194,
         ],
       },
       {
@@ -3987,8 +3987,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          19202,
-          32103,
+          19201,
+          32102,
         ],
       },
       {
@@ -3998,8 +3998,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          32103,
-          32103,
+          32102,
+          32102,
         ],
       },
       {
@@ -4009,8 +4009,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          32110,
-          36859,
+          32109,
+          36858,
         ],
       },
       {
@@ -4020,8 +4020,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          36859,
-          36859,
+          36858,
+          36858,
         ],
       },
       {
@@ -4031,8 +4031,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          36859,
-          36859,
+          36858,
+          36858,
         ],
       },
     ],
@@ -4129,7 +4129,7 @@ CRITERIO DI RIUSCITA:
 The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
 
 FORM OWNERSHIP:
-- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.
+- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-andy-form='contact'></div>.
 - Do not render duplicate controls for that form and do not create a custom submission handler.
 - artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
 - The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.

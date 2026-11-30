@@ -1,4 +1,4 @@
-import { injectArcadeRuntime, usesArcadeSdk } from "@andy-code-cat/contracts";
+import { applyAndyRuntime, type AndyModuleId } from "@andy-code-cat/contracts";
 const TAILWIND_CDN = '<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>';
 const TAILWIND_CLASS_RE = /class=["'][^"']*(?:flex|grid|py-|px-|text-|bg-|font-|rounded|shadow|container|mx-auto)/i;
 // Match only LOCAL placeholder stylesheet/script references (not CDN URLs starting with http/https//)
@@ -19,14 +19,24 @@ function ensureTailwind(doc: string): string {
     return doc;
 }
 
+export interface PreviewDocOptions {
+    /** Platform runtime modules this frame always loads (the Arcade shell forces `arcade`). */
+    forceModules?: readonly AndyModuleId[];
+}
+
 /**
- * Builds the previewed document. A game that calls `window.AndyArcade` also gets the Arcade SDK
- * (packages/contracts/src/arcade.ts), so it previews in the workspace exactly as it plays on the
- * console and on its published site.
+ * Builds the previewed document, then applies the platform runtime through the same injection
+ * point the API uses for publish and ZIP (`applyAndyRuntime`, docs/specs/ANDY_RUNTIME.md): the
+ * plan is resolved from the artifact (a game that calls `AndyArcade` gets the Arcade SDK) and
+ * from the form config the API left in the document's runtime tag, and the bundle is inlined.
+ * So a version previews in the workspace exactly as it plays on the console, on its published
+ * site and from its ZIP.
  */
-export function buildPreviewDoc(html: string, css: string, js: string, rawResponse?: string): PreviewResult {
+export function buildPreviewDoc(html: string, css: string, js: string, rawResponse?: string, options: PreviewDocOptions = {}): PreviewResult {
     const result = buildPreviewDocInner(html, css, js, rawResponse);
-    return result.doc && usesArcadeSdk(html, js) ? { ...result, doc: injectArcadeRuntime(result.doc) } : result;
+    if (!result.doc) return result;
+    const runtime = applyAndyRuntime(result.doc, { js, force: options.forceModules, delivery: "inline-preview" });
+    return { ...result, doc: runtime.html };
 }
 
 function buildPreviewDocInner(html: string, css: string, js: string, rawResponse?: string): PreviewResult {

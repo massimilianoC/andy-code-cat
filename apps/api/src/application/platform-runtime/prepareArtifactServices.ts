@@ -1,11 +1,15 @@
-import type { ProjectFormSettingsInput, ServiceManifestV1 } from "@andy-code-cat/contracts";
-import type { FormRuntimeArtifacts, PlatformRuntimeDelivery } from "../forms/FormRuntimeAdapter";
+import { applyAndyRuntime, type AndyModuleId, type ProjectFormSettingsInput, type ServiceManifestV1 } from "@andy-code-cat/contracts";
+import type { FormRuntimeArtifacts, FormRuntimeCompileResult, PlatformRuntimeDelivery } from "../forms/FormRuntimeAdapter";
 import { compileConfiguredForms } from "../forms/FormRuntimeCompiler";
 
 /**
- * Single deterministic boundary shared by preview, capture, publish and ZIP.
- * It resolves declarative capabilities into allowlisted platform assets without
- * mutating the generated JavaScript artifact.
+ * Prepares a version for one delivery — server-side preview, capture, publish, ZIP — the only way
+ * the API does it: the owner's forms compiled into the markup, then the platform runtime applied
+ * by the one injection point shared with the web (`applyAndyRuntime`, docs/specs/ANDY_RUNTIME.md).
+ *
+ * `inline-preview` puts the bundle in the document (srcdoc, screenshot); `external-files` links
+ * `pf-runtime.<hash12>.js` and returns it in `runtimeFiles`. A document that uses no platform
+ * capability is returned as compiled, with no runtime.
  */
 export function prepareArtifactServices(input: {
     artifacts: FormRuntimeArtifacts;
@@ -17,11 +21,20 @@ export function prepareArtifactServices(input: {
      * submit path. Preview and ZIP have no backend and pass none (FORMS_CAPTURE.md).
      */
     publishId?: string;
-}) {
-    return compileConfiguredForms(
-        input.artifacts,
-        input.serviceManifest,
-        input.formSettings,
-        { delivery: input.delivery, publishId: input.publishId },
-    );
+    /** Modules the delivery context always loads; no API delivery forces one today. */
+    force?: readonly AndyModuleId[];
+}): FormRuntimeCompileResult {
+    const compiled = compileConfiguredForms(input.artifacts, input.serviceManifest, input.formSettings, { publishId: input.publishId });
+    const runtime = applyAndyRuntime(compiled.artifacts.html, {
+        js: compiled.artifacts.js,
+        forms: compiled.formsConfig,
+        force: input.force,
+        delivery: input.delivery,
+    });
+    return {
+        artifacts: { ...compiled.artifacts, html: runtime.html },
+        compiledFormIds: compiled.compiledFormIds,
+        ...(runtime.plan ? { runtimePlan: runtime.plan } : {}),
+        runtimeFiles: runtime.files,
+    };
 }

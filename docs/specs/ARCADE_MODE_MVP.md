@@ -51,7 +51,8 @@ The game document is built with the same `buildPreviewDoc()` the workspace uses 
 iframe sandboxed with `allow-scripts allow-pointer-lock` only: an opaque origin, with no access to
 the app's storage or session tokens.
 
-`injectArcadeRuntime()` puts one platform-owned script at the top of `<head>`, before any game code:
+The platform runtime's `arcade` module (docs/specs/ANDY_RUNTIME.md), forced by the shell, is one
+platform-owned script at the top of `<head>`, before any game code:
 
 - `window.AndyArcade.submitScore(n)` posts `{ source: "andy-arcade", type: "score", score }` to
   the shell. The shell accepts only messages whose `event.source` is its own frame and whose shape

@@ -249,7 +249,7 @@ export function buildServiceContractLayer(input: {
         "The platform form runtime is available. Declare service intent; never implement delivery infrastructure.",
         "",
         "FORM OWNERSHIP:",
-        "- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.",
+        "- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-andy-form='contact'></div>.",
         "- Do not render duplicate controls for that form and do not create a custom submission handler.",
         "- artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.",
         "- The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.",
