@@ -31,6 +31,8 @@ export const runtimeCapabilitySchema = z.discriminatedUnion("id", [
         /** `reference`: the artifact calls the SDK; `forced`: the Arcade shell always loads it. */
         activation: z.enum(["reference", "forced"]),
     }).strict(),
+    /** `Andy.site`: pages and the mobile menu, activated by their markers. Client-only. */
+    z.object({ id: z.literal("site") }).strict(),
 ]);
 
 export const runtimePlanSchema = z.object({

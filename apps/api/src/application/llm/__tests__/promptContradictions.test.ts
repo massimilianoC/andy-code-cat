@@ -63,6 +63,28 @@ describe("prompt layers do not contradict each other", () => {
         expect([...new Set(hits)]).toEqual([]);
     });
 
+    it("teaches pages only to multi-page presets, with no competing anchor or menu rule", async () => {
+        const { buildPresetLayerFromPreset } = await import("../systemPromptLayers");
+        const { PRESET_CATALOG } = await import("../../../domain/entities/ProjectPreset");
+        const { ANDY_SITE_PROMPT_BLOCK } = await import("@andy-code-cat/contracts");
+        const multi = PRESET_CATALOG.filter((preset) => preset.outputSpec.pageModel === "multi_page");
+        expect(multi.map((preset) => preset.id)).toContain("website-multipage");
+        for (const preset of PRESET_CATALOG) {
+            const layer = buildPresetLayerFromPreset(preset);
+            expect(layer.includes(ANDY_SITE_PROMPT_BLOCK), preset.id).toBe(preset.outputSpec.pageModel === "multi_page");
+        }
+        // The platform routes pages and opens the menu: nothing taught to a multi-page preset may
+        // ask for in-page anchor navigation, scroll code or a hand-written menu.
+        const competing = /anchor (navigation|ID)|navigazione con anchor|anchor ID|section anchor|smooth[- ]scroll|scrollIntoView|hamburger|toggle (the )?menu|menu (JS|JavaScript) (yourself|by hand)/i;
+        for (const preset of multi) {
+            const texts = [
+                { name: "module", text: preset.outputSpec.systemPromptModule },
+                ...skillsOf(preset.id).map((skill) => ({ name: skill.name, text: skill.text })),
+            ];
+            for (const source of texts) expect(source.text, `${preset.id}/${source.name}`).not.toMatch(competing);
+        }
+    });
+
     it("keeps every copy of a template skill byte-identical", () => {
         const byName = new Map<string, Set<string>>();
         const walk = (dir: string) => {

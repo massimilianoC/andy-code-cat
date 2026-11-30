@@ -153,6 +153,14 @@ const PRESET_META_BY_ID: Record<string, Partial<ProjectPreset>> = {
         sortOrder: 20,
         recommendedModel: { provider: "siliconflow", modelId: "MiniMaxAI/MiniMax-M3", label: "Balanced" },
     },
+    "website-multipage": {
+        category: "web",
+        categoryLabel: "Web",
+        categoryHint: "Sites & forms",
+        tags: ["company", "services", "multi-page"],
+        sortOrder: 25,
+        recommendedModel: { provider: "siliconflow", modelId: "MiniMaxAI/MiniMax-M3", label: "Balanced" },
+    },
     form: {
         category: "web",
         categoryLabel: "Web",
@@ -468,6 +476,58 @@ CRITERIO DI RIUSCITA:
             confusedWith: [
                 { presetId: "videogame", discriminator: "Animation, motion, interaction, micro-interaction, kinetic, immersive, engaging and Awwwards-level are ordinary marketing-website craft vocabulary. They are NEVER gameplay evidence. Selecting a game preset requires the mechanic vocabulary listed in STEP 2." },
                 { presetId: "landing", discriminator: "website = multi-section orientation and trust-building. landing = one conversion goal." },
+            ],
+        },
+    },
+
+    // ── WEBSITE MULTIPAGE ──
+    // Pages in one document, routed by the platform (Andy.site). The PAGES block of Layer B comes
+    // from pageModel 'multi_page' (buildPresetLayerFromPreset); this module only says which pages.
+    {
+        id: "website-multipage",
+        label: "Website multipagina", labelIt: "Website multipagina", labelEn: "Multi-page website",
+        hint: "Sito con piu pagine e menu",
+        icon: "Files",
+        outputSpec: {
+            pageModel: 'multi_page',
+            sectionModel: 'scroll',
+            viewportModel: 'document_scroll',
+            recommendedPageCount: 4,
+            printReady: false,
+            systemPromptModule: `FORMATO OUTPUT - WEBSITE MULTIPAGINA:
+Genera un sito di 3-6 pagine in un solo documento, con un menu che porta a ciascuna pagina.
+PAGINE:
+1. home: chi e il progetto, per chi lavora, valore principale, rimandi alle altre pagine.
+2. una pagina per ogni offerta o tema principale (servizi, prodotti, attivita), con card chiare.
+3. chi-siamo: storia breve, metodo, persone o credenziali se rilevanti.
+4. contatti: canali, orari, luogo e il modulo di contatto.
+CRITERIO DI RIUSCITA:
+- Ogni pagina ha un titolo h1 o h2 descrittivo e contenuto completo, mai segnaposto vuoti.
+- Ogni voce del menu porta a una pagina esistente; header e footer sono gli stessi per tutte le pagine.
+- La home rimanda con link alle pagine interne.`,
+        },
+        defaultTags: {
+            layoutTags: ["layout:hero-first"],
+            featureTags: ["feat:contact-form"],
+        },
+        briefTemplate: "Sito multipagina per {{projectName}}. Pagine: [home, servizi/prodotti, chi siamo, contatti]. Pubblico: [...]. Servizi o prodotti principali: [...]. Elementi da includere: [team, gallery, FAQ, contatti]. Tono desiderato: [...].",
+        styleTemplate: "Sito a pagine: menu chiaro con la pagina attiva evidenziata, header e footer uguali su tutte le pagine, contenuti scansionabili.",
+        briefGuideQuestions: [
+            "Quali pagine deve avere il sito?",
+            "Cosa deve contenere ciascuna pagina?",
+            "Come vuoi che i visitatori ti contattino?",
+        ],
+        selectionSignals: {
+            positive: [
+                "several pages are named or asked for: pagine, pagina servizi, pagina contatti, multi-page, sito con menu",
+                "a menu with distinct destinations (home, servizi, chi siamo, contatti) is described",
+            ],
+            negative: [
+                "the request asks for a one-page site, a single scrolling page, or a landing page",
+                "the request describes gameplay mechanics",
+            ],
+            confusedWith: [
+                { presetId: "website", discriminator: "website-multipage = separate pages reached from a menu. website = one scrolling page with sections." },
             ],
         },
     },

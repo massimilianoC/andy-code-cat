@@ -77,11 +77,13 @@ MongoDB / provider adapters
 Platform logic is shipped apart from LLM-generated `artifacts.js`, never concatenated to it.
 Since the platform runtime (P2, [ANDY_RUNTIME.md](../specs/ANDY_RUNTIME.md)) it is **one** bundle
 per module set, `pf-runtime.<hash12>.js`, built from the registry in `packages/contracts`
-(`core`, `forms-ui`, `forms-mailto`, `forms-capture`, `arcade`; `relay` is not built) and loaded
+(`core`, `forms-ui`, `forms-mailto`, `forms-capture`, `arcade`, `site`; `relay` is not built) and loaded
 by one tag right after `<head>`. The public config travels in the tag's `data-andy-config`
 attribute. Copies published before P2 keep their `pf-*.v1.js` files until republished.
 
-Only the modules required by the active capabilities are included. The generated `script.js`
+Only the modules required by the active capabilities are included. `site` (`Andy.site`, pages in
+one document and the mobile menu) is client-only: it is included when the markup carries
+`data-andy-page` or `data-andy-menu-toggle`, reaches no server and needs no owner setting. The generated `script.js`
 remains isolated, so one syntax error in LLM code cannot disable a platform-owned form runtime.
 The bundle is content-addressed and copied locally into published and ZIP artifacts.
 

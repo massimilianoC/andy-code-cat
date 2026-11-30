@@ -24,12 +24,13 @@ import { ARCADE_MODULE_SOURCE } from "./arcade";
 import {
     ANDY_CORE_SOURCE, ANDY_FORMS_CAPTURE_SOURCE, ANDY_FORMS_MAILTO_SOURCE, ANDY_FORMS_UI_SOURCE, ANDY_SDK_VERSION,
 } from "./andyRuntimeModules";
+import { ANDY_SITE_ACTIVATION, ANDY_SITE_SOURCE, addSitePageAnchors, stripSitePageAnchors } from "./andySite";
 import { ANDY_RUNTIME_PLAN_VERSION, type AndyTransportName, type RuntimeCapability, type RuntimePlan } from "./runtimePlan";
 import { sha256Hex } from "./sha256";
 
 export { ANDY_SDK_VERSION } from "./andyRuntimeModules";
 
-export const ANDY_MODULE_IDS = ["core", "forms-ui", "forms-mailto", "forms-capture", "arcade"] as const;
+export const ANDY_MODULE_IDS = ["core", "forms-ui", "forms-mailto", "forms-capture", "arcade", "site"] as const;
 export type AndyModuleId = (typeof ANDY_MODULE_IDS)[number];
 
 export type AndyRuntimeDelivery = "inline-preview" | "external-files" | "reference";
@@ -56,6 +57,8 @@ export type AndyModuleActivation =
     | { kind: "core" }
     /** The artifact names the module's public identifier. */
     | { kind: "reference"; pattern: RegExp }
+    /** The artifact's markup carries one of the module's markers (`data-andy-page`, …). */
+    | { kind: "marker"; pattern: RegExp }
     /** The owner's form settings are enabled; `mode` restricts it to one delivery mode. */
     | { kind: "forms"; mode?: AndyFormsMode };
 
@@ -84,6 +87,7 @@ export const ANDY_RUNTIME_MODULES: readonly AndyModuleDefinition[] = [
         source: ARCADE_MODULE_SOURCE,
         budgetBytes: 24_576,
     },
+    { id: "site", version: 1, dependencies: ["core"], activation: { kind: "marker", pattern: ANDY_SITE_ACTIVATION }, source: ANDY_SITE_SOURCE, budgetBytes: 10_240 },
 ];
 
 const MODULE_BY_ID = new Map(ANDY_RUNTIME_MODULES.map((module) => [module.id, module]));
@@ -152,6 +156,7 @@ export function resolveAndyRuntimePlan(input: AndyRuntimePlanInput): RuntimePlan
         const activation = module.activation;
         if (activation.kind === "forms" && forms && (!activation.mode || activation.mode === forms.mode)) wanted.add(module.id);
         if (activation.kind === "reference" && (forced.has(module.id) || activation.pattern.test(text))) wanted.add(module.id);
+        if (activation.kind === "marker" && activation.pattern.test(text)) wanted.add(module.id);
     }
     for (const id of forced) {
         if (!MODULE_BY_ID.has(id)) throw refuse(`Unknown platform runtime module '${id}'`);
@@ -162,6 +167,7 @@ export function resolveAndyRuntimePlan(input: AndyRuntimePlanInput): RuntimePlan
 
     if (forms) capabilities.push({ id: "forms", mode: forms.mode, manifestVersion: "service-manifest-v1" });
     if (wanted.has("arcade")) capabilities.push({ id: "arcade", activation: forced.has("arcade") ? "forced" : "reference" });
+    if (wanted.has("site")) capabilities.push({ id: "site" });
 
     const modules = ordered(wanted);
     const bundle = buildAndyRuntimeBundle(modules.map((module) => module.id));
@@ -225,9 +231,9 @@ function removeAll(html: string, pattern: RegExp): string {
     return stripped;
 }
 
-/** Removes every platform runtime tag, current and legacy; nothing else. */
+/** Removes every platform runtime tag, current and legacy, and the page anchors of `site`; nothing else. */
 export function stripAndyRuntime(html: string): string {
-    return removeAll(removeAll(html, ANDY_RUNTIME_TAG), LEGACY_RUNTIME_TAG);
+    return stripSitePageAnchors(removeAll(removeAll(html, ANDY_RUNTIME_TAG), LEGACY_RUNTIME_TAG));
 }
 
 function escapeAttribute(value: string): string {
@@ -307,8 +313,13 @@ export function applyAndyRuntime(html: string, input: AndyRuntimeDeliveryInput):
         : input.delivery === "external-files"
             ? `<script src="${bundle.fileName}" ${attributes}></script>`
             : `<script ${attributes}></script>`;
+    // Page anchors make `#/id` links work without JS. Not in `reference`: that html is what the
+    // owner reads and edits, and the browser adds them when it builds the frame.
+    const body = input.delivery !== "reference" && plan.modules.some((module) => module.id === "site")
+        ? addSitePageAnchors(clean)
+        : clean;
     return {
-        html: injectAtHead(clean, tag),
+        html: injectAtHead(body, tag),
         plan,
         files: input.delivery === "external-files" ? { [bundle.fileName]: bundle.source } : {},
     };
