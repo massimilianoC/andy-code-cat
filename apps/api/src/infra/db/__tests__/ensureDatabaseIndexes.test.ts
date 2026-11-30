@@ -109,5 +109,8 @@ describe("ensureDatabaseIndexes", () => {
         const names = async (collection: string) => (await db.collection(collection).indexes()).map((index) => index.name);
         expect(await names("leaderboard_scores")).toEqual(expect.arrayContaining(["leaderboard_scope_rank", "leaderboard_project_newest"]));
         expect(await names("form_submissions")).toEqual(expect.arrayContaining(["form_submissions_scope_created", "form_submissions_retention"]));
+        expect(await names("project_state")).toEqual(expect.arrayContaining(["project_state_subject_key", "project_state_project_newest"]));
+        const unique = (await db.collection("project_state").indexes()).find((index) => index.name === "project_state_subject_key");
+        expect(unique?.unique).toBe(true);
     });
 });

@@ -1,6 +1,6 @@
 # Project Data Panel
 
-**Status:** implemented (leaderboards). Other capabilities (form submissions, …) plug in through
+**Status:** implemented (leaderboards, form submissions, Arcade saves). Other capabilities plug in through
 the same registry.
 
 The owner of a project sees, in one place, every record a platform capability stored for that

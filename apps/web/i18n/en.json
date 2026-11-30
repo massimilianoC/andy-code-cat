@@ -1337,7 +1337,9 @@
       "perGroup": "up to {{n}} per group",
       "perProject": "{{n}} per project",
       "bytes": "{{size}} per project",
-      "none": "No limit: records stay until you delete them"
+      "none": "No limit: records stay until you delete them",
+      "perSubject": "up to {{n}} per player",
+      "recordBytes": "up to {{size}} per record"
     }
   }
 }
