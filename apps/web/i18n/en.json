@@ -144,6 +144,20 @@
       "copyPrompt": "Copy prompt",
       "copyBrief": "Copy brief",
       "delete": "Delete"
+    },
+    "badge": {
+      "sdk": "SDK {{major}}",
+      "legacy": "Legacy",
+      "legacyHint": "Version made before the artifact scanner: not analysed",
+      "formsActive": "Forms active",
+      "formsNotConfigured": "Forms not configured",
+      "formNotDelivering": "Form not delivering",
+      "pages_one": "{{count}} page",
+      "pages_other": "{{count}} pages",
+      "data": "Data",
+      "sound": "Sound",
+      "issues_one": "{{count}} issue",
+      "issues_other": "{{count}} issues"
     }
   },
   "admin": {
@@ -1159,6 +1173,25 @@
       "exportSite": "Export the site",
       "exportWithData": "Export site and data"
     },
+    "contextTooLarge": {
+      "title": "The project does not fit the model's context",
+      "description": "To change it the model must read all the current code: about {{required}} tokens are needed, {{model}} accepts {{available}}. Pick a model with a larger context: the message will be sent again with it.",
+      "none": "No active model has a large enough context. Ask the administrator to enable one, or use the inspector to change a single element.",
+      "listLabel": "Models with enough context",
+      "window": "{{tokens}} token context",
+      "resend": "Use and resend",
+      "cancel": "Cancel"
+    },
+    "unsavedEditor": {
+      "title": "Unsaved code changes",
+      "description": "The editor holds changes that are not a version yet. The chat works on the saved version, so unless you save them the model will not see them and the new version will replace them.",
+      "saveAndSend": "Save and send",
+      "sendWithout": "Send without the changes",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "saveFailedLabel": "Message not sent",
+      "saveFailed": "The code changes could not be saved, so the message was not sent. The text is still in the chat box."
+    },
     "siteData": {
       "exampleData": "example data",
       "previewUnavailable": "data not available",
@@ -1304,7 +1337,13 @@
     "hungBody": "The game has shown no sign of life for a few seconds. You can restart it, leave or keep waiting.",
     "hungRestart": "Restart",
     "hungWait": "Wait",
-    "hungControls": "START / Enter restarts · SELECT / Esc exits"
+    "hungControls": "START / Enter restarts · SELECT / Esc exits",
+    "chip": {
+      "sdk": "SDK v{{major}}",
+      "classic": "Classic",
+      "saves": "Saves progress",
+      "sound": "Platform sounds"
+    }
   },
   "projectData": {
     "title": "Project data",

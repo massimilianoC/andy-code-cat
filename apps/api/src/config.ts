@@ -31,6 +31,11 @@ const envSchema = z.object({
     LLM_DEFAULT_PROVIDER: z.string().default("siliconflow"),
     LLM_CONTEXT_MAX_CHARS: z.coerce.number().int().positive().default(64000),
     LLM_ARTIFACT_CONTEXT_MAX_CHARS: z.coerce.number().int().positive().default(16000),
+    // Whole-version context (FOCUSED_EDIT_SPEC.md): a follow-up sends the whole current version and
+    // is refused (ARTIFACT_CONTEXT_TOO_LARGE) when prompt + output reserve exceeds the model's
+    // context window. This is the window assumed for a model whose provider does not report one
+    // (catalog `contextWindowTokens` unknown): the floor of the models in use (MiniMax M2 ~200k).
+    LLM_MODEL_CONTEXT_TOKENS: z.coerce.number().int().positive().default(200000),
     LLM_MAX_HISTORY_MESSAGES: z.coerce.number().int().positive().default(12),
     LLM_HISTORY_MESSAGE_MAX_CHARS: z.coerce.number().int().positive().default(2000),
     LLM_HISTORY_MAX_CHARS: z.coerce.number().int().positive().default(7000),

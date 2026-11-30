@@ -184,7 +184,7 @@ export class MongoPreviewSnapshotRepository implements PreviewSnapshotRepository
         const col = await this.col();
         const docs = await col
             .find({ projectId: { $in: projectIds }, isActive: true } as Filter<PreviewSnapshotDocument>)
-            .project({ _id: 1, projectId: 1, isActive: 1, thumbnailPath: 1, createdAt: 1, activatedAt: 1, conversationId: 1, sourceMessageId: 1, parentSnapshotId: 1 })
+            .project({ _id: 1, projectId: 1, isActive: 1, thumbnailPath: 1, createdAt: 1, activatedAt: 1, conversationId: 1, sourceMessageId: 1, parentSnapshotId: 1, "metadata.artifactProfile": 1 })
             .toArray();
         const map = new Map<string, PreviewSnapshot>();
         for (const doc of docs) {

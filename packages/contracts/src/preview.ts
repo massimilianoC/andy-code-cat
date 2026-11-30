@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { artifactProfileSchema } from "./artifactProfile";
 import { llmFocusContextSchema } from "./llm";
 import { mediaResolutionMetadataSchema } from "./mediaResolution";
 import { dataDashboardArtifactMetadataSchema } from "./datasetBindings";
@@ -93,6 +94,12 @@ export const previewSnapshotMetadataSchema = z.object({
     promptingTrace: previewSnapshotPromptingTraceSchema.optional(),
     mediaResolution: mediaResolutionMetadataSchema.optional(),
     dataDashboard: dataDashboardArtifactMetadataSchema.optional(),
+    /**
+     * M1 — what the version contains and asks for, from the deterministic scanner. Written by
+     * the server in CreatePreviewSnapshot like `contentHash`; a value supplied by a client is
+     * replaced. Absent on versions written before M1 (legacy, not analysed).
+     */
+    artifactProfile: artifactProfileSchema.optional(),
 });
 
 export const createPreviewSnapshotSchema = z.object({

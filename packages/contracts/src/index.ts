@@ -43,3 +43,4 @@ export * from "./andySite";
 export * from "./andyRuntimeKit";
 export * from "./formSubmissionValidation";
 export * from "./sha256";
+export * from "./artifactProfile";

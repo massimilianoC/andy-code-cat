@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { getThumbnail, getPromptExcerpt, getSnapCount } from "@/lib/thumbnail";
 import { getValidAccessToken, refreshAccessToken } from "@/lib/api/call";
 import CostBadge from "@/components/cost/CostBadge";
+import { ArtifactBadges } from "@/components/ArtifactBadges";
 
 interface ProjectCardProps {
     project: Project;
@@ -273,6 +274,7 @@ export default function ProjectCard({ project, onOpen, onOpenData, onDuplicate, 
                             {t("card.version", { count: snapCount })}
                         </Badge>
                     )}
+                    <ArtifactBadges status={project.artifactStatus} />
                 </div>
 
                 {/* Prompt excerpt */}

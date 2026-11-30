@@ -1,4 +1,4 @@
-import { artifactMediaManifestSchema, parseServiceManifest, type LlmStructuredResponse } from "@andy-code-cat/contracts";
+import { artifactMediaManifestSchema, parseServiceManifest, splitOversizedFormSteps, type LlmStructuredResponse } from "@andy-code-cat/contracts";
 import { jsonrepair } from "jsonrepair";
 
 /**
@@ -380,6 +380,9 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
     // v1 or v2, after the lossless repairs (oversized form steps, seed objects, empty parts).
     const serviceManifest = rawServiceManifest ? parseServiceManifest(rawServiceManifest) : null;
     const serviceManifestIssues = serviceManifest && !serviceManifest.success ? serviceManifest.issues : undefined;
+    // The scanner reports FORM_MANIFEST_REPAIRED when the form steps had to be split.
+    const serviceManifestRepaired = Boolean(rawServiceManifest)
+        && JSON.stringify(splitOversizedFormSteps(rawServiceManifest)) !== JSON.stringify(rawServiceManifest);
 
     return {
         chat: {
@@ -391,6 +394,7 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
         mediaManifest: manifest?.success ? manifest.data : undefined,
         serviceManifest: serviceManifest?.success ? serviceManifest.data : undefined,
         ...(serviceManifestIssues ? { serviceManifestIssues } : {}),
+        ...(serviceManifestRepaired && serviceManifest?.success ? { serviceManifestRepaired: true } : {}),
         focusPatch: extractFocusPatch(parsed),
     };
 }

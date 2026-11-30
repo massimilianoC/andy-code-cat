@@ -35,6 +35,12 @@ export interface LlmModel {
     /** Actual output price in USD per million tokens (0 = free; undefined = unknown). */
     priceOutputUsdPerM?: number;
     /**
+     * Context window in tokens (prompt + completion), as the provider reports it at discovery
+     * (OpenRouter `context_length`, LM Studio loaded/max context). Undefined = unknown: the
+     * platform default `LLM_MODEL_CONTEXT_TOKENS` is assumed for it.
+     */
+    contextWindowTokens?: number;
+    /**
      * Whether the provider still lists this model, as of the last reconciliation.
      *
      * Set by `ReconcileLlmCatalogAvailability`, never edited by hand. A model the provider has
