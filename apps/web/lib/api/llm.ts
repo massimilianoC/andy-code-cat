@@ -231,6 +231,8 @@ export interface LlmProviderCatalogDto {
         promptTemplate?: string;
         focusPromptTemplate?: string;
         priceTier?: "free" | "€" | "€€" | "€€€" | "€€€€";
+        /** Context window in tokens, when the provider reports it. */
+        contextWindowTokens?: number;
     }>;
 }
 

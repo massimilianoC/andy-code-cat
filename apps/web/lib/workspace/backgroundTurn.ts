@@ -74,7 +74,7 @@ export async function followBackgroundTurn(
     if (current.status === "failed") {
         const code = current.error?.code ?? "BACKGROUND_RUN_FAILED";
         const message = current.error?.message ?? "The generation did not finish.";
-        throw new BackgroundTurnError(502, { error: message, code, userMessage: message });
+        throw new BackgroundTurnError(502, { error: message, code, userMessage: message, details: current.error?.details });
     }
     try {
         return (await api.result(current.id)).result;

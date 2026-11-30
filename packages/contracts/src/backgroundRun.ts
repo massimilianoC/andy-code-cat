@@ -129,7 +129,8 @@ export interface BackgroundRunDto {
         /** A free, valid slug the user may adopt with one click (nothing is reserved). */
         proposedSlug?: string;
     };
-    error?: { code: string; message: string; step?: BackgroundRunStatus };
+    /** `details`: structured facts of a refusal the client acts on (e.g. ARTIFACT_CONTEXT_TOO_LARGE). */
+    error?: { code: string; message: string; step?: BackgroundRunStatus; details?: Record<string, unknown> };
 }
 
 export const BACKGROUND_RUN_STEP_COUNT = BACKGROUND_RUN_STEPS.length;

@@ -77,6 +77,7 @@ export type LlmRuntimeContext = {
             priceTier?: "free" | "€" | "€€" | "€€€" | "€€€€";
             priceInputUsdPerM?: number;
             priceOutputUsdPerM?: number;
+            contextWindowTokens?: number;
         }>;
     };
     modelId: string;

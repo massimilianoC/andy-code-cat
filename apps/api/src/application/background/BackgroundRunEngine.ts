@@ -66,14 +66,21 @@ export interface BackgroundRunEngineOptions {
     maxAttempts: number;
 }
 
-function describe(error: unknown): { code: string; message: string } {
+/** Details small enough to keep on the run (they are read by the client, not a debug dump). */
+const MAX_ERROR_DETAILS_CHARS = 2000;
+
+function describe(error: unknown): { code: string; message: string; details?: Record<string, unknown> } {
     if (error instanceof BackgroundRunStepError) return { code: error.code, message: error.message };
-    const candidate = error as { code?: unknown; userMessage?: unknown; message?: unknown };
+    const candidate = error as { code?: unknown; userMessage?: unknown; message?: unknown; details?: unknown };
     const code = typeof candidate?.code === "string" ? candidate.code : "BACKGROUND_RUN_STEP_FAILED";
     const message = typeof candidate?.userMessage === "string"
         ? candidate.userMessage
         : error instanceof Error ? error.message : String(error);
-    return { code, message: message.slice(0, 500) };
+    const details = candidate?.details && typeof candidate.details === "object" && !Array.isArray(candidate.details)
+        && JSON.stringify(candidate.details).length <= MAX_ERROR_DETAILS_CHARS
+        ? candidate.details as Record<string, unknown>
+        : undefined;
+    return { code, message: message.slice(0, 500), ...(details ? { details } : {}) };
 }
 
 export class BackgroundRunEngine {

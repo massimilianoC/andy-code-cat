@@ -99,6 +99,11 @@ export interface BackgroundRunError {
     code: string;
     message: string;
     step?: BackgroundRunStatus;
+    /**
+     * Structured facts of a refusal the client acts on (e.g. ARTIFACT_CONTEXT_TOO_LARGE carries the
+     * tokens needed and available, to offer a model that fits). Small plain objects only.
+     */
+    details?: Record<string, unknown>;
 }
 
 export interface BackgroundRun {

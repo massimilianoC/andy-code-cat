@@ -236,4 +236,36 @@ describe("hydrateProviderCatalog", () => {
         // The duplicate within a role is still demoted — the invariant is one per role, not any number.
         expect(hydrated.models.find((model) => model.id === "a/dialogue-extra")?.isDefault).toBe(false);
     });
+
+    it("records the context window the provider reports, and keeps a known one when it does not", async () => {
+        const providerCatalog: LlmProviderCatalog = {
+            provider: "openrouter",
+            baseUrl: "https://openrouter.ai/api/v1",
+            apiType: "openai-compatible",
+            authType: "bearer",
+            isActive: true,
+            createdAt: new Date("2026-01-01T00:00:00.000Z"),
+            updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+            models: [
+                { id: "a/reported", provider: "openrouter", role: "dialogue", capabilities: ["chat"], isDefault: true, isFallback: false, isActive: true },
+                { id: "b/known", provider: "openrouter", role: "dialogue", capabilities: ["chat"], isDefault: false, isFallback: true, isActive: true, contextWindowTokens: 128_000 },
+            ],
+        };
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => ({
+                data: [
+                    { id: "a/reported", architecture: { modality: "text->text" }, context_length: 1_048_576 },
+                    { id: "b/known", architecture: { modality: "text->text" } },
+                    { id: "c/bogus", architecture: { modality: "text->text" }, context_length: "n/a" },
+                ],
+            }),
+        }));
+
+        const hydrated = await hydrateProviderCatalog(providerCatalog, "test-key");
+        const byId = new Map(hydrated.models.map((model) => [model.id, model]));
+        expect(byId.get("a/reported")?.contextWindowTokens).toBe(1_048_576);
+        expect(byId.get("b/known")?.contextWindowTokens).toBe(128_000);
+        expect(byId.get("c/bogus")?.contextWindowTokens).toBeUndefined();
+    });
 });

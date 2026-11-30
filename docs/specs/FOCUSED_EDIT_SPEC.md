@@ -508,6 +508,92 @@ When a focused edit doesn't appear in the preview:
 
 ---
 
+## Whole-version context (ordinary follow-ups) — 2026-12-01
+
+The focused patch above covers a turn aimed at one element. Every other chat follow-up on an
+existing version used to send the artifact cut at `LLM_ARTIFACT_CONTEXT_MAX_CHARS` (16,000) and ask
+for the whole page back. Measured on the beta server (PROMPT_PIPELINE_AND_CONTRACTS_REVIEW §3.5):
+the cut fired in 21 of 21 follow-ups (artifacts were 44–95 KB, so a game's JavaScript was never in
+context), and it was recorded nowhere. The model rewrote parts it had not seen.
+
+### Which version, and how it is sent
+
+`GenerateArtifact` treats a non-focused turn with a base version as a follow-up:
+
+- the declared base `artifactBase.parentSnapshotId` (AL-040) is read **whole from storage** — the
+  request's `currentArtifacts` are capped by the schema (80/20/20 K), so they are not the version;
+  an unknown base is refused with `409 ARTIFACT_BASE_NOT_FOUND`;
+- without a declared base, the request's `currentArtifacts` are used.
+
+The workspace no longer sends `currentArtifacts` on a non-focused follow-up that declares a base
+(focused edits, inspector or code selection, still send them).
+
+**Unsaved code-editor changes.** Because the turn is evolved from the saved version, changes the
+code editor holds that are not a version would be left out silently. The workspace holds such a
+turn (`hasUnsavedEditorChanges`: non-focused turn, saved base, editor differs from it in any file)
+and asks: **Salva e invia** saves the editor content through the normal save path
+(`commitArtifactVersion`) and sends the turn on the version just saved; **Invia senza le
+modifiche** sends on the saved version, leaving the changes in the editor (the new version then
+replaces them); **Annulla** sends nothing. A failed save sends nothing and says so.
+
+The version goes at the head of the last user message, **every file in full**, plain text (no
+truncation, no encoding: models read plain code best, and base64 would inflate tokens), one
+labelled block per file (`=== html === … === end html ===`), `data-pf-id` annotations removed. The
+system prompt and the history before it are the prefix a provider can cache. The history is sent
+without repeated entries (`dedupeHistory`: an entry equal to the previous one, or a last user entry
+equal to the message being sent, is dropped — 13 of 24 stored follow-ups carried such a pair) and
+keeps its own cap (`LLM_HISTORY_MAX_CHARS`) instead of being squeezed to nothing by the artifact.
+
+The output contract is unchanged: the model returns the whole updated artifact, which is committed
+through the one write path (`CommitArtifactVersion`, AL-047).
+
+### When it does not fit: refuse, offer a larger context
+
+Before anything is spent, `assertArtifactContextFits` estimates the prompt at 3 characters per
+token and adds the output reserve (the `max_tokens` the call will request). If that exceeds the
+selected model's context window — `contextWindowTokens` from the catalog, or the platform default
+`LLM_MODEL_CONTEXT_TOKENS` (200,000) for a model whose window the provider does not report — the
+turn is refused with `413 ARTIFACT_CONTEXT_TOO_LARGE` and details
+`{ requiredTokens, estimatedPromptTokens, maxCompletionTokens, availableTokens, availableSource,
+provider, model }`. The version is never cut to make it fit (Rule Zero).
+
+- **Catalog**: `LlmModel.contextWindowTokens` is filled at discovery from the provider's report
+  (OpenRouter `context_length`; LM Studio loaded or max context); a value already known is kept when
+  the provider does not report one.
+- **Background turns**: a step failure keeps the refusal's small structured `details` on the run
+  (`BackgroundRunError.details`, at most 2,000 characters of JSON), so the workspace receives the
+  same numbers as from the direct route.
+- **Workspace**: the refusal opens a dialog (`ContextTooLargeDialog`) stating the tokens needed and
+  available and listing the active, dispatchable chat models whose known window holds the turn,
+  cheapest first. Picking one switches the selector to it and sends the same message again with it
+  (no second optimizer pass). Models whose window is unknown are not offered.
+
+### Recorded
+
+The journal row of a follow-up carries `artifactContext`: characters of each file sent, `source`
+(`stored-base` | `request`), `baseSnapshotId`, the estimated prompt tokens, the output reserve and
+the context window it was checked against (with its source). It is written with the pending row,
+before the provider call, so it exists even when the call fails.
+
+### Rejected option: search/replace edits
+
+Considered and built on a branch, then dropped on 2026-12-01 by the owner: instead of the whole
+page, the model would return exact `{file, search, replace}` edits applied by the server (one repair
+call on a miss). It would have cut output tokens on small changes, but the owner was not convinced
+the model can target the right element reliably, and a full rewrite from the whole version is the
+safer first step. It can be reconsidered with the stress-batch measurements.
+
+### Not changed
+
+- Focused mode (inspector, code selection) still sends its artifact block through the old path,
+  cut at `LLM_ARTIFACT_CONTEXT_MAX_CHARS` when section context is off, and has no fit check. It is
+  not a small change: the focused request's artifacts come from the browser (they include unsaved
+  editor and inspector edits the patch must merge into) and are themselves capped by the request
+  schema (80/20/20 K) and by the workspace, so "whole" would first need the server to read the base
+  from storage and the merge to stop depending on the browser's copy. Open; same treatment applies.
+
+---
+
 ## File Map
 
 | File | Role |
@@ -520,3 +606,5 @@ When a focused edit doesn't appear in the preview:
 | `apps/api/src/presentation/http/routes/llmRoutes.ts` | `isFocusedMode` detection, merge orchestration, both endpoints |
 | `apps/api/src/presentation/http/routes/previewSnapshotRoutes.ts` | Calls `injectStableIds` before every snapshot save |
 | `packages/contracts/src/llm.ts` | `LlmFocusedPatch`, `LlmFocusContext`, `LlmStructuredResponse` types |
+| `apps/api/src/application/llm/llmMessageBuilder.ts` | Whole-version block for follow-ups, `dedupeHistory`, `assertArtifactContextFits` |
+| `apps/web/lib/workspace/contextFit.ts`, `apps/web/components/llm/ContextTooLargeDialog.tsx` | Reading the refusal, models that fit, the dialog that resends with one |

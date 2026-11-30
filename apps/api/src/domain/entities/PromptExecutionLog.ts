@@ -110,7 +110,27 @@ export interface PromptExecutionLog {
      * traceability depends on it.
      */
     resumedFromPromptExecutionId?: string;
+    /**
+     * A follow-up on an existing version (FOCUSED_EDIT_SPEC.md "Whole-version context"): what of
+     * that version was sent — always all of it — and the context budget it was checked against.
+     * Absent on first generations and focused edits.
+     */
+    artifactContext?: PromptExecutionArtifactContext;
     createdAt: Date;
+}
+
+export interface PromptExecutionArtifactContext {
+    /** Characters of each file sent (the whole file, platform ids removed). */
+    htmlChars: number;
+    cssChars: number;
+    jsChars: number;
+    /** "stored-base": read from the declared base version; "request": the artifacts the request carried. */
+    source: "stored-base" | "request";
+    baseSnapshotId?: string;
+    estimatedPromptTokens: number;
+    maxCompletionTokens: number;
+    availableTokens: number;
+    availableSource: "catalog" | "platform-default";
 }
 
 /** Fields known before the provider call is dispatched — everything result-dependent is filled in later via `complete()`. */
