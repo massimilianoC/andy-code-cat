@@ -91,6 +91,13 @@ credential in the visitor's browser require ([Project Data Store](../specs/PROJE
   that does not own 443.
 - `sitesOrigin`, when also set, stays valid: each site keeps its path address there, returned as
   `betaUrl` next to `publicUrl` — the link for testing before the subdomain one is shared.
+- `shortLinkLabels`: labels whose name is kept on the DNS/hosting side as a link on port 443 that
+  redirects to the site (for example sites published before the server owned the wildcard). Their
+  address has no port; every other site's has `publicPort`.
+- `reservedLabels`: names the hosting side uses for something else (the app's landing, mail,
+  service records). A site whose slug is one of them is addressed by its publishId label.
+- Set them in /admin/config or with
+  `set-public-sites.js subdomain <domain> <port> <beta origin> --short a,b --reserved c,d`.
 
 The address is computed at read time by one function, `resolvePublicSiteUrl`
 (`apps/api/src/application/publish/publicSiteAddress.ts`), and returned as `publicUrl` by the publish

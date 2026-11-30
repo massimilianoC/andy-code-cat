@@ -301,6 +301,10 @@ export interface PublicSitesConfig {
     publicDomain: string;
     /** Subdomain mode: port of the site addresses when not 443. */
     publicPort?: number;
+    /** Subdomain mode: labels addressed without the port (short links kept on the hosting side). */
+    shortLinkLabels?: string[];
+    /** Subdomain mode: names used by the hosting side; a site with such a slug is addressed by its publishId. */
+    reservedLabels?: string[];
     /**
      * Origin serving published sites by path, scheme://host[:port]; "" = the API origin. In
      * subdomain mode it is the beta address of each site.
