@@ -98,6 +98,8 @@ export function ArcadeInitialsEntry(props: {
                 ))}
             </div>
 
+            {!touch ? <p className="text-center text-sm text-slate-400">{t("arcade.initialsControls")}</p> : null}
+
             {touch ? (
                 <div className="grid w-full max-w-sm grid-cols-9 gap-1 [@media(max-height:520px)]:max-w-xl [@media(max-height:520px)]:grid-cols-[repeat(13,minmax(0,1fr))]" aria-label={t("arcade.keypad")}>
                     {INITIALS_ALPHABET.split("").map((char) => (

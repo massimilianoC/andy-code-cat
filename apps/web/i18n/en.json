@@ -1271,7 +1271,8 @@
       "leaderboard": "Leaderboard",
       "fullscreen": "Full screen",
       "shelf": "Back to the shelf"
-    }
+    },
+    "initialsControls": "START / Enter saves · A / Space next letter · B previous letter · SELECT / Esc skips"
   },
   "projectData": {
     "title": "Project data",
