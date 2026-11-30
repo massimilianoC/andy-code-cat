@@ -122,9 +122,17 @@ function buildAuthHeader(apiKey: string | undefined, authType?: "api-key" | "bea
 type DiscoveredModel = {
     id?: string;
     architecture?: { modality?: string };
+    /** OpenRouter: the model's context window in tokens. */
+    context_length?: number;
     pricing?: { prompt?: string; completion?: string };
     supported_parameters?: string[];
 };
+
+/** A positive integer token count, or undefined. */
+function contextWindowOf(value: unknown): number | undefined {
+    const n = typeof value === "number" ? value : Number(value);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined;
+}
 
 function inferCapabilities(input: { id: string; modality?: string }): string[] {
     const modality = (input.modality ?? "").toLowerCase();
@@ -245,6 +253,8 @@ export async function hydrateProviderCatalog(
             ? nativeModels.map((model) => ({
                 id: model.id,
                 architecture: { modality: model.type === "embeddings" ? "text->embedding" : "text->text" },
+                // What the loaded instance accepts; the model's maximum when it is not loaded.
+                context_length: model.loaded_context_length ?? model.max_context_length,
             }))
             : ((await response!.json().catch(() => ({})) as { data?: DiscoveredModel[] }).data ?? []);
 
@@ -325,6 +335,9 @@ export async function hydrateProviderCatalog(
                     supportedParameters: model.supported_parameters ?? existing?.supportedParameters,
                     ...(priceInputUsdPerM !== undefined ? { priceInputUsdPerM } : {}),
                     ...(priceOutputUsdPerM !== undefined ? { priceOutputUsdPerM } : {}),
+                    ...(contextWindowOf(model.context_length) ?? existing?.contextWindowTokens
+                        ? { contextWindowTokens: contextWindowOf(model.context_length) ?? existing?.contextWindowTokens }
+                        : {}),
                 });
             });
 

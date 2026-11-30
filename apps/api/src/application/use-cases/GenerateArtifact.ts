@@ -23,7 +23,6 @@ import {
     createPreviewSnapshotSchema,
     llmChatPreviewSchema,
     type LlmChatPreviewInput,
-    type LlmChatEditOutcome,
     type LlmChatPreviewResult,
     type LlmPersistedTurn,
     type MediaResolutionMetadata,
@@ -43,12 +42,12 @@ import { readProviderCostUsd } from "../cost/resolveLlmCallCost";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { estimateCost } from "../llm/costPolicy";
 import { emitLlmFailureLog } from "../llm/llmFailureLog";
-import { editViewOf } from "../llm/chatEditPatch";
-import { resolveChatEditReply, type ChatEditBase } from "../llm/chatEditTurn";
 import {
-    assertEditContextFits,
+    artifactViewOf,
+    assertArtifactContextFits,
     buildMessagesWithHistory,
     buildParseFailureStructured,
+    type ArtifactView,
     isGenerationParseFailure,
     resolveUsageWithFallback,
     type LlmMessage,
@@ -298,13 +297,16 @@ export class GenerateArtifact {
     }
 
     /**
-     * The version a chat follow-up edits (FOCUSED_EDIT_SPEC.md "Chat edit patches"). The declared
-     * base (`artifactBase`, AL-040) is read from storage, whole: the client's `currentArtifacts`
-     * are capped by the request schema and must not become the text the edits are applied to.
-     * Without a declared base, the artifacts the request carries are the base. Null when there is
-     * no existing version (a first generation).
+     * The version a follow-up evolves, read whole. The declared base (`artifactBase`, AL-040) comes
+     * from storage: the request's `currentArtifacts` are capped by the schema (80/20/20 K) and the
+     * workspace used to cut them further, so they are not the version. Without a declared base,
+     * the artifacts the request carries are used. Null on a first generation (nothing to evolve).
      */
-    private async resolveChatEditBase(projectId: string, body: LlmChatPreviewInput): Promise<ChatEditBase | null> {
+    private async resolveFollowUpBase(projectId: string, body: LlmChatPreviewInput): Promise<{
+        view: ArtifactView;
+        source: "stored-base" | "request";
+        snapshotId?: string;
+    } | null> {
         const baseId = body.artifactBase?.parentSnapshotId;
         if (baseId) {
             const snapshot = await this.snapshotRepository.findById(projectId, baseId);
@@ -312,20 +314,19 @@ export class GenerateArtifact {
                 throw new HttpError("Artifact base not found", {
                     statusCode: 409,
                     code: "ARTIFACT_BASE_NOT_FOUND",
-                    userMessage: "La versione su cui applicare la modifica non esiste più. Ricarica il progetto e riprova.",
+                    userMessage: "La versione su cui basare la modifica non esiste più. Ricarica il progetto e riprova.",
                     details: { parentSnapshotId: baseId },
                 });
             }
-            if (snapshot.artifacts.html || snapshot.artifacts.css || snapshot.artifacts.js) {
-                return { view: editViewOf(snapshot.artifacts), snapshotId: snapshot.id };
-            }
-            return null;
+            const { html, css, js } = snapshot.artifacts;
+            return html || css || js
+                ? { view: artifactViewOf(snapshot.artifacts), source: "stored-base", snapshotId: snapshot.id }
+                : null;
         }
         const current = body.currentArtifacts;
-        if (current && (current.html || current.css || current.js)) {
-            return { view: editViewOf(current) };
-        }
-        return null;
+        return current && (current.html || current.css || current.js)
+            ? { view: artifactViewOf(current), source: "request" }
+            : null;
     }
 
     private async run(
@@ -354,8 +355,8 @@ export class GenerateArtifact {
             && (body.currentArtifacts.html || body.currentArtifacts.css || body.currentArtifacts.js)
         );
         const sectionOpts = tryBuildSectionContextOpts(isFocusedMode, body);
-        // Chat edit patches: a follow-up on an existing version edits that version, seen whole.
-        const chatEditBase = isFocusedMode ? null : await this.resolveChatEditBase(input.projectId, body);
+        // A follow-up on an existing version sends that version whole (FOCUSED_EDIT_SPEC.md).
+        const followUpBase = isFocusedMode ? null : await this.resolveFollowUpBase(input.projectId, body);
         const context = await this.resolvePromptExecution.execute({
             projectId: input.projectId,
             userId: input.userId,
@@ -370,7 +371,6 @@ export class GenerateArtifact {
                 focusContext: body.focusContext!,
                 pageMap: sectionOpts?.pageMap,
             } : undefined,
-            chatEditMode: Boolean(chatEditBase),
             pipelineRunId: body.pipelineRunId,
         });
         const effectiveSystemPrompt = context.systemPrompt;
@@ -382,16 +382,31 @@ export class GenerateArtifact {
             body.currentArtifacts,
             body.focusContext,
             sectionOpts,
-            chatEditBase?.view,
+            followUpBase?.view,
         );
-        // Refused before anything is spent: the whole version must fit, it is never cut.
-        const editContext = chatEditBase
+        // Refused before anything is spent: the whole version must fit the selected model, it is
+        // never cut. The numbers let the workspace offer a model with a larger context.
+        const maxCompletionTokens = resolveChatPreviewMaxTokens(body.max_tokens);
+        const budget = followUpBase
+            ? assertArtifactContextFits({
+                messages,
+                maxCompletionTokens,
+                provider: context.providerCatalog.provider,
+                model: context.modelId,
+                contextWindowTokens: context.providerCatalog.models.find((model) => model.id === context.modelId)?.contextWindowTokens,
+            })
+            : undefined;
+        const artifactContext = followUpBase && budget
             ? {
-                base: chatEditBase,
-                estimatedPromptTokens: assertEditContextFits({
-                    messages,
-                    maxCompletionTokens: resolveChatPreviewMaxTokens(body.max_tokens),
-                }).estimatedPromptTokens,
+                htmlChars: followUpBase.view.html.length,
+                cssChars: followUpBase.view.css.length,
+                jsChars: followUpBase.view.js.length,
+                source: followUpBase.source,
+                ...(followUpBase.snapshotId ? { baseSnapshotId: followUpBase.snapshotId } : {}),
+                estimatedPromptTokens: budget.estimatedPromptTokens,
+                maxCompletionTokens: budget.maxCompletionTokens,
+                availableTokens: budget.availableTokens,
+                availableSource: budget.availableSource,
             }
             : undefined;
         assertPromptTraceParity({
@@ -452,6 +467,7 @@ export class GenerateArtifact {
             // Interrupted-run recovery (docs/specs/INTERRUPTED_RUN_RECOVERY.md §3bis) — the
             // only new field a resumed generation adds. Absent on every ordinary turn.
             resumedFromPromptExecutionId: body.resumedFromPromptExecutionId,
+            ...(artifactContext ? { artifactContext } : {}),
         });
         const promptExecutionLogId = pendingLog.id;
         journal.pendingWritten(promptExecutionLogId);
@@ -461,7 +477,7 @@ export class GenerateArtifact {
             provider: context.providerCatalog.provider,
             model: context.modelId,
             ...(streaming ? { stream: true } : {}),
-            maxTokens: resolveChatPreviewMaxTokens(body.max_tokens),
+            maxTokens: maxCompletionTokens,
             temperature: body.temperature ?? 0.4,
             messages,
             thinkingBudget: body.thinking_budget,
@@ -485,22 +501,6 @@ export class GenerateArtifact {
 
         const result = await this.finalize({
             input, startedAt, body, context, messages, isFocusedMode, reply, promptExecutionLogId,
-            editContext,
-            repair: (repairMessages) => this.dispatchSingle({
-                endpoint,
-                headers,
-                requestBody: JSON.stringify(buildChatCompletionRequestBody({
-                    provider: context.providerCatalog.provider,
-                    model: context.modelId,
-                    maxTokens: resolveChatPreviewMaxTokens(body.max_tokens),
-                    temperature: body.temperature ?? 0.4,
-                    messages: repairMessages,
-                    thinkingBudget: body.thinking_budget,
-                })),
-                context,
-                messages: repairMessages,
-                signal: input.abortSignal,
-            }),
         });
         journal.journalClosed();
         if (body.conversationId) {
@@ -515,10 +515,9 @@ export class GenerateArtifact {
         requestBody: string;
         context: LlmRuntimeContext;
         messages: LlmMessage[];
-        signal?: AbortSignal;
     }): Promise<ProviderReply> {
         const { context } = args;
-        const sfRes = await fetch(args.endpoint, { method: "POST", headers: args.headers, body: args.requestBody, signal: args.signal });
+        const sfRes = await fetch(args.endpoint, { method: "POST", headers: args.headers, body: args.requestBody });
         const sfJson = await sfRes.json().catch(() => ({}));
 
         if (!sfRes.ok) {
@@ -854,7 +853,7 @@ export class GenerateArtifact {
             || result.structured?.chat?.summary?.trim()
             || EMPTY_REPLY_CONTENT).slice(0, 50000);
         const message = addMessageSchema.parse({
-            role: result.generationParseError || result.chatEdit?.applied === false ? "error" : "assistant",
+            role: result.generationParseError ? "error" : "assistant",
             content,
             metadata: {
                 model: result.model,
@@ -884,10 +883,7 @@ export class GenerateArtifact {
         const artifacts = result.structured?.artifacts;
         const committable = Boolean(artifacts?.html)
             && result.focusPatchApplied !== false
-            && result.generationParseError !== true
-            // Chat edit patches: failed edits and chat-only answers produce no version.
-            && result.chatEdit?.applied !== false
-            && result.chatEdit?.mode !== "none";
+            && result.generationParseError !== true;
         if (!committable || !artifacts) return persisted;
 
         // A form the model declared but described wrongly is refused by the contract: the page
@@ -921,7 +917,7 @@ export class GenerateArtifact {
                 serviceManifest: result.structured?.serviceManifest,
                 // In focused-patch mode the raw reply has artifacts.html=""; the merged html above
                 // is the version, and re-parsing the raw reply would overwrite it with empty.
-                rawLlmResponse: result.focusPatchApplied || result.chatEdit?.mode === "patch" ? undefined : (result.rawResponse ?? undefined),
+                rawLlmResponse: result.focusPatchApplied ? undefined : (result.rawResponse ?? undefined),
                 // AL-029: the element (or code selection) this generation targeted.
                 focusContext: body.focusContext,
                 metadata: {
@@ -997,12 +993,8 @@ export class GenerateArtifact {
         isFocusedMode: boolean;
         reply: ProviderReply;
         promptExecutionLogId: string;
-        /** Chat edit patches: the base version and what of it was sent. */
-        editContext?: { base: ChatEditBase; estimatedPromptTokens: number };
-        /** The one repair call of a chat edit, dispatched like the first one but not streamed. */
-        repair: (messages: LlmMessage[]) => Promise<ProviderReply>;
     }): Promise<LlmChatPreviewResult> {
-        const { input, body, context, messages, isFocusedMode, reply, promptExecutionLogId, editContext } = args;
+        const { input, body, context, messages, isFocusedMode, reply, promptExecutionLogId } = args;
         const streaming = input.transport === "stream";
         const rawReply = reply.rawReply;
 
@@ -1013,48 +1005,6 @@ export class GenerateArtifact {
             hasCurrentArtifacts: Boolean(body.currentArtifacts?.html),
         });
         let structured = parsed.structured ?? buildParseFailureStructured();
-
-        // ── Chat edit patches: edits applied to the base version (at most one repair call) ──
-        let chatEdit: LlmChatEditOutcome | undefined;
-        let repairReply: ProviderReply | undefined;
-        let repairRawReply: string | undefined;
-        if (editContext && !generationParseError && parsed.structured) {
-            if (reply.finishReason === "length" && (parsed.structured.edits || parsed.structured.editIssues)) {
-                // A cut-off edit list parses after repair with its last edits missing: applying it
-                // would commit a change other than the one the model was writing.
-                chatEdit = {
-                    mode: "patch",
-                    edits: parsed.structured.edits?.length ?? 0,
-                    applied: false,
-                    repairUsed: false,
-                    failures: [{ index: parsed.structured.edits?.length ?? 0, reason: "invalid", detail: "the reply was cut off at the output limit" }],
-                    baseSnapshotId: editContext.base.snapshotId,
-                };
-                structured = {
-                    ...structured,
-                    artifacts: { html: "", css: "", js: "" },
-                    chat: {
-                        summary: "La risposta del modello si è interrotta al limite di lunghezza, quindi le modifiche non sono state applicate. Nessuna nuova versione è stata salvata.",
-                        bullets: ["La pagina resta quella precedente."],
-                        nextActions: ["Riprova chiedendo una modifica più piccola alla volta."],
-                    },
-                };
-            } else {
-                const turn = await resolveChatEditReply({
-                    structured: parsed.structured,
-                    rawReply,
-                    base: editContext.base,
-                    messages,
-                    repair: async (repairMessages) => {
-                        repairReply = await args.repair(repairMessages);
-                        return repairReply;
-                    },
-                });
-                structured = turn.structured;
-                chatEdit = turn.outcome;
-                repairRawReply = turn.repairRawReply;
-            }
-        }
         let mediaResolutionMetadata: MediaResolutionMetadata | undefined;
         let focusPatchApplied: boolean | undefined;
         let focusPatchParseError: boolean | undefined;
@@ -1158,7 +1108,7 @@ export class GenerateArtifact {
                         conversationId: body.conversationId,
                         focusPatchApplied,
                     },
-                    mode: isFocusedMode || chatEdit?.mode === "patch" ? "focused_edit" : "initial_generation",
+                    mode: isFocusedMode ? "focused_edit" : "initial_generation",
                     // Forward deterministic media-resolution steps to the caller in real time.
                     ...(sink?.mediaProgress ? { onProgress: (event: MediaProgressEvent) => sink.mediaProgress!(event) } : {}),
                 });
@@ -1180,25 +1130,11 @@ export class GenerateArtifact {
             }
         }
         const formattedReply = (parsed.parseValid || focusPatchParseError || generationParseError) ? buildFormattedReply(structured) : rawReply;
-        const firstUsage = resolveUsageWithFallback({
+        const resolvedUsage = resolveUsageWithFallback({
             usage: reply.usage,
             messages,
             outputText: rawReply,
         });
-        // A chat edit repair is part of the same turn: its tokens and cost are the turn's.
-        const repairUsage = repairReply
-            ? resolveUsageWithFallback({ usage: repairReply.usage, messages, outputText: repairReply.rawReply })
-            : undefined;
-        const resolvedUsage = repairUsage
-            ? {
-                promptTokens: firstUsage.promptTokens + repairUsage.promptTokens,
-                completionTokens: firstUsage.completionTokens + repairUsage.completionTokens,
-                totalTokens: firstUsage.totalTokens + repairUsage.totalTokens,
-            }
-            : firstUsage;
-        const providerCostUsd = repairReply && (reply.providerCostUsd !== undefined || repairReply.providerCostUsd !== undefined)
-            ? (reply.providerCostUsd ?? 0) + (repairReply.providerCostUsd ?? 0)
-            : reply.providerCostUsd;
         this.userRepository.incrementTokensConsumed(input.userId, resolvedUsage.totalTokens).catch(() => { });
 
         const result: LlmChatPreviewResult = {
@@ -1223,7 +1159,6 @@ export class GenerateArtifact {
             mediaResolution: mediaResolutionMetadata,
             focusPatchApplied,
             focusPatchParseError,
-            ...(chatEdit ? { chatEdit } : {}),
             generationParseError: generationParseError || undefined,
             provider: context.providerCatalog.provider,
             model: context.modelId,
@@ -1233,7 +1168,7 @@ export class GenerateArtifact {
                 {
                     capability: body.capability,
                     tokenUsage: resolvedUsage,
-                    providerCostUsd,
+                    providerCostUsd: reply.providerCostUsd,
                 },
                 costPolicy(),
             ),
@@ -1304,26 +1239,6 @@ export class GenerateArtifact {
                 },
             });
         }
-        if (chatEdit) {
-            ExecutionLogger.instance.emit({
-                projectId: input.projectId,
-                conversationId: body.conversationId,
-                domain: "llm",
-                eventType: chatEdit.applied ? "chat_edit_applied" : "chat_edit_failed",
-                level: chatEdit.applied ? "info" : "warn",
-                status: chatEdit.applied ? "success" : "failure",
-                durationMs: result.durationMs,
-                metadata: {
-                    mode: chatEdit.mode,
-                    edits: chatEdit.edits,
-                    repairUsed: chatEdit.repairUsed,
-                    rewriteDeclared: chatEdit.rewriteDeclared,
-                    failures: chatEdit.failures,
-                    completionTokens: result.usage?.completionTokens,
-                    ...streamingMeta,
-                },
-            });
-        }
         // ── end execution log ─────────────────────────────────────────────
 
         // ── I11: durable journal completion, AWAITED before the result is delivered ──
@@ -1348,19 +1263,6 @@ export class GenerateArtifact {
             // The reply before parsing and repair: proves not only WHICH prompt produced the
             // artifact but what the model actually emitted.
             rawResponse: result.rawResponse,
-            ...(chatEdit && editContext ? {
-                chatEdit: {
-                    ...chatEdit,
-                    context: {
-                        htmlChars: editContext.base.view.html.length,
-                        cssChars: editContext.base.view.css.length,
-                        jsChars: editContext.base.view.js.length,
-                        estimatedPromptTokens: editContext.estimatedPromptTokens,
-                    },
-                    ...(repairRawReply !== undefined ? { repairRawResponse: repairRawReply } : {}),
-                    ...(repairUsage ? { repairCompletionTokens: repairUsage.completionTokens } : {}),
-                },
-            } : {}),
         });
         if (streaming) {
             await completion.catch(() => { });
@@ -1375,7 +1277,7 @@ export class GenerateArtifact {
             projectId: input.projectId,
             resourceType: ResourceType.LLM_CHAT,
             resourceSubtype: context.modelId,
-            providerCostUsd,
+            providerCostUsd: reply.providerCostUsd,
             precomputedTotalEur: result.costEstimate?.amount,
             units: result.usage ? {
                 promptTokens: result.usage.promptTokens,

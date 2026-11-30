@@ -1158,6 +1158,15 @@
       "cancel": "Annulla",
       "exportSite": "Esporta il sito",
       "exportWithData": "Esporta sito e dati"
+    },
+    "contextTooLarge": {
+      "title": "Il progetto non entra nel contesto del modello",
+      "description": "Per modificarlo il modello deve leggere tutto il codice attuale: servono circa {{required}} token, {{model}} ne accetta {{available}}. Scegli un modello con un contesto più ampio: il messaggio verrà inviato di nuovo con quel modello.",
+      "none": "Nessun modello attivo ha un contesto abbastanza ampio. Chiedi all'amministratore di attivarne uno, oppure usa l'ispettore per modificare un singolo elemento.",
+      "listLabel": "Modelli con contesto sufficiente",
+      "window": "contesto {{tokens}} token",
+      "resend": "Usa e invia di nuovo",
+      "cancel": "Annulla"
     }
   },
   "aiUsagePanel": {

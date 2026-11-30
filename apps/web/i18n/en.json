@@ -1158,6 +1158,15 @@
       "cancel": "Cancel",
       "exportSite": "Export the site",
       "exportWithData": "Export site and data"
+    },
+    "contextTooLarge": {
+      "title": "The project does not fit the model's context",
+      "description": "To change it the model must read all the current code: about {{required}} tokens are needed, {{model}} accepts {{available}}. Pick a model with a larger context: the message will be sent again with it.",
+      "none": "No active model has a large enough context. Ask the administrator to enable one, or use the inspector to change a single element.",
+      "listLabel": "Models with enough context",
+      "window": "{{tokens}} token context",
+      "resend": "Use and resend",
+      "cancel": "Cancel"
     }
   },
   "aiUsagePanel": {

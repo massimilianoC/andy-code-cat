@@ -80,6 +80,8 @@ import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ContextTooLargeDialog from "@/components/llm/ContextTooLargeDialog";
+import { readContextTooLarge, type ContextTooLarge } from "@/lib/workspace/contextFit";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { DisclosurePanel } from "@/components/ui/disclosure-panel";
@@ -309,6 +311,9 @@ function WorkspacePageContent() {
     const [providersCatalog, setProvidersCatalog] = useState<LlmProviderCatalogDto[]>([]);
     const [selectedProvider, setSelectedProvider] = useState<string>("");
     const [selectedModel, setSelectedModel] = useState<string>("");
+    // A follow-up refused because the whole version does not fit the model's context: the message
+    // to resend and the numbers the model picker needs (FOCUSED_EDIT_SPEC.md "Whole-version context").
+    const [contextRefusal, setContextRefusal] = useState<(ContextTooLarge & { content: string }) | null>(null);
     const [pipelineModelOverride, setPipelineModelOverride] = useState<PipelineModelOverrideState | null>(() => {
         const provider = searchParams?.get("preferredProvider") ?? "";
         const model = searchParams?.get("preferredModel") ?? "";
@@ -2175,15 +2180,23 @@ function WorkspacePageContent() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, activeConvId]);
 
-    async function handleSend(e: React.FormEvent) {
-        e.preventDefault();
-        let content = prompt.trim();
+    /**
+     * `resend`: the same message again with another model — the context-too-large dialog. The
+     * message is sent as it was (already optimized, no second optimizer pass) and the model is the
+     * one picked there, not the selector's value of this render.
+     */
+    async function handleSend(e?: React.FormEvent, resend?: { content: string; provider: string; model: string }) {
+        e?.preventDefault();
+        let content = resend ? resend.content : prompt.trim();
         if (!content || !token || sending || conversationLoading || optimizingPrompt) return;
+        const dispatchProviderId = resend?.provider ?? selectedProvider;
+        const dispatchModel = resend?.model ?? selectedModel;
+        const dispatchProvider = providersCatalog.find((p) => p.provider === dispatchProviderId) ?? null;
 
         // Auto-optimize pipeline: run optimizer first, then send with the result.
         // The ref wins over the state: a handoff that arrives asynchronously (the I15 run fetch)
         // sets it after this component has already rendered with autoOptimize = true.
-        if (autoOptimize && !autoOptimizeSuppressedByHandoffRef.current) {
+        if (!resend && autoOptimize && !autoOptimizeSuppressedByHandoffRef.current) {
             const optimized = await runOptimizeAsync(content);
             if (optimized === null) return; // aborted or failed — don't send
             content = optimized;
@@ -2274,7 +2287,11 @@ function WorkspacePageContent() {
             const htmlLimit = isFocusedRequest ? 80000 : 20000;
             const cssLimit = isFocusedRequest ? 20000 : 10000;
             const jsLimit = isFocusedRequest ? 20000 : 10000;
-            const currentArtifacts = currentArtifactsSource
+            // A follow-up on a saved version is evolved from that version as stored, read whole by
+            // the server from `artifactBase`; only focused edits need the artifacts in the request
+            // (element lookup and patch merge).
+            const sendsBaseOnly = !isFocusedRequest && Boolean(selectedBackendSnapshotIdRef.current);
+            const currentArtifacts = currentArtifactsSource && !sendsBaseOnly
                 ? {
                     html: (currentArtifactsSource.html ?? "").slice(0, htmlLimit),
                     css: (currentArtifactsSource.css ?? "").slice(0, cssLimit),
@@ -2305,16 +2322,16 @@ function WorkspacePageContent() {
                 return undefined;
             })();
 
-            if (currentProvider?.requiresKey && !currentProvider.hasApiKeyConfigured) {
+            if (dispatchProvider?.requiresKey && !dispatchProvider.hasApiKeyConfigured) {
                 throw new ApiError(503, {
-                    error: t("workspace.llmErrors.providerKeyMissing", { provider: currentProvider.provider }),
+                    error: t("workspace.llmErrors.providerKeyMissing", { provider: dispatchProvider.provider }),
                     code: "LLM_PROVIDER_API_KEY_MISSING",
                     status: 503,
-                    userMessage: t("workspace.llmErrors.providerKeyMissing", { provider: currentProvider.provider }),
+                    userMessage: t("workspace.llmErrors.providerKeyMissing", { provider: dispatchProvider.provider }),
                     details: {
-                        provider: currentProvider.provider,
-                        model: selectedModel || undefined,
-                        keyEnvironmentVariable: currentProvider.keyEnvironmentVariable,
+                        provider: dispatchProvider.provider,
+                        model: dispatchModel || undefined,
+                        keyEnvironmentVariable: dispatchProvider.keyEnvironmentVariable,
                     },
                 });
             }
@@ -2341,8 +2358,8 @@ function WorkspacePageContent() {
             const turnRequest = {
                 message: content,
                 assetIds: attachedAssetIds.length > 0 ? attachedAssetIds : undefined,
-                provider: selectedProvider || undefined,
-                model: selectedModel || undefined,
+                provider: dispatchProviderId || undefined,
+                model: dispatchModel || undefined,
                 capability: chatDefaults.capability,
                 pipelineRole: chatDefaults.pipelineRole,
                 temperature: chatDefaults.temperature,
@@ -2675,6 +2692,9 @@ function WorkspacePageContent() {
         } catch (err) {
             const msg = presentLlmError(err);
             setError(msg);
+            // The whole version does not fit this model: offer the models it fits in.
+            const contextTooLarge = readContextTooLarge(err);
+            if (contextTooLarge) setContextRefusal({ ...contextTooLarge, content });
             updateNotification(notifId, {
                 label: t("workspace.notifications.llm.abortedLabel"),
                 status: "error",
@@ -3483,6 +3503,18 @@ function WorkspacePageContent() {
                         })}
                     </div>
                 )}
+                <ContextTooLargeDialog
+                    refusal={contextRefusal}
+                    providers={providersCatalog}
+                    onClose={() => setContextRefusal(null)}
+                    onPick={(provider, model) => {
+                        const content = contextRefusal?.content;
+                        setContextRefusal(null);
+                        setSelectedProvider(provider);
+                        setSelectedModel(model);
+                        if (content) void handleSend(undefined, { content, provider, model });
+                    }}
+                />
                 <form
                     onSubmit={(e) => void handleSend(e)}
                     className="workspace-input-form relative"

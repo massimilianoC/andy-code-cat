@@ -111,40 +111,33 @@ export interface PromptExecutionLog {
      */
     resumedFromPromptExecutionId?: string;
     /**
-     * Chat edit patches (FOCUSED_EDIT_SPEC.md): how a follow-up on an existing version was carried
-     * out, and what of that version was sent. Absent on every other generation.
+     * A follow-up on an existing version (FOCUSED_EDIT_SPEC.md "Whole-version context"): what of
+     * that version was sent — always all of it — and the context budget it was checked against.
+     * Absent on first generations and focused edits.
      */
-    chatEdit?: PromptExecutionChatEdit;
+    artifactContext?: PromptExecutionArtifactContext;
     createdAt: Date;
 }
 
-export interface PromptExecutionChatEdit {
-    mode: "patch" | "rewrite" | "none";
-    /** Edits in the model's reply (first call). */
-    edits: number;
-    applied: boolean;
-    repairUsed: boolean;
-    failures?: Array<{ index: number; file?: string; reason: string; matches?: number; detail?: string }>;
-    rewriteReason?: string;
-    rewriteDeclared?: boolean;
+export interface PromptExecutionArtifactContext {
+    /** Characters of each file sent (the whole file, platform ids removed). */
+    htmlChars: number;
+    cssChars: number;
+    jsChars: number;
+    /** "stored-base": read from the declared base version; "request": the artifacts the request carried. */
+    source: "stored-base" | "request";
     baseSnapshotId?: string;
-    /**
-     * What of the version was sent: the whole of each file, at the head of the last user message
-     * (the system prompt and the history before it form the prefix a provider can cache; the
-     * repair call repeats the whole first exchange as its prefix).
-     */
-    context: { htmlChars: number; cssChars: number; jsChars: number; estimatedPromptTokens: number };
-    /** The repair call's reply as it arrived, when one was made. */
-    repairRawResponse?: string;
-    /** Completion tokens of the repair call (already included in `usage`). */
-    repairCompletionTokens?: number;
+    estimatedPromptTokens: number;
+    maxCompletionTokens: number;
+    availableTokens: number;
+    availableSource: "catalog" | "platform-default";
 }
 
 /** Fields known before the provider call is dispatched — everything result-dependent is filled in later via `complete()`. */
 export type NewPendingPromptExecution = Omit<
     PromptExecutionLog,
     "id" | "createdAt" | "status" | "durationMs" | "usage" | "mediaResolutionSummary" | "costEstimate" | "errorMessage"
-    | "finishReason" | "reasoningTrace" | "rawResponse" | "chatEdit"
+    | "finishReason" | "reasoningTrace" | "rawResponse"
 >;
 
 /**
@@ -168,7 +161,6 @@ export type PromptExecutionCompletion =
         finishReason?: string;
         reasoningTrace?: string;
         rawResponse?: string;
-        chatEdit?: PromptExecutionChatEdit;
     }
     | {
         status: "failed";
