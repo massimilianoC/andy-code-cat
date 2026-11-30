@@ -1352,5 +1352,121 @@
       "perSubject": "up to {{n}} per player",
       "recordBytes": "up to {{size}} per record"
     }
+  },
+  "projectRecords": {
+    "collections": "Collections",
+    "newCollection": "New collection",
+    "newCollectionHint": "Start from a ready-made set of collections, or define your own fields.",
+    "editCollection": "Edit fields",
+    "editCollectionTitle": "Fields of “{{label}}”",
+    "editCollectionHint": "Adding fields is always safe. Removing or retyping a field raises the version; existing records keep their values.",
+    "deleteCollection": "Delete collection",
+    "deleteCollectionTitle": "Delete the collection “{{label}}” and its records",
+    "collectionDeleted_one": "“{{label}}” deleted with {{count}} record.",
+    "collectionDeleted_other": "“{{label}}” deleted with {{count}} records.",
+    "collectionCreated": "Collection “{{label}}” created.",
+    "blueprintCreated": "“{{label}}” collections created.",
+    "collectionSaved": "Fields saved.",
+    "collectionSavedNewVersion": "Fields saved: the collection is now at version {{version}}.",
+    "emptyTitle": "No collections yet",
+    "emptyBody": "Collections hold your site's content — articles, products, events. Create one from a ready-made set or define your own. Nothing here is public yet.",
+    "noRecords": "No records in this collection yet.",
+    "newRecord": "New record",
+    "editRecord": "Edit record",
+    "newRecordTitle": "New record in “{{label}}”",
+    "editRecordTitle": "Edit record in “{{label}}”",
+    "editorHint": "Fields marked * are required.",
+    "required": "required",
+    "fixFields": "Some fields need fixing.",
+    "recordCreated": "Record created.",
+    "recordSaved": "Record saved.",
+    "save": "Save",
+    "create": "Create",
+    "saving": "Saving…",
+    "pickBlueprint": "Choose a set of collections.",
+    "blueprintTaken": "Already in this project.",
+    "invalidDefinition": "The fields are not valid: {{detail}}",
+    "collectionLabel": "Name",
+    "collectionId": "Id: {{id}}",
+    "publicRead": "Published records can be shown on the site (fields marked public only)",
+    "titleField": "Title field",
+    "defaultTitleField": "Title",
+    "fields": "Fields",
+    "versionHint": "Changing a field's type or removing it raises the version; records keep the version they were written with.",
+    "mode": {
+      "blueprint": "Ready-made",
+      "custom": "Custom"
+    },
+    "kind": {
+      "label": "Kind",
+      "content": "Content (draft / published)",
+      "table": "Private table"
+    },
+    "status": {
+      "label": "Status",
+      "all": "All",
+      "draft": "Draft",
+      "published": "Published",
+      "hint": "Only published records will ever be shown on the site; drafts never are."
+    },
+    "columns": {
+      "title": "Title",
+      "updatedAt": "Last change"
+    },
+    "usage": {
+      "records": "{{n}} of {{max}} records",
+      "bytes": "{{size}} of {{max}}",
+      "collections": "{{n}} of {{max}} collections",
+      "near": "This project is close to a limit."
+    },
+    "field": {
+      "label": "Label",
+      "type": "Type",
+      "details": "Details",
+      "required": "Required",
+      "unique": "Unique",
+      "public": "Public",
+      "options": "Options, comma-separated",
+      "refCollection": "Points to",
+      "remove": "Remove field",
+      "add": "Add field"
+    },
+    "types": {
+      "text": "Text",
+      "longtext": "Long text",
+      "number": "Number",
+      "boolean": "Yes / no",
+      "date": "Date",
+      "enum": "Choice",
+      "email": "E-mail",
+      "url": "Link",
+      "image": "Image",
+      "ref": "Link to record"
+    },
+    "issues": {
+      "required": "Required.",
+      "unknown_field": "This field is not part of the collection.",
+      "wrong_type": "Wrong kind of value.",
+      "too_long": "Too long.",
+      "out_of_range": "Out of the allowed range.",
+      "not_an_option": "Not one of the options.",
+      "invalid_format": "Not valid.",
+      "invalid_reference": "Points to something that does not exist in this project.",
+      "duplicate": "Another record already has this value."
+    },
+    "errors": {
+      "PROJECT_RECORDS_INVALID": "Some values are not valid.",
+      "PROJECT_RECORDS_COLLECTION_NOT_FOUND": "This collection no longer exists.",
+      "PROJECT_RECORDS_COLLECTION_EXISTS": "The project already has a collection with this id.",
+      "PROJECT_RECORDS_COLLECTION_REFERENCED": "Another collection points to this one: change it first.",
+      "PROJECT_RECORDS_KIND_CHANGE": "A collection cannot change between content and private table.",
+      "PROJECT_RECORD_NOT_FOUND": "This record no longer exists.",
+      "PROJECT_RECORD_STALE": "Someone changed this meanwhile: reload and try again.",
+      "PROJECT_RECORD_REFERENCED": "Another record points to this one: change that record first.",
+      "PROJECT_RECORD_DUPLICATE": "Another record already has this value in a unique field.",
+      "PROJECT_RECORD_TOO_LARGE": "This record is too large.",
+      "PROJECT_DATA_QUOTA_EXCEEDED": "The project has reached a limit.",
+      "PROJECT_DATA_CONFIRMATION_MISMATCH": "The confirmation does not match."
+    }
   }
 }
