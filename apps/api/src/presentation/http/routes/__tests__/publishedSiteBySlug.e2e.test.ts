@@ -84,7 +84,7 @@ describe("published site by slug — /{slug}/", () => {
 
     it("redirects /{slug} to /{slug}/ so the site's relative assets resolve inside it", async () => {
         const res = await request(app).get(`/${LIVE.slug}`);
-        expect(res.status).toBe(301);
+        expect(res.status).toBe(302);
         expect(res.headers.location).toBe(`/${LIVE.slug}/`);
     });
 
@@ -186,11 +186,11 @@ describe("published site by slug — /{slug}/", () => {
             .send({ publicSites: { urlMode: "path", publicDomain: "", sitesOrigin: "https://sites.example.test:8443" } });
 
         const redirected = await onAppHost();
-        expect(redirected.status).toBe(301);
+        expect(redirected.status).toBe(302);
         expect(redirected.headers.location).toBe(`https://sites.example.test:8443/${LIVE.slug}/style.css?v=1`);
 
         const byId = await request(app).get(`/p/${LIVE.publishId}/`).set("X-Forwarded-Host", "app.example.test");
-        expect(byId.status).toBe(301);
+        expect(byId.status).toBe(302);
         expect(byId.headers.location).toBe(`https://sites.example.test:8443/${LIVE.slug}/`);
 
         // On the sites host itself it is served.
