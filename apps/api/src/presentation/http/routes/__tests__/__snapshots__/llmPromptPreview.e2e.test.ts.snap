@@ -319,30 +319,27 @@ Your output is a raw JSON object. Output the opening { directly — no markdown 
 JSON.parse() must succeed on your raw output without any post-processing.
 
 Inside every JSON string value use SINGLE-backslash escapes:
-- HTML attribute quotes  ->  "  (one backslash + quote)
-- Line break             ->  
-  (one backslash + n)
-- Tab                    ->  	  (one backslash + t)
-- Literal backslash      ->  \\  (two backslashes — only when you need a real backslash)
+- HTML attribute quotes  ->  \\"  (one backslash + quote)
+- Line break             ->  \\n  (one backslash + n)
+- Tab                    ->  \\t  (one backslash + t)
+- Literal backslash      ->  \\\\  (two backslashes — only when you need a real backslash)
 
 COMMON MISTAKE — double-escaping (always wrong):
-  WRONG:  "html": "<html lang=\\"it\\">"  <- produces broken HTML lang="it"
+  WRONG:  "html": "<html lang=\\\\\\"it\\\\\\">"  <- produces broken HTML lang=\\"it\\"
   RIGHT:  "html": "<html lang='it'>"         <- use single quotes, no escaping needed
 
-  WRONG:  "html": "line1\\nline2"           <- produces literal 
- in the page
-  RIGHT:  "html": "line1
-line2"             <- produces an actual line break
+  WRONG:  "html": "line1\\\\nline2"           <- produces literal \\n in the page
+  RIGHT:  "html": "line1\\nline2"             <- produces an actual line break
 
 ANOTHER COMMON MISTAKE — inconsistent escaping (always wrong):
-  WRONG:  opening an attribute with " but closing it with a bare " with no backslash
+  WRONG:  opening an attribute with \\" but closing it with a bare " with no backslash
           This terminates the JSON string prematurely and corrupts the entire output.
-  RIGHT:  If you must use double quotes in HTML, escape ALL of them: open="  close="
+  RIGHT:  If you must use double quotes in HTML, escape ALL of them: open=\\"  close=\\"
   BEST:   Use single quotes for all HTML attributes — no escaping needed at all.
 
 ## HTML ATTRIBUTE QUOTING — critical for JSON safety
 Use single quotes for ALL HTML attributes, never double quotes.
-This is MANDATORY because double quotes inside a JSON string value require " escaping,
+This is MANDATORY because double quotes inside a JSON string value require \\" escaping,
 which is the #1 source of parse failures. Single quotes are valid HTML and need no escaping.
   WRONG: <html lang="it">  <img src="..." alt="...">  <div class="hero">
   RIGHT: <html lang='it'>  <img src='...' alt='...'>  <div class='hero'>
@@ -695,14 +692,14 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     ],
   },
   {
-    "chars": 12831,
+    "chars": 12848,
     "id": "E",
     "key": "preprompt-template",
     "label": "Layer E — Pre-prompt template",
     "source": "project-config+model-template",
     "span": [
       19201,
-      32102,
+      32119,
     ],
   },
   {
@@ -712,8 +709,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer F — Governance system prompt",
     "source": "empty",
     "span": [
-      32102,
-      32102,
+      32119,
+      32119,
     ],
   },
   {
@@ -723,8 +720,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Output budget policy",
     "source": "code-default",
     "span": [
-      32109,
-      36858,
+      32126,
+      36875,
     ],
   },
   {
@@ -734,8 +731,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Request-level system prompt override",
     "source": "empty",
     "span": [
-      36858,
-      36858,
+      36875,
+      36875,
     ],
   },
   {
@@ -745,8 +742,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer Q — Focused edit protocol",
     "source": "empty",
     "span": [
-      36858,
-      36858,
+      36875,
+      36875,
     ],
   },
 ]
