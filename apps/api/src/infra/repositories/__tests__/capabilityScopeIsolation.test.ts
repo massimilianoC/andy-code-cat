@@ -36,7 +36,7 @@ async function seedEach(create: (scope: TenantScope, group: string, rank: number
 const leaderboardSuite: IsolationSuite<MongoLeaderboardRepository> = {
     collection: "leaderboard_scores",
     repository: () => new LeaderboardRepository(),
-    internal: ["col"],
+    internal: ["col", "ensureIndexes"],
     seed: (repo) => seedEach((scope, boardId, rank) => repo.create({ ...scope, boardId }, { player: "ABC", score: rank * 100 })),
     cases: {
         create: async (repo) => ({ returned: await repo.create({ ...TENANT, boardId: "main" }, { player: "NEW", score: 5 }) }),
@@ -88,7 +88,7 @@ const leaderboardSuite: IsolationSuite<MongoLeaderboardRepository> = {
 const formSuite: IsolationSuite<MongoFormSubmissionRepository> = {
     collection: "form_submissions",
     repository: () => new FormRepository(),
-    internal: ["col"],
+    internal: ["col", "ensureIndexes"],
     seed: (repo) => seedEach((scope, formId) => repo.create({ ...scope, formId }, {
         publishId: "pub", snapshotId: "snap", fields: { name: "Ada", email: "ada@example.test" }, privacyNoticeVersion: "v1", ipHash: "h",
     }, IN_A_DAY())),

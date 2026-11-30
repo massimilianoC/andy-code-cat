@@ -103,6 +103,7 @@ describe("project data panel", () => {
         expect(leaderboard).toEqual({
             id: "leaderboard",
             label: "Leaderboards",
+            policy: { maxRecordsPerGroup: 500, atLimit: "keep_best" },
             records: 8,
             lastWriteAt: "2026-11-25T10:08:00.000Z",
             groups: [
@@ -114,7 +115,7 @@ describe("project data panel", () => {
         // A project with no data still lists the capability, with zero records.
         const empty = await as(owner, siteB).get(base(siteB));
         expect(empty.status).toBe(200);
-        expect(empty.body.capabilities).toContainEqual({ id: "leaderboard", label: "Leaderboards", records: 0, groups: [] });
+        expect(empty.body.capabilities).toContainEqual({ id: "leaderboard", label: "Leaderboards", policy: { maxRecordsPerGroup: 500, atLimit: "keep_best" }, records: 0, groups: [] });
     });
 
     it("lists records newest first, paged, filtered by group", async () => {

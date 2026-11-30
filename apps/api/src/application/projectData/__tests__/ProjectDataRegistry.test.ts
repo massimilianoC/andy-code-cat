@@ -9,6 +9,7 @@ function capability(id: string, over: Partial<ProjectDataCapability> = {}): Proj
     return {
         id,
         label: id.toUpperCase(),
+        policy: { atLimit: "refuse" },
         groups: vi.fn(async (): Promise<ProjectDataGroupSummary[]> => []),
         list: vi.fn(async () => ({ items: [], total: 0 })),
         exportRecords: vi.fn(async (): Promise<ProjectDataRecord[]> => []),
@@ -47,6 +48,7 @@ describe("ManageProjectData", () => {
 
     it("summarises every capability, including one with no records", async () => {
         const leaderboard = capability("leaderboard", {
+            policy: { maxRecordsPerGroup: 500, atLimit: "keep_best" },
             groups: vi.fn(async () => [
                 { id: "default", label: "default", records: 2, lastWriteAt: t1 },
                 { id: "speedrun", label: "speedrun", records: 1, lastWriteAt: t2 },
@@ -57,6 +59,7 @@ describe("ManageProjectData", () => {
             {
                 id: "leaderboard",
                 label: "LEADERBOARD",
+                policy: { maxRecordsPerGroup: 500, atLimit: "keep_best" },
                 records: 3,
                 lastWriteAt: t2.toISOString(),
                 groups: [
@@ -64,7 +67,7 @@ describe("ManageProjectData", () => {
                     { id: "speedrun", label: "speedrun", records: 1, lastWriteAt: t2.toISOString() },
                 ],
             },
-            { id: "forms", label: "FORMS", records: 0, groups: [] },
+            { id: "forms", label: "FORMS", policy: { atLimit: "refuse" }, records: 0, groups: [] },
         ]);
     });
 

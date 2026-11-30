@@ -1,7 +1,7 @@
 # Project Data Store — one data layer for N services per project
 
-**Status:** proposal (2026-11-30). D0 is implemented; D1–D5 wait for the owner's go and the
-decisions in §10.
+**Status:** accepted direction (owner, 2026-11-30); D0 and D1 implemented, D2 next. Decisions in §10;
+the hosting of public addresses (§10.1) waits for the infrastructure plan.
 **Owning architecture:** [PLATFORM_CAPABILITY_RUNTIME.md](../architecture/PLATFORM_CAPABILITY_RUNTIME.md)
 (phases C4 "Structured Collections" and C5 "Broader app capabilities"). This document details those
 two phases; where it and that document disagree, that document wins until this one is accepted.
@@ -51,7 +51,11 @@ declares what it needs.
    leaderboards the only way to store a score. `records` does not offer an anonymous append policy
    while forms cover it; if forms are ever moved onto `records`, the forms path is removed in the
    same change.
-6. **Visitor and member credentials only after per-site origins.** Any policy that needs a
+6. **A standard data model, not a database designed by the model.** Platform core (members,
+   roles, project, media, audit) + generic primitives (typed items, categories and tags, relations,
+   bounded custom fields) + sector blueprints built on them (§7.1). The model picks a blueprint and
+   adds fields; it does not design tables, relations or access rules.
+7. **Visitor and member credentials only after per-site origins.** Any policy that needs a
    credential in the visitor's browser (§5, `visitor_own` and the member policies) is blocked until
    each published site has its own origin (KNOWN_ISSUES, "One origin for every site in path mode").
    On a shared origin, one site's script can read another site's storage.
@@ -195,13 +199,31 @@ needs an AL-031 proposal). Until F2, a site reads published records at run time
 search engines. With F2, records can be rendered into the static pages at publish time; that
 choice belongs to the F2 proposal.
 
+### 7.1 Sector blueprints
+
+A blueprint is a named set of `records` instances with fixed core fields, the policies they use
+and the server-side rules no generic CRUD can guarantee. The model chooses blueprints and may add
+custom fields (typed, bounded in number) and labels; the owner approves.
+
+| Blueprint | Instances | Server-side rules (platform code, not generated) |
+|---|---|---|
+| News / blog | articles, categories | slug unique per project; only `published` is public |
+| Catalogue / shop | products, categories, orders | stock never below zero; an order is immutable once confirmed |
+| Events | events, registrations | capacity not exceeded; one registration per e-mail and event |
+| Appointments | services, resources (staff, rooms), availability, bookings | no two bookings overlap on one resource, checked atomically |
+| Light CRM | contacts, notes, tasks | contact e-mail unique per project |
+
+A collection outside every blueprint stays possible as a bounded custom `records` instance,
+approved by the owner, with `owner_only` or `public_read` policies only.
+
 ## 8. Database hardening that comes with it
 
 1. **Isolation contract test for every capability repository** — implemented (D0):
    `apps/api/src/infra/repositories/__tests__/capabilityScopeIsolation.test.ts`. A new repository
    adds a suite; a method without a case fails the test.
-2. **Indexes, TTLs and validators declared in one registry** read by the boot step
-   (`infra/db/ensureDatabaseIndexes.ts`), instead of lazy `createIndex` calls in each repository.
+2. **Indexes created by the boot step** (`infra/db/ensureDatabaseIndexes.ts`), not by lazy
+   `createIndex` calls in each repository — done for the capability collections (D1); the other
+   repositories still to move.
 3. **`$jsonSchema` validators** on the new collections from day one (scope fields required and
    typed); on the existing capability collections first with `validationAction: "warn"`, then
    `"error"` once the logs are clean.
@@ -214,7 +236,7 @@ choice belongs to the F2 proposal.
 | Phase | Delivers | Observable acceptance |
 |---|---|---|
 | **D0** (done) | isolation contract test; migration script with no default URI and no automatic drop; typed admin project filters | the test fails if any repository method leaks or touches another tenant's documents |
-| **D1** | `PlatformCapability` contract (scope, quota, retention, purge, export) implemented by forms and leaderboards; central index registry | no behaviour change; boot log lists every capability collection with its indexes |
+| **D1** (done) | every capability declares its `policy` (retention, quotas, behaviour at the limit) in `ProjectDataCapability`, shown in the data panel; form limits read once (`composition/formSubmissionLimits.ts`) for the submit path and the panel; capability indexes created by the boot step only | no change to what is stored or refused; the panel shows "Limits: …" per capability; the boot index report lists `leaderboard_scores` and `form_submissions` |
 | **D2** | `state` kind with `player_own`: Arcade saves, progress, achievements | a game saves and restores a slot in the shell; two users never see each other's state; the data panel lists and deletes it |
 | **D3** | `records` kind with `owner_only` and `public_read`: content collections edited in the data panel, read by published sites | the owner edits a post, the published site shows it after publish of the record, drafts are never returned |
 | **D4** | per-site origins, visitor tokens, `visitor_own` | a published game keeps a visitor's save across reloads; another site cannot read it |
@@ -222,17 +244,53 @@ choice belongs to the F2 proposal.
 
 Each phase ships with its isolation suite, quota and deletion tests, and a data panel view.
 
-## 10. Decisions needed from the owner
+## 10. Owner decisions (2026-11-30)
 
-1. **Order after D1:** Arcade saves (D2) or site content (D3) first? Recommendation: D2, because it
-   needs no new authentication and reuses the shell.
-2. **Per-site origins (D4):** one subdomain per site under the sites domain (wildcard DNS and
-   certificate on the reverse proxy) or the CSP `sandbox` directive with server-issued nonces?
-   Recommendation: subdomains; they also prepare custom domains.
-3. **Members (D5):** project-scoped accounts with e-mail and password, or magic links only?
-   Recommendation: magic links first (no passwords stored per project), which needs an e-mail
-   provider — a cost decision.
-4. **Quota defaults** in §4.5: confirm or change.
+### 10.1 Addresses: two tracks
+
+- **Beta track:** path addresses on the existing sites origin (`/{slug}/`, `/p/{publishId}/`), for
+  testing before a release. Sites there share one origin, so capabilities that keep a credential
+  in the browser (`visitor_own`, member policies) are refused on it — refused, not substituted.
+- **Public track:** one subdomain per site under a wildcard zone served by the same installation
+  (the zone and the port are fixed by the infrastructure plan; demo use, search indexing is not a
+  goal), and later customers' own domains. Every site there has its own origin and can use every
+  capability.
+- A short link on port 443 may redirect to the public address when the server answers on a
+  non-standard port; the redirect lives on the DNS/hosting side, not in this application.
+- Application change this needs (part of D4): path and subdomain addresses valid at the same time,
+  and a subdomain address that may carry a port.
+
+### 10.2 Members: our own e-mail sign-in, one membership per project
+
+- **Mechanism shared, membership separate.** One sign-in service for every PWA, but a person
+  registers to each project on its own: a member record per project, even for the same e-mail.
+  **No single sign-on across projects.** The project owner is the controller of their members'
+  data; deleting the project deletes its members; no profile follows a person from one customer's
+  site to another.
+- **Sign-in by e-mail link or one-time code**, no passwords stored: single-use tokens kept only as
+  hashes, short expiry, attempt limits, session in an `HttpOnly; Secure; SameSite` cookie on the
+  site's own origin (which is why it needs the public track).
+- **Abuse controls centralised at platform level, identity not.** What protects the platform and
+  its sending reputation is shared across projects without sharing identities: sending rate
+  limits per address, per IP and per project; a suppression list of bounced, complained and
+  abusive addresses keyed by an HMAC of the e-mail (no readable address, no link to the projects
+  it came from); a disposable-domain list; one transactional e-mail provider whose bounce and
+  complaint feedback feeds the suppression list. Legal basis: security and abuse prevention, kept
+  separate from project data and retention.
+- **Google sign-in later, in parallel:** OpenID Connect per project as a second way to prove the
+  same e-mail, without Firebase. Not in the first member release.
+- Until D5, services stay open (no member sign-in): content, forms, Arcade state of the platform
+  user.
+
+### 10.3 Order
+
+D1 → D2 (Arcade saves) → D3 (site content with blueprints) → D4 (public track, visitor state) →
+D5 (members). An e-mail provider is chosen before D5 (cost decision).
+
+### 10.4 Still open
+
+- Quota defaults in §4.5.
+- Wildcard zone name and port of the public track (infrastructure plan).
 
 ## 11. Out of scope
 

@@ -1316,6 +1316,15 @@
     "clearTypeToConfirm": "Type {{id}} to confirm",
     "clearConfirm": "Delete permanently",
     "cleared_one": "{{count}} record removed.",
-    "cleared_other": "{{count}} records removed."
+    "cleared_other": "{{count}} records removed.",
+    "policy": {
+      "label": "Limits",
+      "retention": "Each record is deleted after {{days}} days",
+      "keepBest": "The best {{n}} per group are kept",
+      "perGroup": "up to {{n}} per group",
+      "perProject": "{{n}} per project",
+      "bytes": "{{size}} per project",
+      "none": "No limit: records stay until you delete them"
+    }
   }
 }

@@ -14,6 +14,7 @@ import { MongoFormSubmissionRepository } from "../infra/repositories/MongoFormSu
 import { MongoLeaderboardRepository } from "../infra/repositories/MongoLeaderboardRepository";
 import { MongoPreviewSnapshotRepository } from "../infra/repositories/MongoPreviewSnapshotRepository";
 import { MongoSiteDeploymentRepository } from "../infra/repositories/MongoSiteDeploymentRepository";
+import { formSubmissionLimits } from "./formSubmissionLimits";
 
 export function composeProjectDataCapabilities(): ProjectDataCapability[] {
     return [
@@ -22,6 +23,7 @@ export function composeProjectDataCapabilities(): ProjectDataCapability[] {
             submissions: new MongoFormSubmissionRepository(),
             deployments: new MongoSiteDeploymentRepository(),
             snapshots: new MongoPreviewSnapshotRepository(),
+            limits: formSubmissionLimits(),
         }),
     ];
 }

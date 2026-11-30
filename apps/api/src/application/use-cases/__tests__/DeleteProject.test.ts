@@ -34,6 +34,7 @@ function capability(id: string, removed: number, clear = vi.fn(async () => remov
     return {
         id,
         label: id,
+        policy: { atLimit: "refuse" as const },
         groups: vi.fn(async () => []),
         list: vi.fn(async () => ({ items: [], total: 0 })),
         exportRecords: vi.fn(async () => []),
