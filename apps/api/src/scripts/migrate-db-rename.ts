@@ -6,8 +6,9 @@
  *
  * MongoDB has no native "rename database" command. This script copies every
  * collection — document by document in batches — from the source database to
- * the target database, then verifies the counts, and finally drops the source
- * database once everything is verified.
+ * the target database and verifies the counts. It never drops the source: once
+ * the copy is verified it prints the command that does, for the operator to run
+ * after checking the application on the new database.
  *
  * Usage:
  *
@@ -23,7 +24,9 @@
  * Environment variables (all optional):
  *   MIGRATE_DB_FROM      — source db name to migrate from (default: "pageforge")
  *   MIGRATE_DB_DRY_RUN   — set to "true" to skip all writes
- *   MONGODB_URI          — connection string (falls back to config)
+ *   MONGODB_URI          — connection string, REQUIRED. There is no default: a
+ *                          default of localhost:27017 would reach whatever other
+ *                          MongoDB listens on the host's standard port.
  *   MONGODB_DB_NAME      — target db name (falls back to config)
  */
 
@@ -36,10 +39,14 @@ const BATCH_SIZE = 500;
 
 const SOURCE_DB_NAME = process.env.MIGRATE_DB_FROM?.trim() || "pageforge";
 const TARGET_DB_NAME = process.env.MONGODB_DB_NAME?.trim() || "andy-code-cat";
-const MONGODB_URI = process.env.MONGODB_URI?.trim() || "mongodb://localhost:27017";
+const MONGODB_URI = process.env.MONGODB_URI?.trim() ?? "";
 const DRY_RUN = process.env.MIGRATE_DB_DRY_RUN === "true";
 
 async function run(): Promise<void> {
+    if (!MONGODB_URI) {
+        console.error("MONGODB_URI is not set. Name the instance explicitly (the dev stack publishes MongoDB on 127.0.0.1:27018).");
+        process.exit(1);
+    }
     if (SOURCE_DB_NAME === TARGET_DB_NAME) {
         console.log(`Source and target are the same database "${SOURCE_DB_NAME}". Nothing to do.`);
         return;
@@ -157,9 +164,9 @@ async function run(): Promise<void> {
         }
 
         if (!DRY_RUN) {
-            console.log(`\nAll collections verified. Dropping source database "${SOURCE_DB_NAME}" ...`);
-            await sourceDb.dropDatabase();
-            console.log("Source database dropped.");
+            console.log(`\nAll collections verified. The source database "${SOURCE_DB_NAME}" is left in place.`);
+            console.log(`Once the application works on "${TARGET_DB_NAME}", drop it with:`);
+            console.log(`  mongosh "<uri>" --eval 'db.getSiblingDB("${SOURCE_DB_NAME}").dropDatabase()'`);
         }
 
         console.log("\nMigration complete.");
