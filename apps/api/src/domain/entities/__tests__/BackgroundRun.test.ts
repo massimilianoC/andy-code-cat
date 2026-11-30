@@ -35,3 +35,29 @@ describe("BackgroundRun state machine", () => {
         expect(canTransition("cancelled", "queued")).toBe(false);
     });
 });
+
+describe("BackgroundRun state machine — workspace turns", () => {
+    it("goes queued → generating → snapshotting → done", async () => {
+        const { stepToRun, statusAfter } = await import("../BackgroundRun");
+        const seen: string[] = [];
+        let status: Parameters<typeof stepToRun>[0] = "queued";
+        for (let step = stepToRun(status, "turn"); step; step = stepToRun(status, "turn")) {
+            seen.push(step);
+            status = statusAfter(step, "turn");
+        }
+        expect(seen).toEqual(["generating", "snapshotting"]);
+        expect(status).toBe("done");
+    });
+
+    it("refuses the steps a turn does not have", async () => {
+        const { canTransition, stepToRun, statusAfter } = await import("../BackgroundRun");
+        expect(canTransition("queued", "generating", "turn")).toBe(true);
+        expect(canTransition("queued", "classifying", "turn")).toBe(false);
+        expect(canTransition("snapshotting", "publishing", "turn")).toBe(false);
+        expect(canTransition("snapshotting", "done", "turn")).toBe(true);
+        expect(stepToRun("publishing", "turn")).toBeNull();
+        expect(() => statusAfter("publishing", "turn")).toThrow(/not a step/);
+        // Runs stored before kinds existed keep the six vibe steps.
+        expect(stepToRun("queued")).toBe("classifying");
+    });
+});

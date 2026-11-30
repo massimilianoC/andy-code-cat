@@ -1,6 +1,6 @@
 # Background runs — spec
 
-**Status: MVP delivered (phases 0–3); phase 4 (e-mail, Telegram) not scheduled.** Written 2026-11-23 from the code on `develop` (release
+**Status: MVP delivered (phases 0–3) and workspace turns (§8); phase 4 (e-mail, Telegram) waits for the platform sender.** Written 2026-11-23 from the code on `develop` (release
 2026.11.23.5); decisions in §6 taken by the product owner on 2026-11-23. Delivery state per phase
 in §7.
 
@@ -230,3 +230,35 @@ Added by the product owner on 2026-11-24, after the first live run:
 | 2 | ✅ built | `VibeBackgroundRunSteps` (application) runs each step through what the interactive flow calls: `VibeClassifyStage` (+ the classified preset via `ManageProject`, as the home applies it), `VibePrefillStage` → `guidedIntakeFromDraft` (contracts; the same mapping the launch page fills its form with) → `launchWorkspacePipelineSchema` with `optimizationPolicy: "skip"`, `WorkspaceLaunchStage`, the workspace auto-send (`AddMessage` of the run's canonical brief + `GenerateArtifact`, stream transport, model lock, `CHAT_TURN_DEFAULTS`, idempotency key `bgrun-<runId>-generate`), the version `GenerateArtifact` committed and activated (verified against `preview_snapshots`), `PublishProject`. One composition for API and worker: `composeVibeEntryStages.ts`, `composeGenerationEngine.ts`. Run principal: `guard` re-checks owner (exists, not blocked) and project ownership before every step; every read is scoped by `(userId, projectId)`. Resume: launch reuses a PipelineRun already on the run's project; generation reuses a persisted turn, defers while the journal row is pending, refuses a succeeded-but-unsaved turn; publish reuses a live deployment of the same version. A draft too thin to launch fails as `BACKGROUND_RUN_BRIEF_INCOMPLETE`, a skipped prefill as `BACKGROUND_RUN_BRIEF_UNAVAILABLE` — never invented. Slug proposal: `slugCandidateFrom(project name)` checked with `classifySlugFormat`/`isPublicSiteSlug`/`isCustomSlugTaken`, nothing reserved. Notice: `background_run_done` / `background_run_failed` in `system_notifications` with `workspacePath`, `publicUrl`, `proposedSlug`. Live progress: the worker writes the streamed size (`progress.generatedChars`) every 2 s. Estimate: `EstimateBackgroundRunDuration` — per-step medians of completed runs (≥3), else of the journal (`vibe_intent_classify`, `vibe_intent_prefill`, `chat`/`generate`), else a named default; cached 10 min. Not covered: plan limits (`maxMonthlyTokensK`, `maxPublishedSites`) are not enforced by any path today, background or interactive; the cost ceiling counts succeeded journal rows only |
 | 3 | ✅ built | API: `POST/GET /v1/background-runs`, `GET /v1/background-runs/:id`, `POST /v1/background-runs/:id/cancel` (`backgroundRunRoutes.ts`), per-user limit 429 `BACKGROUND_RUN_LIMIT_REACHED`. Web: **Auto** toggle in the home Vibe chat (`VibeCoreEntry`, remembered per browser, off until switched on; attachments not supported in auto-mode yet, refused with a message) — the click queues the run and returns. The notification manager (`lib/notifications.tsx`) polls the runs (4 s while one is in flight, 30 s otherwise) and shows each as one entry (`BackgroundRunNotification.tsx`): step n/6 with its name, a progress bar and the estimated time to go (`computeBackgroundRunProgress`, labelled as an estimate), cancel; once done, **Apri nel Workspace** (`/workspace/{projectId}?conv=…`, same window) and **Apri il sito** (new window), the proposed address with one-click adoption (`PATCH …/publish/slug`); once failed, the reason by code and **Completa il brief** (`/launch/{projectId}`) or the Workspace. The persistent `background_run_*` notice is merged into the same entry and marked read when dismissed. The home reloads its project list on `andy:projects-changed`, fired when a run is started, renamed or finishes — no page refresh. The launch page fills its form through `guidedIntakeFromDraft`, the same mapping the worker launches |
 | 3.1 | ✅ built | Decisions 6–8: Auto default / Review, "Crea con AI" disabled at the limit (`GET /v1/background-runs` returns `limits: { maxPerUser, active }`), limits in `PlatformConfig.backgroundRuns` via `resolveBackgroundRunLimits` (start route, `BackgroundRunWorker` pool per claim pass, `BackgroundRunEngine` ceiling per run), superadmin card "Background runs". First live run in production (2026-11-24, release 2026.11.24.3): done in 2 min 52 s — classify 7 s, brief 36 s, launch 4 s, generation 124 s (21.8k completion tokens), version and publish < 1 s — €0.093 |
+
+---
+
+## 8. Workspace turns in the background (2026-11-30)
+
+**Owner decision (2026-11-30):** a chat turn in an existing project must survive leaving the page.
+The workspace shows a progress state and the latest generated text, refreshed every 2 s; the
+in-app notification says when the answer is ready.
+
+- **Kind.** A run is `vibe` (a new project, the six steps above) or `turn` (one chat turn on a
+  project and conversation that exist): steps `generating → snapshotting`, no publish
+  (`backgroundRunStepsOf`, `stepToRun/statusAfter/canTransition(…, kind)`). Runs stored before
+  kinds existed are `vibe`.
+- **One engine, one transport for the workspace.** `POST /v1/projects/:projectId/background-runs/turn`
+  takes `{ request, userMessageId }`: `request` is the chat-preview request (same schema, strict,
+  without `idempotencyKey`, which is the run's `bgturn-<runId>`). The worker
+  (`WorkspaceTurnRunSteps`) runs `GenerateArtifact` with it — the engine the interactive route
+  uses — and keeps the result (`background_run_results`, JSON text, TTL 24 h, removed with the
+  project or account). The workspace follows the run (`lib/workspace/backgroundTurn.ts`), shows
+  `progress.previewText` (last 1,200 characters of the stream) and, when done, reads
+  `GET /v1/background-runs/:id/result` and applies it with its existing post-processing. The
+  chat-preview routes stay for API clients; the workspace no longer calls them.
+- **One turn per conversation** (`409 BACKGROUND_RUN_TURN_IN_FLIGHT`). Re-attach:
+  `GET /v1/projects/:projectId/background-runs/turn?conversationId=` — a workspace opened while a
+  turn runs follows it and reloads the conversation and the versions when it ends.
+- **Claim order:** turns before new-project runs (someone is waiting in the page). The per-user
+  limit counts new-project runs only. Cost of a turn = its own journal row.
+- **Failure** is written in the conversation by the worker (role `error`), so the user finds it
+  whether or not the page was open; cancel = the Stop button, which cancels the run.
+- **Not carried:** media-resolution progress events (the version arrives with its media resolved).
+- **Next (E1):** e-mail notification of a finished run, per-user opt-in in the profile, once the
+  platform sender exists.

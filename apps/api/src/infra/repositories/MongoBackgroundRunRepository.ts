@@ -1,11 +1,12 @@
 import { randomUUID } from "crypto";
 import type { Collection, Filter, UpdateFilter } from "mongodb";
-import { BACKGROUND_RUN_TERMINAL_STATUSES } from "@andy-code-cat/contracts";
+import { BACKGROUND_RUN_TERMINAL_STATUSES, type LlmChatPreviewResult } from "@andy-code-cat/contracts";
 import { getDb } from "../db/mongo";
 import {
     canTransition,
     type BackgroundRun,
     type BackgroundRunInput,
+    type BackgroundRunKind,
 } from "../../domain/entities/BackgroundRun";
 import type {
     BackgroundRunRepository,
@@ -13,12 +14,28 @@ import type {
 } from "../../domain/repositories/BackgroundRunRepository";
 
 const COLLECTION = "background_runs";
+/** Results of workspace turns, kept until the workspace applies them (or a day). */
+const RESULTS = "background_run_results";
+const RESULT_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface TurnResultDocument {
+    _id: string;
+    userId: string;
+    projectId: string;
+    /** The result as JSON text: generated content never becomes field names. */
+    resultJson: string;
+    createdAt: Date;
+    expiresAt: Date;
+}
 const TERMINAL = [...BACKGROUND_RUN_TERMINAL_STATUSES];
 
-type BackgroundRunDocument = Omit<BackgroundRun, "id"> & { _id: string };
+/** Claim order: 0 is taken first. A workspace turn has someone waiting for it in the page. */
+const PRIORITY: Record<BackgroundRunKind, number> = { turn: 0, vibe: 1 };
+
+type BackgroundRunDocument = Omit<BackgroundRun, "id"> & { _id: string; priority?: number };
 
 function toEntity(doc: BackgroundRunDocument): BackgroundRun {
-    const { _id, ...rest } = doc;
+    const { _id, priority: _priority, ...rest } = doc;
     return { id: _id, ...rest, lease: rest.lease ?? null };
 }
 
@@ -34,18 +51,30 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
         return db.collection<BackgroundRunDocument>(COLLECTION);
     }
 
+    private async results(): Promise<Collection<TurnResultDocument>> {
+        const db = await getDb();
+        return db.collection<TurnResultDocument>(RESULTS);
+    }
+
     async ensureIndexes(): Promise<void> {
         const col = await this.col();
         await col.createIndex({ status: 1, notBefore: 1, createdAt: 1 }, { name: "claim_order" });
+        await col.createIndex({ status: 1, priority: 1, createdAt: 1 }, { name: "claim_priority_order" });
+        await col.createIndex({ userId: 1, projectId: 1, "input.turn.request.conversationId": 1, status: 1 }, { name: "active_turn" });
         await col.createIndex({ userId: 1, createdAt: -1 }, { name: "owner_recent" });
         await col.createIndex({ "lease.expiresAt": 1 }, { name: "lease_expiry" });
+        const results = await this.results();
+        await results.createIndex({ expiresAt: 1 }, { name: "turn_result_expiry", expireAfterSeconds: 0 });
+        await results.createIndex({ userId: 1, projectId: 1 }, { name: "turn_result_owner" });
     }
 
-    async create(input: { userId: string; projectId: string; input: BackgroundRunInput }): Promise<BackgroundRun> {
+    async create(input: { userId: string; projectId: string; kind: BackgroundRunKind; input: BackgroundRunInput }): Promise<BackgroundRun> {
         const col = await this.col();
         const now = new Date();
         const doc: BackgroundRunDocument = {
             _id: randomUUID(),
+            kind: input.kind,
+            priority: PRIORITY[input.kind],
             userId: input.userId,
             projectId: input.projectId,
             status: "queued",
@@ -77,7 +106,20 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
 
     async countActiveForUser(userId: string): Promise<number> {
         const col = await this.col();
-        return col.countDocuments({ userId, status: { $nin: TERMINAL } } as Filter<BackgroundRunDocument>);
+        // Workspace turns answer a page the user is in; the per-user limit is about new projects.
+        return col.countDocuments({ userId, kind: { $ne: "turn" }, status: { $nin: TERMINAL } } as Filter<BackgroundRunDocument>);
+    }
+
+    async findActiveTurn(userId: string, projectId: string, conversationId: string): Promise<BackgroundRun | null> {
+        const col = await this.col();
+        const doc = await col.findOne({
+            userId,
+            projectId,
+            kind: "turn",
+            "input.turn.request.conversationId": conversationId,
+            status: { $nin: TERMINAL },
+        } as Filter<BackgroundRunDocument>);
+        return doc ? toEntity(doc) : null;
     }
 
     async countLeased(now: Date): Promise<number> {
@@ -110,7 +152,8 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
                 $unset: { notBefore: "" },
                 $inc: { attempts: 1 },
             } as UpdateFilter<BackgroundRunDocument>,
-            { sort: { createdAt: 1 }, returnDocument: "after" },
+            // Runs stored before priorities have none and sort first, as before (oldest first).
+            { sort: { priority: 1, createdAt: 1 }, returnDocument: "after" },
         );
         return doc ? toEntity(doc) : null;
     }
@@ -142,7 +185,7 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
 
     async recordTransition(id: string, workerId: string, transition: RecordBackgroundRunTransition): Promise<BackgroundRun | null> {
         const statusChanges = transition.status !== transition.expectedStatus;
-        if (statusChanges && !canTransition(transition.expectedStatus, transition.status)) {
+        if (statusChanges && !canTransition(transition.expectedStatus, transition.status, transition.kind)) {
             throw new Error(`Illegal background run transition ${transition.expectedStatus} → ${transition.status}`);
         }
         const col = await this.col();
@@ -181,11 +224,19 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
         return doc ? toEntity(doc) : null;
     }
 
-    async recordProgress(id: string, workerId: string, progress: { generatedChars: number }, now: Date): Promise<boolean> {
+    async recordProgress(id: string, workerId: string, progress: { generatedChars: number; previewText?: string }, now: Date): Promise<boolean> {
         const col = await this.col();
         const result = await col.updateOne(
             { _id: id, "lease.workerId": workerId, status: { $nin: TERMINAL } } as Filter<BackgroundRunDocument>,
-            { $set: { progress: { generatedChars: progress.generatedChars, updatedAt: now } } } as UpdateFilter<BackgroundRunDocument>,
+            {
+                $set: {
+                    progress: {
+                        generatedChars: progress.generatedChars,
+                        ...(progress.previewText !== undefined ? { previewText: progress.previewText } : {}),
+                        updatedAt: now,
+                    },
+                },
+            } as UpdateFilter<BackgroundRunDocument>,
         );
         return result.matchedCount === 1;
     }
@@ -218,9 +269,27 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
     }
 
     /** Remove every run of a project, whatever its status (project deletion). */
+    async saveTurnResult(id: string, workerId: string, result: LlmChatPreviewResult): Promise<boolean> {
+        const run = await (await this.col()).findOne({ _id: id, "lease.workerId": workerId } as Filter<BackgroundRunDocument>);
+        if (!run) return false;
+        const now = new Date();
+        await (await this.results()).replaceOne(
+            { _id: id },
+            { userId: run.userId, projectId: run.projectId, resultJson: JSON.stringify(result), createdAt: now, expiresAt: new Date(now.getTime() + RESULT_TTL_MS) },
+            { upsert: true },
+        );
+        return true;
+    }
+
+    async findTurnResult(id: string, userId: string): Promise<LlmChatPreviewResult | null> {
+        const doc = await (await this.results()).findOne({ _id: id, userId, expiresAt: { $gt: new Date() } });
+        return doc ? JSON.parse(doc.resultJson) as LlmChatPreviewResult : null;
+    }
+
     async deleteByProject(projectId: string, userId: string): Promise<number> {
         const col = await this.col();
         const result = await col.deleteMany({ projectId, userId });
+        await (await this.results()).deleteMany({ projectId, userId });
         return result.deletedCount ?? 0;
     }
 
@@ -228,6 +297,7 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
     async deleteByUser(userId: string): Promise<number> {
         const col = await this.col();
         const result = await col.deleteMany({ userId });
+        await (await this.results()).deleteMany({ userId });
         return result.deletedCount ?? 0;
     }
 }

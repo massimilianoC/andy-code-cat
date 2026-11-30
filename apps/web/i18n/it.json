@@ -339,7 +339,8 @@
         "BACKGROUND_RUN_OWNER_BLOCKED": "Account bloccato: la generazione è stata fermata.",
         "BACKGROUND_RUN_PROJECT_GONE": "Il progetto è stato eliminato durante la generazione.",
         "BACKGROUND_RUN_TOO_MANY_ATTEMPTS": "Fermata dopo troppi tentativi di ripresa."
-      }
+      },
+      "turnDone": "Risposta pronta nel Workspace."
     }
   },
   "launch": {
