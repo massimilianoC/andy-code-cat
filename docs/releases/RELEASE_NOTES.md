@@ -10,6 +10,23 @@ database.
 
 ---
 
+## 2026.11.30.6 — Consistent generation instructions
+
+### Fixes
+
+- The instructions given to the model no longer contradict each other (SDK plan review, slice P0):
+  games are told once how controls (AndyArcade.configure), saves (AndyArcade.save/load) and
+  storage work; AOS has a single rule; the form preset and its skill no longer ask for hand-made
+  validation or a backend-less prototype. A test fails on any reintroduced contradiction.
+- Research documents: artifact patterns analysis and SDK plan review (docs/research).
+
+### Upgrade notes
+
+- **Reseed presets** (`docs/runbooks/PRESET_RESEED.md`). Only new generations change; existing
+  versions and published sites are untouched.
+
+---
+
 ## 2026.11.30.5 — Arcade saves
 
 ### Features
