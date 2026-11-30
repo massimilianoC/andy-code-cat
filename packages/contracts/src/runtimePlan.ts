@@ -33,6 +33,8 @@ export const runtimeCapabilitySchema = z.discriminatedUnion("id", [
     }).strict(),
     /** `Andy.site`: pages and the mobile menu, activated by their markers. Client-only. */
     z.object({ id: z.literal("site") }).strict(),
+    /** `Andy.data`: lists and detail pages filled from project records (D3b). */
+    z.object({ id: z.literal("data") }).strict(),
 ]);
 
 export const runtimePlanSchema = z.object({

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ArtifactMediaManifest } from "./mediaManifest";
 import type { MediaResolutionMetadata } from "./mediaResolution";
-import type { ServiceManifestV1 } from "./serviceManifest";
+import type { ServiceManifest } from "./serviceManifest";
 import type { MessageDto } from "./conversation";
 import type { PreviewSnapshotDto } from "./preview";
 
@@ -222,7 +222,7 @@ export interface LlmStructuredResponse {
      */
     mediaManifest?: ArtifactMediaManifest;
     /** Optional, declarative BaaS intent. No endpoint, credential, or executable code may appear here. */
-    serviceManifest?: ServiceManifestV1;
+    serviceManifest?: ServiceManifest;
     /** Why the model's serviceManifest was refused, when it was (the version then has no form). */
     serviceManifestIssues?: string[];
     /** Present only when the LLM operated in focused-edit mode. */

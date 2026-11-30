@@ -36,6 +36,8 @@ export interface RecordIndexEntry {
 
 export interface ProjectRecord {
     id: string;
+    /** Public identifier (RECORD_KEY_PATTERN), unique in the collection, never changed. */
+    key: string;
     ownerUserId: string;
     projectId: string;
     collectionId: string;

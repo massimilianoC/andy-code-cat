@@ -1,4 +1,4 @@
-import { artifactMediaManifestSchema, serviceManifestSchema, splitOversizedFormSteps, type LlmStructuredResponse } from "@andy-code-cat/contracts";
+import { artifactMediaManifestSchema, parseServiceManifest, type LlmStructuredResponse } from "@andy-code-cat/contracts";
 import { jsonrepair } from "jsonrepair";
 
 /**
@@ -377,12 +377,9 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
     const rawServiceManifest =
         coerceManifestCandidate(parsed.serviceManifest)
         ?? coerceManifestCandidate((parsed.artifacts as unknown as Record<string, unknown>)?.serviceManifest);
-    const serviceManifest = rawServiceManifest
-        ? serviceManifestSchema.safeParse(splitOversizedFormSteps(rawServiceManifest))
-        : null;
-    const serviceManifestIssues = serviceManifest && !serviceManifest.success
-        ? serviceManifest.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-        : undefined;
+    // v1 or v2, after the lossless repairs (oversized form steps, seed objects, empty parts).
+    const serviceManifest = rawServiceManifest ? parseServiceManifest(rawServiceManifest) : null;
+    const serviceManifestIssues = serviceManifest && !serviceManifest.success ? serviceManifest.issues : undefined;
 
     return {
         chat: {

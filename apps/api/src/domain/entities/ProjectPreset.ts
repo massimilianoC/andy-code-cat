@@ -498,7 +498,7 @@ CRITERIO DI RIUSCITA:
 Genera un sito di 3-6 pagine in un solo documento, con un menu che porta a ciascuna pagina.
 PAGINE:
 1. home: chi e il progetto, per chi lavora, valore principale, rimandi alle altre pagine.
-2. una pagina per ogni offerta o tema principale (servizi, prodotti, attivita), con card chiare.
+2. una pagina per ogni tema principale (servizi, prodotti, eventi, news): gli elementi che si ripetono sono una lista dati (DATA LISTS), con una pagina di dettaglio quando l'elemento ha piu contenuto di una card.
 3. chi-siamo: storia breve, metodo, persone o credenziali se rilevanti.
 4. contatti: canali, orari, luogo e il modulo di contatto.
 CRITERIO DI RIUSCITA:

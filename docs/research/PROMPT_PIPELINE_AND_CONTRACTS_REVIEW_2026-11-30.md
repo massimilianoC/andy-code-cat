@@ -804,6 +804,30 @@ criteria of §6.
 
 ### 8. (b) Project records read by the site (D3b)
 
+> **Status (2026-12-01, `feat/site-data-d3b`):** implemented as specified below, T1 plus the detail
+> pages of §8.9 (PROJECT_DATA_STORE.md §9.2, ANDY_RUNTIME.md §8). Deviations, each forced by code or
+> by a gap in the text:
+> - **Field ids** are lowercase with underscores (`^[a-z][a-z0-9_]{0,31}$`), not kebab-case: the
+>   HTML parser lowercases attribute names (`data-andy-where-<field>`) and the store's field keys
+>   admit no hyphen.
+> - **Seed records** are `{ key, values: [{ field, value }] }`: strict structured-output providers
+>   allow no free-form keys. The flat `{ key, title, … }` is still accepted and turned into pairs.
+> - **`text`** becomes a single-line store `text` (title, indexed fields) or a multi-line
+>   `longtext` (others), both ≤ 2,000 characters.
+> - **Conflicts:** only a retyped field (or a `table` collection) is `DATA_SCHEMA_CONFLICT`. A field
+>   the instance has and the declaration does not is not a conflict (the owner may add fields); a
+>   declared index the instance lacks is a `fields_added` approval; an `owner_only` instance is a
+>   `made_public` approval.
+> - **Examples** are imported only when the approval creates the collection.
+> - **Refs:** an unexpanded ref to a missing or unpublished target reads as `null` (a draft's key is
+>   never exposed); an expanded target carries its fields without its own refs.
+> - **Default order** is creation order (not `-createdAt`): the in-memory dataset has no dates.
+> - **Preview data** is built by an owner route (`GET /v1/projects/:id/data/preview?snapshotId=`),
+>   not assembled by the workspace from several routes: one place applies the public shape.
+> - **Transport:** the module registers `data` under `platform` (public route or inline dataset,
+>   from the config) and exposes `core.localData(dataset)` for the kit's transport (kit step 2).
+> - **Not done:** the Layer X "PROJECT DATA" line of §8.3.7.
+
 D3a (owner side: `project_records`, instances in `project_capabilities`, data panel create and
 edit, isolation suite) is being built separately. This section specifies what the generated site
 declares and reads. First test scope is marked **T1**; what follows it is marked **T2** and is

@@ -1,6 +1,31 @@
-import { applyAndyRuntime, type AndyModuleId, type AndyTransportName, type ProjectFormSettingsInput, type ServiceManifestV1 } from "@andy-code-cat/contracts";
+import {
+    applyAndyRuntime,
+    collectionsOf,
+    formsManifestOf,
+    type AndyDataRuntimeConfig,
+    type AndyModuleId,
+    type AndyTransportName,
+    type ProjectFormSettingsInput,
+    type ServiceManifest,
+} from "@andy-code-cat/contracts";
 import type { FormRuntimeArtifacts, FormRuntimeCompileResult, PlatformRuntimeDelivery } from "../forms/FormRuntimeAdapter";
 import { compileConfiguredForms } from "../forms/FormRuntimeCompiler";
+
+/** Same-origin base of a published site's data reads (`GET /p/{publishId}/_pf/data/{collection}`). */
+export function siteDataBase(publishId: string): string {
+    return `/p/${publishId}/_pf/data`;
+}
+
+/**
+ * The `data` runtime config of a delivery: the collections the version declares, and, on a
+ * published site, where they are read. Preview and ZIP get the declaration only: the workspace adds
+ * the dataset when it builds the frame, and the export kit its own transport.
+ */
+export function siteDataRuntimeConfig(manifest: ServiceManifest | undefined, publishId?: string): AndyDataRuntimeConfig | null {
+    const collections = collectionsOf(manifest).map((collection) => collection.id);
+    if (collections.length === 0) return null;
+    return { collections, ...(publishId ? { base: siteDataBase(publishId) } : {}) };
+}
 
 /**
  * Prepares a version for one delivery — server-side preview, capture, publish, ZIP — the only way
@@ -13,12 +38,13 @@ import { compileConfiguredForms } from "../forms/FormRuntimeCompiler";
  */
 export function prepareArtifactServices(input: {
     artifacts: FormRuntimeArtifacts;
-    serviceManifest?: ServiceManifestV1;
+    serviceManifest?: ServiceManifest;
     formSettings?: ProjectFormSettingsInput;
     delivery: PlatformRuntimeDelivery;
     /**
      * Set by publish only: the site's publishId, from which capture forms get their same-origin
-     * submit path. Preview and ZIP have no backend and pass none (FORMS_CAPTURE.md).
+     * submit path and data lists their read path. Preview and ZIP have no backend and pass none
+     * (FORMS_CAPTURE.md).
      */
     publishId?: string;
     /** Modules the delivery context always loads; no API delivery forces one today. */
@@ -30,7 +56,7 @@ export function prepareArtifactServices(input: {
     transport?: AndyTransportName;
     exportedAt?: string;
 }): FormRuntimeCompileResult {
-    const compiled = compileConfiguredForms(input.artifacts, input.serviceManifest, input.formSettings, { publishId: input.publishId });
+    const compiled = compileConfiguredForms(input.artifacts, formsManifestOf(input.serviceManifest), input.formSettings, { publishId: input.publishId });
     const runtime = applyAndyRuntime(compiled.artifacts.html, {
         js: compiled.artifacts.js,
         forms: compiled.formsConfig,
@@ -38,6 +64,7 @@ export function prepareArtifactServices(input: {
         delivery: input.delivery,
         transport: input.transport,
         exportedAt: input.exportedAt,
+        data: siteDataRuntimeConfig(input.serviceManifest, input.publishId),
     });
     return {
         artifacts: { ...compiled.artifacts, html: runtime.html },

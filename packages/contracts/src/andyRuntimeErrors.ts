@@ -1,4 +1,5 @@
 import { ARCADE_STATE_ERROR_CODES } from "./arcadeState";
+import { SITE_DATA_ERROR_CODES } from "./siteData";
 
 /**
  * `Andy.site` (docs/specs/ANDY_RUNTIME.md §7). NOT_FOUND: a `#/id` link or `go(id)` names no page;
@@ -21,13 +22,14 @@ export const SITE_ERROR_CODES = ["SITE_PAGE_NOT_FOUND", "SITE_PAGE_INVALID", "SI
 export const ANDY_REFUSED_EVENT = "andy:refused";
 
 /** Capabilities that can refuse an operation, as they appear in `andy:refused`. */
-export const ANDY_CAPABILITIES = ["state", "forms", "site"] as const;
+export const ANDY_CAPABILITIES = ["state", "forms", "site", "data"] as const;
 export type AndyCapability = (typeof ANDY_CAPABILITIES)[number];
 
 export const ANDY_ERROR_CODES = [
     ...ARCADE_STATE_ERROR_CODES,
     "FORMS_UNAVAILABLE",
     ...SITE_ERROR_CODES,
+    ...SITE_DATA_ERROR_CODES,
 ] as const;
 export type AndyErrorCode = (typeof ANDY_ERROR_CODES)[number];
 

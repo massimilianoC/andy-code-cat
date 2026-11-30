@@ -1,6 +1,6 @@
 # Project Data Store — one data layer for N services per project
 
-**Status:** accepted direction (owner, 2026-11-30); D0, D1, D2 and D3a (records, owner side) implemented, D3b next. Decisions in §10;
+**Status:** accepted direction (owner, 2026-11-30); D0, D1, D2, D3a (records, owner side) and D3b (records read by published sites) implemented, D4 next. Decisions in §10;
 the hosting of public addresses (§10.1) waits for the infrastructure plan.
 **Owning architecture:** [PLATFORM_CAPABILITY_RUNTIME.md](../architecture/PLATFORM_CAPABILITY_RUNTIME.md)
 (phases C4 "Structured Collections" and C5 "Broader app capabilities"). This document details those
@@ -239,7 +239,7 @@ approved by the owner, with `owner_only` or `public_read` policies only.
 | **D1** (done) | every capability declares its `policy` (retention, quotas, behaviour at the limit) in `ProjectDataCapability`, shown in the data panel; form limits read once (`composition/formSubmissionLimits.ts`) for the submit path and the panel; capability indexes created by the boot step only | no change to what is stored or refused; the panel shows "Limits: …" per capability; the boot index report lists `leaderboard_scores` and `form_submissions` |
 | **D2** (done, 2026-11-30) | `state` kind with `player_own`: Arcade saves, progress, achievements — `project_state` instance `arcade`, ARCADE_SDK.md "Saves" | a game saves and restores a slot in the shell; two users never see each other's state; the data panel lists and deletes it |
 | **D3a** (done, 2026-11-30) | `records` kind, owner side: collections from blueprints or defined by hand, edited in the data panel; references, unique values, quotas, purge, ZIP dump — §9.1 | the owner creates a category and a product pointing to it; deleting the category is refused while the product points to it; another project or account never reaches them |
-| **D3b** | public read of `public_read` collections by published sites (`Andy.data`, `data-andy-list`, `service-manifest-v2`), after the P2 core runtime | the owner edits a post, the published site shows it after publish of the record, drafts are never returned |
+| **D3b** (done, 2026-12-01) | public read of `public_read` collections by published sites (`Andy.data`, `data-andy-list`, `service-manifest-v2`), after the P2 core runtime | the owner edits a post, the published site shows it after publish of the record, drafts are never returned |
 | **D4** | per-site origins, visitor tokens, `visitor_own` | a published game keeps a visitor's save across reloads; another site cannot read it |
 | **D5** | members (`auth.members`), `member_own`, `member_role`, PWA manifest | a member of one project cannot sign in to another; roles enforced server-side |
 
@@ -294,6 +294,46 @@ What differs from, or adds to, §4–§7:
   boot, `validationAction: "error"`.
 - **Export:** the ZIP dump (EXPORT_AND_PUBLISH_SPEC.md §B1.6) carries `data/records.json` and
   `data/records.definitions.json`; references keep the target's `_id`.
+
+### 9.2 D3b as implemented
+
+Contract `packages/contracts/src/siteData.ts` (declaration, query, codes, runtime module, prompt
+lines) and `serviceManifest.ts` (`service-manifest-v2`, `parseServiceManifest`); application
+`siteData/SiteDataCollections.ts` (review, publish gate, approval, preview data) and
+`siteData/ReadPublishedSiteData.ts`; routes `siteDataRoutes.ts` (owner) and
+`publishedSiteDataRoutes.ts` (public); web `components/siteData/SiteDataApprovalDialog.tsx`,
+`workspace/features/preview/useSiteDataPreview.ts`. Runtime side: ANDY_RUNTIME.md §8.
+
+| Route | Does |
+|---|---|
+| `POST /v1/projects/:projectId/data/collections/approve` body `{ snapshotId, collections: [{ id, publicFields, importSeed }] }` (owner, double sandbox) | re-reads the version's declaration, creates (with its example records) or widens each approved collection, in ref order; idempotent |
+| `GET /v1/projects/:projectId/data/preview?snapshotId=` (owner) | the preview's data: project records (drafts marked, public fields) for collections that exist, the version's examples for the others |
+| `GET /p/{publishId}/_pf/data/{collectionId}[/{key}]` (public, same origin as the site) | rate limit → host rule → live deployment, owner not blocked, project of that owner → declared by the **deployed** version → public-read content collection → query on public indexed fields → published records, public fields |
+
+- **Record key:** every record has a `key` (`^[a-z0-9]+(?:-[a-z0-9]+)*$`, ≤ 48, unique per
+  collection, immutable): given at creation or derived from the title (`-2`, `-3`… on collision),
+  shown in the records editor. It is the only identifier a site sees; refs are stored as record ids
+  and returned as keys.
+- **Lifecycle:** a version never writes project data. Publish refuses with
+  `409 DATA_COLLECTIONS_NOT_APPROVED` (details: the collections, `change` `new` / `fields_added` /
+  `made_public`, fields, seed count) or `409 DATA_SCHEMA_CONFLICT` (a declared field retypes a
+  stored one; a `table` collection cannot be public). The workspace shows the approval dialog
+  (public fields ticked by default, examples imported by default for new collections) and publishes
+  again. Examples are imported only when the approval creates the collection; a later version's
+  examples are reported in the publish response (`seedIgnored`), never imported. Widening adds the
+  missing fields as optional, sets declared indexes (at most 3), the public flags and
+  `public_read`.
+- **Vibe background runs** publish through the same gate: a run whose site declares collections
+  ends at `publishing` with `DATA_COLLECTIONS_NOT_APPROVED` until the owner approves in the
+  workspace.
+- **Public fields only:** the public shape of a collection is its `public` fields; `where`, `sort`
+  and `expand` may name only those. Drafts are never returned, also not as the key of a ref.
+- **Default order:** creation order (seed order for imported examples), ties broken the same way.
+- **Proxy:** on subdomain sites `siteHostGate` lets `GET /p/{publishId}/_pf/data/…` through; a
+  proxy with its own path allow-list in front of the API must forward it too
+  (PUBLISHED_SITE_ADDRESSES.md).
+- **Not yet:** the "PROJECT DATA" line of Layer X for later turns (§8.3.7 of the review), `image`
+  fields on the site, the ZIP's `site/andy-data.js` (export kit step 2).
 
 ## 10. Owner decisions (2026-11-30)
 

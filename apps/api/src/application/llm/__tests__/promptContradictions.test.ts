@@ -85,6 +85,28 @@ describe("prompt layers do not contradict each other", () => {
         }
     });
 
+    it("teaches data lists only to presets that keep content as data, with a manifest version that agrees", async () => {
+        const { buildServiceContractLayer } = await import("../systemPromptLayers");
+        const { PRESET_CATALOG } = await import("../../../domain/entities/ProjectPreset");
+        const { ANDY_DATA_PROMPT_BLOCK, presetUsesSiteData } = await import("@andy-code-cat/contracts");
+        expect(presetUsesSiteData("website-multipage")).toBe(true);
+        for (const preset of PRESET_CATALOG) {
+            const layer = buildServiceContractLayer({ presetId: preset.id });
+            const data = presetUsesSiteData(preset.id);
+            expect(layer.includes(ANDY_DATA_PROMPT_BLOCK), preset.id).toBe(data);
+            if (data) {
+                expect(layer, preset.id).toContain("serviceManifest must be service-manifest-v2");
+                expect(layer, preset.id).not.toContain("serviceManifest must be service-manifest-v1");
+            }
+        }
+        // Repeated items are a data list there: nothing may ask for hand-written cards of them.
+        const handWritten = /con card chiare|write (each|every) (item|card)|one card per (item|product|event)/i;
+        for (const preset of PRESET_CATALOG.filter((item) => presetUsesSiteData(item.id))) {
+            expect(preset.outputSpec.systemPromptModule, preset.id).not.toMatch(handWritten);
+            expect(preset.outputSpec.systemPromptModule, preset.id).toContain("DATA LISTS");
+        }
+    });
+
     it("keeps every copy of a template skill byte-identical", () => {
         const byName = new Map<string, Set<string>>();
         const walk = (dir: string) => {

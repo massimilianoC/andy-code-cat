@@ -2,7 +2,7 @@ import { z } from "zod";
 import { llmFocusContextSchema } from "./llm";
 import { mediaResolutionMetadataSchema } from "./mediaResolution";
 import { dataDashboardArtifactMetadataSchema } from "./datasetBindings";
-import { serviceManifestSchema, type ServiceManifestV1 } from "./serviceManifest";
+import { serviceManifestAnySchema, type ServiceManifest } from "./serviceManifest";
 import type { RuntimePlan } from "./runtimePlan";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -108,7 +108,7 @@ export const createPreviewSnapshotSchema = z.object({
      */
     baseContentHash: contentHashSchema.optional(),
     artifacts: previewArtifactsSchema,
-    serviceManifest: serviceManifestSchema.optional(),
+    serviceManifest: serviceManifestAnySchema.optional(),
     rawLlmResponse: z.string().max(500000).optional(),
     focusContext: llmFocusContextSchema.optional(),
     metadata: previewSnapshotMetadataSchema.optional(),
@@ -137,7 +137,7 @@ export interface PreviewSnapshotDto {
     parentSnapshotId?: string;
     isActive: boolean;
     artifacts: PreviewArtifactsDto;
-    serviceManifest?: ServiceManifestV1;
+    serviceManifest?: ServiceManifest;
     /** Present on responses that compile the artifact for a delivery target. */
     runtimePlan?: RuntimePlan;
     focusContext?: PreviewSnapshotFocusContextDto;

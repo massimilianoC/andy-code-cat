@@ -7,6 +7,8 @@ import type { LocalFileStorage } from "../../infra/storage/LocalFileStorage";
 import type { PublishHistoryRepository } from "../../domain/repositories/PublishHistoryRepository";
 import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
 import type { ProjectFormSettings } from "../../domain/entities/Project";
+import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
+import type { SiteDataSeedIgnoredDto } from "@andy-code-cat/contracts";
 import { prepareArtifactServices } from "../platform-runtime/prepareArtifactServices";
 import { assertGeneratedJavaScriptSyntax } from "../artifacts/generatedJavaScriptSyntax";
 import { assertNoUnresolvedMediaPlaceholders, UnresolvedMediaPlaceholderError } from "../media/assertResolvedMediaPlaceholders";
@@ -271,6 +273,14 @@ export interface PublishProjectInput {
     formSettings?: ProjectFormSettings;
 }
 
+/** The publish gate of site data (D3b): approved collections, or a 409 the owner acts on. */
+export interface SiteDataPublishGate {
+    assertPublishable(scope: { ownerUserId: string; projectId: string }, manifest: PreviewSnapshot["serviceManifest"], snapshotId: string): Promise<SiteDataSeedIgnoredDto[]>;
+}
+
+/** A deployment, plus what the publish has to tell the owner about the site's data. */
+export type PublishedSite = SiteDeployment & { seedIgnored?: SiteDataSeedIgnoredDto[] };
+
 export class PublishProject {
     constructor(
         private deploymentRepo: SiteDeploymentRepository,
@@ -279,9 +289,10 @@ export class PublishProject {
         private assetRepository?: ProjectAssetRepository,
         private historyRepo?: PublishHistoryRepository,
         private platformConfigRepo?: PlatformConfigRepository,
+        private siteData?: SiteDataPublishGate,
     ) { }
 
-    async execute(input: PublishProjectInput): Promise<SiteDeployment> {
+    async execute(input: PublishProjectInput): Promise<PublishedSite> {
         // 1. Resolve snapshot
         const snapshot = input.snapshotId
             ? await this.snapshotRepo.findById(input.projectId, input.snapshotId)
@@ -297,6 +308,12 @@ export class PublishProject {
             snapshotId: snapshot.id,
         });
 
+        // Site data: a version that reads collections publishes only once the owner approved them.
+        const seedIgnored = this.siteData
+            ? await this.siteData.assertPublishable({ ownerUserId: input.userId, projectId: input.projectId }, snapshot.serviceManifest, snapshot.id)
+            : [];
+        const withNotices = (deployment: SiteDeployment): PublishedSite => (seedIgnored.length > 0 ? { ...deployment, seedIgnored } : deployment);
+
         // 2. Validate and check uniqueness of customSlug (if provided)
         if (input.customSlug) {
             const taken = await this.deploymentRepo.isCustomSlugTaken(input.customSlug);
@@ -309,7 +326,7 @@ export class PublishProject {
         const existing = await this.deploymentRepo.findActiveByProjectId(input.projectId);
 
         if (existing) {
-            return this.republish(existing, snapshot.id, snapshot.artifacts, snapshot.serviceManifest, snapshot.metadata, input.userId, input.projectId, input.customSlug, input.presetId, input.formSettings);
+            return withNotices(await this.republish(existing, snapshot.id, snapshot.artifacts, snapshot.serviceManifest, snapshot.metadata, input.userId, input.projectId, input.customSlug, input.presetId, input.formSettings));
         }
 
         // 4. Generate publish ID
@@ -397,14 +414,14 @@ export class PublishProject {
             publishedAt: new Date(),
         }).catch(() => { /* non-critical */ });
 
-        return live ?? deployment;
+        return withNotices(live ?? deployment);
     }
 
     private async republish(
         existing: SiteDeployment,
         snapshotId: string,
         artifacts: { html: string; css: string; js: string },
-        serviceManifest: import("@andy-code-cat/contracts").ServiceManifestV1 | undefined,
+        serviceManifest: import("@andy-code-cat/contracts").ServiceManifest | undefined,
         metadata: import("../../domain/entities/PreviewSnapshot").PreviewSnapshotMetadata | undefined,
         userId: string,
         projectId: string,
