@@ -225,6 +225,8 @@ export interface LlmStructuredResponse {
     serviceManifest?: ServiceManifestV1;
     /** Why the model's serviceManifest was refused, when it was (the version then has no form). */
     serviceManifestIssues?: string[];
+    /** The parser had to split an oversized form step to accept the manifest (recorded by the scanner). */
+    serviceManifestRepaired?: boolean;
     /** Present only when the LLM operated in focused-edit mode. */
     focusPatch?: LlmFocusedPatch;
 }

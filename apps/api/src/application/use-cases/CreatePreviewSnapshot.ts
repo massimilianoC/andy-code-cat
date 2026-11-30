@@ -6,6 +6,7 @@ import type { PreviewSnapshotRepository } from "../../domain/repositories/Previe
 import { HttpError } from "../../presentation/http/errors/httpError";
 import { canonicaliseArtifacts, computeArtifactContentHash } from "../artifacts/artifactContentHash";
 import { extractMediaPlaceholderKeys } from "../media/replaceMediaPlaceholders";
+import { scanArtifact } from "../artifacts/scanner/scanArtifact";
 
 export interface CreatePreviewSnapshotResult {
     snapshot: PreviewSnapshot;
@@ -21,6 +22,11 @@ export interface CreatePreviewSnapshotResult {
      * AL-039. Reported rather than logged here so the application layer stays free of infra.
      */
     baseVerification: "none" | "verified" | "unverifiable";
+    /**
+     * M1 — set when the scanner threw: the version is stored without a profile ("not analysed").
+     * Returned so the caller records it; the write itself never depends on the scanner.
+     */
+    scanError?: string;
 }
 
 export class CreatePreviewSnapshot {
@@ -42,6 +48,8 @@ export class CreatePreviewSnapshot {
         focusContext?: PreviewSnapshot["focusContext"];
         metadata?: PreviewSnapshot["metadata"];
         activate: boolean;
+        /** M1 — facts the scanner may use beyond the artifact: the preset (Arcade checks) and a parser repair. */
+        profileContext?: { presetId?: string; manifestRepaired?: boolean };
     }): Promise<CreatePreviewSnapshotResult> {
         if (input.activate) {
             const unresolvedKeys = extractMediaPlaceholderKeys(input.artifacts);
@@ -98,15 +106,21 @@ export class CreatePreviewSnapshot {
             }
         }
 
+        // Focused edits and WYSIWYG commits do not regenerate a manifest. Preserve the
+        // explicitly selected parent definition rather than silently dropping forms.
+        const serviceManifest = input.serviceManifest ?? parentSnapshot?.serviceManifest;
+        // M1 — like contentHash: computed here over what is stored, a client value is discarded.
+        const { artifactProfile: _clientProfile, ...clientMetadata } = input.metadata ?? {};
+        const scan = this.profile(input.projectId, artifacts, serviceManifest, input.profileContext);
+        const artifactProfile = scan.profile;
+        const { profileContext: _profileContext, ...stored } = input;
         const snapshot = await this.previewSnapshotRepository.create({
-            ...input,
+            ...stored,
             artifacts,
             // Never parent a snapshot to itself, and never invent a parent that no longer exists.
             parentSnapshotId: parentSnapshot?.id,
-            // Focused edits and WYSIWYG commits do not regenerate a manifest. Preserve the
-            // explicitly selected parent definition rather than silently dropping forms.
-            serviceManifest: input.serviceManifest ?? parentSnapshot?.serviceManifest,
-            metadata: { ...input.metadata, contentHash },
+            serviceManifest,
+            metadata: { ...clientMetadata, contentHash, ...(artifactProfile ? { artifactProfile } : {}) },
         });
         const traceIds = input.metadata?.mediaResolution?.traceIds ?? [];
         if (traceIds.length > 0) {
@@ -115,7 +129,27 @@ export class CreatePreviewSnapshot {
 
         await this.linkSourceMessage(input, snapshot.id);
 
-        return { snapshot, created: true, baseVerification };
+        return { snapshot, created: true, baseVerification, ...(scan.error ? { scanError: scan.error } : {}) };
+    }
+
+    /**
+     * The scanner never decides whether a version is saved: a version without a profile is a
+     * version "not analysed". A scanner crash is logged here and returned to the caller (which
+     * records it in the execution log) — reported, never silent.
+     */
+    private profile(
+        projectId: string,
+        artifacts: PreviewSnapshot["artifacts"],
+        serviceManifest: PreviewSnapshot["serviceManifest"],
+        context: { presetId?: string; manifestRepaired?: boolean } | undefined,
+    ): { profile?: ReturnType<typeof scanArtifact>; error?: string } {
+        try {
+            return { profile: scanArtifact({ ...artifacts, serviceManifest, presetId: context?.presetId, manifestRepaired: context?.manifestRepaired }) };
+        } catch (error) {
+            const message = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+            console.error(`[artifact-scan] project ${projectId}: the version is stored without a profile`, message);
+            return { error: message };
+        }
     }
 
     /**
