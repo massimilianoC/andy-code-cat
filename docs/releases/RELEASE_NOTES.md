@@ -10,6 +10,20 @@ database.
 
 ---
 
+## 2026.11.30.7 — Arcade score entry that cannot be skipped by accident
+
+### Fixes
+
+- After a game over only START (Enter) saves the score; A (Space) moves to the next letter, B to the
+  previous one, SELECT (Escape) skips. Input in the first 700 ms after the screen opens is ignored
+  and held keys do not repeat, so the button the game is played with no longer skips the entry.
+
+### Upgrade notes
+
+- None.
+
+---
+
 ## 2026.11.30.6 — Consistent generation instructions
 
 ### Fixes
