@@ -10,6 +10,23 @@ database.
 
 ---
 
+## 2026.11.30.4 — Project data in the ZIP export
+
+### Features
+
+- The ⬇ ZIP button opens a choice: the site alone, or the site with the project's data. With the
+  data, the ZIP carries `data/<capability>.json` (one MongoDB Extended JSON document per line,
+  importable with `mongoimport`), `data/manifest.json` and `data/README.md`, rebuilt at every export.
+  Including the data requires accepting a responsibility declaration (the owner, as data controller,
+  takes charge of the exported copy); its version and time are recorded on the project before any
+  data is read. Spec: EXPORT_AND_PUBLISH_SPEC.md §B1.6.
+
+### Upgrade notes
+
+- None: the site-only export is unchanged and remains the default.
+
+---
+
 ## 2026.11.30.3 — Temporary redirects for site addresses
 
 ### Fixes
