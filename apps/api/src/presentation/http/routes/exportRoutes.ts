@@ -16,6 +16,7 @@ import { exportLayer1Schema } from "@andy-code-cat/contracts";
 import type { RequestWithContext } from "../types";
 import type { ExportRecord } from "../../../domain/entities/ExportRecord";
 import { env } from "../../../config";
+import { composeProjectDataRegistry } from "../../../composition/composeProjectData";
 
 function toDto(record: ExportRecord) {
     return {
@@ -33,6 +34,7 @@ function toDto(record: ExportRecord) {
         errorMessage: record.errorMessage,
         createdAt: record.createdAt.toISOString(),
         readyAt: record.readyAt?.toISOString(),
+        ...(record.data ? { data: { ...record.data, acceptedAt: record.data.acceptedAt.toISOString() } } : {}),
     };
 }
 
@@ -51,7 +53,10 @@ export function createExportRoutes(): Router {
     const conversationRepository = new MongoConversationRepository();
     const sandboxMiddleware = createSandboxMiddleware(projectRepository);
 
-    const exportLayer1Zip = new ExportLayer1Zip(exportRepository, snapshotRepository, localFileStorage, conversationRepository);
+    const exportLayer1Zip = new ExportLayer1Zip(exportRepository, snapshotRepository, localFileStorage, conversationRepository, {
+        registry: composeProjectDataRegistry(),
+        projects: projectRepository,
+    });
     const getExport = new GetExport(exportRepository);
 
     // -----------------------------------------------------------------
@@ -79,6 +84,8 @@ export function createExportRoutes(): Router {
                     snapshotId: body.snapshotId,
                     conversationId: body.conversationId,
                     formSettings: project?.serviceConfig?.forms,
+                    includeData: body.includeData,
+                    dataResponsibility: body.dataResponsibility,
                 });
 
                 res.status(201).json({

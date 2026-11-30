@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import type { Collection } from "mongodb";
 import { getDb } from "../db/mongo";
-import type { ExportRecord, ExportSourceType, AssetPlaceholder } from "../../domain/entities/ExportRecord";
+import type { ExportRecord, ExportSourceType, AssetPlaceholder, ExportDataSummary } from "../../domain/entities/ExportRecord";
 import type { ExportRepository } from "../../domain/repositories/ExportRepository";
 
 const COLLECTION = "export_records";
@@ -22,6 +22,7 @@ interface ExportRecordDocument {
     errorMessage?: string;
     createdAt: Date;
     readyAt?: Date;
+    data?: ExportDataSummary;
 }
 
 function toEntity(doc: ExportRecordDocument): ExportRecord {
@@ -62,11 +63,11 @@ export class MongoExportRepository implements ExportRepository {
         return doc ? toEntity(doc) : null;
     }
 
-    async updateReady(id: string, data: { fileSize: number; fileSha256: string }): Promise<ExportRecord | null> {
+    async updateReady(id: string, data: { fileSize: number; fileSha256: string; data?: ExportDataSummary }): Promise<ExportRecord | null> {
         const col = await this.col();
         const result = await col.findOneAndUpdate(
             { _id: id },
-            { $set: { status: "ready", fileSize: data.fileSize, fileSha256: data.fileSha256, readyAt: new Date() } },
+            { $set: { status: "ready", fileSize: data.fileSize, fileSha256: data.fileSha256, readyAt: new Date(), ...(data.data ? { data: data.data } : {}) } },
             { returnDocument: "after" }
         );
         return result ? toEntity(result) : null;

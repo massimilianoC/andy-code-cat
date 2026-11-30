@@ -137,6 +137,9 @@ translation only if the capability label should be localised later.
   no query language, sort parameter or field selector.
 - **Typed confirmation.** Clearing requires `confirm` to equal the capability id, checked by the
   API, not just the interface.
+- **ZIP export with the data.** The project ZIP can carry every capability's records, importable
+  in MongoDB, after the owner accepts a responsibility declaration (EXPORT_AND_PUBLISH_SPEC.md
+  §B1.6, `application/projectData/projectDataDump.ts`).
 - **Bounded export.** At most `PROJECT_DATA_EXPORT_MAX_RECORDS` records per export; CSV cells are
   protected against formula injection.
 - **Deletion is complete.** Project deletion purges every registered capability. A purge failure is
