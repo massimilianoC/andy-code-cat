@@ -10,6 +10,25 @@ database.
 
 ---
 
+## 2026.11.30.8 — Workspace turns in the background
+
+### Features
+
+- A chat turn in the Workspace is carried by the background worker: you can change page, close
+  the tab or open another project, and the answer is ready when you come back (in-app notice
+  "Risposta pronta"). While you stay, the Workspace shows the progress and the latest generated
+  text, refreshed every 2 seconds; Stop cancels the turn. Opening a conversation whose turn is
+  still running follows it. One turn at a time per conversation; workspace turns are served before
+  new-project runs and do not count against the per-user limit. Spec: BACKGROUND_RUNS.md §8.
+
+### Upgrade notes
+
+- The `worker` service must run the new image (same image as the API). New collection
+  `background_run_results` (TTL 24 h), indexes created by the worker at boot.
+- Live word-by-word streaming in the Workspace is replaced by the 2-second preview.
+
+---
+
 ## 2026.11.30.7 — Arcade score entry that cannot be skipped by accident
 
 ### Fixes
