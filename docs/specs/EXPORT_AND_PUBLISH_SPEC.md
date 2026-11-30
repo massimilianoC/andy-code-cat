@@ -235,12 +235,18 @@ same port as the data panel, so a new capability is exported without further wir
 
 ```
 data/
-├── <capability>.json   ← one MongoDB Extended JSON document per line (mongoimport default format)
-├── manifest.json       ← exportedAt, declaration version, per capability: exported/total/truncated
-└── README.md           ← table of files, mongoimport commands, the declaration's obligations
+├── <capability>.json               ← one MongoDB Extended JSON document per line (mongoimport default format)
+├── records.definitions.json        ← record collections only: one definition per line (fields, types, public flags, schemaVersion)
+├── manifest.json                   ← exportedAt, declaration version, per capability: exported/total/truncated (+ definitions file)
+└── README.md                       ← table of files, mongoimport commands, the declaration's obligations
 ```
 
-Each document: `{ _id, groupId, createdAt: { "$date": … }, data }`. At most
+Each document: `{ _id, groupId, createdAt: { "$date": … }, data }`. For project records
+(`records.json`, PROJECT_DATA_STORE.md D3a) `groupId` is the collection id and `data` is
+`{ status, schemaVersion, revision, updatedAt, publishedAt?, fields }`; a `ref` field holds the `_id`
+of the record it points to, so the relations survive the export. A capability that keeps
+definitions (`ProjectDataCapability.exportDefinitions`) adds `<capability>.definitions.json`, which
+imports into `<capability>_definitions`. At most
 `PROJECT_DATA_EXPORT_MAX_RECORDS` per capability (newest first); a truncated capability is stated in
 `manifest.json` and in both READMEs, never dropped silently. The export record stores the summary
 (`data: { noticeVersion, acceptedAt, capabilities[] }`).

@@ -18,7 +18,10 @@ export class ProjectDataRegistry {
 
     /** Every record of every capability for the project. Used by project deletion. */
     async purgeProject(scope: ProjectDataScope): Promise<Record<string, number>> {
-        const removed = await Promise.all(this.capabilities.map(async (capability) => [capability.id, await capability.clear(scope)] as const));
+        const removed = await Promise.all(this.capabilities.map(async (capability) => [
+            capability.id,
+            capability.purgeProject ? await capability.purgeProject(scope) : await capability.clear(scope),
+        ] as const));
         return Object.fromEntries(removed);
     }
 }

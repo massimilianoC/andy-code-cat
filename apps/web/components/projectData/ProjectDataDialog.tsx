@@ -33,9 +33,12 @@ import {
     type ProjectDataExportFormat,
 } from "@/lib/api/projectData";
 import { pageCount, previewOfData, prettyJson, visibleRange } from "./projectDataView";
+import RecordsPanel from "./RecordsPanel";
 
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
+/** Records are edited, not only browsed: their tab shows the records editor (RecordsPanel). */
+const RECORDS_CAPABILITY_ID = "records";
 
 interface ProjectDataDialogProps {
     projectId: string;
@@ -116,7 +119,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
     }, [projectId, t, token]);
 
     const loadRecords = useCallback(async () => {
-        if (!token || !activeCapabilityId) return;
+        if (!token || !activeCapabilityId || activeCapabilityId === RECORDS_CAPABILITY_ID) return;
         setRecordsLoading(true);
         try {
             setRecordsError(null);
@@ -298,6 +301,9 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                                 aria-labelledby={`project-data-tab-${active.id}`}
                                 className="flex-1 flex flex-col min-h-0 px-6 pb-4 pt-3 gap-3"
                             >
+                                {active.id === RECORDS_CAPABILITY_ID ? (
+                                    <RecordsPanel projectId={projectId} token={token} onChanged={() => void loadSummary()} />
+                                ) : (<>
                                 {/* Toolbar */}
                                 <div className="flex flex-wrap items-end gap-2 shrink-0">
                                     <div className="flex flex-col gap-1">
@@ -418,6 +424,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                                         </span>
                                     </nav>
                                 ) : null}
+                                </>)}
                             </div>
                         </div>
                     )}

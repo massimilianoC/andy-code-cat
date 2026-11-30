@@ -1,7 +1,7 @@
 # Project Data Panel
 
-**Status:** implemented (leaderboards, form submissions, Arcade saves). Other capabilities plug in through
-the same registry.
+**Status:** implemented (leaderboards, form submissions, Arcade saves, project records). Other
+capabilities plug in through the same registry.
 
 The owner of a project sees, in one place, every record a platform capability stored for that
 project — what an arcade game saved as scores, what a published site saved as form submissions —
@@ -104,6 +104,8 @@ A capability implements `ProjectDataCapability`:
 | `exportRecords(scope, groupId?, max)` | Newest first, at most `max` |
 | `deleteRecord(scope, recordId)` | `true` only if a record of this scope was removed |
 | `clear(scope, groupId?)` | One group, or every group when `groupId` is undefined; returns records removed |
+| `purgeProject(scope)` *(optional)* | For a capability that keeps more than records: removes everything it holds; project deletion calls it instead of `clear()` |
+| `exportDefinitions(scope)` *(optional)* | For a capability whose records follow owner-made definitions: those definitions, dumped next to the records in the ZIP |
 
 `scope` is `{ ownerUserId, projectId }`, built by the route from the JWT subject and the sandboxed
 project. A record's `data` is what the owner may see of it — never another project's data, and
@@ -155,3 +157,18 @@ translation only if the capability label should be localised later.
   methods for the panel: `boards`, `listNewest` (index `leaderboard_project_newest`),
   `deleteInProject`, `clear` — all scoped by `{ ownerUserId, projectId }`.
 - Search matches the player name.
+
+## 8. Records capability (D3a)
+
+- id `records`, label "Records"; one group per record collection (`instanceId`), including empty
+  ones; `data = { status, schemaVersion, revision, updatedAt, publishedAt?, fields }`.
+- Backed by `project_records` and `project_capabilities` (definitions), see
+  [PROJECT_DATA_STORE.md](PROJECT_DATA_STORE.md) §9 D3a. Unlike the other capabilities its records
+  are written by the owner: the web panel shows `RecordsPanel` (`apps/web/components/projectData/`)
+  in this tab — collections from a blueprint or defined by hand, a form built from the fields,
+  edit with the revision read, delete — instead of the read-only table.
+- The panel's generic delete and clear follow the editor's rules: a record another record points
+  to, or a collection whose records are pointed to from another collection, is refused with
+  `409 PROJECT_RECORD_REFERENCED` / `PROJECT_RECORDS_COLLECTION_REFERENCED`. Clearing the whole
+  capability removes every record and keeps the definitions; deleting the project removes both
+  (`purgeProject`).
