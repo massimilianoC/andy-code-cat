@@ -339,7 +339,8 @@
         "BACKGROUND_RUN_OWNER_BLOCKED": "Account blocked: the generation was stopped.",
         "BACKGROUND_RUN_PROJECT_GONE": "The project was deleted during the generation.",
         "BACKGROUND_RUN_TOO_MANY_ATTEMPTS": "Stopped after too many resume attempts."
-      }
+      },
+      "turnDone": "Answer ready in the Workspace."
     }
   },
   "launch": {

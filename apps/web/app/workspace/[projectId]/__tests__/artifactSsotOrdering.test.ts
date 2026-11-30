@@ -108,8 +108,9 @@ describe("WP1 step 1 — assistant message never precedes its snapshot in active
 
     it("declares the version it is based on, on the generation request itself (AL-040)", () => {
         const declarations = handleSendSource.split("artifactBase,").length - 1;
-        // the streamed call and the non-streamed fallback
-        expect(declarations).toBe(2);
+        // one request: the turn the background run carries (BACKGROUND_RUNS.md §8); the
+        // non-streamed fallback is gone with the stream
+        expect(declarations).toBe(1);
         expect(handleSendSource).toContain("baseContentHash: certifiedHashOf(generationBaseId)");
     });
 

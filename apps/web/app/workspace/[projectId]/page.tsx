@@ -10,7 +10,6 @@ import {
     getConversation,
     addMessage,
     llmChatPreview,
-    streamLlmChatPreview,
     getLlmProviders,
     logBackgroundTask,
     getLlmPromptConfig,
@@ -36,7 +35,6 @@ import {
     type LlmProviderCatalogDto,
     type LlmFocusContext,
     type LlmChatDefaults,
-    type LlmChatStreamEvent,
     listProjectAssets,
     getProjectAiAnalytics,
     generateProjectImage,
@@ -61,6 +59,21 @@ import MediaInspectorPanel from "../../../components/MediaInspectorPanel";
 import { LlmProviderErrorDialog, type LlmProviderErrorDialogState } from "../../../components/LlmProviderErrorDialog";
 import { MediaGrid, type MediaItem } from "@/components/media";
 import { ExportZipDialog } from "@/components/exports/ExportZipDialog";
+import type { BackgroundRunDto } from "@andy-code-cat/contracts";
+import {
+    cancelBackgroundRun,
+    getActiveWorkspaceTurn,
+    getBackgroundRun,
+    getBackgroundRunResult,
+    startWorkspaceTurnRun,
+} from "../../../lib/api/backgroundRuns";
+import {
+    BackgroundTurnError,
+    BackgroundTurnResultGone,
+    followBackgroundTurn,
+    runWorkspaceTurn,
+    type BackgroundTurnApi,
+} from "../../../lib/workspace/backgroundTurn";
 import { ChevronDown, Columns2, FileText, ImageIcon, Loader2, Mic, Paperclip, RefreshCw, Settings, Square, X } from "lucide-react";
 import { uploadProjectAsset, getProjectAsset, updateProjectAsset } from "../../../lib/api/assets";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
@@ -2103,6 +2116,61 @@ function WorkspacePageContent() {
         setAutoOptimize(true);
     }
 
+    /** Reads the conversation and the versions back from the store after a turn the worker finished. */
+    async function reloadAfterBackgroundTurn() {
+        if (!token || !activeConvId) return;
+        try {
+            const res = await getConversation(token, projectId, activeConvId);
+            setActiveConv(res.conversation);
+        } catch { /* the next load shows it */ }
+        await loadSnapshots(token);
+    }
+
+    // A turn the worker is still generating for this conversation (the page was left and opened
+    // again, or opened in another tab): follow it here, and read the result back when it is done.
+    useEffect(() => {
+        if (!token || !activeConvId || sending) return;
+        let cancelled = false;
+        const controller = new AbortController();
+        void (async () => {
+            const found = await getActiveWorkspaceTurn(token, projectId, activeConvId).catch(() => null);
+            if (cancelled || !found?.run) return;
+            abortControllerRef.current = controller;
+            setSending(true);
+            setActiveOperation("chat");
+            setDraftAnswer(found.run.progress?.previewText ?? "");
+            const api: BackgroundTurnApi = {
+                start: () => Promise.reject(new Error("not used")),
+                get: (id) => getBackgroundRun(token, id),
+                result: (id) => getBackgroundRunResult(token, id),
+                cancel: (id) => cancelBackgroundRun(token, id),
+            };
+            try {
+                await followBackgroundTurn(api, found.run, controller.signal, (run) => {
+                    if (run.progress?.previewText) setDraftAnswer(run.progress.previewText);
+                });
+            } catch (error) {
+                if (!(error instanceof BackgroundTurnResultGone) && !(error instanceof Error && error.name === "AbortError")) {
+                    setError(presentLlmError(error));
+                }
+            } finally {
+                if (!cancelled) {
+                    await reloadAfterBackgroundTurn();
+                    abortControllerRef.current = null;
+                    setSending(false);
+                    setActiveOperation(null);
+                    setDraftAnswer("");
+                    setThinkingText("");
+                }
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+        // Only when the conversation (or the session) changes: a turn sent from this page is followed by handleSend.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, activeConvId]);
+
     async function handleSend(e: React.FormEvent) {
         e.preventDefault();
         let content = prompt.trim();
@@ -2133,7 +2201,6 @@ function WorkspacePageContent() {
         let trackedConversationId: string | null = activeConvId;
         let trackedUserMessageId: string | null = null;
         const streamStartedAt = Date.now();
-        let streamErrorDurationMs: number | undefined;
         const notifId = addNotification({
             label: inspectMode ? t("workspace.notifications.llm.labelFocus") : t("workspace.notifications.llm.label"),
             status: "running",
@@ -2256,134 +2323,41 @@ function WorkspacePageContent() {
             const artifactBase = generationBaseId
                 ? { parentSnapshotId: generationBaseId, baseContentHash: certifiedHashOf(generationBaseId) }
                 : undefined;
+            // The turn is carried by the server's worker (BACKGROUND_RUNS.md §8): leaving the page
+            // does not stop it. The workspace follows the run, shows the latest generated text, and
+            // applies the result — the same object the stream used to end with — exactly as before.
             let llm: Awaited<ReturnType<typeof llmChatPreview>>;
-            let interruptedMeta: Extract<LlmChatStreamEvent, { type: "interrupted" }> | null = null;
+            const turnApi: BackgroundTurnApi = {
+                start: (input) => startWorkspaceTurnRun(token, projectId, input),
+                get: (id) => getBackgroundRun(token, id),
+                result: (id) => getBackgroundRunResult(token, id),
+                cancel: (id) => cancelBackgroundRun(token, id),
+            };
+            const turnRequest = {
+                message: content,
+                assetIds: attachedAssetIds.length > 0 ? attachedAssetIds : undefined,
+                provider: selectedProvider || undefined,
+                model: selectedModel || undefined,
+                capability: chatDefaults.capability,
+                pipelineRole: chatDefaults.pipelineRole,
+                temperature: chatDefaults.temperature,
+                // Fallback source for Layer L when the project has no persisted output
+                // language; the backend still prioritises project.outputLanguage over this.
+                uiLanguage: i18n.language?.split("-")[0] || undefined,
+                history,
+                currentArtifacts,
+                focusContext,
+                pipelineRunId: pipelineRunIdRef.current || undefined,
+                conversationId: convId,
+                artifactBase,
+            };
+            const onTurnUpdate = (run: BackgroundRunDto) => {
+                if (run.progress?.previewText) setDraftAnswer(run.progress.previewText);
+            };
             try {
-                let streamDone = false;
-                let streamResult: Awaited<ReturnType<typeof llmChatPreview>> | null = null;
-                // Single notification updated in-place across media-resolution steps.
-                let mediaNotifId: string | null = null;
-
-                await streamLlmChatPreview(
-                    token,
-                    projectId,
-                    {
-                        message: content,
-                        assetIds: attachedAssetIds.length > 0 ? attachedAssetIds : undefined,
-                        provider: selectedProvider || undefined,
-                        model: selectedModel || undefined,
-                        capability: chatDefaults.capability,
-                        pipelineRole: chatDefaults.pipelineRole,
-                        temperature: chatDefaults.temperature,
-                        // Fallback source for Layer L when the project has no persisted output
-                        // language; the backend still prioritises project.outputLanguage over this.
-                        uiLanguage: i18n.language?.split("-")[0] || undefined,
-                        history,
-                        currentArtifacts,
-                        focusContext,
-                        pipelineRunId: pipelineRunIdRef.current || undefined,
-                        conversationId: convId,
-                        artifactBase,
-                    },
-                    (event) => {
-                        if (event.type === "thinking") {
-                            setThinkingText((prev) => prev + event.content);
-                            return;
-                        }
-
-                        if (event.type === "answer") {
-                            setDraftAnswer((prev) => `${prev}${event.content}`);
-                            return;
-                        }
-
-                        if (event.type === "media_progress") {
-                            // Deterministic media-resolution feedback, surfaced as a single
-                            // live-updating system notification.
-                            const message = (() => {
-                                switch (event.phase) {
-                                    case "start":
-                                        return `Recupero ${event.total ?? 0} immagini dal provider…`;
-                                    case "resolving":
-                                        return `Recupero immagine "${event.mediaKey ?? ""}"…`;
-                                    case "resolved":
-                                        return `Immagine ${event.index ?? 0}/${event.total ?? 0} salvata${event.provider ? ` (${event.provider}${event.fallbackUsed ? " · fallback" : ""})` : ""}.`;
-                                    case "failed":
-                                        return `Immagine "${event.mediaKey ?? ""}" non recuperata (${event.index ?? 0}/${event.total ?? 0}).`;
-                                    case "replacing":
-                                        return "Sostituzione dei placeholder nell'artifact…";
-                                    case "done":
-                                        return `${event.resolvedCount ?? 0}/${event.total ?? 0} immagini pronte.`;
-                                    default:
-                                        return "Elaborazione media…";
-                                }
-                            })();
-                            if (!mediaNotifId) {
-                                mediaNotifId = addNotification({
-                                    label: "Media",
-                                    status: event.phase === "done" ? "done" : "running",
-                                    message,
-                                });
-                            } else {
-                                updateNotification(mediaNotifId, {
-                                    label: "Media",
-                                    status: event.phase === "done" ? "done" : "running",
-                                    message,
-                                });
-                            }
-                            return;
-                        }
-
-                        if (event.type === "done") {
-                            streamDone = true;
-                            streamResult = event.result;
-                            if (event.result.usage) {
-                                setStreamUsageTokens(event.result.usage);
-                            }
-                            return;
-                        }
-
-                        if (event.type === "error") {
-                            streamErrorDurationMs = event.durationMs;
-                            throw new ApiError(event.error?.status ?? 502, event.error ?? { error: event.message });
-                        }
-
-                        if (event.type === "interrupted") {
-                            interruptedMeta = event;
-                            return;
-                        }
-                    },
-                    abortController.signal
-                );
-
-                if (!streamDone || !streamResult) {
-                    throw new Error("Stream ended without final payload");
-                }
-
-                llm = streamResult;
-            } catch (streamErr) {
-                // If the user cancelled, save an interrupted record and bail out — don't fall back to non-streaming.
-                if (streamErr instanceof Error && streamErr.name === "AbortError") {
-                    if (token && convId && interruptedMeta) {
-                        try {
-                            const saved = await addMessage(token, projectId, convId, {
-                                role: "assistant",
-                                content: t("workspace.notifications.llm.abortedContent"),
-                                metadata: {
-                                    model: interruptedMeta.model,
-                                    provider: interruptedMeta.provider,
-                                    finishReason: "interrupted",
-                                    executionTimeMs: interruptedMeta.durationMs,
-                                    tokenUsage: interruptedMeta.usage,
-                                    costEstimate: interruptedMeta.costEstimate,
-                                },
-                            });
-                            setActiveConv((prev) =>
-                                prev ? { ...prev, messages: [...prev.messages, saved.message] } : prev
-                            );
-                        } catch {
-                            // non-blocking — UI will still clear the stream state
-                        }
-                    }
+                llm = await runWorkspaceTurn(turnApi, { request: turnRequest, userMessageId }, abortController.signal, onTurnUpdate);
+            } catch (turnErr) {
+                if (turnErr instanceof Error && turnErr.name === "AbortError") {
                     updateNotification(notifId, {
                         label: t("workspace.notifications.llm.abortedLabel"),
                         status: "error",
@@ -2393,34 +2367,30 @@ function WorkspacePageContent() {
                     setDraftAnswer("");
                     return;
                 }
-                const retryWithoutFocusContext = Boolean(focusContext && isFocusContextValidationError(streamErr));
-
-                if (retryWithoutFocusContext) {
-                    clearSelectedElement();
-                    addNotification({
-                        label: t("workspace.notifications.focusPatch.limitedLabel"),
-                        status: "error",
-                        message: t("workspace.notifications.focusPatch.limited"),
-                    });
+                if (turnErr instanceof BackgroundTurnResultGone) {
+                    // Done, but its result is no longer kept: the turn is in the store; read it back.
+                    await reloadAfterBackgroundTurn();
+                    updateNotification(notifId, { status: "done", message: t("workspace.notifications.llm.doneLabel") });
+                    setThinkingText("");
+                    setDraftAnswer("");
+                    return;
                 }
-
-                llm = await llmChatPreview(token, projectId, {
-                    message: content,
-                    assetIds: attachedAssetIds.length > 0 ? attachedAssetIds : undefined,
-                    provider: selectedProvider || undefined,
-                    model: selectedModel || undefined,
-                    capability: chatDefaults.capability,
-                    pipelineRole: chatDefaults.pipelineRole,
-                    temperature: chatDefaults.temperature,
-                    uiLanguage: i18n.language?.split("-")[0] || undefined,
-                    history,
-                    currentArtifacts,
-                    focusContext: retryWithoutFocusContext ? undefined : focusContext,
-                    pipelineRunId: pipelineRunIdRef.current || undefined,
-                    conversationId: convId,
-                    artifactBase,
+                const retryWithoutFocusContext = Boolean(focusContext && isFocusContextValidationError(turnErr));
+                if (!retryWithoutFocusContext) throw turnErr;
+                clearSelectedElement();
+                addNotification({
+                    label: t("workspace.notifications.focusPatch.limitedLabel"),
+                    status: "error",
+                    message: t("workspace.notifications.focusPatch.limited"),
                 });
+                llm = await runWorkspaceTurn(
+                    turnApi,
+                    { request: { ...turnRequest, focusContext: undefined }, userMessageId },
+                    abortController.signal,
+                    onTurnUpdate,
+                );
             }
+            if (llm.usage) setStreamUsageTokens(llm.usage);
 
             // The engine persisted the turn itself (BACKGROUND_RUNS.md §3.1): the assistant message
             // (role "error" for an unparseable generation, so it never feeds back as history) and,
@@ -2718,7 +2688,8 @@ function WorkspacePageContent() {
                 }
             }
 
-            if (token && trackedConversationId) {
+            // A failed background turn is already recorded in the conversation by the server.
+            if (token && trackedConversationId && !(err instanceof BackgroundTurnError)) {
                 try {
                     const errorSaved = await addMessage(token, projectId, trackedConversationId, {
                         role: "error",
@@ -2739,7 +2710,7 @@ function WorkspacePageContent() {
                         type: "llm_chat_preview",
                         pipelineProfile: "preview-live",
                         input: { prompt: content, role: "dialogue", responseFormatVersion: promptConfigVersion },
-                        output: { durationMs: streamErrorDurationMs ?? (Date.now() - streamStartedAt) },
+                        output: { durationMs: Date.now() - streamStartedAt },
                         error: msg,
                         status: "failed",
                     });

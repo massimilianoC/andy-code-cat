@@ -22,8 +22,13 @@ export interface BackgroundRunNoticeMetadata extends Record<string, unknown> {
     failedStep?: string;
 }
 
-export function workspacePathOf(run: Pick<BackgroundRun, "projectId" | "outputs">): string {
-    const conversationId = run.outputs.launch?.conversationId;
+/** The conversation a run generated into: the one it launched (vibe) or the one it answered (turn). */
+export function conversationOf(run: Pick<BackgroundRun, "outputs" | "input">): string | undefined {
+    return run.outputs.launch?.conversationId ?? run.input.turn?.request.conversationId;
+}
+
+export function workspacePathOf(run: Pick<BackgroundRun, "projectId" | "outputs" | "input">): string {
+    const conversationId = conversationOf(run);
     return conversationId
         ? `/workspace/${run.projectId}?conv=${encodeURIComponent(conversationId)}`
         : `/workspace/${run.projectId}`;
@@ -35,11 +40,27 @@ export async function notifyBackgroundRunFinished(run: BackgroundRun, project: P
         backgroundRunId: run.id,
         projectId: run.projectId,
         projectName: project?.name,
-        conversationId: run.outputs.launch?.conversationId,
+        conversationId: conversationOf(run),
         workspacePath: workspacePathOf(run),
         publicUrl: run.outputs.publish?.publicUrl,
         proposedSlug: run.outputs.publish?.proposedSlug,
     };
+    if (run.status === "done" && run.kind === "turn") {
+        await SystemNotifier.instance.emitAsync({
+            projectId: run.projectId,
+            userId: run.userId,
+            audience: "user",
+            domain: "system",
+            severity: "info",
+            title: `Risposta pronta: ${name}`,
+            message: run.outputs.generation?.snapshotId
+                ? "La nuova versione è pronta nel Workspace."
+                : "La risposta è pronta nel Workspace.",
+            sourceEventType: "background_run_done",
+            metadata,
+        });
+        return;
+    }
     if (run.status === "done") {
         await SystemNotifier.instance.emitAsync({
             projectId: run.projectId,

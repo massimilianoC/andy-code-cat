@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { ExternalLink, PenSquare } from "lucide-react";
-import { BACKGROUND_RUN_STEP_COUNT, computeBackgroundRunProgress, type BackgroundRunDto } from "@andy-code-cat/contracts";
+import { backgroundRunStepCount, computeBackgroundRunProgress, type BackgroundRunDto } from "@andy-code-cat/contracts";
 import { Button } from "@/components/ui/button";
 import { cancelBackgroundRun } from "@/lib/api/backgroundRuns";
 import { updateDeploymentSlug } from "@/lib/api/publish";
@@ -103,7 +103,7 @@ export function BackgroundRunNotificationBody({ run }: { run: BackgroundRunDto }
                 <div className="text-xs text-muted-foreground">
                     {run.status === "queued"
                         ? t("notifications.backgroundRun.queued")
-                        : t("notifications.backgroundRun.step", { number: progress.stepNumber, total: BACKGROUND_RUN_STEP_COUNT, label: stepLabel })}
+                        : t("notifications.backgroundRun.step", { number: progress.stepNumber, total: backgroundRunStepCount(run.kind), label: stepLabel })}
                     {run.cancelRequested ? ` · ${t("notifications.backgroundRun.cancelling")}` : ""}
                 </div>
                 <progress
@@ -134,7 +134,7 @@ export function BackgroundRunNotificationBody({ run }: { run: BackgroundRunDto }
         const slug = run.site?.proposedSlug;
         return (
             <div className="mt-1">
-                <div className="text-xs text-muted-foreground">{t("notifications.backgroundRun.done")}</div>
+                <div className="text-xs text-muted-foreground">{t(run.kind === "turn" ? "notifications.backgroundRun.turnDone" : "notifications.backgroundRun.done")}</div>
                 <NotificationLinks links={links} />
                 {slug && slugState.status !== "saved" && (
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

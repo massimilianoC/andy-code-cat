@@ -13,8 +13,18 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
-import { createBackgroundRunSchema, type BackgroundRunDto, type BackgroundRunEstimateDto } from "@andy-code-cat/contracts";
+import {
+    createBackgroundRunSchema,
+    createWorkspaceTurnRunSchema,
+    type BackgroundRunDto,
+    type BackgroundRunEstimateDto,
+} from "@andy-code-cat/contracts";
+import { MongoConversationRepository } from "../../../infra/repositories/MongoConversationRepository";
+import { createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
+import { createWorkSessionMiddleware } from "../middlewares/workSessionMiddleware";
+import { MongoWorkSessionRepository } from "../../../infra/repositories/MongoWorkSessionRepository";
 import { backgroundRunLimitsReader } from "../../../application/background/backgroundRunLimits";
+import { conversationOf } from "../../../application/background/backgroundRunNotifications";
 import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
 import { EstimateBackgroundRunDuration } from "../../../application/background/EstimateBackgroundRunDuration";
 import { ManageProject } from "../../../application/use-cases/ManageProject";
@@ -38,14 +48,19 @@ export function toBackgroundRunDto(run: BackgroundRun, estimate: BackgroundRunEs
     const publish = run.outputs.publish;
     return {
         id: run.id,
+        kind: run.kind ?? "vibe",
         projectId: run.projectId,
         projectName,
         status: run.status,
         prompt: run.input.prompt,
-        conversationId: run.outputs.launch?.conversationId,
+        conversationId: conversationOf(run),
         estimate,
         progress: run.progress
-            ? { generatedChars: run.progress.generatedChars, updatedAt: run.progress.updatedAt.toISOString() }
+            ? {
+                generatedChars: run.progress.generatedChars,
+                ...(run.progress.previewText !== undefined ? { previewText: run.progress.previewText } : {}),
+                updatedAt: run.progress.updatedAt.toISOString(),
+            }
             : undefined,
         createdAt: run.createdAt.toISOString(),
         updatedAt: run.updatedAt.toISOString(),
@@ -108,6 +123,7 @@ export function createBackgroundRunRoutes(): Router {
             const run = await runs.create({
                 userId,
                 projectId: project.id,
+                kind: "vibe",
                 // Absent fields stay absent (the driver would store an undefined as null).
                 input: Object.fromEntries(Object.entries({
                     prompt: input.prompt,
@@ -118,6 +134,89 @@ export function createBackgroundRunRoutes(): Router {
                 }).filter(([, value]) => value !== undefined)) as typeof input,
             });
             res.status(201).json({ run: await present(run) });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // ── Workspace turns (BACKGROUND_RUNS.md §8) ─────────────────────────────────────────────
+    const conversations = new MongoConversationRepository();
+    const sandbox = createSandboxMiddleware(projects);
+    const turnQuerySchema = z.object({ conversationId: z.string().min(1).max(120) }).strict();
+    const samePathProject = (req: RequestWithContext, res: import("express").Response, nextFn: import("express").NextFunction) => {
+        if (req.params.projectId !== req.sandbox?.projectId) {
+            res.status(403).json({ error: "Project not accessible for current user" });
+            return;
+        }
+        nextFn();
+    };
+
+    /** Start: the workspace's generation request, carried by the worker. One turn at a time per conversation. */
+    const workSession = createWorkSessionMiddleware(new MongoWorkSessionRepository());
+    router.post("/projects/:projectId/background-runs/turn", writeLimiter, authMiddleware, sandbox, samePathProject, workSession,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const input = createWorkspaceTurnRunSchema.parse(req.body);
+                const userId = req.auth!.userId;
+                const projectId = req.sandbox!.projectId;
+                const conversation = await conversations.findById(input.request.conversationId, projectId);
+                if (!conversation) {
+                    res.status(404).json({ error: "Conversation not found", code: "CONVERSATION_NOT_FOUND" });
+                    return;
+                }
+                const answered = conversation.messages.find((message) => message.id === input.userMessageId);
+                if (!answered || answered.role !== "user") {
+                    res.status(400).json({ error: "The turn must answer a user message of the conversation", code: "BACKGROUND_RUN_MESSAGE_MISSING" });
+                    return;
+                }
+                const inFlight = await runs.findActiveTurn(userId, projectId, conversation.id);
+                if (inFlight) {
+                    res.status(409).json({
+                        error: "A turn is already being generated in this conversation",
+                        code: "BACKGROUND_RUN_TURN_IN_FLIGHT",
+                        userMessage: "C'è già una risposta in preparazione in questa conversazione: attendi che finisca.",
+                        details: { runId: inFlight.id },
+                    });
+                    return;
+                }
+                const run = await runs.create({
+                    userId,
+                    projectId,
+                    kind: "turn",
+                    input: {
+                        prompt: input.request.message,
+                        ...(input.request.uiLanguage ? { uiLanguage: input.request.uiLanguage } : {}),
+                        ...(req.workSession?.id ? { workSessionId: req.workSession.id } : {}),
+                        turn: input,
+                    },
+                });
+                res.status(201).json({ run: await present(run) });
+            } catch (error) {
+                next(error);
+            }
+        });
+
+    /** The turn in flight on one conversation, so a workspace opened later re-attaches to it. */
+    router.get("/projects/:projectId/background-runs/turn", readLimiter, authMiddleware, sandbox, samePathProject,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const { conversationId } = turnQuerySchema.parse(req.query);
+                const run = await runs.findActiveTurn(req.auth!.userId, req.sandbox!.projectId, conversationId);
+                res.json({ run: run ? await present(run) : null });
+            } catch (error) {
+                next(error);
+            }
+        });
+
+    /** The result of a finished turn, exactly as the stream used to end with it (kept 24 h). */
+    router.get("/background-runs/:id/result", readLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            const result = await runs.findTurnResult(String(req.params.id), req.auth!.userId);
+            if (!result) {
+                res.status(404).json({ error: "No result for this run", code: "BACKGROUND_RUN_RESULT_NOT_FOUND" });
+                return;
+            }
+            res.json({ result });
         } catch (error) {
             next(error);
         }
