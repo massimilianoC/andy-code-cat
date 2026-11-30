@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import express, { type Express, type Router } from "express";
 import request from "supertest";
+import type { Server } from "node:http";
+import { withServer } from "./withServer";
 
 process.env.NODE_ENV = "test";
 process.env.JWT_ACCESS_SECRET = "test-jwt-access-secret-min-32-chars";
@@ -26,20 +28,24 @@ function mount(router: Router): Express {
 }
 
 async function exhaustUnauthenticatedRequests(
-    perform: () => PromiseLike<{ status: number }>,
+    app: Express,
+    perform: (server: Server) => PromiseLike<{ status: number }>,
     limit: number,
 ): Promise<void> {
-    for (let index = 0; index < limit; index += 1) {
-        expect((await perform()).status).toBe(401);
-    }
-    expect((await perform()).status).toBe(429);
+    await withServer(app, async (server) => {
+        for (let index = 0; index < limit; index += 1) {
+            expect((await perform(server)).status).toBe(401);
+        }
+        expect((await perform(server)).status).toBe(429);
+    });
 }
 
 describe("release route rate limiting", () => {
     it("limits pipeline writes before repeated authorization work", async () => {
         const app = mount(createPipelineRoutes());
         await exhaustUnauthenticatedRequests(
-            () => request(app).post("/v1/projects/project-1/pipeline/brief-preview").send({}),
+            app,
+            (server) => request(server).post("/v1/projects/project-1/pipeline/brief-preview").send({}),
             30,
         );
     });
@@ -47,7 +53,8 @@ describe("release route rate limiting", () => {
     it("limits PipelineRun access before repeated authorization work", async () => {
         const app = mount(createPipelineRunRoutes());
         await exhaustUnauthenticatedRequests(
-            () => request(app).get("/v1/projects/project-1/pipeline-runs"),
+            app,
+            (server) => request(server).get("/v1/projects/project-1/pipeline-runs"),
             60,
         );
     });
@@ -55,7 +62,8 @@ describe("release route rate limiting", () => {
     it("limits form-service access before repeated authorization work", async () => {
         const app = mount(createFormServiceRoutes());
         await exhaustUnauthenticatedRequests(
-            () => request(app).get("/v1/projects/project-1/services/forms"),
+            app,
+            (server) => request(server).get("/v1/projects/project-1/services/forms"),
             60,
         );
     });

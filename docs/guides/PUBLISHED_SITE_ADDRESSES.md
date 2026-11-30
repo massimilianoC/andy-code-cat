@@ -35,8 +35,8 @@ by a logged-in superadmin could act as them. Therefore:
 
 - the **app hosts** are the hostnames in `CORS_ORIGIN`;
 - a request for site content (`/p/{id}/…`, `/{slug}/…`) that arrives on an app host is **redirected
-  (301)** to the same file on the site's own address — so links handed out on the app host keep
-  working — or **refused (404, logged)** when the installation has no separate address to send it to
+  (302, temporary)** to the same file on the site's own address — so links handed out on the app
+  host keep working, and browsers do not remember the target, which stays configurable — or **refused (404, logged)** when the installation has no separate address to send it to
   (`decideSiteRequest` in `publicSiteAddress.ts`);
 - the web middleware forwards the browser's host to the API (`x-forwarded-host`) so the API can tell.
 

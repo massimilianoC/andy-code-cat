@@ -9,6 +9,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import request from "supertest";
+import { withServer } from "./withServer";
 import express from "express";
 import fs from "fs";
 import os from "os";
@@ -405,13 +406,15 @@ describe("forms capture — public submit and project data", () => {
             isSiteHost: async () => true,
             limits: { perIp: 100, perSite: 2, windowMs: 60_000 },
         }));
-        const hit = (ip: string) => request(small).post(`/p/${publishA}/_pf/forms/contact/submit`)
-            .set("X-Forwarded-For", ip).set("Content-Type", "application/json").send(JSON.stringify(validBody));
-        expect((await hit("203.0.113.1")).status).toBe(404);
-        expect((await hit("203.0.113.2")).status).toBe(404);
-        expect((await hit("203.0.113.3")).status).toBe(429);
-        expect((await request(small).post("/p/ab12ab12/_pf/forms/contact/submit").set("X-Forwarded-For", "203.0.113.4")
-            .set("Content-Type", "application/json").send(JSON.stringify(validBody))).status).toBe(404);
+        await withServer(small, async (server) => {
+            const hit = (ip: string) => request(server).post(`/p/${publishA}/_pf/forms/contact/submit`)
+                .set("X-Forwarded-For", ip).set("Content-Type", "application/json").send(JSON.stringify(validBody));
+            expect((await hit("203.0.113.1")).status).toBe(404);
+            expect((await hit("203.0.113.2")).status).toBe(404);
+            expect((await hit("203.0.113.3")).status).toBe(429);
+            expect((await request(server).post("/p/ab12ab12/_pf/forms/contact/submit").set("X-Forwarded-For", "203.0.113.4")
+                .set("Content-Type", "application/json").send(JSON.stringify(validBody))).status).toBe(404);
+        });
     });
 
     it("never logs a submitted value", async () => {

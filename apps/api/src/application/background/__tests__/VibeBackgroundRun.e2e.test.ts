@@ -269,9 +269,11 @@ describe("background run — the Vibe flow carried by the worker", () => {
         expect(res.body.snapshot.artifacts.html).toContain("Forno Rossi");
 
         let row: Record<string, unknown> | null = null;
-        for (let i = 0; i < 20 && !row; i += 1) {
+        // The audit row is written without delaying the response: under a loaded full-suite run it
+        // can land well after 500 ms, so wait up to 5 s for it.
+        for (let i = 0; i < 100 && !row; i += 1) {
             row = await db.collection("admin_audit_logs").findOne({ action: "admin_viewed_project_snapshot", targetSnapshotId: snapshotId });
-            if (!row) await new Promise((resolve) => setTimeout(resolve, 25));
+            if (!row) await new Promise((resolve) => setTimeout(resolve, 50));
         }
         expect(row?.metadata).toMatchObject({ reason: "Segnalazione contenuto" });
         expect(row?.targetUserId).toBe(owner);
