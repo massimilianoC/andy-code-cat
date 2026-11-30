@@ -17,13 +17,17 @@
  *   gestures; without a pause listener the shell's pause presses P, as the playability contract
  *   requires every game to pause on P;
  * - `vibrate(ms)` asks for a short haptic pulse (through the shell inside a frame);
+ * - `save(key, value)`, `load(key)`, `remove(key)` keep the player's saves in the Arcade shell
+ *   (promises; outside the shell they reject with code STATE_UNAVAILABLE);
  * - every AudioContext created by the game is resumed on the first real tap or key press, and a
  *   "tap to start" splash appears when audio is still locked.
  *
  * Messages are matched on `source`, never on origin: the Arcade frame has an opaque origin.
  */
 
-export const ARCADE_SDK_VERSION = 2;
+import { ARCADE_STATE_LIMITS, arcadeStateKeySchema, arcadeStateValueBytes, type ArcadeStateErrorCode } from "./arcadeState";
+
+export const ARCADE_SDK_VERSION = 3;
 
 /** Presets whose projects appear on the Arcade shelf. */
 export const ARCADE_GAME_PRESET_IDS = ["videogame", "freerunner", "seriousgame", "game3d"] as const;
@@ -54,11 +58,17 @@ export type ArcadeGameMessage =
     | { source: typeof ARCADE_GAME_SOURCE; type: "exit" }
     | { source: typeof ARCADE_GAME_SOURCE; type: "menu" }
     | { source: typeof ARCADE_GAME_SOURCE; type: "config"; config: ArcadeGameConfig }
-    | { source: typeof ARCADE_GAME_SOURCE; type: "haptic"; ms: number };
+    | { source: typeof ARCADE_GAME_SOURCE; type: "haptic"; ms: number }
+    | { source: typeof ARCADE_GAME_SOURCE; type: "save"; id: string; key: string; value: unknown }
+    | { source: typeof ARCADE_GAME_SOURCE; type: "load" | "remove"; id: string; key: string };
 
 export type ArcadeShellMessage =
     | { source: typeof ARCADE_SHELL_SOURCE; type: "key"; code: ArcadeKeyCode; down: boolean }
-    | { source: typeof ARCADE_SHELL_SOURCE; type: "pause" | "resume" };
+    | { source: typeof ARCADE_SHELL_SOURCE; type: "pause" | "resume" }
+    | { source: typeof ARCADE_SHELL_SOURCE; type: "saveResult"; id: string; ok: true; value?: unknown }
+    | { source: typeof ARCADE_SHELL_SOURCE; type: "saveResult"; id: string; ok: false; code: ArcadeStateErrorCode };
+
+const SAVE_REQUEST_ID = /^s[0-9]{1,9}$/;
 
 const MAX_SCORE = 1_000_000_000;
 const MAX_HAPTIC_MS = 200;
@@ -87,6 +97,17 @@ export function parseArcadeGameMessage(data: unknown): ArcadeGameMessage | null 
             return typeof message.ms === "number" && Number.isFinite(message.ms) && message.ms > 0
                 ? { source, type: "haptic", ms: Math.min(Math.round(message.ms), MAX_HAPTIC_MS) }
                 : null;
+        case "save":
+        case "load":
+        case "remove": {
+            if (typeof message.id !== "string" || !SAVE_REQUEST_ID.test(message.id)) return null;
+            if (!arcadeStateKeySchema.safeParse(message.key).success) return null;
+            const key = message.key as string;
+            if (message.type !== "save") return { source, type: message.type, id: message.id, key };
+            const bytes = arcadeStateValueBytes(message.value);
+            if (bytes === undefined || bytes > ARCADE_STATE_LIMITS.maxValueBytes) return null;
+            return { source, type: "save", id: message.id, key, value: message.value };
+        }
         case "config": {
             const raw = message.config as Record<string, unknown> | null | undefined;
             if (!raw || typeof raw !== "object" || !oneOf(ARCADE_TOUCH_LAYOUTS, raw.touch)) return null;
@@ -159,6 +180,9 @@ const RUNTIME_SOURCE = `(function () {
   var held = {};
   var config = null;
   var lastEscape = 0;
+  var pending = {};
+  var nextRequest = 1;
+  var SAVE_KEY = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
   function post(message) {
     if (!framed) return;
@@ -379,6 +403,26 @@ const RUNTIME_SOURCE = `(function () {
     window.addEventListener("orientationchange", resize);
   }
 
+  function saveError(code) { var error = new Error("AndyArcade save: " + code); error.code = code; return error; }
+  function saveRequest(type, key, value) {
+    return new Promise(function (resolve, reject) {
+      if (!framed) { reject(saveError("STATE_UNAVAILABLE")); return; }
+      if (typeof key !== "string" || !SAVE_KEY.test(key)) { reject(saveError("STATE_INVALID")); return; }
+      var message = { type: type, key: key };
+      if (type === "save") {
+        var json;
+        try { json = JSON.stringify(value); } catch (e) { json = undefined; }
+        if (json === undefined) { reject(saveError("STATE_INVALID")); return; }
+        if (new Blob([json]).size > ${ARCADE_STATE_LIMITS.maxValueBytes}) { reject(saveError("STATE_VALUE_TOO_LARGE")); return; }
+        message.value = JSON.parse(json);
+      }
+      var id = "s" + (nextRequest++);
+      message.id = id;
+      pending[id] = { resolve: resolve, reject: reject, timer: setTimeout(function () { delete pending[id]; reject(saveError("STATE_UNAVAILABLE")); }, 15000) };
+      post(message);
+    });
+  }
+
   window.AndyArcade = Object.freeze({
     version: ${ARCADE_SDK_VERSION},
     isTouch: touchDevice,
@@ -404,7 +448,10 @@ const RUNTIME_SOURCE = `(function () {
     off: function (name, fn) { var list = listeners[name]; if (list) { var i = list.indexOf(fn); if (i >= 0) list.splice(i, 1); } },
     vibrate: vibrate,
     menu: function () { post({ type: "menu" }); },
-    exit: function () { post({ type: "exit" }); }
+    exit: function () { post({ type: "exit" }); },
+    save: function (key, value) { return saveRequest("save", key, value).then(function () { return true; }); },
+    load: function (key) { return saveRequest("load", key); },
+    remove: function (key) { return saveRequest("remove", key); }
   });
 
   window.addEventListener("message", function (event) {
@@ -412,6 +459,13 @@ const RUNTIME_SOURCE = `(function () {
     var data = event.data;
     if (!data || data.source !== SHELL) return;
     if (data.type === "key" && CODE[data.code]) press(data.down ? "keydown" : "keyup", data.code);
+    if (data.type === "saveResult" && typeof data.id === "string" && pending[data.id]) {
+      var request = pending[data.id];
+      delete pending[data.id];
+      clearTimeout(request.timer);
+      if (data.ok) request.resolve(data.value === undefined ? null : data.value);
+      else request.reject(saveError(typeof data.code === "string" ? data.code : "STATE_UNAVAILABLE"));
+    }
     if (data.type === "pause" || data.type === "resume") {
       releaseAll();
       if (!emit(data.type, {})) tapKey("KeyP");

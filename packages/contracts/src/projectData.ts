@@ -24,6 +24,8 @@ export interface ProjectDataPolicyDto {
     maxRecordsPerGroup?: number;
     maxRecordsPerProject?: number;
     maxBytesPerProject?: number;
+    maxRecordBytes?: number;
+    maxRecordsPerSubject?: number;
     atLimit: "refuse" | "keep_best";
 }
 

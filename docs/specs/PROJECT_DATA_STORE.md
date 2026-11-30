@@ -1,6 +1,6 @@
 # Project Data Store — one data layer for N services per project
 
-**Status:** accepted direction (owner, 2026-11-30); D0 and D1 implemented, D2 next. Decisions in §10;
+**Status:** accepted direction (owner, 2026-11-30); D0, D1 and D2 implemented, D3 next. Decisions in §10;
 the hosting of public addresses (§10.1) waits for the infrastructure plan.
 **Owning architecture:** [PLATFORM_CAPABILITY_RUNTIME.md](../architecture/PLATFORM_CAPABILITY_RUNTIME.md)
 (phases C4 "Structured Collections" and C5 "Broader app capabilities"). This document details those
@@ -237,7 +237,7 @@ approved by the owner, with `owner_only` or `public_read` policies only.
 |---|---|---|
 | **D0** (done) | isolation contract test; migration script with no default URI and no automatic drop; typed admin project filters | the test fails if any repository method leaks or touches another tenant's documents |
 | **D1** (done) | every capability declares its `policy` (retention, quotas, behaviour at the limit) in `ProjectDataCapability`, shown in the data panel; form limits read once (`composition/formSubmissionLimits.ts`) for the submit path and the panel; capability indexes created by the boot step only | no change to what is stored or refused; the panel shows "Limits: …" per capability; the boot index report lists `leaderboard_scores` and `form_submissions` |
-| **D2** | `state` kind with `player_own`: Arcade saves, progress, achievements | a game saves and restores a slot in the shell; two users never see each other's state; the data panel lists and deletes it |
+| **D2** (done, 2026-11-30) | `state` kind with `player_own`: Arcade saves, progress, achievements — `project_state` instance `arcade`, ARCADE_SDK.md "Saves" | a game saves and restores a slot in the shell; two users never see each other's state; the data panel lists and deletes it |
 | **D3** | `records` kind with `owner_only` and `public_read`: content collections edited in the data panel, read by published sites | the owner edits a post, the published site shows it after publish of the record, drafts are never returned |
 | **D4** | per-site origins, visitor tokens, `visitor_own` | a published game keeps a visitor's save across reloads; another site cannot read it |
 | **D5** | members (`auth.members`), `member_own`, `member_role`, PWA manifest | a member of one project cannot sign in to another; roles enforced server-side |

@@ -19,7 +19,10 @@ import {
 import { getToken } from "@/lib/token-store";
 import { listProjects, type Project } from "@/lib/api/projects";
 import { listBackgroundRuns, startBackgroundRun } from "@/lib/api/backgroundRuns";
-import { getLeaderboard, getLeaderboardSummary, getPreviewSnapshot, submitLeaderboardScore } from "@/lib/api/arcade";
+import {
+    deleteArcadeSave, getLeaderboard, getLeaderboardSummary, getPreviewSnapshot, listArcadeSaves, loadArcadeSave, putArcadeSave, submitLeaderboardScore,
+} from "@/lib/api/arcade";
+import { ArcadeSaveBridge } from "@/lib/arcade/arcadeSaveBridge";
 import { buildPreviewDoc } from "@/lib/preview/buildPreviewDoc";
 import { fetchThumbnailBlobUrl } from "@/components/ProjectCard";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
@@ -389,6 +392,18 @@ export default function ArcadePage() {
         if (game) void showBoard(game, "gameover");
     }, [game, showBoard]);
 
+    // Saves of the game being played, for the player signed in (one bridge per game).
+    const gameId = game?.id ?? null;
+    const saveBridge = useMemo(() => {
+        if (!token || !gameId) return null;
+        return new ArcadeSaveBridge({
+            list: () => listArcadeSaves(token, gameId),
+            load: (key) => loadArcadeSave(token, gameId, key),
+            put: (key, value, revision) => putArcadeSave(token, gameId, key, value, revision),
+            remove: (key, revision) => deleteArcadeSave(token, gameId, key, revision),
+        });
+    }, [token, gameId]);
+
     // Messages from the game frame: only from our own frame, only well-formed.
     useEffect(() => {
         const onMessage = (event: MessageEvent) => {
@@ -399,6 +414,13 @@ export default function ArcadePage() {
             if (message.type === "exit") backToLibrary();
             if (message.type === "menu") pauseGame();
             if (message.type === "haptic") navigator.vibrate?.(message.ms);
+            if (message.type === "save" || message.type === "load" || message.type === "remove") {
+                if (!saveBridge) {
+                    postToGame({ type: "saveResult", id: message.id, ok: false, code: "STATE_UNAVAILABLE" });
+                } else {
+                    void saveBridge.handle(message).then((result) => postToGame(result));
+                }
+            }
             if (message.type === "config") {
                 setGameConfig(message.config);
                 if (message.config.orientation !== "any" && document.fullscreenElement) {
@@ -416,7 +438,7 @@ export default function ArcadePage() {
         };
         window.addEventListener("message", onMessage);
         return () => window.removeEventListener("message", onMessage);
-    }, [backToLibrary, pauseGame, pendingScore, sheet]);
+    }, [backToLibrary, pauseGame, pendingScore, sheet, saveBridge, postToGame]);
 
     const createGame = useCallback(async () => {
         if (!token || creating) return;

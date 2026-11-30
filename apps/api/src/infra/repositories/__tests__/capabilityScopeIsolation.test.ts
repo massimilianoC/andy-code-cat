@@ -8,6 +8,7 @@ import type { Db } from "mongodb";
 import { assertCaseIsolated, NEIGHBOURS, publicMethods, TENANT, type IsolationSuite, type SeededIds, type TenantScope } from "./scopeIsolationHarness";
 import type { MongoFormSubmissionRepository } from "../MongoFormSubmissionRepository";
 import type { MongoLeaderboardRepository } from "../MongoLeaderboardRepository";
+import type { MongoArcadeStateRepository } from "../MongoArcadeStateRepository";
 
 process.env.NODE_ENV = "test";
 process.env.JWT_ACCESS_SECRET = "test-access-secret-min-32-chars-!!xyz";
@@ -18,6 +19,7 @@ let mongod: MongoMemoryServer;
 let db: Db;
 let FormRepository: typeof MongoFormSubmissionRepository;
 let LeaderboardRepository: typeof MongoLeaderboardRepository;
+let ArcadeStateRepository: typeof MongoArcadeStateRepository;
 
 const IN_A_DAY = () => new Date(Date.now() + 24 * 60 * 60 * 1000);
 
@@ -129,10 +131,82 @@ const formSuite: IsolationSuite<MongoFormSubmissionRepository> = {
     },
 };
 
+const PLAYER = "user:player-a";
+const OTHER_PLAYER = "user:player-b";
+const save = (scope: TenantScope, subjectKey = PLAYER) => ({ ...scope, subjectKey });
+
+/**
+ * Arcade saves: tenants are owner + project as for every capability; inside the tenant a second
+ * player is seeded too, and the player-scoped methods must not reach that player's keys (the
+ * policy is player_own) — checked in each case, since the harness compares only other tenants.
+ */
+const arcadeStateSuite: IsolationSuite<MongoArcadeStateRepository> = {
+    collection: "project_state",
+    repository: () => new ArcadeStateRepository(),
+    internal: ["col", "ensureIndexes"],
+    seed: async (repo) => {
+        const ids: SeededIds = { tenant: [], neighbours: [] };
+        const write = async (scope: TenantScope, subjectKey: string, key: string) => {
+            const result = await repo.put(save(scope, subjectKey), key, { valueJson: JSON.stringify({ level: 3 }), sizeBytes: 11, revision: 0, maxKeys: 20 });
+            if (result.outcome !== "written") throw new Error("seed write refused");
+            return result.entry.id;
+        };
+        for (const key of ["slot-1", "progress"]) {
+            ids.tenant.push(await write(TENANT, PLAYER, key));
+            ids.tenant.push(await write(TENANT, OTHER_PLAYER, key));
+            for (const neighbour of NEIGHBOURS) ids.neighbours.push(await write(neighbour, PLAYER, key));
+        }
+        return ids;
+    },
+    cases: {
+        listKeys: async (repo) => {
+            const keys = await repo.listKeys(save(TENANT));
+            expect(keys.map((entry) => [entry.key, entry.subjectKey])).toEqual([["progress", PLAYER], ["slot-1", PLAYER]]);
+            return { returned: keys };
+        },
+        get: async (repo) => {
+            const entry = await repo.get(save(TENANT), "slot-1");
+            expect(entry?.subjectKey).toBe(PLAYER);
+            return { returned: entry };
+        },
+        put: async (repo) => {
+            const updated = await repo.put(save(TENANT), "slot-1", { valueJson: "{\"level\":4}", sizeBytes: 11, revision: 1, maxKeys: 20 });
+            expect(updated.outcome).toBe("written");
+            // The other player's slot-1 keeps revision 1.
+            expect((await repo.get(save(TENANT, OTHER_PLAYER), "slot-1"))?.revision).toBe(1);
+            return { returned: updated };
+        },
+        remove: async (repo) => {
+            expect(await repo.remove(save(TENANT), "slot-1", 1)).toBe("removed");
+            expect(await repo.get(save(TENANT, OTHER_PLAYER), "slot-1")).not.toBeNull();
+            return {};
+        },
+        keys: async (repo) => {
+            const keys = await repo.keys(TENANT);
+            expect(keys.map((key) => [key.key, key.entries])).toEqual([["progress", 2], ["slot-1", 2]]);
+            return {};
+        },
+        listNewest: async (repo) => {
+            const page = await repo.listNewest(TENANT, { skip: 0, limit: 50 });
+            expect(page.total).toBe(4);
+            return { returned: page.items };
+        },
+        deleteInProject: async (repo, ids) => {
+            for (const id of ids.neighbours) expect(await repo.deleteInProject(TENANT, id)).toBe(false);
+            return {};
+        },
+        clear: async (repo) => {
+            expect(await repo.clear(TENANT)).toBe(4);
+            return {};
+        },
+    },
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const SUITES: Array<[string, () => IsolationSuite<any>]> = [
     ["leaderboard_scores", () => leaderboardSuite],
     ["form_submissions", () => formSuite],
+    ["project_state (arcade saves)", () => arcadeStateSuite],
 ];
 
 describe("capability repositories keep each tenant's records to itself", () => {
@@ -141,6 +215,8 @@ describe("capability repositories keep each tenant's records to itself", () => {
         process.env.MONGODB_URI = mongod.getUri();
         ({ MongoFormSubmissionRepository: FormRepository } = await import("../MongoFormSubmissionRepository"));
         ({ MongoLeaderboardRepository: LeaderboardRepository } = await import("../MongoLeaderboardRepository"));
+        ({ MongoArcadeStateRepository: ArcadeStateRepository } = await import("../MongoArcadeStateRepository"));
+        await new ArcadeStateRepository().ensureIndexes();
         const { getDb } = await import("../../db/mongo");
         db = await getDb();
     });

@@ -1,4 +1,4 @@
-# Arcade SDK (`window.AndyArcade` v2)
+# Arcade SDK (`window.AndyArcade` v3)
 
 **Status:** implemented, branch `feat/arcade-mobile-sdk`
 **Source:** `packages/contracts/src/arcade.ts` (runtime, message contract, helpers)
@@ -39,6 +39,7 @@ keyboard when the SDK is absent.
 | `submitScore(n)` | Integer ≥ 0, capped at 1e9; the shell asks the player's initials and stores it. |
 | `vibrate(ms)` | Haptic pulse, capped at 200 ms; ignored where vibration does not exist. |
 | `menu()` / `exit()` | Open the console's pause menu / go back to the shelf. |
+| `save(key, value)` / `load(key)` / `remove(key)` | The player's saves for this game (see "Saves"). Promises; `load` resolves `null` when nothing is saved, `remove` resolves `false` when there was nothing to remove. |
 | `isTouch`, `inShell`, `version` | Read-only facts for the game's legend and layout. |
 
 ### Touch layouts
@@ -70,6 +71,28 @@ splash is shown; the tap that dismisses it is the user activation the browser ne
 synthesised from a gamepad are not user activations, so a gamepad-only player still needs one tap
 or key press.
 
+### Saves (v3, PROJECT_DATA_STORE.md phase D2)
+
+A game keeps small JSON values — progress, unlocked levels, upgrades, settings — under its own keys
+for the player who is playing. The game never talks to the network: the SDK posts the request to
+the shell, the shell calls the API with the player's session
+(`/v1/projects/:projectId/arcade/saves[/:key]`, `arcadeSaveRoutes.ts`) and posts the answer back.
+
+- **Keys:** `^[a-z0-9][a-z0-9_-]{0,31}$`; at most 20 per player and game (`STATE_KEY_LIMIT`).
+- **Values:** JSON, at most 64 KB serialized (`STATE_VALUE_TOO_LARGE`, checked in the SDK and again
+  by the server). Stored as JSON text in `project_state` (instance `arcade`), never as Mongo fields.
+- **Revisions:** every write names the revision it read; the shell's `ArcadeSaveBridge`
+  (`apps/web/lib/arcade/arcadeSaveBridge.ts`) learns them from the key list at game start and from
+  every load and save, and runs requests one at a time. A write over a newer save (another tab) is
+  refused with `STATE_REVISION_STALE`, never retried over it; the game can `load` and save again.
+- **Outside the shell** (workspace preview, published site, ZIP export) every call rejects with
+  `STATE_UNAVAILABLE` and the game plays on without saves. Saves on published sites need per-visitor
+  identity (phase D4, `visitor_own`).
+- **Errors** reject with an `Error` whose `code` is one of `ARCADE_STATE_ERROR_CODES`; a request
+  without an answer in 15 s rejects with `STATE_UNAVAILABLE`.
+- **Owner:** the data panel lists saves as "Arcade saves" (one group per key, one record per player),
+  exports, deletes and clears them; project deletion purges them through the registry.
+
 ## 3. Messages
 
 Game → shell (validated by `parseArcadeGameMessage()`; anything else is dropped):
@@ -82,9 +105,11 @@ Game → shell (validated by `parseArcadeGameMessage()`; anything else is droppe
 | `haptic` | `ms` (1–200) |
 | `menu` | — (also sent on a real double Escape) |
 | `exit` | — |
+| `save` | `id` (`s<n>`), `key`, `value` (JSON ≤ 64 KB) |
+| `load`, `remove` | `id`, `key` |
 
 Shell → game (accepted only from `window.parent`): `key` (`code` from `ARCADE_KEY_CODES`, `down`),
-`pause`, `resume`. On `pause`/`resume` the SDK releases held keys and calls the game's listeners;
+`pause`, `resume`, `saveResult` (`id`, `ok`, `value` or `code`). On `pause`/`resume` the SDK releases held keys and calls the game's listeners;
 a game without listeners gets a P press instead, as the playability contract requires every game
 to pause on P.
 
@@ -106,7 +131,7 @@ to pause on P.
 `ARCADE_PLAYABILITY_MODULE` (`apps/api/src/domain/entities/ProjectPreset.ts`) has an ARCADE SDK
 section: never write touch controls or gesture code, call `configure` with the layout of the genre,
 keep the HUD at the top when on-screen controls are drawn, use `fit`, listen to `pause`/`resume`,
-use `vibrate`, and let Space also start the game (a phone has no Enter). The Arcade's new-game
+use `vibrate`, keep progress with `load`/`save` (each ending in `.catch`), and let Space also start the game (a phone has no Enter). The Arcade's new-game
 wheels write the right `configure` call for the chosen genre into the prompt
 (`ARCADE_GENRES[].touch`). **Reseed presets** on every deployment that takes this change
 (`docs/runbooks/PRESET_RESEED.md`).

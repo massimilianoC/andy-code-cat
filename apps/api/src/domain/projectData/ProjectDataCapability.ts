@@ -43,6 +43,10 @@ export interface ProjectDataPolicy {
     maxRecordsPerGroup?: number;
     maxRecordsPerProject?: number;
     maxBytesPerProject?: number;
+    /** Size of one record. */
+    maxRecordBytes?: number;
+    /** Records one subject (a player, later a visitor or member) keeps. */
+    maxRecordsPerSubject?: number;
     /** At a limit, new records are refused, or the group keeps only its best records. */
     atLimit: "refuse" | "keep_best";
 }
