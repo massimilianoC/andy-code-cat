@@ -10,6 +10,21 @@ database.
 
 ---
 
+## 2026.11.30.2 — Short links and hosting-reserved names for subdomain addresses
+
+### Features
+
+- Subdomain mode: `shortLinkLabels` (sites whose name is kept on the hosting side as a link on
+  port 443 — addressed without the port) and `reservedLabels` (names the hosting side uses for
+  itself — a site with such a slug is addressed by its publishId). In /admin/config and in
+  `set-public-sites.js … --short a,b --reserved c,d`.
+
+### Upgrade notes
+
+- None: both lists are empty until set, and path mode is untouched.
+
+---
+
 ## 2026.11.30.1 — Project data foundation, one origin per site on subdomains
 
 ### Features
