@@ -525,7 +525,16 @@ context), and it was recorded nowhere. The model rewrote parts it had not seen.
   an unknown base is refused with `409 ARTIFACT_BASE_NOT_FOUND`;
 - without a declared base, the request's `currentArtifacts` are used.
 
-The workspace no longer sends `currentArtifacts` on a non-focused follow-up that declares a base.
+The workspace no longer sends `currentArtifacts` on a non-focused follow-up that declares a base
+(focused edits, inspector or code selection, still send them).
+
+**Unsaved code-editor changes.** Because the turn is evolved from the saved version, changes the
+code editor holds that are not a version would be left out silently. The workspace holds such a
+turn (`hasUnsavedEditorChanges`: non-focused turn, saved base, editor differs from it in any file)
+and asks: **Salva e invia** saves the editor content through the normal save path
+(`commitArtifactVersion`) and sends the turn on the version just saved; **Invia senza le
+modifiche** sends on the saved version, leaving the changes in the editor (the new version then
+replaces them); **Annulla** sends nothing. A failed save sends nothing and says so.
 
 The version goes at the head of the last user message, **every file in full**, plain text (no
 truncation, no encoding: models read plain code best, and base64 would inflate tokens), one
@@ -577,8 +586,11 @@ safer first step. It can be reconsidered with the stress-batch measurements.
 ### Not changed
 
 - Focused mode (inspector, code selection) still sends its artifact block through the old path,
-  cut at `LLM_ARTIFACT_CONTEXT_MAX_CHARS` when section context is off. Out of scope here; the same
-  treatment applies.
+  cut at `LLM_ARTIFACT_CONTEXT_MAX_CHARS` when section context is off, and has no fit check. It is
+  not a small change: the focused request's artifacts come from the browser (they include unsaved
+  editor and inspector edits the patch must merge into) and are themselves capped by the request
+  schema (80/20/20 K) and by the workspace, so "whole" would first need the server to read the base
+  from storage and the merge to stop depending on the browser's copy. Open; same treatment applies.
 
 ---
 

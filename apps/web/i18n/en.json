@@ -1181,6 +1181,16 @@
       "window": "{{tokens}} token context",
       "resend": "Use and resend",
       "cancel": "Cancel"
+    },
+    "unsavedEditor": {
+      "title": "Unsaved code changes",
+      "description": "The editor holds changes that are not a version yet. The chat works on the saved version, so unless you save them the model will not see them and the new version will replace them.",
+      "saveAndSend": "Save and send",
+      "sendWithout": "Send without the changes",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "saveFailedLabel": "Message not sent",
+      "saveFailed": "The code changes could not be saved, so the message was not sent. The text is still in the chat box."
     }
   },
   "aiUsagePanel": {

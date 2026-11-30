@@ -1181,6 +1181,16 @@
       "window": "contesto {{tokens}} token",
       "resend": "Usa e invia di nuovo",
       "cancel": "Annulla"
+    },
+    "unsavedEditor": {
+      "title": "Modifiche al codice non salvate",
+      "description": "L'editor contiene modifiche che non sono ancora una versione. La chat lavora sulla versione salvata, quindi senza salvarle il modello non le vedrà e la nuova versione le sostituirà.",
+      "saveAndSend": "Salva e invia",
+      "sendWithout": "Invia senza le modifiche",
+      "cancel": "Annulla",
+      "saving": "Salvataggio…",
+      "saveFailedLabel": "Messaggio non inviato",
+      "saveFailed": "Non è stato possibile salvare le modifiche del codice, quindi il messaggio non è stato inviato. Il testo è ancora nel campo della chat."
     }
   },
   "aiUsagePanel": {
