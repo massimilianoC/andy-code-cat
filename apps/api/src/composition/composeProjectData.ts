@@ -8,6 +8,8 @@
  */
 import { FormsProjectDataCapability } from "../application/forms/FormsProjectDataCapability";
 import { LeaderboardProjectData } from "../application/projectData/LeaderboardProjectData";
+import { ArcadeStateProjectData } from "../application/projectData/ArcadeStateProjectData";
+import { MongoArcadeStateRepository } from "../infra/repositories/MongoArcadeStateRepository";
 import { ProjectDataRegistry } from "../application/projectData/ProjectDataRegistry";
 import type { ProjectDataCapability } from "../domain/projectData/ProjectDataCapability";
 import { MongoFormSubmissionRepository } from "../infra/repositories/MongoFormSubmissionRepository";
@@ -19,6 +21,7 @@ import { formSubmissionLimits } from "./formSubmissionLimits";
 export function composeProjectDataCapabilities(): ProjectDataCapability[] {
     return [
         new LeaderboardProjectData(new MongoLeaderboardRepository()),
+        new ArcadeStateProjectData(new MongoArcadeStateRepository()),
         new FormsProjectDataCapability({
             submissions: new MongoFormSubmissionRepository(),
             deployments: new MongoSiteDeploymentRepository(),

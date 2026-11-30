@@ -6,6 +6,7 @@ import { MongoSiteDeploymentRepository } from "../repositories/MongoSiteDeployme
 import { MongoBackgroundRunRepository } from "../repositories/MongoBackgroundRunRepository";
 import { MongoFormSubmissionRepository } from "../repositories/MongoFormSubmissionRepository";
 import { MongoLeaderboardRepository } from "../repositories/MongoLeaderboardRepository";
+import { MongoArcadeStateRepository } from "../repositories/MongoArcadeStateRepository";
 
 /** What the boot step did with the invariant indexes: created (or already there), or why not. */
 export interface IndexReport {
@@ -112,6 +113,7 @@ export async function ensureDatabaseIndexes(db: Db): Promise<IndexReport[]> {
     reports.push(await ensureIndex("background_runs", () => new MongoBackgroundRunRepository().ensureIndexes()));
     // Capability collections (PROJECT_DATA_STORE.md §8): every scope index is created here, at boot.
     reports.push(await ensureIndex("leaderboard_scores", () => new MongoLeaderboardRepository().ensureIndexes()));
+    reports.push(await ensureIndex("project_state", () => new MongoArcadeStateRepository().ensureIndexes()));
     reports.push(await ensureIndex("form_submissions", () => new MongoFormSubmissionRepository().ensureIndexes()));
     reports.push(await ensureIndex("form_submissions_retention", () => backfillFormSubmissionExpiry(db, env.FORM_SUBMISSION_RETENTION_DAYS)));
 

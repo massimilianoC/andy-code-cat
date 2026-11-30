@@ -1337,7 +1337,9 @@
       "perGroup": "fino a {{n}} per gruppo",
       "perProject": "{{n}} per progetto",
       "bytes": "{{size}} per progetto",
-      "none": "Nessun limite: i dati restano finché non li elimini"
+      "none": "Nessun limite: i dati restano finché non li elimini",
+      "perSubject": "fino a {{n}} per giocatore",
+      "recordBytes": "fino a {{size}} per record"
     }
   }
 }

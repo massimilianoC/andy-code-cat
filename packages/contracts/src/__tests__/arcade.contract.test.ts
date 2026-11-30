@@ -54,13 +54,49 @@ function fakeBrowser(options: { touch?: boolean; framed?: boolean } = {}) {
 describe("arcade SDK runtime", () => {
     it("announces itself and posts scores within bounds", () => {
         const { window, posted } = fakeBrowser();
-        expect(posted[0]).toMatchObject({ source: "andy-arcade", type: "ready", version: 2 });
+        expect(posted[0]).toMatchObject({ source: "andy-arcade", type: "ready", version: 3 });
         const sdk = window.AndyArcade as { submitScore(n: unknown): void; version: number };
         sdk.submitScore(1234.9);
         sdk.submitScore(-5);
         sdk.submitScore("nope");
         sdk.submitScore(5e12);
         expect(posted.filter((m) => m.type === "score").map((m) => m.score)).toEqual([1234, 1_000_000_000]);
+    });
+
+    it("saves, loads and removes through the shell, matching each answer to its request", async () => {
+        const { window, posted, fire, parent } = fakeBrowser();
+        type Sdk = { save(k: unknown, v: unknown): Promise<boolean>; load(k: string): Promise<unknown>; remove(k: string): Promise<unknown> };
+        const sdk = window.AndyArcade as Sdk;
+        const saved = sdk.save("slot-1", { level: 2, when: undefined });
+        const loaded = sdk.load("slot-1");
+        const requests = posted.filter((m) => m.type === "save" || m.type === "load");
+        expect(requests).toEqual([
+            { source: "andy-arcade", type: "save", key: "slot-1", value: { level: 2 }, id: "s1" },
+            { source: "andy-arcade", type: "load", key: "slot-1", id: "s2" },
+        ]);
+        // Answers arrive out of order; one from another frame is ignored.
+        fire("message", { source: {}, data: { source: "andy-arcade-shell", type: "saveResult", id: "s2", ok: true, value: "forged" } });
+        fire("message", { source: parent, data: { source: "andy-arcade-shell", type: "saveResult", id: "s2", ok: true, value: { level: 2 } } });
+        fire("message", { source: parent, data: { source: "andy-arcade-shell", type: "saveResult", id: "s1", ok: true } });
+        await expect(saved).resolves.toBe(true);
+        await expect(loaded).resolves.toEqual({ level: 2 });
+
+        const removed = sdk.remove("slot-1");
+        fire("message", { source: parent, data: { source: "andy-arcade-shell", type: "saveResult", id: "s3", ok: false, code: "STATE_REVISION_STALE" } });
+        await expect(removed).rejects.toMatchObject({ code: "STATE_REVISION_STALE" });
+    });
+
+    it("refuses bad saves before they leave the game, and every save outside the shell", async () => {
+        const { window, posted } = fakeBrowser();
+        type Sdk = { save(k: unknown, v: unknown): Promise<boolean>; load(k: unknown): Promise<unknown> };
+        const sdk = window.AndyArcade as Sdk;
+        await expect(sdk.save("Bad Key", 1)).rejects.toMatchObject({ code: "STATE_INVALID" });
+        await expect(sdk.save("slot", undefined)).rejects.toMatchObject({ code: "STATE_INVALID" });
+        await expect(sdk.save("slot", "x".repeat(70_000))).rejects.toMatchObject({ code: "STATE_VALUE_TOO_LARGE" });
+        expect(posted.filter((m) => m.type === "save")).toEqual([]);
+
+        const published = fakeBrowser({ framed: false }).window.AndyArcade as Sdk;
+        await expect(published.load("slot")).rejects.toMatchObject({ code: "STATE_UNAVAILABLE" });
     });
 
     it("turns shell key messages into keyboard events, only from the parent frame", () => {
@@ -190,5 +226,21 @@ describe("arcade SDK helpers", () => {
             { source: "andy-arcade", type: "haptic", ms: -3 }, { source: "andy-arcade", type: "eval" }]) {
             expect(parseArcadeGameMessage(bad)).toBeNull();
         }
+    });
+});
+
+describe("parseArcadeGameMessage — saves", () => {
+    const base = { source: "andy-arcade" };
+    it("accepts well-formed save, load and remove requests", () => {
+        expect(parseArcadeGameMessage({ ...base, type: "save", id: "s1", key: "slot-1", value: { a: 1 } })).toEqual({ ...base, type: "save", id: "s1", key: "slot-1", value: { a: 1 } });
+        expect(parseArcadeGameMessage({ ...base, type: "load", id: "s2", key: "progress" })).toEqual({ ...base, type: "load", id: "s2", key: "progress" });
+        expect(parseArcadeGameMessage({ ...base, type: "remove", id: "s3", key: "progress", value: "ignored" })).toEqual({ ...base, type: "remove", id: "s3", key: "progress" });
+    });
+    it("drops bad ids, keys and values", () => {
+        expect(parseArcadeGameMessage({ ...base, type: "load", id: 1, key: "slot" })).toBeNull();
+        expect(parseArcadeGameMessage({ ...base, type: "load", id: "x1", key: "slot" })).toBeNull();
+        expect(parseArcadeGameMessage({ ...base, type: "load", id: "s1", key: "../slot" })).toBeNull();
+        expect(parseArcadeGameMessage({ ...base, type: "save", id: "s1", key: "slot" })).toBeNull();
+        expect(parseArcadeGameMessage({ ...base, type: "save", id: "s1", key: "slot", value: "x".repeat(70_000) })).toBeNull();
     });
 });

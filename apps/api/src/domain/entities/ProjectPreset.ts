@@ -301,6 +301,7 @@ ARCADE SDK (window.AndyArcade, provided by the platform; never define it yoursel
 - Layout: draw on one canvas at a fixed internal resolution (for example 960x540 landscape or 540x960 portrait) and call AndyArcade.fit(canvas, width, height): it letterboxes the canvas to any screen and keeps it fitted on resize and rotation. Never size the game from window.innerWidth in a way that crops it, and never let the page scroll.
 - Pause: AndyArcade.on("pause", pauseGame) and AndyArcade.on("resume", resumeGame). The console's own menu calls them; P still toggles pause from the keyboard.
 - Feedback: AndyArcade.vibrate(20) on hits, deaths and level-ups (the SDK ignores it where vibration does not exist).
+- Saves, when the game has progress worth keeping (unlocked levels, upgrades, settings): AndyArcade.load(key) and AndyArcade.save(key, value) return promises; key short lowercase ("progress"), value small JSON. load resolves null when nothing is saved. Load once on the start screen, save at level ends and checkpoints (never every frame), and end every call with .catch(() => {}): outside the Arcade they reject and the game plays on from the start.
 - Audio: the SDK resumes every AudioContext on the first tap or key press and shows a "tap to play" splash while audio is locked; still resume your context on the first key press as below.
 STRUCTURE
 - Start screen, play, pause, game over, and an instant restart (under one second) with Enter or Space. Auto-pause when the page is hidden (visibilitychange).

@@ -1,4 +1,7 @@
-import type { LeaderboardEntryDto, LeaderboardProjectSummaryDto, LeaderboardSubmitResultDto, SubmitLeaderboardScoreInput } from "@andy-code-cat/contracts";
+import type {
+    ArcadeStateEntryDto, ArcadeStateListDto, ArcadeStateValueDto,
+    LeaderboardEntryDto, LeaderboardProjectSummaryDto, LeaderboardSubmitResultDto, SubmitLeaderboardScoreInput,
+} from "@andy-code-cat/contracts";
 import { call } from "./call";
 import type { PreviewSnapshot } from "./snapshots";
 
@@ -40,4 +43,22 @@ export function getLeaderboardSummary(token: string, boardId = "default") {
         undefined,
         { Authorization: `Bearer ${token}` },
     );
+}
+
+// ── Saves (docs/specs/ARCADE_SDK.md "Saves") ─────────────────────────────────────────────────────
+
+export function listArcadeSaves(token: string, projectId: string) {
+    return call<ArcadeStateListDto>("GET", `/v1/projects/${projectId}/arcade/saves`, undefined, headers(token, projectId));
+}
+
+export function loadArcadeSave(token: string, projectId: string, key: string) {
+    return call<ArcadeStateValueDto>("GET", `/v1/projects/${projectId}/arcade/saves/${encodeURIComponent(key)}`, undefined, headers(token, projectId));
+}
+
+export function putArcadeSave(token: string, projectId: string, key: string, value: unknown, revision: number) {
+    return call<ArcadeStateEntryDto>("PUT", `/v1/projects/${projectId}/arcade/saves/${encodeURIComponent(key)}`, { value, revision }, headers(token, projectId));
+}
+
+export function deleteArcadeSave(token: string, projectId: string, key: string, revision: number) {
+    return call<void>("DELETE", `/v1/projects/${projectId}/arcade/saves/${encodeURIComponent(key)}?revision=${revision}`, undefined, headers(token, projectId));
 }

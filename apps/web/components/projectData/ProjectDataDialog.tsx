@@ -86,6 +86,8 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
             parts.push(t("projectData.policy.perGroup", { n: formatCount(policy.maxRecordsPerGroup) }));
         }
         if (policy.maxRecordsPerProject) parts.push(t("projectData.policy.perProject", { n: formatCount(policy.maxRecordsPerProject) }));
+        if (policy.maxRecordsPerSubject) parts.push(t("projectData.policy.perSubject", { n: formatCount(policy.maxRecordsPerSubject) }));
+        if (policy.maxRecordBytes) parts.push(t("projectData.policy.recordBytes", { size: `${formatCount(Math.round(policy.maxRecordBytes / 1024))} KB` }));
         if (policy.maxBytesPerProject) {
             parts.push(t("projectData.policy.bytes", { size: `${formatCount(Math.round(policy.maxBytesPerProject / (1024 * 1024)))} MB` }));
         }
