@@ -938,6 +938,7 @@ export class GenerateArtifact {
                 projectId: input.projectId,
                 userId: input.userId,
                 request,
+                manifestRepaired: Boolean(result.structured?.serviceManifest && result.structured.serviceManifestRepaired),
             });
             persisted.snapshot = committed.snapshot as unknown as PreviewSnapshotDto;
             persisted.snapshotCreated = committed.created;

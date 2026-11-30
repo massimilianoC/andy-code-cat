@@ -27,6 +27,7 @@ import { inputGuardPassed, scoreEntryCommand } from "@/lib/arcade/scoreEntry";
 import { ARCADE_HANG_AFTER_MS, ARCADE_MAX_REPORTED_ERRORS } from "@andy-code-cat/contracts";
 import { buildPreviewDoc } from "@/lib/preview/buildPreviewDoc";
 import { fetchThumbnailBlobUrl } from "@/components/ProjectCard";
+import { ArcadeArtifactChips } from "@/components/ArtifactBadges";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, PAUSE_ITEMS, type PauseItem } from "@/components/arcade/ArcadeSheets";
 import { ARCADE_SHELL_SOURCE, parseArcadeGameMessage, type ArcadeGameConfig } from "@/lib/arcade/arcadeRuntime";
@@ -144,7 +145,10 @@ function Cartridge(props: {
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-2.5 pb-2 pt-6 sm:px-3">
                     <span className="line-clamp-2 font-mono text-xs font-bold uppercase leading-tight tracking-wide text-white sm:text-base">{project.name}</span>
                 </span>
-                {isNew ? <span className="absolute left-2 top-2 rounded-md bg-pink-500 px-2 py-0.5 text-[10px] font-black tracking-widest text-white shadow sm:text-xs">{t("arcade.newBadge")}</span> : null}
+                <span className="absolute left-2 top-2 flex items-center gap-1">
+                    {isNew ? <span className="rounded-md bg-pink-500 px-2 py-0.5 text-[10px] font-black tracking-widest text-white shadow sm:text-xs">{t("arcade.newBadge")}</span> : null}
+                    <ArcadeArtifactChips status={project.artifactStatus} />
+                </span>
             </button>
             <button type="button" onClick={onBoard} aria-label={t("arcade.leaderboard")}
                 className="absolute right-1.5 top-1.5 flex min-h-9 items-center gap-1 rounded-full border-0 bg-black/70 px-2.5 text-xs font-bold text-yellow-300 backdrop-blur active:scale-95 sm:text-sm">

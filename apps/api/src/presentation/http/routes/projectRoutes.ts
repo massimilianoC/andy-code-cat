@@ -29,6 +29,8 @@ import { composeDeleteProject } from "../../../composition/composeDeletion";
 import { DuplicateProject } from "../../../application/use-cases/DuplicateProject";
 import { GetProjectMoodboard } from "../../../application/use-cases/GetProjectMoodboard";
 import { UpdateProjectMoodboard } from "../../../application/use-cases/UpdateProjectMoodboard";
+import { GetArtifactProfile } from "../../../application/use-cases/GetArtifactProfile";
+import { describeProjectArtifactStatus } from "../../../application/artifacts/scanner/artifactStatus";
 import { hashPassword } from "../../../infra/security/password";
 import { signRefreshToken, verifyRefreshToken } from "../../../infra/security/jwt";
 import type { RequestWithContext } from "../types";
@@ -88,6 +90,7 @@ export function createProjectRoutes(): Router {
     const duplicateProject = new DuplicateProject(projectRepository, promptConfigRepository);
     const getProjectMoodboard = new GetProjectMoodboard(moodboardRepository, projectRepository);
     const updateProjectMoodboard = new UpdateProjectMoodboard(moodboardRepository, projectRepository);
+    const getArtifactProfile = new GetArtifactProfile(previewSnapshotRepository);
 
     router.use(authMiddleware);
 
@@ -124,6 +127,8 @@ export function createProjectRoutes(): Router {
                     activeThumbnailSnapshotId: activeSnap?.thumbnailPath ? activeSnap.id : undefined,
                     // The version a player gets (Arcade): the active one, thumbnail or not.
                     activeSnapshotId: activeSnap?.id,
+                    // M1 — shelf badges: the active version's profile plus facts computed now.
+                    artifactStatus: describeProjectArtifactStatus(activeSnap?.metadata?.artifactProfile, Boolean(p.serviceConfig?.forms)),
                 };
             });
 
@@ -153,6 +158,17 @@ export function createProjectRoutes(): Router {
                 return;
             }
             res.json({ project });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // GET /v1/projects/:projectId/artifact-profile[?snapshotId=] — the scanner's profile of a
+    // version (the active one by default). Read-only; null for versions written before M1.
+    router.get("/projects/:projectId/artifact-profile", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            const snapshotId = typeof req.query.snapshotId === "string" && req.query.snapshotId ? req.query.snapshotId : undefined;
+            res.json(await getArtifactProfile.execute(req.sandbox!.projectId, snapshotId));
         } catch (error) {
             next(error);
         }

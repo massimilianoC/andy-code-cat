@@ -12,6 +12,29 @@ exports[`POST /preview-snapshots — characterisation > 201 a second version con
   "hasParent": true,
   "isActive": true,
   "metadata": {
+    "artifactProfile": {
+      "bytes": {
+        "css": 0,
+        "html": 73,
+        "js": 0,
+      },
+      "capabilities": [],
+      "counts": {
+        "fail": 0,
+        "info": 0,
+        "warn": 0,
+      },
+      "diagnostics": [],
+      "forms": {
+        "managed": 0,
+        "unmanaged": 0,
+      },
+      "pages": 0,
+      "scannerVersion": 1,
+      "score": 100,
+      "sdk": null,
+      "version": "artifact-profile-v1",
+    },
     "contentHash": "<hash>",
   },
   "serviceManifest": null,
@@ -31,6 +54,35 @@ exports[`POST /preview-snapshots — characterisation > 201 creates, normalises,
   "hasParent": false,
   "isActive": true,
   "metadata": {
+    "artifactProfile": {
+      "bytes": {
+        "css": 13,
+        "html": 85,
+        "js": 0,
+      },
+      "capabilities": [],
+      "counts": {
+        "fail": 1,
+        "info": 0,
+        "warn": 0,
+      },
+      "diagnostics": [
+        {
+          "code": "STRUCT_STYLE_REF",
+          "count": 1,
+          "severity": "F",
+        },
+      ],
+      "forms": {
+        "managed": 0,
+        "unmanaged": 0,
+      },
+      "pages": 0,
+      "scannerVersion": 1,
+      "score": 85,
+      "sdk": null,
+      "version": "artifact-profile-v1",
+    },
     "contentHash": "<hash>",
     "finishReason": "stop",
     "model": "m",
