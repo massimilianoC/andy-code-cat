@@ -10,6 +10,42 @@ database.
 
 ---
 
+## 2026.12.01.1 — Multi-page sites, one platform runtime, export kit
+
+### Features
+
+- **Multi-page site** template (`website-multipage`): the model writes the pages
+  (`data-andy-page`) and `#/page` links; the platform runtime does routing, back/forward, page
+  title, focus, `aria-current` and the mobile menu (`data-andy-menu-toggle`). An unknown page is
+  refused (`SITE_PAGE_NOT_FOUND`) and the current page stays; with scripts off every page is
+  visible.
+- **One platform runtime, `window.Andy`**: a single hashed `pf-runtime.<hash>.js`, the same file in
+  the published site and in the ZIP, inline in previews; Arcade is one of its modules
+  (`Andy.arcade === AndyArcade`). Failures reject with a code and fire `andy:refused`. The form
+  slot is taught as `data-andy-form` (`data-pf-form-id` still read). AL-032 proposal:
+  `docs/specs/ANDY_RUNTIME_DELIVERY_PROPOSAL.md`.
+- **Export kit**: the ZIP holds `site/` (the only folder to upload), `data/` (opt-in dump) and,
+  when the version has capture forms or Arcade saves, `server/server.mjs` (Node 18+, no
+  dependencies) that serves the site, receives form submissions and saves and appends them to
+  `data/` in the dump format. Opened from disk, forms show a notice and saves are refused with a
+  code. Exported games now include the Arcade runtime.
+- **Project records (owner side)**: content collections (news, catalogue, events, or custom) with
+  drafts and published records, references between collections, an editor in the data panel,
+  quotas, and inclusion in the data dump. Not yet readable by sites.
+- **Superadmin → Users → Analytics**: cost and tokens, models, latest requests, by project and by
+  month, last 30 days, activity, projects, live sites, form submissions, background runs.
+
+### Upgrade notes
+
+- Reseed presets after the upgrade (`docs/runbooks/PRESET_RESEED.md`), otherwise the multi-page
+  template does not appear.
+- At first boot the API creates `project_capabilities` and `project_records` with a JSON-schema
+  validator; the application's MongoDB user needs to be allowed to create collections.
+- Sites already published keep their frozen files; republishing moves them to the new runtime
+  file.
+
+---
+
 ## 2026.11.30.11 — Live token counter of background turns
 
 ### Fixes

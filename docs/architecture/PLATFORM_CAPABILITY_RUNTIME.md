@@ -74,21 +74,18 @@ MongoDB / provider adapters
 
 ## Runtime packaging
 
-Platform logic must be shipped in separate files, never concatenated to LLM-generated
-`artifacts.js`:
+Platform logic is shipped apart from LLM-generated `artifacts.js`, never concatenated to it.
+Since the platform runtime (P2, [ANDY_RUNTIME.md](../specs/ANDY_RUNTIME.md)) it is **one** bundle
+per module set, `pf-runtime.<hash12>.js`, built from the registry in `packages/contracts`
+(`core`, `forms-ui`, `forms-mailto`, `forms-capture`, `arcade`, `site`; `relay` is not built) and loaded
+by one tag right after `<head>`. The public config travels in the tag's `data-andy-config`
+attribute. Copies published before P2 keep their `pf-*.v1.js` files until republished.
 
-```text
-pf-runtime-core.v1.js
-pf-forms-ui.v1.js
-pf-forms-mailto.v1.js
-pf-forms-relay.v1.js
-pf-forms-capture.v1.js
-```
-
-Only the modules required by the active capabilities are included. The generated `script.js`
+Only the modules required by the active capabilities are included. `site` (`Andy.site`, pages in
+one document and the mobile menu) is client-only: it is included when the markup carries
+`data-andy-page` or `data-andy-menu-toggle`, reaches no server and needs no owner setting. The generated `script.js`
 remains isolated, so one syntax error in LLM code cannot disable a platform-owned form runtime.
-Runtime assets are pinned by version/content hash and copied locally into published and ZIP
-artifacts.
+The bundle is content-addressed and copied locally into published and ZIP artifacts.
 
 `mailto` is a local form adapter, not a BaaS network operation. `relay` and `capture` are public
 BaaS adapters and must use server-side validation, origin policy, rate limiting, redacted logs,

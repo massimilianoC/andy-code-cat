@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { GetAdminUserAnalytics, type UserUsageSources } from "../GetAdminUserAnalytics";
+
+const NOW = new Date("2026-11-30T12:00:00Z");
+
+function sources(over: Partial<UserUsageSources> = {}): UserUsageSources {
+    return {
+        promptLogs: {
+            summarizeByUser: async () => ({
+                totalCost: 1.5, totalTokens: 90_000, runs: 3,
+                topModels: [{ provider: "openrouter", model: "gemini-flash", runs: 3, totalCost: 1.5, totalTokens: 90_000 }],
+            }),
+            listRecentByUser: async () => [{
+                id: "log-1", projectId: "p-1", userId: "u-1", status: "succeeded", provider: "openrouter", model: "gemini-flash",
+                createdAt: new Date("2026-11-29T10:00:00Z"), costEstimate: { amount: 0.5 }, usage: { totalTokens: 30_000 }, inputPrompt: "Un sito per un forno",
+            } as never],
+            summarizeUserActivity: async (_userId, windowStart) => {
+                expect(windowStart.toISOString()).toBe("2026-10-31T12:00:00.000Z");
+                return {
+                    byProject: [
+                        { projectId: "p-1", runs: 2, failedRuns: 1, totalCost: 1, totalTokens: 60_000, lastAt: new Date("2026-11-29T10:00:00Z") },
+                        { projectId: "p-gone", runs: 1, failedRuns: 0, totalCost: 0.5, totalTokens: 30_000 },
+                    ],
+                    byMonth: [{ month: "2026-11", runs: 3, failedRuns: 1, totalCost: 1.5, totalTokens: 90_000 }],
+                    window: { runs: 3, failedRuns: 1, totalCost: 1.5, totalTokens: 90_000 },
+                    failedRuns: 1,
+                    firstAt: new Date("2026-11-01T08:00:00Z"),
+                    lastAt: new Date("2026-11-29T10:00:00Z"),
+                };
+            },
+        },
+        assets: {
+            summarizeGenerationByUser: async () => ({ totalCost: 0.2, totalImages: 2, ready: 2, queued: 0, failed: 0, topModels: [] }),
+            listRecentGeneratedByUser: async () => [],
+            summarizeGenerationCostsByUser: async () => ({ "p-2": 0.2 }),
+        },
+        backgroundRuns: { countByStatusForUser: async () => ({ done: 4, failed: 1 }) },
+        formSubmissions: { countByProjectForOwner: async () => ({ "p-1": 7 }) },
+        ...over,
+    };
+}
+
+function useCase(s = sources()) {
+    return new GetAdminUserAnalytics(
+        { findById: async (id: string) => (id === "u-1" ? { id: "u-1", email: "owner@example.test", tokensConsumedLifetime: 120_000 } as never : null) },
+        { listForUser: async () => [{ id: "p-1", name: "Forno" }, { id: "p-2", name: "Gioco" }] as never },
+        { findActivesByUserId: async () => [{ projectId: "p-1" }] as never },
+        s,
+        () => NOW,
+    );
+}
+
+describe("GetAdminUserAnalytics", () => {
+    it("aggregates spend, models, months and projects of one user", async () => {
+        const result = await useCase().execute("u-1");
+
+        expect(result.totals).toMatchObject({ totalCost: 1.7, llmCost: 1.5, imageCost: 0.2, totalTokens: 90_000, llmRuns: 3, imageRuns: 2 });
+        expect(result.topModels[0]).toMatchObject({ model: "gemini-flash", runs: 3 });
+        expect(result.recentRequests).toHaveLength(1);
+        expect(result.activity).toMatchObject({
+            firstAt: "2026-11-01T08:00:00.000Z",
+            lastAt: "2026-11-29T10:00:00.000Z",
+            failedRuns: 1,
+            windowDays: 30,
+            byMonth: [{ month: "2026-11", runs: 3 }],
+        });
+        expect(result.counts).toEqual({ projects: 2, liveSites: 1, formSubmissions: 7, backgroundRuns: { done: 4, failed: 1 } });
+    });
+
+    it("lists every owned project and keeps the journal of deleted ones, most expensive first", async () => {
+        const { byProject } = (await useCase().execute("u-1")).activity;
+        expect(byProject.map((row) => row.projectId)).toEqual(["p-1", "p-gone", "p-2"]);
+        expect(byProject[0]).toMatchObject({ projectName: "Forno", live: true, formSubmissions: 7, runs: 2, failedRuns: 1, totalCost: 1 });
+        expect(byProject[1]).toMatchObject({ projectName: undefined, live: false, totalCost: 0.5 });
+        expect(byProject[2]).toMatchObject({ projectName: "Gioco", runs: 0, imageCost: 0.2, totalCost: 0.2 });
+    });
+
+    it("answers 404 for an unknown user", async () => {
+        await expect(useCase().execute("nobody")).rejects.toMatchObject({ statusCode: 404 });
+    });
+});

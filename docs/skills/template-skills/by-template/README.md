@@ -19,6 +19,7 @@ Each child folder name must match a real preset id from
 | `neutral` | active | none |
 | `landing` | active | `landing-conversion-copy`, `premium-landing-art-direction`, `modern-impact-visual-direction`, `brand-led-identity-system`, `anti-ai-slop-ui-review` |
 | `website` | active | `website-information-architecture`, `product-interface-craft`, `modern-impact-visual-direction`, `brand-led-identity-system`, `anti-ai-slop-ui-review` |
+| `website-multipage` | active | `website-multipage-architecture`, `product-interface-craft`, `modern-impact-visual-direction`, `anti-ai-slop-ui-review` |
 | `form` | active | `form-ux-validation`, `product-interface-craft`, `anti-ai-slop-ui-review` |
 | `manifesto` | active | `manifesto-editorial-rhetoric`, `svg-illustration-craft`, `modern-impact-visual-direction`, `brand-led-identity-system`, `anti-ai-slop-ui-review` |
 | `a4poster` | active | `print-layout-a4`, `svg-illustration-craft`, `modern-impact-visual-direction`, `brand-led-identity-system` |

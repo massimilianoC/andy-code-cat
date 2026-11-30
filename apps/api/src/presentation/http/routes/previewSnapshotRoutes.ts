@@ -180,7 +180,7 @@ export function createPreviewSnapshotRoutes(): Router {
                     SnapshotThumbnailJob.schedule(
                         req.sandbox!.projectId,
                         runtimeSnapshot.id,
-                        runtimeSnapshot.artifacts,
+                        withConfiguredFormRuntime(snapshot, project?.serviceConfig?.forms, "inline-preview").artifacts,
                         previewSnapshotRepository
                     );
                 }

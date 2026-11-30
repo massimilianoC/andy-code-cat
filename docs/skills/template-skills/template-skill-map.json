@@ -33,6 +33,16 @@
       ]
     },
     {
+      "presetId": "website-multipage",
+      "isActive": true,
+      "skills": [
+        "website-multipage-architecture",
+        "product-interface-craft",
+        "modern-impact-visual-direction",
+        "anti-ai-slop-ui-review"
+      ]
+    },
+    {
       "presetId": "form",
       "isActive": true,
       "skills": ["form-ux-validation", "product-interface-craft", "anti-ai-slop-ui-review"]

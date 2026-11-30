@@ -1,22 +1,15 @@
-import { FORM_HONEYPOT_FIELD } from "@andy-code-cat/contracts";
-import type { FormDefinitionV1, FormFieldV1, ProjectFormSettingsInput, ServiceManifestV1 } from "@andy-code-cat/contracts";
-import {
-    buildPlatformRuntimePackage,
-    injectRuntimeTags,
-    stripPlatformRuntimeTags,
-} from "../platform-runtime/PlatformRuntimeRegistry";
+import { FORM_HONEYPOT_FIELD, stripAndyRuntime } from "@andy-code-cat/contracts";
+import type { AndyFormsRuntimeConfig, FormDefinitionV1, FormFieldV1, ProjectFormSettingsInput, ServiceManifestV1 } from "@andy-code-cat/contracts";
 import type {
     FormRuntimeAdapter,
     FormRuntimeArtifacts,
-    FormRuntimeCompileResult,
     FormRuntimeContext,
     FormRuntimeMarkupResult,
-    PlatformRuntimeDelivery,
 } from "./FormRuntimeAdapter";
 
 type MailtoFormSettings = Extract<ProjectFormSettingsInput, { mode: "mailto" }>;
 type CaptureFormSettings = Extract<ProjectFormSettingsInput, { mode: "capture" }>;
-export type { FormRuntimeArtifacts, FormRuntimeCompileResult } from "./FormRuntimeAdapter";
+export type { FormRuntimeArtifacts, FormRuntimeMarkupResult } from "./FormRuntimeAdapter";
 
 const RUNTIME_MARKER = "data-pf-form-runtime=\"service-manifest-v1\"";
 const LEGACY_MAILTO_RUNTIME_START = "\n;(() => {\n  const config = {\"version\":\"form-runtime-v1\",\"mode\":\"mailto\",\"recipientEmail\":";
@@ -174,16 +167,13 @@ function publicDefinitions(manifest: ServiceManifestV1) {
     }));
 }
 
-function buildMailtoPublicConfig(manifest: ServiceManifestV1, settings: MailtoFormSettings): Record<string, unknown> {
+function buildMailtoPublicConfig(manifest: ServiceManifestV1, settings: MailtoFormSettings): AndyFormsRuntimeConfig {
     return {
-        version: "platform-runtime-config-v1",
-        forms: {
-            enabled: true,
-            mode: "mailto",
-            recipientEmail: settings.recipientEmail,
-            mailtoMaxUriChars: 1800,
-            definitions: publicDefinitions(manifest),
-        },
+        enabled: true,
+        mode: "mailto",
+        recipientEmail: settings.recipientEmail,
+        mailtoMaxUriChars: 1800,
+        definitions: publicDefinitions(manifest),
     };
 }
 
@@ -196,18 +186,15 @@ export function formCaptureSubmitPath(publishId: string, formId: string): string
  * Capture config: no recipient, nothing secret. `submitUrls` exists only for a published site;
  * without it (preview, ZIP) the runtime says the form saves only on the published site.
  */
-function buildCapturePublicConfig(manifest: ServiceManifestV1, context: FormRuntimeContext): Record<string, unknown> {
+function buildCapturePublicConfig(manifest: ServiceManifestV1, context: FormRuntimeContext): AndyFormsRuntimeConfig {
     const publishId = context.publishId;
     return {
-        version: "platform-runtime-config-v1",
-        forms: {
-            enabled: true,
-            mode: "capture",
-            submitUrls: publishId
-                ? Object.fromEntries(manifest.forms.map((form) => [form.id, formCaptureSubmitPath(publishId, form.id)]))
-                : null,
-            definitions: publicDefinitions(manifest),
-        },
+        enabled: true,
+        mode: "capture",
+        submitUrls: publishId
+            ? Object.fromEntries(manifest.forms.map((form) => [form.id, formCaptureSubmitPath(publishId, form.id)]))
+            : null,
+        definitions: publicDefinitions(manifest),
     };
 }
 
@@ -215,36 +202,32 @@ function buildCapturePublicConfig(manifest: ServiceManifestV1, context: FormRunt
  * Deterministically replaces declared slots with platform-rendered forms. It has no network
  * behaviour and is deliberately independent from Express, MongoDB, and React so the same result
  * can be used by preview, publish and ZIP. The delivery mode only chooses the browser module and
- * its public config.
+ * its public config; the platform runtime (andyRuntime in contracts) delivers both.
+ *
+ * The slot is `data-andy-form='id'` (taught since the platform runtime, P2) or the older
+ * `data-pf-form-id='id'`, which versions generated before keep using.
  */
 function compileFormMarkup(
     artifacts: FormRuntimeArtifacts,
     manifest: ServiceManifestV1 | undefined,
     settings: ProjectFormSettingsInput,
-    runtimeModuleId: string,
-    buildPublicConfig: (manifest: ServiceManifestV1) => Record<string, unknown>,
+    buildPublicConfig: (manifest: ServiceManifestV1) => AndyFormsRuntimeConfig,
 ): FormRuntimeMarkupResult {
     if (!manifest || !settings.enabled) {
-        return {
-            artifacts: { ...artifacts },
-            compiledFormIds: [],
-            runtimeModuleIds: [],
-            publicConfig: {},
-        };
+        return { artifacts: { ...artifacts }, compiledFormIds: [], formsConfig: null };
     }
     if (artifacts.html.includes(RUNTIME_MARKER)) {
         return {
             artifacts: { ...artifacts },
             compiledFormIds: manifest.forms.map((form) => form.id),
-            runtimeModuleIds: [runtimeModuleId],
-            publicConfig: buildPublicConfig(manifest),
+            formsConfig: buildPublicConfig(manifest),
         };
     }
 
     let html = artifacts.html;
     const compiledFormIds: string[] = [];
     for (const form of manifest.forms) {
-        const slotSource = `<([a-z][\\w-]*)([^>]*?)data-pf-form-id=['\"]${form.id}['\"]([^>]*)>\\s*</\\1>`;
+        const slotSource = `<([a-z][\\w-]*)([^>]*?)(?:data-andy-form|data-pf-form-id)=['\"]${form.id}['\"]([^>]*)>\\s*</\\1>`;
         const slots = html.match(new RegExp(slotSource, "gi")) ?? [];
         if (slots.length === 0) {
             throw Object.assign(new Error(`Form slot missing for service manifest form '${form.id}'`), { statusCode: 422 });
@@ -266,21 +249,20 @@ function compileFormMarkup(
             js: artifacts.js,
         },
         compiledFormIds,
-        runtimeModuleIds: [runtimeModuleId],
-        publicConfig: buildPublicConfig(manifest),
+        formsConfig: buildPublicConfig(manifest),
     };
 }
 
 export const mailtoFormRuntimeAdapter: FormRuntimeAdapter<MailtoFormSettings> = {
     mode: "mailto",
     compileMarkup: (artifacts, manifest, settings) =>
-        compileFormMarkup(artifacts, manifest, settings, "forms-mailto", (resolved) => buildMailtoPublicConfig(resolved, settings)),
+        compileFormMarkup(artifacts, manifest, settings, (resolved) => buildMailtoPublicConfig(resolved, settings)),
 };
 
 export const captureFormRuntimeAdapter: FormRuntimeAdapter<CaptureFormSettings> = {
     mode: "capture",
     compileMarkup: (artifacts, manifest, settings, context) =>
-        compileFormMarkup(artifacts, manifest, settings, "forms-capture", (resolved) => buildCapturePublicConfig(resolved, context)),
+        compileFormMarkup(artifacts, manifest, settings, (resolved) => buildCapturePublicConfig(resolved, context)),
 };
 
 /** The registered adapters: settings.mode selects exactly one; there is no fallback. */
@@ -300,45 +282,23 @@ function compileMarkupForSettings(
     }
 }
 
-/** Selects an explicitly registered platform adapter from owner settings. */
+/**
+ * Compiles the owner's forms into the markup and returns the public forms config the runtime
+ * needs. Delivering the runtime itself is `prepareArtifactServices` (one injection point).
+ * Platform runtime tags already in the document — a compiled preview that came back, a legacy
+ * `pf-*.v1.js` copy — are removed first.
+ */
 export function compileConfiguredForms(
     artifacts: FormRuntimeArtifacts,
     manifest: ServiceManifestV1 | undefined,
     settings: ProjectFormSettingsInput | undefined,
-    options: { delivery?: PlatformRuntimeDelivery; publishId?: string } = {},
-): FormRuntimeCompileResult {
-    if (!settings) return { artifacts: { ...artifacts }, compiledFormIds: [], runtimeFiles: {} };
+    context: FormRuntimeContext = {},
+): FormRuntimeMarkupResult {
     const cleanArtifacts = {
         ...artifacts,
-        html: stripPlatformRuntimeTags(artifacts.html),
+        html: stripAndyRuntime(artifacts.html),
         js: stripLegacyConcatenatedMailtoRuntime(artifacts.js),
     };
-    const markup = compileMarkupForSettings(cleanArtifacts, manifest, settings, { publishId: options.publishId });
-    if (markup.runtimeModuleIds.length === 0) {
-        return { artifacts: markup.artifacts, compiledFormIds: markup.compiledFormIds, runtimeFiles: {} };
-    }
-    const runtime = buildPlatformRuntimePackage({
-        moduleIds: markup.runtimeModuleIds,
-        capabilities: [{ id: "forms", mode: settings.mode, manifestVersion: "service-manifest-v1" }],
-        publicConfig: markup.publicConfig,
-        delivery: options.delivery ?? "inline-preview",
-    });
-    return {
-        artifacts: {
-            ...markup.artifacts,
-            html: injectRuntimeTags(markup.artifacts.html, runtime.tags),
-        },
-        compiledFormIds: markup.compiledFormIds,
-        runtimePlan: runtime.plan,
-        runtimeFiles: runtime.files,
-    };
-}
-
-export function compileMailtoForms(
-    artifacts: FormRuntimeArtifacts,
-    manifest: ServiceManifestV1 | undefined,
-    settings: ProjectFormSettingsInput | undefined,
-    options: { delivery?: PlatformRuntimeDelivery; publishId?: string } = {},
-): FormRuntimeCompileResult {
-    return compileConfiguredForms(artifacts, manifest, settings, options);
+    if (!settings) return { artifacts: cleanArtifacts, compiledFormIds: [], formsConfig: null };
+    return compileMarkupForSettings(cleanArtifacts, manifest, settings, context);
 }

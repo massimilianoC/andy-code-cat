@@ -1,11 +1,13 @@
 /**
- * Andy Arcade SDK — the platform-owned script injected into every game document that uses it
- * (docs/specs/ARCADE_MODE_MVP.md §3, docs/specs/ARCADE_SDK.md).
+ * Andy Arcade SDK — the `arcade` module of the platform runtime (docs/specs/ANDY_RUNTIME.md),
+ * delivered in every game document that uses it (docs/specs/ARCADE_MODE_MVP.md §3,
+ * docs/specs/ARCADE_SDK.md).
  *
  * The model never writes touch controls, gesture recognisers, audio unlocking or viewport
  * fitting: it calls `window.AndyArcade.configure({...})` and the SDK does the rest, the same way in
- * the Arcade shell, in the workspace preview and on a published site. Every call must be safe when
- * the SDK is absent (a ZIP export), so the model guards it with `if (window.AndyArcade)`.
+ * the Arcade shell, in the workspace preview, on a published site and in a ZIP export. Calls stay
+ * guarded with `if (window.AndyArcade)`: a copy published before the runtime bundle, or a game
+ * opened as a bare file, may still lack it.
  *
  * What it provides:
  * - `submitScore(n)` posts the score to the Arcade shell, which stores it on the leaderboard;
@@ -25,7 +27,7 @@
  * Messages are matched on `source`, never on origin: the Arcade frame has an opaque origin.
  */
 
-import { ARCADE_STATE_LIMITS, arcadeStateKeySchema, arcadeStateValueBytes, type ArcadeStateErrorCode } from "./arcadeState";
+import { ARCADE_STATE_ERROR_CODES, ARCADE_STATE_LIMITS, arcadeStateKeySchema, arcadeStateValueBytes, type ArcadeStateErrorCode } from "./arcadeState";
 
 export const ARCADE_SDK_VERSION = 4;
 
@@ -184,7 +186,7 @@ export function classifyArcadeGesture(dx: number, dy: number, ms: number): { typ
  * The runtime itself, as ES5 so it runs before any game code in any browser. `dirOf` and
  * `gestureOf` are the two functions above, kept in step by the contract tests.
  */
-const RUNTIME_SOURCE = `(function () {
+const ARCADE_MODULE_BODY = `
   if (window.AndyArcade) return;
   var GAME = "${ARCADE_GAME_SOURCE}", SHELL = "${ARCADE_SHELL_SOURCE}";
   var KEY = { ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight", Space: " ", Enter: "Enter", ShiftLeft: "Shift", KeyK: "k", KeyP: "p", Escape: "Escape" };
@@ -421,23 +423,38 @@ const RUNTIME_SOURCE = `(function () {
     window.addEventListener("orientationchange", resize);
   }
 
-  function saveError(code) { var error = new Error("AndyArcade save: " + code); error.code = code; return error; }
+  // Saves go through the "state" transport the delivery names (ANDY_RUNTIME.md §3). The platform
+  // one, registered here, is the Arcade shell: outside it every save rejects STATE_UNAVAILABLE.
+  var STATE_CODES = ${JSON.stringify(ARCADE_STATE_ERROR_CODES)};
+  function codeOf(error) { return error && STATE_CODES.indexOf(error.code) >= 0 ? error.code : "STATE_UNAVAILABLE"; }
+  function saveError(op, code) { return core.refuse("state", op, code, "AndyArcade save: " + code); }
+  core.registerTransport("state", "platform", {
+    available: function () { return framed; },
+    request: function (type, key, value) {
+      return new Promise(function (resolve, reject) {
+        var id = "s" + (nextRequest++);
+        var message = { type: type, key: key };
+        if (type === "save") message.value = value;
+        message.id = id;
+        pending[id] = { resolve: resolve, reject: reject, timer: setTimeout(function () { delete pending[id]; reject({ code: "STATE_UNAVAILABLE" }); }, 15000) };
+        post(message);
+      });
+    }
+  });
   function saveRequest(type, key, value) {
     return new Promise(function (resolve, reject) {
-      if (!framed) { reject(saveError("STATE_UNAVAILABLE")); return; }
-      if (typeof key !== "string" || !SAVE_KEY.test(key)) { reject(saveError("STATE_INVALID")); return; }
-      var message = { type: type, key: key };
+      var transport = core.transport("state");
+      if (!transport || !transport.available()) { reject(saveError(type, "STATE_UNAVAILABLE")); return; }
+      if (typeof key !== "string" || !SAVE_KEY.test(key)) { reject(saveError(type, "STATE_INVALID")); return; }
+      var normalized;
       if (type === "save") {
         var json;
         try { json = JSON.stringify(value); } catch (e) { json = undefined; }
-        if (json === undefined) { reject(saveError("STATE_INVALID")); return; }
-        if (new Blob([json]).size > ${ARCADE_STATE_LIMITS.maxValueBytes}) { reject(saveError("STATE_VALUE_TOO_LARGE")); return; }
-        message.value = JSON.parse(json);
+        if (json === undefined) { reject(saveError(type, "STATE_INVALID")); return; }
+        if (new Blob([json]).size > ${ARCADE_STATE_LIMITS.maxValueBytes}) { reject(saveError(type, "STATE_VALUE_TOO_LARGE")); return; }
+        normalized = JSON.parse(json);
       }
-      var id = "s" + (nextRequest++);
-      message.id = id;
-      pending[id] = { resolve: resolve, reject: reject, timer: setTimeout(function () { delete pending[id]; reject(saveError("STATE_UNAVAILABLE")); }, 15000) };
-      post(message);
+      transport.request(type, key, normalized).then(resolve, function (error) { reject(saveError(type, codeOf(error))); });
     });
   }
 
@@ -482,7 +499,7 @@ const RUNTIME_SOURCE = `(function () {
       delete pending[data.id];
       clearTimeout(request.timer);
       if (data.ok) request.resolve(data.value === undefined ? null : data.value);
-      else request.reject(saveError(typeof data.code === "string" ? data.code : "STATE_UNAVAILABLE"));
+      else request.reject({ code: data.code });
     }
     if (data.type === "pause" || data.type === "resume") {
       releaseAll();
@@ -533,22 +550,12 @@ const RUNTIME_SOURCE = `(function () {
     lastEscape = now;
   }, true);
   post({ type: "ready", version: ${ARCADE_SDK_VERSION} });
-})();`;
+  core.expose("arcade", window.AndyArcade);
+`;
 
-export const ARCADE_RUNTIME_SOURCE = RUNTIME_SOURCE;
-
-const HEAD_TAG = /<head(?:\s[^>]*)?>/i;
-
-/** True when generated code uses the SDK and therefore needs the runtime injected. */
-export function usesArcadeSdk(...sources: Array<string | null | undefined>): boolean {
-    return sources.some((source) => typeof source === "string" && source.includes("AndyArcade"));
-}
-
-/** Injects the runtime before any game script runs: right after <head>, or first in the document. Idempotent. */
-export function injectArcadeRuntime(doc: string): string {
-    if (doc.includes("data-andy-arcade-runtime")) return doc;
-    const tag = `<script data-andy-arcade-runtime="v${ARCADE_SDK_VERSION}">${RUNTIME_SOURCE}</script>`;
-    // `<head>` or `<head …>`, never `<header>`.
-    if (HEAD_TAG.test(doc)) return doc.replace(HEAD_TAG, (head) => `${head}${tag}`);
-    return `${tag}${doc}`;
-}
+/**
+ * The Arcade SDK as a platform runtime module: the body of a `(core, Andy)` function, bundled by
+ * andyRuntime.ts. Activated when generated code references `AndyArcade` (or `Andy.arcade`), and
+ * always inside the Arcade shell. `Andy.arcade === AndyArcade`.
+ */
+export const ARCADE_MODULE_SOURCE = ARCADE_MODULE_BODY;

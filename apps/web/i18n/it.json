@@ -359,6 +359,7 @@
       "neutral": "Blank",
       "landing": "Landing page",
       "website": "Sito web",
+      "website-multipage": "Sito multipagina",
       "form": "Form interattivo",
       "manifesto": "Manifesto",
       "a4poster": "Poster A4",
@@ -1147,7 +1148,7 @@
     },
     "exportData": {
       "title": "Esporta ZIP",
-      "description": "Il pacchetto viene ricalcolato a ogni export: HTML, CSS, JS, screenshot e README.",
+      "description": "Il pacchetto viene ricalcolato a ogni export: il sito in site/ (si apre con un doppio clic o si carica su qualsiasi hosting), screenshot e README. Se il sito ha moduli o salvataggi di gioco, include anche server/, un piccolo server Node che li fa funzionare fuori dalla piattaforma.",
       "include": "Includi i dati del progetto",
       "includeHint": "Moduli inviati, classifiche e gli altri dati salvati dal sito, in file JSON importabili in MongoDB (mongoimport). Possono contenere dati personali.",
       "declarationTitle": "Dichiarazione di responsabilità",
@@ -1351,6 +1352,122 @@
       "none": "Nessun limite: i dati restano finché non li elimini",
       "perSubject": "fino a {{n}} per giocatore",
       "recordBytes": "fino a {{size}} per record"
+    }
+  },
+  "projectRecords": {
+    "collections": "Collezioni",
+    "newCollection": "Nuova collezione",
+    "newCollectionHint": "Parti da un insieme di collezioni già pronto, oppure definisci i tuoi campi.",
+    "editCollection": "Modifica campi",
+    "editCollectionTitle": "Campi di “{{label}}”",
+    "editCollectionHint": "Aggiungere campi è sempre sicuro. Rimuovere un campo o cambiarne il tipo alza la versione; i record esistenti conservano i loro valori.",
+    "deleteCollection": "Elimina collezione",
+    "deleteCollectionTitle": "Elimina la collezione “{{label}}” e i suoi record",
+    "collectionDeleted_one": "“{{label}}” eliminata con {{count}} record.",
+    "collectionDeleted_other": "“{{label}}” eliminata con {{count}} record.",
+    "collectionCreated": "Collezione “{{label}}” creata.",
+    "blueprintCreated": "Collezioni “{{label}}” create.",
+    "collectionSaved": "Campi salvati.",
+    "collectionSavedNewVersion": "Campi salvati: la collezione è ora alla versione {{version}}.",
+    "emptyTitle": "Ancora nessuna collezione",
+    "emptyBody": "Le collezioni contengono i contenuti del sito: articoli, prodotti, eventi. Creane una da un insieme già pronto o definisci la tua. Per ora niente di quello che inserisci qui è pubblico.",
+    "noRecords": "Ancora nessun record in questa collezione.",
+    "newRecord": "Nuovo record",
+    "editRecord": "Modifica record",
+    "newRecordTitle": "Nuovo record in “{{label}}”",
+    "editRecordTitle": "Modifica record in “{{label}}”",
+    "editorHint": "I campi con * sono obbligatori.",
+    "required": "obbligatorio",
+    "fixFields": "Alcuni campi vanno corretti.",
+    "recordCreated": "Record creato.",
+    "recordSaved": "Record salvato.",
+    "save": "Salva",
+    "create": "Crea",
+    "saving": "Salvataggio…",
+    "pickBlueprint": "Scegli un insieme di collezioni.",
+    "blueprintTaken": "Già presente in questo progetto.",
+    "invalidDefinition": "I campi non sono validi: {{detail}}",
+    "collectionLabel": "Nome",
+    "collectionId": "Id: {{id}}",
+    "publicRead": "I record pubblicati potranno essere mostrati sul sito (solo i campi pubblici)",
+    "titleField": "Campo titolo",
+    "defaultTitleField": "Titolo",
+    "fields": "Campi",
+    "versionHint": "Cambiare il tipo di un campo o rimuoverlo alza la versione; ogni record conserva la versione con cui è stato scritto.",
+    "mode": {
+      "blueprint": "Già pronte",
+      "custom": "Personalizzata"
+    },
+    "kind": {
+      "label": "Tipo",
+      "content": "Contenuti (bozza / pubblicato)",
+      "table": "Tabella privata"
+    },
+    "status": {
+      "label": "Stato",
+      "all": "Tutti",
+      "draft": "Bozza",
+      "published": "Pubblicato",
+      "hint": "Sul sito potranno comparire solo i record pubblicati, mai le bozze."
+    },
+    "columns": {
+      "title": "Titolo",
+      "updatedAt": "Ultima modifica"
+    },
+    "usage": {
+      "records": "{{n}} di {{max}} record",
+      "bytes": "{{size}} di {{max}}",
+      "collections": "{{n}} di {{max}} collezioni",
+      "near": "Il progetto è vicino a un limite."
+    },
+    "field": {
+      "label": "Etichetta",
+      "type": "Tipo",
+      "details": "Dettagli",
+      "required": "Obbligatorio",
+      "unique": "Unico",
+      "public": "Pubblico",
+      "options": "Opzioni, separate da virgola",
+      "refCollection": "Collegato a",
+      "remove": "Rimuovi campo",
+      "add": "Aggiungi campo"
+    },
+    "types": {
+      "text": "Testo",
+      "longtext": "Testo lungo",
+      "number": "Numero",
+      "boolean": "Sì / no",
+      "date": "Data",
+      "enum": "Scelta",
+      "email": "E-mail",
+      "url": "Link",
+      "image": "Immagine",
+      "ref": "Collegamento a record"
+    },
+    "issues": {
+      "required": "Obbligatorio.",
+      "unknown_field": "Questo campo non fa parte della collezione.",
+      "wrong_type": "Tipo di valore errato.",
+      "too_long": "Troppo lungo.",
+      "out_of_range": "Fuori dall'intervallo consentito.",
+      "not_an_option": "Non è una delle opzioni.",
+      "invalid_format": "Non valido.",
+      "invalid_reference": "Punta a qualcosa che non esiste in questo progetto.",
+      "duplicate": "Un altro record ha già questo valore."
+    },
+    "errors": {
+      "PROJECT_RECORDS_INVALID": "Alcuni valori non sono validi.",
+      "PROJECT_RECORDS_COLLECTION_NOT_FOUND": "Questa collezione non esiste più.",
+      "PROJECT_RECORDS_COLLECTION_EXISTS": "Il progetto ha già una collezione con questo id.",
+      "PROJECT_RECORDS_COLLECTION_REFERENCED": "Un'altra collezione punta a questa: modificala prima.",
+      "PROJECT_RECORDS_KIND_CHANGE": "Una collezione non può passare da contenuti a tabella privata o viceversa.",
+      "PROJECT_RECORD_NOT_FOUND": "Questo record non esiste più.",
+      "PROJECT_RECORD_STALE": "Qualcuno l'ha modificato nel frattempo: ricarica e riprova.",
+      "PROJECT_RECORD_REFERENCED": "Un altro record punta a questo: modifica prima quel record.",
+      "PROJECT_RECORD_DUPLICATE": "Un altro record ha già questo valore in un campo unico.",
+      "PROJECT_RECORD_TOO_LARGE": "Questo record è troppo grande.",
+      "PROJECT_DATA_QUOTA_EXCEEDED": "Il progetto ha raggiunto un limite.",
+      "PROJECT_DATA_CONFIRMATION_MISMATCH": "La conferma non corrisponde."
     }
   }
 }

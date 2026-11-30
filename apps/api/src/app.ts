@@ -30,6 +30,7 @@ import { createBackgroundRunRoutes } from "./presentation/http/routes/background
 import { createLeaderboardRoutes } from "./presentation/http/routes/leaderboardRoutes";
 import { createArcadeSaveRoutes } from "./presentation/http/routes/arcadeSaveRoutes";
 import { createProjectDataRoutes } from "./presentation/http/routes/projectDataRoutes";
+import { createProjectRecordsRoutes } from "./presentation/http/routes/projectRecordsRoutes";
 import { createDatasetRoutes } from "./presentation/http/routes/datasetRoutes";
 import { createDidacticRoutes } from "./presentation/http/routes/didacticRoutes";
 import { createFormServiceRoutes } from "./presentation/http/routes/formServiceRoutes";
@@ -114,6 +115,7 @@ export function createApp() {
     app.use("/v1", createLeaderboardRoutes());
     app.use("/v1", createArcadeSaveRoutes());
     app.use("/v1", createProjectDataRoutes());
+    app.use("/v1", createProjectRecordsRoutes());
     app.use("/v1", createDidacticRoutes());
     app.use("/v1", createDatasetRoutes());
 

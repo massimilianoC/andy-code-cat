@@ -10,7 +10,7 @@
  * becomes an adapter. `CreatePreviewSnapshot` stays the one path that persists (AL-047); this is
  * the one path that prepares what it persists.
  */
-import type { CreatePreviewSnapshotInput, ProjectFormSettingsInput, RuntimePlanV1 } from "@andy-code-cat/contracts";
+import { stripAndyRuntime, type AndyRuntimeDelivery, type CreatePreviewSnapshotInput, type ProjectFormSettingsInput, type RuntimePlan } from "@andy-code-cat/contracts";
 import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
 import type { ConversationRepository } from "../../domain/repositories/ConversationRepository";
 import type { PreviewSnapshotRepository } from "../../domain/repositories/PreviewSnapshotRepository";
@@ -27,7 +27,7 @@ import { SystemNotifier } from "../services/SystemNotifier";
 import type { ProjectFormSettings } from "../../domain/entities/Project";
 import type { CreatePreviewSnapshot } from "./CreatePreviewSnapshot";
 
-export type RuntimePreviewSnapshot = PreviewSnapshot & { runtimePlan?: RuntimePlanV1 };
+export type RuntimePreviewSnapshot = PreviewSnapshot & { runtimePlan?: RuntimePlan };
 
 export interface CommitArtifactVersionResult {
     /** AL-045 — false when the write matched its base and no version was added. */
@@ -36,16 +36,22 @@ export interface CommitArtifactVersionResult {
     snapshot: RuntimePreviewSnapshot;
 }
 
-/** The preview runtime view of a stored version: canonical artifacts plus the configured forms. */
+/**
+ * The preview runtime view of a stored version: canonical artifacts plus the configured forms.
+ * Answered to the workspace with a `reference` runtime tag (modules and config, no code): the
+ * browser fills it in when it builds the frame (buildPreviewDoc). A server-side renderer
+ * (thumbnail) asks for `inline-preview`.
+ */
 export function withConfiguredFormRuntime(
     snapshot: PreviewSnapshot,
     settings: ProjectFormSettingsInput | undefined,
+    delivery: AndyRuntimeDelivery = "reference",
 ): RuntimePreviewSnapshot {
     const prepared = prepareArtifactServices({
         artifacts: snapshot.artifacts,
         serviceManifest: snapshot.serviceManifest,
         formSettings: settings,
-        delivery: "inline-preview",
+        delivery,
     });
     return {
         ...snapshot,
@@ -110,9 +116,11 @@ export class CommitArtifactVersion {
         // failure modes (orphan AOS, CSS literal escapes, Phaser parent on
         // <canvas>) so the preview is never blank because of a known bug.
         // injectStableIds tags every block element with data-pf-id for focused edits.
+        // The platform runtime is applied on delivery, never stored (AL-032 proposal "AL-P"): a
+        // version saved from a view the API prepared loses its runtime tag here.
         if (artifacts.html) {
             const repaired = repairArtifactsForVisibility({
-                html: artifacts.html,
+                html: stripAndyRuntime(artifacts.html),
                 css: artifacts.css ?? "",
                 js: artifacts.js ?? "",
             });
@@ -150,6 +158,12 @@ export class CommitArtifactVersion {
             delivery: "inline-preview",
         });
         const runtimeArtifacts = compiledForms.artifacts;
+        const readView = prepareArtifactServices({
+            artifacts,
+            serviceManifest: body.serviceManifest ?? inheritedManifest,
+            formSettings,
+            delivery: "reference",
+        });
 
         const { snapshot, created, baseVerification } = await this.createPreviewSnapshot.execute({
             projectId,
@@ -235,7 +249,7 @@ export class CommitArtifactVersion {
         return {
             created,
             snapshot: created
-                ? { ...snapshot, artifacts: runtimeArtifacts, runtimePlan: compiledForms.runtimePlan }
+                ? { ...snapshot, artifacts: readView.artifacts, runtimePlan: readView.runtimePlan }
                 : withConfiguredFormRuntime(snapshot, formSettings),
         };
     }

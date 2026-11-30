@@ -172,7 +172,8 @@ export async function captureHtml(
 ): Promise<Buffer> {
     const launchOptions: Parameters<typeof puppeteer.launch>[0] = {
         headless: true,
-        args: ["--no-sandbox", "--disable-setuid-sandbox"],
+        // Audio may start without a gesture: a game's "press any key" splash must not cover the capture.
+        args: ["--no-sandbox", "--disable-setuid-sandbox", "--autoplay-policy=no-user-gesture-required"],
     };
     if (process.env.PUPPETEER_EXECUTABLE_PATH) {
         launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;

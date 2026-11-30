@@ -9,6 +9,11 @@ import { assertCaseIsolated, NEIGHBOURS, publicMethods, TENANT, type IsolationSu
 import type { MongoFormSubmissionRepository } from "../MongoFormSubmissionRepository";
 import type { MongoLeaderboardRepository } from "../MongoLeaderboardRepository";
 import type { MongoArcadeStateRepository } from "../MongoArcadeStateRepository";
+import type { MongoRecordCollectionRepository } from "../MongoRecordCollectionRepository";
+import type { MongoProjectRecordRepository } from "../MongoProjectRecordRepository";
+import { RECORD_BLUEPRINTS, recordCollectionDefinitionSchema, type RecordCollectionDefinition, type RecordValue } from "@andy-code-cat/contracts";
+import { deriveRecordWrite } from "../../../application/projectRecords/ManageProjectRecords";
+import { recordRef } from "../../../domain/entities/ProjectRecord";
 
 process.env.NODE_ENV = "test";
 process.env.JWT_ACCESS_SECRET = "test-access-secret-min-32-chars-!!xyz";
@@ -20,6 +25,8 @@ let db: Db;
 let FormRepository: typeof MongoFormSubmissionRepository;
 let LeaderboardRepository: typeof MongoLeaderboardRepository;
 let ArcadeStateRepository: typeof MongoArcadeStateRepository;
+let RecordCollectionRepository: typeof MongoRecordCollectionRepository;
+let ProjectRecordRepository: typeof MongoProjectRecordRepository;
 
 const IN_A_DAY = () => new Date(Date.now() + 24 * 60 * 60 * 1000);
 
@@ -108,6 +115,11 @@ const formSuite: IsolationSuite<MongoFormSubmissionRepository> = {
         groups: async (repo) => {
             const groups = await repo.groups(TENANT);
             expect(groups.map((group) => [group.formId, group.records])).toEqual([["main", 1], ["other", 1]]);
+            return {};
+        },
+        countByProjectForOwner: async (repo) => {
+            // owner-b also has a "project-1": a leak across owners would count 4 there.
+            expect(await repo.countByProjectForOwner(TENANT.ownerUserId)).toEqual({ "project-1": 2, "project-2": 2 });
             return {};
         },
         list: async (repo) => {
@@ -202,11 +214,150 @@ const arcadeStateSuite: IsolationSuite<MongoArcadeStateRepository> = {
     },
 };
 
+/** Record collections (D3a): definitions in project_capabilities, the same ids in every tenant. */
+const [categoriesDefinition, productsDefinition] = RECORD_BLUEPRINTS.catalogue.collections
+    .map((input) => recordCollectionDefinitionSchema.parse(input)) as [RecordCollectionDefinition, RecordCollectionDefinition];
+
+const recordCollectionSuite: IsolationSuite<MongoRecordCollectionRepository> = {
+    collection: "project_capabilities",
+    repository: () => new RecordCollectionRepository(),
+    internal: ["col", "ensureIndexes"],
+    seed: async (repo) => {
+        const ids: SeededIds = { tenant: [], neighbours: [] };
+        for (const scope of [TENANT, ...NEIGHBOURS]) {
+            const created = await repo.createMany(scope, [categoriesDefinition, productsDefinition], 20);
+            if (created.outcome !== "created") throw new Error("seed refused");
+            (scope === TENANT ? ids.tenant : ids.neighbours).push(...created.collections.map((collection) => collection.id));
+        }
+        return ids;
+    },
+    cases: {
+        list: async (repo) => {
+            const collections = await repo.list(TENANT);
+            expect(collections.map((collection) => collection.id)).toEqual(["product-categories", "products"]);
+            return { returned: collections };
+        },
+        get: async (repo) => ({ returned: await repo.get(TENANT, "products") }),
+        createMany: async (repo) => {
+            // The same ids exist in every neighbour: only the tenant's own collections count.
+            expect((await repo.createMany(TENANT, [productsDefinition], 20)).outcome).toBe("exists");
+            expect((await repo.createMany(TENANT, [{ ...productsDefinition, id: "extra" }], 2)).outcome).toBe("limit");
+            const created = await repo.createMany(TENANT, [{ ...productsDefinition, id: "extra" }], 20);
+            expect(created.outcome).toBe("created");
+            return { returned: created };
+        },
+        update: async (repo) => {
+            const updated = await repo.update(TENANT, "products", { definition: { ...productsDefinition, label: "Renamed" }, schemaVersion: 2, expectedSchemaVersion: 1 });
+            expect(updated?.schemaVersion).toBe(2);
+            expect(await repo.update(TENANT, "products", { definition: productsDefinition, schemaVersion: 2, expectedSchemaVersion: 1 })).toBeNull();
+            return { returned: updated };
+        },
+        delete: async (repo) => {
+            expect(await repo.delete(TENANT, "products")).toBe(true);
+            return {};
+        },
+        deleteAll: async (repo) => {
+            expect(await repo.deleteAll(TENANT)).toBe(2);
+            return {};
+        },
+    },
+};
+
+const recordWrite = (definition: RecordCollectionDefinition, data: Record<string, RecordValue>) =>
+    deriveRecordWrite({ definition, schemaVersion: 1 }, data, "draft", null);
+const productsOf = (scope: TenantScope) => ({ ...scope, collectionId: "products" });
+
+/**
+ * Project records (D3a): every tenant holds a category and a product pointing to it, with the
+ * same unique slugs — which must not collide across tenants.
+ */
+const projectRecordSuite: IsolationSuite<MongoProjectRecordRepository> = {
+    collection: "project_records",
+    repository: () => new ProjectRecordRepository(),
+    internal: ["col", "ensureIndexes"],
+    seed: async (repo) => {
+        const ids: SeededIds = { tenant: [], neighbours: [] };
+        for (const scope of [TENANT, ...NEIGHBOURS]) {
+            const by = { kind: "owner" as const, id: scope.ownerUserId };
+            const category = await repo.create({ ...scope, collectionId: "product-categories" }, recordWrite(categoriesDefinition, { name: "Torte", slug: "torte" }), by);
+            if (category.outcome !== "written") throw new Error("seed refused");
+            const product = await repo.create(productsOf(scope), recordWrite(productsDefinition, { name: "Sacher", slug: "sacher", category: category.record.id }), by);
+            if (product.outcome !== "written") throw new Error("seed refused");
+            (scope === TENANT ? ids.tenant : ids.neighbours).push(category.record.id, product.record.id);
+        }
+        return ids;
+    },
+    cases: {
+        create: async (repo) => {
+            const by = { kind: "owner" as const, id: TENANT.ownerUserId };
+            expect(await repo.create(productsOf(TENANT), recordWrite(productsDefinition, { name: "Again", slug: "SACHER" }), by)).toEqual({ outcome: "duplicate", field: "slug" });
+            return { returned: await repo.create(productsOf(TENANT), recordWrite(productsDefinition, { name: "New", slug: "new" }), by) };
+        },
+        get: async (repo, ids) => {
+            for (const id of ids.neighbours) expect(await repo.get(productsOf(TENANT), id)).toBeNull();
+            return { returned: await repo.get(productsOf(TENANT), ids.tenant[1]!) };
+        },
+        findInProject: async (repo, ids) => {
+            for (const id of ids.neighbours) expect(await repo.findInProject(TENANT, id)).toBeNull();
+            return { returned: await repo.findInProject(TENANT, ids.tenant[0]!) };
+        },
+        update: async (repo, ids) => {
+            for (const id of ids.neighbours) {
+                expect((await repo.update(productsOf(TENANT), id, recordWrite(productsDefinition, { name: "X", slug: "x" }), 1)).outcome).toBe("missing");
+            }
+            const updated = await repo.update(productsOf(TENANT), ids.tenant[1]!, recordWrite(productsDefinition, { name: "Sacher 2", slug: "sacher" }), 1);
+            expect(updated.outcome).toBe("written");
+            expect((await repo.update(productsOf(TENANT), ids.tenant[1]!, recordWrite(productsDefinition, { name: "Old", slug: "sacher" }), 1)).outcome).toBe("stale");
+            return { returned: updated };
+        },
+        delete: async (repo, ids) => {
+            for (const id of ids.neighbours) expect(await repo.delete(productsOf(TENANT), id)).toBe(false);
+            expect(await repo.delete(productsOf(TENANT), ids.tenant[1]!)).toBe(true);
+            return {};
+        },
+        list: async (repo) => {
+            const page = await repo.list(TENANT, { search: "SACH", skip: 0, limit: 50 });
+            expect(page.total).toBe(1);
+            return { returned: page.items };
+        },
+        countsByCollection: async (repo) => {
+            const counts = await repo.countsByCollection(TENANT);
+            expect(counts.map((count) => [count.collectionId, count.records])).toEqual([["product-categories", 1], ["products", 1]]);
+            return {};
+        },
+        usage: async (repo) => {
+            expect((await repo.usage(TENANT)).records).toBe(2);
+            return {};
+        },
+        existing: async (repo, ids) => {
+            expect(await repo.existing({ ...TENANT, collectionId: "product-categories" }, [...ids.neighbours, ids.tenant[0]!])).toEqual([ids.tenant[0]]);
+            return {};
+        },
+        isReferenced: async (repo, ids) => {
+            expect(await repo.isReferenced(TENANT, recordRef("product-categories", ids.tenant[0]!))).toBe(true);
+            expect(await repo.isReferenced(TENANT, recordRef("product-categories", ids.neighbours[0]!))).toBe(false);
+            return {};
+        },
+        isCollectionReferenced: async (repo) => {
+            expect(await repo.isCollectionReferenced(TENANT, "product-categories")).toBe(true);
+            expect(await repo.isCollectionReferenced(TENANT, "products")).toBe(false);
+            return {};
+        },
+        clear: async (repo) => {
+            expect(await repo.clear(TENANT, "products")).toBe(1);
+            expect(await repo.clear(TENANT)).toBe(1);
+            return {};
+        },
+    },
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const SUITES: Array<[string, () => IsolationSuite<any>]> = [
     ["leaderboard_scores", () => leaderboardSuite],
     ["form_submissions", () => formSuite],
     ["project_state (arcade saves)", () => arcadeStateSuite],
+    ["project_capabilities (record collections)", () => recordCollectionSuite],
+    ["project_records", () => projectRecordSuite],
 ];
 
 describe("capability repositories keep each tenant's records to itself", () => {
@@ -216,7 +367,11 @@ describe("capability repositories keep each tenant's records to itself", () => {
         ({ MongoFormSubmissionRepository: FormRepository } = await import("../MongoFormSubmissionRepository"));
         ({ MongoLeaderboardRepository: LeaderboardRepository } = await import("../MongoLeaderboardRepository"));
         ({ MongoArcadeStateRepository: ArcadeStateRepository } = await import("../MongoArcadeStateRepository"));
+        ({ MongoRecordCollectionRepository: RecordCollectionRepository } = await import("../MongoRecordCollectionRepository"));
+        ({ MongoProjectRecordRepository: ProjectRecordRepository } = await import("../MongoProjectRecordRepository"));
         await new ArcadeStateRepository().ensureIndexes();
+        await new RecordCollectionRepository().ensureIndexes();
+        await new ProjectRecordRepository().ensureIndexes();
         const { getDb } = await import("../../db/mongo");
         db = await getDb();
     });

@@ -3,7 +3,7 @@ import { llmFocusContextSchema } from "./llm";
 import { mediaResolutionMetadataSchema } from "./mediaResolution";
 import { dataDashboardArtifactMetadataSchema } from "./datasetBindings";
 import { serviceManifestSchema, type ServiceManifestV1 } from "./serviceManifest";
-import type { RuntimePlanV1 } from "./runtimePlan";
+import type { RuntimePlan } from "./runtimePlan";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The artifact contract — single source of truth.
@@ -139,7 +139,7 @@ export interface PreviewSnapshotDto {
     artifacts: PreviewArtifactsDto;
     serviceManifest?: ServiceManifestV1;
     /** Present on responses that compile the artifact for a delivery target. */
-    runtimePlan?: RuntimePlanV1;
+    runtimePlan?: RuntimePlan;
     focusContext?: PreviewSnapshotFocusContextDto;
     metadata?: PreviewSnapshotMetadataDto;
     /** Stored key for the background-generated thumbnail; absent until the job completes. */

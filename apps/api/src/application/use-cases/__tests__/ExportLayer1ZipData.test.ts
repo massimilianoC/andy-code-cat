@@ -91,7 +91,7 @@ describe("ExportLayer1Zip — project data", () => {
         expect(projects.recordDataExportResponsibility).toHaveBeenCalledWith("project-1", "user-1", expect.objectContaining({ noticeVersion: "2026-11-30", acceptedAt: expect.any(Date) }));
         const zip = new AdmZip(path.join(dir, `${result.id}.zip`));
         const names = zip.getEntries().map((entry) => entry.entryName);
-        expect(names).toEqual(expect.arrayContaining(["index.html", "README.md", "data/forms.json", "data/manifest.json", "data/README.md"]));
+        expect(names).toEqual(expect.arrayContaining(["site/index.html", "README.md", "data/forms.json", "data/manifest.json", "data/README.md"]));
         expect(JSON.parse(zip.readAsText("data/forms.json"))).toEqual({ _id: "s1", groupId: "contact", createdAt: { $date: "2026-11-29T10:00:00.000Z" }, data: { fields: { name: "Ada" } } });
         expect(zip.readAsText("README.md")).toContain("versione 2026-11-30");
         expect(result.filesIncluded).toEqual(expect.arrayContaining(["data/forms.json", "data/manifest.json"]));

@@ -1,4 +1,4 @@
-import type { ProjectFormSettingsInput, RuntimePlanV1, ServiceManifestV1 } from "@andy-code-cat/contracts";
+import type { AndyFormsRuntimeConfig, AndyRuntimeDelivery, ProjectFormSettingsInput, RuntimePlan, ServiceManifestV1 } from "@andy-code-cat/contracts";
 
 export interface FormRuntimeArtifacts {
     html: string;
@@ -6,20 +6,23 @@ export interface FormRuntimeArtifacts {
     js: string;
 }
 
+/** An artifact prepared for one delivery: forms compiled, the platform runtime applied. */
 export interface FormRuntimeCompileResult {
     artifacts: FormRuntimeArtifacts;
     compiledFormIds: string[];
-    runtimePlan?: RuntimePlanV1;
+    /** Absent when the document needs no platform module. */
+    runtimePlan?: RuntimePlan;
+    /** `external-files` only: the runtime bundle to write next to index.html. */
     runtimeFiles: Record<string, string>;
 }
 
-export type PlatformRuntimeDelivery = "inline-preview" | "external-files";
+export type PlatformRuntimeDelivery = AndyRuntimeDelivery;
 
 export interface FormRuntimeMarkupResult {
     artifacts: FormRuntimeArtifacts;
     compiledFormIds: string[];
-    runtimeModuleIds: string[];
-    publicConfig: Record<string, unknown>;
+    /** The `forms` part of the runtime's public config; null when no form is compiled. */
+    formsConfig: AndyFormsRuntimeConfig | null;
 }
 
 /**

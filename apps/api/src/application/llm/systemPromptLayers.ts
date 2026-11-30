@@ -1,4 +1,4 @@
-import { ARCADE_GAME_PRESET_IDS } from "@andy-code-cat/contracts";
+import { ANDY_SITE_PROMPT_BLOCK, ARCADE_GAME_PRESET_IDS } from "@andy-code-cat/contracts";
 import { PRESET_MAP, type ProjectPreset } from "../../domain/entities/ProjectPreset";
 import type { ProjectAsset } from "../../domain/entities/ProjectAsset";
 import type { AssetEnrichmentTrace } from "../../domain/entities/AssetEnrichmentTrace";
@@ -249,7 +249,7 @@ export function buildServiceContractLayer(input: {
         "The platform form runtime is available. Declare service intent; never implement delivery infrastructure.",
         "",
         "FORM OWNERSHIP:",
-        "- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-pf-form-id='contact'></div>.",
+        "- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-andy-form='contact'></div>.",
         "- Do not render duplicate controls for that form and do not create a custom submission handler.",
         "- artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.",
         "- The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.",
@@ -397,8 +397,11 @@ export function buildPresetLayerFromPreset(preset?: Pick<ProjectPreset, "outputS
     // would receive no layout guidance at all.
     if (!preset) return buildViewportModeBlock(undefined);
 
+    // Pages in one document: the platform routes (Andy.site), the model only writes the markers.
+    // Derived from pageModel like VIEWPORT MODE from viewportModel, so it cannot drift from text.
     const parts: string[] = [
         buildViewportModeBlock(preset.outputSpec.viewportModel),
+        preset.outputSpec.pageModel === "multi_page" ? ANDY_SITE_PROMPT_BLOCK : "",
         preset.outputSpec.systemPromptModule,
     ].filter((p) => p && p.trim().length > 0);
 

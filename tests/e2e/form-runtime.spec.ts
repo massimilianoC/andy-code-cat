@@ -156,8 +156,8 @@ test.describe.serial("declarative form runtime", () => {
         expect(snapshot.artifacts.html).toContain("data-pf-form-runtime");
         expect(snapshot.artifacts.js).not.toContain(initialSettings.recipientEmail);
         expect(snapshot.artifacts.html).toContain(initialSettings.recipientEmail);
-        expect(snapshot.runtimePlan.version).toBe("runtime-plan-v1");
-        expect(snapshot.runtimePlan.assets.map((asset: { fileName: string }) => asset.fileName)).toContain("pf-forms-mailto.v1.js");
+        expect(snapshot.runtimePlan.version).toBe("runtime-plan-v2");
+        expect(snapshot.runtimePlan.modules.map((module: { id: string }) => module.id)).toEqual(["core", "forms-ui", "forms-mailto"]);
 
         const updatedSettings = { ...initialSettings, recipientEmail: "owner-v2@example.test" };
         await expectOk(await request.put(`${API_URL}/v1/projects/${projectId}/services/forms`, {
@@ -182,12 +182,16 @@ test.describe.serial("declarative form runtime", () => {
 
         const publishedHtmlResponse = await expectOk(await request.get(`${API_URL}${deployment.url}`));
         const publishedHtml = await publishedHtmlResponse.text();
-        expect(publishedHtml.indexOf("pf-runtime-core.v1.js")).toBeLessThan(publishedHtml.indexOf("pf-forms-mailto.v1.js"));
-        expect(publishedHtml).not.toContain(updatedSettings.recipientEmail);
-        const publishedConfigResponse = await expectOk(await request.get(
-            `${API_URL}${deployment.url.replace(/\/?$/, "/")}pf-runtime-config.v1.js`,
+        // One runtime file; the public config (the mailto recipient) travels in the tag's attribute.
+        const bundleName = publishedHtml.match(/src="(pf-runtime\.[a-f0-9]{12}\.js)"/)?.[1];
+        expect(bundleName).toBeDefined();
+        expect(publishedHtml).toContain(updatedSettings.recipientEmail);
+        const publishedBundleResponse = await expectOk(await request.get(
+            `${API_URL}${deployment.url.replace(/\/?$/, "/")}${bundleName}`,
         ));
-        expect(await publishedConfigResponse.text()).toContain(updatedSettings.recipientEmail);
+        const publishedBundle = await publishedBundleResponse.text();
+        expect(publishedBundle).toContain("core.registerAdapter(\"mailto\"");
+        expect(publishedBundle).not.toContain(updatedSettings.recipientEmail);
 
         await page.goto(`${API_URL}${deployment.url}`);
         await page.evaluate(() => {
@@ -228,10 +232,8 @@ test.describe.serial("declarative form runtime", () => {
         ));
         const zip = new AdmZip(await zipResponse.body());
         expect(zip.getEntry("serviceManifest.json")).not.toBeNull();
-        expect(zip.getEntry("pf-runtime-core.v1.js")).not.toBeNull();
-        expect(zip.getEntry("pf-forms-ui.v1.js")).not.toBeNull();
-        expect(zip.getEntry("pf-forms-mailto.v1.js")).not.toBeNull();
-        expect(zip.readAsText("pf-runtime-config.v1.js")).toContain(updatedSettings.recipientEmail);
+        expect(zip.getEntry(bundleName!)).not.toBeNull();
+        expect(zip.readAsText("index.html")).toContain(updatedSettings.recipientEmail);
 
         await expectOk(await request.delete(
             `${API_URL}/v1/projects/${projectId}/publish/${deployment.id}`,

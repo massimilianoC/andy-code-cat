@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-    ARCADE_RUNTIME_SOURCE, arcadeStickDirections, classifyArcadeGesture, injectArcadeRuntime, parseArcadeGameMessage, usesArcadeSdk,
-} from "../arcade";
+import { ARCADE_MODULE_SOURCE, arcadeStickDirections, classifyArcadeGesture, parseArcadeGameMessage } from "../arcade";
+import { buildAndyRuntimeBundle } from "../andyRuntime";
 
 /** A minimal browser for running the runtime in Node: enough DOM for the SDK's own code paths. */
 function fakeBrowser(options: { touch?: boolean; framed?: boolean } = {}) {
@@ -27,11 +26,13 @@ function fakeBrowser(options: { touch?: boolean; framed?: boolean } = {}) {
         return true;
     };
     const head = element("head");
+    const refusals: Array<Record<string, unknown>> = [];
     const document = {
-        body, head, documentElement: element("html"), activeElement: null,
+        body, head, documentElement: element("html"), activeElement: null, currentScript: null, readyState: "complete",
         createElement: element,
         getElementById: (id: string) => appended.find((node) => node.id === id) ?? null,
         addEventListener() { /* DOMContentLoaded not needed: body exists */ },
+        dispatchEvent(event: { type: string; detail: Record<string, unknown> }) { if (event.type === "andy:refused") refusals.push(event.detail); return true; },
     };
     const parent = { postMessage: (message: Record<string, unknown>) => posted.push(message) };
     const window: Record<string, unknown> = {
@@ -46,9 +47,10 @@ function fakeBrowser(options: { touch?: boolean; framed?: boolean } = {}) {
         constructor(type: string, init: { key: string; code: string }) { this.type = type; this.key = init.key; this.code = init.code; }
     }
     const navigator = { maxTouchPoints: options.touch ? 5 : 0 };
-    new Function("window", "document", "navigator", "KeyboardEvent", ARCADE_RUNTIME_SOURCE)(window, document, navigator, KeyboardEvent);
+    // The Arcade SDK runs as the `arcade` module of the platform runtime bundle, as it is delivered.
+    new Function("window", "document", "navigator", "KeyboardEvent", buildAndyRuntimeBundle(["arcade"]).source)(window, document, navigator, KeyboardEvent);
     const fire = (type: string, event: Record<string, unknown>) => (listeners[type] ?? []).forEach((fn) => fn(event));
-    return { window, posted, keys, appended, fire, parent };
+    return { window, posted, keys, appended, fire, parent, refusals };
 }
 
 describe("arcade SDK runtime", () => {
@@ -95,8 +97,11 @@ describe("arcade SDK runtime", () => {
         await expect(sdk.save("slot", "x".repeat(70_000))).rejects.toMatchObject({ code: "STATE_VALUE_TOO_LARGE" });
         expect(posted.filter((m) => m.type === "save")).toEqual([]);
 
-        const published = fakeBrowser({ framed: false }).window.AndyArcade as Sdk;
+        const outside = fakeBrowser({ framed: false });
+        const published = outside.window.AndyArcade as Sdk;
         await expect(published.load("slot")).rejects.toMatchObject({ code: "STATE_UNAVAILABLE" });
+        // Every refusal is also announced, without the values involved.
+        expect(outside.refusals).toEqual([{ capability: "state", op: "load", code: "STATE_UNAVAILABLE" }]);
     });
 
     it("reports script errors and blocked popups to the shell, and says it is alive", async () => {
@@ -195,7 +200,7 @@ describe("arcade SDK runtime", () => {
 
     it("keeps its stick and gesture logic identical to the exported functions", () => {
         const runtimeFn = (name: string) => {
-            const match = ARCADE_RUNTIME_SOURCE.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}`));
+            const match = ARCADE_MODULE_SOURCE.match(new RegExp(`function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}`));
             expect(match, name).not.toBeNull();
             return new Function(`${match![0]}; return ${name};`)() as (...args: number[]) => unknown;
         };
@@ -223,15 +228,6 @@ describe("arcade SDK helpers", () => {
         expect(classifyArcadeGesture(-80, 10, 200)).toEqual({ type: "swipe", dir: "left" });
         expect(classifyArcadeGesture(5, -60, 200)).toEqual({ type: "swipe", dir: "up" });
         expect(classifyArcadeGesture(80, 0, 1500)).toBeNull();
-    });
-
-    it("injects once, in <head> and never in <header>, and only where the SDK is used", () => {
-        const doc = injectArcadeRuntime("<!doctype html><html><head><title>x</title><script>game()</script></head><body></body></html>");
-        expect(doc.indexOf("data-andy-arcade-runtime")).toBeLessThan(doc.indexOf("game()"));
-        expect(injectArcadeRuntime(doc)).toBe(doc);
-        expect(injectArcadeRuntime("<header>Hi</header><canvas></canvas>").startsWith("<script data-andy-arcade-runtime")).toBe(true);
-        expect(usesArcadeSdk("<html></html>", "if (window.AndyArcade) AndyArcade.configure({})")).toBe(true);
-        expect(usesArcadeSdk("<html></html>", "", null)).toBe(false);
     });
 
     it("validates every message a game may post", () => {

@@ -102,6 +102,7 @@ const PRESET_OPTIONS: Array<{ id: string; group: PresetGroup }> = [
     // Web
     { id: "landing",      group: "web" },
     { id: "website",      group: "web" },
+    { id: "website-multipage", group: "web" },
     { id: "neutral",      group: "web" },
     { id: "form",         group: "web" },
     { id: "manifesto",    group: "web" },

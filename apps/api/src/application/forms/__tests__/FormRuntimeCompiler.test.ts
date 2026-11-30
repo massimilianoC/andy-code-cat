@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
-import type { ServiceManifestV1 } from "@andy-code-cat/contracts";
-import { compileMailtoForms, stripLegacyConcatenatedMailtoRuntime } from "../FormRuntimeCompiler";
+import type { ProjectFormSettingsInput, ServiceManifestV1 } from "@andy-code-cat/contracts";
+import { prepareArtifactServices } from "../../platform-runtime/prepareArtifactServices";
+import type { FormRuntimeArtifacts, PlatformRuntimeDelivery } from "../FormRuntimeAdapter";
+import { stripLegacyConcatenatedMailtoRuntime } from "../FormRuntimeCompiler";
+
+/** Forms compiled and the platform runtime applied, as every API delivery does it. */
+function compileMailtoForms(
+    artifacts: FormRuntimeArtifacts,
+    manifest: ServiceManifestV1,
+    settings: ProjectFormSettingsInput,
+    options: { delivery?: PlatformRuntimeDelivery } = {},
+) {
+    return prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: settings, delivery: options.delivery ?? "inline-preview" });
+}
+
+function bundleOf(files: Record<string, string>): string {
+    const names = Object.keys(files);
+    expect(names).toHaveLength(1);
+    expect(names[0]).toMatch(/^pf-runtime\.[a-f0-9]{12}\.js$/);
+    return files[names[0]!]!;
+}
 
 const manifest: ServiceManifestV1 = {
     version: "service-manifest-v1",
@@ -47,16 +66,20 @@ describe("compileMailtoForms", () => {
         expect(result.artifacts.html).toContain("data-pf-form-runtime=\"service-manifest-v1\"");
         expect(result.artifacts.html).toContain("https://example.test/privacy");
         expect(result.artifacts.html).not.toContain("mailto:");
-        expect(result.artifacts.html).toContain("src='pf-runtime-core.v1.js?");
+        expect(result.artifacts.html).toContain(`<script src="${result.runtimePlan!.bundle.fileName}"`);
         expect(result.artifacts.js).toBe("window.generatedArtifact = true;");
-        expect(result.runtimeFiles["pf-forms-mailto.v1.js"]).toContain("window.location.assign(uri)");
-        expect(result.runtimeFiles["pf-runtime-config.v1.js"]).toContain("owner@example.test");
-        expect(result.runtimePlan?.assets.map((asset) => asset.fileName)).toEqual([
-            "pf-runtime-core.v1.js",
-            "pf-runtime-config.v1.js",
-            "pf-forms-ui.v1.js",
-            "pf-forms-mailto.v1.js",
-        ]);
+        expect(bundleOf(result.runtimeFiles)).toContain("window.location.assign(uri)");
+        // The recipient is public config, carried by the tag — not baked into the shared bundle.
+        expect(result.artifacts.html).toContain("owner@example.test");
+        expect(bundleOf(result.runtimeFiles)).not.toContain("owner@example.test");
+        expect(result.runtimePlan?.modules.map((module) => module.id)).toEqual(["core", "forms-ui", "forms-mailto"]);
+    });
+
+    it("accepts the slot taught since the platform runtime and the older spelling", () => {
+        const taught = compileMailtoForms({ html: "<main><div data-andy-form=\"contact\"></div></main>", css: "", js: "" }, manifest, settings);
+        const older = compileMailtoForms({ html: "<main><div data-pf-form-id='contact'></div></main>", css: "", js: "" }, manifest, settings);
+        expect(taught.compiledFormIds).toEqual(["contact"]);
+        expect(taught.artifacts.html).toBe(older.artifacts.html);
     });
 
     it("is idempotent and leaves artifacts without enabled settings untouched", () => {
@@ -130,9 +153,9 @@ describe("compileMailtoForms", () => {
         expect(result.artifacts.html).toContain("data-pf-step='1' hidden");
         expect(result.artifacts.html).toContain("data-pf-next");
         expect(result.artifacts.html).toContain("data-pf-back");
-        expect(result.runtimeFiles["pf-forms-ui.v1.js"]).toContain("form.checkValidity()");
-        expect(result.runtimeFiles["pf-forms-mailto.v1.js"]).toContain("pf:mailto");
-        expect(result.runtimeFiles["pf-forms-mailto.v1.js"]).not.toContain("detail: { formId: definition.id, uri }");
+        expect(result.artifacts.html).toContain("form.checkValidity()");
+        expect(result.artifacts.html).toContain("pf:mailto");
+        expect(result.artifacts.html).not.toContain("detail: { formId: definition.id, uri }");
     });
 
     it("isolates the platform runtime even when generated JavaScript is invalid", () => {
@@ -144,8 +167,8 @@ describe("compileMailtoForms", () => {
         }, manifest, settings);
 
         expect(result.artifacts.js).toBe(invalidGeneratedJs);
-        expect(result.artifacts.html.indexOf("data-pf-runtime-module='runtime-core'"))
-            .toBeLessThan(result.artifacts.html.indexOf("data-pf-runtime-module='forms-mailto'"));
+        expect(result.artifacts.html.match(/data-andy-runtime=/g)).toHaveLength(1);
+        expect(result.artifacts.html.indexOf("data-andy-runtime=")).toBeLessThan(result.artifacts.html.indexOf("class='pf-form'"));
     });
 
     it("repackages a prepared preview into external files without carrying inline runtime code", () => {
@@ -161,8 +184,9 @@ describe("compileMailtoForms", () => {
             { delivery: "external-files" },
         );
 
-        expect(published.artifacts.html).toContain("src='pf-runtime-core.v1.js?");
-        expect(published.artifacts.html).not.toContain("const modules = new Map()");
+        expect(published.artifacts.html).toContain(`<script src="${published.runtimePlan!.bundle.fileName}"`);
+        expect(published.artifacts.html).not.toContain("var adapters = {}");
+        expect(published.runtimePlan).toEqual(preview.runtimePlan);
         expect(published.artifacts.js).toBe("window.generated = true;");
     });
 
@@ -183,7 +207,7 @@ describe("compileMailtoForms", () => {
         }, manifest, settings, { delivery: "external-files" });
 
         expect(migrated.artifacts.js).toBe(generatedJs);
-        expect(migrated.runtimeFiles["pf-forms-mailto.v1.js"]).toBeDefined();
+        expect(bundleOf(migrated.runtimeFiles)).toContain("core.registerAdapter(\"mailto\"");
         expect(stripLegacyConcatenatedMailtoRuntime(generatedJs + legacySuffix + "\nwindow.after = true;"))
             .toBe(generatedJs + legacySuffix + "\nwindow.after = true;");
         expect(stripLegacyConcatenatedMailtoRuntime(`${generatedJs}\nconst config = {"version":"form-runtime-v1"};`))

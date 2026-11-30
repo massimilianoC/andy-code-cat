@@ -159,13 +159,21 @@ Once satisfied with the chat preview, the user downloads a ZIP ready for deploym
 
 ### B1.2 ZIP Structure
 
+Since the export kit (B1.7, 2026-11-30) the site lives in `site/`, apart from anything private:
+
 ```
-{project-slug}/
-├── index.html        ← with <link> and <script src> for separate files
-├── style.css         ← extracted and merged CSS
-├── script.js         ← extracted and merged JS
-├── assets/           ← placeholder stubs if identified
-└── README.md         ← instructions + placeholder list
+README.md                  ← what is in the package, how to open it, upload it, run its server (IT + EN)
+serviceManifest.json       ← the forms of the version, when it has any (documentation)
+preview-screenshot.jpg/.pdf
+site/                      ← the web root: the only folder to upload to a static host
+├── index.html             ← with <link> and <script src> for separate files; runtime config names transport "kit"
+├── style.css              ← extracted and merged CSS
+├── script.js              ← extracted and merged JS
+└── pf-runtime.<hash12>.js ← platform runtime when the version uses it; byte-identical to the publish bundle (ANDY_RUNTIME.md)
+data/                      ← private, never under a web root: the opt-in dump (B1.6), or the empty files the kit server writes to
+server/                    ← only when the version has capture forms or Arcade saves (B1.7)
+├── server.mjs             ← standalone server, Node ≥ 18, built-ins only
+└── site.json              ← form definitions and the privacy notice version of this version; no secrets
 ```
 
 ### B1.3 Artifact Post-processor
@@ -235,18 +243,72 @@ same port as the data panel, so a new capability is exported without further wir
 
 ```
 data/
-├── <capability>.json   ← one MongoDB Extended JSON document per line (mongoimport default format)
-├── manifest.json       ← exportedAt, declaration version, per capability: exported/total/truncated
-└── README.md           ← table of files, mongoimport commands, the declaration's obligations
+├── <capability>.json               ← one MongoDB Extended JSON document per line (mongoimport default format)
+├── records.definitions.json        ← record collections only: one definition per line (fields, types, public flags, schemaVersion)
+├── manifest.json                   ← exportedAt, declaration version, per capability: exported/total/truncated (+ definitions file)
+└── README.md                       ← table of files, mongoimport commands, the declaration's obligations
 ```
 
-Each document: `{ _id, groupId, createdAt: { "$date": … }, data }`. At most
+Each document: `{ _id, groupId, createdAt: { "$date": … }, data }`. For project records
+(`records.json`, PROJECT_DATA_STORE.md D3a) `groupId` is the collection id and `data` is
+`{ status, schemaVersion, revision, updatedAt, publishedAt?, fields }`; a `ref` field holds the `_id`
+of the record it points to, so the relations survive the export. A capability that keeps
+definitions (`ProjectDataCapability.exportDefinitions`) adds `<capability>.definitions.json`, which
+imports into `<capability>_definitions`. At most
 `PROJECT_DATA_EXPORT_MAX_RECORDS` per capability (newest first); a truncated capability is stated in
 `manifest.json` and in both READMEs, never dropped silently. The export record stores the summary
 (`data: { noticeVersion, acceptedAt, capabilities[] }`).
 
 **Web:** the ⬇ ZIP button opens `ExportZipDialog`: "Includi i dati del progetto" reveals the
 declaration; the export button stays disabled until it is accepted. Each opening starts unchecked.
+
+### B1.7 Export kit — the ZIP works on its own
+
+Status: step 1 implemented (2026-11-30): layout, runtime, kit transport, server for forms and Arcade
+saves, README. Contract: [PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md](../research/PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md)
+§9; delivery recorded in the AL-032 proposal ([ANDY_RUNTIME_DELIVERY_PROPOSAL.md](ANDY_RUNTIME_DELIVERY_PROPOSAL.md)).
+
+A ZIP works three ways with the same runtime bundle as the published site: opened from disk,
+uploaded to any static host, or served by its own `server/server.mjs`. What needs a server says so
+when there is none; nothing pretends.
+
+- **Runtime.** `ExportLayer1Zip` prepares the version with `prepareArtifactServices({ delivery:
+  "external-files", transport: "kit", exportedAt })`. The bundle bytes equal those of a publish (the
+  `kit-transport` module travels in every bundle that has capture forms or the Arcade, inert unless
+  the config names `kit`); only the `data-andy-config` attribute differs.
+- **Kit transport** (`packages/contracts/src/andyRuntimeKit.ts`). A `file:` page has no server,
+  decided without any request. Otherwise one `GET ./_pf/health`; the server is present only on `200`
+  with `{ "andyKit": 1 }`. Fixed for the page's life, logged once, readable as `Andy.capabilities`
+  (`transport`, `server`, `exportedAt`, `ready`).
+- **Without the server:** a capture form shows, before any click, "Questo modulo salva i dati solo sul
+  sito pubblicato o con il server incluso nell'export: nessun dato è stato inviato" and its submit
+  emits `andy:refused` (`FORMS_UNAVAILABLE`) without a request; Arcade saves reject
+  `STATE_UNAVAILABLE` and the game plays on. Mailto forms open the mail client as on the platform.
+- **With the server** (`node server/server.mjs [--port 8080] [--host 127.0.0.1]`):
+
+| Route | Behaviour |
+|---|---|
+| `GET /_pf/health` | `{ andyKit: 1, version, forms: [ids], state }` |
+| `POST /_pf/forms/{formId}/submit` | the platform's envelope and checks in the platform's order: JSON (415), ≤ 16 KB (413), same origin (403 `FORM_ORIGIN_REFUSED`), 20 per IP per 10 min (429), honeypot → 202 nothing stored, known form (404), `validateFormSubmission` (400 with `issues`); one line appended to `data/forms.json` → 201 |
+| `GET /_pf/state`, `GET` / `PUT` / `DELETE /_pf/state/{key}` | saves of one browser (cookie `andy_kit_visitor`, `HttpOnly; SameSite=Strict`, stored only as `visitor:<sha256>`), the platform's limits and codes (64 KB, 20 keys, revision 0 creates, stale revision refused); kept in `data/arcade_saves.json`, rewritten through a temporary file and an atomic rename |
+| anything else | a static file from `site/` only; traversal refused; `data/` and `server/` are never served |
+
+- **One validator.** `validateFormSubmission` lives in `packages/contracts/src/formSubmissionValidation.ts`,
+  self-contained; the API's submit route imports it and the generated server embeds its compiled
+  source. A test runs one table of submissions against both.
+- **Dump format.** The server writes the same lines as the data dump (`{ _id, groupId, createdAt:
+  { $date }, data }`): `data.fields` plus `source: "export-kit"` and the privacy notice version for a
+  submission; `{ player, revision, sizeBytes, value }` for a save. The files are the dump's own names
+  (`forms.json`, `arcade_saves.json`), so `mongoimport` reads both the platform's export and what the
+  kit collected.
+- **Not in the server:** TLS, accounts, an admin page, e-mail, record editing, the leaderboard. Logs
+  carry method, path, status and duration, never a field value.
+- **Tests:** `apps/api/src/application/exportKit/__tests__/` — `kitServer.test.ts` (generated server
+  run with `node`: routes, validator table, limits, saves, restart) and `exportKitBrowser.test.ts`
+  (real Chrome: ZIP from the export use case; form and game from disk, from a static host, through
+  the server); `packages/contracts/src/__tests__/andyRuntimeKit.contract.test.ts` (the transport).
+- **Next — kit step 2 (with D3b):** one exporter step writes `site/andy-data.js` (published records,
+  public fields) read through `localData`; no change to the server, the layout or the transport.
 
 ---
 

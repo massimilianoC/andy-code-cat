@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACTION_KEY, DEFAULT_BINDINGS, detectBinding, diffActions, readActions, type PadState } from "../gamepad";
-import { injectArcadeRuntime, parseArcadeGameMessage } from "../arcadeRuntime";
+import { parseArcadeGameMessage } from "../arcadeRuntime";
+import { buildPreviewDoc } from "../../preview/buildPreviewDoc";
 import { ARCADE_GENRES, buildArcadeGamePrompt, randomArcadeRecipe } from "../arcadeRecipe";
 import { isNewGame, normaliseInitials, orderShelf, pushRecent, stepInitial, typeInitial } from "../shelf";
 
@@ -39,11 +40,16 @@ describe("gamepad mapping", () => {
 });
 
 describe("arcade runtime bridge", () => {
-    it("injects once, before any game script", () => {
-        const doc = injectArcadeRuntime("<!doctype html><html><head><title>x</title><script>game()</script></head><body></body></html>");
-        expect(doc.indexOf("data-andy-arcade-runtime")).toBeLessThan(doc.indexOf("game()"));
-        expect(injectArcadeRuntime(doc)).toBe(doc);
-        expect(injectArcadeRuntime("<canvas></canvas>").startsWith("<script data-andy-arcade-runtime")).toBe(true);
+    it("loads the SDK once, before any game script, and always inside the shell", () => {
+        const game = "<!doctype html><html><head><title>x</title><script>game()</script></head><body></body></html>";
+        const { doc } = buildPreviewDoc(game, "", "", undefined, { forceModules: ["arcade"] });
+        expect(doc.indexOf("data-andy-modules=\"core,arcade,kit-transport\"")).toBeGreaterThan(0);
+        expect(doc.indexOf("data-andy-runtime=")).toBeLessThan(doc.indexOf("game()"));
+        expect(doc.match(/data-andy-runtime=/g)).toHaveLength(1);
+        expect(buildPreviewDoc(doc, "", "", undefined, { forceModules: ["arcade"] }).doc).toBe(doc);
+        // Outside the shell a game that never names the SDK gets none, as before.
+        expect(buildPreviewDoc(game, "", "").doc).not.toContain("data-andy-runtime");
+        expect(buildPreviewDoc(game, "", "if (window.AndyArcade) AndyArcade.configure({})").doc).toContain("data-andy-modules=\"core,arcade,kit-transport\"");
     });
 
     it("accepts only well-formed game messages", () => {

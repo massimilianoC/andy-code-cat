@@ -1,7 +1,8 @@
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
-import { FORM_HONEYPOT_FIELD, runtimePlanSchema, type ServiceManifestV1 } from "@andy-code-cat/contracts";
-import { PF_FORMS_CAPTURE_V1 } from "../../platform-runtime/browserRuntimeAssets";
+import {
+    ANDY_RUNTIME_MODULES, FORM_HONEYPOT_FIELD, readAndyRuntimeConfig, runtimePlanSchema, type ServiceManifestV1,
+} from "@andy-code-cat/contracts";
 import { prepareArtifactServices } from "../../platform-runtime/prepareArtifactServices";
 import { formCaptureSubmitPath } from "../FormRuntimeCompiler";
 
@@ -44,18 +45,27 @@ function fakeForm(): FakeForm {
     };
 }
 
-/** Runs the browser module in a bare VM context with just the globals it touches. */
-function loadCaptureAdapter(source: string, fetchImpl: (url: string, init: { body: string; signal?: { addEventListener(type: string, fn: () => void): void } }) => Promise<unknown>, globals: Record<string, unknown> = {}) {
+const CAPTURE_SOURCE = ANDY_RUNTIME_MODULES.find((module) => module.id === "forms-capture")!.source;
+
+/**
+ * Runs the capture module in a bare VM context with just the globals it touches, against a
+ * minimal core: the registries and the transport lookup the real core provides.
+ */
+function loadCaptureAdapter(fetchImpl: (url: string, init: { body: string; signal?: { addEventListener(type: string, fn: () => void): void } }) => Promise<unknown>, globals: Record<string, unknown> = {}) {
     const adapters = new Map<string, { deliver(context: Record<string, unknown>): Promise<void> }>();
+    const transports = new Map<string, unknown>();
+    const refusals: Array<{ capability: string; op: string; code: string }> = [];
     const requests: Array<{ url: string; body: unknown }> = [];
-    const window = {
-        PageForgeRuntime: {
-            registerModule() { /* mount is exercised in the browser only */ },
-            registerAdapter(mode: string, adapter: { deliver(context: Record<string, unknown>): Promise<void> }) { adapters.set(mode, adapter); },
-        },
+    const core = {
+        config: () => ({}),
+        registerModule() { /* mount is exercised in the browser only */ },
+        registerAdapter(mode: string, adapter: { deliver(context: Record<string, unknown>): Promise<void> }) { adapters.set(mode, adapter); },
+        registerTransport(capability: string, name: string, transport: unknown) { transports.set(`${capability}:${name}`, transport); },
+        transport: (capability: string) => transports.get(`${capability}:platform`) ?? null,
+        refuse(capability: string, op: string, code: string) { refusals.push({ capability, op, code }); return Object.assign(new Error(code), { code }); },
     };
-    vm.runInNewContext(source, {
-        window,
+    vm.runInNewContext(`(function (core, Andy) {\n${CAPTURE_SOURCE}\n})(core, {});`, {
+        core,
         document: { documentElement: { lang: "" } },
         fetch: async (url: string, init: { body: string }) => {
             requests.push({ url, body: JSON.parse(init.body) });
@@ -63,30 +73,28 @@ function loadCaptureAdapter(source: string, fetchImpl: (url: string, init: { bod
         },
         ...globals,
     });
-    return { adapter: adapters.get("capture")!, requests };
+    return { adapter: adapters.get("capture")!, requests, refusals };
 }
 
-function configOf(files: Record<string, string>): Record<string, unknown> {
-    const source = files["pf-runtime-config.v1.js"]!;
-    return JSON.parse(source.slice(source.indexOf("(") + 1, source.lastIndexOf(")"))) as Record<string, unknown>;
+function configOf(html: string): Record<string, unknown> {
+    return readAndyRuntimeConfig(html) as unknown as Record<string, unknown>;
 }
 
 describe("capture form runtime selection", () => {
     it("selects pf-forms-capture (and not mailto) for capture settings, with the same-origin submit path on publish", () => {
         const result = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: capture, delivery: "external-files", publishId: "ab12cd34" });
 
-        expect(Object.keys(result.runtimeFiles).sort()).toEqual([
-            "pf-forms-capture.v1.js", "pf-forms-ui.v1.js", "pf-runtime-config.v1.js", "pf-runtime-core.v1.js",
-        ]);
+        expect(Object.keys(result.runtimeFiles)).toEqual([result.runtimePlan!.bundle.fileName]);
+        expect(result.runtimePlan!.modules.map((module) => module.id)).toEqual(["core", "forms-ui", "forms-capture", "kit-transport"]);
         expect(runtimePlanSchema.parse(result.runtimePlan).capabilities).toEqual([{ id: "forms", mode: "capture", manifestVersion: "service-manifest-v1" }]);
-        const forms = configOf(result.runtimeFiles).forms as Record<string, unknown>;
+        const forms = configOf(result.artifacts.html).forms as Record<string, unknown>;
         expect(forms.mode).toBe("capture");
         expect(forms.submitUrls).toEqual({ contact: "/p/ab12cd34/_pf/forms/contact/submit" });
         expect(formCaptureSubmitPath("ab12cd34", "contact")).toBe("/p/ab12cd34/_pf/forms/contact/submit");
         // The recipient of an earlier mailto configuration is not published by a capture form.
-        expect(result.runtimeFiles["pf-runtime-config.v1.js"]).not.toContain("owner@example.com");
+        expect(result.artifacts.html).not.toContain("owner@example.com");
         expect(result.artifacts.html).toContain(`name='${FORM_HONEYPOT_FIELD}'`);
-        expect(result.artifacts.html).toContain("src='pf-forms-capture.v1.js?");
+        expect(result.artifacts.html).toContain(`<script src="${result.runtimePlan!.bundle.fileName}"`);
         // Generated JavaScript stays byte-identical and separate from platform code.
         expect(result.artifacts.js).toBe(artifacts.js);
     });
@@ -94,17 +102,16 @@ describe("capture form runtime selection", () => {
     it("has no submit URL in preview and ZIP, so the runtime shows the published-only notice", () => {
         for (const delivery of ["inline-preview", "external-files"] as const) {
             const result = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: capture, delivery });
-            const forms = configOf(result.runtimeFiles).forms as Record<string, unknown>;
+            const forms = configOf(result.artifacts.html).forms as Record<string, unknown>;
             expect(forms.submitUrls).toBeNull();
-            expect(result.runtimeFiles["pf-forms-capture.v1.js"]).toContain("saves data only on the published site");
         }
+        expect(CAPTURE_SOURCE).toContain("saves data only on the published site");
     });
 
     it("keeps mailto settings on the mailto module, without a honeypot", () => {
         const result = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: mailto, delivery: "external-files", publishId: "ab12cd34" });
-        expect(Object.keys(result.runtimeFiles)).toContain("pf-forms-mailto.v1.js");
-        expect(Object.keys(result.runtimeFiles)).not.toContain("pf-forms-capture.v1.js");
-        expect(result.runtimePlan?.capabilities[0]?.mode).toBe("mailto");
+        expect(result.runtimePlan!.modules.map((module) => module.id)).toEqual(["core", "forms-ui", "forms-mailto"]);
+        expect(result.runtimePlan?.capabilities[0]).toMatchObject({ id: "forms", mode: "mailto" });
         expect(result.artifacts.html).not.toContain(FORM_HONEYPOT_FIELD);
     });
 
@@ -123,7 +130,8 @@ describe("capture form runtime selection", () => {
 
     it("posts declared fields and the honeypot to the submit URL, and shows the outcome", async () => {
         const result = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: capture, delivery: "external-files", publishId: "ab12cd34" });
-        const harness = loadCaptureAdapter(result.runtimeFiles["pf-forms-capture.v1.js"]!, async () => ({ status: 201, json: async () => ({ ok: true }) }));
+        expect(Object.keys(result.runtimeFiles)).toHaveLength(1);
+        const harness = loadCaptureAdapter(async () => ({ status: 201, json: async () => ({ ok: true }) }));
         const statuses: string[] = [];
         const form = fakeForm();
         await harness.adapter.deliver({
@@ -141,7 +149,7 @@ describe("capture form runtime selection", () => {
     });
 
     it("sends nothing without a submit URL and says the form saves only on the published site", async () => {
-        const harness = loadCaptureAdapter(PF_FORMS_CAPTURE_V1, async () => { throw new Error("must not fetch"); });
+        const harness = loadCaptureAdapter(async () => { throw new Error("must not fetch"); });
         const statuses: string[] = [];
         await harness.adapter.deliver({
             form: fakeForm(),
@@ -153,6 +161,7 @@ describe("capture form runtime selection", () => {
         });
         expect(harness.requests).toEqual([]);
         expect(statuses).toEqual([expect.stringContaining("solo sul sito pubblicato")]);
+        expect(harness.refusals).toEqual([{ capability: "forms", op: "submit", code: "FORMS_UNAVAILABLE" }]);
     });
 
     it("refuses an unknown stored mode instead of choosing one", () => {
@@ -163,7 +172,8 @@ describe("capture form runtime selection", () => {
 
     it("does not send while the device is offline, and keeps the answers in the form", async () => {
         const result = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: capture, delivery: "external-files", publishId: "ab12cd34" });
-        const harness = loadCaptureAdapter(result.runtimeFiles["pf-forms-capture.v1.js"]!, async () => ({ status: 201 }), { navigator: { onLine: false } });
+        expect(result.runtimePlan).toBeDefined();
+        const harness = loadCaptureAdapter(async () => ({ status: 201 }), { navigator: { onLine: false } });
         const statuses: string[] = [];
         const form = fakeForm();
         await harness.adapter.deliver({
@@ -183,8 +193,8 @@ describe("capture form runtime selection", () => {
             signal = { addEventListener: (_type: string, fn: () => void) => { this.listeners.push(fn); } };
             abort() { this.listeners.forEach((fn) => fn()); }
         }
+        expect(result.runtimePlan).toBeDefined();
         const harness = loadCaptureAdapter(
-            result.runtimeFiles["pf-forms-capture.v1.js"]!,
             (_url, init) => new Promise((_resolve, reject) => init.signal?.addEventListener("abort", () => reject(new Error("aborted")))),
             { AbortController: FakeAbortController, setTimeout: (fn: () => void) => { queueMicrotask(fn); return 1; }, clearTimeout: () => undefined },
         );
