@@ -240,6 +240,17 @@ export const adminPresetRecommendedModelSchema = z.object({
     label: z.string().max(120).optional(),
 });
 
+/**
+ * Filters of GET /v1/admin/projects. Each one is a plain string: Express's query parser would
+ * otherwise hand objects such as `?presetId[$ne]=` straight to the database filter.
+ */
+export const adminProjectListFiltersSchema = z.object({
+    search: z.string().trim().max(200).optional(),
+    ownerId: z.string().regex(/^[a-f0-9]{24}$/i, "ownerId must be a 24-character hex id").optional(),
+    presetId: z.string().trim().min(1).max(120).optional(),
+});
+export type AdminProjectListFilters = z.infer<typeof adminProjectListFiltersSchema>;
+
 export const adminProjectPresetPatchSchema = z.object({
     label: z.string().min(1).max(120).optional(),
     labelIt: z.string().min(1).max(120).optional(),

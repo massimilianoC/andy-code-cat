@@ -369,6 +369,9 @@ project setting or generated script.
 
 ### Phase C4 — Structured Collections
 
+Detailed, together with C5, by the proposal [Project Data Store](../specs/PROJECT_DATA_STORE.md)
+(records, per-subject state, access policies, phases D0–D5).
+
 - versioned schemas and capability instances;
 - owner CRUD, filters, pagination, export and audit;
 - public access disabled by default; narrowly scoped public write/read policies only;
@@ -389,6 +392,8 @@ SDK code.
 
 1. Finish and integrate the bounded mailto foundation and Layer V trace parity.
 2. Introduce `CapabilityScope` and repository contract tests before persistent public routes.
+   The contract test exists for every capability repository:
+   `apps/api/src/infra/repositories/__tests__/capabilityScopeIsolation.test.ts`.
 3. Implement `forms.capture` write path with fake adapters and cross-tenant negative tests.
 4. Add owner inbox use cases and UI only after the repository sandbox is proven.
 5. Add privacy lifecycle and double opt-in before newsletter capture is enabled.
