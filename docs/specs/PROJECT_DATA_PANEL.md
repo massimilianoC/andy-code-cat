@@ -98,6 +98,7 @@ A capability implements `ProjectDataCapability`:
 | --- | --- |
 | `id` | Stable, `^[a-z][a-z0-9-]{1,31}$`; also the typed confirmation of `clear()` |
 | `label` | Shown as the tab title |
+| `policy` | The limits the capability enforces — `retentionDays`, `maxRecordsPerGroup`, `maxRecordsPerProject`, `maxBytesPerProject` (absent = none) and `atLimit` (`refuse` or `keep_best`). Returned in the summary and shown to the owner as one plain line under the tabs ("Limits: …") |
 | `groups(scope)` | Every group holding records, with count and last write |
 | `list(scope, { groupId?, page, limit, search? })` | Newest first, plus the total for the same filter |
 | `exportRecords(scope, groupId?, max)` | Newest first, at most `max` |
@@ -111,11 +112,16 @@ never internal fields (owner id, project id).
 ### Adding a capability
 
 1. Implement `ProjectDataCapability` in `apps/api/src/application/projectData/`, over a domain
-   repository whose every method takes the scope first and spreads it into every filter.
+   repository whose every method takes the scope first and spreads it into every filter. Declare
+   its `policy` from the same values the write path enforces (forms read both from
+   `composition/formSubmissionLimits.ts`).
 2. Append an instance to the list in `composeProjectDataCapabilities()`
    (`apps/api/src/composition/composeProjectData.ts`).
+3. Give the repository an `ensureIndexes()` called by the boot step
+   (`infra/db/ensureDatabaseIndexes.ts`) — no lazy `createIndex` in the repository — and add its
+   suite to `infra/repositories/__tests__/capabilityScopeIsolation.test.ts`.
 
-That is all. The capability then appears in the panel (even with zero records), can be listed,
+The capability then appears in the panel (even with zero records), can be listed,
 exported, cleared, and is **purged with its project**: `DeleteProject` calls
 `registry.purgeProject(scope)` on the same registry. The web panel needs no change; add a label
 translation only if the capability label should be localised later.

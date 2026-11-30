@@ -1,6 +1,6 @@
 # Project Data Store — one data layer for N services per project
 
-**Status:** accepted direction (owner, 2026-11-30); D0 implemented, D1 next. Decisions in §10;
+**Status:** accepted direction (owner, 2026-11-30); D0 and D1 implemented, D2 next. Decisions in §10;
 the hosting of public addresses (§10.1) waits for the infrastructure plan.
 **Owning architecture:** [PLATFORM_CAPABILITY_RUNTIME.md](../architecture/PLATFORM_CAPABILITY_RUNTIME.md)
 (phases C4 "Structured Collections" and C5 "Broader app capabilities"). This document details those
@@ -221,8 +221,9 @@ approved by the owner, with `owner_only` or `public_read` policies only.
 1. **Isolation contract test for every capability repository** — implemented (D0):
    `apps/api/src/infra/repositories/__tests__/capabilityScopeIsolation.test.ts`. A new repository
    adds a suite; a method without a case fails the test.
-2. **Indexes, TTLs and validators declared in one registry** read by the boot step
-   (`infra/db/ensureDatabaseIndexes.ts`), instead of lazy `createIndex` calls in each repository.
+2. **Indexes created by the boot step** (`infra/db/ensureDatabaseIndexes.ts`), not by lazy
+   `createIndex` calls in each repository — done for the capability collections (D1); the other
+   repositories still to move.
 3. **`$jsonSchema` validators** on the new collections from day one (scope fields required and
    typed); on the existing capability collections first with `validationAction: "warn"`, then
    `"error"` once the logs are clean.
@@ -235,7 +236,7 @@ approved by the owner, with `owner_only` or `public_read` policies only.
 | Phase | Delivers | Observable acceptance |
 |---|---|---|
 | **D0** (done) | isolation contract test; migration script with no default URI and no automatic drop; typed admin project filters | the test fails if any repository method leaks or touches another tenant's documents |
-| **D1** | `PlatformCapability` contract (scope, quota, retention, purge, export) implemented by forms and leaderboards; central index registry | no behaviour change; boot log lists every capability collection with its indexes |
+| **D1** (done) | every capability declares its `policy` (retention, quotas, behaviour at the limit) in `ProjectDataCapability`, shown in the data panel; form limits read once (`composition/formSubmissionLimits.ts`) for the submit path and the panel; capability indexes created by the boot step only | no change to what is stored or refused; the panel shows "Limits: …" per capability; the boot index report lists `leaderboard_scores` and `form_submissions` |
 | **D2** | `state` kind with `player_own`: Arcade saves, progress, achievements | a game saves and restores a slot in the shell; two users never see each other's state; the data panel lists and deletes it |
 | **D3** | `records` kind with `owner_only` and `public_read`: content collections edited in the data panel, read by published sites | the owner edits a post, the published site shows it after publish of the record, drafts are never returned |
 | **D4** | per-site origins, visitor tokens, `visitor_own` | a published game keeps a visitor's save across reloads; another site cannot read it |
