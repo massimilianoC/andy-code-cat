@@ -20,10 +20,9 @@ Use this skill when Phaser is the selected or implied game engine.
 
 ## Input
 
-- Use Phaser pointer events for mouse and touch. Phaser unifies mouse and touch through pointer input.
-- Use keyboard only as an enhancement.
-- Add an on-screen control surface for movement/jump/fire when keyboard controls are included.
-- Call `setInteractive()` on clickable game objects and listen for pointer events.
+- Keyboard first: read the keys of the playability contract (Phaser keyboard input or window key events).
+- Touch controls come from `AndyArcade.configure` (ARCADE SDK), which turns them into the same keys: never draw an on-screen control surface yourself.
+- Use Phaser pointer events and `setInteractive()` only when aiming, dragging or clicking game objects is the game itself, and keep a keyboard path.
 
 ## Difficulty And Juice
 
@@ -34,14 +33,14 @@ Use this skill when Phaser is the selected or implied game engine.
 ## Avoid
 
 - A Phaser scene that only displays sprites/text.
-- Keyboard-only movement.
+- Pointer-only movement with no keyboard path.
 - Missing restart after game-over.
 - Offscreen spawns that never despawn.
-- Storing game state in browser storage.
+- Storing game state in browser storage (progress goes through `AndyArcade.save`/`load`).
 
 ## Acceptance Checks
 
-- Player can move or act with pointer/touch.
+- Player can move or act with the keyboard, and on touch devices through the controls the SDK draws.
 - At least one physics interaction changes score/lives/progress.
 - Game-over and restart both work.
 - Resizing the iframe keeps the game visible and centered.
