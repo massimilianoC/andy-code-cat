@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { AdminPageHeader, AdminTabs, NotEnforcedNotice } from "@/components/admin/AdminUi";
+import UserAnalyticsPanel from "@/components/admin/UserAnalyticsPanel";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -49,12 +50,13 @@ type ConfirmAction =
     | "toggle-password-reset"
     | "delete-user";
 
-type SidebarTab = "identity" | "permissions" | "resources";
+type SidebarTab = "identity" | "permissions" | "resources" | "analytics";
 
 const SIDEBAR_TABS: { id: SidebarTab; label: string }[] = [
     { id: "identity", label: "Identity" },
     { id: "permissions", label: "Permissions" },
     { id: "resources", label: "Projects & usage" },
+    { id: "analytics", label: "Analytics" },
 ];
 
 export default function AdminUsersPage() {
@@ -632,6 +634,9 @@ export default function AdminUsersPage() {
                                                     </Card>
                                                 </div>
                                             )}
+
+                                            {/* ── Tab: Analytics ── */}
+                                            {sidebarTab === "analytics" && <UserAnalyticsPanel userId={selectedUser.id} />}
 
                                             {/* ── Tab: Resources ── */}
                                             {sidebarTab === "resources" && (

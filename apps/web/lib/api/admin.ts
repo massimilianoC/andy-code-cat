@@ -374,6 +374,47 @@ export function getAdminProjectAiAnalytics(
     );
 }
 
+export interface AdminUserGenerationBucketDto {
+    /** Succeeded generations (billed, counted in the totals). */
+    runs: number;
+    failedRuns: number;
+    totalCost: number;
+    totalTokens: number;
+}
+
+export interface AdminUserAnalyticsDto extends AiUsageAnalyticsDto {
+    userId: string;
+    email: string;
+    tokensConsumedLifetime: number;
+    activity: {
+        firstAt?: string;
+        lastAt?: string;
+        failedRuns: number;
+        windowDays: number;
+        window: AdminUserGenerationBucketDto;
+        byMonth: Array<AdminUserGenerationBucketDto & { month: string }>;
+        byProject: Array<AdminUserGenerationBucketDto & {
+            projectId: string;
+            /** Absent when the project was deleted. */
+            projectName?: string;
+            imageCost: number;
+            live: boolean;
+            formSubmissions: number;
+            lastAt?: string;
+        }>;
+    };
+    counts: {
+        projects: number;
+        liveSites: number;
+        formSubmissions: number;
+        backgroundRuns: Record<string, number>;
+    };
+}
+
+export function getAdminUserAnalytics(token: string, userId: string): Promise<AdminUserAnalyticsDto> {
+    return call<AdminUserAnalyticsDto>("GET", `/v1/admin/users/${encodeURIComponent(userId)}/analytics`, undefined, auth(token));
+}
+
 // ── Platform config ───────────────────────────────────────────────────────────
 
 export function getAdminConfig(token: string): Promise<PlatformConfigDto> {

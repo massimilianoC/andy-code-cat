@@ -119,6 +119,16 @@ export class MongoFormSubmissionRepository implements FormSubmissionRepository {
         return rows.map((row) => ({ formId: row._id, records: row.records, lastWriteAt: row.lastWriteAt }));
     }
 
+    /** Stored submissions of every project of the owner, by project (superadmin analytics). */
+    async countByProjectForOwner(ownerUserId: string): Promise<Record<string, number>> {
+        const col = await this.col();
+        const rows = await col.aggregate<{ _id: string; count: number }>([
+            { $match: { ownerUserId } },
+            { $group: { _id: "$projectId", count: { $sum: 1 } } },
+        ]).toArray();
+        return Object.fromEntries(rows.map((row) => [row._id, row.count]));
+    }
+
     async list(scope: FormSubmissionProjectScope, query: FormSubmissionListQuery): Promise<{ items: FormSubmission[]; total: number }> {
         const col = await this.col();
         const search = query.search?.trim();
