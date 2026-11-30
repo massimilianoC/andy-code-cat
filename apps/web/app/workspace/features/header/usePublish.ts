@@ -33,7 +33,7 @@ export interface WorkspacePublishController {
     export: {
         state: AsyncActionState;
         error: string | null;
-        run: () => Promise<void>;
+        run: (options?: { includeData?: boolean }) => Promise<void>;
     };
     capture: {
         state: AsyncActionState;
@@ -102,7 +102,7 @@ export function usePublish({
     // ────────────────────────────────────────────────────────────────────────
     // EXPORT
     // ────────────────────────────────────────────────────────────────────────
-    const handleExportLayer1 = useCallback(async () => {
+    const handleExportLayer1 = useCallback(async (options: { includeData?: boolean } = {}) => {
         if (!token) return;
         setExportState("loading");
         setExportError(null);
@@ -113,7 +113,7 @@ export function usePublish({
         });
         try {
             const snapshotId = selectedBackendSnapshotId ?? undefined;
-            const res = await requestLayer1Export(token, projectId, snapshotId);
+            const res = await requestLayer1Export(token, projectId, snapshotId, { includeData: options.includeData });
 
             updateNotification(notifId, { message: t("workspace.notifications.export.downloading") });
             const blob = await downloadExportBlob(token, res.id);
@@ -121,7 +121,7 @@ export function usePublish({
             const objectUrl = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = objectUrl;
-            a.download = "export-layer1.zip";
+            a.download = options.includeData ? "export-layer1-con-dati.zip" : "export-layer1.zip";
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);

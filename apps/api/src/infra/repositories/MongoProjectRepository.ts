@@ -11,6 +11,7 @@ interface ProjectDocument {
     templateResolution?: ProjectTemplateResolution;
     outputLanguage?: string;
     serviceConfig?: Project["serviceConfig"];
+    dataExportResponsibility?: { noticeVersion: string; acceptedAt: Date; userId: ObjectId };
     createdAt: Date;
 }
 
@@ -23,6 +24,9 @@ function mapDocument(doc: ProjectDocument): Project {
         templateResolution: doc.templateResolution,
         outputLanguage: doc.outputLanguage,
         serviceConfig: doc.serviceConfig,
+        ...(doc.dataExportResponsibility ? {
+            dataExportResponsibility: { ...doc.dataExportResponsibility, userId: doc.dataExportResponsibility.userId.toHexString() },
+        } : {}),
         createdAt: doc.createdAt
     };
 }
@@ -124,6 +128,16 @@ export class MongoProjectRepository implements ProjectRepository {
             { returnDocument: "after" },
         );
         return result ? mapDocument(result) : null;
+    }
+
+    async recordDataExportResponsibility(projectId: string, userId: string, acceptance: { noticeVersion: string; acceptedAt: Date }): Promise<boolean> {
+        const collection = await this.collection();
+        const owner = new ObjectId(userId);
+        const result = await collection.updateOne(
+            { _id: new ObjectId(projectId), ownerUserId: owner },
+            { $set: { dataExportResponsibility: { ...acceptance, userId: owner } } },
+        );
+        return result.matchedCount === 1;
     }
 
     async listAllPaginated(page: number, limit: number, filters?: AdminProjectFilters): Promise<AdminProjectListResult> {

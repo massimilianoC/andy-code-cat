@@ -16,6 +16,16 @@ import { SystemNotifier } from "../services/SystemNotifier";
 import type { ProjectFormSettings } from "../../domain/entities/Project";
 import { prepareArtifactServices } from "../platform-runtime/prepareArtifactServices";
 import { assertGeneratedJavaScriptSyntax } from "../artifacts/generatedJavaScriptSyntax";
+import type { ProjectDataRegistry } from "../projectData/ProjectDataRegistry";
+import { buildProjectDataDump, type ProjectDataDump } from "../projectData/projectDataDump";
+import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
+import type { ExportDataSummary } from "../../domain/entities/ExportRecord";
+
+/** What an export with the project's data needs: the capabilities to dump, and where the declaration is recorded. */
+export interface ExportDataDependencies {
+    registry: ProjectDataRegistry;
+    projects: Pick<ProjectRepository, "recordDataExportResponsibility">;
+}
 
 // ---------------------------------------------------------------------------
 // Post-processor: separates inline CSS/JS from HTML artifacts
@@ -219,6 +229,7 @@ function generateReadme(options: {
     placeholders: AssetPlaceholder[];
     filesIncluded: string[];
     chatMessages?: Message[];
+    data?: ExportDataSummary;
 }): string {
     const date = new Date().toISOString().slice(0, 10);
     const assetTable =
@@ -260,6 +271,13 @@ ${options.filesIncluded.map((f) => `- \`${f}\``).join("\n")}
 ## Asset da sostituire
 
 ${assetTable}
+${options.data ? `
+## Dati del progetto
+
+La cartella \`data/\` contiene i dati raccolti dal sito, importabili in MongoDB: istruzioni in
+\`data/README.md\`. Dichiarazione di responsabilità accettata (versione ${options.data.noticeVersion}) il
+${options.data.acceptedAt.toISOString()}.
+` : ""}
 ${chatSection}
 ---
 
@@ -313,7 +331,8 @@ export class ExportLayer1Zip {
         private readonly exportRepository: ExportRepository,
         private readonly snapshotRepository: PreviewSnapshotRepository,
         private readonly storage: LocalFileStorage,
-        private readonly conversationRepository?: ConversationRepository
+        private readonly conversationRepository?: ConversationRepository,
+        private readonly dataExport?: ExportDataDependencies,
     ) { }
 
     async execute(input: {
@@ -323,6 +342,9 @@ export class ExportLayer1Zip {
         snapshotId?: string;
         conversationId?: string;
         formSettings?: ProjectFormSettings;
+        /** Include data/: requires the accepted declaration version (checked by the contract). */
+        includeData?: boolean;
+        dataResponsibility?: { noticeVersion: string };
     }): Promise<ExportRecord & { downloadToken: string; downloadUrl: string }> {
         // Resolve snapshot. AL-025: export follows the same version semantics as publication —
         // an explicit snapshotId wins; absent that, the active version is resolved at PROJECT
@@ -405,6 +427,37 @@ export class ExportLayer1Zip {
         filesIncluded.push(...Object.keys(formRuntime.runtimeFiles));
         filesIncluded.push("preview-screenshot.jpg", "preview-screenshot.pdf", "README.md");
 
+        // Project data (opt-in). The declaration is recorded before any data is read, so a dump
+        // never exists without it. Refused, never silently dropped, when it cannot be honoured.
+        let dataDump: ProjectDataDump | undefined;
+        let dataSummary: ExportDataSummary | undefined;
+        if (input.includeData) {
+            if (!this.dataExport) {
+                throw Object.assign(new Error("Export with project data is not wired in this composition"), { statusCode: 500, code: "EXPORT_DATA_NOT_AVAILABLE" });
+            }
+            if (!input.dataResponsibility) {
+                throw Object.assign(new Error("Including the project data requires accepting the data responsibility declaration"), {
+                    statusCode: 400, code: "EXPORT_DATA_RESPONSIBILITY_REQUIRED",
+                });
+            }
+            const acceptedAt = new Date();
+            const recorded = await this.dataExport.projects.recordDataExportResponsibility(input.projectId, input.userId, {
+                noticeVersion: input.dataResponsibility.noticeVersion,
+                acceptedAt,
+            });
+            if (!recorded) throw Object.assign(new Error("Project not found"), { statusCode: 404 });
+            dataDump = await buildProjectDataDump(this.dataExport.registry, { ownerUserId: input.userId, projectId: input.projectId }, {
+                exportedAt: acceptedAt,
+                noticeVersion: input.dataResponsibility.noticeVersion,
+            });
+            dataSummary = {
+                noticeVersion: input.dataResponsibility.noticeVersion,
+                acceptedAt,
+                capabilities: dataDump.entries.map(({ capability, exported, total, truncated }) => ({ capability, exported, total, truncated })),
+            };
+            filesIncluded.splice(filesIncluded.indexOf("README.md"), 0, ...Object.keys(dataDump.files));
+        }
+
         const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
 
         // Create pending record
@@ -426,6 +479,7 @@ export class ExportLayer1Zip {
                 placeholders: processed.placeholders,
                 filesIncluded,
                 chatMessages,
+                data: dataSummary,
             });
 
             // Build ZIP in memory-mapped temp path
@@ -456,6 +510,7 @@ export class ExportLayer1Zip {
                 "script.js": processed.js,
                 "README.md": readme,
                 ...formRuntime.runtimeFiles,
+                ...(dataDump?.files ?? {}),
             };
             if (formRuntime.compiledFormIds.length > 0 && snapshot.serviceManifest) {
                 files["serviceManifest.json"] = JSON.stringify(snapshot.serviceManifest, null, 2);
@@ -468,7 +523,7 @@ export class ExportLayer1Zip {
             const fileSize = await this.storage.fileSize(zipPath);
             const fileSha256 = await sha256OfFile(zipPath);
 
-            const updated = await this.exportRepository.updateReady(record.id, { fileSize, fileSha256 });
+            const updated = await this.exportRepository.updateReady(record.id, { fileSize, fileSha256, ...(dataSummary ? { data: dataSummary } : {}) });
 
             const ttl = env.EXPORT_DOWNLOAD_TTL;
             const downloadToken = jwt.sign(

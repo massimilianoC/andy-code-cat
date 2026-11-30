@@ -1,3 +1,4 @@
+import { DATA_EXPORT_RESPONSIBILITY_VERSION } from "@andy-code-cat/contracts";
 import { call, ApiError, getValidAccessToken, refreshAccessToken } from "./call";
 
 export interface ExportRecordDto {
@@ -15,11 +16,20 @@ export interface ExportRecordDto {
     completedAt?: string;
 }
 
-export function requestLayer1Export(token: string, projectId: string, snapshotId?: string) {
+/**
+ * `includeData` adds the project's data (data/, importable in MongoDB). Only call it with true after
+ * the owner accepted the declaration in ExportZipDialog: the request states that acceptance.
+ */
+export function requestLayer1Export(token: string, projectId: string, snapshotId?: string, options: { includeData?: boolean } = {}) {
     return call<ExportRecordDto & { downloadToken?: string; downloadUrl?: string }>(
         "POST",
         `/v1/projects/${projectId}/export/layer1`,
-        snapshotId ? { snapshotId } : {},
+        {
+            ...(snapshotId ? { snapshotId } : {}),
+            ...(options.includeData
+                ? { includeData: true, dataResponsibility: { accepted: true, noticeVersion: DATA_EXPORT_RESPONSIBILITY_VERSION } }
+                : {}),
+        },
         { Authorization: `Bearer ${token}`, "x-project-id": projectId }
     );
 }

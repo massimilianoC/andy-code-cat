@@ -1143,6 +1143,19 @@
     },
     "recovery": {
       "resumeLoaded": "Context recovered from the interrupted generation: the brief, the partial answer and the model's reasoning. Send to continue from there."
+    },
+    "exportData": {
+      "title": "Export ZIP",
+      "description": "The package is rebuilt at every export: HTML, CSS, JS, screenshots and README.",
+      "include": "Include the project's data",
+      "includeHint": "Form submissions, leaderboards and the other data the site saved, as JSON files importable in MongoDB (mongoimport). They may contain personal data.",
+      "declarationTitle": "Responsibility declaration",
+      "declaration": "Once exported, this data is a copy under your control, outside the platform. As data controller you take responsibility for it:\n• keep it secure and use it only for the purposes stated in the privacy notice shown to whoever sent it;\n• answer data subjects' requests (access, rectification, erasure) for this copy too;\n• delete it when it is no longer needed.\nThe platform records the date and the version of this declaration.",
+      "accept": "I have read and accept: I take responsibility for the exported data",
+      "version": "Text version: {{version}}",
+      "cancel": "Cancel",
+      "exportSite": "Export the site",
+      "exportWithData": "Export site and data"
     }
   },
   "aiUsagePanel": {
