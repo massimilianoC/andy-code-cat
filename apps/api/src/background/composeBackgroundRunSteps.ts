@@ -7,6 +7,8 @@ import { env } from "../config";
 import type { BackgroundRunSteps } from "../application/background/BackgroundRunEngine";
 import { notifyBackgroundRunFinished } from "../application/background/backgroundRunNotifications";
 import { VibeBackgroundRunSteps } from "../application/background/VibeBackgroundRunSteps";
+import { WorkspaceTurnRunSteps } from "../application/background/WorkspaceTurnRunSteps";
+import { BackgroundRunStepsByKind } from "../application/background/BackgroundRunStepsByKind";
 import { resolvePublicSitesConfig, resolvePublicSiteUrl } from "../application/publish/publicSiteAddress";
 import { AddMessage } from "../application/use-cases/AddMessage";
 import { ManageProject } from "../application/use-cases/ManageProject";
@@ -36,10 +38,13 @@ export function composeBackgroundRunSteps(runs: BackgroundRunRepository): Backgr
     const conversations = new MongoConversationRepository();
     const platformConfig = new MongoPlatformConfigRepository();
     const { generateArtifact } = composeGenerationEngine(getLlmCatalog);
+    const users = new MongoUserRepository();
+    const snapshots = new MongoPreviewSnapshotRepository();
+    const journal = new MongoPromptExecutionLogRepository();
 
-    return new VibeBackgroundRunSteps({
+    const vibe = new VibeBackgroundRunSteps({
         runs,
-        users: new MongoUserRepository(),
+        users,
         projects,
         manageProject: new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository()),
         documentContextPolicy: async (presetId) =>
@@ -51,8 +56,8 @@ export function composeBackgroundRunSteps(runs: BackgroundRunRepository): Backgr
         conversations,
         addMessage: new AddMessage(conversations),
         generateArtifact,
-        snapshots: new MongoPreviewSnapshotRepository(),
-        journal: new MongoPromptExecutionLogRepository(),
+        snapshots,
+        journal,
         publishProject: composePublishProject(),
         deployments: new MongoSiteDeploymentRepository(),
         publicUrlOf: async (deployment) =>
@@ -60,4 +65,17 @@ export function composeBackgroundRunSteps(runs: BackgroundRunRepository): Backgr
         notifyFinished: notifyBackgroundRunFinished,
         generationTimeoutMs: env.BACKGROUND_RUN_GENERATION_TIMEOUT_MS,
     });
+    const turn = new WorkspaceTurnRunSteps({
+        runs,
+        users,
+        projects,
+        conversations,
+        addMessage: new AddMessage(conversations),
+        generateArtifact,
+        snapshots,
+        journal,
+        notifyFinished: notifyBackgroundRunFinished,
+        generationTimeoutMs: env.BACKGROUND_RUN_GENERATION_TIMEOUT_MS,
+    });
+    return new BackgroundRunStepsByKind({ vibe, turn });
 }

@@ -256,7 +256,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
             .map((run) => ({
                 id: `bgrun-${run.id}`,
                 remoteId: noticeByRun.get(run.id)?.remoteId,
-                label: run.projectName || run.prompt.slice(0, 60),
+                label: run.kind === "turn"
+                    ? `${run.projectName ?? ""} · ${run.prompt.slice(0, 40)}`.replace(/^ · /, "")
+                    : run.projectName || run.prompt.slice(0, 60),
                 status: run.status === "done" ? "done" : isBackgroundRunActive(run) ? "running" : "error",
                 startedAt: Date.parse(run.createdAt),
                 completedAt: run.finishedAt ? Date.parse(run.finishedAt) : undefined,

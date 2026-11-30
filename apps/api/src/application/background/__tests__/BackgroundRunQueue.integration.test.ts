@@ -58,7 +58,7 @@ function engineFor(steps: BackgroundRunSteps, maxCostEur = 0.5, maxAttempts = 5)
 }
 
 async function newRun(userId = "user-a"): Promise<BackgroundRun> {
-    return repo.create({ userId, projectId: `project-${Math.random().toString(16).slice(2, 8)}`, input: { prompt: "Una landing per un forno" } });
+    return repo.create({ userId, projectId: `project-${Math.random().toString(16).slice(2, 8)}`, kind: "vibe", input: { prompt: "Una landing per un forno" } });
 }
 
 async function collection() {
@@ -159,6 +159,40 @@ describe("background-run queue, engine and worker", () => {
         const stale = await repo.recordTransition(run.id, "w-a", { status: "classifying", phase: "started", expectedStatus: "queued" });
         expect(stale).toBeNull();
         expect(await repo.renewLease(run.id, "w-a", 60_000, new Date())).toBeNull();
+    });
+
+    it("claims a workspace turn before older new-project runs, and runs only the turn's steps", async () => {
+        const older = await newRun();
+        const turn = await repo.create({
+            userId: "user-a",
+            projectId: "project-turn",
+            kind: "turn",
+            input: { prompt: "Rendi il titolo più grande", turn: { request: { message: "Rendi il titolo più grande", conversationId: "c-9", pipelineRole: "dialogue" as const }, userMessageId: "m-1" } },
+        });
+        const first = await repo.claimNext({ workerId: "w-1", leaseMs: 60_000, now: new Date() });
+        expect(first?.id).toBe(turn.id);
+        const { steps, calls } = fakeSteps();
+        const done = await engineFor(steps).process(first!, "w-1", new AbortController().signal);
+        expect(done?.status).toBe("done");
+        expect(calls).toEqual(["generating", "snapshotting"]);
+        expect((await repo.claimNext({ workerId: "w-1", leaseMs: 60_000, now: new Date() }))?.id).toBe(older.id);
+        // A finished turn is no longer the conversation's turn in flight.
+        expect(await repo.findActiveTurn("user-a", "project-turn", "c-9")).toBeNull();
+    });
+
+    it("keeps a turn's result for its owner only, and removes it with the project", async () => {
+        const turn = await repo.create({
+            userId: "user-a", projectId: "project-r", kind: "turn",
+            input: { prompt: "x", turn: { request: { message: "x", conversationId: "c-1", pipelineRole: "dialogue" as const }, userMessageId: "m-1" } },
+        });
+        await repo.claimNext({ workerId: "w-1", leaseMs: 60_000, now: new Date() });
+        const result = { reply: "ok", structured: { artifacts: { html: "<p>$where.key</p>" } } } as never;
+        expect(await repo.saveTurnResult(turn.id, "w-other", result)).toBe(false);
+        expect(await repo.saveTurnResult(turn.id, "w-1", result)).toBe(true);
+        expect(await repo.findTurnResult(turn.id, "user-b")).toBeNull();
+        expect(await repo.findTurnResult(turn.id, "user-a")).toEqual(result);
+        await repo.deleteByProject("project-r", "user-a");
+        expect(await repo.findTurnResult(turn.id, "user-a")).toBeNull();
     });
 
     it("refuses an illegal transition", async () => {

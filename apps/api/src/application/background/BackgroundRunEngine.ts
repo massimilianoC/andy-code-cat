@@ -98,7 +98,7 @@ export class BackgroundRunEngine {
                 );
             }
 
-            for (let step = stepToRun(run.status); step; step = stepToRun(run.status)) {
+            for (let step = stepToRun(run.status, run.kind); step; step = stepToRun(run.status, run.kind)) {
                 this.throwIfInterrupted(signal);
                 // Every write returns the stored run, so a cancel request is seen at each boundary
                 // even between two heartbeats.
@@ -111,6 +111,7 @@ export class BackgroundRunEngine {
                     status: step,
                     phase: "started",
                     expectedStatus: run.status,
+                    kind: run.kind,
                     detail: run.status === step ? `resumed (attempt ${run.attempts})` : undefined,
                 });
 
@@ -119,10 +120,11 @@ export class BackgroundRunEngine {
                 const costEur = await this.steps.measureCostEur({ run, workerId, signal });
 
                 run = await this.write(run.id, workerId, {
-                    status: statusAfter(step),
+                    status: statusAfter(step, run.kind),
                     loggedAs: step,
                     phase: "completed",
                     expectedStatus: step,
+                    kind: run.kind,
                     outputs,
                     costEur,
                 });
@@ -189,6 +191,7 @@ export class BackgroundRunEngine {
             status: cancelled ? "cancelled" : "failed",
             phase: cancelled ? "cancelled" : "failed",
             expectedStatus: run.status,
+            kind: run.kind,
             costEur,
             error: { ...described, step: run.status },
             detail: described.message,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { llmChatPreviewSchema } from "./llm";
 
 /**
  * Background runs — the Vibe flow carried by the server, detached from the browser
@@ -12,6 +13,24 @@ export const BACKGROUND_RUN_STEPS = [
     "snapshotting",
     "publishing",
 ] as const;
+
+/**
+ * What a run carries out. `vibe`: a new project from a home prompt, every step above. `turn`: one
+ * chat turn of the workspace, on a project and conversation that already exist — the same
+ * generation, detached from the page so the user can leave it (BACKGROUND_RUNS.md §8).
+ */
+export const BACKGROUND_RUN_KINDS = ["vibe", "turn"] as const;
+export type BackgroundRunKind = (typeof BACKGROUND_RUN_KINDS)[number];
+
+const STEPS_BY_KIND: Record<BackgroundRunKind, readonly BackgroundRunStep[]> = {
+    vibe: BACKGROUND_RUN_STEPS,
+    turn: ["generating", "snapshotting"],
+};
+
+/** The steps a run of `kind` goes through, in order. Runs stored before kinds existed are `vibe`. */
+export function backgroundRunStepsOf(kind: BackgroundRunKind | undefined): readonly BackgroundRunStep[] {
+    return STEPS_BY_KIND[kind ?? "vibe"];
+}
 
 export const BACKGROUND_RUN_TERMINAL_STATUSES = ["done", "failed", "cancelled"] as const;
 
@@ -40,6 +59,27 @@ export const createBackgroundRunSchema = z.object({
 
 export type CreateBackgroundRunInput = z.infer<typeof createBackgroundRunSchema>;
 
+/**
+ * A workspace chat turn carried by the worker: the generation request exactly as the workspace
+ * sends it to chat-preview (validated by the same schema), on the conversation it names. The
+ * workspace has already stored the user message; the idempotency key is the run's own.
+ */
+export const createWorkspaceTurnRunSchema = z.object({
+    request: llmChatPreviewSchema
+        .omit({ idempotencyKey: true, resumedFromPromptExecutionId: true })
+        .extend({ conversationId: z.string().min(1).max(120) })
+        .strict(),
+    userMessageId: z.string().min(1).max(120),
+}).strict();
+
+/** What a client sends (defaults not applied yet). */
+export type CreateWorkspaceTurnRunInput = z.input<typeof createWorkspaceTurnRunSchema>;
+/** The turn as validated and stored on the run. */
+export type WorkspaceTurnRun = z.infer<typeof createWorkspaceTurnRunSchema>;
+
+/** Characters of the streamed answer the worker keeps for the workspace to show while it waits. */
+export const BACKGROUND_RUN_PREVIEW_TEXT_MAX_CHARS = 1200;
+
 export interface BackgroundRunTransitionDto {
     status: BackgroundRunStatus;
     phase: "started" | "completed" | "failed" | "cancelled" | "deferred";
@@ -64,6 +104,7 @@ export interface BackgroundRunEstimateDto {
 
 export interface BackgroundRunDto {
     id: string;
+    kind: BackgroundRunKind;
     projectId: string;
     /** The project's name as it is now (it is renamed from the brief during the run). */
     projectName?: string;
@@ -72,8 +113,8 @@ export interface BackgroundRunDto {
     /** The conversation the run generated into — the workspace deep link opens it. */
     conversationId?: string;
     estimate: BackgroundRunEstimateDto;
-    /** Live output of the step in flight (today: the generation's streamed size). */
-    progress?: { generatedChars: number; updatedAt: string };
+    /** Live output of the step in flight: the generation's streamed size and its latest text. */
+    progress?: { generatedChars: number; previewText?: string; updatedAt: string };
     createdAt: string;
     updatedAt: string;
     startedAt?: string;
@@ -92,6 +133,11 @@ export interface BackgroundRunDto {
 }
 
 export const BACKGROUND_RUN_STEP_COUNT = BACKGROUND_RUN_STEPS.length;
+
+/** Steps of a run of this kind, for counters like "step 1/2". */
+export function backgroundRunStepCount(kind: BackgroundRunKind | undefined): number {
+    return backgroundRunStepsOf(kind).length;
+}
 
 export interface BackgroundRunProgress {
     /** 0–100. Reaches 100 only when the run is done. */
@@ -116,10 +162,10 @@ const IN_STEP_CAP = 0.95;
  * Pure — the web computes it on every tick, the API never stores it.
  */
 export function computeBackgroundRunProgress(
-    run: Pick<BackgroundRunDto, "status" | "transitions" | "estimate" | "progress">,
+    run: Pick<BackgroundRunDto, "status" | "transitions" | "estimate" | "progress"> & { kind?: BackgroundRunKind },
     now: number,
 ): BackgroundRunProgress {
-    const steps = BACKGROUND_RUN_STEPS;
+    const steps = backgroundRunStepsOf(run.kind);
     const total = Math.max(1, steps.reduce((sum, step) => sum + run.estimate.steps[step].expectedMs, 0));
     const lastReached = [...run.transitions].reverse()
         .find((transition) => (steps as readonly string[]).includes(transition.status))?.status as BackgroundRunStep | undefined;
@@ -134,7 +180,7 @@ export function computeBackgroundRunProgress(
         return { percent: Math.round((done / total) * 100), step, stepNumber: index + 1, remainingMs: null };
     }
 
-    const step: BackgroundRunStep = run.status === "queued" ? steps[0] : run.status as BackgroundRunStep;
+    const step: BackgroundRunStep = run.status === "queued" ? steps[0]! : run.status as BackgroundRunStep;
     const index = steps.indexOf(step);
     const completedMs = steps.slice(0, index).reduce((sum, s) => sum + run.estimate.steps[s].expectedMs, 0);
     const expected = run.estimate.steps[step].expectedMs;

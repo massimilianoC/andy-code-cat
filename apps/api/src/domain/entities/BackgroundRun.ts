@@ -10,14 +10,16 @@
  * step to (re)start, with every earlier step's output already stored in `outputs`.
  */
 import {
-    BACKGROUND_RUN_STEPS,
     BACKGROUND_RUN_TERMINAL_STATUSES,
+    backgroundRunStepsOf,
+    type BackgroundRunKind,
     type BackgroundRunStatus,
     type BackgroundRunStep,
+    type WorkspaceTurnRun,
     type LaunchWorkspacePipelineInput,
 } from "@andy-code-cat/contracts";
 
-export type { BackgroundRunStatus, BackgroundRunStep };
+export type { BackgroundRunKind, BackgroundRunStatus, BackgroundRunStep };
 
 export type BackgroundRunTransitionPhase = "started" | "completed" | "failed" | "cancelled" | "deferred";
 
@@ -69,6 +71,8 @@ export interface BackgroundRunOutputs {
 export interface BackgroundRunLiveProgress {
     /** Characters streamed so far by the generation (answer and reasoning). */
     generatedChars: number;
+    /** The latest characters of the streamed text, for the workspace to show while it waits. */
+    previewText?: string;
     updatedAt: Date;
 }
 
@@ -79,11 +83,16 @@ export interface BackgroundRunLease {
 }
 
 export interface BackgroundRunInput {
+    /** What the user wrote (a turn: its message), shown with the run. */
     prompt: string;
     uiLanguage?: string;
     provider?: string;
     model?: string;
     generationMode?: "auto" | "website" | "data_dashboard";
+    /** A `turn` run: the workspace's generation request and the user message it answers. */
+    turn?: WorkspaceTurnRun;
+    /** A `turn` run: the work session the workspace was in (resolved like chat-preview resolves it). */
+    workSessionId?: string;
 }
 
 export interface BackgroundRunError {
@@ -94,6 +103,8 @@ export interface BackgroundRunError {
 
 export interface BackgroundRun {
     id: string;
+    /** Absent on runs stored before kinds existed: those are `vibe`. */
+    kind?: BackgroundRunKind;
     userId: string;
     projectId: string;
     status: BackgroundRunStatus;
@@ -122,25 +133,29 @@ export function isTerminalStatus(status: BackgroundRunStatus): boolean {
     return TERMINAL.has(status);
 }
 
-/** The step a run in `status` executes next (queued → classifying), or null when terminal. */
-export function stepToRun(status: BackgroundRunStatus): BackgroundRunStep | null {
-    if (status === "queued") return BACKGROUND_RUN_STEPS[0];
+/** The step a run of `kind` in `status` executes next (queued → its first step), or null when terminal. */
+export function stepToRun(status: BackgroundRunStatus, kind?: BackgroundRunKind): BackgroundRunStep | null {
+    const steps = backgroundRunStepsOf(kind);
+    if (status === "queued") return steps[0]!;
     if (isTerminalStatus(status)) return null;
-    return status as BackgroundRunStep;
+    // A status that is not a step of this kind is a defect, never a step to run.
+    return steps.includes(status as BackgroundRunStep) ? status as BackgroundRunStep : null;
 }
 
-/** The status a run enters when `step` completes. */
-export function statusAfter(step: BackgroundRunStep): BackgroundRunStatus {
-    const index = BACKGROUND_RUN_STEPS.indexOf(step);
-    return index === BACKGROUND_RUN_STEPS.length - 1 ? "done" : BACKGROUND_RUN_STEPS[index + 1]!;
+/** The status a run of `kind` enters when `step` completes. */
+export function statusAfter(step: BackgroundRunStep, kind?: BackgroundRunKind): BackgroundRunStatus {
+    const steps = backgroundRunStepsOf(kind);
+    const index = steps.indexOf(step);
+    if (index < 0) throw new Error(`${step} is not a step of a ${kind ?? "vibe"} run`);
+    return index === steps.length - 1 ? "done" : steps[index + 1]!;
 }
 
 /** Legal edges of the state machine. Anything else is a defect and is refused by the repository. */
-export function canTransition(from: BackgroundRunStatus, to: BackgroundRunStatus): boolean {
+export function canTransition(from: BackgroundRunStatus, to: BackgroundRunStatus, kind?: BackgroundRunKind): boolean {
     if (isTerminalStatus(from)) return false;
     if (to === "failed" || to === "cancelled") return true;
-    const step = stepToRun(from);
+    const step = stepToRun(from, kind);
     if (!step) return false;
-    // entering the current step (queued → classifying) or completing it (step → next)
-    return to === step || to === statusAfter(step);
+    // entering the current step (queued → its first step) or completing it (step → next)
+    return to === step || to === statusAfter(step, kind);
 }
