@@ -102,4 +102,12 @@ describe("ensureDatabaseIndexes", () => {
         const kept = await db.collection<{ _id: string; expiresAt: Date }>("form_submissions").findOne({ _id: "new" });
         expect(kept?.expiresAt.toISOString()).toBe(dated.toISOString());
     });
+
+    it("creates the scope indexes of every capability collection at boot", async () => {
+        const reports = await ensureDatabaseIndexes(db);
+        expect(reports.filter((r) => r.status !== "ensured")).toEqual([]);
+        const names = async (collection: string) => (await db.collection(collection).indexes()).map((index) => index.name);
+        expect(await names("leaderboard_scores")).toEqual(expect.arrayContaining(["leaderboard_scope_rank", "leaderboard_project_newest"]));
+        expect(await names("form_submissions")).toEqual(expect.arrayContaining(["form_submissions_scope_created", "form_submissions_retention"]));
+    });
 });

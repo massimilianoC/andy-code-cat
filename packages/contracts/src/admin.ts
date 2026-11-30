@@ -69,7 +69,14 @@ export const publicSitesConfigSchema = z.object({
     urlMode: z.enum(PUBLISH_URL_MODES),
     publicDomain: z.string().trim().toLowerCase().max(253).default(""),
     /**
-     * Path mode: the origin that serves published sites, e.g. https://sites.example.com. It must
+     * Subdomain mode: the port of the site addresses when it is not 443, e.g. 8443 for
+     * `https://my-site.example.com:8443`. Absent: the standard port.
+     */
+    publicPort: z.coerce.number().int().min(1).max(65535).optional(),
+    /**
+     * The origin that serves published sites by path, e.g. https://sites.example.com. In path
+     * mode it gives the address of every site; in subdomain mode it is the beta address shown
+     * next to the subdomain one (PROJECT_DATA_STORE.md §10.1). It must
      * differ from the app's origin — sites run user code, and on the app's origin that code could
      * read the app's session (tokens live in localStorage). Requests for a site on the app origin
      * are redirected here. Empty: sites are addressed on the API origin.
@@ -99,7 +106,8 @@ export const publicSitesConfigSchema = z.object({
 export interface PublicSitesConfigDto {
     urlMode: PublishUrlMode;
     publicDomain: string;
-    /** Path mode: origin serving published sites ("" = the API origin). */
+    publicPort?: number;
+    /** Origin serving published sites by path ("" = the API origin); in subdomain mode, the beta address. */
     sitesOrigin: string;
 }
 
@@ -239,6 +247,17 @@ export const adminPresetRecommendedModelSchema = z.object({
     modelId: z.string().min(1).max(200),
     label: z.string().max(120).optional(),
 });
+
+/**
+ * Filters of GET /v1/admin/projects. Each one is a plain string: Express's query parser would
+ * otherwise hand objects such as `?presetId[$ne]=` straight to the database filter.
+ */
+export const adminProjectListFiltersSchema = z.object({
+    search: z.string().trim().max(200).optional(),
+    ownerId: z.string().regex(/^[a-f0-9]{24}$/i, "ownerId must be a 24-character hex id").optional(),
+    presetId: z.string().trim().min(1).max(120).optional(),
+});
+export type AdminProjectListFilters = z.infer<typeof adminProjectListFiltersSchema>;
 
 export const adminProjectPresetPatchSchema = z.object({
     label: z.string().min(1).max(120).optional(),

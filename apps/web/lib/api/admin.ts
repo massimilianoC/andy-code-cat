@@ -74,7 +74,9 @@ export type PublishUrlMode = "path" | "subdomain";
 export interface PublicSitesConfigDto {
     urlMode: PublishUrlMode;
     publicDomain: string;
-    /** Path mode: origin serving published sites, e.g. https://sites.example.com ("" = API origin). */
+    /** Subdomain mode: port of site addresses when not 443. */
+    publicPort?: number;
+    /** Origin serving sites by path, e.g. https://sites.example.com ("" = API origin); in subdomain mode, the beta address. */
     sitesOrigin: string;
 }
 

@@ -10,6 +10,41 @@ database.
 
 ---
 
+## 2026.11.30.1 — Project data foundation, one origin per site on subdomains
+
+### Features
+
+- **One origin per site** (subdomain mode): `https://{slug}.{domain}[:port]` serves that site at
+  its root and nothing else — no other site by path, no `/v1`, only its own form submit. New
+  `publicPort` for addresses behind a proxy that does not own 443, and a sites origin kept next to
+  the domain gives every site a **beta** path address (`betaUrl`, shown in the publish bar). See
+  [PUBLISHED_SITE_ADDRESSES.md](../guides/PUBLISHED_SITE_ADDRESSES.md).
+- **Project data panel shows each capability's limits** ("Limits: each record is deleted after 365
+  days · up to 5,000 per group · …"): retention, quotas and behaviour at the limit are part of the
+  capability contract.
+- **Project Data Store** proposal and owner decisions:
+  [PROJECT_DATA_STORE.md](../specs/PROJECT_DATA_STORE.md) (records, per-subject state, closed
+  access policies, sector blueprints, member sign-in per project, phases D0–D5).
+
+### Security and robustness
+
+- Scope-isolation contract test for every capability repository: every method, called for one
+  tenant, returns only its records and leaves every other tenant's documents unchanged.
+- Superadmin project list: filters validated, search matched literally.
+- `migrate:db` requires `MONGODB_URI` and never drops the source database.
+- Form and leaderboard indexes are created by the boot index step only.
+
+### Upgrade notes
+
+- No data migration. At the first start the boot step creates (or finds) the
+  `leaderboard_scores` and `form_submissions` indexes; check the `[db-indexes]` log lines.
+- To use subdomain addresses: wildcard DNS and certificate for `*.{domain}` routed to the API with
+  the `Host` unchanged, then
+  `set-public-sites.js subdomain <domain> [<port> [<beta sites origin>]]`. Until then nothing
+  changes: path mode is untouched.
+
+---
+
 ## 2026.11.28.3 — Arcade and forms on phones, security hardening
 
 ### Features

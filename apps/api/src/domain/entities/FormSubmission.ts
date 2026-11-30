@@ -50,6 +50,12 @@ export interface FormSubmissionQuota {
     maxBytesPerProject: number;
 }
 
+/** Volume and retention of captured submissions, set by the operator (FORMS_CAPTURE.md). */
+export interface FormSubmissionLimits {
+    quota: FormSubmissionQuota;
+    retentionDays: number;
+}
+
 export interface FormSubmissionGroup {
     formId: string;
     records: number;

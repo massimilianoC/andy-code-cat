@@ -1316,6 +1316,15 @@
     "clearTypeToConfirm": "Scrivi {{id}} per confermare",
     "clearConfirm": "Elimina definitivamente",
     "cleared_one": "{{count}} record eliminato.",
-    "cleared_other": "{{count}} record eliminati."
+    "cleared_other": "{{count}} record eliminati.",
+    "policy": {
+      "label": "Limiti",
+      "retention": "Ogni dato viene eliminato dopo {{days}} giorni",
+      "keepBest": "Si tengono i {{n}} migliori per gruppo",
+      "perGroup": "fino a {{n}} per gruppo",
+      "perProject": "{{n}} per progetto",
+      "bytes": "{{size}} per progetto",
+      "none": "Nessun limite: i dati restano finché non li elimini"
+    }
   }
 }

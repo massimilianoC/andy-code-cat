@@ -32,10 +32,26 @@ export interface ProjectDataListQuery {
     search?: string;
 }
 
+/**
+ * How long a capability keeps records and how much it keeps — the limits it enforces, stated once
+ * so the owner sees them and every capability has to declare them (PROJECT_DATA_STORE.md §4.5).
+ * An absent limit means none: records are kept until the owner deletes them.
+ */
+export interface ProjectDataPolicy {
+    /** Each record is removed this many days after it was written. */
+    retentionDays?: number;
+    maxRecordsPerGroup?: number;
+    maxRecordsPerProject?: number;
+    maxBytesPerProject?: number;
+    /** At a limit, new records are refused, or the group keeps only its best records. */
+    atLimit: "refuse" | "keep_best";
+}
+
 export interface ProjectDataCapability {
     /** Stable id, also the typed confirmation for clear(). e.g. "leaderboard", "forms". */
     readonly id: string;
     readonly label: string;
+    readonly policy: ProjectDataPolicy;
     groups(scope: ProjectDataScope): Promise<ProjectDataGroupSummary[]>;
     list(scope: ProjectDataScope, query: ProjectDataListQuery): Promise<{ items: ProjectDataRecord[]; total: number }>;
     /** Newest first, at most `max` records. */

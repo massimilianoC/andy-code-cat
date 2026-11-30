@@ -17,9 +17,11 @@ export const DEFAULT_PUBLIC_SITES_CONFIG: PublicSitesConfig = { urlMode: "path",
 export function resolvePublicSitesConfig(config: Pick<PlatformConfig, "publicSites"> | null | undefined): PublicSitesConfig {
     const stored = config?.publicSites;
     if (!stored) return { ...DEFAULT_PUBLIC_SITES_CONFIG };
+    const port = Number(stored.publicPort);
     return {
         urlMode: stored.urlMode === "subdomain" ? "subdomain" : "path",
         publicDomain: (stored.publicDomain ?? "").trim().toLowerCase(),
+        ...(Number.isInteger(port) && port > 0 && port !== 443 ? { publicPort: port } : {}),
         sitesOrigin: (stored.sitesOrigin ?? "").trim().replace(/\/+$/, ""),
     };
 }
@@ -42,10 +44,40 @@ export interface AddressableDeployment {
 export function resolvePublicSiteUrl(deployment: AddressableDeployment, config: PublicSitesConfig): string {
     const slug = deployment.customSlug?.trim() || null;
     if (config.urlMode === "subdomain" && config.publicDomain) {
-        return `https://${slug ?? deployment.publishId}.${config.publicDomain}`;
+        const port = config.publicPort && config.publicPort !== 443 ? `:${config.publicPort}` : "";
+        return `https://${slug ?? deployment.publishId}.${config.publicDomain}${port}`;
     }
+    return pathAddress(deployment, config);
+}
+
+function pathAddress(deployment: AddressableDeployment, config: PublicSitesConfig): string {
+    const slug = deployment.customSlug?.trim() || null;
     const path = slug ? `/${slug}/` : `/p/${deployment.publishId}/`;
     return config.sitesOrigin ? `${config.sitesOrigin}${path}` : path;
+}
+
+/**
+ * The beta address (PROJECT_DATA_STORE.md §10.1): in subdomain mode with a sites origin, the same
+ * site is also reachable by path there, for testing before the subdomain link is shared. Null in
+ * every other configuration, where the one address is resolvePublicSiteUrl's.
+ */
+export function resolveBetaSiteUrl(deployment: AddressableDeployment, config: PublicSitesConfig): string | null {
+    if (config.urlMode !== "subdomain" || !config.publicDomain || !config.sitesOrigin) return null;
+    return pathAddress(deployment, config);
+}
+
+/**
+ * Subdomain mode: the site label of a request on `{label}.{publicDomain}` — a slug or a publishId,
+ * one DNS label. Such a host belongs to that one site: it serves its pages at its root and nothing
+ * else (no other site by path, no /v1). Null for every other host or configuration.
+ */
+export function subdomainSiteLabel(hostname: string, config: PublicSitesConfig): string | null {
+    if (config.urlMode !== "subdomain" || !config.publicDomain) return null;
+    const host = hostname.toLowerCase();
+    const suffix = `.${config.publicDomain}`;
+    if (!host.endsWith(suffix)) return null;
+    const label = host.slice(0, -suffix.length);
+    return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label) ? label : null;
 }
 
 // ── Site content is never executed on the app's origin ────────────────────────────────────────
@@ -85,6 +117,13 @@ export function decideSiteRequest(input: {
     sitePath: string;
 }): SiteRequestDecision {
     const host = input.requestHostname.toLowerCase();
+
+    // A site's own subdomain serves that site at its root only. A path address (/p/{id}/,
+    // /{slug}/) arriving there would run another site on this site's origin: refused.
+    // An app host is never a site host, even when it is shaped like one (app.{publicDomain}).
+    if (!input.appHosts.includes(host) && subdomainSiteLabel(host, input.config)) {
+        return { action: "refuse", reason: "path addresses are not served on a site's own subdomain" };
+    }
 
     // A configured sites origin is an allow-list, not a deny-list of app hosts: site content is
     // served on that host only, so an app hostname missing from CORS_ORIGIN (or CORS_ORIGIN="*")

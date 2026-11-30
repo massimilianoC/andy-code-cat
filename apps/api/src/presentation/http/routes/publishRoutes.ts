@@ -1,4 +1,4 @@
-import { Router, type Request, type Response } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
 import path from "path";
 import fs from "fs";
 import { authMiddleware } from "../middlewares/authMiddleware";
@@ -17,8 +17,9 @@ import { composePublishProject } from "../../../composition/composeVibeEntryStag
 import { UnpublishProject } from "../../../application/use-cases/UnpublishProject";
 import { GetSiteDeployment } from "../../../application/use-cases/GetSiteDeployment";
 import { publishProjectSchema, customSlugSchema, classifySlugFormat, isPublicSiteSlug } from "@andy-code-cat/contracts";
-import { appHostnames, decideSiteRequest, resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../application/publish/publicSiteAddress";
+import { appHostnames, decideSiteRequest, resolveBetaSiteUrl, resolvePublicSitesConfig, resolvePublicSiteUrl, subdomainSiteLabel } from "../../../application/publish/publicSiteAddress";
 import { env } from "../../../config";
+import { formSubmissionLimits } from "../../../composition/formSubmissionLimits";
 import type { PublicSitesConfig } from "../../../domain/entities/PlatformConfig";
 import type { SlugCheckResponse } from "@andy-code-cat/contracts";
 import type { RequestWithContext } from "../types";
@@ -66,6 +67,7 @@ function toDto(d: SiteDeployment, publicSites: PublicSitesConfig) {
         status: d.status,
         url: d.url,
         publicUrl: resolvePublicSiteUrl(d, publicSites),
+        ...(resolveBetaSiteUrl(d, publicSites) ? { betaUrl: resolveBetaSiteUrl(d, publicSites)! } : {}),
         customSlug: d.customSlug ?? null,
         filesDeployed: d.filesDeployed,
         snapshotId: d.snapshotId,
@@ -350,8 +352,9 @@ export function createPublishRoutes() {
     async function divertFromAppOrigin(req: Request, res: Response, publishId: string, deployment: SiteDeployment | null, sitePrefix: string): Promise<boolean> {
         const requestHostname = (req.hostname ?? "").toLowerCase();
         const config = await publicSites();
-        // Fast path: no sites origin configured and not an app host — nothing to decide.
-        if (!(config.urlMode === "path" && config.sitesOrigin) && !APP_HOSTS.includes(requestHostname)) return false;
+        // Fast path: no sites origin configured, not an app host, not a site's subdomain — nothing to decide.
+        if (!(config.urlMode === "path" && config.sitesOrigin) && !APP_HOSTS.includes(requestHostname)
+            && !subdomainSiteLabel(requestHostname, config)) return false;
         const sitePath = req.originalUrl.startsWith(sitePrefix) ? req.originalUrl.slice(sitePrefix.length) : "/";
         const decision = decideSiteRequest({
             requestHostname,
@@ -571,6 +574,24 @@ export function createPublishRoutes() {
         return deploymentRepository.findLiveByCustomSlug(slug);
     }
 
+    siteRouter.get(["/", "/:file", "/data/:file"], asyncHandler<{ file?: string }>(async (req, res, next) => {
+        const host = (req.hostname ?? "").toLowerCase();
+        if (!host.includes(".") || APP_HOSTS.includes(host)) return next();
+        const label = subdomainSiteLabel(host, await publicSites());
+        if (!label) return next();
+        const deployment = await siteForLabel(label);
+        if (!deployment) {
+            res.status(404).send("Not found");
+            return;
+        }
+        const file = req.params.file;
+        if (!file) {
+            await sendSiteIndex(req, res, deployment.publishId, "/", deployment);
+            return;
+        }
+        await sendSiteFile(req, res, deployment.publishId, file, req.path.startsWith("/data/") ? "data" : "asset", deployment);
+    }));
+
     siteRouter.get("/:slug", asyncHandler<{ slug: string }>(async (req, res, next) => {
         const { slug } = req.params;
         if (!isPublicSiteSlug(slug)) return next();
@@ -611,10 +632,18 @@ export function createPublishRoutes() {
     // Same host rule as the site's pages (decideSiteRequest), but a POST is refused, never
     // redirected. The redirect target is irrelevant here, so no deployment lookup is needed.
     async function isSiteHost(req: Request, publishId: string): Promise<boolean> {
+        const config = await publicSites();
+        const host = (req.hostname ?? "").toLowerCase();
+        // On a site's own subdomain only that site's forms are accepted.
+        const label = APP_HOSTS.includes(host) ? null : subdomainSiteLabel(host, config);
+        if (label) {
+            const deployment = await deploymentRepository.findByPublishId(publishId);
+            return !!deployment && (label === deployment.publishId || label === deployment.customSlug);
+        }
         const decision = decideSiteRequest({
             requestHostname: (req.hostname ?? "").toLowerCase(),
             appHosts: APP_HOSTS,
-            config: await publicSites(),
+            config,
             deployment: null,
             publishId,
             sitePath: "/",
@@ -630,15 +659,44 @@ export function createPublishRoutes() {
             snapshots: new MongoPreviewSnapshotRepository(),
             submissions: new MongoFormSubmissionRepository(),
             ipHashSalt: resolveFormIpHashSalt(env),
-            quota: {
-                maxPerForm: env.FORM_SUBMISSIONS_MAX_PER_FORM,
-                maxPerProject: env.FORM_SUBMISSIONS_MAX_PER_PROJECT,
-                maxBytesPerProject: env.FORM_SUBMISSIONS_MAX_BYTES_PER_PROJECT,
-            },
-            retentionDays: env.FORM_SUBMISSION_RETENTION_DAYS,
+            ...formSubmissionLimits(),
         }),
         isSiteHost,
     });
 
-    return { apiRouter, staticRouter, publicRouter, siteRouter, formSubmitRouter };
+    // ---- A site's own subdomain: {label}.{publicDomain} ----
+    // The label names one site (slug or publishId); the host serves that site at its root and
+    // nothing else. siteHostGate runs before every router of the API: on a site host it lets
+    // through only the site's pages, /health, public media and the site's own form submit, so a
+    // site's script never reaches /v1 or another site on its origin.
+    async function siteForLabel(label: string): Promise<SiteDeployment | null> {
+        if (isPublicSiteSlug(label)) return deploymentRepository.findLiveByCustomSlug(label);
+        if (PUBLISH_ID_RE.test(label)) return deploymentRepository.findByPublishId(label);
+        return null;
+    }
+
+    const SITE_HOST_PATHS: Array<{ method: string; pattern: RegExp }> = [
+        { method: "GET", pattern: /^\/health$/ },
+        { method: "GET", pattern: /^\/p\/media\/[^/]+$/ },
+        { method: "POST", pattern: /^\/p\/[a-z0-9]{6,12}\/_pf\/forms\/[^/]+\/submit$/ },
+        { method: "GET", pattern: /^\/(?:data\/)?[^/]*$/ },
+    ];
+
+    async function siteHostGate(req: Request, res: Response, next: NextFunction): Promise<void> {
+        const host = (req.hostname ?? "").toLowerCase();
+        // App hosts and dotless internal names (compose service names, localhost) never are site hosts.
+        if (!host.includes(".") || APP_HOSTS.includes(host)) return next();
+        try {
+            const label = subdomainSiteLabel(host, await publicSites());
+            if (!label) return next();
+            const method = req.method === "HEAD" ? "GET" : req.method;
+            const pathname = req.path;
+            if (SITE_HOST_PATHS.some((entry) => entry.method === method && entry.pattern.test(pathname))) return next();
+            res.status(404).send("Not found");
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    return { apiRouter, staticRouter, publicRouter, siteRouter, formSubmitRouter, siteHostGate };
 }

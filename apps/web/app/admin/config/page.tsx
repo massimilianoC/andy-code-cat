@@ -89,6 +89,7 @@ export default function AdminConfigPage() {
     // Form state — published sites (installation-level, saved on its own)
     const [urlMode, setUrlMode] = useState<PublishUrlMode>("path");
     const [publicDomain, setPublicDomain] = useState("");
+    const [publicPort, setPublicPort] = useState("");
     const [sitesOrigin, setSitesOrigin] = useState("");
     const [savingSites, setSavingSites] = useState(false);
     const [savedSites, setSavedSites] = useState(false);
@@ -138,6 +139,7 @@ export default function AdminConfigPage() {
                 setConfig(c);
                 setUrlMode(c.publicSites?.urlMode ?? "path");
                 setPublicDomain(c.publicSites?.publicDomain ?? "");
+                setPublicPort(c.publicSites?.publicPort ? String(c.publicSites.publicPort) : "");
                 setSitesOrigin(c.publicSites?.sitesOrigin ?? "");
                 applyRunLimits(c);
                 setRegistrationOpen(c.registrationOpen);
@@ -195,11 +197,17 @@ export default function AdminConfigPage() {
         setSitesError(null);
         try {
             const updated = await updateAdminConfig(token, {
-                publicSites: { urlMode, publicDomain: publicDomain.trim().toLowerCase(), sitesOrigin: sitesOrigin.trim() },
+                publicSites: {
+                    urlMode,
+                    publicDomain: publicDomain.trim().toLowerCase(),
+                    ...(publicPort.trim() ? { publicPort: Number(publicPort.trim()) } : {}),
+                    sitesOrigin: sitesOrigin.trim(),
+                },
             });
             setConfig(updated);
             setUrlMode(updated.publicSites.urlMode);
             setPublicDomain(updated.publicSites.publicDomain);
+            setPublicPort(updated.publicSites.publicPort ? String(updated.publicSites.publicPort) : "");
             setSitesOrigin(updated.publicSites.sitesOrigin);
             setSavedSites(true);
             setTimeout(() => setSavedSites(false), 3000);
@@ -328,19 +336,18 @@ export default function AdminConfigPage() {
                                 <label className="flex items-start gap-2 cursor-pointer">
                                     <input type="radio" name="urlMode" className="mt-1" checked={urlMode === "subdomain"} onChange={() => setUrlMode("subdomain")} />
                                     <span>
-                                        <span className="font-medium">Subdomain</span> — <span className="font-mono text-xs">https://my-site.{publicDomain.trim() || "example.com"}</span>
+                                        <span className="font-medium">Subdomain</span> — <span className="font-mono text-xs">https://my-site.{publicDomain.trim() || "example.com"}{publicPort.trim() && publicPort.trim() !== "443" ? `:${publicPort.trim()}` : ""}</span>
                                         <span className="block text-xs text-muted-foreground">Needs wildcard DNS and a wildcard certificate for *.domain pointing at this server.</span>
                                     </span>
                                 </label>
                             </div>
                         </div>
                         <div className="space-y-1">
-                            <Label>Sites origin {urlMode === "path" ? "" : "(path mode only)"}</Label>
+                            <Label>Sites origin {urlMode === "path" ? "" : "(beta address next to the subdomain one)"}</Label>
                             <Input
                                 value={sitesOrigin}
                                 onChange={(e) => setSitesOrigin(e.target.value)}
                                 placeholder="https://sites.example.com"
-                                disabled={urlMode !== "path"}
                             />
                             <p className="text-xs text-muted-foreground">
                                 Must be a different host from the app: published sites run user code, and on the app&apos;s
@@ -355,6 +362,16 @@ export default function AdminConfigPage() {
                                 value={publicDomain}
                                 onChange={(e) => setPublicDomain(e.target.value)}
                                 placeholder="example.com"
+                                disabled={urlMode !== "subdomain"}
+                            />
+                        </div>
+                        <div className="space-y-1">
+                            <Label>Port of site addresses (subdomain mode, empty = 443)</Label>
+                            <Input
+                                value={publicPort}
+                                onChange={(e) => setPublicPort(e.target.value.replace(/[^0-9]/g, ""))}
+                                placeholder="8443"
+                                inputMode="numeric"
                                 disabled={urlMode !== "subdomain"}
                             />
                         </div>

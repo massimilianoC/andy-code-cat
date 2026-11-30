@@ -133,7 +133,8 @@ export class MongoProjectRepository implements ProjectRepository {
             query.ownerUserId = new ObjectId(filters.ownerId);
         }
         if (filters?.search) {
-            query.name = { $regex: filters.search, $options: "i" };
+            // Literal substring: the text is escaped, never a pattern the caller controls.
+            query.name = { $regex: filters.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
         }
         if (filters?.presetId) {
             query.presetId = filters.presetId;

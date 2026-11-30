@@ -224,6 +224,9 @@ describe("forms capture — public submit and project data", () => {
         const days = (doc!.expiresAt.getTime() - doc!.createdAt.getTime()) / 86_400_000;
         expect(days).toBeCloseTo(365, 3);
         expect(doc!.sizeBytes).toBe(Buffer.byteLength(JSON.stringify(doc!.fields), "utf8"));
+        // The TTL index is created by the boot index step, as the API does at start.
+        const { ensureDatabaseIndexes } = await import("../../../../infra/db/ensureDatabaseIndexes");
+        await ensureDatabaseIndexes(await db());
         const indexes = await (await db()).collection("form_submissions").indexes();
         expect(indexes.find((i) => i.name === "form_submissions_retention")).toMatchObject({ expireAfterSeconds: 0 });
     });

@@ -60,22 +60,19 @@ function searchClause(search: string) {
     };
 }
 
-let indexesReady: Promise<unknown> | null = null;
-
 export class MongoFormSubmissionRepository implements FormSubmissionRepository {
     private async col(): Promise<Collection<FormSubmissionDocument>> {
         const db = await getDb();
-        const col = db.collection<FormSubmissionDocument>(COLLECTION);
-        indexesReady ??= Promise.all([
-            col.createIndex({ ownerUserId: 1, projectId: 1, formId: 1, createdAt: -1 }, { name: "form_submissions_scope_created" }),
-            // Retention: MongoDB removes each record once its expiresAt has passed.
-            col.createIndex({ expiresAt: 1 }, { name: "form_submissions_retention", expireAfterSeconds: 0 }),
-        ]).catch((error) => {
-            indexesReady = null;
-            throw error;
-        });
-        await indexesReady;
-        return col;
+        return db.collection<FormSubmissionDocument>(COLLECTION);
+    }
+
+    /**
+     * Called once by the boot index step (infra/db/ensureDatabaseIndexes.ts). The retention TTL
+     * index is created there too, by backfillFormSubmissionExpiry.
+     */
+    async ensureIndexes(): Promise<void> {
+        const col = await this.col();
+        await col.createIndex({ ownerUserId: 1, projectId: 1, formId: 1, createdAt: -1 }, { name: "form_submissions_scope_created" });
     }
 
     async create(scope: FormSubmissionScope, submission: NewFormSubmission, expiresAt: Date): Promise<FormSubmission> {
