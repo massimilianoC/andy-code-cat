@@ -10,6 +10,19 @@ database.
 
 ---
 
+## 2026.11.30.11 — Live token counter of background turns
+
+### Fixes
+
+- While a Workspace turn runs in the background, the live token counter shows the tokens actually
+  generated; it stopped at about 300 because it counted only the preview text on screen.
+
+### Upgrade notes
+
+- None.
+
+---
+
 ## 2026.11.30.10 — Forms no longer vanish when the model over-fills a step
 
 ### Fixes
