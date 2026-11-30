@@ -144,6 +144,20 @@
       "copyPrompt": "Copia prompt",
       "copyBrief": "Copia brief",
       "delete": "Elimina"
+    },
+    "badge": {
+      "sdk": "SDK {{major}}",
+      "legacy": "Legacy",
+      "legacyHint": "Versione precedente all'analisi automatica: non analizzata",
+      "formsActive": "Moduli attivi",
+      "formsNotConfigured": "Moduli non configurati",
+      "formNotDelivering": "Modulo che non invia",
+      "pages_one": "{{count}} pagina",
+      "pages_other": "{{count}} pagine",
+      "data": "Dati",
+      "sound": "Suoni",
+      "issues_one": "{{count}} problema",
+      "issues_other": "{{count}} problemi"
     }
   },
   "admin": {
@@ -1282,7 +1296,13 @@
     "hungBody": "Da qualche secondo il gioco non dà segni di vita. Puoi riavviarlo, uscire o aspettare ancora.",
     "hungRestart": "Riavvia",
     "hungWait": "Aspetta",
-    "hungControls": "START / Invio riavvia · SELECT / Esc esce"
+    "hungControls": "START / Invio riavvia · SELECT / Esc esce",
+    "chip": {
+      "sdk": "SDK v{{major}}",
+      "classic": "Classico",
+      "saves": "Salva i progressi",
+      "sound": "Suoni di piattaforma"
+    }
   },
   "projectData": {
     "title": "Dati del progetto",

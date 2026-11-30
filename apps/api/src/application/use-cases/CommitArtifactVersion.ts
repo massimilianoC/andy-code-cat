@@ -75,6 +75,8 @@ export class CommitArtifactVersion {
         userId: string;
         /** Already validated against `createPreviewSnapshotSchema`. */
         request: CreatePreviewSnapshotInput;
+        /** M1 — the parser split an oversized form step of this version's manifest. */
+        manifestRepaired?: boolean;
     }): Promise<CommitArtifactVersionResult> {
         const { projectId, userId, request: body } = input;
 
@@ -165,7 +167,7 @@ export class CommitArtifactVersion {
             delivery: "reference",
         });
 
-        const { snapshot, created, baseVerification } = await this.createPreviewSnapshot.execute({
+        const { snapshot, created, baseVerification, scanError } = await this.createPreviewSnapshot.execute({
             projectId,
             conversationId: body.conversationId,
             sourceMessageId: body.sourceMessageId,
@@ -177,9 +179,22 @@ export class CommitArtifactVersion {
             focusContext: body.focusContext,
             metadata: body.metadata ? { ...body.metadata, structuredParseValid } : undefined,
             activate: body.activate,
+            profileContext: { presetId: project?.presetId, manifestRepaired: input.manifestRepaired },
         });
 
         // ── Execution log (fire-and-forget) ──────────────────────────
+        if (scanError) {
+            ExecutionLogger.instance.emit({
+                projectId,
+                conversationId: body.conversationId,
+                snapshotId: snapshot.id,
+                domain: "snapshot",
+                eventType: "artifact_scan_failed",
+                level: "error",
+                status: "failure",
+                metadata: { snapshotId: snapshot.id, message: scanError },
+            });
+        }
         if (baseVerification === "unverifiable") {
             // AL-041 — accepted without certification because the base predates AL-039. Rare and
             // shrinking, but the one case where the guarantee does not hold, so it has to be

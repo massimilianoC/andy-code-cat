@@ -22,6 +22,7 @@ import { AdminListProjects } from "../../../application/use-cases/admin/AdminLis
 import { composeAdminDeleteProject, composeDeleteUser } from "../../../composition/composeDeletion";
 import { AdminListProjectSnapshots } from "../../../application/use-cases/admin/AdminListProjectSnapshots";
 import { AdminGetProjectSnapshot } from "../../../application/use-cases/admin/AdminGetProjectSnapshot";
+import { GetArtifactProfile } from "../../../application/use-cases/GetArtifactProfile";
 import { AdminAuditLogger } from "../../../application/services/AdminAuditLogger";
 import { UpdateUserProfile } from "../../../application/use-cases/admin/UpdateUserProfile";
 import { AdminResetUserPassword } from "../../../application/use-cases/admin/AdminResetUserPassword";
@@ -609,6 +610,23 @@ export function createAdminRoutes(): Router {
      * GET /admin/projects/:projectId/preview-snapshots — version history, metadata only.
      * No audit log — listing dates/ids is not sensitive the way viewing rendered content is.
      */
+    // M1 — the scanner's profile of a project's active version (or ?snapshotId=). Metadata only:
+    // no artifact content leaves, so no audit entry (unlike the snapshot detail below).
+    router.get("/admin/projects/:projectId/artifact-profile", async (req, res, next) => {
+        try {
+            const projectId = getRequiredRouteParam(req.params.projectId, "projectId");
+            const project = await projectRepo.findById(projectId);
+            if (!project) {
+                res.status(404).json({ error: "Project not found" });
+                return;
+            }
+            const snapshotId = typeof req.query.snapshotId === "string" && req.query.snapshotId ? req.query.snapshotId : undefined;
+            res.json(await new GetArtifactProfile(previewSnapshotRepo).execute(projectId, snapshotId));
+        } catch (err) {
+            next(err);
+        }
+    });
+
     router.get("/admin/projects/:projectId/preview-snapshots", async (req, res, next) => {
         try {
             const projectId = getRequiredRouteParam(req.params.projectId, "projectId");

@@ -39,3 +39,4 @@ export * from "./projectRecords";
 export * from "./andyRuntime";
 export * from "./andyRuntimeErrors";
 export * from "./sha256";
+export * from "./artifactProfile";

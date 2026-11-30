@@ -144,6 +144,20 @@
       "copyPrompt": "Copy prompt",
       "copyBrief": "Copy brief",
       "delete": "Delete"
+    },
+    "badge": {
+      "sdk": "SDK {{major}}",
+      "legacy": "Legacy",
+      "legacyHint": "Version made before the artifact scanner: not analysed",
+      "formsActive": "Forms active",
+      "formsNotConfigured": "Forms not configured",
+      "formNotDelivering": "Form not delivering",
+      "pages_one": "{{count}} page",
+      "pages_other": "{{count}} pages",
+      "data": "Data",
+      "sound": "Sound",
+      "issues_one": "{{count}} issue",
+      "issues_other": "{{count}} issues"
     }
   },
   "admin": {
@@ -1282,7 +1296,13 @@
     "hungBody": "The game has shown no sign of life for a few seconds. You can restart it, leave or keep waiting.",
     "hungRestart": "Restart",
     "hungWait": "Wait",
-    "hungControls": "START / Enter restarts · SELECT / Esc exits"
+    "hungControls": "START / Enter restarts · SELECT / Esc exits",
+    "chip": {
+      "sdk": "SDK v{{major}}",
+      "classic": "Classic",
+      "saves": "Saves progress",
+      "sound": "Platform sounds"
+    }
   },
   "projectData": {
     "title": "Project data",
