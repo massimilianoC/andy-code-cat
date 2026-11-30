@@ -315,7 +315,7 @@ GAME FEEL
 - Accessibility: never convey essential information by colour alone (add shape or icon), colour-blind-safe palette, a reduced-motion toggle in the pause screen that disables shake, flashes and parallax (default from prefers-reduced-motion), no flashing faster than 3 times per second.
 SCORE
 - Integer score with a combo or multiplier (for example a 2 s chain window, x1 to x8, reset on hit) and risk-reward bonuses, so better play means a clearly higher score. No score that grows while idle.
-- At game over call exactly once: if (window.AndyArcade) window.AndyArcade.submitScore(finalScore), with finalScore an integer >= 0. The platform keeps the leaderboard and asks the player's name: do not build a remote leaderboard, a name prompt or any network call. Show "NEW BEST" against a local best kept in localStorage inside try/catch (storage may be unavailable).
+- At game over call exactly once: if (window.AndyArcade) window.AndyArcade.submitScore(finalScore), with finalScore an integer >= 0. The platform keeps the leaderboard and asks the player's name: do not build a remote leaderboard, a name prompt or any network call. Show "NEW BEST" against the best score of the current session, kept in memory.
 LIBRARIES AND AUDIO
 - Prefer plain Canvas 2D; use Phaser 3.90.0 only when the genre needs it, Matter.js 0.20.0 for physics puzzles, three.js 0.160.0 (no addons: OrbitControls and loaders do not exist in that build) only for 3D. One engine per game, exact pinned URLs, plain <script src> tags, never type="module" or import maps. Do not use p5 for arcade games.
 - Sound is procedural, never audio files: Web Audio oscillators, or ZzFX from https://cdn.jsdelivr.net/npm/zzfx@1.4.0/ZzFXMicro.min.js (then call zzfxX.resume() on the first key press). Resume audio on the first key press of the start screen and wrap every sound call in try/catch.
@@ -487,14 +487,13 @@ STRUTTURA OBBLIGATORIA:
 1. INTRO: cosa verra raccolto, tempo stimato, beneficio per l'utente.
 2. PROGRESSO: stepper o progress bar con stato corrente sempre comprensibile.
 3. STEP 1 - QUALIFICAZIONE: pochi campi essenziali per capire utente/scopo.
-4. STEP 2 - DETTAGLI: informazioni specifiche, preferenze, budget, contesto o allegati simulati.
+4. STEP 2 - DETTAGLI: informazioni specifiche, preferenze, budget o contesto.
 5. STEP 3 - REVIEW: riepilogo leggibile, modifica rapida, consenso/privacy se rilevante.
 6. SUCCESS STATE: conferma, prossimi passi, tempi di risposta, contatto alternativo.
 REGOLE UX:
 - Ogni step deve avere un obiettivo chiaro e massimo 3-5 input visibili.
-- Usa validazione client-side progressiva e messaggi di errore comprensibili.
-- Mantieni stato locale del form durante la navigazione avanti/indietro.
-- Il flusso deve funzionare anche come prototipo senza backend reale.`,
+- Step, validazione, riepilogo, invio e conferma li gestisce il runtime dei moduli della piattaforma (vedi il contratto del modulo): tu scegli campi, step, etichette e testi.
+- Non scrivere gestori di invio, validazione JavaScript o messaggi di successo simulati.`,
         },
         defaultTags: {
             featureTags: ["feat:contact-form"],
@@ -979,7 +978,7 @@ STRUTTURA OBBLIGATORIA:
 6. COMPLETAMENTO: vittoria, sconfitta o high-score con riepilogo.
 REGOLE DI DESIGN:
 - Preferisci meccaniche semplici ma finite a sistemi ambiziosi incompleti.
-- Lo stato del gioco resta locale alla pagina; nessun backend richiesto.
+- Lo stato del gioco resta in memoria; i progressi da conservare passano solo da AndyArcade.save/load (vedi ARCADE SDK).
 - I controlli devono essere spiegati nel gioco e funzionare con la tastiera; il touch lo fornisce la piattaforma con AndyArcade.configure (vedi ARCADE SDK), non disegnarlo tu.
 - Se usi canvas o engine, rispetta le regole globali di container del prompt base.
 ${ARCADE_PLAYABILITY_MODULE}`,

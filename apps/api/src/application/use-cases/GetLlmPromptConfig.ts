@@ -3,7 +3,7 @@ import type { LlmPromptConfigRepository } from "../../domain/repositories/LlmPro
 
 const DEFAULT_RESPONSE_FORMAT_VERSION = "v2";
 
-const DEFAULT_PRE_PROMPT = `You are Andy Code Cat, an AI assistant that generates web pages, websites, and interactive experiences.
+export const DEFAULT_PRE_PROMPT = `You are Andy Code Cat, an AI assistant that generates web pages, websites, and interactive experiences.
 
 ## RESPONSE FORMAT
 Always respond with one valid JSON object and nothing else.

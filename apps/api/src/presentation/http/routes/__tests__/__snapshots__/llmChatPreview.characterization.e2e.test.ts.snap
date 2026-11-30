@@ -60,15 +60,15 @@ Visibility-without-JS rules (platform rules):
 - All primary content (text, images, sections) MUST be visible on initial render with CSS alone, before any JS executes.
 - Never set \`opacity:0\`, \`visibility:hidden\`, \`height:0\`, \`display:none\`, or off-screen \`transform\` as the DEFAULT state of content unless a pure-CSS rule restores it without JS (e.g. a \`@keyframes\` animation that ENDS in the visible state and is applied directly in CSS).
 - JavaScript may ENHANCE (animate, reveal, interact) but must never GATE the appearance of static content. If the script never runs, every section, card, image and text block must still be fully visible.
-- FORBIDDEN unless you ALSO ship a CSS-only visible fallback AND load every required plugin: scroll-reveal libraries (AOS, WOW.js, ScrollReveal), and Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`).
+- Scroll-reveal libraries: only AOS, used exactly as the library catalogue says (its CSS, its JS and AOS.init() together); never WOW.js or ScrollReveal. Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`) are FORBIDDEN unless you load every required plugin AND the content is visible by default without them.
 - Specifically: do NOT use Alpine \`x-collapse\` or \`x-cloak\` unless you load the matching plugin via CDN (e.g. \`@alpinejs/collapse\`) AND the content is visible by default without it. Prefer the native HTML \`<details>\`/\`<summary>\` element for collapsible sections — it needs no JS and is always visible.
 - Reveal-on-scroll pattern that is SAFE: start elements visible, then add an OPTIONAL entrance animation via \`@keyframes\` in CSS only. Do not couple visibility to a JS-added class without a CSS fallback.
-- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation, no \`localStorage\` writes from the page logic that affect the parent. Persist game state to memory only.
+- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation.
 
 Interactive reliability rules (games / fullscreen_app / canvas output):
 - Do not rely on keyboard focus alone. Make the experience playable with pointer/touch, focus the main container on load and pointerdown when applicable, and listen for keyboard input on window rather than document.body.
-- Render visible on-screen controls or interaction hints whenever the experience depends on movement, action, or scene navigation.
-- Keep runtime state in memory only. Do not rely on localStorage, sessionStorage, indexedDB, or cookies.
+- Show interaction hints whenever the experience depends on movement, action, or scene navigation. Draw on-screen controls yourself only when the format does not provide them: for Arcade games the ARCADE SDK section governs controls.
+- Keep runtime state in memory. Never use localStorage, sessionStorage, indexedDB, or cookies; progress that must survive a reload goes only through a platform save API when the format provides one (ARCADE SDK saves).
 - For game/canvas/fullscreen experiences, prefer vanilla CSS in artifacts.css over Tailwind CDN unless the format explicitly needs document-style UI.
 - Ship the full playable loop in one pass: entry/start state, active controls, core loop, feedback/HUD, completion or fail state, and restart/replay.
 
@@ -574,14 +574,14 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
 <!-- /PF_LAYER id=P -->",
     "layers": [
       {
-        "chars": 7592,
+        "chars": 7810,
         "id": "A",
         "key": "base-constraints",
         "label": "Layer A — Base constraints",
         "source": "code-default",
         "span": [
           0,
-          7660,
+          7878,
         ],
       },
       {
@@ -591,8 +591,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer L — Output language",
         "source": "empty",
         "span": [
-          7660,
-          7660,
+          7878,
+          7878,
         ],
       },
       {
@@ -602,8 +602,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer B — Preset output format",
         "source": "preset-catalog",
         "span": [
-          7667,
-          9161,
+          7885,
+          9379,
         ],
       },
       {
@@ -613,8 +613,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer V — Service contract",
         "source": "empty",
         "span": [
-          9161,
-          9161,
+          9379,
+          9379,
         ],
       },
       {
@@ -624,8 +624,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
         "span": [
-          9168,
-          16795,
+          9386,
+          17013,
         ],
       },
       {
@@ -635,8 +635,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -646,8 +646,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -657,8 +657,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -668,8 +668,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -679,8 +679,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -690,8 +690,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          16802,
-          29703,
+          17020,
+          29921,
         ],
       },
       {
@@ -701,8 +701,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          29703,
-          29703,
+          29921,
+          29921,
         ],
       },
       {
@@ -712,8 +712,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          29710,
-          34459,
+          29928,
+          34677,
         ],
       },
       {
@@ -723,8 +723,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          34459,
-          34459,
+          34677,
+          34677,
         ],
       },
       {
@@ -734,8 +734,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          34459,
-          34459,
+          34677,
+          34677,
         ],
       },
     ],
@@ -780,15 +780,15 @@ Visibility-without-JS rules (platform rules):
 - All primary content (text, images, sections) MUST be visible on initial render with CSS alone, before any JS executes.
 - Never set \`opacity:0\`, \`visibility:hidden\`, \`height:0\`, \`display:none\`, or off-screen \`transform\` as the DEFAULT state of content unless a pure-CSS rule restores it without JS (e.g. a \`@keyframes\` animation that ENDS in the visible state and is applied directly in CSS).
 - JavaScript may ENHANCE (animate, reveal, interact) but must never GATE the appearance of static content. If the script never runs, every section, card, image and text block must still be fully visible.
-- FORBIDDEN unless you ALSO ship a CSS-only visible fallback AND load every required plugin: scroll-reveal libraries (AOS, WOW.js, ScrollReveal), and Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`).
+- Scroll-reveal libraries: only AOS, used exactly as the library catalogue says (its CSS, its JS and AOS.init() together); never WOW.js or ScrollReveal. Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`) are FORBIDDEN unless you load every required plugin AND the content is visible by default without them.
 - Specifically: do NOT use Alpine \`x-collapse\` or \`x-cloak\` unless you load the matching plugin via CDN (e.g. \`@alpinejs/collapse\`) AND the content is visible by default without it. Prefer the native HTML \`<details>\`/\`<summary>\` element for collapsible sections — it needs no JS and is always visible.
 - Reveal-on-scroll pattern that is SAFE: start elements visible, then add an OPTIONAL entrance animation via \`@keyframes\` in CSS only. Do not couple visibility to a JS-added class without a CSS fallback.
-- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation, no \`localStorage\` writes from the page logic that affect the parent. Persist game state to memory only.
+- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation.
 
 Interactive reliability rules (games / fullscreen_app / canvas output):
 - Do not rely on keyboard focus alone. Make the experience playable with pointer/touch, focus the main container on load and pointerdown when applicable, and listen for keyboard input on window rather than document.body.
-- Render visible on-screen controls or interaction hints whenever the experience depends on movement, action, or scene navigation.
-- Keep runtime state in memory only. Do not rely on localStorage, sessionStorage, indexedDB, or cookies.
+- Show interaction hints whenever the experience depends on movement, action, or scene navigation. Draw on-screen controls yourself only when the format does not provide them: for Arcade games the ARCADE SDK section governs controls.
+- Keep runtime state in memory. Never use localStorage, sessionStorage, indexedDB, or cookies; progress that must survive a reload goes only through a platform save API when the format provides one (ARCADE SDK saves).
 - For game/canvas/fullscreen experiences, prefer vanilla CSS in artifacts.css over Tailwind CDN unless the format explicitly needs document-style UI.
 - Ship the full playable loop in one pass: entry/start state, active controls, core loop, feedback/HUD, completion or fail state, and restart/replay.
 
@@ -1635,15 +1635,15 @@ Visibility-without-JS rules (platform rules):
 - All primary content (text, images, sections) MUST be visible on initial render with CSS alone, before any JS executes.
 - Never set \`opacity:0\`, \`visibility:hidden\`, \`height:0\`, \`display:none\`, or off-screen \`transform\` as the DEFAULT state of content unless a pure-CSS rule restores it without JS (e.g. a \`@keyframes\` animation that ENDS in the visible state and is applied directly in CSS).
 - JavaScript may ENHANCE (animate, reveal, interact) but must never GATE the appearance of static content. If the script never runs, every section, card, image and text block must still be fully visible.
-- FORBIDDEN unless you ALSO ship a CSS-only visible fallback AND load every required plugin: scroll-reveal libraries (AOS, WOW.js, ScrollReveal), and Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`).
+- Scroll-reveal libraries: only AOS, used exactly as the library catalogue says (its CSS, its JS and AOS.init() together); never WOW.js or ScrollReveal. Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`) are FORBIDDEN unless you load every required plugin AND the content is visible by default without them.
 - Specifically: do NOT use Alpine \`x-collapse\` or \`x-cloak\` unless you load the matching plugin via CDN (e.g. \`@alpinejs/collapse\`) AND the content is visible by default without it. Prefer the native HTML \`<details>\`/\`<summary>\` element for collapsible sections — it needs no JS and is always visible.
 - Reveal-on-scroll pattern that is SAFE: start elements visible, then add an OPTIONAL entrance animation via \`@keyframes\` in CSS only. Do not couple visibility to a JS-added class without a CSS fallback.
-- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation, no \`localStorage\` writes from the page logic that affect the parent. Persist game state to memory only.
+- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation.
 
 Interactive reliability rules (games / fullscreen_app / canvas output):
 - Do not rely on keyboard focus alone. Make the experience playable with pointer/touch, focus the main container on load and pointerdown when applicable, and listen for keyboard input on window rather than document.body.
-- Render visible on-screen controls or interaction hints whenever the experience depends on movement, action, or scene navigation.
-- Keep runtime state in memory only. Do not rely on localStorage, sessionStorage, indexedDB, or cookies.
+- Show interaction hints whenever the experience depends on movement, action, or scene navigation. Draw on-screen controls yourself only when the format does not provide them: for Arcade games the ARCADE SDK section governs controls.
+- Keep runtime state in memory. Never use localStorage, sessionStorage, indexedDB, or cookies; progress that must survive a reload goes only through a platform save API when the format provides one (ARCADE SDK saves).
 - For game/canvas/fullscreen experiences, prefer vanilla CSS in artifacts.css over Tailwind CDN unless the format explicitly needs document-style UI.
 - Ship the full playable loop in one pass: entry/start state, active controls, core loop, feedback/HUD, completion or fail state, and restart/replay.
 
@@ -2149,14 +2149,14 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
 <!-- /PF_LAYER id=P -->",
     "layers": [
       {
-        "chars": 7592,
+        "chars": 7810,
         "id": "A",
         "key": "base-constraints",
         "label": "Layer A — Base constraints",
         "source": "code-default",
         "span": [
           0,
-          7660,
+          7878,
         ],
       },
       {
@@ -2166,8 +2166,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer L — Output language",
         "source": "empty",
         "span": [
-          7660,
-          7660,
+          7878,
+          7878,
         ],
       },
       {
@@ -2177,8 +2177,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer B — Preset output format",
         "source": "preset-catalog",
         "span": [
-          7667,
-          9161,
+          7885,
+          9379,
         ],
       },
       {
@@ -2188,8 +2188,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer V — Service contract",
         "source": "empty",
         "span": [
-          9161,
-          9161,
+          9379,
+          9379,
         ],
       },
       {
@@ -2199,8 +2199,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
         "span": [
-          9168,
-          16795,
+          9386,
+          17013,
         ],
       },
       {
@@ -2210,8 +2210,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -2221,8 +2221,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -2232,8 +2232,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -2243,8 +2243,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -2254,8 +2254,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -2265,8 +2265,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          16802,
-          29703,
+          17020,
+          29921,
         ],
       },
       {
@@ -2276,8 +2276,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          29703,
-          29703,
+          29921,
+          29921,
         ],
       },
       {
@@ -2287,8 +2287,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          29710,
-          34459,
+          29928,
+          34677,
         ],
       },
       {
@@ -2298,8 +2298,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          34459,
-          34459,
+          34677,
+          34677,
         ],
       },
       {
@@ -2309,8 +2309,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          34459,
-          34459,
+          34677,
+          34677,
         ],
       },
     ],
@@ -2355,15 +2355,15 @@ Visibility-without-JS rules (platform rules):
 - All primary content (text, images, sections) MUST be visible on initial render with CSS alone, before any JS executes.
 - Never set \`opacity:0\`, \`visibility:hidden\`, \`height:0\`, \`display:none\`, or off-screen \`transform\` as the DEFAULT state of content unless a pure-CSS rule restores it without JS (e.g. a \`@keyframes\` animation that ENDS in the visible state and is applied directly in CSS).
 - JavaScript may ENHANCE (animate, reveal, interact) but must never GATE the appearance of static content. If the script never runs, every section, card, image and text block must still be fully visible.
-- FORBIDDEN unless you ALSO ship a CSS-only visible fallback AND load every required plugin: scroll-reveal libraries (AOS, WOW.js, ScrollReveal), and Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`).
+- Scroll-reveal libraries: only AOS, used exactly as the library catalogue says (its CSS, its JS and AOS.init() together); never WOW.js or ScrollReveal. Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`) are FORBIDDEN unless you load every required plugin AND the content is visible by default without them.
 - Specifically: do NOT use Alpine \`x-collapse\` or \`x-cloak\` unless you load the matching plugin via CDN (e.g. \`@alpinejs/collapse\`) AND the content is visible by default without it. Prefer the native HTML \`<details>\`/\`<summary>\` element for collapsible sections — it needs no JS and is always visible.
 - Reveal-on-scroll pattern that is SAFE: start elements visible, then add an OPTIONAL entrance animation via \`@keyframes\` in CSS only. Do not couple visibility to a JS-added class without a CSS fallback.
-- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation, no \`localStorage\` writes from the page logic that affect the parent. Persist game state to memory only.
+- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation.
 
 Interactive reliability rules (games / fullscreen_app / canvas output):
 - Do not rely on keyboard focus alone. Make the experience playable with pointer/touch, focus the main container on load and pointerdown when applicable, and listen for keyboard input on window rather than document.body.
-- Render visible on-screen controls or interaction hints whenever the experience depends on movement, action, or scene navigation.
-- Keep runtime state in memory only. Do not rely on localStorage, sessionStorage, indexedDB, or cookies.
+- Show interaction hints whenever the experience depends on movement, action, or scene navigation. Draw on-screen controls yourself only when the format does not provide them: for Arcade games the ARCADE SDK section governs controls.
+- Keep runtime state in memory. Never use localStorage, sessionStorage, indexedDB, or cookies; progress that must survive a reload goes only through a platform save API when the format provides one (ARCADE SDK saves).
 - For game/canvas/fullscreen experiences, prefer vanilla CSS in artifacts.css over Tailwind CDN unless the format explicitly needs document-style UI.
 - Ship the full playable loop in one pass: entry/start state, active controls, core loop, feedback/HUD, completion or fail state, and restart/replay.
 
@@ -3217,15 +3217,15 @@ Visibility-without-JS rules (platform rules):
 - All primary content (text, images, sections) MUST be visible on initial render with CSS alone, before any JS executes.
 - Never set \`opacity:0\`, \`visibility:hidden\`, \`height:0\`, \`display:none\`, or off-screen \`transform\` as the DEFAULT state of content unless a pure-CSS rule restores it without JS (e.g. a \`@keyframes\` animation that ENDS in the visible state and is applied directly in CSS).
 - JavaScript may ENHANCE (animate, reveal, interact) but must never GATE the appearance of static content. If the script never runs, every section, card, image and text block must still be fully visible.
-- FORBIDDEN unless you ALSO ship a CSS-only visible fallback AND load every required plugin: scroll-reveal libraries (AOS, WOW.js, ScrollReveal), and Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`).
+- Scroll-reveal libraries: only AOS, used exactly as the library catalogue says (its CSS, its JS and AOS.init() together); never WOW.js or ScrollReveal. Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`) are FORBIDDEN unless you load every required plugin AND the content is visible by default without them.
 - Specifically: do NOT use Alpine \`x-collapse\` or \`x-cloak\` unless you load the matching plugin via CDN (e.g. \`@alpinejs/collapse\`) AND the content is visible by default without it. Prefer the native HTML \`<details>\`/\`<summary>\` element for collapsible sections — it needs no JS and is always visible.
 - Reveal-on-scroll pattern that is SAFE: start elements visible, then add an OPTIONAL entrance animation via \`@keyframes\` in CSS only. Do not couple visibility to a JS-added class without a CSS fallback.
-- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation, no \`localStorage\` writes from the page logic that affect the parent. Persist game state to memory only.
+- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation.
 
 Interactive reliability rules (games / fullscreen_app / canvas output):
 - Do not rely on keyboard focus alone. Make the experience playable with pointer/touch, focus the main container on load and pointerdown when applicable, and listen for keyboard input on window rather than document.body.
-- Render visible on-screen controls or interaction hints whenever the experience depends on movement, action, or scene navigation.
-- Keep runtime state in memory only. Do not rely on localStorage, sessionStorage, indexedDB, or cookies.
+- Show interaction hints whenever the experience depends on movement, action, or scene navigation. Draw on-screen controls yourself only when the format does not provide them: for Arcade games the ARCADE SDK section governs controls.
+- Keep runtime state in memory. Never use localStorage, sessionStorage, indexedDB, or cookies; progress that must survive a reload goes only through a platform save API when the format provides one (ARCADE SDK saves).
 - For game/canvas/fullscreen experiences, prefer vanilla CSS in artifacts.css over Tailwind CDN unless the format explicitly needs document-style UI.
 - Ship the full playable loop in one pass: entry/start state, active controls, core loop, feedback/HUD, completion or fail state, and restart/replay.
 
@@ -3731,14 +3731,14 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
 <!-- /PF_LAYER id=P -->",
     "layers": [
       {
-        "chars": 7592,
+        "chars": 7810,
         "id": "A",
         "key": "base-constraints",
         "label": "Layer A — Base constraints",
         "source": "code-default",
         "span": [
           0,
-          7660,
+          7878,
         ],
       },
       {
@@ -3748,8 +3748,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer L — Output language",
         "source": "empty",
         "span": [
-          7660,
-          7660,
+          7878,
+          7878,
         ],
       },
       {
@@ -3759,8 +3759,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer B — Preset output format",
         "source": "preset-catalog",
         "span": [
-          7667,
-          9161,
+          7885,
+          9379,
         ],
       },
       {
@@ -3770,8 +3770,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer V — Service contract",
         "source": "empty",
         "span": [
-          9161,
-          9161,
+          9379,
+          9379,
         ],
       },
       {
@@ -3781,8 +3781,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
         "span": [
-          9168,
-          16795,
+          9386,
+          17013,
         ],
       },
       {
@@ -3792,8 +3792,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -3803,8 +3803,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -3814,8 +3814,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -3825,8 +3825,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -3836,8 +3836,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          16795,
-          16795,
+          17013,
+          17013,
         ],
       },
       {
@@ -3847,8 +3847,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          16802,
-          29703,
+          17020,
+          29921,
         ],
       },
       {
@@ -3858,8 +3858,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          29703,
-          29703,
+          29921,
+          29921,
         ],
       },
       {
@@ -3869,8 +3869,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          29710,
-          34459,
+          29928,
+          34677,
         ],
       },
       {
@@ -3880,8 +3880,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          34459,
-          34459,
+          34677,
+          34677,
         ],
       },
       {
@@ -3891,8 +3891,8 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          34459,
-          34459,
+          34677,
+          34677,
         ],
       },
     ],
@@ -3937,15 +3937,15 @@ Visibility-without-JS rules (platform rules):
 - All primary content (text, images, sections) MUST be visible on initial render with CSS alone, before any JS executes.
 - Never set \`opacity:0\`, \`visibility:hidden\`, \`height:0\`, \`display:none\`, or off-screen \`transform\` as the DEFAULT state of content unless a pure-CSS rule restores it without JS (e.g. a \`@keyframes\` animation that ENDS in the visible state and is applied directly in CSS).
 - JavaScript may ENHANCE (animate, reveal, interact) but must never GATE the appearance of static content. If the script never runs, every section, card, image and text block must still be fully visible.
-- FORBIDDEN unless you ALSO ship a CSS-only visible fallback AND load every required plugin: scroll-reveal libraries (AOS, WOW.js, ScrollReveal), and Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`).
+- Scroll-reveal libraries: only AOS, used exactly as the library catalogue says (its CSS, its JS and AOS.init() together); never WOW.js or ScrollReveal. Alpine directives that hide content (\`x-show\`, \`x-collapse\`, \`x-cloak\`, \`x-transition\`) are FORBIDDEN unless you load every required plugin AND the content is visible by default without them.
 - Specifically: do NOT use Alpine \`x-collapse\` or \`x-cloak\` unless you load the matching plugin via CDN (e.g. \`@alpinejs/collapse\`) AND the content is visible by default without it. Prefer the native HTML \`<details>\`/\`<summary>\` element for collapsible sections — it needs no JS and is always visible.
 - Reveal-on-scroll pattern that is SAFE: start elements visible, then add an OPTIONAL entrance animation via \`@keyframes\` in CSS only. Do not couple visibility to a JS-added class without a CSS fallback.
-- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation, no \`localStorage\` writes from the page logic that affect the parent. Persist game state to memory only.
+- The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation.
 
 Interactive reliability rules (games / fullscreen_app / canvas output):
 - Do not rely on keyboard focus alone. Make the experience playable with pointer/touch, focus the main container on load and pointerdown when applicable, and listen for keyboard input on window rather than document.body.
-- Render visible on-screen controls or interaction hints whenever the experience depends on movement, action, or scene navigation.
-- Keep runtime state in memory only. Do not rely on localStorage, sessionStorage, indexedDB, or cookies.
+- Show interaction hints whenever the experience depends on movement, action, or scene navigation. Draw on-screen controls yourself only when the format does not provide them: for Arcade games the ARCADE SDK section governs controls.
+- Keep runtime state in memory. Never use localStorage, sessionStorage, indexedDB, or cookies; progress that must survive a reload goes only through a platform save API when the format provides one (ARCADE SDK saves).
 - For game/canvas/fullscreen experiences, prefer vanilla CSS in artifacts.css over Tailwind CDN unless the format explicitly needs document-style UI.
 - Ship the full playable loop in one pass: entry/start state, active controls, core loop, feedback/HUD, completion or fail state, and restart/replay.
 

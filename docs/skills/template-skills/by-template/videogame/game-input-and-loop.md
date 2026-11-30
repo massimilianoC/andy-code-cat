@@ -15,13 +15,13 @@ not complete if it only renders a scene, title screen, or decorative canvas.
 - Include a visible play area, score/progress state, win/loss or completion condition, and restart path.
 - Implement one clear core loop: read input, update state, resolve collisions/interactions, render feedback.
 - Use `requestAnimationFrame` or the selected engine's native update loop; avoid timer-only gameplay.
-- Track delta time or engine-provided frame time for motion that remains stable across devices.
-- Keep all state in memory; do not rely on `localStorage`, IndexedDB, cookies, or browser extension APIs.
+- Update in fixed time steps (see GAME FEEL in the format) so motion stays stable across devices.
+- Keep runtime state in memory; never use `localStorage`, IndexedDB, cookies, or browser extension APIs. Progress that must survive a reload goes only through `AndyArcade.save`/`load` (ARCADE SDK).
 
 ## Input Rules
 
-- Support pointer/touch in addition to keyboard. Keyboard-only games often fail in iframe previews.
-- Provide on-screen controls or direct pointer interaction for mobile and touch users.
+- Keyboard first: the playability contract of the format defines the keys.
+- Touch controls come from `AndyArcade.configure` (ARCADE SDK): never draw on-screen controls or write touch and gesture handlers yourself. Read pointer events only when aiming or dragging is the game itself, and keep a keyboard path.
 - Make the canvas/container focusable when keyboard input is used.
 - Start or focus input after a user gesture such as Play, click, tap, or pointerdown.
 
@@ -42,7 +42,7 @@ not complete if it only renders a scene, title screen, or decorative canvas.
 ## Acceptance Checks
 
 - A first-time user can start playing within 3 seconds.
-- The game works with mouse/touch only.
+- The game works with the keyboard, and on touch devices through the controls the SDK draws.
 - The game works after iframe reload.
 - A visible state changes within the first 5 seconds of interaction.
 - The artifact has a restart path without reloading the page.
