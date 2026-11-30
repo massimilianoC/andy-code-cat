@@ -8,6 +8,7 @@ export const systemNotificationStatusSchema = z.enum(["unread", "read"]);
 export const systemNotificationSourceEventTypeSchema = z.enum([
     "media_provider_failed",
     "forms_default_unavailable",
+    "form_manifest_invalid",
     "media_provider_fallback_used",
     "media_resolution_failed",
     "media_persistence_failed",
