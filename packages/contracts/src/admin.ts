@@ -74,6 +74,17 @@ export const publicSitesConfigSchema = z.object({
      */
     publicPort: z.coerce.number().int().min(1).max(65535).optional(),
     /**
+     * Subdomain mode: labels whose address is `https://{label}.{publicDomain}` without the port —
+     * a short link kept by the DNS/hosting side (e.g. a redirect on port 443 to the site's path
+     * address) because the name does not reach this server. Every other site uses the port.
+     */
+    shortLinkLabels: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/, "A label is one DNS label")).max(1000).optional(),
+    /**
+     * Subdomain mode: names the DNS/hosting side uses for something else (app landing, mail,
+     * service records). A site whose slug is one of them is addressed by its publishId instead.
+     */
+    reservedLabels: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/, "A label is one DNS label")).max(200).optional(),
+    /**
      * The origin that serves published sites by path, e.g. https://sites.example.com. In path
      * mode it gives the address of every site; in subdomain mode it is the beta address shown
      * next to the subdomain one (PROJECT_DATA_STORE.md §10.1). It must
@@ -107,6 +118,10 @@ export interface PublicSitesConfigDto {
     urlMode: PublishUrlMode;
     publicDomain: string;
     publicPort?: number;
+    /** Subdomain mode: labels addressed without the port (short links kept on the hosting side). */
+    shortLinkLabels?: string[];
+    /** Subdomain mode: names used by the hosting side; a site with such a slug is addressed by its publishId. */
+    reservedLabels?: string[];
     /** Origin serving published sites by path ("" = the API origin); in subdomain mode, the beta address. */
     sitesOrigin: string;
 }
