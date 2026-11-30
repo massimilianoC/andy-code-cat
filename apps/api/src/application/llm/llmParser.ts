@@ -1,5 +1,6 @@
 import { artifactMediaManifestSchema, serviceManifestSchema, splitOversizedFormSteps, type LlmStructuredResponse } from "@andy-code-cat/contracts";
 import { jsonrepair } from "jsonrepair";
+import { readChatEdits } from "./chatEditPatch";
 
 /**
  * Last-resort repair for JSON strings truncated mid-way (e.g. LLM hit max_tokens limit).
@@ -356,10 +357,14 @@ function coerceManifestCandidate(value: unknown): unknown {
 }
 
 function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredResponse | null {
-    if (!parsed?.chat || !parsed?.artifacts) return null;
-    const htmlStr = normalizeHtmlArtifact(unescapeDoubleEncodedHtml(String(parsed.artifacts.html ?? "")));
-    let cssStr = normalizeArtifactCssJs(String(parsed.artifacts.css ?? ""), "css");
-    let jsStr = normalizeArtifactCssJs(String(parsed.artifacts.js ?? ""), "js");
+    // Chat edit patches: a reply carrying an `edits` list (possibly empty: "no code change") needs
+    // no artifacts. Any other reply without artifacts is not the contract.
+    const chatEdits = readChatEdits((parsed as { edits?: unknown } | undefined)?.edits);
+    if (!parsed?.chat || (!parsed?.artifacts && !chatEdits)) return null;
+    const rawArtifacts = parsed.artifacts ?? { html: "", css: "", js: "" };
+    const htmlStr = normalizeHtmlArtifact(unescapeDoubleEncodedHtml(String(rawArtifacts.html ?? "")));
+    let cssStr = normalizeArtifactCssJs(String(rawArtifacts.css ?? ""), "css");
+    let jsStr = normalizeArtifactCssJs(String(rawArtifacts.js ?? ""), "js");
     if (!cssStr || !jsStr) {
         const extracted = extractArtifactsFromHtml(htmlStr);
         if (!cssStr) cssStr = extracted.css;
@@ -370,13 +375,13 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
     // so the manifest is not silently dropped.
     const rawManifest =
         coerceManifestCandidate(parsed.mediaManifest)
-        ?? coerceManifestCandidate((parsed.artifacts as unknown as Record<string, unknown>)?.mediaManifest);
+        ?? coerceManifestCandidate((rawArtifacts as unknown as Record<string, unknown>)?.mediaManifest);
     const manifest = rawManifest
         ? artifactMediaManifestSchema.safeParse(rawManifest)
         : null;
     const rawServiceManifest =
         coerceManifestCandidate(parsed.serviceManifest)
-        ?? coerceManifestCandidate((parsed.artifacts as unknown as Record<string, unknown>)?.serviceManifest);
+        ?? coerceManifestCandidate((rawArtifacts as unknown as Record<string, unknown>)?.serviceManifest);
     const serviceManifest = rawServiceManifest
         ? serviceManifestSchema.safeParse(splitOversizedFormSteps(rawServiceManifest))
         : null;
@@ -395,6 +400,12 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
         serviceManifest: serviceManifest?.success ? serviceManifest.data : undefined,
         ...(serviceManifestIssues ? { serviceManifestIssues } : {}),
         focusPatch: extractFocusPatch(parsed),
+        ...(chatEdits ? { edits: chatEdits.edits } : {}),
+        ...(chatEdits?.issues.length ? { editIssues: chatEdits.issues } : {}),
+        ...(parsed.rewrite === true ? { rewrite: true } : {}),
+        ...(typeof parsed.rewriteReason === "string" && parsed.rewriteReason.trim()
+            ? { rewriteReason: parsed.rewriteReason.trim().slice(0, 500) }
+            : {}),
     };
 }
 
@@ -484,6 +495,8 @@ function scoreResult(r: LlmStructuredResponse): number {
     if (r.artifacts.css.length > 50) score += 15;
     else if (r.artifacts.css.length > 0) score += 5;
     if (r.artifacts.js.length > 0) score += 3;
+    // A repair that closed a reply cut off mid-list carries fewer edits than the complete reply.
+    score += (r.edits?.length ?? 0) * 5;
     return score;
 }
 

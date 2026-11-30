@@ -29,6 +29,7 @@ import {
     buildPresetLayerFromPreset,
 } from "../llm/systemPromptLayers";
 import { resolveFilesystemTemplateSkills } from "../llm/templateSkillsLayer";
+import { buildChatEditSystemAddendum } from "../llm/chatEditPatch";
 import { buildFocusedModeSystemAddendum } from "../llm/focusedPrompt";
 import { buildOutputBudgetPolicy } from "../llm/llmMessageBuilder";
 import { dedupeModelsById, resolveComposerCascade } from "../llm/catalogModels";
@@ -103,6 +104,11 @@ export interface ResolvePromptExecutionInput {
         focusContext: LlmFocusContext;
         pageMap?: Parameters<typeof buildFocusedModeSystemAddendum>[1];
     };
+    /**
+     * A chat follow-up on an existing version (FOCUSED_EDIT_SPEC.md "Chat edit patches"): Layer Q
+     * carries the edit protocol. Never together with `focusedMode`, which has its own protocol.
+     */
+    chatEditMode?: boolean;
     /**
      * I14 of the SSOT program (strict cutover wave 2) — when present, provider/model selection
      * is governed by this PipelineRun's frozen modelLock via `ResolvePipelineModelLock.dispatch()`
@@ -377,7 +383,7 @@ export class ResolvePromptExecution {
                 ),
                 governanceFocusedSystemPrompt,
             ].filter(Boolean).join("\n\n")
-            : "";
+            : input.chatEditMode ? buildChatEditSystemAddendum() : "";
 
         const layerSources: Partial<Record<import("../llm/systemPromptComposer").PromptLayerId, string>> = {
             L: outputLanguageSource,
@@ -397,7 +403,7 @@ export class ResolvePromptExecution {
             R: input.systemPrompt ? "request" : "empty",
             Q: input.focusedMode
                 ? governanceFocusedSystemPrompt ? "focused-mode+governance" : "focused-mode"
-                : "empty",
+                : input.chatEditMode ? "chat-edit" : "empty",
         };
         const composedLayers = composeSystemPromptWithLayers({
             presetId: project?.presetId,

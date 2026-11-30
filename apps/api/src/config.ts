@@ -31,6 +31,12 @@ const envSchema = z.object({
     LLM_DEFAULT_PROVIDER: z.string().default("siliconflow"),
     LLM_CONTEXT_MAX_CHARS: z.coerce.number().int().positive().default(64000),
     LLM_ARTIFACT_CONTEXT_MAX_CHARS: z.coerce.number().int().positive().default(16000),
+    // Chat edit patches (FOCUSED_EDIT_SPEC.md): the whole current version is sent, never cut. A
+    // follow-up whose prompt plus output reserve would not fit this many tokens is refused
+    // (ARTIFACT_CONTEXT_TOO_LARGE) instead of truncated. The catalog carries no per-model context
+    // window yet, so this is the platform floor of the models in use (MiniMax M2 ~200k; Gemini
+    // Flash 1M).
+    LLM_MODEL_CONTEXT_TOKENS: z.coerce.number().int().positive().default(200000),
     LLM_MAX_HISTORY_MESSAGES: z.coerce.number().int().positive().default(12),
     LLM_HISTORY_MESSAGE_MAX_CHARS: z.coerce.number().int().positive().default(2000),
     LLM_HISTORY_MAX_CHARS: z.coerce.number().int().positive().default(7000),

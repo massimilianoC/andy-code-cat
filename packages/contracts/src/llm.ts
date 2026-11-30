@@ -212,6 +212,59 @@ export interface LlmFocusedPatch {
     replacement: string;
 }
 
+/**
+ * One edit of a chat follow-up (FOCUSED_EDIT_SPEC.md "Chat edit patches"): `search` is copied
+ * verbatim from the current version of `file` and must occur there exactly once when the edit is
+ * applied; it is replaced by `replace`. Edits apply in order.
+ */
+export interface LlmChatEdit {
+    file: "html" | "css" | "js";
+    search: string;
+    replace: string;
+}
+
+export const LLM_CHAT_EDIT_FILES = ["html", "css", "js"] as const;
+
+/** Why an edit could not be applied. */
+export type LlmChatEditFailureReason = "not_found" | "ambiguous" | "invalid";
+
+export interface LlmChatEditFailure {
+    /** 0-based position of the edit in the list the model returned. */
+    index: number;
+    file?: "html" | "css" | "js";
+    reason: LlmChatEditFailureReason;
+    /** Occurrences of `search` when the edit was reached (0 for not_found, ≥2 for ambiguous). */
+    matches?: number;
+    /** What was wrong with an invalid entry. */
+    detail?: string;
+}
+
+/**
+ * How a chat follow-up on an existing version was carried out.
+ * - `patch`: the model returned edits, applied by the server to the base version;
+ * - `rewrite`: the model declared a full rewrite (`rewrite: true`) and returned whole artifacts;
+ * - `none`: the model answered in chat only; no version is produced.
+ */
+export interface LlmChatEditOutcome {
+    mode: "patch" | "rewrite" | "none";
+    /** Edits returned by the model (first call), 0 outside patch mode. */
+    edits: number;
+    /**
+     * false only when the edits could not be applied (nothing is committed, the previous version
+     * stays active). A `none` turn is applied without producing a version.
+     */
+    applied: boolean;
+    /** Rewrite mode only: whether the model declared it (`rewrite: true`) or just sent artifacts. */
+    rewriteDeclared?: boolean;
+    /** true when one repair call was made for edits that did not apply. */
+    repairUsed: boolean;
+    /** Edits that could not be applied in the final attempt (present only when applied is false). */
+    failures?: LlmChatEditFailure[];
+    rewriteReason?: string;
+    /** The version the edits were applied to. */
+    baseSnapshotId?: string;
+}
+
 export interface LlmStructuredResponse {
     chat: LlmStructuredChat;
     artifacts: LlmStructuredArtifacts;
@@ -227,6 +280,13 @@ export interface LlmStructuredResponse {
     serviceManifestIssues?: string[];
     /** Present only when the LLM operated in focused-edit mode. */
     focusPatch?: LlmFocusedPatch;
+    /** Chat edit patches: present when the model changed an existing version by edits. */
+    edits?: LlmChatEdit[];
+    /** Entries of `edits` the parser could not read (they make the edit list fail). */
+    editIssues?: LlmChatEditFailure[];
+    /** The model declared that this follow-up needs the whole artifact rewritten. */
+    rewrite?: boolean;
+    rewriteReason?: string;
 }
 
 export interface LlmPromptingTraceMessage {
@@ -365,6 +425,12 @@ export interface LlmChatPreviewResult {
     focusPatchApplied?: boolean;
     /** true when focused-mode was active but the LLM response could not be parsed at all (malformed JSON). */
     focusPatchParseError?: boolean;
+    /**
+     * Set on every chat follow-up that had a base version (FOCUSED_EDIT_SPEC.md "Chat edit
+     * patches"). `applied: false` means the edits could not be applied: nothing is committed and
+     * the previous version stays active.
+     */
+    chatEdit?: LlmChatEditOutcome;
     /**
      * true when the LLM completion could not be parsed into the structured artifact
      * contract on a NON-focused (initial/full) generation. When true, `structured.artifacts`

@@ -23,6 +23,7 @@ import {
     createPreviewSnapshotSchema,
     llmChatPreviewSchema,
     type LlmChatPreviewInput,
+    type LlmChatEditOutcome,
     type LlmChatPreviewResult,
     type LlmPersistedTurn,
     type MediaResolutionMetadata,
@@ -42,7 +43,10 @@ import { readProviderCostUsd } from "../cost/resolveLlmCallCost";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { estimateCost } from "../llm/costPolicy";
 import { emitLlmFailureLog } from "../llm/llmFailureLog";
+import { editViewOf } from "../llm/chatEditPatch";
+import { resolveChatEditReply, type ChatEditBase } from "../llm/chatEditTurn";
 import {
+    assertEditContextFits,
     buildMessagesWithHistory,
     buildParseFailureStructured,
     isGenerationParseFailure,
@@ -293,6 +297,37 @@ export class GenerateArtifact {
         return opened?.id;
     }
 
+    /**
+     * The version a chat follow-up edits (FOCUSED_EDIT_SPEC.md "Chat edit patches"). The declared
+     * base (`artifactBase`, AL-040) is read from storage, whole: the client's `currentArtifacts`
+     * are capped by the request schema and must not become the text the edits are applied to.
+     * Without a declared base, the artifacts the request carries are the base. Null when there is
+     * no existing version (a first generation).
+     */
+    private async resolveChatEditBase(projectId: string, body: LlmChatPreviewInput): Promise<ChatEditBase | null> {
+        const baseId = body.artifactBase?.parentSnapshotId;
+        if (baseId) {
+            const snapshot = await this.snapshotRepository.findById(projectId, baseId);
+            if (!snapshot) {
+                throw new HttpError("Artifact base not found", {
+                    statusCode: 409,
+                    code: "ARTIFACT_BASE_NOT_FOUND",
+                    userMessage: "La versione su cui applicare la modifica non esiste più. Ricarica il progetto e riprova.",
+                    details: { parentSnapshotId: baseId },
+                });
+            }
+            if (snapshot.artifacts.html || snapshot.artifacts.css || snapshot.artifacts.js) {
+                return { view: editViewOf(snapshot.artifacts), snapshotId: snapshot.id };
+            }
+            return null;
+        }
+        const current = body.currentArtifacts;
+        if (current && (current.html || current.css || current.js)) {
+            return { view: editViewOf(current) };
+        }
+        return null;
+    }
+
     private async run(
         input: GenerateArtifactInput,
         startedAt: number,
@@ -319,6 +354,8 @@ export class GenerateArtifact {
             && (body.currentArtifacts.html || body.currentArtifacts.css || body.currentArtifacts.js)
         );
         const sectionOpts = tryBuildSectionContextOpts(isFocusedMode, body);
+        // Chat edit patches: a follow-up on an existing version edits that version, seen whole.
+        const chatEditBase = isFocusedMode ? null : await this.resolveChatEditBase(input.projectId, body);
         const context = await this.resolvePromptExecution.execute({
             projectId: input.projectId,
             userId: input.userId,
@@ -333,6 +370,7 @@ export class GenerateArtifact {
                 focusContext: body.focusContext!,
                 pageMap: sectionOpts?.pageMap,
             } : undefined,
+            chatEditMode: Boolean(chatEditBase),
             pipelineRunId: body.pipelineRunId,
         });
         const effectiveSystemPrompt = context.systemPrompt;
@@ -344,7 +382,18 @@ export class GenerateArtifact {
             body.currentArtifacts,
             body.focusContext,
             sectionOpts,
+            chatEditBase?.view,
         );
+        // Refused before anything is spent: the whole version must fit, it is never cut.
+        const editContext = chatEditBase
+            ? {
+                base: chatEditBase,
+                estimatedPromptTokens: assertEditContextFits({
+                    messages,
+                    maxCompletionTokens: resolveChatPreviewMaxTokens(body.max_tokens),
+                }).estimatedPromptTokens,
+            }
+            : undefined;
         assertPromptTraceParity({
             effectiveSystemPrompt,
             layers: context.promptLayers,
@@ -436,6 +485,22 @@ export class GenerateArtifact {
 
         const result = await this.finalize({
             input, startedAt, body, context, messages, isFocusedMode, reply, promptExecutionLogId,
+            editContext,
+            repair: (repairMessages) => this.dispatchSingle({
+                endpoint,
+                headers,
+                requestBody: JSON.stringify(buildChatCompletionRequestBody({
+                    provider: context.providerCatalog.provider,
+                    model: context.modelId,
+                    maxTokens: resolveChatPreviewMaxTokens(body.max_tokens),
+                    temperature: body.temperature ?? 0.4,
+                    messages: repairMessages,
+                    thinkingBudget: body.thinking_budget,
+                })),
+                context,
+                messages: repairMessages,
+                signal: input.abortSignal,
+            }),
         });
         journal.journalClosed();
         if (body.conversationId) {
@@ -450,9 +515,10 @@ export class GenerateArtifact {
         requestBody: string;
         context: LlmRuntimeContext;
         messages: LlmMessage[];
+        signal?: AbortSignal;
     }): Promise<ProviderReply> {
         const { context } = args;
-        const sfRes = await fetch(args.endpoint, { method: "POST", headers: args.headers, body: args.requestBody });
+        const sfRes = await fetch(args.endpoint, { method: "POST", headers: args.headers, body: args.requestBody, signal: args.signal });
         const sfJson = await sfRes.json().catch(() => ({}));
 
         if (!sfRes.ok) {
@@ -788,7 +854,7 @@ export class GenerateArtifact {
             || result.structured?.chat?.summary?.trim()
             || EMPTY_REPLY_CONTENT).slice(0, 50000);
         const message = addMessageSchema.parse({
-            role: result.generationParseError ? "error" : "assistant",
+            role: result.generationParseError || result.chatEdit?.applied === false ? "error" : "assistant",
             content,
             metadata: {
                 model: result.model,
@@ -818,7 +884,10 @@ export class GenerateArtifact {
         const artifacts = result.structured?.artifacts;
         const committable = Boolean(artifacts?.html)
             && result.focusPatchApplied !== false
-            && result.generationParseError !== true;
+            && result.generationParseError !== true
+            // Chat edit patches: failed edits and chat-only answers produce no version.
+            && result.chatEdit?.applied !== false
+            && result.chatEdit?.mode !== "none";
         if (!committable || !artifacts) return persisted;
 
         // A form the model declared but described wrongly is refused by the contract: the page
@@ -852,7 +921,7 @@ export class GenerateArtifact {
                 serviceManifest: result.structured?.serviceManifest,
                 // In focused-patch mode the raw reply has artifacts.html=""; the merged html above
                 // is the version, and re-parsing the raw reply would overwrite it with empty.
-                rawLlmResponse: result.focusPatchApplied ? undefined : (result.rawResponse ?? undefined),
+                rawLlmResponse: result.focusPatchApplied || result.chatEdit?.mode === "patch" ? undefined : (result.rawResponse ?? undefined),
                 // AL-029: the element (or code selection) this generation targeted.
                 focusContext: body.focusContext,
                 metadata: {
@@ -928,8 +997,12 @@ export class GenerateArtifact {
         isFocusedMode: boolean;
         reply: ProviderReply;
         promptExecutionLogId: string;
+        /** Chat edit patches: the base version and what of it was sent. */
+        editContext?: { base: ChatEditBase; estimatedPromptTokens: number };
+        /** The one repair call of a chat edit, dispatched like the first one but not streamed. */
+        repair: (messages: LlmMessage[]) => Promise<ProviderReply>;
     }): Promise<LlmChatPreviewResult> {
-        const { input, body, context, messages, isFocusedMode, reply, promptExecutionLogId } = args;
+        const { input, body, context, messages, isFocusedMode, reply, promptExecutionLogId, editContext } = args;
         const streaming = input.transport === "stream";
         const rawReply = reply.rawReply;
 
@@ -940,6 +1013,48 @@ export class GenerateArtifact {
             hasCurrentArtifacts: Boolean(body.currentArtifacts?.html),
         });
         let structured = parsed.structured ?? buildParseFailureStructured();
+
+        // ── Chat edit patches: edits applied to the base version (at most one repair call) ──
+        let chatEdit: LlmChatEditOutcome | undefined;
+        let repairReply: ProviderReply | undefined;
+        let repairRawReply: string | undefined;
+        if (editContext && !generationParseError && parsed.structured) {
+            if (reply.finishReason === "length" && (parsed.structured.edits || parsed.structured.editIssues)) {
+                // A cut-off edit list parses after repair with its last edits missing: applying it
+                // would commit a change other than the one the model was writing.
+                chatEdit = {
+                    mode: "patch",
+                    edits: parsed.structured.edits?.length ?? 0,
+                    applied: false,
+                    repairUsed: false,
+                    failures: [{ index: parsed.structured.edits?.length ?? 0, reason: "invalid", detail: "the reply was cut off at the output limit" }],
+                    baseSnapshotId: editContext.base.snapshotId,
+                };
+                structured = {
+                    ...structured,
+                    artifacts: { html: "", css: "", js: "" },
+                    chat: {
+                        summary: "La risposta del modello si è interrotta al limite di lunghezza, quindi le modifiche non sono state applicate. Nessuna nuova versione è stata salvata.",
+                        bullets: ["La pagina resta quella precedente."],
+                        nextActions: ["Riprova chiedendo una modifica più piccola alla volta."],
+                    },
+                };
+            } else {
+                const turn = await resolveChatEditReply({
+                    structured: parsed.structured,
+                    rawReply,
+                    base: editContext.base,
+                    messages,
+                    repair: async (repairMessages) => {
+                        repairReply = await args.repair(repairMessages);
+                        return repairReply;
+                    },
+                });
+                structured = turn.structured;
+                chatEdit = turn.outcome;
+                repairRawReply = turn.repairRawReply;
+            }
+        }
         let mediaResolutionMetadata: MediaResolutionMetadata | undefined;
         let focusPatchApplied: boolean | undefined;
         let focusPatchParseError: boolean | undefined;
@@ -1043,7 +1158,7 @@ export class GenerateArtifact {
                         conversationId: body.conversationId,
                         focusPatchApplied,
                     },
-                    mode: isFocusedMode ? "focused_edit" : "initial_generation",
+                    mode: isFocusedMode || chatEdit?.mode === "patch" ? "focused_edit" : "initial_generation",
                     // Forward deterministic media-resolution steps to the caller in real time.
                     ...(sink?.mediaProgress ? { onProgress: (event: MediaProgressEvent) => sink.mediaProgress!(event) } : {}),
                 });
@@ -1065,11 +1180,25 @@ export class GenerateArtifact {
             }
         }
         const formattedReply = (parsed.parseValid || focusPatchParseError || generationParseError) ? buildFormattedReply(structured) : rawReply;
-        const resolvedUsage = resolveUsageWithFallback({
+        const firstUsage = resolveUsageWithFallback({
             usage: reply.usage,
             messages,
             outputText: rawReply,
         });
+        // A chat edit repair is part of the same turn: its tokens and cost are the turn's.
+        const repairUsage = repairReply
+            ? resolveUsageWithFallback({ usage: repairReply.usage, messages, outputText: repairReply.rawReply })
+            : undefined;
+        const resolvedUsage = repairUsage
+            ? {
+                promptTokens: firstUsage.promptTokens + repairUsage.promptTokens,
+                completionTokens: firstUsage.completionTokens + repairUsage.completionTokens,
+                totalTokens: firstUsage.totalTokens + repairUsage.totalTokens,
+            }
+            : firstUsage;
+        const providerCostUsd = repairReply && (reply.providerCostUsd !== undefined || repairReply.providerCostUsd !== undefined)
+            ? (reply.providerCostUsd ?? 0) + (repairReply.providerCostUsd ?? 0)
+            : reply.providerCostUsd;
         this.userRepository.incrementTokensConsumed(input.userId, resolvedUsage.totalTokens).catch(() => { });
 
         const result: LlmChatPreviewResult = {
@@ -1094,6 +1223,7 @@ export class GenerateArtifact {
             mediaResolution: mediaResolutionMetadata,
             focusPatchApplied,
             focusPatchParseError,
+            ...(chatEdit ? { chatEdit } : {}),
             generationParseError: generationParseError || undefined,
             provider: context.providerCatalog.provider,
             model: context.modelId,
@@ -1103,7 +1233,7 @@ export class GenerateArtifact {
                 {
                     capability: body.capability,
                     tokenUsage: resolvedUsage,
-                    providerCostUsd: reply.providerCostUsd,
+                    providerCostUsd,
                 },
                 costPolicy(),
             ),
@@ -1174,6 +1304,26 @@ export class GenerateArtifact {
                 },
             });
         }
+        if (chatEdit) {
+            ExecutionLogger.instance.emit({
+                projectId: input.projectId,
+                conversationId: body.conversationId,
+                domain: "llm",
+                eventType: chatEdit.applied ? "chat_edit_applied" : "chat_edit_failed",
+                level: chatEdit.applied ? "info" : "warn",
+                status: chatEdit.applied ? "success" : "failure",
+                durationMs: result.durationMs,
+                metadata: {
+                    mode: chatEdit.mode,
+                    edits: chatEdit.edits,
+                    repairUsed: chatEdit.repairUsed,
+                    rewriteDeclared: chatEdit.rewriteDeclared,
+                    failures: chatEdit.failures,
+                    completionTokens: result.usage?.completionTokens,
+                    ...streamingMeta,
+                },
+            });
+        }
         // ── end execution log ─────────────────────────────────────────────
 
         // ── I11: durable journal completion, AWAITED before the result is delivered ──
@@ -1198,6 +1348,19 @@ export class GenerateArtifact {
             // The reply before parsing and repair: proves not only WHICH prompt produced the
             // artifact but what the model actually emitted.
             rawResponse: result.rawResponse,
+            ...(chatEdit && editContext ? {
+                chatEdit: {
+                    ...chatEdit,
+                    context: {
+                        htmlChars: editContext.base.view.html.length,
+                        cssChars: editContext.base.view.css.length,
+                        jsChars: editContext.base.view.js.length,
+                        estimatedPromptTokens: editContext.estimatedPromptTokens,
+                    },
+                    ...(repairRawReply !== undefined ? { repairRawResponse: repairRawReply } : {}),
+                    ...(repairUsage ? { repairCompletionTokens: repairUsage.completionTokens } : {}),
+                },
+            } : {}),
         });
         if (streaming) {
             await completion.catch(() => { });
@@ -1212,7 +1375,7 @@ export class GenerateArtifact {
             projectId: input.projectId,
             resourceType: ResourceType.LLM_CHAT,
             resourceSubtype: context.modelId,
-            providerCostUsd: reply.providerCostUsd,
+            providerCostUsd,
             precomputedTotalEur: result.costEstimate?.amount,
             units: result.usage ? {
                 promptTokens: result.usage.promptTokens,

@@ -12,6 +12,8 @@
  *   tryBuildSectionContextOpts()   — extract section-aware focused-edit context
  *   resolveUsageWithFallback()     — normalise token usage from provider or estimate
  *   buildMessagesWithHistory()     — assemble final message array for the provider
+ *   dedupeHistory()                — drop repeated history entries
+ *   assertEditContextFits()        — refuse a chat edit whose prompt would not fit the model
  *
  * Types:
  *   HistoryMessage                 — { role, content } pair from chat history
@@ -27,6 +29,8 @@ import {
     type PageSection,
 } from "./sectionContextExtractor";
 import { env } from "../../config";
+import { HttpError } from "../../presentation/http/errors/httpError";
+import { buildCurrentCodeBlock, type ChatEditArtifacts } from "./chatEditPatch";
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
@@ -193,6 +197,54 @@ export function resolveUsageWithFallback(input: {
     };
 }
 
+/**
+ * Drops history entries that repeat the one before them, and a last entry that repeats the message
+ * being sent: the same text twice costs tokens and tells the model nothing (13 of 24 stored
+ * follow-ups carried such a pair, PROMPT_PIPELINE_AND_CONTRACTS_REVIEW §3.5).
+ */
+export function dedupeHistory(history: HistoryMessage[], userMessage: string): HistoryMessage[] {
+    const out: HistoryMessage[] = [];
+    for (const msg of history) {
+        const previous = out[out.length - 1];
+        if (previous && previous.content.trim() === msg.content.trim()) continue;
+        out.push(msg);
+    }
+    const last = out[out.length - 1];
+    if (last?.role === "user" && last.content.trim() === userMessage.trim()) out.pop();
+    return out;
+}
+
+/** Characters per token assumed when checking that an edit prompt fits: code tokenizes densely. */
+const EDIT_CONTEXT_CHARS_PER_TOKEN = 3;
+
+/**
+ * Chat edit patches send the whole version (FOCUSED_EDIT_SPEC.md "Chat edit patches"). When the
+ * prompt plus the output reserve would not fit the model's context, the turn is refused here,
+ * before anything is spent — the version is never cut to make it fit (Rule Zero).
+ */
+export function assertEditContextFits(input: {
+    messages: LlmMessage[];
+    maxCompletionTokens: number;
+    contextTokens?: number;
+}): { estimatedPromptTokens: number } {
+    const contextTokens = input.contextTokens ?? env.LLM_MODEL_CONTEXT_TOKENS;
+    const chars = input.messages.reduce((sum, message) => sum + message.content.length, 0);
+    const estimatedPromptTokens = Math.ceil(chars / EDIT_CONTEXT_CHARS_PER_TOKEN);
+    if (estimatedPromptTokens + input.maxCompletionTokens > contextTokens) {
+        throw new HttpError("Artifact too large for the model context", {
+            statusCode: 413,
+            code: "ARTIFACT_CONTEXT_TOO_LARGE",
+            userMessage: "Il progetto è troppo grande per essere modificato in chat con questo modello: il codice intero non entra nel suo contesto. Scegli un modello con un contesto più ampio, oppure seleziona l'elemento da modificare con l'ispettore.",
+            details: {
+                estimatedPromptTokens,
+                maxCompletionTokens: input.maxCompletionTokens,
+                contextTokens,
+            },
+        });
+    }
+    return { estimatedPromptTokens };
+}
+
 export function buildMessagesWithHistory(
     systemPrompt: string,
     userMessage: string,
@@ -200,9 +252,14 @@ export function buildMessagesWithHistory(
     currentArtifacts?: { html?: string; css?: string; js?: string } | null,
     focusContext?: LlmFocusContext,
     sectionContextOpts?: SectionContextOpts,
+    /**
+     * Chat edit patches: the version the model edits, as it sees it (no platform ids). When set,
+     * it is sent whole as the head of the last user message and `currentArtifacts` is ignored.
+     */
+    editView?: ChatEditArtifacts,
 ): { messages: LlmMessage[]; historyIncluded: number } {
     // ── History normalisation ────────────────────────────────────────────────
-    let normalizedHistory = history
+    let normalizedHistory = dedupeHistory(history, userMessage)
         .slice(-MAX_HISTORY_MESSAGES)
         .map((msg) => ({
             ...msg,
@@ -249,7 +306,10 @@ export function buildMessagesWithHistory(
     // ── Artifact / section context block ────────────────────────────────────
     let artifactBlock = "";
 
-    if (sectionContextOpts) {
+    if (editView) {
+        // CHAT EDIT path: the whole version, one labelled block per file, never truncated.
+        artifactBlock = buildCurrentCodeBlock(editView);
+    } else if (sectionContextOpts) {
         // SECTION-AWARE path: send only the containing section + page map + filtered CSS.
         const jsRaw = currentArtifacts?.js ?? "";
         const MAX_JS_CHARS = 4000;
@@ -295,7 +355,11 @@ export function buildMessagesWithHistory(
 
     // ── History budget selection ─────────────────────────────────────────────
     const fixedChars = systemPrompt.length + finalUserContent.length + 100;
-    const budgetForHistory = Math.min(MAX_HISTORY_CHARS, MAX_CONTEXT_CHARS - fixedChars);
+    // In edit mode the size check is assertEditContextFits (tokens against the model's context);
+    // the whole version must not squeeze the history to nothing, so history has its own cap.
+    const budgetForHistory = editView
+        ? MAX_HISTORY_CHARS
+        : Math.min(MAX_HISTORY_CHARS, MAX_CONTEXT_CHARS - fixedChars);
 
     const selected: HistoryMessage[] = [];
     let usedChars = 0;

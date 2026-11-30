@@ -110,14 +110,41 @@ export interface PromptExecutionLog {
      * traceability depends on it.
      */
     resumedFromPromptExecutionId?: string;
+    /**
+     * Chat edit patches (FOCUSED_EDIT_SPEC.md): how a follow-up on an existing version was carried
+     * out, and what of that version was sent. Absent on every other generation.
+     */
+    chatEdit?: PromptExecutionChatEdit;
     createdAt: Date;
+}
+
+export interface PromptExecutionChatEdit {
+    mode: "patch" | "rewrite" | "none";
+    /** Edits in the model's reply (first call). */
+    edits: number;
+    applied: boolean;
+    repairUsed: boolean;
+    failures?: Array<{ index: number; file?: string; reason: string; matches?: number; detail?: string }>;
+    rewriteReason?: string;
+    rewriteDeclared?: boolean;
+    baseSnapshotId?: string;
+    /**
+     * What of the version was sent: the whole of each file, at the head of the last user message
+     * (the system prompt and the history before it form the prefix a provider can cache; the
+     * repair call repeats the whole first exchange as its prefix).
+     */
+    context: { htmlChars: number; cssChars: number; jsChars: number; estimatedPromptTokens: number };
+    /** The repair call's reply as it arrived, when one was made. */
+    repairRawResponse?: string;
+    /** Completion tokens of the repair call (already included in `usage`). */
+    repairCompletionTokens?: number;
 }
 
 /** Fields known before the provider call is dispatched — everything result-dependent is filled in later via `complete()`. */
 export type NewPendingPromptExecution = Omit<
     PromptExecutionLog,
     "id" | "createdAt" | "status" | "durationMs" | "usage" | "mediaResolutionSummary" | "costEstimate" | "errorMessage"
-    | "finishReason" | "reasoningTrace" | "rawResponse"
+    | "finishReason" | "reasoningTrace" | "rawResponse" | "chatEdit"
 >;
 
 /**
@@ -141,6 +168,7 @@ export type PromptExecutionCompletion =
         finishReason?: string;
         reasoningTrace?: string;
         rawResponse?: string;
+        chatEdit?: PromptExecutionChatEdit;
     }
     | {
         status: "failed";
