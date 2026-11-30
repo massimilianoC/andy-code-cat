@@ -10,6 +10,24 @@ database.
 
 ---
 
+## 2026.11.30.3 — Temporary redirects for site addresses
+
+### Fixes
+
+- Site links that arrive on the app host, and `/{slug}` → `/{slug}/`, now redirect with **302**
+  instead of 301. Browsers remember a 301 for good, so removing a short link or changing the public
+  domain would have left visitors on the old address; site addresses are configurable.
+- Tests: the asynchronous admin audit row is awaited for up to 5 s, and the rate-limit tests keep
+  one listening server for the whole test (`withServer`) instead of one per request — under the
+  full suite a reused ephemeral port sent requests to a closed server or another worker's app.
+
+### Upgrade notes
+
+- None. A reverse proxy in front of the stack that issues its own 301s for site paths should be
+  switched to 302 as well.
+
+---
+
 ## 2026.11.30.2 — Short links and hosting-reserved names for subdomain addresses
 
 ### Features
