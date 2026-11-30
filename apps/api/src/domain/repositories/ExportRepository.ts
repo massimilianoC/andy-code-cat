@@ -1,4 +1,4 @@
-import type { ExportRecord, ExportStatus, AssetPlaceholder, ExportSourceType } from "../entities/ExportRecord";
+import type { ExportRecord, ExportStatus, AssetPlaceholder, ExportSourceType, ExportDataSummary } from "../entities/ExportRecord";
 
 export interface ExportRepository {
     create(input: {
@@ -16,6 +16,7 @@ export interface ExportRepository {
     updateReady(id: string, data: {
         fileSize: number;
         fileSha256: string;
+        data?: ExportDataSummary;
     }): Promise<ExportRecord | null>;
 
     updateFailed(id: string, errorMessage: string): Promise<ExportRecord | null>;

@@ -215,6 +215,39 @@ POST /v1/projects/:projectId/export/layer1
 6. GET /v1/exports/:exportId → { status: 'ready', downloadCount: 1 }
 ```
 
+### B1.6 Project data in the ZIP
+
+Status: implemented (2026-11-30). Opt-in, per export.
+
+**Body:** `{ snapshotId?, includeData: true, dataResponsibility: { accepted: true, noticeVersion } }`
+(`exportLayer1Schema`, `packages/contracts/src/assets.ts`). `includeData` without the declaration, with
+`accepted` other than `true`, or with a `noticeVersion` other than `DATA_EXPORT_RESPONSIBILITY_VERSION`
+is refused (400). The declaration text lives in `apps/web/i18n/*.json`
+(`workspace.exportData.declaration`); changing it means bumping the version constant.
+
+**Order in `ExportLayer1Zip`:** the acceptance is recorded on the project
+(`Project.dataExportResponsibility = { noticeVersion, acceptedAt, userId }`, kept after the 24 h
+export record expires, removed with the project) **before** any data is read; if it cannot be
+recorded the export is refused. Then every capability of the `ProjectDataRegistry` is dumped — the
+same port as the data panel, so a new capability is exported without further wiring.
+
+**ZIP content (rebuilt at every export):**
+
+```
+data/
+├── <capability>.json   ← one MongoDB Extended JSON document per line (mongoimport default format)
+├── manifest.json       ← exportedAt, declaration version, per capability: exported/total/truncated
+└── README.md           ← table of files, mongoimport commands, the declaration's obligations
+```
+
+Each document: `{ _id, groupId, createdAt: { "$date": … }, data }`. At most
+`PROJECT_DATA_EXPORT_MAX_RECORDS` per capability (newest first); a truncated capability is stated in
+`manifest.json` and in both READMEs, never dropped silently. The export record stores the summary
+(`data: { noticeVersion, acceptedAt, capabilities[] }`).
+
+**Web:** the ⬇ ZIP button opens `ExportZipDialog`: "Includi i dati del progetto" reveals the
+declaration; the export button stays disabled until it is accepted. Each opening starts unchecked.
+
 ---
 
 ## Feature 1 — ZIP Export (Layer 1, original section)

@@ -63,5 +63,18 @@ export interface Project {
      */
     outputLanguage?: string;
     serviceConfig?: ProjectServiceConfig;
+    /** Latest acceptance of the data responsibility declaration for ZIP exports with data. */
+    dataExportResponsibility?: DataExportResponsibility;
     createdAt: Date;
+}
+
+/**
+ * The owner declared, before exporting the project's data in a ZIP, that they take responsibility
+ * as controller for it. Kept on the project (the export record expires after 24 h) and removed
+ * with it.
+ */
+export interface DataExportResponsibility {
+    noticeVersion: string;
+    acceptedAt: Date;
+    userId: string;
 }

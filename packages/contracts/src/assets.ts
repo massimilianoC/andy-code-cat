@@ -22,9 +22,30 @@ export const uploadProjectAssetSchema = z.object({
     // file is handled by multer, this schema validates any extra body fields if needed
 });
 
+/**
+ * Version of the declaration the owner accepts before a ZIP export includes the project's data
+ * (EXPORT_AND_PUBLISH_SPEC.md, "Project data in the ZIP"). Bump it whenever the text in
+ * apps/web/i18n (`workspace.exportData.declaration`) changes: an acceptance of an older text is refused.
+ */
+export const DATA_EXPORT_RESPONSIBILITY_VERSION = "2026-11-30";
+
 export const exportLayer1Schema = z.object({
     snapshotId: z.string().uuid().optional(),
     conversationId: z.string().min(1).optional(),
+    /** Adds a MongoDB-importable dump of every project data capability under data/. */
+    includeData: z.boolean().optional(),
+    /** Required with includeData: the owner takes responsibility, as controller, for the exported data. */
+    dataResponsibility: z.object({
+        accepted: z.literal(true),
+        noticeVersion: z.string().min(1).max(32),
+    }).strict().optional(),
+}).superRefine((input, ctx) => {
+    if (!input.includeData) return;
+    if (!input.dataResponsibility) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["dataResponsibility"], message: "Including the project data requires accepting the data responsibility declaration" });
+    } else if (input.dataResponsibility.noticeVersion !== DATA_EXPORT_RESPONSIBILITY_VERSION) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["dataResponsibility", "noticeVersion"], message: "The accepted declaration is not the current one: reload the page and accept it again" });
+    }
 });
 
 export type ExportLayer1Input = z.infer<typeof exportLayer1Schema>;

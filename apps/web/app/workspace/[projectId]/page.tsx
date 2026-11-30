@@ -60,6 +60,7 @@ import ProjectConfigPopup from "../../../components/ProjectConfigPopup";
 import MediaInspectorPanel from "../../../components/MediaInspectorPanel";
 import { LlmProviderErrorDialog, type LlmProviderErrorDialogState } from "../../../components/LlmProviderErrorDialog";
 import { MediaGrid, type MediaItem } from "@/components/media";
+import { ExportZipDialog } from "@/components/exports/ExportZipDialog";
 import { ChevronDown, Columns2, FileText, ImageIcon, Loader2, Mic, Paperclip, RefreshCw, Settings, Square, X } from "lucide-react";
 import { uploadProjectAsset, getProjectAsset, updateProjectAsset } from "../../../lib/api/assets";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
@@ -474,6 +475,7 @@ function WorkspacePageContent() {
 
     // Preview refresh feedback
     const [previewRefreshing, setPreviewRefreshing] = useState(false);
+    const [exportDialogOpen, setExportDialogOpen] = useState(false);
     const [previewPending, setPreviewPending] = useState(false);
     // Watchdog: bumped when iframe fails to fire onLoad within timeout
     const [previewForceKey, setPreviewForceKey] = useState(0);
@@ -3993,13 +3995,22 @@ function WorkspacePageContent() {
                                 type="button"
                                 className="secondary"
                                 disabled={exportState === "loading"}
-                                onClick={handleExportLayer1}
+                                onClick={() => setExportDialogOpen(true)}
                                 style={{ fontSize: "0.72rem", padding: "0.18rem 0.5rem" }}
                                 title={exportState === "error" ? (exportError ?? t("workspace.ui.exportError")) : t("workspace.ui.exportTitle")}
                             >
                                 {exportState === "loading" ? "⏳" : "⬇ ZIP"}
                             </button>
                         )}
+                        <ExportZipDialog
+                            open={exportDialogOpen}
+                            busy={exportState === "loading"}
+                            onClose={() => setExportDialogOpen(false)}
+                            onExport={(options) => {
+                                setExportDialogOpen(false);
+                                void handleExportLayer1(options);
+                            }}
+                        />
                         {artifacts && (
                             <div ref={captureDropdownRef} style={{ position: "relative" }}>
                                 <button

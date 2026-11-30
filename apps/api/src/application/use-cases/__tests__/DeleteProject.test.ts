@@ -58,6 +58,7 @@ function projectRepo(over: Partial<ProjectRepository> = {}): ProjectRepository {
         listForUser: vi.fn(),
         findByIdForUser: vi.fn(async () => project()),
         findById: vi.fn(),
+        recordDataExportResponsibility: vi.fn(async () => true),
         deleteById: vi.fn(async () => true),
         rename: vi.fn(),
         update: vi.fn(),

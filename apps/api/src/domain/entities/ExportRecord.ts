@@ -25,4 +25,12 @@ export interface ExportRecord {
     errorMessage?: string;
     createdAt: Date;
     readyAt?: Date;
+    /** Present when the ZIP includes the project's data (data/). */
+    data?: ExportDataSummary;
+}
+
+export interface ExportDataSummary {
+    noticeVersion: string;
+    acceptedAt: Date;
+    capabilities: Array<{ capability: string; exported: number; total: number; truncated: boolean }>;
 }

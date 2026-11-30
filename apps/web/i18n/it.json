@@ -1143,6 +1143,19 @@
     },
     "recovery": {
       "resumeLoaded": "Contesto recuperato dalla generazione interrotta: il brief, la risposta parziale e il ragionamento del modello. Invia per continuare da lì."
+    },
+    "exportData": {
+      "title": "Esporta ZIP",
+      "description": "Il pacchetto viene ricalcolato a ogni export: HTML, CSS, JS, screenshot e README.",
+      "include": "Includi i dati del progetto",
+      "includeHint": "Moduli inviati, classifiche e gli altri dati salvati dal sito, in file JSON importabili in MongoDB (mongoimport). Possono contenere dati personali.",
+      "declarationTitle": "Dichiarazione di responsabilità",
+      "declaration": "Esportando questi dati diventano una copia sotto il tuo controllo, fuori dalla piattaforma. Come titolare del trattamento ti assumi la responsabilità della loro gestione:\n• conservarli in modo sicuro e usarli solo per le finalità indicate nell'informativa mostrata a chi li ha inviati;\n• rispondere alle richieste degli interessati (accesso, rettifica, cancellazione) anche per questa copia;\n• cancellarli quando non sono più necessari.\nLa piattaforma registra data e versione di questa dichiarazione.",
+      "accept": "Ho letto e accetto: mi assumo la responsabilità dei dati esportati",
+      "version": "Versione del testo: {{version}}",
+      "cancel": "Annulla",
+      "exportSite": "Esporta il sito",
+      "exportWithData": "Esporta sito e dati"
     }
   },
   "aiUsagePanel": {
