@@ -29,7 +29,7 @@ import { buildPreviewDoc } from "@/lib/preview/buildPreviewDoc";
 import { fetchThumbnailBlobUrl } from "@/components/ProjectCard";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, PAUSE_ITEMS, type PauseItem } from "@/components/arcade/ArcadeSheets";
-import { ARCADE_SHELL_SOURCE, injectArcadeRuntime, parseArcadeGameMessage, type ArcadeGameConfig } from "@/lib/arcade/arcadeRuntime";
+import { ARCADE_SHELL_SOURCE, parseArcadeGameMessage, type ArcadeGameConfig } from "@/lib/arcade/arcadeRuntime";
 import {
     ACTION_KEY, ARCADE_ACTIONS, DEFAULT_BINDINGS, connectedPads, describeBinding, detectBinding, loadBindings, saveBindings,
     useArcadeGamepad, type ArcadeAction, type GamepadBindings,
@@ -310,8 +310,9 @@ export default function ArcadePage() {
         setRecentGames(rememberPlayedGame(project.id));
         try {
             const { snapshot } = await getPreviewSnapshot(token, project.id, project.activeSnapshotId);
-            const { doc } = buildPreviewDoc(snapshot.artifacts.html, snapshot.artifacts.css, snapshot.artifacts.js);
-            setGameDoc(injectArcadeRuntime(doc));
+            // Inside the shell every game gets the Arcade SDK, also one that never names it.
+            const { doc } = buildPreviewDoc(snapshot.artifacts.html, snapshot.artifacts.css, snapshot.artifacts.js, undefined, { forceModules: ["arcade"] });
+            setGameDoc(doc);
             setGameKey((key) => key + 1);
         } catch (e) {
             setNotice(e instanceof Error ? e.message : String(e));

@@ -54,7 +54,7 @@ describe("composeSystemPromptWithLayers — SSOT contract", () => {
         const layerS = result.layers.find((layer) => layer.id === "S")!;
 
         expect(result.composed.slice(layerV.span[0], layerV.span[1])).toContain("serviceManifest");
-        expect(result.composed.slice(layerV.span[0], layerV.span[1])).toContain("data-pf-form-id");
+        expect(result.composed.slice(layerV.span[0], layerV.span[1])).toContain("data-andy-form");
         expect(result.composed.slice(layerV.span[0], layerV.span[1])).toContain("serviceManifest appears ONLY in the top-level JSON response field");
         expect(result.composed.slice(layerV.span[0], layerV.span[1])).toContain("artifacts.js MUST NOT query the slot");
         expect(result.composed.slice(layerS.span[0], layerS.span[1])).not.toContain("serviceManifest");
