@@ -23,6 +23,8 @@ import { tryParseStructuredJson } from "../llm/llmParser";
 import { prepareArtifactServices } from "../platform-runtime/prepareArtifactServices";
 import { ExecutionLogger } from "../services/ExecutionLogger";
 import { SnapshotThumbnailJob } from "../services/SnapshotThumbnailJob";
+import { SystemNotifier } from "../services/SystemNotifier";
+import type { ProjectFormSettings } from "../../domain/entities/Project";
 import type { CreatePreviewSnapshot } from "./CreatePreviewSnapshot";
 
 export type RuntimePreviewSnapshot = PreviewSnapshot & { runtimePlan?: RuntimePlanV1 };
@@ -58,6 +60,8 @@ export class CommitArtifactVersion {
         private readonly projectRepository: ProjectRepository,
         private readonly previewSnapshotRepository: PreviewSnapshotRepository,
         private readonly createPreviewSnapshot: CreatePreviewSnapshot,
+        /** Default form settings for the project's owner (forms are active as soon as one is declared). */
+        private readonly defaultFormSettings: (userId: string) => Promise<ProjectFormSettings | null>,
     ) { }
 
     async execute(input: {
@@ -134,6 +138,7 @@ export class CommitArtifactVersion {
         const inheritedManifest = body.parentSnapshotId
             ? (await this.previewSnapshotRepository.findById(projectId, body.parentSnapshotId))?.serviceManifest
             : undefined;
+        const formSettings = await this.activateFormsIfDeclared(projectId, userId, project?.serviceConfig?.forms, body.serviceManifest ?? inheritedManifest);
         // Validate and prepare the response/thumbnail view, but persist only canonical LLM
         // artifacts. Runtime settings can then change without regenerating or mutating the
         // immutable snapshot.
@@ -141,7 +146,7 @@ export class CommitArtifactVersion {
         const compiledForms = prepareArtifactServices({
             artifacts,
             serviceManifest: body.serviceManifest ?? inheritedManifest,
-            formSettings: project?.serviceConfig?.forms,
+            formSettings,
             delivery: "inline-preview",
         });
         const runtimeArtifacts = compiledForms.artifacts;
@@ -231,7 +236,39 @@ export class CommitArtifactVersion {
             created,
             snapshot: created
                 ? { ...snapshot, artifacts: runtimeArtifacts, runtimePlan: compiledForms.runtimePlan }
-                : withConfiguredFormRuntime(snapshot, project?.serviceConfig?.forms),
+                : withConfiguredFormRuntime(snapshot, formSettings),
         };
     }
+
+    /**
+     * A version that declares a form, on a project without form settings, turns forms on with the
+     * platform defaults (capture, the account owner as controller). Without a valid default the
+     * owner is told, and the form stays unconfigured — never a form that silently goes nowhere.
+     */
+    private async activateFormsIfDeclared(
+        projectId: string,
+        userId: string,
+        current: ProjectFormSettings | undefined,
+        manifest: { forms?: unknown[] } | undefined,
+    ): Promise<ProjectFormSettings | undefined> {
+        if (current || !manifest?.forms?.length) return current;
+        const defaults = await this.defaultFormSettings(userId);
+        if (!defaults) {
+            SystemNotifier.instance.emit({
+                projectId,
+                userId,
+                audience: "both",
+                domain: "system",
+                severity: "warning",
+                title: "Modulo non attivato",
+                message: "Il sito contiene un modulo, ma la piattaforma non ha potuto attivarlo da sola: configuralo nelle impostazioni del progetto (Moduli).",
+                sourceEventType: "forms_default_unavailable",
+                metadata: {},
+            });
+            return undefined;
+        }
+        const updated = await this.projectRepository.updateFormSettings(projectId, userId, defaults);
+        return updated?.serviceConfig?.forms ?? defaults;
+    }
+
 }

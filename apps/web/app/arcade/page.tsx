@@ -24,6 +24,7 @@ import {
 } from "@/lib/api/arcade";
 import { ArcadeSaveBridge } from "@/lib/arcade/arcadeSaveBridge";
 import { inputGuardPassed, scoreEntryCommand } from "@/lib/arcade/scoreEntry";
+import { ARCADE_HANG_AFTER_MS, ARCADE_MAX_REPORTED_ERRORS } from "@andy-code-cat/contracts";
 import { buildPreviewDoc } from "@/lib/preview/buildPreviewDoc";
 import { fetchThumbnailBlobUrl } from "@/components/ProjectCard";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
@@ -207,6 +208,12 @@ export default function ArcadePage() {
     const frameRef = useRef<HTMLIFrameElement>(null);
     /** When the score entry or a sheet last opened: input right after it belongs to the game (scoreEntry.ts). */
     const inputOpenedAt = useRef(0);
+    /** SDK v4 says it is alive every second; a silent game can be left (ARCADE_SDK.md "Exit"). */
+    const lastAliveAt = useRef(0);
+    const gameSdkVersion = useRef(0);
+    const [hung, setHung] = useState(false);
+    const [gameErrors, setGameErrors] = useState<Array<{ kind: "script" | "blocked"; message: string; line?: number }>>([]);
+    const [errorsOpen, setErrorsOpen] = useState(false);
     const [paused, setPaused] = useState(false);
     const [pauseFocus, setPauseFocus] = useState(0);
     const [pendingScore, setPendingScore] = useState<number | null>(null);
@@ -312,7 +319,16 @@ export default function ArcadePage() {
         }
     }, [token, t, touch]);
 
+    const resetGameWatch = useCallback(() => {
+        setHung(false);
+        setGameErrors([]);
+        setErrorsOpen(false);
+        gameSdkVersion.current = 0;
+        lastAliveAt.current = Date.now();
+    }, []);
+
     const backToLibrary = useCallback(() => {
+        resetGameWatch();
         void leaveFullscreen();
         setView("library");
         setGame(null);
@@ -322,15 +338,16 @@ export default function ArcadePage() {
         setPendingScore(null);
         setSheet(null);
         if (token) void loadLibrary(token);
-    }, [token, loadLibrary]);
+    }, [token, loadLibrary, resetGameWatch]);
 
     const restartGame = useCallback(() => {
+        resetGameWatch();
         setPendingScore(null);
         setSheet(null);
         setPaused(false);
         setGameConfig(null);
         setGameKey((key) => key + 1);
-    }, []);
+    }, [resetGameWatch]);
 
     const showBoard = useCallback(async (project: Project, mode: Sheet["mode"], extra?: Partial<Sheet>) => {
         inputOpenedAt.current = Date.now();
@@ -396,6 +413,27 @@ export default function ArcadePage() {
         if (game) void showBoard(game, "gameover");
     }, [game, showBoard]);
 
+    // A game that stopped saying it is alive (SDK v4) is offered to be left or restarted. Only while
+    // the page is visible: a hidden tab throttles the game's timers.
+    useEffect(() => {
+        if (view !== "play" || !gameDoc) return;
+        lastAliveAt.current = Date.now();
+        const onVisible = () => { if (document.visibilityState === "visible") lastAliveAt.current = Date.now(); };
+        document.addEventListener("visibilitychange", onVisible);
+        const timer = setInterval(() => {
+            if (gameSdkVersion.current < 4 || document.visibilityState !== "visible") return;
+            if (Date.now() - lastAliveAt.current > ARCADE_HANG_AFTER_MS) {
+                setHung(true);
+                frameRef.current?.blur();
+                window.focus();
+            }
+        }, 1_000);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener("visibilitychange", onVisible);
+        };
+    }, [view, gameDoc, gameKey]);
+
     // Saves of the game being played, for the player signed in (one bridge per game).
     const gameId = game?.id ?? null;
     const saveBridge = useMemo(() => {
@@ -414,7 +452,19 @@ export default function ArcadePage() {
             if (!frameRef.current || event.source !== frameRef.current.contentWindow) return;
             const message = parseArcadeGameMessage(event.data);
             if (!message) return;
-            if (message.type === "ready") frameRef.current.focus();
+            if (message.type === "ready") {
+                frameRef.current.focus();
+                gameSdkVersion.current = message.version;
+                lastAliveAt.current = Date.now();
+            }
+            if (message.type === "alive") {
+                lastAliveAt.current = Date.now();
+                setHung(false);
+            }
+            if (message.type === "error") {
+                console.warn(`[arcade] game ${message.kind} error: ${message.message}${message.line ? ` (line ${message.line})` : ""}`);
+                setGameErrors((current) => current.length >= ARCADE_MAX_REPORTED_ERRORS ? current : [...current, { kind: message.kind, message: message.message, line: message.line }]);
+            }
             if (message.type === "exit") backToLibrary();
             if (message.type === "menu") pauseGame();
             if (message.type === "haptic") navigator.vibrate?.(message.ms);
@@ -526,6 +576,11 @@ export default function ArcadePage() {
             return;
         }
         if (view === "play") {
+            if (hung) {
+                if (action === "a" || action === "start") restartGame();
+                if (action === "b" || action === "select") backToLibrary();
+                return;
+            }
             if (pendingScore !== null) {
                 const command = scoreEntryCommand(action, inputOpenedAt.current, Date.now());
                 if (command === "left" || command === "previous") setInitialsSlot((s) => Math.max(0, s - 1));
@@ -544,10 +599,10 @@ export default function ArcadePage() {
             }
         }
     }, [sheet, sheetPrimary, sheetClose, view, libraryItems, columns, focus, shelf, openGame, showBoard, router, newFocus, turnWheel, createGame,
-        remap, pendingScore, initialsSlot, submitScore, skipScore, paused, pauseFocus, choosePause, resumeGame]);
+        remap, pendingScore, initialsSlot, submitScore, skipScore, paused, pauseFocus, choosePause, resumeGame, hung, restartGame, backToLibrary]);
 
     // Gamepad: in a running game, forward to the frame (SELECT opens the pause menu); everywhere else, drive the menus.
-    const inGame = view === "play" && pendingScore === null && !sheet && !paused;
+    const inGame = view === "play" && pendingScore === null && !sheet && !paused && !hung;
     useArcadeGamepad({
         enabled: !remap,
         onPress: (action) => {
@@ -882,6 +937,42 @@ export default function ArcadePage() {
                             className="absolute left-[max(0.5rem,env(safe-area-inset-left))] top-[max(0.5rem,env(safe-area-inset-top))] z-10 flex h-11 w-11 items-center justify-center rounded-full border-2 border-solid border-white/30 bg-black/45 text-lg text-white opacity-70 backdrop-blur active:scale-90 [@media(hover:hover)]:opacity-30 [@media(hover:hover)]:hover:opacity-100">
                             ⏸
                         </button>
+                    ) : null}
+                    {!hung && pendingScore === null && !sheet ? (
+                        <button type="button" onClick={backToLibrary} aria-label={t("arcade.exitGame")} title={t("arcade.exitGame")}
+                            className="absolute left-[calc(max(0.5rem,env(safe-area-inset-left))+3.25rem)] top-[max(0.5rem,env(safe-area-inset-top))] z-10 flex h-11 w-11 items-center justify-center rounded-full border-2 border-solid border-white/30 bg-black/45 text-lg text-white opacity-70 backdrop-blur active:scale-90 [@media(hover:hover)]:opacity-30 [@media(hover:hover)]:hover:opacity-100">
+                            ✕
+                        </button>
+                    ) : null}
+                    {gameErrors.length > 0 && !hung ? (
+                        <div className="absolute right-[max(0.5rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-10 max-w-[min(28rem,80vw)] text-right">
+                            <button type="button" onClick={() => setErrorsOpen((open) => !open)} aria-expanded={errorsOpen}
+                                className="rounded-full border-2 border-solid border-amber-400/60 bg-black/60 px-3 py-1 text-sm font-bold text-amber-300">
+                                ⚠ {t("arcade.gameErrors", { count: gameErrors.length })}
+                            </button>
+                            {errorsOpen ? (
+                                <ul className="mt-2 max-h-[50vh] space-y-1 overflow-y-auto rounded-lg bg-black/85 p-3 text-left text-xs text-amber-100">
+                                    {gameErrors.map((error, index) => (
+                                        <li key={index} className="break-words">
+                                            {error.kind === "blocked" ? "⛔ " : "✖ "}{error.message}{error.line ? ` (${t("arcade.errorLine", { line: error.line })})` : ""}
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : null}
+                        </div>
+                    ) : null}
+                    {hung ? (
+                        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-5 bg-black/90 px-8 text-center">
+                            <p className="text-3xl font-black text-yellow-300">{t("arcade.hungTitle")}</p>
+                            <p className="max-w-md text-slate-300">{t("arcade.hungBody")}</p>
+                            <div className="flex flex-wrap justify-center gap-3">
+                                <button type="button" onClick={restartGame} className="min-h-12 rounded-xl border-4 border-solid border-yellow-300 bg-yellow-300 px-5 text-lg font-bold text-black">{t("arcade.hungRestart")}</button>
+                                <button type="button" onClick={backToLibrary} className="min-h-12 rounded-xl border-4 border-solid border-slate-500 bg-transparent px-5 text-lg text-slate-100">{t("arcade.exitGame")}</button>
+                                <button type="button" onClick={() => { lastAliveAt.current = Date.now(); setHung(false); frameRef.current?.focus(); }}
+                                    className="min-h-12 rounded-xl border-2 border-solid border-slate-700 bg-transparent px-5 text-slate-300">{t("arcade.hungWait")}</button>
+                            </div>
+                            <p className="text-sm text-slate-500">{t("arcade.hungControls")}</p>
+                        </div>
                     ) : null}
 
                     {needsRotation ? (

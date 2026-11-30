@@ -1273,7 +1273,16 @@
       "fullscreen": "Schermo intero",
       "shelf": "Esci allo scaffale"
     },
-    "initialsControls": "START / Invio salva · A / Spazio lettera successiva · B lettera precedente · SELECT / Esc salta"
+    "initialsControls": "START / Invio salva · A / Spazio lettera successiva · B lettera precedente · SELECT / Esc salta",
+    "exitGame": "Esci dal gioco",
+    "gameErrors_one": "{{count}} errore del gioco",
+    "gameErrors_other": "{{count}} errori del gioco",
+    "errorLine": "riga {{line}}",
+    "hungTitle": "Il gioco non risponde",
+    "hungBody": "Da qualche secondo il gioco non dà segni di vita. Puoi riavviarlo, uscire o aspettare ancora.",
+    "hungRestart": "Riavvia",
+    "hungWait": "Aspetta",
+    "hungControls": "START / Invio riavvia · SELECT / Esc esce"
   },
   "projectData": {
     "title": "Dati del progetto",

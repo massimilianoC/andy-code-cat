@@ -1,3 +1,4 @@
+import { ARCADE_GAME_PRESET_IDS } from "@andy-code-cat/contracts";
 import { PRESET_MAP, type ProjectPreset } from "../../domain/entities/ProjectPreset";
 import type { ProjectAsset } from "../../domain/entities/ProjectAsset";
 import type { AssetEnrichmentTrace } from "../../domain/entities/AssetEnrichmentTrace";
@@ -230,11 +231,17 @@ export function buildLanguageLayer(bcp47: string): string {
  * This is structural protocol, not template craft: Layer S may advise which
  * fields make a good form, while Layer V alone owns the slot/envelope rules.
  */
+function isArcadeGamePreset(presetId: string | null | undefined): boolean {
+    return Boolean(presetId) && (ARCADE_GAME_PRESET_IDS as readonly string[]).includes(presetId as string);
+}
+
 export function buildServiceContractLayer(input: {
     presetId?: string | null;
     enabledCapabilities?: readonly "forms"[];
 }): string {
-    const formsEnabled = input.presetId === "form" || input.enabledCapabilities?.includes("forms");
+    // Owner decision 2026-11-30: a form, when present, is always an active platform form — the
+    // contract reaches every preset, except Arcade games, which are one screen without forms.
+    const formsEnabled = !isArcadeGamePreset(input.presetId) || input.enabledCapabilities?.includes("forms");
     if (!formsEnabled) return "";
 
     return [
@@ -258,7 +265,7 @@ export function buildServiceContractLayer(input: {
         "- Every field declares required and dataCategory (identity, contact, request, preference, consent, context).",
         "- Use null for optional structured-output properties that do not apply.",
         "- Newsletter forms keep email, privacy-acknowledgement and marketing-consent as distinct fields.",
-        "- successMessage must describe preparation or hand-off, never claim that a message was sent or delivered.",
+        "- successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.",
         "",
         "Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.",
     ].join("\n");
@@ -279,7 +286,7 @@ export function buildBaseConstraintsLayer(): string {
         "- Always deliver a COMPLETE, end-to-end, publish-ready result in this single response — a working POC/MVP, never a skeleton, outline, or scaffold.",
         "- NEVER return only a structure and defer the rest to 'next steps', 'future improvements', or 'you can now add…'. If you would propose a follow-up step to make it functional, do that work now instead.",
         "- Real, final content — not lorem ipsum, not 'TODO', not placeholder headings. Write the actual copy, labels, and data the artifact needs (invent credible, clearly-replaceable content when facts are unknown).",
-        "- Every feature, control, link and interaction you introduce MUST be fully implemented and working in artifacts.js: forms validate and handle submit, navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.",
+        "- Every feature, control, link and interaction you introduce MUST be fully implemented and working: forms are platform forms declared as the service contract says (never a hand-written submit, endpoint or simulated success), navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.",
         "- Prefer leveraging approved CDN libraries to reach a functional result rather than leaving behaviour unimplemented.",
         "- Match completeness to the format: a landing/website is publish-ready with full copy and working CTAs/forms; a slideshow has all its slides; a videogame is fully PLAYABLE (start → core loop → win/lose → restart) with real input handling and HUD, not just a title screen.",
         "- Token efficiency serves completeness, never the opposite: optimise by compact markup and reuse, NEVER by shrinking scope, truncating, or omitting parts. If the budget is tight, ship a smaller scope that is 100% functional rather than a larger one that is incomplete.",

@@ -27,7 +27,14 @@
 
 import { ARCADE_STATE_LIMITS, arcadeStateKeySchema, arcadeStateValueBytes, type ArcadeStateErrorCode } from "./arcadeState";
 
-export const ARCADE_SDK_VERSION = 3;
+export const ARCADE_SDK_VERSION = 4;
+
+/** The game says it is alive this often; the shell offers to leave when it has been silent for ARCADE_HANG_AFTER_MS. */
+export const ARCADE_ALIVE_EVERY_MS = 1_000;
+export const ARCADE_HANG_AFTER_MS = 5_000;
+/** Errors a game reports to the shell per session (the rest are counted, not sent). */
+export const ARCADE_MAX_REPORTED_ERRORS = 20;
+const MAX_ERROR_MESSAGE = 300;
 
 /** Presets whose projects appear on the Arcade shelf. */
 export const ARCADE_GAME_PRESET_IDS = ["videogame", "freerunner", "seriousgame", "game3d"] as const;
@@ -60,7 +67,9 @@ export type ArcadeGameMessage =
     | { source: typeof ARCADE_GAME_SOURCE; type: "config"; config: ArcadeGameConfig }
     | { source: typeof ARCADE_GAME_SOURCE; type: "haptic"; ms: number }
     | { source: typeof ARCADE_GAME_SOURCE; type: "save"; id: string; key: string; value: unknown }
-    | { source: typeof ARCADE_GAME_SOURCE; type: "load" | "remove"; id: string; key: string };
+    | { source: typeof ARCADE_GAME_SOURCE; type: "load" | "remove"; id: string; key: string }
+    | { source: typeof ARCADE_GAME_SOURCE; type: "alive" }
+    | { source: typeof ARCADE_GAME_SOURCE; type: "error"; kind: "script" | "blocked"; message: string; line?: number };
 
 export type ArcadeShellMessage =
     | { source: typeof ARCADE_SHELL_SOURCE; type: "key"; code: ArcadeKeyCode; down: boolean }
@@ -97,6 +106,14 @@ export function parseArcadeGameMessage(data: unknown): ArcadeGameMessage | null 
             return typeof message.ms === "number" && Number.isFinite(message.ms) && message.ms > 0
                 ? { source, type: "haptic", ms: Math.min(Math.round(message.ms), MAX_HAPTIC_MS) }
                 : null;
+        case "alive":
+            return { source, type: "alive" };
+        case "error": {
+            if (typeof message.message !== "string" || !message.message) return null;
+            const kind = message.kind === "blocked" ? "blocked" : "script";
+            const line = typeof message.line === "number" && Number.isInteger(message.line) && message.line > 0 ? message.line : undefined;
+            return { source, type: "error", kind, message: message.message.slice(0, MAX_ERROR_MESSAGE), ...(line ? { line } : {}) };
+        }
         case "save":
         case "load":
         case "remove": {
@@ -183,6 +200,7 @@ const RUNTIME_SOURCE = `(function () {
   var pending = {};
   var nextRequest = 1;
   var SAVE_KEY = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+  var reportedErrors = 0;
 
   function post(message) {
     if (!framed) return;
@@ -472,6 +490,32 @@ const RUNTIME_SOURCE = `(function () {
     }
   });
   window.addEventListener("blur", releaseAll);
+  // Inside the shell: say we are alive (a silent game can be left), report errors instead of
+  // losing them in a console nobody sees, and say so when a link or popup is blocked (the Arcade
+  // frame cannot navigate or open windows).
+  function reportError(kind, message, line) {
+    if (!framed || reportedErrors >= ${ARCADE_MAX_REPORTED_ERRORS}) return;
+    reportedErrors++;
+    post({ type: "error", kind: kind, message: String(message || "error").slice(0, ${MAX_ERROR_MESSAGE}), line: line || undefined });
+  }
+  if (framed) {
+    setInterval(function () { post({ type: "alive" }); }, ${ARCADE_ALIVE_EVERY_MS});
+    window.addEventListener("error", function (event) { reportError("script", event.message, event.lineno); });
+    window.addEventListener("unhandledrejection", function (event) {
+      var reason = event.reason;
+      reportError("script", reason && reason.message ? reason.message : String(reason));
+    });
+    document.addEventListener("click", function (event) {
+      var target = event.target;
+      var link = target && target.closest ? target.closest("a[href]") : null;
+      if (!link) return;
+      var href = link.getAttribute("href") || "";
+      if (href.charAt(0) === "#" || href.indexOf("javascript:") === 0) return;
+      event.preventDefault();
+      reportError("blocked", "Link blocked in the Arcade: " + href);
+    }, true);
+    window.open = function (url) { reportError("blocked", "Popup blocked in the Arcade: " + (url || "")); return null; };
+  }
   // A game that never called configure() is not page-locked: keep the arrows and Space from
   // scrolling the document under it (the game still receives the keys).
   var SCROLL_KEYS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Space: 1, PageUp: 1, PageDown: 1 };

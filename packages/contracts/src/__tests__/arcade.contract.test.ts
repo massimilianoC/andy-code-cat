@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
     ARCADE_RUNTIME_SOURCE, arcadeStickDirections, classifyArcadeGesture, injectArcadeRuntime, parseArcadeGameMessage, usesArcadeSdk,
 } from "../arcade";
@@ -54,7 +54,7 @@ function fakeBrowser(options: { touch?: boolean; framed?: boolean } = {}) {
 describe("arcade SDK runtime", () => {
     it("announces itself and posts scores within bounds", () => {
         const { window, posted } = fakeBrowser();
-        expect(posted[0]).toMatchObject({ source: "andy-arcade", type: "ready", version: 3 });
+        expect(posted[0]).toMatchObject({ source: "andy-arcade", type: "ready", version: 4 });
         const sdk = window.AndyArcade as { submitScore(n: unknown): void; version: number };
         sdk.submitScore(1234.9);
         sdk.submitScore(-5);
@@ -97,6 +97,25 @@ describe("arcade SDK runtime", () => {
 
         const published = fakeBrowser({ framed: false }).window.AndyArcade as Sdk;
         await expect(published.load("slot")).rejects.toMatchObject({ code: "STATE_UNAVAILABLE" });
+    });
+
+    it("reports script errors and blocked popups to the shell, and says it is alive", async () => {
+        vi.useFakeTimers();
+        try {
+            const { window, posted, fire } = fakeBrowser();
+            fire("error", { message: "boom is not defined", lineno: 42 });
+            fire("unhandledrejection", { reason: new Error("nope") });
+            expect((window.open as (url: string) => unknown)("https://example.com")).toBeNull();
+            vi.advanceTimersByTime(2_100);
+            expect(posted.filter((m) => m.type === "error")).toEqual([
+                { source: "andy-arcade", type: "error", kind: "script", message: "boom is not defined", line: 42 },
+                { source: "andy-arcade", type: "error", kind: "script", message: "nope", line: undefined },
+                { source: "andy-arcade", type: "error", kind: "blocked", message: "Popup blocked in the Arcade: https://example.com", line: undefined },
+            ]);
+            expect(posted.filter((m) => m.type === "alive").length).toBe(2);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("turns shell key messages into keyboard events, only from the parent frame", () => {
@@ -242,5 +261,16 @@ describe("parseArcadeGameMessage — saves", () => {
         expect(parseArcadeGameMessage({ ...base, type: "load", id: "s1", key: "../slot" })).toBeNull();
         expect(parseArcadeGameMessage({ ...base, type: "save", id: "s1", key: "slot" })).toBeNull();
         expect(parseArcadeGameMessage({ ...base, type: "save", id: "s1", key: "slot", value: "x".repeat(70_000) })).toBeNull();
+    });
+});
+
+describe("parseArcadeGameMessage — alive and errors", () => {
+    it("accepts alive and bounded error reports", () => {
+        expect(parseArcadeGameMessage({ source: "andy-arcade", type: "alive" })).toEqual({ source: "andy-arcade", type: "alive" });
+        expect(parseArcadeGameMessage({ source: "andy-arcade", type: "error", kind: "blocked", message: "x".repeat(400), line: 3 }))
+            .toEqual({ source: "andy-arcade", type: "error", kind: "blocked", message: "x".repeat(300), line: 3 });
+        expect(parseArcadeGameMessage({ source: "andy-arcade", type: "error", kind: "other", message: "m", line: -1 }))
+            .toEqual({ source: "andy-arcade", type: "error", kind: "script", message: "m" });
+        expect(parseArcadeGameMessage({ source: "andy-arcade", type: "error" })).toBeNull();
     });
 });

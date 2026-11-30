@@ -61,18 +61,21 @@ describe("composeSystemPromptWithLayers — SSOT contract", () => {
         expect(layerV.source).toBe("preset-capability");
     });
 
-    it("enables Layer V for a non-form preset only when the project capability is configured", async () => {
+    it("gives every preset the form contract except Arcade games (owner decision 2026-11-30)", async () => {
         const { composeSystemPromptWithLayers } = await loadComposer();
-        const withoutCapability = composeSystemPromptWithLayers({ presetId: "landing" });
-        const withCapability = composeSystemPromptWithLayers({
+        const layerV = (presetId: string | undefined) =>
+            composeSystemPromptWithLayers({ presetId }).layers.find((layer) => layer.id === "V")!.chars;
+        expect(layerV("landing")).toBeGreaterThan(0);
+        expect(layerV("website")).toBeGreaterThan(0);
+        expect(layerV(undefined)).toBeGreaterThan(0);
+        expect(layerV("videogame")).toBe(0);
+        expect(layerV("game3d")).toBe(0);
+        const configured = composeSystemPromptWithLayers({
             presetId: "landing",
             enabledServiceCapabilities: ["forms"],
             sources: { V: "project-service-config" },
         });
-
-        expect(withoutCapability.layers.find((layer) => layer.id === "V")!.chars).toBe(0);
-        expect(withCapability.layers.find((layer) => layer.id === "V")!.chars).toBeGreaterThan(0);
-        expect(withCapability.layers.find((layer) => layer.id === "V")!.source).toBe("project-service-config");
+        expect(configured.layers.find((layer) => layer.id === "V")!.source).toBe("project-service-config");
     });
 
     it("honours caller-provided sources and defaults the rest", async () => {
