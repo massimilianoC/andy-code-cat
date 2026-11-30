@@ -10,6 +10,25 @@ database.
 
 ---
 
+## 2026.11.30.5 — Arcade saves
+
+### Features
+
+- Games in the Arcade can keep the player's progress: `AndyArcade.save(key, value)`,
+  `load(key)`, `remove(key)` (SDK v3). The shell stores them per player and game, refuses a write
+  over a newer save (`STATE_REVISION_STALE`), 64 KB per value, 20 keys per player. Outside the Arcade
+  the calls reject and the game plays on. The data panel shows them as "Arcade saves" (limits
+  included) and project deletion removes them. Spec: ARCADE_SDK.md "Saves", PROJECT_DATA_STORE.md D2.
+- Data panel: the policy line also shows per-record size and per-player limits.
+
+### Upgrade notes
+
+- **Reseed presets** (`docs/runbooks/PRESET_RESEED.md`): the Arcade playability module gained the
+  saves line. New games use it; existing games are unchanged.
+- New collection `project_state` with its indexes, created by the boot index step.
+
+---
+
 ## 2026.11.30.4 — Project data in the ZIP export
 
 ### Features
