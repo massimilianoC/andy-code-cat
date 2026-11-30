@@ -1,6 +1,6 @@
 # Project Data Store — one data layer for N services per project
 
-**Status:** accepted direction (owner, 2026-11-30); D0, D1 and D2 implemented, D3 next. Decisions in §10;
+**Status:** accepted direction (owner, 2026-11-30); D0, D1, D2 and D3a (records, owner side) implemented, D3b next. Decisions in §10;
 the hosting of public addresses (§10.1) waits for the infrastructure plan.
 **Owning architecture:** [PLATFORM_CAPABILITY_RUNTIME.md](../architecture/PLATFORM_CAPABILITY_RUNTIME.md)
 (phases C4 "Structured Collections" and C5 "Broader app capabilities"). This document details those
@@ -238,11 +238,62 @@ approved by the owner, with `owner_only` or `public_read` policies only.
 | **D0** (done) | isolation contract test; migration script with no default URI and no automatic drop; typed admin project filters | the test fails if any repository method leaks or touches another tenant's documents |
 | **D1** (done) | every capability declares its `policy` (retention, quotas, behaviour at the limit) in `ProjectDataCapability`, shown in the data panel; form limits read once (`composition/formSubmissionLimits.ts`) for the submit path and the panel; capability indexes created by the boot step only | no change to what is stored or refused; the panel shows "Limits: …" per capability; the boot index report lists `leaderboard_scores` and `form_submissions` |
 | **D2** (done, 2026-11-30) | `state` kind with `player_own`: Arcade saves, progress, achievements — `project_state` instance `arcade`, ARCADE_SDK.md "Saves" | a game saves and restores a slot in the shell; two users never see each other's state; the data panel lists and deletes it |
-| **D3** | `records` kind with `owner_only` and `public_read`: content collections edited in the data panel, read by published sites | the owner edits a post, the published site shows it after publish of the record, drafts are never returned |
+| **D3a** (done, 2026-11-30) | `records` kind, owner side: collections from blueprints or defined by hand, edited in the data panel; references, unique values, quotas, purge, ZIP dump — §9.1 | the owner creates a category and a product pointing to it; deleting the category is refused while the product points to it; another project or account never reaches them |
+| **D3b** | public read of `public_read` collections by published sites (`Andy.data`, `data-andy-list`, `service-manifest-v2`), after the P2 core runtime | the owner edits a post, the published site shows it after publish of the record, drafts are never returned |
 | **D4** | per-site origins, visitor tokens, `visitor_own` | a published game keeps a visitor's save across reloads; another site cannot read it |
 | **D5** | members (`auth.members`), `member_own`, `member_role`, PWA manifest | a member of one project cannot sign in to another; roles enforced server-side |
 
 Each phase ships with its isolation suite, quota and deletion tests, and a data panel view.
+
+### 9.1 D3a as implemented
+
+Contract `packages/contracts/src/projectRecords.ts`; domain `ProjectRecord.ts`,
+`ProjectRecordRepository`, `RecordCollectionRepository`; infra `MongoProjectRecordRepository`
+(`project_records`), `MongoRecordCollectionRepository` (`project_capabilities`, kind `records`);
+application `projectRecords/ManageProjectRecords.ts` and `projectData/RecordsProjectData.ts`;
+routes `projectRecordsRoutes.ts`; web `components/projectData/RecordsPanel.tsx`.
+
+| Route (owner, double sandbox) | Does |
+|---|---|
+| `GET /v1/projects/:projectId/records` | collections with counts, usage, limits |
+| `POST …/records/collections` body `{ blueprint }` or `{ collection }` | creates a blueprint's collections, all or none, or one collection |
+| `PUT …/records/collections/:collectionId` body `{ definition }` | replaces the definition; a breaking change raises `schemaVersion` |
+| `DELETE …/records/collections/:collectionId?confirm=<id>` | removes the collection and its records |
+| `GET / POST …/collections/:collectionId/records` | lists (`page`, `limit`, `status`, `search`) / creates |
+| `GET / PUT / DELETE …/collections/:collectionId/records/:recordId` | reads / updates with the `revision` read / deletes |
+
+What differs from, or adds to, §4–§7:
+
+- **Field types:** `richtext` is not offered yet; `longtext` is plain multi-line text (no HTML), so
+  nothing needs sanitising until a published site renders it (D3b decides the rendering).
+- **Collections have a kind:** `content` (draft / published, `publishedAt` set at the first
+  publish) or `table` (no status, always `owner_only`). `access` (`owner_only` / `public_read`) and
+  each field's `public` flag are stored now and enforced by D3b's public read; nothing is public in
+  D3a.
+- **Unique values** are a field flag (`unique`, requires `indexed`; text, e-mail, URL),
+  case-insensitive, enforced by a partial unique index on `uniq` — the blueprints' "slug unique
+  per project" rule. Turning `unique` on is refused while two records hold the same value.
+- **References** (`ref`) name a collection of the same project; the target record must exist when
+  written. A record another record points to cannot be deleted, a collection whose records are
+  pointed to cannot be emptied or deleted, and a collection another collection's field points to
+  cannot be deleted (`409`, in the editor and in the data panel alike). Project deletion removes
+  everything regardless.
+- **Images** name an asset the owner can use in the project (project or own library).
+- **Blueprints:** `news` (articles, article categories), `catalogue` (products, product
+  categories), `events` (events). Orders, registrations and bookings carry server rules on
+  visitor writes (stock, capacity, overlaps) and arrive with the public track (D4).
+- **Derived fields:** `idx`, `uniq`, `refs` and `searchText` are computed by the server from the
+  definition at every write, and recomputed for every record when the definition changes (which
+  increments each record's `revision`).
+- **Quotas (§4.5) enforced:** collections per project (all capability instances count), records
+  and bytes per project, record size; refused with `PROJECT_DATA_QUOTA_EXCEEDED` /
+  `PROJECT_RECORD_TOO_LARGE`; the panel warns at 80 %. The record and byte counts are read before
+  the insert, so two concurrent writes at the very limit can both pass (bounded by one record).
+- **No retention:** records stay until the owner deletes them.
+- **Validators (§8.3):** both collections get a `$jsonSchema` validator (scope fields required) at
+  boot, `validationAction: "error"`.
+- **Export:** the ZIP dump (EXPORT_AND_PUBLISH_SPEC.md §B1.6) carries `data/records.json` and
+  `data/records.definitions.json`; references keep the target's `_id`.
 
 ## 10. Owner decisions (2026-11-30)
 

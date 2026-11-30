@@ -12,6 +12,11 @@ export interface ProjectDataDumpEntry {
     exported: number;
     total: number;
     truncated: boolean;
+    /**
+     * For a capability whose records follow definitions the owner made (record collections): the
+     * file holding those definitions, one per line, and the collection it imports into.
+     */
+    definitions?: { file: string; collection: string; count: number };
 }
 
 export interface ProjectDataDump {
@@ -38,8 +43,12 @@ function collectionName(capabilityId: string): string {
 function readme(entries: ProjectDataDumpEntry[], exportedAt: Date, noticeVersion: string): string {
     const rows = entries.map((entry) =>
         `| \`${entry.file}\` | ${entry.label} | ${entry.exported}${entry.truncated ? ` di ${entry.total} (solo i più recenti)` : ""} |`);
-    const commands = entries.map((entry) =>
-        `mongoimport --uri "$MONGODB_URI" --collection ${entry.collection} --file ${entry.file}`);
+    const commands = entries.flatMap((entry) => [
+        `mongoimport --uri "$MONGODB_URI" --collection ${entry.collection} --file ${entry.file}`,
+        ...(entry.definitions ? [`mongoimport --uri "$MONGODB_URI" --collection ${entry.definitions.collection} --file ${entry.definitions.file}`] : []),
+    ]);
+    const definitionRows = entries.filter((entry) => entry.definitions).map((entry) =>
+        `| \`${entry.definitions!.file}\` | ${entry.label}: definizioni delle collezioni | ${entry.definitions!.count} |`);
     const truncated = entries.filter((entry) => entry.truncated);
     return `# Dati del progetto
 
@@ -48,7 +57,7 @@ questi file contengono i dati presenti in quel momento.
 
 | File | Tipo di dato | Record |
 |---|---|---|
-${rows.join("\n")}
+${[...rows, ...definitionRows].join("\n")}
 ${truncated.length > 0 ? `
 **Attenzione:** per ${truncated.map((entry) => entry.label).join(", ")} sono inclusi solo i ${PROJECT_DATA_EXPORT_MAX_RECORDS} record più recenti.
 Gli altri restano nella piattaforma (pannello Dati del progetto).
@@ -63,8 +72,11 @@ export MONGODB_URI="mongodb://localhost:27017/mio-sito"
 ${commands.join("\n")}
 \`\`\`
 
-Ogni documento ha \`_id\` (id del record nella piattaforma), \`groupId\` (il modulo o la classifica di
-provenienza), \`createdAt\` e \`data\` (il contenuto). Reimportare lo stesso file sulla stessa collezione
+Ogni documento ha \`_id\` (id del record nella piattaforma), \`groupId\` (il modulo, la classifica o la
+collezione di provenienza), \`createdAt\` e \`data\` (il contenuto). Per i contenuti (\`records\`), \`data\`
+contiene lo stato (\`draft\` o \`published\`) e i valori in \`data.fields\`; i campi di tipo riferimento
+contengono l'\`_id\` del record collegato, e il file \`*.definitions.json\` descrive ogni collezione
+(campi, tipi, quali sono pubblici). Reimportare lo stesso file sulla stessa collezione
 dà errori di chiave duplicata: aggiungi \`--mode upsert\` per aggiornare.
 
 ## Responsabilità sui dati
@@ -97,6 +109,12 @@ export async function buildProjectDataDump(
         const collection = collectionName(capability.id);
         const file = `data/${collection}.json`;
         files[file] = exported.map(toImportLine).join("\n") + (exported.length > 0 ? "\n" : "");
+        let definitions: ProjectDataDumpEntry["definitions"];
+        if (capability.exportDefinitions) {
+            const documents = await capability.exportDefinitions(scope);
+            definitions = { file: `data/${collection}.definitions.json`, collection: `${collection}_definitions`, count: documents.length };
+            files[definitions.file] = documents.map((document) => JSON.stringify(document)).join("\n") + (documents.length > 0 ? "\n" : "");
+        }
         entries.push({
             capability: capability.id,
             label: capability.label,
@@ -105,6 +123,7 @@ export async function buildProjectDataDump(
             exported: exported.length,
             total: Math.max(total, exported.length),
             truncated: total > exported.length,
+            ...(definitions ? { definitions } : {}),
         });
     }
     files["data/manifest.json"] = JSON.stringify({

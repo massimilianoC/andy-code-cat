@@ -9,6 +9,9 @@
 import { FormsProjectDataCapability } from "../application/forms/FormsProjectDataCapability";
 import { LeaderboardProjectData } from "../application/projectData/LeaderboardProjectData";
 import { ArcadeStateProjectData } from "../application/projectData/ArcadeStateProjectData";
+import { RecordsProjectData } from "../application/projectData/RecordsProjectData";
+import { MongoProjectRecordRepository } from "../infra/repositories/MongoProjectRecordRepository";
+import { MongoRecordCollectionRepository } from "../infra/repositories/MongoRecordCollectionRepository";
 import { MongoArcadeStateRepository } from "../infra/repositories/MongoArcadeStateRepository";
 import { ProjectDataRegistry } from "../application/projectData/ProjectDataRegistry";
 import type { ProjectDataCapability } from "../domain/projectData/ProjectDataCapability";
@@ -22,6 +25,7 @@ export function composeProjectDataCapabilities(): ProjectDataCapability[] {
     return [
         new LeaderboardProjectData(new MongoLeaderboardRepository()),
         new ArcadeStateProjectData(new MongoArcadeStateRepository()),
+        new RecordsProjectData(new MongoRecordCollectionRepository(), new MongoProjectRecordRepository()),
         new FormsProjectDataCapability({
             submissions: new MongoFormSubmissionRepository(),
             deployments: new MongoSiteDeploymentRepository(),

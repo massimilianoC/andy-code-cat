@@ -63,4 +63,14 @@ export interface ProjectDataCapability {
     deleteRecord(scope: ProjectDataScope, recordId: string): Promise<boolean>;
     /** One group, or every group of the capability when groupId is undefined. Returns records removed. */
     clear(scope: ProjectDataScope, groupId?: string): Promise<number>;
+    /**
+     * For a capability that keeps more than records (e.g. the definitions of record collections):
+     * removes everything it holds for the project. Project deletion calls this instead of clear().
+     */
+    purgeProject?(scope: ProjectDataScope): Promise<number>;
+    /**
+     * For a capability whose records follow definitions the owner made: those definitions, so an
+     * export can be read without the platform (one JSON document each, with a string `_id`).
+     */
+    exportDefinitions?(scope: ProjectDataScope): Promise<Array<Record<string, unknown> & { _id: string }>>;
 }
