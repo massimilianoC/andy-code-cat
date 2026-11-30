@@ -9,6 +9,8 @@
  *   node apps/api/dist/scripts/set-public-sites.js subdomain example.com
  *   node apps/api/dist/scripts/set-public-sites.js subdomain demo.example.com 8443 https://sites.example.com:8443
  *       (site addresses on port 8443; the sites origin gives each site a beta path address)
+ *   ... subdomain demo.example.com 8443 https://sites.example.com:8443 --short a,b --reserved www,mail
+ *       (labels kept as short links on the hosting side; names the hosting side uses for itself)
  *
  * Nothing is migrated: deployments store only /p/{publishId} and their slug, so every existing
  * site takes the new address immediately.
@@ -19,15 +21,27 @@ import { MongoPlatformConfigRepository } from "../infra/repositories/MongoPlatfo
 import { resolvePublicSitesConfig } from "../application/publish/publicSiteAddress";
 
 async function run() {
-    const [urlMode, value = "", port = "", betaOrigin = ""] = process.argv.slice(2);
+    const args = process.argv.slice(2);
+    const flag = (name: string): string[] | undefined => {
+        const index = args.indexOf(name);
+        if (index < 0) return undefined;
+        const [value = ""] = args.splice(index, 2).slice(1);
+        return value.split(",").map((label) => label.trim()).filter(Boolean);
+    };
+    const shortLinkLabels = flag("--short");
+    const reservedLabels = flag("--reserved");
+    const [urlMode, value = "", port = "", betaOrigin = ""] = args;
     const parsed = publicSitesConfigSchema.safeParse(
         urlMode === "subdomain"
-            ? { urlMode, publicDomain: value, ...(port ? { publicPort: port } : {}), sitesOrigin: betaOrigin }
+            ? {
+                urlMode, publicDomain: value, ...(port ? { publicPort: port } : {}), sitesOrigin: betaOrigin,
+                ...(shortLinkLabels ? { shortLinkLabels } : {}), ...(reservedLabels ? { reservedLabels } : {}),
+            }
             : { urlMode, sitesOrigin: value },
     );
     if (!parsed.success) {
         throw new Error(
-            `Usage: set-public-sites path [<sites origin>] | set-public-sites subdomain <domain> [<port> [<beta sites origin>]] — ${parsed.error.issues.map((i) => i.message).join("; ")}`,
+            `Usage: set-public-sites path [<sites origin>] | set-public-sites subdomain <domain> [<port> [<beta sites origin>]] [--short a,b] [--reserved c,d] — ${parsed.error.issues.map((i) => i.message).join("; ")}`,
         );
     }
 

@@ -76,6 +76,10 @@ export interface PublicSitesConfigDto {
     publicDomain: string;
     /** Subdomain mode: port of site addresses when not 443. */
     publicPort?: number;
+    /** Subdomain mode: labels addressed without the port (short links kept on the hosting side). */
+    shortLinkLabels?: string[];
+    /** Subdomain mode: names used by the hosting side; a site with such a slug is addressed by its publishId. */
+    reservedLabels?: string[];
     /** Origin serving sites by path, e.g. https://sites.example.com ("" = API origin); in subdomain mode, the beta address. */
     sitesOrigin: string;
 }

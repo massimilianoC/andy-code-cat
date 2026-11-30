@@ -22,8 +22,16 @@ export function resolvePublicSitesConfig(config: Pick<PlatformConfig, "publicSit
         urlMode: stored.urlMode === "subdomain" ? "subdomain" : "path",
         publicDomain: (stored.publicDomain ?? "").trim().toLowerCase(),
         ...(Number.isInteger(port) && port > 0 && port !== 443 ? { publicPort: port } : {}),
+        ...labelList("shortLinkLabels", stored.shortLinkLabels),
+        ...labelList("reservedLabels", stored.reservedLabels),
         sitesOrigin: (stored.sitesOrigin ?? "").trim().replace(/\/+$/, ""),
     };
+}
+
+function labelList<K extends "shortLinkLabels" | "reservedLabels">(key: K, value: unknown): Partial<Record<K, string[]>> {
+    if (!Array.isArray(value)) return {};
+    const labels = value.map((label) => String(label).trim().toLowerCase()).filter(Boolean);
+    return labels.length ? ({ [key]: labels } as Partial<Record<K, string[]>>) : {};
 }
 
 export interface AddressableDeployment {
@@ -44,8 +52,12 @@ export interface AddressableDeployment {
 export function resolvePublicSiteUrl(deployment: AddressableDeployment, config: PublicSitesConfig): string {
     const slug = deployment.customSlug?.trim() || null;
     if (config.urlMode === "subdomain" && config.publicDomain) {
-        const port = config.publicPort && config.publicPort !== 443 ? `:${config.publicPort}` : "";
-        return `https://${slug ?? deployment.publishId}.${config.publicDomain}${port}`;
+        // A slug the hosting side uses for something else cannot name the site: use its publishId.
+        const label = slug && !config.reservedLabels?.includes(slug) ? slug : deployment.publishId;
+        // A short link kept on the hosting side answers on the standard port (and redirects).
+        const shortLink = config.shortLinkLabels?.includes(label) ?? false;
+        const port = !shortLink && config.publicPort && config.publicPort !== 443 ? `:${config.publicPort}` : "";
+        return `https://${label}.${config.publicDomain}${port}`;
     }
     return pathAddress(deployment, config);
 }

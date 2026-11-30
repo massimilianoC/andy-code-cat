@@ -78,6 +78,11 @@ const COST_TYPE_GROUPS: Array<{
     },
 ];
 
+/** "a, b\nc" → ["a", "b", "c"]: lowercase DNS labels, empty entries dropped. */
+function labelsOf(text: string): string[] {
+    return text.split(/[\s,]+/).map((label) => label.trim().toLowerCase()).filter(Boolean);
+}
+
 export default function AdminConfigPage() {
     const router = useRouter();
     const [config, setConfig] = useState<PlatformConfigDto | null>(null);
@@ -90,6 +95,8 @@ export default function AdminConfigPage() {
     const [urlMode, setUrlMode] = useState<PublishUrlMode>("path");
     const [publicDomain, setPublicDomain] = useState("");
     const [publicPort, setPublicPort] = useState("");
+    const [shortLinkLabels, setShortLinkLabels] = useState("");
+    const [reservedLabels, setReservedLabels] = useState("");
     const [sitesOrigin, setSitesOrigin] = useState("");
     const [savingSites, setSavingSites] = useState(false);
     const [savedSites, setSavedSites] = useState(false);
@@ -140,6 +147,8 @@ export default function AdminConfigPage() {
                 setUrlMode(c.publicSites?.urlMode ?? "path");
                 setPublicDomain(c.publicSites?.publicDomain ?? "");
                 setPublicPort(c.publicSites?.publicPort ? String(c.publicSites.publicPort) : "");
+                setShortLinkLabels((c.publicSites?.shortLinkLabels ?? []).join(", "));
+                setReservedLabels((c.publicSites?.reservedLabels ?? []).join(", "));
                 setSitesOrigin(c.publicSites?.sitesOrigin ?? "");
                 applyRunLimits(c);
                 setRegistrationOpen(c.registrationOpen);
@@ -201,6 +210,8 @@ export default function AdminConfigPage() {
                     urlMode,
                     publicDomain: publicDomain.trim().toLowerCase(),
                     ...(publicPort.trim() ? { publicPort: Number(publicPort.trim()) } : {}),
+                    ...(labelsOf(shortLinkLabels).length ? { shortLinkLabels: labelsOf(shortLinkLabels) } : {}),
+                    ...(labelsOf(reservedLabels).length ? { reservedLabels: labelsOf(reservedLabels) } : {}),
                     sitesOrigin: sitesOrigin.trim(),
                 },
             });
@@ -208,6 +219,8 @@ export default function AdminConfigPage() {
             setUrlMode(updated.publicSites.urlMode);
             setPublicDomain(updated.publicSites.publicDomain);
             setPublicPort(updated.publicSites.publicPort ? String(updated.publicSites.publicPort) : "");
+            setShortLinkLabels((updated.publicSites.shortLinkLabels ?? []).join(", "));
+            setReservedLabels((updated.publicSites.reservedLabels ?? []).join(", "));
             setSitesOrigin(updated.publicSites.sitesOrigin);
             setSavedSites(true);
             setTimeout(() => setSavedSites(false), 3000);
@@ -374,6 +387,31 @@ export default function AdminConfigPage() {
                                 inputMode="numeric"
                                 disabled={urlMode !== "subdomain"}
                             />
+                        </div>
+                        <div className="space-y-1">
+                            <Label>Short-link labels (subdomain mode, comma-separated)</Label>
+                            <Input
+                                value={shortLinkLabels}
+                                onChange={(e) => setShortLinkLabels(e.target.value)}
+                                placeholder="my-site, ab12cd34"
+                                disabled={urlMode !== "subdomain"}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Sites whose name is kept on the hosting side as a link on the standard port, which
+                                redirects to the site: their address has no port.
+                            </p>
+                        </div>
+                        <div className="space-y-1">
+                            <Label>Names reserved by the hosting side (subdomain mode, comma-separated)</Label>
+                            <Input
+                                value={reservedLabels}
+                                onChange={(e) => setReservedLabels(e.target.value)}
+                                placeholder="www, mail, app"
+                                disabled={urlMode !== "subdomain"}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Names the DNS uses for something else. A site with one of these slugs is addressed by its id.
+                            </p>
                         </div>
                         {sitesError && <p className="text-destructive text-xs">{sitesError}</p>}
                         <div className="flex items-center gap-3">

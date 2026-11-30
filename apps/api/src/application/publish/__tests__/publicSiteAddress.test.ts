@@ -161,6 +161,19 @@ describe("subdomain mode with a port and a beta path address", () => {
         expect(subdomainSiteLabel("my-site.demo.example.com", { ...cfg, urlMode: "path" })).toBeNull();
     });
 
+    it("addresses a short-link label without the port", () => {
+        const withShort = { ...cfg, shortLinkLabels: ["my-site"] };
+        expect(resolvePublicSiteUrl(withSlug, withShort)).toBe("https://my-site.demo.example.com");
+        expect(resolvePublicSiteUrl(withoutSlug, withShort)).toBe("https://ab12cd34.demo.example.com:8443");
+        expect(resolvePublicSitesConfig({ publicSites: { ...cfg, shortLinkLabels: [" My-Site "] } }).shortLinkLabels).toEqual(["my-site"]);
+    });
+
+    it("addresses a site whose slug is reserved by the hosting side by its publishId", () => {
+        const withReserved = { ...cfg, reservedLabels: ["my-site"], shortLinkLabels: ["ab12cd34"] };
+        expect(resolvePublicSiteUrl(withSlug, withReserved)).toBe("https://ab12cd34.demo.example.com");
+        expect(resolvePublicSiteUrl(withSlug, { ...cfg, reservedLabels: ["my-site"] })).toBe("https://ab12cd34.demo.example.com:8443");
+    });
+
     it("refuses path addresses on a site's own subdomain", () => {
         const decision = decideSiteRequest({
             requestHostname: "my-site.demo.example.com", appHosts: ["app.example.com"], config: cfg,
