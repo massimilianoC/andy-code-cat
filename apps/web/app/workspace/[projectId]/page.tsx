@@ -4253,15 +4253,16 @@ function WorkspacePageContent() {
                                     {publishDeployment.customSlug ?? publishUrl}
                                 </a>
                             ) : null}
-                            {/* Permanent path (secondary): /p/{publishId} answers in every mode, also after a slug change */}
-                            {publishDeployment.customSlug ? (
+                            {/* Secondary: the beta path address (subdomain mode with a sites origin), otherwise the
+                                permanent /p/{publishId}, which answers in every mode, also after a slug change */}
+                            {publishDeployment.betaUrl || publishDeployment.customSlug ? (
                                 <a
-                                    href={resolvePublicSiteAddress(`/p/${publishDeployment.publishId}/`)}
+                                    href={publishDeployment.betaUrl ?? resolvePublicSiteAddress(`/p/${publishDeployment.publishId}/`)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     style={{ color: "#7dd3fc", textDecoration: "underline", opacity: 0.6 }}
                                 >
-                                    /p/{publishDeployment.publishId}
+                                    {publishDeployment.betaUrl ? `beta: ${publishDeployment.betaUrl}` : `/p/${publishDeployment.publishId}`}
                                 </a>
                             ) : null}
                             <button

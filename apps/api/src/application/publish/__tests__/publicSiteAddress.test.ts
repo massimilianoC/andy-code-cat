@@ -4,8 +4,10 @@ import {
     appHostnames,
     decideSiteRequest,
     DEFAULT_PUBLIC_SITES_CONFIG,
+    resolveBetaSiteUrl,
     resolvePublicSitesConfig,
     resolvePublicSiteUrl,
+    subdomainSiteLabel,
 } from "../publicSiteAddress";
 
 const withSlug = { publishId: "ab12cd34", customSlug: "my-site" };
@@ -131,5 +133,39 @@ describe("decideSiteRequest — site code never runs on the app origin", () => {
         const sameHost = { urlMode: "path" as const, publicDomain: "", sitesOrigin: "https://app.example.test:8443" };
         expect(decideSiteRequest({ requestHostname: "app.example.test", appHosts, config: sameHost, deployment: withSlug, publishId: "ab12cd34", sitePath: "/" }).action)
             .toBe("refuse");
+    });
+});
+
+describe("subdomain mode with a port and a beta path address", () => {
+    const cfg = { urlMode: "subdomain" as const, publicDomain: "demo.example.com", publicPort: 8443, sitesOrigin: "https://sites.example.com:8443" };
+
+    it("puts the port in the subdomain address, and leaves 443 out", () => {
+        expect(resolvePublicSiteUrl(withSlug, cfg)).toBe("https://my-site.demo.example.com:8443");
+        expect(resolvePublicSiteUrl(withSlug, { ...cfg, publicPort: 443 })).toBe("https://my-site.demo.example.com");
+        expect(resolvePublicSitesConfig({ publicSites: { ...cfg, publicPort: 443 } })).not.toHaveProperty("publicPort");
+    });
+
+    it("gives the path address on the sites origin as the beta link, only in subdomain mode", () => {
+        expect(resolveBetaSiteUrl(withSlug, cfg)).toBe("https://sites.example.com:8443/my-site/");
+        expect(resolveBetaSiteUrl(withoutSlug, cfg)).toBe("https://sites.example.com:8443/p/ab12cd34/");
+        expect(resolveBetaSiteUrl(withSlug, { ...cfg, sitesOrigin: "" })).toBeNull();
+        expect(resolveBetaSiteUrl(withSlug, { ...cfg, urlMode: "path" })).toBeNull();
+    });
+
+    it("recognises a site's own subdomain by one DNS label only", () => {
+        expect(subdomainSiteLabel("my-site.demo.example.com", cfg)).toBe("my-site");
+        expect(subdomainSiteLabel("MY-SITE.demo.example.com", cfg)).toBe("my-site");
+        expect(subdomainSiteLabel("a.b.demo.example.com", cfg)).toBeNull();
+        expect(subdomainSiteLabel("demo.example.com", cfg)).toBeNull();
+        expect(subdomainSiteLabel("my-site.evil-demo.example.com", cfg)).toBeNull();
+        expect(subdomainSiteLabel("my-site.demo.example.com", { ...cfg, urlMode: "path" })).toBeNull();
+    });
+
+    it("refuses path addresses on a site's own subdomain", () => {
+        const decision = decideSiteRequest({
+            requestHostname: "my-site.demo.example.com", appHosts: ["app.example.com"], config: cfg,
+            deployment: withSlug, publishId: "ab12cd34", sitePath: "/",
+        });
+        expect(decision.action).toBe("refuse");
     });
 });

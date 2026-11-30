@@ -7,6 +7,8 @@
  *   node apps/api/dist/scripts/set-public-sites.js path https://sites.example.com
  *   node apps/api/dist/scripts/set-public-sites.js path            (sites on the API origin)
  *   node apps/api/dist/scripts/set-public-sites.js subdomain example.com
+ *   node apps/api/dist/scripts/set-public-sites.js subdomain demo.example.com 8443 https://sites.example.com:8443
+ *       (site addresses on port 8443; the sites origin gives each site a beta path address)
  *
  * Nothing is migrated: deployments store only /p/{publishId} and their slug, so every existing
  * site takes the new address immediately.
@@ -17,13 +19,15 @@ import { MongoPlatformConfigRepository } from "../infra/repositories/MongoPlatfo
 import { resolvePublicSitesConfig } from "../application/publish/publicSiteAddress";
 
 async function run() {
-    const [urlMode, value = ""] = process.argv.slice(2);
+    const [urlMode, value = "", port = "", betaOrigin = ""] = process.argv.slice(2);
     const parsed = publicSitesConfigSchema.safeParse(
-        urlMode === "subdomain" ? { urlMode, publicDomain: value } : { urlMode, sitesOrigin: value },
+        urlMode === "subdomain"
+            ? { urlMode, publicDomain: value, ...(port ? { publicPort: port } : {}), sitesOrigin: betaOrigin }
+            : { urlMode, sitesOrigin: value },
     );
     if (!parsed.success) {
         throw new Error(
-            `Usage: set-public-sites path [<sites origin>] | set-public-sites subdomain <domain> — ${parsed.error.issues.map((i) => i.message).join("; ")}`,
+            `Usage: set-public-sites path [<sites origin>] | set-public-sites subdomain <domain> [<port> [<beta sites origin>]] — ${parsed.error.issues.map((i) => i.message).join("; ")}`,
         );
     }
 

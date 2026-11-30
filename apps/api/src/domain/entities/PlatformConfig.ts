@@ -299,7 +299,12 @@ export interface MediaProviderPolicy {
 export interface PublicSitesConfig {
     urlMode: PublishUrlMode;
     publicDomain: string;
-    /** Path mode: origin serving published sites, scheme://host[:port]; "" = the API origin. */
+    /** Subdomain mode: port of the site addresses when not 443. */
+    publicPort?: number;
+    /**
+     * Origin serving published sites by path, scheme://host[:port]; "" = the API origin. In
+     * subdomain mode it is the beta address of each site.
+     */
     sitesOrigin: string;
 }
 

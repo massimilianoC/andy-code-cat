@@ -9,6 +9,8 @@ export interface SiteDeploymentDto {
     url: string;
     /** Address to show and share: absolute in subdomain mode, origin-relative (/slug/, /p/id/) in path mode. */
     publicUrl: string;
+    /** Subdomain mode with a sites origin: the path address of the same site, for testing (beta). */
+    betaUrl?: string;
     customSlug: string | null;
     filesDeployed: string[];
     snapshotId?: string;

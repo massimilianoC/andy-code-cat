@@ -113,6 +113,11 @@ export interface SiteDeploymentDto {
      * path mode — the client resolves a relative one against its API origin.
      */
     publicUrl: string;
+    /**
+     * Subdomain mode with a sites origin: the path address of the same site, for testing before
+     * the subdomain link is shared (PROJECT_DATA_STORE.md §10.1). Absent otherwise.
+     */
+    betaUrl?: string;
     customSlug: string | null;
     filesDeployed: string[];
     snapshotId?: string;

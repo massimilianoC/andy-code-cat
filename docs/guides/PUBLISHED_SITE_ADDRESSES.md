@@ -73,15 +73,32 @@ for the whole installation:
 | Mode | Shown address | Needs |
 |---|---|---|
 | `path` (default) | `{sitesOrigin}/{slug}/`, or `{sitesOrigin}/p/{publishId}/` without a slug; without a sites origin, relative to the API origin | One hostname and certificate for all sites, distinct from the app's |
-| `subdomain` | `https://{slug or publishId}.{publicDomain}` | Wildcard DNS and a wildcard certificate for `*.{publicDomain}` routed to the published-site server; the wildcard vhost must proxy `/p/` to the API for capture forms ([Forms Capture](../specs/FORMS_CAPTURE.md)) |
+| `subdomain` | `https://{slug or publishId}.{publicDomain}[:{publicPort}]` | Wildcard DNS and a wildcard certificate for `*.{publicDomain}` routed to the API with the `Host` unchanged |
+
+### Subdomain mode: one origin per site, and the beta address
+
+In subdomain mode each site has its own origin, which is what later capabilities that keep a
+credential in the visitor's browser require ([Project Data Store](../specs/PROJECT_DATA_STORE.md)
+§10.1). The API binds the host to the site:
+
+- `{label}.{publicDomain}` serves the site named by the label (its slug or its publishId) at the
+  root: `/`, `/{file}`, `/data/{file}`. A suspended site answers 403, an unknown label 404.
+- On that host the API lets through only those paths, `/health`, `/p/media/{assetId}` and the
+  site's own form submit (`/p/{publishId}/_pf/forms/{formId}/submit`, refused for any other site).
+  Path addresses of any site (`/p/{id}/`, `/{slug}/`) and `/v1` answer 404 (`siteHostGate` in
+  `publishRoutes.ts`, `decideSiteRequest`). An app host is never treated as a site host.
+- `publicPort` (optional) puts a non-standard port in every address, e.g. `:8443` behind a proxy
+  that does not own 443.
+- `sitesOrigin`, when also set, stays valid: each site keeps its path address there, returned as
+  `betaUrl` next to `publicUrl` — the link for testing before the subdomain one is shared.
 
 The address is computed at read time by one function, `resolvePublicSiteUrl`
 (`apps/api/src/application/publish/publicSiteAddress.ts`), and returned as `publicUrl` by the publish
 endpoints, the project list (`publishedUrl`) and the superadmin project registry. In path mode it is
 origin-relative; the web app resolves it against its API origin (`resolvePublicSiteAddress`).
 
-Subdomain mode cannot be saved without a bare public domain (no scheme, port or path):
-`publicSitesConfigSchema` in `packages/contracts/src/admin.ts`.
+Subdomain mode cannot be saved without a bare public domain (no scheme, port or path; the port
+goes in `publicPort`): `publicSitesConfigSchema` in `packages/contracts/src/admin.ts`.
 
 ## Moving to another server or domain
 
@@ -93,6 +110,8 @@ Nothing is stored per site except `/p/{publishId}` and the slug, so:
 ```bash
 docker exec andy-code-cat-api node apps/api/dist/scripts/set-public-sites.js path https://sites.example.com
 docker exec andy-code-cat-api node apps/api/dist/scripts/set-public-sites.js subdomain example.com
+# subdomain addresses on port 8443, with the path address on a sites origin as the beta link:
+docker exec andy-code-cat-api node apps/api/dist/scripts/set-public-sites.js subdomain demo.example.com 8443 https://sites.example.com:8443
 ```
 
 Every existing site takes the new address at once. Old `/p/{publishId}/` links keep working.
