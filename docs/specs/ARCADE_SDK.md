@@ -90,11 +90,13 @@ the shell, the shell calls the API with the player's session
   (`apps/web/lib/arcade/arcadeSaveBridge.ts`) learns them from the key list at game start and from
   every load and save, and runs requests one at a time. A write over a newer save (another tab) is
   refused with `STATE_REVISION_STALE`, never retried over it; the game can `load` and save again.
-- **Outside the shell** (workspace preview, published site, ZIP export) every call rejects with
+- **Outside the shell** (workspace preview, published site) every call rejects with
   `STATE_UNAVAILABLE` and the game plays on without saves. Saves go through the runtime's `state`
-  transport (ANDY_RUNTIME.md §3); the platform one is the shell bridge, so the export kit can add a
-  local one without changing the SDK. Saves on published sites need per-visitor
-  identity (phase D4, `visitor_own`).
+  transport (ANDY_RUNTIME.md §3); the platform one is the shell bridge. Saves on published sites
+  need per-visitor identity (phase D4, `visitor_own`).
+- **ZIP export:** the `kit` transport. With the kit's `server/server.mjs` running, saves work per
+  browser with the same limits and revision rules, stored in `data/arcade_saves.json`; opened from
+  disk or a static host they reject `STATE_UNAVAILABLE` (EXPORT_AND_PUBLISH_SPEC §B1.7).
 - **Errors** reject with an `Error` whose `code` is one of `ARCADE_STATE_ERROR_CODES` (any other
   code becomes `STATE_UNAVAILABLE`); a request without an answer in 15 s rejects with
   `STATE_UNAVAILABLE`. Every rejection also emits `andy:refused` on `document` with

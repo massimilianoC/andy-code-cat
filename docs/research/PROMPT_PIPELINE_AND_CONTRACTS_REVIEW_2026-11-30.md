@@ -1032,6 +1032,18 @@ stress criteria of §6.
 
 ### 9. (c) Export kit
 
+> **Status (2026-11-30, `feat/export-kit`):** kit step 1 implemented (EXPORT_AND_PUBLISH_SPEC
+> §B1.7). Deviations from this contract, all keeping what P2 shipped: the seam is P2's per-capability
+> `core.registerTransport(capability, name, …)` with the transport named in the `data-andy-config`
+> attribute, not an `AndyTransport` object in `<script id="andy-config">`; the kit transport is the
+> module `kit-transport` (forms and state; `data` comes with D3b), carried in every bundle with capture
+> forms or the Arcade so the bundle bytes equal the publish; the dump files keep the data dump's
+> names (`data/forms.json`, `data/arcade_saves.json`, not `form_submissions.json` /
+> `project_state.json`); the ZIP has no `{project-slug}/` top folder (README, `site/`, `data/`,
+> `server/` at its root); `server/site.json` carries the capture forms and the privacy notice version.
+> Not done: the `mongoimport` round trip of a second ZIP (no MongoDB tools in the test environment) and
+> `andy-data.js` (kit step 2, with D3b).
+
 #### 9.1 Goal
 
 A ZIP that works on its own in three ways, with the same runtime bundle as the published site:

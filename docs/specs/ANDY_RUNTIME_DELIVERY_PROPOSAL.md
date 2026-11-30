@@ -4,6 +4,8 @@
 > (`feat/andy-core-runtime`) and take effect when that branch is merged, which is the owner's
 > acceptance. Points **a**, **d** and **e** are argued here so the whole delivery model is decided
 > once; each is implemented by its own slice (M2, L1, D3b) and changes nothing until then.
+> Points **f** and **g** (the export kit's layout and standalone server) are implemented by
+> `feat/export-kit` and take effect when that branch is merged.
 > **Rule it is filed under:** [ARTIFACT_LIFECYCLE_SPEC.md](ARTIFACT_LIFECYCLE_SPEC.md) AL-031/AL-032.
 > **Source:** [SDK_PLAN_REVIEW_2026-11-30.md](../research/SDK_PLAN_REVIEW_2026-11-30.md) §3
 > ("AL-032 proposal AL-P — draft points"), on the owner decisions of 2026-11-30.
@@ -26,6 +28,8 @@ rather than made as a side effect of the SDK work.
 | c | AL-025 | the ZIP never contains the Arcade runtime | the ZIP contains the bundle the plan requires, Arcade included | an exported game has touch controls, canvas fit and audio unlock; today it silently degrades to keyboard only | P2 |
 | d | publish/export output | one HTML document plus assets | plus platform-owned `legal/*.html`, never part of a version | legal text readable without scripts and identical in every delivery | L1 |
 | e | AL-025 | the ZIP holds the artifact and the opt-in data dump | plus a frozen, dated copy of the published public records when the plan includes `data` | an exported site shows its content offline instead of an empty list | D3b |
+| f | AL-025 and the export output | `index.html`, the runtime, `data/` and the README share one root, so uploading the extracted ZIP also publishes the data dump (which may hold form submissions) | the site moves into `site/` (the only folder to upload); `data/` and `server/` sit next to it and are never under a web root; the runtime config of the ZIP names `transport: "kit"` and the export date — the bundle bytes stay those of the publish | an exported package can be uploaded as is without exposing personal data; the owner can tell at a glance what is public | export kit step 1 |
+| g | AL-025 | an exported capture form or game save can only say "not available" | `server/server.mjs` (Node ≥ 18, built-ins only) and `server/site.json` ship when the version has capture forms or Arcade saves; the page probes for it once and otherwise refuses with a visible notice | an exported site keeps working forms and saves on the owner's own host, writing the dump's own line format, with the platform's validator | export kit step 1 |
 
 ## What does not change (stated explicitly)
 
@@ -56,6 +60,20 @@ rather than made as a side effect of the SDK work.
    keeps getting no SDK on preview and publish, exactly as today; the Arcade shell keeps forcing it.
    Activation by preset (C-11) is deferred: it would add a "tap to play" splash and scroll lock to
    G0 games on their next republish without the owner asking for it.
+
+## Export kit rules (points f and g)
+
+1. **Same bundle, different config.** The ZIP is prepared with `transport: "kit"`; the
+   `kit-transport` module is in every bundle that carries capture forms or the Arcade and is inert
+   unless the config names it, so publish and ZIP ship identical runtime bytes (a test pins it).
+2. **One discovery, never a substitute.** A `file:` page has no server (no request is made);
+   otherwise one `GET ./_pf/health` decides, for the page's life, between "works" and "refused with
+   a visible notice". It never selects between two implementations of the same behaviour.
+3. **One validator.** The server embeds the compiled source of the platform's
+   `validateFormSubmission`; it carries no second validator.
+4. **Nothing private in `site/`.** `data/` and `server/` are siblings of `site/`; the server serves
+   `site/` only.
+5. **Versions untouched.** The kit is a delivery: nothing in it is stored in a version (AL-047).
 
 ## Acceptance (P2)
 
