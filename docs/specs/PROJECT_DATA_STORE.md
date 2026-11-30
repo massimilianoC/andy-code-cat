@@ -257,8 +257,9 @@ Each phase ships with its isolation suite, quota and deletion tests, and a data 
   capability.
 - A short link on port 443 may redirect to the public address when the server answers on a
   non-standard port; the redirect lives on the DNS/hosting side, not in this application.
-- Application change this needs (part of D4): path and subdomain addresses valid at the same time,
-  and a subdomain address that may carry a port.
+- Application change this needs — **implemented 2026-11-30**: path and subdomain addresses valid
+  at the same time (`betaUrl`), a subdomain address that may carry a port (`publicPort`), and a
+  site host that serves only its own site ([Published site addresses](../guides/PUBLISHED_SITE_ADDRESSES.md)).
 
 ### 10.2 Members: our own e-mail sign-in, one membership per project
 

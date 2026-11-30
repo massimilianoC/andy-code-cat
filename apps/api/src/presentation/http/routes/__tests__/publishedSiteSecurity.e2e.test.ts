@@ -9,6 +9,7 @@
  *  3. /p/{x} serves only a live deployment's publishId — never a slug copy or an orphan directory,
  *     so a suspended site is not reachable through another address.
  *  4. With a sites origin configured, site content is served on that host only.
+ *  5. Subdomain mode: a site's own subdomain serves that site at its root and nothing else.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -215,5 +216,56 @@ describe("published sites and user files — security regressions", () => {
                 await repo.upsert({ publicSites: { urlMode: "path", publicDomain: "", sitesOrigin: "" } });
             }
         });
+    });
+
+    describe("5. a site's own subdomain serves that site only", () => {
+        const subdomainMode = { urlMode: "subdomain" as const, publicDomain: "demo.example.test", publicPort: 8443, sitesOrigin: "https://sites.example.test:8443" };
+        const on = (host: string) => (method: "get" | "post", p: string) => request(app)[method](p).set("X-Forwarded-Host", host);
+
+        async function withSubdomainMode(run: () => Promise<void>) {
+            const { MongoPlatformConfigRepository } = await import("../../../../infra/repositories/MongoPlatformConfigRepository");
+            const repo = new MongoPlatformConfigRepository();
+            await repo.upsert({ publicSites: subdomainMode });
+            try {
+                await run();
+            } finally {
+                await repo.upsert({ publicSites: { urlMode: "path", publicDomain: "", sitesOrigin: "" } });
+            }
+        }
+
+        it("serves the site at the root of its slug or publishId subdomain", () => withSubdomainMode(async () => {
+            for (const host of ["my-site.demo.example.test", "aa11bb22.demo.example.test"]) {
+                const index = await on(host)("get", "/");
+                expect(index.status, host).toBe(200);
+                expect(index.text, host).toContain("My site live");
+                expect((await on(host)("get", "/style.css")).status, host).toBe(200);
+            }
+            expect((await on("health.demo.example.test")("get", "/health")).status).toBe(200);
+        }));
+
+        it("never serves another site, a path address or the API on a site's subdomain", () => withSubdomainMode(async () => {
+            const site = on("my-site.demo.example.test");
+            for (const p of ["/p/aa11bb22/", "/p/cc33dd44/", "/sospesa/", "/my-site/", "/p/ab12ab12/style.css"]) {
+                const res = await site("get", p);
+                expect(res.status, p).toBe(404);
+            }
+            for (const p of ["/v1/auth/me", "/v1/projects", "/v1/presets"]) {
+                expect((await site("get", p)).status, p).toBe(404);
+            }
+            // Another site's form cannot be submitted from this site's origin.
+            const otherForm = await site("post", "/p/cc33dd44/_pf/forms/contact/submit").send({});
+            expect([403, 404]).toContain(otherForm.status);
+        }));
+
+        it("keeps suspended sites and unknown labels unreachable", () => withSubdomainMode(async () => {
+            expect((await on("sospesa.demo.example.test")("get", "/")).status).toBe(403);
+            expect((await on("nessuno.demo.example.test")("get", "/")).status).toBe(404);
+        }));
+
+        it("keeps the path address on the sites origin as the beta link", () => withSubdomainMode(async () => {
+            const res = await on("sites.example.test")("get", "/my-site/");
+            expect(res.status).toBe(200);
+            expect(res.text).toContain("My site live");
+        }));
     });
 });

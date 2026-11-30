@@ -70,7 +70,11 @@ export function createApp() {
     // Publish routes are created up-front so the PUBLIC check-slug router can be
     // mounted before any router that applies a global authMiddleware. The auth-protected
     // apiRouter and the static /p router are mounted later, at their normal positions.
-    const { apiRouter: publishApi, staticRouter: publishStatic, publicRouter: publishPublic, siteRouter: publishSites, formSubmitRouter: publishFormSubmit } = createPublishRoutes();
+    const { apiRouter: publishApi, staticRouter: publishStatic, publicRouter: publishPublic, siteRouter: publishSites, formSubmitRouter: publishFormSubmit, siteHostGate } = createPublishRoutes();
+
+    // A site's own subdomain reaches only that site's pages, /health, public media and its form
+    // submit — never /v1 (createPublishRoutes, "A site's own subdomain").
+    app.use(siteHostGate);
 
     // Public capture submit (POST /p/:publishId/_pf/forms/:formId/submit). Before the global JSON
     // parser so its own 16 KB body limit applies, not the 8 MB one (docs/specs/FORMS_CAPTURE.md).
