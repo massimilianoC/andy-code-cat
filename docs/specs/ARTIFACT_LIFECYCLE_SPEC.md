@@ -228,6 +228,11 @@ mode. See `AGENTS.md` Rule Zero.
 **restore the documented behaviour**, not to codify what the code happens to do. If the documented
 behaviour is genuinely wrong, that is an AL-032 proposal.
 
+Proposals filed under AL-032:
+
+- [ANDY_RUNTIME_DELIVERY_PROPOSAL.md](ANDY_RUNTIME_DELIVERY_PROPOSAL.md) — "AL-P", one platform
+  runtime delivered the same way in preview, publish and ZIP (2026-11-30).
+
 ---
 
 ## 9. Conformance as of 2026-08-27
