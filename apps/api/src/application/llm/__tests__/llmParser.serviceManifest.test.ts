@@ -47,6 +47,25 @@ describe("llmParser serviceManifest", () => {
         expect(invalid.structured?.serviceManifest).toBeUndefined();
     });
 
+    it("repairs a step with too many fields, and reports why an invalid manifest was refused", () => {
+        const many = { ...serviceManifest, forms: [{ ...serviceManifest.forms[0]!, steps: [{ id: "details", title: "Details", fields: Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, type: "text", label: `F${i}`, required: false, dataCategory: "request" })) }] }] };
+        const repaired = tryParseStructuredJson(JSON.stringify({
+            chat: { summary: "Done", bullets: [], nextActions: [] },
+            artifacts: { html: "<div data-pf-form-id='contact'></div>", css: "", js: "" },
+            serviceManifest: many,
+        }));
+        expect(repaired.structured?.serviceManifest?.forms[0]?.steps.map((step) => step.fields.length)).toEqual([5, 1]);
+        expect(repaired.structured?.serviceManifestIssues).toBeUndefined();
+
+        const refused = tryParseStructuredJson(JSON.stringify({
+            chat: { summary: "Done", bullets: [], nextActions: [] },
+            artifacts: { html: "<div data-pf-form-id='contact'></div>", css: "", js: "" },
+            serviceManifest: { ...serviceManifest, forms: [{ ...serviceManifest.forms[0]!, id: "Not Kebab" }] },
+        }));
+        expect(refused.structured?.serviceManifest).toBeUndefined();
+        expect(refused.structured?.serviceManifestIssues?.[0]).toMatch(/^forms\.0\.id: /);
+    });
+
     it("normalizes nullable optional properties emitted by strict structured-output providers", () => {
         const providerManifest = structuredClone(serviceManifest);
         Object.assign(providerManifest.forms[0]!, { description: null });
