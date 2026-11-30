@@ -164,6 +164,7 @@ Once satisfied with the chat preview, the user downloads a ZIP ready for deploym
 ├── index.html        ← with <link> and <script src> for separate files
 ├── style.css         ← extracted and merged CSS
 ├── script.js         ← extracted and merged JS
+├── pf-runtime.<hash12>.js ← platform runtime (forms, Arcade SDK) when the version uses it; same file as publish (ANDY_RUNTIME.md)
 ├── assets/           ← placeholder stubs if identified
 └── README.md         ← instructions + placeholder list
 ```

@@ -114,10 +114,11 @@
 - Configure `PUT /v1/projects/:projectId/services/forms` with bearer token and matching
   `x-project-id`; use `mode: "mailto"`, a recipient, and an HTTPS privacy notice.
 - Generate or save an artifact with a `service-manifest-v1` and a matching
-  `data-pf-form-id` slot.
-- Expected: preview/capture load distinct platform script elements before generated JS; publish
-  and ZIP contain `pf-runtime-core.v1.js`, `pf-runtime-config.v1.js`, `pf-forms-ui.v1.js`, and
-  `pf-forms-mailto.v1.js` plus a matching `runtime-plan-v1` in API responses.
+  `data-andy-form` slot (`data-pf-form-id` is still read).
+- Expected: preview/capture load one platform runtime tag right after `<head>`, before generated
+  JS; publish and ZIP contain one `pf-runtime.<hash12>.js` (modules `core`, `forms-ui`,
+  `forms-mailto`) with the public config in the tag's `data-andy-config`, plus a matching
+  `runtime-plan-v2` in API responses (docs/specs/ANDY_RUNTIME.md).
 - Expected: submission requests an email draft and asks the visitor to verify the email app; no
   form data is sent to or persisted by the API, and `pf:mailto` contains no values or complete URI.
 - Save invalid generated JS with `activate: false`: preview form runtime still mounts. Activation,
