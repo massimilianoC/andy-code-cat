@@ -37,7 +37,7 @@ const fullSource = readFileSync(
     "utf8"
 );
 
-const HANDLE_SEND_START = "async function handleSend(e: React.FormEvent) {";
+const HANDLE_SEND_START = "async function handleSend(e?: React.FormEvent, resend?: { content: string; provider: string; model: string }) {";
 const HANDLE_SEND_END = "async function runOptimizeAsync(original: string): Promise<string | null> {";
 
 let handleSendSource: string;
