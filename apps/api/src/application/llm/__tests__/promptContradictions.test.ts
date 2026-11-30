@@ -1,0 +1,81 @@
+/**
+ * The instructions a generation receives must not contradict each other (docs/research
+ * SDK_PLAN_REVIEW_2026-11-30.md, slice P0). For every preset, the always-on layers (A, E), the
+ * preset module and its template skills are read together; none may carry a sentence that an
+ * other layer forbids. Each banned phrase names the rule that replaced it.
+ */
+import fs from "fs";
+import path from "path";
+import { describe, expect, it } from "vitest";
+
+process.env.MONGODB_URI ??= "mongodb://localhost:27017/test";
+process.env.JWT_ACCESS_SECRET ??= "test-access-secret";
+process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret";
+
+const SKILLS_ROOT = path.resolve(__dirname, "../../../../../../docs/skills/template-skills");
+
+const BANNED: Array<{ phrase: RegExp; because: string }> = [
+    { phrase: /on-screen control(s| surface)/i, because: "touch controls come from AndyArcade.configure (only 'never draw on-screen controls' is allowed)" },
+    { phrase: /(best|score|progress)[^.]{0,40}(kept|stored|saved) in localStorage/i, because: "never use localStorage; saves go through AndyArcade.save/load" },
+    { phrase: /without (a )?backend|senza backend|nessun backend/i, because: "forms are platform forms that deliver" },
+    { phrase: /Persist game state to memory only/i, because: "replaced by the single persistence rule of Layer A" },
+    { phrase: /validazione client-side|client-side validation/i, because: "the platform form runtime validates" },
+];
+
+function allowed(text: string, match: RegExpMatchArray): boolean {
+    // "never draw on-screen controls" is the rule itself, and Layer A's "draw on-screen controls
+    // yourself only when the format does not provide them" is its conditional form.
+    const start = match.index ?? 0;
+    const before = text.slice(Math.max(0, start - 40), start);
+    const after = text.slice(start + match[0].length, start + match[0].length + 60);
+    return /never draw\s*(an\s*)?$/i.test(before) || /^ yourself only when the format does not provide them/.test(after);
+}
+
+function skillsOf(presetId: string): Array<{ name: string; text: string }> {
+    const folder = path.join(SKILLS_ROOT, "by-template", presetId);
+    if (!fs.existsSync(folder)) return [];
+    return fs.readdirSync(folder).filter((name) => name.endsWith(".md") && name !== "README.md")
+        .map((name) => ({ name, text: fs.readFileSync(path.join(folder, name), "utf8") }));
+}
+
+describe("prompt layers do not contradict each other", () => {
+    it("no preset's composed instructions carry a banned sentence", async () => {
+        const { buildBaseConstraintsLayer } = await import("../systemPromptLayers");
+        const { DEFAULT_PRE_PROMPT } = await import("../../use-cases/GetLlmPromptConfig");
+        const { PRESET_CATALOG } = await import("../../../domain/entities/ProjectPreset");
+        const hits: string[] = [];
+        const sources = (presetId: string, module: string) => [
+            { name: "Layer A", text: buildBaseConstraintsLayer() },
+            { name: "Layer E", text: DEFAULT_PRE_PROMPT },
+            { name: `preset ${presetId}`, text: module },
+            ...skillsOf(presetId).map((skill) => ({ name: `skill ${presetId}/${skill.name}`, text: skill.text })),
+        ];
+        expect(PRESET_CATALOG.length).toBeGreaterThan(10);
+        for (const preset of PRESET_CATALOG) {
+            for (const source of sources(preset.id, preset.outputSpec.systemPromptModule)) {
+                for (const rule of BANNED) {
+                    for (const match of source.text.matchAll(new RegExp(rule.phrase.source, `${rule.phrase.flags}g`))) {
+                        if (!allowed(source.text, match)) hits.push(`${source.name}: "${match[0]}" — ${rule.because}`);
+                    }
+                }
+            }
+        }
+        expect([...new Set(hits)]).toEqual([]);
+    });
+
+    it("keeps every copy of a template skill byte-identical", () => {
+        const byName = new Map<string, Set<string>>();
+        const walk = (dir: string) => {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (entry.name.endsWith(".md") && entry.name !== "README.md") {
+                    (byName.get(entry.name) ?? byName.set(entry.name, new Set()).get(entry.name)!).add(fs.readFileSync(full, "utf8"));
+                }
+            }
+        };
+        walk(SKILLS_ROOT);
+        const diverging = [...byName].filter(([, contents]) => contents.size > 1).map(([name]) => name);
+        expect(diverging).toEqual([]);
+    });
+});

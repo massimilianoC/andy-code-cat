@@ -7,41 +7,36 @@ multi-step wizards.
 
 ## Goal
 
-The artifact must feel like a guided data collection flow. It should work as a complete
-prototype without backend submission.
+The artifact must feel like a guided data collection flow that really delivers: the form is a
+platform form (Layer V slot and `serviceManifest`), and the platform runtime renders the fields,
+the steps, the validation, the submit and the success state. This skill is about choosing what
+to ask and how to say it.
 
-## Required Structure
+## Content Choices
 
 - Intro explaining purpose, expected time, and benefit.
-- Stepper or progress bar.
-- 2-4 logical steps with no more than 3-5 visible fields per step.
-- Per-step validation before advancing.
-- Review step with editable summary.
-- Success state with next steps and fallback contact.
+- 2-4 logical steps with no more than 3-5 fields per step, when the purpose needs more than one step.
+- The smallest set of fields that fulfils the stated purpose; clear labels and sensible autocomplete hints.
+- Short step descriptions and a success message with next steps and response time.
 
-## Validation Rules
+## Platform runtime craft
 
-- Validate required fields at the step boundary.
-- Put errors next to the related field and summarize only if useful.
-- Preserve entered values when moving back and forward.
-- Disable or clarify submit while invalid.
+Layer V is the sole authority for slot markup and the `serviceManifest` protocol; do not restate
+or alter that structural contract here. Never write submit handlers, JavaScript validation,
+step navigation for the form, or a simulated success message: the platform runtime does them.
 
 ## Accessibility Rules
 
-- Labels must be programmatically associated with controls.
-- Error messages must be readable and specific.
-- Keyboard navigation must work across steps.
+- Labels must be meaningful on their own and say what is required.
+- Field help and error wording must be readable and specific.
 
 ## Avoid
 
 - One long generic contact form.
-- Hidden required fields.
-- Validation only after final submit.
-- Backend-only behavior that cannot run in the static artifact.
+- Fields the purpose does not need.
+- A second, hand-made form next to the platform form.
 
 ## Acceptance Checks
 
-- User can complete the flow without page reload.
-- Back/next preserves state.
-- Invalid fields block progress with clear errors.
-- Final success state appears after valid submission.
+- Every field of the flow is declared in the `serviceManifest`.
+- The page contains no `<form>` other than the platform slot.
