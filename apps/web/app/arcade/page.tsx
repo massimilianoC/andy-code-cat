@@ -23,6 +23,7 @@ import {
     deleteArcadeSave, getLeaderboard, getLeaderboardSummary, getPreviewSnapshot, listArcadeSaves, loadArcadeSave, putArcadeSave, submitLeaderboardScore,
 } from "@/lib/api/arcade";
 import { ArcadeSaveBridge } from "@/lib/arcade/arcadeSaveBridge";
+import { inputGuardPassed, scoreEntryCommand } from "@/lib/arcade/scoreEntry";
 import { buildPreviewDoc } from "@/lib/preview/buildPreviewDoc";
 import { fetchThumbnailBlobUrl } from "@/components/ProjectCard";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
@@ -204,6 +205,8 @@ export default function ArcadePage() {
     const [gameConfig, setGameConfig] = useState<ArcadeGameConfig | null>(null);
     const [rotateDismissed, setRotateDismissed] = useState(false);
     const frameRef = useRef<HTMLIFrameElement>(null);
+    /** When the score entry or a sheet last opened: input right after it belongs to the game (scoreEntry.ts). */
+    const inputOpenedAt = useRef(0);
     const [paused, setPaused] = useState(false);
     const [pauseFocus, setPauseFocus] = useState(0);
     const [pendingScore, setPendingScore] = useState<number | null>(null);
@@ -330,6 +333,7 @@ export default function ArcadePage() {
     }, []);
 
     const showBoard = useCallback(async (project: Project, mode: Sheet["mode"], extra?: Partial<Sheet>) => {
+        inputOpenedAt.current = Date.now();
         setSheet({ project, entries: extra?.entries ?? null, highlightId: extra?.highlightId, rank: extra?.rank, mode });
         if (extra?.entries || !token) return;
         try {
@@ -430,6 +434,7 @@ export default function ArcadePage() {
             }
             if (message.type === "score" && pendingScore === null && !sheet) {
                 setPaused(false);
+                inputOpenedAt.current = Date.now();
                 setPendingScore(message.score);
                 setInitialsSlot(0);
                 frameRef.current.blur();
@@ -468,7 +473,7 @@ export default function ArcadePage() {
     }, []);
 
     const sheetPrimary = useCallback(() => {
-        if (!sheet) return;
+        if (!sheet || !inputGuardPassed(inputOpenedAt.current, Date.now())) return;
         if (sheet.mode === "shelf") void openGame(sheet.project);
         else if (sheet.mode === "gameover") restartGame();
         else resumeGame();
@@ -522,12 +527,13 @@ export default function ArcadePage() {
         }
         if (view === "play") {
             if (pendingScore !== null) {
-                if (action === "left") setInitialsSlot((s) => Math.max(0, s - 1));
-                if (action === "right") setInitialsSlot((s) => Math.min(2, s + 1));
-                if (action === "up") setInitials((current) => stepInitial(current, initialsSlot, 1));
-                if (action === "down") setInitials((current) => stepInitial(current, initialsSlot, -1));
-                if (action === "a" || action === "start") void submitScore();
-                if (action === "b") skipScore();
+                const command = scoreEntryCommand(action, inputOpenedAt.current, Date.now());
+                if (command === "left" || command === "previous") setInitialsSlot((s) => Math.max(0, s - 1));
+                if (command === "right" || command === "next") setInitialsSlot((s) => Math.min(2, s + 1));
+                if (command === "up") setInitials((current) => stepInitial(current, initialsSlot, 1));
+                if (command === "down") setInitials((current) => stepInitial(current, initialsSlot, -1));
+                if (command === "save") void submitScore();
+                if (command === "skip") skipScore();
                 return;
             }
             if (paused) {
@@ -562,7 +568,18 @@ export default function ArcadePage() {
                 if (event.key === "Escape") target.blur();
                 return;
             }
-            // Backspace edits the initials; it must not skip the score (only Escape or B skips).
+            // Held keys repeat: on the score screen only fresh presses count.
+            if (view === "play" && pendingScore !== null && event.repeat) {
+                event.preventDefault();
+                return;
+            }
+            // Escape is SELECT here: it skips the score (B only goes back one letter).
+            if (view === "play" && pendingScore !== null && event.key === "Escape") {
+                event.preventDefault();
+                if (scoreEntryCommand("select", inputOpenedAt.current, Date.now()) === "skip") skipScore();
+                return;
+            }
+            // Backspace edits the initials; it must not skip the score.
             if (view === "play" && pendingScore !== null && event.key === "Backspace") {
                 event.preventDefault();
                 setInitialsSlot((s) => Math.max(0, s - 1));
