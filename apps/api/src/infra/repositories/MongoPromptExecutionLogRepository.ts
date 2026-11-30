@@ -9,6 +9,7 @@ import type {
     PromptExecutionModelSummary,
 } from "../../domain/entities/PromptExecutionLog";
 import type { PromptExecutionLogRepository } from "../../domain/repositories/PromptExecutionLogRepository";
+import type { UserGenerationActivity, UserGenerationBucket } from "../../application/use-cases/admin/GetAdminUserAnalytics";
 
 const COLLECTION = "prompt_execution_logs";
 
@@ -163,6 +164,61 @@ export class MongoPromptExecutionLogRepository implements PromptExecutionLogRepo
 
     async summarizeAll(): Promise<PromptExecutionUsageSummary> {
         return this.summarize({});
+    }
+
+    async summarizeByUser(userId: string): Promise<PromptExecutionUsageSummary> {
+        return this.summarize({ userId });
+    }
+
+    async listRecentByUser(userId: string, limit = 10): Promise<PromptExecutionLog[]> {
+        const col = await this.col();
+        const docs = await col.find({ userId }).sort({ createdAt: -1 }).limit(limit).toArray();
+        return docs.map(toEntity);
+    }
+
+    /**
+     * Generations of one user grouped by project, by month (UTC) and inside a recent window.
+     * Cost and tokens count succeeded runs only, as `summarize` does; failures are counted apart.
+     */
+    async summarizeUserActivity(userId: string, windowStart: Date): Promise<UserGenerationActivity> {
+        const col = await this.col();
+        const bucket = {
+            runs: { $sum: { $cond: [{ $eq: ["$status", "succeeded"] }, 1, 0] } },
+            failedRuns: { $sum: { $cond: [{ $eq: ["$status", "failed"] }, 1, 0] } },
+            totalCost: { $sum: { $cond: [{ $eq: ["$status", "succeeded"] }, { $ifNull: ["$costEstimate.amount", 0] }, 0] } },
+            totalTokens: { $sum: { $cond: [{ $eq: ["$status", "succeeded"] }, { $ifNull: ["$usage.totalTokens", 0] }, 0] } },
+        };
+        type Row = { _id: unknown; runs?: number; failedRuns?: number; totalCost?: number; totalTokens?: number; lastAt?: Date; firstAt?: Date };
+        const rows = await col.aggregate<{ byProject: Row[]; byMonth: Row[]; window: Row[]; span: Row[] }>([
+            { $match: { userId } },
+            {
+                $facet: {
+                    byProject: [{ $group: { _id: "$projectId", ...bucket, lastAt: { $max: "$createdAt" } } }],
+                    byMonth: [
+                        { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$createdAt", timezone: "UTC" } }, ...bucket } },
+                        { $sort: { _id: 1 } },
+                    ],
+                    window: [{ $match: { createdAt: { $gte: windowStart } } }, { $group: { _id: null, ...bucket } }],
+                    span: [{ $group: { _id: null, failedRuns: bucket.failedRuns, firstAt: { $min: "$createdAt" }, lastAt: { $max: "$createdAt" } } }],
+                },
+            },
+        ]).toArray();
+        const toBucket = (row: Row | undefined): UserGenerationBucket => ({
+            runs: row?.runs ?? 0,
+            failedRuns: row?.failedRuns ?? 0,
+            totalCost: row?.totalCost ?? 0,
+            totalTokens: row?.totalTokens ?? 0,
+        });
+        const result = rows[0];
+        const span = result?.span[0];
+        return {
+            byProject: (result?.byProject ?? []).map((row) => ({ projectId: String(row._id), ...toBucket(row), lastAt: row.lastAt })),
+            byMonth: (result?.byMonth ?? []).map((row) => ({ month: String(row._id), ...toBucket(row) })),
+            window: toBucket(result?.window[0]),
+            failedRuns: span?.failedRuns ?? 0,
+            firstAt: span?.firstAt,
+            lastAt: span?.lastAt,
+        };
     }
 
     async summarizeCostsByUser(userId: string): Promise<Record<string, number>> {

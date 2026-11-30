@@ -110,6 +110,16 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
         return col.countDocuments({ userId, kind: { $ne: "turn" }, status: { $nin: TERMINAL } } as Filter<BackgroundRunDocument>);
     }
 
+    /** Every run of the user, of every kind, counted by status (superadmin analytics). */
+    async countByStatusForUser(userId: string): Promise<Record<string, number>> {
+        const col = await this.col();
+        const rows = await col.aggregate<{ _id: string; count: number }>([
+            { $match: { userId } },
+            { $group: { _id: "$status", count: { $sum: 1 } } },
+        ]).toArray();
+        return Object.fromEntries(rows.map((row) => [row._id, row.count]));
+    }
+
     async findActiveTurn(userId: string, projectId: string, conversationId: string): Promise<BackgroundRun | null> {
         const col = await this.col();
         const doc = await col.findOne({
