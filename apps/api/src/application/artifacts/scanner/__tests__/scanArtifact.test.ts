@@ -150,6 +150,31 @@ describe("scanArtifact — pages and data (contract markers, PENDING P4a/D3b)", 
         expect(found["MIXED_ROUTING:F"]).toBe(1);
     });
 
+    it("accepts a site written to the Andy.site contract as taught (ANDY_SITE_PROMPT_BLOCK)", () => {
+        const profile = scanArtifact({
+            html: doc("<header><button data-andy-menu-toggle aria-controls='site-menu'>Menu</button><nav id='site-menu'><a href='#/home'>Home</a><a href='#/servizi'>Servizi</a><a href='#/contatti'>Contatti</a></nav></header>"
+                + "<main><section data-andy-page='home' data-andy-title='Home'><a data-andy-anchor id=\"/home\"></a><h1>Ciao</h1></section><section data-andy-page='servizi'><h2>Servizi</h2></section><section data-andy-page='contatti'><h2>Contatti</h2><div data-andy-form='contatti'></div></section></main>"),
+            css: "@media (max-width: 700px){html[data-andy-js] #site-menu:not([data-andy-open]){display:none}} a[aria-current='page']{font-weight:700}",
+            js: "",
+            serviceManifest: contactManifest,
+        });
+        expect(profile.diagnostics).toEqual([]);
+        expect(profile.capabilities).toEqual(expect.arrayContaining(["site-pages", "ui", "forms"]));
+        expect(profile.pages).toBe(3);
+    });
+
+    it("refuses hidden pages in CSS, pages outside <main> and a menu toggle without its target", () => {
+        const profile = scanArtifact({
+            html: doc("<button data-andy-menu-toggle aria-controls='missing'>Menu</button><div><section data-andy-page='home' class='page'></section><section data-andy-page='info' class='page'></section></div><a href='#/info'>Info</a>"),
+            css: ".page{display:none}",
+            js: "",
+        });
+        const found = codes(profile);
+        expect(found["MIXED_ROUTING:F"]).toBe(1);
+        expect(found["SITE_PAGE_NESTED:F"]).toBe(1);
+        expect(found["ANDY_VALUE_INVALID:F"]).toBe(1);
+    });
+
     it("checks data lists against manifest v2 collections and their seed", () => {
         const manifest = {
             version: "service-manifest-v2",

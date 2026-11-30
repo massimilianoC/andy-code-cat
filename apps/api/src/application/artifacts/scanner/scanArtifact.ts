@@ -7,12 +7,16 @@
  * (comments out, string contents apart), declaration-level matching for CSS. Rules for slices
  * that are not built yet (Andy.site pages, D3b data lists, L1 legal links, S1 sounds) are written
  * against the marker names of the review's contracts and marked "PENDING <slice>": they fire on
- * those markers today and become meaningful when the prompt teaches them.
+ * those markers today and become meaningful when the prompt teaches them. The page and menu rules
+ * follow `Andy.site` as built (andySite.ts, docs/specs/ANDY_RUNTIME.md §7).
  */
 import * as cheerio from "cheerio";
 import type { AnyNode, Element } from "domhandler";
 import {
     ANDY_SDK_VERSION,
+    ANDY_SITE_MAX_PAGES,
+    ANDY_SITE_PAGE_ID_MAX,
+    ANDY_SITE_PAGE_ID_PATTERN,
     ARCADE_GAME_PRESET_IDS,
     ARCADE_ORIENTATIONS,
     ARCADE_TOUCH_BUTTONS,
@@ -21,6 +25,7 @@ import {
     ARTIFACT_PROFILE_VERSION,
     ARTIFACT_SCANNER_VERSION,
     artifactProfileScore,
+    stripSitePageAnchors,
     type ArtifactCapability,
     type ArtifactDiagnostic,
     type ArtifactDiagnosticCode,
@@ -46,7 +51,7 @@ export interface ScanArtifactInput {
 /** Markers the model may write. Runtime-owned attributes (data-andy-js, -open, -config…) are not here. */
 const MODEL_MARKERS = new Set([
     "data-andy-form",
-    // PENDING P4a (Andy.site)
+    // Andy.site (ANDY_RUNTIME.md §7.1)
     "data-andy-page", "data-andy-title", "data-andy-menu-toggle",
     // PENDING D3b (data lists)
     "data-andy-list", "data-andy-sort", "data-andy-limit", "data-andy-field", "data-andy-if", "data-andy-empty",
@@ -122,8 +127,9 @@ function byteLength(text: string): number {
     return Buffer.byteLength(text, "utf8");
 }
 
+/** Stable ids (focused edits) and the delivery-time page anchors are not content. */
 function stripStableIds(html: string): string {
-    return html.replace(/\s+data-pf-id=(?:'[^']*'|"[^"]*")/g, "");
+    return stripSitePageAnchors(html.replace(/\s+data-pf-id=(?:'[^']*'|"[^"]*")/g, ""));
 }
 
 function hostOf(url: string): string | null {
@@ -301,7 +307,9 @@ export function scanArtifact(input: ScanArtifactInput): ArtifactProfile {
             if (name === "data-andy-limit" && !(/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 50)) invalidValues++;
             if (name === "data-andy-sort" && !/^-?[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) invalidValues++;
             if (name === "data-andy-title" && value.length > 80) invalidValues++;
-            if (name === "data-andy-menu-toggle" && (el.tagName.toLowerCase() !== "button" || !attrs["aria-controls"])) invalidValues++;
+            // SITE_MENU_INVALID at runtime: a button whose aria-controls names an existing element.
+            if (name === "data-andy-menu-toggle" && (el.tagName.toLowerCase() !== "button" || !attrs["aria-controls"]
+                || $("[id]").toArray().every((other) => attrsOf(other as Element).id !== attrs["aria-controls"]))) invalidValues++;
         }
     });
     findings.add("ANDY_MARKER_UNKNOWN", "F", unknownMarkers);
@@ -433,7 +441,7 @@ export function scanArtifact(input: ScanArtifactInput): ArtifactProfile {
     }
     if (managed > 0) capabilities.add("forms");
 
-    // ── 5.4 Site, pages, data (PENDING P4a / D3b: fire on the contract markers) ──
+    // ── 5.4 Site, pages (Andy.site, ANDY_RUNTIME.md §7), data (PENDING D3b: contract markers) ──
     const menuToggles = $("[data-andy-menu-toggle]").toArray() as Element[];
     const navScope = $("header, nav");
     const navToggleInJs = /classList\s*\.\s*(?:toggle|add|remove)\s*\(|setAttribute\s*\(\s*['"]aria-expanded|\.hidden\s*=|style\s*\.\s*display\s*=/.test(view.stripped)
@@ -458,11 +466,16 @@ export function scanArtifact(input: ScanArtifactInput): ArtifactProfile {
 
     const pageElements = $("[data-andy-page]").toArray() as Element[];
     const pageIds = pageElements.map((el) => attrsOf(el)["data-andy-page"] ?? "");
-    findings.add("SITE_PAGE_ID_INVALID", "F", pageIds.filter((id) => !KEBAB_ID.test(id) || id.length > 32).length);
+    findings.add("SITE_PAGE_ID_INVALID", "F", pageIds.filter((id) => !ANDY_SITE_PAGE_ID_PATTERN.test(id) || id.length > ANDY_SITE_PAGE_ID_MAX).length);
+    // At most ANDY_SITE_MAX_PAGES: the runtime refuses the rest (SITE_PAGE_INVALID).
+    findings.add("ANDY_VALUE_INVALID", "F", Math.max(0, pageElements.length - ANDY_SITE_MAX_PAGES));
     findings.add("SITE_PAGE_DUPLICATED", "F", [...new Set(pageIds)].filter((id) => pageIds.filter((other) => other === id).length > 1).length);
     const parents = new Set(pageElements.map((el) => el.parent as AnyNode | null));
     const nested = pageElements.filter((el) => $(el).parents("[data-andy-page]").length > 0).length;
-    findings.add("SITE_PAGE_NESTED", "F", nested + (parents.size > 1 && nested === 0 ? 1 : 0));
+    // Pages are sections of <main> sharing one parent; a page inside a page is refused.
+    const outsideMain = pageElements.length > 0 && pageElements.some((el) => (el.parent as Element | null)?.tagName?.toLowerCase() !== "main") ? 1 : 0;
+    const looseParents = nested === 0 && (parents.size > 1 || outsideMain === 1) ? 1 : 0;
+    findings.add("SITE_PAGE_NESTED", "F", nested + looseParents);
     if (pageElements.length === 1) findings.add("SITE_PAGE_SINGLE", "W");
     const pageLinks = $("a[href^='#/']").toArray().map((el) => (attrsOf(el as Element).href ?? "").trim());
     let unknownPageLinks = 0;
@@ -476,7 +489,14 @@ export function scanArtifact(input: ScanArtifactInput): ArtifactProfile {
     findings.add("SITE_PAGE_UNREACHABLE", "W", pageIds.slice(1).filter((id) => !linkedPages.has(id)).length);
     if (pageElements.length > 0) {
         capabilities.add("site-pages");
-        if (/\blocation\s*\.\s*hash\b/.test(view.code) || /['"`](?:hashchange|popstate)['"`]/.test(view.stripped) || /\bon(?:hashchange|popstate)\s*=/.test(view.code)) {
+        // "write no routing, no show/hide code, and never hide a page in CSS" (ANDY_SITE_PROMPT_BLOCK).
+        const pageClasses = new Set(pageElements.flatMap((el) => (attrsOf(el).class ?? "").split(/\s+/).filter(Boolean)));
+        const hidesPageInCss = rules.some((rule) => HIDES.test(rule.body) && rule.selectors.some((selector) =>
+            (/data-andy-page/.test(selector) && !/\[hidden\]/.test(selector))
+            || [...pageClasses].some((name) => new RegExp(`^\\.${name}(?:\\:not\\([^)]*\\))?$`).test(selector))));
+        const showHideJs = view.strings.some((literal) => /data-andy-page/.test(literal)) && /\.hidden\s*=|style\s*\.\s*display\s*=|classList\s*\.\s*(?:add|remove|toggle)\s*\(/.test(view.stripped);
+        if (/\blocation\s*\.\s*hash\b/.test(view.code) || /['"`](?:hashchange|popstate)['"`]/.test(view.stripped) || /\bon(?:hashchange|popstate)\s*=/.test(view.code)
+            || hidesPageInCss || showHideJs) {
             findings.add("MIXED_ROUTING", "F");
         }
     }

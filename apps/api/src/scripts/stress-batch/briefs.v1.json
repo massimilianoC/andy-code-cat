@@ -2,7 +2,13 @@
   {
     "id": "mp-studio-dentistico",
     "family": "multipage",
-    "expects": { "form": true, "pages": true, "data": false, "game": false },
+    "expectedPresetId": "website-multipage",
+    "expects": {
+      "form": true,
+      "pages": true,
+      "data": false,
+      "game": false
+    },
     "generationMode": "website",
     "uiLanguage": "it",
     "prompt": "Sito di uno studio dentistico di quartiere a Bologna, con cinque pagine distinte raggiungibili da un menu: Home, Lo studio, Trattamenti, Team, Contatti. Il menu deve funzionare anche su telefono. Nella pagina Contatti serve un modulo per chiedere un appuntamento (nome, telefono, email, trattamento di interesse, messaggio). Nel piè di pagina i link a privacy e cookie."
@@ -10,7 +16,13 @@
   {
     "id": "mp-agriturismo",
     "family": "multipage",
-    "expects": { "form": true, "pages": true, "data": false, "game": false },
+    "expectedPresetId": "website-multipage",
+    "expects": {
+      "form": true,
+      "pages": true,
+      "data": false,
+      "game": false
+    },
     "generationMode": "website",
     "uiLanguage": "it",
     "prompt": "Sito per un agriturismo sulle colline marchigiane con queste pagine: Home, Camere, Ristorante, Esperienze, Dove siamo, Prenota. Ogni pagina ha un titolo e contenuti propri, il menu porta a tutte. La pagina Prenota contiene un modulo di richiesta disponibilità con date di arrivo e partenza, numero di ospiti, nome ed email. Link a privacy e termini nel footer."
@@ -18,7 +30,13 @@
   {
     "id": "mp-studio-legale",
     "family": "multipage",
-    "expects": { "form": true, "pages": true, "data": false, "game": false },
+    "expectedPresetId": "website-multipage",
+    "expects": {
+      "form": true,
+      "pages": true,
+      "data": false,
+      "game": false
+    },
     "generationMode": "website",
     "uiLanguage": "it",
     "prompt": "Sito istituzionale di uno studio legale associato: pagine Home, Aree di attività, Avvocati, Pubblicazioni, Contatti. Tono sobrio. Menu principale sempre visibile, con versione mobile apribile. In Contatti un modulo per richiedere una prima consulenza (nome, email, telefono, area di interesse, descrizione del caso). Link a privacy e cookie in fondo a ogni pagina."
@@ -26,7 +44,13 @@
   {
     "id": "mp-palestra",
     "family": "multipage",
-    "expects": { "form": true, "pages": true, "data": false, "game": false },
+    "expectedPresetId": "website-multipage",
+    "expects": {
+      "form": true,
+      "pages": true,
+      "data": false,
+      "game": false
+    },
     "generationMode": "website",
     "uiLanguage": "it",
     "prompt": "Sito per una palestra di arrampicata indoor con quattro pagine: Home, Corsi, Orari e prezzi, Contatti. Il menu collega le pagine, sul telefono si apre con un pulsante. Nella pagina Contatti un modulo per prenotare una lezione di prova con nome, email, telefono, livello di esperienza e giorno preferito. Footer con link a privacy e regolamento."
@@ -34,7 +58,13 @@
   {
     "id": "mp-libreria",
     "family": "multipage",
-    "expects": { "form": true, "pages": true, "data": false, "game": false },
+    "expectedPresetId": "website-multipage",
+    "expects": {
+      "form": true,
+      "pages": true,
+      "data": false,
+      "game": false
+    },
     "generationMode": "website",
     "uiLanguage": "it",
     "prompt": "Sito di una libreria indipendente con caffetteria: pagine Home, La libreria, Eventi, Club del libro, Contatti. Ogni pagina ha contenuti diversi e un titolo. Menu di navigazione verso tutte le pagine. In Club del libro un modulo di iscrizione con nome, email, generi preferiti e consenso alla newsletter. Link a privacy e cookie nel piè di pagina."
@@ -42,7 +72,12 @@
   {
     "id": "form-iscrizione-corso",
     "family": "form",
-    "expects": { "form": true, "pages": false, "data": false, "game": false },
+    "expects": {
+      "form": true,
+      "pages": false,
+      "data": false,
+      "game": false
+    },
     "generationMode": "website",
     "uiLanguage": "it",
     "prompt": "Landing page per l'iscrizione a un corso di fotografia di otto settimane. Presenta il corso, il docente e il programma, poi un modulo di iscrizione completo: nome, cognome, email, telefono, data di nascita, città, livello di esperienza, attrezzatura posseduta, come ci hai conosciuto, note. Il modulo deve inviare davvero i dati."
@@ -50,7 +85,12 @@
   {
     "id": "form-preventivo-traslochi",
     "family": "form",
-    "expects": { "form": true, "pages": false, "data": false, "game": false },
+    "expects": {
+      "form": true,
+      "pages": false,
+      "data": false,
+      "game": false
+    },
     "generationMode": "website",
     "uiLanguage": "it",
     "prompt": "Pagina di una ditta di traslochi con un modulo per chiedere un preventivo: indirizzo di partenza, indirizzo di arrivo, data desiderata, metratura della casa, piano e presenza dell'ascensore, servizi extra (imballaggio, smontaggio mobili, deposito), nome, telefono ed email. Spiega in breve come funziona il servizio sopra il modulo."
@@ -58,7 +98,12 @@
   {
     "id": "form-catalogo-vini",
     "family": "form",
-    "expects": { "form": true, "pages": false, "data": true, "game": false },
+    "expects": {
+      "form": true,
+      "pages": false,
+      "data": true,
+      "game": false
+    },
     "generationMode": "website",
     "uiLanguage": "it",
     "prompt": "Sito di una piccola cantina con il catalogo dei vini: almeno dieci etichette, ognuna con nome, tipologia (rosso, bianco, rosato, bollicine), annata, prezzo e una breve descrizione, filtrabili per tipologia. In fondo un modulo per ordinare o chiedere informazioni con nome, email, vino di interesse, quantità e messaggio."
@@ -66,7 +111,12 @@
   {
     "id": "form-eventi-associazione",
     "family": "form",
-    "expects": { "form": true, "pages": false, "data": true, "game": false },
+    "expects": {
+      "form": true,
+      "pages": false,
+      "data": true,
+      "game": false
+    },
     "generationMode": "website",
     "uiLanguage": "it",
     "prompt": "Sito di un'associazione culturale con il calendario degli eventi del trimestre: almeno otto eventi con titolo, data, luogo, categoria (concerto, mostra, laboratorio, incontro) e descrizione, ordinati per data. Accanto al calendario un modulo per diventare socio con nome, cognome, email, telefono, interessi e consenso al trattamento dei dati."
@@ -74,7 +124,12 @@
   {
     "id": "form-candidatura",
     "family": "form",
-    "expects": { "form": true, "pages": false, "data": false, "game": false },
+    "expects": {
+      "form": true,
+      "pages": false,
+      "data": false,
+      "game": false
+    },
     "generationMode": "website",
     "uiLanguage": "it",
     "prompt": "Pagina 'Lavora con noi' per una catena di gelaterie. Racconta l'azienda e i ruoli aperti, poi un modulo di candidatura: nome, email, telefono, ruolo per cui ti candidi, punto vendita preferito, disponibilità oraria, esperienza precedente, link al curriculum, presentazione libera. Conferma chiara all'invio."
@@ -82,7 +137,12 @@
   {
     "id": "game-dpad-labirinto",
     "family": "arcade",
-    "expects": { "form": false, "pages": false, "data": false, "game": true },
+    "expects": {
+      "form": false,
+      "pages": false,
+      "data": false,
+      "game": true
+    },
     "generationMode": "auto",
     "uiLanguage": "it",
     "prompt": "Videogioco arcade: un topolino attraversa labirinti a griglia raccogliendo formaggi ed evitando gatti che lo inseguono. Movimento a quattro direzioni con le frecce o con un d-pad sul telefono. Punteggio, tre vite, livelli sempre più difficili; il livello raggiunto deve essere salvato per riprendere la partita."
@@ -90,7 +150,12 @@
   {
     "id": "game-joystick-astronave",
     "family": "arcade",
-    "expects": { "form": false, "pages": false, "data": false, "game": true },
+    "expects": {
+      "form": false,
+      "pages": false,
+      "data": false,
+      "game": true
+    },
     "generationMode": "auto",
     "uiLanguage": "it",
     "prompt": "Gioco arcade spaziale: guidi una piccola astronave in ogni direzione con un joystick analogico (sul telefono) o con le frecce, e spari con un pulsante agli asteroidi che si spezzano. Punteggio, ondate crescenti, potenziamenti temporanei; il punteggio migliore e l'ondata massima vanno salvati."
@@ -98,7 +163,12 @@
   {
     "id": "game-swipe-serpente",
     "family": "arcade",
-    "expects": { "form": false, "pages": false, "data": false, "game": true },
+    "expects": {
+      "form": false,
+      "pages": false,
+      "data": false,
+      "game": true
+    },
     "generationMode": "auto",
     "uiLanguage": "it",
     "prompt": "Gioco del serpente moderno: il serpente cambia direzione con uno swipe sul telefono o con le frecce sulla tastiera, mangia frutti e si allunga, la velocità aumenta. Punteggio a schermo, pausa, schermata di fine partita; salva il punteggio migliore e la velocità sbloccata."
@@ -106,7 +176,12 @@
   {
     "id": "game-tap-salto",
     "family": "arcade",
-    "expects": { "form": false, "pages": false, "data": false, "game": true },
+    "expects": {
+      "form": false,
+      "pages": false,
+      "data": false,
+      "game": true
+    },
     "generationMode": "auto",
     "uiLanguage": "it",
     "prompt": "Endless runner a un solo comando: un gatto corre sui tetti e salta con un tocco sullo schermo o con la barra spaziatrice, evitando comignoli e buchi. Più tieni premuto, più salta in alto. Punteggio per distanza, monete da raccogliere, e le monete totali restano salvate tra una partita e l'altra."
@@ -114,7 +189,12 @@
   {
     "id": "game-pointer-bolle",
     "family": "arcade",
-    "expects": { "form": false, "pages": false, "data": false, "game": true },
+    "expects": {
+      "form": false,
+      "pages": false,
+      "data": false,
+      "game": true
+    },
     "generationMode": "auto",
     "uiLanguage": "it",
     "prompt": "Puzzle arcade di bolle colorate: si mira con il puntatore o con il dito e si spara una bolla per formare gruppi di tre dello stesso colore, che scoppiano. Il soffitto scende ogni tot colpi. Punteggio, combo, livelli; i livelli completati e le stelle ottenute devono essere salvati."

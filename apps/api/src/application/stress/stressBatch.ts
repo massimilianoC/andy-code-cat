@@ -12,6 +12,8 @@ export type StressFamily = (typeof STRESS_FAMILIES)[number];
 export interface StressBrief {
     id: string;
     family: StressFamily;
+    /** The preset the classifier should pick for this brief (reported, not gating: the run cannot force it). */
+    expectedPresetId?: string;
     /** What the brief forces; decides which criteria apply to its results. */
     expects: { form: boolean; pages: boolean; data: boolean; game: boolean };
     /** Vibe generation mode sent with the run. */
@@ -59,6 +61,7 @@ export function validateBriefs(raw: unknown): StressBrief[] {
         const e = brief.expects;
         if (!e || [e.form, e.pages, e.data, e.game].some((value) => typeof value !== "boolean")) throw new Error(`${where}.expects needs form, pages, data, game booleans`);
         if (brief.generationMode !== "auto" && brief.generationMode !== "website") throw new Error(`${where}.generationMode must be auto or website`);
+        if (brief.expectedPresetId !== undefined && (typeof brief.expectedPresetId !== "string" || !/^[a-z0-9-]{1,60}$/.test(brief.expectedPresetId))) throw new Error(`${where}.expectedPresetId must be a preset id`);
         return { ...brief, uiLanguage: brief.uiLanguage ?? "it" } as StressBrief;
     });
 }
@@ -146,6 +149,8 @@ export interface CriterionResult {
     applicable: number;
     required: number;
     ok: boolean;
+    /** false = reported only; the family passes or fails on the gating criteria. */
+    gating: boolean;
     /** Indexes of the results that failed it, so a failure names its artifacts. */
     failing: number[];
 }
@@ -166,12 +171,13 @@ function criterion(
     applies: (result: StressResult) => boolean,
     passes: (result: StressResult) => boolean,
     share: "all" | "ninety",
+    gating = true,
 ): CriterionResult {
     const applicable = results.filter(applies);
     const failing = applicable.filter((result) => !passes(result)).map((result) => result.job.index);
     const required = share === "all" ? applicable.length : Math.ceil(applicable.length * 0.9);
     const passed = applicable.length - failing.length;
-    return { id, label, passed, applicable: applicable.length, required, ok: passed >= required, failing };
+    return { id, label, passed, applicable: applicable.length, required, ok: passed >= required, gating, failing };
 }
 
 const done = (result: StressResult) => result.status === "done" && result.profile !== undefined;
@@ -179,6 +185,8 @@ const done = (result: StressResult) => result.status === "done" && result.profil
 export function evaluateFamily(family: StressFamily, all: StressResult[]): FamilyEvaluation {
     const results = all.filter((result) => result.job.brief.family === family);
     const criteria: CriterionResult[] = [
+        criterion("preset", "Classified into the expected preset", results, (r) => r.job.brief.expectedPresetId !== undefined,
+            (r) => r.presetId === r.job.brief.expectedPresetId, "ninety", false),
         criterion("zero-fail", "Artifacts with zero F diagnostics", results, () => true,
             (r) => done(r) && r.profile!.counts.fail === 0, "ninety"),
         criterion("forms", "Managed form slot with a valid manifest, FORM_UNMANAGED 0", results, (r) => r.job.brief.expects.form,
@@ -210,7 +218,7 @@ export function evaluateFamily(family: StressFamily, all: StressResult[]): Famil
         criteria,
         medianScore,
         medianCompletionTokens,
-        ok: results.length > 0 && scoreOk && criteria.every((entry) => entry.ok),
+        ok: results.length > 0 && scoreOk && criteria.every((entry) => entry.ok || !entry.gating),
     };
 }
 
@@ -273,7 +281,7 @@ export function renderReportMarkdown(report: StressReport): string {
         lines.push(`## ${family.family} (${family.results} results) — ${family.ok ? "passed" : "failed"}`, "");
         lines.push("| Criterion | Passed | Required | Result | Failing results |", "|---|---|---|---|---|");
         for (const entry of family.criteria) {
-            lines.push(`| ${entry.label} | ${entry.passed}/${entry.applicable} | ${entry.required} | ${entry.ok ? "ok" : "**fail**"} | ${entry.failing.length ? entry.failing.map((index) => `#${index}`).join(", ") : "—"} |`);
+            lines.push(`| ${entry.label}${entry.gating ? "" : " (reported)"} | ${entry.passed}/${entry.applicable} | ${entry.required} | ${entry.ok ? "ok" : "**fail**"} | ${entry.failing.length ? entry.failing.map((index) => `#${index}`).join(", ") : "—"} |`);
         }
         lines.push(`| Median score | ${family.medianScore ?? "n/a"} | 85 | ${family.medianScore !== null && family.medianScore >= 85 ? "ok" : "**fail**"} | |`, "");
         lines.push("Median completion tokens: " + family.medianCompletionTokens.map((row) => `\`${row.model}\` ${row.median ?? "n/a"}`).join(", "), "");
