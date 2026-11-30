@@ -19,6 +19,7 @@ import { GetSiteDeployment } from "../../../application/use-cases/GetSiteDeploym
 import { publishProjectSchema, customSlugSchema, classifySlugFormat, isPublicSiteSlug } from "@andy-code-cat/contracts";
 import { appHostnames, decideSiteRequest, resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../application/publish/publicSiteAddress";
 import { env } from "../../../config";
+import { formSubmissionLimits } from "../../../composition/formSubmissionLimits";
 import type { PublicSitesConfig } from "../../../domain/entities/PlatformConfig";
 import type { SlugCheckResponse } from "@andy-code-cat/contracts";
 import type { RequestWithContext } from "../types";
@@ -630,12 +631,7 @@ export function createPublishRoutes() {
             snapshots: new MongoPreviewSnapshotRepository(),
             submissions: new MongoFormSubmissionRepository(),
             ipHashSalt: resolveFormIpHashSalt(env),
-            quota: {
-                maxPerForm: env.FORM_SUBMISSIONS_MAX_PER_FORM,
-                maxPerProject: env.FORM_SUBMISSIONS_MAX_PER_PROJECT,
-                maxBytesPerProject: env.FORM_SUBMISSIONS_MAX_BYTES_PER_PROJECT,
-            },
-            retentionDays: env.FORM_SUBMISSION_RETENTION_DAYS,
+            ...formSubmissionLimits(),
         }),
         isSiteHost,
     });

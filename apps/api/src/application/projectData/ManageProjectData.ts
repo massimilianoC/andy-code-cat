@@ -69,6 +69,7 @@ export class ManageProjectData {
             return {
                 id: capability.id,
                 label: capability.label,
+                policy: { ...capability.policy },
                 records: sumRecords(groups),
                 ...(lastWriteAt ? { lastWriteAt: lastWriteAt.toISOString() } : {}),
                 groups: groups.map((group) => ({

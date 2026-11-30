@@ -18,9 +18,19 @@ export interface ProjectDataGroupSummaryDto {
     lastWriteAt?: string;
 }
 
+/** Limits the capability enforces; an absent limit means none (PROJECT_DATA_STORE.md §4.5). */
+export interface ProjectDataPolicyDto {
+    retentionDays?: number;
+    maxRecordsPerGroup?: number;
+    maxRecordsPerProject?: number;
+    maxBytesPerProject?: number;
+    atLimit: "refuse" | "keep_best";
+}
+
 export interface ProjectDataCapabilitySummaryDto {
     id: string;
     label: string;
+    policy: ProjectDataPolicyDto;
     records: number;
     lastWriteAt?: string;
     groups: ProjectDataGroupSummaryDto[];

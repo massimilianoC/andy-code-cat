@@ -1,8 +1,9 @@
-import type { FormSubmission } from "../../domain/entities/FormSubmission";
+import type { FormSubmission, FormSubmissionLimits } from "../../domain/entities/FormSubmission";
 import type {
     ProjectDataCapability,
     ProjectDataGroupSummary,
     ProjectDataListQuery,
+    ProjectDataPolicy,
     ProjectDataRecord,
     ProjectDataScope,
 } from "../../domain/projectData/ProjectDataCapability";
@@ -38,11 +39,23 @@ export class FormsProjectDataCapability implements ProjectDataCapability {
     readonly id = FORMS_PROJECT_DATA_CAPABILITY_ID;
     readonly label = "Form submissions";
 
+    readonly policy: ProjectDataPolicy;
+
     constructor(private readonly deps: {
         submissions: FormSubmissionRepository;
         deployments: Pick<SiteDeploymentRepository, "findActiveByProjectId">;
         snapshots: Pick<PreviewSnapshotRepository, "findById">;
-    }) { }
+        limits: FormSubmissionLimits;
+    }) {
+        const { quota, retentionDays } = deps.limits;
+        this.policy = {
+            retentionDays,
+            maxRecordsPerGroup: quota.maxPerForm,
+            maxRecordsPerProject: quota.maxPerProject,
+            maxBytesPerProject: quota.maxBytesPerProject,
+            atLimit: "refuse",
+        };
+    }
 
     /**
      * Form titles from the live deployment's manifest, when there is one. Two point reads; a

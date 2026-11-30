@@ -7,6 +7,7 @@ import type {
     ProjectDataScope,
 } from "../../domain/projectData/ProjectDataCapability";
 import type { LeaderboardRepository } from "../../domain/repositories/LeaderboardRepository";
+import { LEADERBOARD_ENTRIES_KEPT_PER_BOARD } from "../leaderboard/ManageLeaderboard";
 
 function toRecord(entry: LeaderboardEntry): ProjectDataRecord {
     return {
@@ -24,6 +25,7 @@ function toRecord(entry: LeaderboardEntry): ProjectDataRecord {
 export class LeaderboardProjectData implements ProjectDataCapability {
     readonly id = "leaderboard";
     readonly label = "Leaderboards";
+    readonly policy = { maxRecordsPerGroup: LEADERBOARD_ENTRIES_KEPT_PER_BOARD, atLimit: "keep_best" } as const;
 
     constructor(private readonly repository: LeaderboardRepository) { }
 

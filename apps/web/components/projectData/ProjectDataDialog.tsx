@@ -74,6 +74,24 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
         [i18n.language],
     );
 
+    const formatCount = useCallback((n: number) => n.toLocaleString(i18n.language || undefined), [i18n.language]);
+
+    /** The capability's limits in plain words, e.g. "Each record is deleted after 365 days · up to 5,000 per group". */
+    const describePolicy = useCallback((policy: ProjectDataCapabilitySummaryDto["policy"]): string => {
+        const parts: string[] = [];
+        if (policy.retentionDays) parts.push(t("projectData.policy.retention", { days: formatCount(policy.retentionDays) }));
+        if (policy.atLimit === "keep_best" && policy.maxRecordsPerGroup) {
+            parts.push(t("projectData.policy.keepBest", { n: formatCount(policy.maxRecordsPerGroup) }));
+        } else if (policy.maxRecordsPerGroup) {
+            parts.push(t("projectData.policy.perGroup", { n: formatCount(policy.maxRecordsPerGroup) }));
+        }
+        if (policy.maxRecordsPerProject) parts.push(t("projectData.policy.perProject", { n: formatCount(policy.maxRecordsPerProject) }));
+        if (policy.maxBytesPerProject) {
+            parts.push(t("projectData.policy.bytes", { size: `${formatCount(Math.round(policy.maxBytesPerProject / (1024 * 1024)))} MB` }));
+        }
+        return parts.length ? parts.join(" · ") : t("projectData.policy.none");
+    }, [t, formatCount]);
+
     const capabilities = summary?.capabilities ?? [];
     const active: ProjectDataCapabilitySummaryDto | undefined = capabilities.find((c) => c.id === activeId) ?? capabilities[0];
     const activeGroup = active?.groups.find((g) => g.id === groupId);
@@ -332,6 +350,10 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                                         </Button>
                                     </div>
                                 </div>
+
+                                <p className="text-xs text-muted-foreground shrink-0">
+                                    <span className="font-medium text-foreground">{t("projectData.policy.label")}:</span> {describePolicy(active.policy)}
+                                </p>
 
                                 <div aria-live="polite" className="min-h-[1.25rem] text-xs text-muted-foreground shrink-0">
                                     {notice ?? (hasAnyRecord && selectionCount > PROJECT_DATA_EXPORT_MAX_RECORDS
