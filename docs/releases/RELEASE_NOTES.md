@@ -10,6 +10,22 @@ database.
 
 ---
 
+## 2026.11.30.10 — Forms no longer vanish when the model over-fills a step
+
+### Fixes
+
+- A form step with more than five fields is split into consecutive steps (same fields, same
+  order) instead of making the whole form invalid; before, the form description was dropped
+  silently and the page showed an empty space where the form should be.
+- Any other invalid form description is reported to the owner ("Modulo non valido", with the
+  reason) instead of disappearing.
+
+### Upgrade notes
+
+- None. Versions generated before keep their empty form: ask the chat to regenerate the form.
+
+---
+
 ## 2026.11.30.9 — Arcade exit and errors, forms always active
 
 ### Features

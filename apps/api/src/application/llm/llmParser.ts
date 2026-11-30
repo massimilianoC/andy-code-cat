@@ -1,4 +1,4 @@
-import { artifactMediaManifestSchema, serviceManifestSchema, type LlmStructuredResponse } from "@andy-code-cat/contracts";
+import { artifactMediaManifestSchema, serviceManifestSchema, splitOversizedFormSteps, type LlmStructuredResponse } from "@andy-code-cat/contracts";
 import { jsonrepair } from "jsonrepair";
 
 /**
@@ -378,8 +378,11 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
         coerceManifestCandidate(parsed.serviceManifest)
         ?? coerceManifestCandidate((parsed.artifacts as unknown as Record<string, unknown>)?.serviceManifest);
     const serviceManifest = rawServiceManifest
-        ? serviceManifestSchema.safeParse(rawServiceManifest)
+        ? serviceManifestSchema.safeParse(splitOversizedFormSteps(rawServiceManifest))
         : null;
+    const serviceManifestIssues = serviceManifest && !serviceManifest.success
+        ? serviceManifest.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+        : undefined;
 
     return {
         chat: {
@@ -390,6 +393,7 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
         artifacts: { html: htmlStr, css: cssStr, js: jsStr },
         mediaManifest: manifest?.success ? manifest.data : undefined,
         serviceManifest: serviceManifest?.success ? serviceManifest.data : undefined,
+        ...(serviceManifestIssues ? { serviceManifestIssues } : {}),
         focusPatch: extractFocusPatch(parsed),
     };
 }

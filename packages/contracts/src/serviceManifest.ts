@@ -236,3 +236,38 @@ export const SERVICE_MANIFEST_JSON_SCHEMA = {
 export type ServiceManifestV1 = z.infer<typeof serviceManifestSchema>;
 export type FormDefinitionV1 = z.infer<typeof formDefinitionSchema>;
 export type FormFieldV1 = z.infer<typeof formFieldSchema>;
+
+
+/** Visible fields per step accepted by the form runtime (formStepSchema). */
+export const SERVICE_MANIFEST_MAX_FIELDS_PER_STEP = 5;
+
+/**
+ * Lossless repair of the most common manifest mistake: a step with more fields than the runtime
+ * shows at once is split into consecutive steps of at most five, in the same order, with the same
+ * fields. Nothing is dropped or invented; anything else stays for validation to judge.
+ */
+export function splitOversizedFormSteps(candidate: unknown): unknown {
+    if (!candidate || typeof candidate !== "object") return candidate;
+    const manifest = candidate as { forms?: unknown };
+    if (!Array.isArray(manifest.forms)) return candidate;
+    const forms = manifest.forms.map((form) => {
+        if (!form || typeof form !== "object" || !Array.isArray((form as { steps?: unknown }).steps)) return form;
+        const steps = (form as { steps: unknown[] }).steps.flatMap((step) => {
+            const fields = (step as { fields?: unknown })?.fields;
+            if (!Array.isArray(fields) || fields.length <= SERVICE_MANIFEST_MAX_FIELDS_PER_STEP) return [step];
+            const base = step as { id?: unknown; title?: unknown; description?: unknown };
+            const parts = Math.ceil(fields.length / SERVICE_MANIFEST_MAX_FIELDS_PER_STEP);
+            return Array.from({ length: parts }, (_, index) => {
+                const { description: _description, ...rest } = base as Record<string, unknown>;
+                return {
+                    ...(index === 0 ? base : rest),
+                    id: typeof base.id === "string" ? (index === 0 ? base.id : `${base.id}-${index + 1}`) : base.id,
+                    title: typeof base.title === "string" ? `${base.title} (${index + 1}/${parts})`.slice(0, 120) : base.title,
+                    fields: fields.slice(index * SERVICE_MANIFEST_MAX_FIELDS_PER_STEP, (index + 1) * SERVICE_MANIFEST_MAX_FIELDS_PER_STEP),
+                };
+            });
+        });
+        return { ...(form as object), steps };
+    });
+    return { ...manifest, forms };
+}

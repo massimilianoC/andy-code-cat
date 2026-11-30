@@ -60,6 +60,7 @@ import {
 } from "../llm/providerAuth";
 import type { MediaProgressEvent, ResolveArtifactMedia } from "../media/ResolveArtifactMedia";
 import { ExecutionLogger } from "../services/ExecutionLogger";
+import { SystemNotifier } from "../services/SystemNotifier";
 import type { AddMessage } from "./AddMessage";
 import type { CommitArtifactVersion } from "./CommitArtifactVersion";
 import type { OpenWorkSession } from "./OpenWorkSession";
@@ -819,6 +820,23 @@ export class GenerateArtifact {
             && result.focusPatchApplied !== false
             && result.generationParseError !== true;
         if (!committable || !artifacts) return persisted;
+
+        // A form the model declared but described wrongly is refused by the contract: the page
+        // then has an empty slot. Say so, with the reason, instead of letting it vanish.
+        const manifestIssues = result.structured?.serviceManifestIssues;
+        if (manifestIssues?.length) {
+            SystemNotifier.instance.emit({
+                projectId: input.projectId,
+                userId: input.userId,
+                audience: "both",
+                domain: "system",
+                severity: "warning",
+                title: "Modulo non valido",
+                message: `Il modello ha descritto il modulo in modo non valido, quindi non compare nella pagina (${manifestIssues[0]}). Chiedi in chat di correggere il modulo.`,
+                sourceEventType: "form_manifest_invalid",
+                metadata: { issues: manifestIssues },
+            });
+        }
 
         try {
             const request = createPreviewSnapshotSchema.parse({
