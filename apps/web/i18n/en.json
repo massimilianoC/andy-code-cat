@@ -1158,6 +1158,27 @@
       "cancel": "Cancel",
       "exportSite": "Export the site",
       "exportWithData": "Export site and data"
+    },
+    "siteData": {
+      "exampleData": "example data",
+      "previewUnavailable": "data not available",
+      "approvalNeeded": "This site reads data collections to approve before publishing.",
+      "approvalTitle": "Approve the site's data",
+      "approvalDescription": "This version shows lists read from your project's data. Approve the collections below: they are created in the data panel, where you edit their records. Only published records and the fields you tick are visible on the site.",
+      "change": {
+        "new": "New collection.",
+        "fields_added": "The collection exists: this version adds fields or filters.",
+        "made_public": "The collection exists and becomes readable by the site."
+      },
+      "publicFields": "Fields shown on the site",
+      "added": "new",
+      "importSeed": "Import the {{count}} example records of this version (published, editable in the data panel)",
+      "approveAndPublish": "Approve and publish",
+      "cancel": "Cancel",
+      "approvalFailed": "The approval failed.",
+      "schemaConflict": "This version changes the type of fields that already hold records ({{fields}}). Change them in the data panel, or ask for a version that keeps them.",
+      "seedIgnoredLabel": "Site data",
+      "seedIgnored": "Example records of this version were not imported into existing collections ({{collections}}): the site shows the records of the data panel."
     }
   },
   "aiUsagePanel": {

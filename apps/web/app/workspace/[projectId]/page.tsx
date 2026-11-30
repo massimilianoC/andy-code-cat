@@ -59,6 +59,7 @@ import MediaInspectorPanel from "../../../components/MediaInspectorPanel";
 import { LlmProviderErrorDialog, type LlmProviderErrorDialogState } from "../../../components/LlmProviderErrorDialog";
 import { MediaGrid, type MediaItem } from "@/components/media";
 import { ExportZipDialog } from "@/components/exports/ExportZipDialog";
+import { SiteDataApprovalDialog } from "@/components/siteData/SiteDataApprovalDialog";
 import type { BackgroundRunDto } from "@andy-code-cat/contracts";
 import {
     cancelBackgroundRun,
@@ -95,6 +96,7 @@ import { DualView } from "../../../components/workspace/DualView";
 import { PF_INSPECT_SCRIPT, PF_EDIT_SCRIPT } from "./iframe-scripts";
 import { WorkspaceLayoutProvider, useWorkspaceLayout } from "../contexts/WorkspaceLayoutContext";
 import { usePublish } from "../features/header/usePublish";
+import { useSiteDataPreview } from "../features/preview/useSiteDataPreview";
 import { resolvePublicSiteAddress } from "../features/header/publishUrl";
 import {
     clipIdentifier,
@@ -517,6 +519,7 @@ function WorkspacePageContent() {
             unpublish: handleUnpublish,
             copyLink: handleCopyPublishLink,
         },
+        dataApproval,
         slug: {
             editMode: slugEditMode,
             input: slugInput,
@@ -1951,6 +1954,8 @@ function WorkspacePageContent() {
     // Selected snapshot: the one currently displayed in the preview panel
     const selectedBackendSnapshot =
         previewSnapshots.find((s) => s.id === selectedBackendSnapshotId) ?? activeBaselineSnapshot;
+    // Site data (D3b): the records the previewed version's lists read.
+    const siteDataPreview = useSiteDataPreview(token, projectId, selectedBackendSnapshot);
 
     // WP1 step 2 (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md) — the PreviewSnapshot is the
     // only source the preview panel reads from. Step 1 guarantees a snapshot already exists (or
@@ -2082,7 +2087,9 @@ function WorkspacePageContent() {
         ? buildPreviewDoc(
                         previewHtml,
                         previewCss,
-                        editorJs
+                        editorJs,
+                        undefined,
+                        siteDataPreview.data !== undefined ? { data: siteDataPreview.data } : {},
           )
         : null;
     const previewDoc = previewResult?.doc ?? "";
@@ -3965,6 +3972,16 @@ function WorkspacePageContent() {
                                 {previewQuality}
                             </span>
                         )}
+                        {siteDataPreview.exampleCollections.length > 0 && (
+                            <span className="badge yellow" title={siteDataPreview.exampleCollections.join(", ")}>
+                                {t("workspace.siteData.exampleData")}
+                            </span>
+                        )}
+                        {siteDataPreview.error && (
+                            <span className="badge orange" title={siteDataPreview.error}>
+                                {t("workspace.siteData.previewUnavailable")}
+                            </span>
+                        )}
                     </div>
                     {/* RIGHT: export/capture/publish action buttons */}
                     <div className="row" style={{ gap: "0.3rem", alignItems: "center", flexShrink: 0, flexWrap: "wrap" }}>
@@ -3980,6 +3997,13 @@ function WorkspacePageContent() {
                                 {exportState === "loading" ? "⏳" : "⬇ ZIP"}
                             </button>
                         )}
+                        <SiteDataApprovalDialog
+                            required={dataApproval.required}
+                            busy={dataApproval.state === "loading" || publishState === "loading"}
+                            error={dataApproval.error}
+                            onClose={dataApproval.dismiss}
+                            onApprove={(collections) => { void dataApproval.approve(collections); }}
+                        />
                         <ExportZipDialog
                             open={exportDialogOpen}
                             busy={exportState === "loading"}

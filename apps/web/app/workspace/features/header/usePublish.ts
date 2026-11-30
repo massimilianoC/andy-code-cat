@@ -13,7 +13,11 @@ import {
     updateDeploymentSlug,
     type SiteDeploymentDto,
     type PreviewSnapshot,
+    approveSiteDataCollections,
+    approvalRequiredOf,
+    schemaConflictOf,
 } from "../../../../lib/api";
+import type { ApproveSiteDataCollectionsInput, SiteDataApprovalRequiredDto, SiteDataSeedIgnoredDto } from "@andy-code-cat/contracts";
 import { resolvePublicDeploymentUrl } from "./publishUrl";
 import { buildVersionIndex } from "../versions/versionNumbering";
 
@@ -51,6 +55,14 @@ export interface WorkspacePublishController {
         unpublish: () => Promise<void>;
         copyLink: () => void;
     };
+    /** Site data (D3b): the collections a publish waits for, and the owner's answer. */
+    dataApproval: {
+        required: SiteDataApprovalRequiredDto | null;
+        state: AsyncActionState;
+        error: string | null;
+        approve: (collections: ApproveSiteDataCollectionsInput["collections"]) => Promise<void>;
+        dismiss: () => void;
+    };
     slug: {
         editMode: boolean;
         input: string;
@@ -87,6 +99,9 @@ export function usePublish({
     const [publishState, setPublishState] = useState<AsyncActionState>("idle");
     const [publishDeployment, setPublishDeployment] = useState<SiteDeploymentDto | null>(null);
     const [publishCopied, setPublishCopied] = useState(false);
+    const [dataApprovalRequired, setDataApprovalRequired] = useState<SiteDataApprovalRequiredDto | null>(null);
+    const [dataApprovalState, setDataApprovalState] = useState<AsyncActionState>("idle");
+    const [dataApprovalError, setDataApprovalError] = useState<string | null>(null);
     const publishUrl = useMemo(
         () => publishDeployment ? resolvePublicDeploymentUrl(publishDeployment) : null,
         [publishDeployment],
@@ -246,9 +261,16 @@ export function usePublish({
             message: t("workspace.notifications.publish.running"),
         });
         try {
-            const deployment = await publishProject(token, projectId, undefined);
+            const deployment = await publishProject(token, projectId, undefined) as SiteDeploymentDto & { seedIgnored?: SiteDataSeedIgnoredDto[] };
             setPublishDeployment(deployment);
             setPublishState("idle");
+            if (deployment.seedIgnored?.length) {
+                addNotification({
+                    label: t("workspace.siteData.seedIgnoredLabel"),
+                    status: "done",
+                    message: t("workspace.siteData.seedIgnored", { collections: deployment.seedIgnored.map((item) => item.id).join(", ") }),
+                });
+            }
             // AL-011 — chain depth, not list position, so this toast agrees with the number
             // SnapshotHistoryPanel badges for the same snapshot.
             const vn = activeId ? buildVersionIndex(previewSnapshots).get(activeId) ?? null : null;
@@ -263,12 +285,50 @@ export function usePublish({
                 updateNotification(notifId, { status: "error", message: t("workspace.notifications.publish.sessionExpired") });
                 return;
             }
+            // Site data: the owner approves the collections, then the publish runs again.
+            const approval = approvalRequiredOf(err);
+            if (approval) {
+                setDataApprovalRequired(approval);
+                setDataApprovalError(null);
+                setPublishState("idle");
+                updateNotification(notifId, { status: "error", message: t("workspace.siteData.approvalNeeded") });
+                return;
+            }
+            const conflict = schemaConflictOf(err);
             setPublishState("error");
-            const msg = err instanceof Error ? err.message : t("workspace.notifications.publish.error");
+            const msg = conflict
+                ? t("workspace.siteData.schemaConflict", { fields: conflict.conflicts.map((item) => `${item.collectionId}.${item.field}`).join(", ") })
+                : err instanceof Error ? err.message : t("workspace.notifications.publish.error");
             updateNotification(notifId, { status: "error", message: msg });
             window.setTimeout(() => setPublishState("idle"), 3000);
         }
     }, [token, projectId, previewSnapshots, addNotification, updateNotification, t]);
+
+    const handleApproveData = useCallback(async (collections: ApproveSiteDataCollectionsInput["collections"]) => {
+        if (!token || !dataApprovalRequired) return;
+        setDataApprovalState("loading");
+        setDataApprovalError(null);
+        try {
+            await approveSiteDataCollections(token, projectId, { snapshotId: dataApprovalRequired.snapshotId, collections });
+            setDataApprovalRequired(null);
+            setDataApprovalState("idle");
+            await handlePublish();
+        } catch (err) {
+            if (err instanceof ApiError && err.status === 401) {
+                window.dispatchEvent(new CustomEvent("session-expired"));
+                setDataApprovalState("idle");
+                return;
+            }
+            setDataApprovalState("error");
+            setDataApprovalError(err instanceof Error ? err.message : t("workspace.siteData.approvalFailed"));
+        }
+    }, [token, projectId, dataApprovalRequired, handlePublish, t]);
+
+    const dismissDataApproval = useCallback(() => {
+        setDataApprovalRequired(null);
+        setDataApprovalError(null);
+        setDataApprovalState("idle");
+    }, []);
 
     const handleUnpublish = useCallback(async () => {
         if (!token || !publishDeployment) return;
@@ -380,6 +440,13 @@ export function usePublish({
             run: handlePublish,
             unpublish: handleUnpublish,
             copyLink: handleCopyPublishLink,
+        },
+        dataApproval: {
+            required: dataApprovalRequired,
+            state: dataApprovalState,
+            error: dataApprovalError,
+            approve: handleApproveData,
+            dismiss: dismissDataApproval,
         },
         slug: {
             editMode: slugEditMode,
