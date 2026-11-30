@@ -1,3 +1,4 @@
+import { composeDefaultFormSettings } from "../../../composition/composeDefaultFormSettings";
 import { Router } from "express";
 import { pipeFileToResponse } from "../pipeFileToResponse";
 import {
@@ -44,6 +45,7 @@ export function createPreviewSnapshotRoutes(): Router {
         projectRepository,
         previewSnapshotRepository,
         createPreviewSnapshot,
+        composeDefaultFormSettings(),
     );
     const listPreviewSnapshots = new ListPreviewSnapshots(previewSnapshotRepository);
     const activatePreviewSnapshot = new ActivatePreviewSnapshot(previewSnapshotRepository);

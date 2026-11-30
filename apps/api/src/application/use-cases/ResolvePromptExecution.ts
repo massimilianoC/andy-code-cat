@@ -1,3 +1,4 @@
+import { ARCADE_GAME_PRESET_IDS } from "@andy-code-cat/contracts";
 import type { LlmFocusContext } from "@andy-code-cat/contracts";
 import { MODEL_NOT_AVAILABLE } from "@andy-code-cat/contracts";
 import { HttpError } from "../../presentation/http/errors/httpError";
@@ -383,7 +384,7 @@ export class ResolvePromptExecution {
             B: project?.presetId ? "preset-catalog" : "code-default",
             V: project?.serviceConfig?.forms?.enabled
                 ? "project-service-config"
-                : project?.presetId === "form" ? "preset-capability" : "empty",
+                : project?.presetId && (ARCADE_GAME_PRESET_IDS as readonly string[]).includes(project.presetId) ? "empty" : "platform-default",
             S: templateSkills
                 ? `filesystem-template-skills:${templateSkills.presetId}:${templateSkills.documents.map((doc) => doc.id).join(",")}`
                 : "empty",

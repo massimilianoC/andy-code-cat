@@ -1,4 +1,4 @@
-# Arcade SDK (`window.AndyArcade` v3)
+# Arcade SDK (`window.AndyArcade` v4)
 
 **Status:** implemented, branch `feat/arcade-mobile-sdk`
 **Source:** `packages/contracts/src/arcade.ts` (runtime, message contract, helpers)
@@ -93,6 +93,21 @@ the shell, the shell calls the API with the player's session
 - **Owner:** the data panel lists saves as "Arcade saves" (one group per key, one record per player),
   exports, deletes and clears them; project deletion purges them through the registry.
 
+### Exit, hangs and errors (v4)
+
+- **Exit always available:** an ✕ button next to ⏸ leaves the game at once (the pause menu, gamepad
+  SELECT and double Escape still open the menu).
+- **Hang watchdog:** inside the shell the SDK posts `alive` every second
+  (`ARCADE_ALIVE_EVERY_MS`). A v4 game silent for 5 s (`ARCADE_HANG_AFTER_MS`) while the page is
+  visible gets the "Il gioco non risponde" screen: Riavvia (START / Enter), Esci (SELECT / Esc),
+  Aspetta. Games below v4 send no heartbeat and are not watched.
+- **Errors reach the shell:** uncaught errors and rejected promises, links (`<a href>` other than
+  `#…`) and `window.open` — blocked in the Arcade frame, which cannot navigate or open windows — are
+  posted as `error` (`kind: "script" | "blocked"`, message ≤ 300 chars, at most 20 per session) and
+  shown behind a ⚠ chip; nothing is lost in a console nobody sees.
+- **Prompt:** a game is one full screen and nothing else — no website, scrolling page, chat, text
+  field, form, link or iframe around or before it; every screen works with the playability keys.
+
 ## 3. Messages
 
 Game → shell (validated by `parseArcadeGameMessage()`; anything else is dropped):
@@ -107,6 +122,8 @@ Game → shell (validated by `parseArcadeGameMessage()`; anything else is droppe
 | `exit` | — |
 | `save` | `id` (`s<n>`), `key`, `value` (JSON ≤ 64 KB) |
 | `load`, `remove` | `id`, `key` |
+| `alive` | — (every second, v4) |
+| `error` | `kind` (`script`, `blocked`), `message`, `line?` (v4) |
 
 Shell → game (accepted only from `window.parent`): `key` (`code` from `ARCADE_KEY_CODES`, `down`),
 `pause`, `resume`, `saveResult` (`id`, `ok`, `value` or `code`). On `pause`/`resume` the SDK releases held keys and calls the game's listeners;

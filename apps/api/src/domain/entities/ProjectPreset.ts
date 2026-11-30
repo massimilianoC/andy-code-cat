@@ -304,6 +304,7 @@ ARCADE SDK (window.AndyArcade, provided by the platform; never define it yoursel
 - Saves, when the game has progress worth keeping (unlocked levels, upgrades, settings): AndyArcade.load(key) and AndyArcade.save(key, value) return promises; key short lowercase ("progress"), value small JSON. load resolves null when nothing is saved. Load once on the start screen, save at level ends and checkpoints (never every frame), and end every call with .catch(() => {}): outside the Arcade they reject and the game plays on from the start.
 - Audio: the SDK resumes every AudioContext on the first tap or key press and shows a "tap to play" splash while audio is locked; still resume your context on the first key press as below.
 STRUCTURE
+- The game is one full screen and nothing else: no website, scrolling page, navigation bar, chat, text field, form, link or iframe around or before it. In the Arcade links and popups are blocked and a controller cannot click or type, so every screen must work with the keys of the playability contract alone.
 - Start screen, play, pause, game over, and an instant restart (under one second) with Enter or Space. Auto-pause when the page is hidden (visibilitychange).
 - Progression: at least 3 levels or waves, OR for endless and score-attack games escalating named tiers ("ZONE 2") every 30-45 seconds. Introduce one new element per level; a boss or milestone every 3-5 levels.
 - Level 1 opens with 3-5 safe seconds and one-verb prompts ("SPACE to jump") that disappear after first use. No text walls.
