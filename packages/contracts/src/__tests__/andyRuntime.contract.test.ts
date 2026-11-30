@@ -59,17 +59,17 @@ describe("resolveAndyRuntimePlan", () => {
 
     it("activates the Arcade by reference, in html or js, or because the shell forces it", () => {
         const byHtml = resolveAndyRuntimePlan({ sources: [GAME_HTML] })!;
-        expect(byHtml.modules.map((module) => module.id)).toEqual(["core", "arcade"]);
+        expect(byHtml.modules.map((module) => module.id)).toEqual(["core", "arcade", "kit-transport"]);
         expect(byHtml.capabilities).toEqual([{ id: "arcade", activation: "reference" }]);
         expect(resolveAndyRuntimePlan({ sources: ["<canvas></canvas>", "if (window.Andy && Andy.arcade) Andy.arcade.fit(c, 320, 240);"] })!.modules.map((m) => m.id))
-            .toEqual(["core", "arcade"]);
+            .toEqual(["core", "arcade", "kit-transport"]);
         const forced = resolveAndyRuntimePlan({ sources: ["<canvas></canvas>"], force: ["arcade"] })!;
         expect(forced.capabilities).toEqual([{ id: "arcade", activation: "forced" }]);
         expect(runtimePlanSchema.parse(forced)).toEqual(forced);
     });
 
     it("loads the form modules of the configured mode only", () => {
-        expect(resolveAndyRuntimePlan({ sources: [SITE_HTML], forms: capture })!.modules.map((m) => m.id)).toEqual(["core", "forms-ui", "forms-capture"]);
+        expect(resolveAndyRuntimePlan({ sources: [SITE_HTML], forms: capture })!.modules.map((m) => m.id)).toEqual(["core", "forms-ui", "forms-capture", "kit-transport"]);
         expect(resolveAndyRuntimePlan({ sources: [SITE_HTML], forms: { ...capture, mode: "mailto" } })!.modules.map((m) => m.id)).toEqual(["core", "forms-ui", "forms-mailto"]);
         expect(() => resolveAndyRuntimePlan({ sources: [SITE_HTML], forms: { ...capture, mode: "relay" as never } })).toThrow("Unsupported form runtime mode 'relay'");
     });
@@ -144,7 +144,7 @@ describe("applyAndyRuntime — the one injection point", () => {
 
     it("answers the workspace with a reference tag the browser fills in", () => {
         const reference = applyAndyRuntime(GAME_HTML, { delivery: "reference" });
-        expect(reference.html).toMatch(/<head><script data-andy-runtime="[a-f0-9]{12}" data-andy-modules="core,arcade"><\/script><title>/);
+        expect(reference.html).toMatch(/<head><script data-andy-runtime="[a-f0-9]{12}" data-andy-modules="core,arcade,kit-transport"><\/script><title>/);
         expect(reference.files).toEqual({});
         const filled = applyAndyRuntime(reference.html, { delivery: "inline-preview" });
         expect(filled).toEqual(applyAndyRuntime(GAME_HTML, { delivery: "inline-preview" }));

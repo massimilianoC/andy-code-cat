@@ -47,6 +47,86 @@ function clipPrompt(value: string | undefined, max = 140): string {
     return trimmed.length > max ? `${trimmed.slice(0, max - 1)}…` : trimmed;
 }
 
+type LlmSummary = Awaited<ReturnType<PromptExecutionLogRepository["summarizeByProject"]>>;
+type LlmEntry = Awaited<ReturnType<PromptExecutionLogRepository["listRecentByProject"]>>[number];
+type ImageSummary = Awaited<ReturnType<ProjectAssetRepository["summarizeGenerationByProject"]>>;
+type ImageEntry = Awaited<ReturnType<ProjectAssetRepository["listRecentGeneratedByProject"]>>[number];
+
+/** One shape for every AI usage view (project, platform, user): totals, top models, latest requests. */
+export function buildAiUsageAnalytics(
+    parts: { llmSummary: LlmSummary; llmRecent: LlmEntry[]; imageSummary: ImageSummary; imageRecent: ImageEntry[] },
+    limits: { recent: number; topModels: number },
+): AiUsageAnalyticsResult {
+    const { llmSummary, llmRecent, imageSummary, imageRecent } = parts;
+    const recentRequests: AiUsageRecentRequest[] = [
+        ...llmRecent.map((entry) => ({
+            id: entry.id,
+            kind: "llm" as const,
+            status: entry.status,
+            provider: entry.provider,
+            model: entry.model,
+            createdAt: entry.createdAt.toISOString(),
+            costEur: entry.costEstimate?.amount ?? 0,
+            totalTokens: entry.usage?.totalTokens,
+            promptPreview: clipPrompt(entry.inputPrompt),
+            mediaResolution: entry.mediaResolutionSummary
+                ? {
+                    resolvedCount: entry.mediaResolutionSummary.resolvedCount,
+                    failedCount: entry.mediaResolutionSummary.failedCount,
+                    degraded: entry.mediaResolutionSummary.degraded,
+                }
+                : undefined,
+        })),
+        ...imageRecent.map((entry) => ({
+            id: entry.id,
+            kind: "image" as const,
+            status: entry.generationStatus ?? "ready",
+            provider: entry.generationMetadata?.provider ?? "system",
+            model: entry.generationMetadata?.model,
+            createdAt: entry.createdAt.toISOString(),
+            costEur: entry.generationMetadata?.cost?.amount ?? 0,
+            totalTokens: entry.generationMetadata?.tokenUsage?.totalTokens,
+            promptPreview: clipPrompt(entry.generationPrompt ?? entry.label ?? entry.originalName),
+            imageSize: entry.generationMetadata?.imageSize,
+        })),
+    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, limits.recent);
+
+    return {
+        totals: {
+            totalCost: Number((llmSummary.totalCost + imageSummary.totalCost).toFixed(6)),
+            llmCost: llmSummary.totalCost,
+            imageCost: imageSummary.totalCost,
+            totalTokens: llmSummary.totalTokens,
+            llmRuns: llmSummary.runs,
+            imageRuns: imageSummary.totalImages,
+            queuedImages: imageSummary.queued,
+            failedImages: imageSummary.failed,
+        },
+        topModels: [
+            ...(llmSummary.topModels ?? []).map((entry) => ({
+                kind: "llm" as const,
+                provider: entry.provider,
+                model: entry.model,
+                runs: entry.runs,
+                totalCost: entry.totalCost,
+                totalTokens: entry.totalTokens,
+            })),
+            ...(imageSummary.topModels ?? []).map((entry) => ({
+                kind: "image" as const,
+                provider: entry.provider,
+                model: entry.model,
+                runs: entry.runs,
+                totalCost: entry.totalCost,
+                totalTokens: undefined,
+            })),
+        ]
+            .sort((a, b) => b.totalCost - a.totalCost || b.runs - a.runs)
+            .slice(0, limits.topModels),
+        recentRequests,
+    };
+}
+
 export class GetProjectAiAnalytics {
     constructor(
         private readonly promptExecutionLogRepository: PromptExecutionLogRepository,
@@ -60,74 +140,7 @@ export class GetProjectAiAnalytics {
             this.projectAssetRepository.summarizeGenerationByProject(projectId, userId),
             this.projectAssetRepository.listRecentGeneratedByProject(projectId, userId, 8),
         ]);
-
-        const recentRequests: AiUsageRecentRequest[] = [
-            ...llmRecent.map((entry) => ({
-                id: entry.id,
-                kind: "llm" as const,
-                status: entry.status,
-                provider: entry.provider,
-                model: entry.model,
-                createdAt: entry.createdAt.toISOString(),
-                costEur: entry.costEstimate?.amount ?? 0,
-                totalTokens: entry.usage?.totalTokens,
-                promptPreview: clipPrompt(entry.inputPrompt),
-                mediaResolution: entry.mediaResolutionSummary
-                    ? {
-                        resolvedCount: entry.mediaResolutionSummary.resolvedCount,
-                        failedCount: entry.mediaResolutionSummary.failedCount,
-                        degraded: entry.mediaResolutionSummary.degraded,
-                    }
-                    : undefined,
-            })),
-            ...imageRecent.map((entry) => ({
-                id: entry.id,
-                kind: "image" as const,
-                status: entry.generationStatus ?? "ready",
-                provider: entry.generationMetadata?.provider ?? "system",
-                model: entry.generationMetadata?.model,
-                createdAt: entry.createdAt.toISOString(),
-                costEur: entry.generationMetadata?.cost?.amount ?? 0,
-                totalTokens: entry.generationMetadata?.tokenUsage?.totalTokens,
-                promptPreview: clipPrompt(entry.generationPrompt ?? entry.label ?? entry.originalName),
-                imageSize: entry.generationMetadata?.imageSize,
-            })),
-        ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-            .slice(0, 12);
-
-        return {
-            totals: {
-                totalCost: Number((llmSummary.totalCost + imageSummary.totalCost).toFixed(6)),
-                llmCost: llmSummary.totalCost,
-                imageCost: imageSummary.totalCost,
-                totalTokens: llmSummary.totalTokens,
-                llmRuns: llmSummary.runs,
-                imageRuns: imageSummary.totalImages,
-                queuedImages: imageSummary.queued,
-                failedImages: imageSummary.failed,
-            },
-            topModels: [
-                ...(llmSummary.topModels ?? []).map((entry) => ({
-                    kind: "llm" as const,
-                    provider: entry.provider,
-                    model: entry.model,
-                    runs: entry.runs,
-                    totalCost: entry.totalCost,
-                    totalTokens: entry.totalTokens,
-                })),
-                ...(imageSummary.topModels ?? []).map((entry) => ({
-                    kind: "image" as const,
-                    provider: entry.provider,
-                    model: entry.model,
-                    runs: entry.runs,
-                    totalCost: entry.totalCost,
-                    totalTokens: undefined,
-                })),
-            ]
-                .sort((a, b) => b.totalCost - a.totalCost || b.runs - a.runs)
-                .slice(0, 8),
-            recentRequests,
-        };
+        return buildAiUsageAnalytics({ llmSummary, llmRecent, imageSummary, imageRecent }, { recent: 12, topModels: 8 });
     }
 }
 
@@ -144,73 +157,6 @@ export class GetAdminAiAnalytics {
             this.projectAssetRepository.summarizeGenerationAll(),
             this.projectAssetRepository.listRecentGeneratedAll(10),
         ]);
-
-        const recentRequests: AiUsageRecentRequest[] = [
-            ...llmRecent.map((entry) => ({
-                id: entry.id,
-                kind: "llm" as const,
-                status: entry.status,
-                provider: entry.provider,
-                model: entry.model,
-                createdAt: entry.createdAt.toISOString(),
-                costEur: entry.costEstimate?.amount ?? 0,
-                totalTokens: entry.usage?.totalTokens,
-                promptPreview: clipPrompt(entry.inputPrompt),
-                mediaResolution: entry.mediaResolutionSummary
-                    ? {
-                        resolvedCount: entry.mediaResolutionSummary.resolvedCount,
-                        failedCount: entry.mediaResolutionSummary.failedCount,
-                        degraded: entry.mediaResolutionSummary.degraded,
-                    }
-                    : undefined,
-            })),
-            ...imageRecent.map((entry) => ({
-                id: entry.id,
-                kind: "image" as const,
-                status: entry.generationStatus ?? "ready",
-                provider: entry.generationMetadata?.provider ?? "system",
-                model: entry.generationMetadata?.model,
-                createdAt: entry.createdAt.toISOString(),
-                costEur: entry.generationMetadata?.cost?.amount ?? 0,
-                totalTokens: entry.generationMetadata?.tokenUsage?.totalTokens,
-                promptPreview: clipPrompt(entry.generationPrompt ?? entry.label ?? entry.originalName),
-                imageSize: entry.generationMetadata?.imageSize,
-            })),
-        ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-            .slice(0, 15);
-
-        return {
-            totals: {
-                totalCost: Number((llmSummary.totalCost + imageSummary.totalCost).toFixed(6)),
-                llmCost: llmSummary.totalCost,
-                imageCost: imageSummary.totalCost,
-                totalTokens: llmSummary.totalTokens,
-                llmRuns: llmSummary.runs,
-                imageRuns: imageSummary.totalImages,
-                queuedImages: imageSummary.queued,
-                failedImages: imageSummary.failed,
-            },
-            topModels: [
-                ...(llmSummary.topModels ?? []).map((entry) => ({
-                    kind: "llm" as const,
-                    provider: entry.provider,
-                    model: entry.model,
-                    runs: entry.runs,
-                    totalCost: entry.totalCost,
-                    totalTokens: entry.totalTokens,
-                })),
-                ...(imageSummary.topModels ?? []).map((entry) => ({
-                    kind: "image" as const,
-                    provider: entry.provider,
-                    model: entry.model,
-                    runs: entry.runs,
-                    totalCost: entry.totalCost,
-                    totalTokens: undefined,
-                })),
-            ]
-                .sort((a, b) => b.totalCost - a.totalCost || b.runs - a.runs)
-                .slice(0, 10),
-            recentRequests,
-        };
+        return buildAiUsageAnalytics({ llmSummary, llmRecent, imageSummary, imageRecent }, { recent: 15, topModels: 10 });
     }
 }

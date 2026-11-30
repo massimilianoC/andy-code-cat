@@ -72,6 +72,7 @@ interface TemplateSkill {
 | `seed-catalog/webxr-aframe.md` | `presetIds: vr-aframe` |
 | `seed-catalog/landing-conversion-copy.md` | `presetIds: landing` |
 | `seed-catalog/website-information-architecture.md` | `presetIds: website` |
+| `seed-catalog/website-multipage-architecture.md` | `presetIds: website-multipage` |
 | `seed-catalog/form-ux-validation.md` | `presetIds: form` |
 | `seed-catalog/print-layout-a4.md` | `presetIds: a4poster` |
 | `seed-catalog/manifesto-editorial-rhetoric.md` | `presetIds: manifesto` |

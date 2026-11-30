@@ -52,6 +52,7 @@ All admin endpoints are mounted at `/v1/admin` and require:
 |---|---|---|
 | `GET` | `/v1/admin/users` | Paginated user list; query: `page`, `limit`, `search`, `role`, `isBlocked` |
 | `GET` | `/v1/admin/users/:userId` | Full user detail with aggregate stats |
+| `GET` | `/v1/admin/users/:userId/analytics` | Analytics tab: AI cost and tokens (LLM + images), top models, latest requests, breakdown by project (deleted ones included) and by UTC month, last 30 days, first/last activity, projects, live sites, form submissions, background runs by status. Cost and tokens count succeeded generations only. |
 | `POST` | `/v1/admin/users` | Create a user directly (bypasses registration gate) |
 | `PATCH` | `/v1/admin/users/:userId/block` | Block or unblock a user |
 | `PATCH` | `/v1/admin/users/:userId/roles` | Set user roles |

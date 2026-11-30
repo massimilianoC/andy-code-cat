@@ -117,6 +117,11 @@ const formSuite: IsolationSuite<MongoFormSubmissionRepository> = {
             expect(groups.map((group) => [group.formId, group.records])).toEqual([["main", 1], ["other", 1]]);
             return {};
         },
+        countByProjectForOwner: async (repo) => {
+            // owner-b also has a "project-1": a leak across owners would count 4 there.
+            expect(await repo.countByProjectForOwner(TENANT.ownerUserId)).toEqual({ "project-1": 2, "project-2": 2 });
+            return {};
+        },
         list: async (repo) => {
             const page = await repo.list(TENANT, { page: 1, limit: 50, search: "ada" });
             expect(page.total).toBe(2);

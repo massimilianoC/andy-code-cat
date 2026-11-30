@@ -256,6 +256,20 @@ export class MongoProjectAssetRepository implements ProjectAssetRepository {
         return docs.map(toEntity);
     }
 
+    async summarizeGenerationByUser(userId: string): Promise<AssetGenerationUsageSummary> {
+        return this.summarizeGeneration({ userId });
+    }
+
+    async listRecentGeneratedByUser(userId: string, limit = 10): Promise<ProjectAsset[]> {
+        const col = await this.col();
+        const docs = await col
+            .find({ userId, generationMetadata: { $exists: true } })
+            .sort({ createdAt: -1 })
+            .limit(limit)
+            .toArray();
+        return docs.map(toEntity);
+    }
+
     async summarizeGenerationAll(): Promise<AssetGenerationUsageSummary> {
         return this.summarizeGeneration({});
     }

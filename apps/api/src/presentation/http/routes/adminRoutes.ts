@@ -44,6 +44,9 @@ import { PRESET_CATALOG } from "../../../domain/entities/ProjectPreset";
 import { MongoPromptExecutionLogRepository } from "../../../infra/repositories/MongoPromptExecutionLogRepository";
 import { MongoProjectAssetRepository } from "../../../infra/repositories/MongoProjectAssetRepository";
 import { GetAdminAiAnalytics, GetProjectAiAnalytics } from "../../../application/use-cases/GetProjectAiAnalytics";
+import { GetAdminUserAnalytics } from "../../../application/use-cases/admin/GetAdminUserAnalytics";
+import { MongoBackgroundRunRepository } from "../../../infra/repositories/MongoBackgroundRunRepository";
+import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
 import { MongoServiceApiKeyRepository } from "../../../infra/repositories/MongoServiceApiKeyRepository";
 import { MongoPreviewSnapshotRepository } from "../../../infra/repositories/MongoPreviewSnapshotRepository";
 import { CryptoService } from "../../../infra/security/CryptoService";
@@ -180,6 +183,12 @@ export function createAdminRoutes(): Router {
     );
     const getAdminAiAnalytics = new GetAdminAiAnalytics(promptExecutionLogRepo, assetRepo);
     const getProjectAiAnalytics = new GetProjectAiAnalytics(promptExecutionLogRepo, assetRepo);
+    const getAdminUserAnalytics = new GetAdminUserAnalytics(userRepo, projectRepo, deploymentRepo, {
+        promptLogs: promptExecutionLogRepo,
+        assets: assetRepo,
+        backgroundRuns: new MongoBackgroundRunRepository(),
+        formSubmissions: new MongoFormSubmissionRepository(),
+    });
 
     // All admin routes require auth + superadmin role
     router.use(authMiddleware, requireSuperAdmin);
@@ -445,6 +454,15 @@ export function createAdminRoutes(): Router {
             const userId = getRequiredRouteParam(req.params.userId, "userId");
             const detail = await getUserDetail.execute(userId);
             res.json(detail);
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    router.get("/admin/users/:userId/analytics", async (req, res, next) => {
+        try {
+            const userId = getRequiredRouteParam(req.params.userId, "userId");
+            res.json(await getAdminUserAnalytics.execute(userId));
         } catch (err) {
             next(err);
         }
