@@ -1271,7 +1271,8 @@
       "leaderboard": "Classifica",
       "fullscreen": "Schermo intero",
       "shelf": "Esci allo scaffale"
-    }
+    },
+    "initialsControls": "START / Invio salva · A / Spazio lettera successiva · B lettera precedente · SELECT / Esc salta"
   },
   "projectData": {
     "title": "Dati del progetto",

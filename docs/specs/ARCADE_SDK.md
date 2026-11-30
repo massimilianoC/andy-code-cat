@@ -121,7 +121,11 @@ to pause on P.
   in full screen the shell tries `screen.orientation.lock()` (Android).
 - **Full screen** on touch devices when a game starts (not available on iPhone Safari).
 - **Score entry:** recent players on the device, three letter wheels (drag or ▲/▼), a simplified
-  keypad on touch screens, the keyboard and the gamepad.
+  keypad on touch screens, the keyboard and the gamepad. As on a cabinet, only **START** (Enter)
+  saves; **A** (Space) moves to the next letter and **B** to the previous one, **SELECT** (Escape)
+  skips. Input in the first 700 ms after the screen or a following sheet opens is ignored, and
+  held keys do not repeat, so the button a game is played with never saves or skips by accident
+  (`apps/web/lib/arcade/scoreEntry.ts`).
 - **Shelf:** recently played first, a NEW badge for three days, the best score on each cartridge
   (`GET /v1/leaderboards/summary`, one request for the whole shelf), the leaderboard from the 🏆
   chip, a long-press or the gamepad X button.
