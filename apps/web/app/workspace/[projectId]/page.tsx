@@ -299,6 +299,8 @@ function WorkspacePageContent() {
     const [thinkingText, setThinkingText] = useState("");
     const [draftAnswer, setDraftAnswer] = useState("");
     const [streamPromptTokens, setStreamPromptTokens] = useState(0);
+    /** Characters the worker has generated so far for the turn in flight (the preview shows only the tail). */
+    const [turnGeneratedChars, setTurnGeneratedChars] = useState(0);
     const [streamUsageTokens, setStreamUsageTokens] = useState<{
         promptTokens: number;
         completionTokens: number;
@@ -2016,7 +2018,7 @@ function WorkspacePageContent() {
         return () => clearTimeout(watchdog);
     }, [artifactsKey]); // intentionally omits previewDocWithInspect to avoid running on every keystroke
 
-    const liveGeneratedTokens = Math.max(0, Math.round((thinkingText.length + draftAnswer.length) / 4));
+    const liveGeneratedTokens = Math.max(0, Math.round(Math.max(turnGeneratedChars, thinkingText.length + draftAnswer.length) / 4));
     const liveTotalTokens = streamPromptTokens + liveGeneratedTokens;
     const currentProvider = providersCatalog.find((p) => p.provider === selectedProvider) ?? null;
     const currentProviderMissingKey = Boolean(currentProvider?.requiresKey && !currentProvider.hasApiKeyConfigured);
@@ -2148,6 +2150,7 @@ function WorkspacePageContent() {
             try {
                 await followBackgroundTurn(api, found.run, controller.signal, (run) => {
                     if (run.progress?.previewText) setDraftAnswer(run.progress.previewText);
+                    if (run.progress) setTurnGeneratedChars(run.progress.generatedChars);
                 });
             } catch (error) {
                 if (!(error instanceof BackgroundTurnResultGone) && !(error instanceof Error && error.name === "AbortError")) {
@@ -2161,6 +2164,7 @@ function WorkspacePageContent() {
                     setActiveOperation(null);
                     setDraftAnswer("");
                     setThinkingText("");
+                    setTurnGeneratedChars(0);
                 }
             }
         })();
@@ -2191,6 +2195,7 @@ function WorkspacePageContent() {
         setError(null);
         setThinkingText("");
         setDraftAnswer("");
+        setTurnGeneratedChars(0);
         setIsUserScrolled(false);
         setStreamPromptTokens(Math.max(1, Math.round(content.length / 4)));
         setStreamUsageTokens(null);
@@ -2353,6 +2358,7 @@ function WorkspacePageContent() {
             };
             const onTurnUpdate = (run: BackgroundRunDto) => {
                 if (run.progress?.previewText) setDraftAnswer(run.progress.previewText);
+                if (run.progress) setTurnGeneratedChars(run.progress.generatedChars);
             };
             try {
                 llm = await runWorkspaceTurn(turnApi, { request: turnRequest, userMessageId }, abortController.signal, onTurnUpdate);
@@ -2722,6 +2728,7 @@ function WorkspacePageContent() {
             abortControllerRef.current = null;
             setSending(false);
             setActiveOperation(null);
+            setTurnGeneratedChars(0);
         }
     }
 
