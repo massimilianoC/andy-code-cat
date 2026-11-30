@@ -1148,7 +1148,7 @@
     },
     "exportData": {
       "title": "Export ZIP",
-      "description": "The package is rebuilt at every export: HTML, CSS, JS, screenshots and README.",
+      "description": "The package is rebuilt at every export: the site in site/ (open it with a double click or upload it to any host), screenshots and README. If the site has forms or game saves, it also includes server/, a small Node server that makes them work outside the platform.",
       "include": "Include the project's data",
       "includeHint": "Form submissions, leaderboards and the other data the site saved, as JSON files importable in MongoDB (mongoimport). They may contain personal data.",
       "declarationTitle": "Responsibility declaration",

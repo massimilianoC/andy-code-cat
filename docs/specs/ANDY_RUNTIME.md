@@ -8,9 +8,9 @@
 > **Code:** `packages/contracts/src/andyRuntime.ts` (registry, plan, bundle, injection),
 > `andyRuntimeModules.ts` (core and form sources), `arcade.ts` (the `arcade` module),
 > `andyRuntimeErrors.ts` (error codes), `runtimePlan.ts` (plan schema), `sha256.ts`, `andySite.ts`
-> (the `site` module, its markers, page anchors and prompt block).
-> **Next slices on top of it:** `data` (D3b, `Andy.data`), the export kit's `local` transport,
-> `sound` (S1).
+> (the `site` module, its markers, page anchors and prompt block), `andyRuntimeKit.ts` (the export
+> kit's `kit` transport, EXPORT_AND_PUBLISH_SPEC §B1.7).
+> **Next slices on top of it:** `data` (D3b, `Andy.data`), `sound` (S1).
 
 ## 1. What it is
 
@@ -49,6 +49,7 @@ weight budget. Adding a module is one entry.
 | `forms-capture` | 1 | forms enabled, mode `capture` | 9 KB |
 | `arcade` | 4 | the artifact names `AndyArcade` or `Andy.arcade`; the Arcade shell forces it | 24 KB |
 | `site` | 1 | the artifact carries a marker: `data-andy-page` or `data-andy-menu-toggle` (activation kind `marker`) | 10 KB |
+| `kit-transport` | 1 | whenever `forms-capture` or `arcade` is in the plan (inert unless the config names `kit`) | 6 KB |
 
 `resolveAndyRuntimePlan({ sources, forms, force })` is pure: same inputs, same plan, in the API
 and in the browser. It ignores the platform's own tags when it reads the sources, so a delivered
@@ -69,9 +70,19 @@ There is no fallback to another transport: `null` is a refusal (`<CAP>_UNAVAILAB
 | `forms` | `canSubmit(formId, settings)`, `submit(formId, body, settings, signal) → Response` | `forms-capture`: `fetch` to `/p/{publishId}/_pf/forms/{formId}/submit`, the path the publish wrote in the config |
 | `state` | `available()`, `request(op, key, value) → Promise` rejecting `{ code }` | `arcade`: the Arcade shell bridge (`postMessage`); unavailable outside the shell |
 
-The export kit adds a `local` transport: one name in `ANDY_TRANSPORTS` (`runtimePlan.ts`), one
-module that registers `core.registerTransport("forms" | "state", "local", …)`, and a delivery
-option that writes `transport: "local"` in the config. Form and Arcade modules do not change.
+| Capability | `kit` implementation (`kit-transport`) |
+|---|---|
+| `forms` | `fetch` to `./_pf/forms/{formId}/submit` of the kit server; `canSubmit` false without the server |
+| `state` | `./_pf/state/{key}` with the revision the transport last read (the shell bridge's rule), one request at a time |
+
+The export kit's transport is `kit` (`ANDY_TRANSPORTS` in `runtimePlan.ts`, module `kit-transport`
+in `andyRuntimeKit.ts`, EXPORT_AND_PUBLISH_SPEC §B1.7). The ZIP writes `transport: "kit"` and
+`exportedAt` in the config. The server's presence is established once at boot (`file:` → absent
+with no request; otherwise one `GET ./_pf/health` answering `{ andyKit: 1 }`) and exposed as
+`Andy.capabilities` (`transport`, `server`, `exportedAt`, `ready`). A transport that has to find out
+first exposes a `ready` promise; `forms-capture` waits for it before showing the "not available"
+notice or submitting. That hook and the kit's own unavailable text are the only changes to the form
+module; the Arcade module is unchanged.
 
 ## 4. Error model
 
@@ -122,8 +133,10 @@ read, because versions generated before keep it.
 - **Games:** G0 (no SDK) gets nothing outside the shell, as before; G1–G3 behave as their SDK version
   documented (browser suite `andyRuntimeBrowser.test.ts`). `AndyArcade` stays frozen and additive;
   `Andy.arcade === AndyArcade`.
-- **ZIP:** an exported game now carries the runtime: touch controls and canvas fit work offline;
-  saves reject `STATE_UNAVAILABLE` (already handled by the `.catch` every game was told to write).
+- **ZIP:** an exported game carries the runtime: touch controls and canvas fit work offline. Saves
+  and capture forms use the `kit` transport: they work with the kit's `server/server.mjs` and are
+  refused otherwise (`STATE_UNAVAILABLE`, already handled by the `.catch` every game was told to
+  write; a visible notice on the form).
 - **CSP:** a published page carries no platform inline script; the browser suite serves a capture
   form under `Content-Security-Policy: script-src 'self'` and submits it.
 
@@ -201,3 +214,5 @@ whatever its preset.
 | `packages/contracts/src/__tests__/andySite.contract.test.ts` | `site` activation by marker, capability in the plan, page anchors per delivery (none in `reference`), strip round-trip, refusal codes in the closed list, prompt block |
 | `apps/api/.../platform-runtime/__tests__/andySiteBrowser.test.ts` | real Chrome: published multi-page site under CSP `script-src 'self'` (pages, title, focus, `aria-current`, event, back/forward, unknown page, plain anchors, menu, form in a hidden page submitted), scripts off (every page visible, `#/id` lands), sandboxed srcdoc preview (links, `go`, refusal) |
 | `apps/api/.../llm/__tests__/promptContradictions.test.ts` | PAGES block only for `multi_page` presets; no anchor, scroll or menu rule taught to them |
+| `packages/contracts/src/__tests__/andyRuntimeKit.contract.test.ts` | the `kit` transport: same bundle as publish, inert on a site, no request from disk, one probe, saves with revisions |
+| `apps/api/.../exportKit/__tests__/kitServer.test.ts`, `exportKitBrowser.test.ts` | the kit server run with `node`; the ZIP in real Chrome from disk, a static host and its server |

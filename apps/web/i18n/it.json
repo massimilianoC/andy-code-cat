@@ -1148,7 +1148,7 @@
     },
     "exportData": {
       "title": "Esporta ZIP",
-      "description": "Il pacchetto viene ricalcolato a ogni export: HTML, CSS, JS, screenshot e README.",
+      "description": "Il pacchetto viene ricalcolato a ogni export: il sito in site/ (si apre con un doppio clic o si carica su qualsiasi hosting), screenshot e README. Se il sito ha moduli o salvataggi di gioco, include anche server/, un piccolo server Node che li fa funzionare fuori dalla piattaforma.",
       "include": "Includi i dati del progetto",
       "includeHint": "Moduli inviati, classifiche e gli altri dati salvati dal sito, in file JSON importabili in MongoDB (mongoimport). Possono contenere dati personali.",
       "declarationTitle": "Dichiarazione di responsabilità",

@@ -43,13 +43,13 @@ describe("arcade runtime bridge", () => {
     it("loads the SDK once, before any game script, and always inside the shell", () => {
         const game = "<!doctype html><html><head><title>x</title><script>game()</script></head><body></body></html>";
         const { doc } = buildPreviewDoc(game, "", "", undefined, { forceModules: ["arcade"] });
-        expect(doc.indexOf("data-andy-modules=\"core,arcade\"")).toBeGreaterThan(0);
+        expect(doc.indexOf("data-andy-modules=\"core,arcade,kit-transport\"")).toBeGreaterThan(0);
         expect(doc.indexOf("data-andy-runtime=")).toBeLessThan(doc.indexOf("game()"));
         expect(doc.match(/data-andy-runtime=/g)).toHaveLength(1);
         expect(buildPreviewDoc(doc, "", "", undefined, { forceModules: ["arcade"] }).doc).toBe(doc);
         // Outside the shell a game that never names the SDK gets none, as before.
         expect(buildPreviewDoc(game, "", "").doc).not.toContain("data-andy-runtime");
-        expect(buildPreviewDoc(game, "", "if (window.AndyArcade) AndyArcade.configure({})").doc).toContain("data-andy-modules=\"core,arcade\"");
+        expect(buildPreviewDoc(game, "", "if (window.AndyArcade) AndyArcade.configure({})").doc).toContain("data-andy-modules=\"core,arcade,kit-transport\"");
     });
 
     it("accepts only well-formed game messages", () => {

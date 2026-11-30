@@ -9,9 +9,9 @@ export const ANDY_RUNTIME_PLAN_VERSION = "runtime-plan-v2" as const;
 
 /**
  * Transports a delivery can name. `platform`: the platform's own endpoints and the Arcade shell.
- * The export kit adds `local` (one entry here, one transport module in the registry).
+ * `kit`: the standalone server of the ZIP export (`server/server.mjs`), refused when it is absent.
  */
-export const ANDY_TRANSPORTS = ["platform"] as const;
+export const ANDY_TRANSPORTS = ["platform", "kit"] as const;
 export type AndyTransportName = (typeof ANDY_TRANSPORTS)[number];
 
 export const runtimeModuleRefSchema = z.object({

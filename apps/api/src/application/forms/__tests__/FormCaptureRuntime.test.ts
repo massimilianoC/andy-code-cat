@@ -85,7 +85,7 @@ describe("capture form runtime selection", () => {
         const result = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: capture, delivery: "external-files", publishId: "ab12cd34" });
 
         expect(Object.keys(result.runtimeFiles)).toEqual([result.runtimePlan!.bundle.fileName]);
-        expect(result.runtimePlan!.modules.map((module) => module.id)).toEqual(["core", "forms-ui", "forms-capture"]);
+        expect(result.runtimePlan!.modules.map((module) => module.id)).toEqual(["core", "forms-ui", "forms-capture", "kit-transport"]);
         expect(runtimePlanSchema.parse(result.runtimePlan).capabilities).toEqual([{ id: "forms", mode: "capture", manifestVersion: "service-manifest-v1" }]);
         const forms = configOf(result.artifacts.html).forms as Record<string, unknown>;
         expect(forms.mode).toBe("capture");

@@ -21,6 +21,7 @@
  * `ANDY_RUNTIME_MODULES` with its activation rule; nothing else changes.
  */
 import { ARCADE_MODULE_SOURCE } from "./arcade";
+import { ANDY_KIT_TRANSPORT_SOURCE } from "./andyRuntimeKit";
 import {
     ANDY_CORE_SOURCE, ANDY_FORMS_CAPTURE_SOURCE, ANDY_FORMS_MAILTO_SOURCE, ANDY_FORMS_UI_SOURCE, ANDY_SDK_VERSION,
 } from "./andyRuntimeModules";
@@ -30,7 +31,7 @@ import { sha256Hex } from "./sha256";
 
 export { ANDY_SDK_VERSION } from "./andyRuntimeModules";
 
-export const ANDY_MODULE_IDS = ["core", "forms-ui", "forms-mailto", "forms-capture", "arcade", "site"] as const;
+export const ANDY_MODULE_IDS = ["core", "forms-ui", "forms-mailto", "forms-capture", "arcade", "site", "kit-transport"] as const;
 export type AndyModuleId = (typeof ANDY_MODULE_IDS)[number];
 
 export type AndyRuntimeDelivery = "inline-preview" | "external-files" | "reference";
@@ -47,7 +48,10 @@ export interface AndyFormsRuntimeConfig {
 /** What the page reads from `data-andy-config`. Public: never a secret. */
 export interface AndyRuntimeConfig {
     version: "andy-config-v1";
+    /** Absent: `platform`. The ZIP export writes `kit` (export kit, §3 of ANDY_RUNTIME.md). */
     transport?: AndyTransportName;
+    /** Export kit only: when the ZIP was built (ISO), readable as `Andy.capabilities.exportedAt`. */
+    exportedAt?: string;
     forms?: AndyFormsRuntimeConfig;
 }
 
@@ -60,7 +64,12 @@ export type AndyModuleActivation =
     /** The artifact's markup carries one of the module's markers (`data-andy-page`, …). */
     | { kind: "marker"; pattern: RegExp }
     /** The owner's form settings are enabled; `mode` restricts it to one delivery mode. */
-    | { kind: "forms"; mode?: AndyFormsMode };
+    | { kind: "forms"; mode?: AndyFormsMode }
+    /**
+     * Present whenever one of `modules` is: a transport that serves them. It travels in every
+     * such bundle (inert unless the config names it), so publish and ZIP ship the same bytes.
+     */
+    | { kind: "with"; modules: readonly AndyModuleId[] };
 
 export interface AndyModuleDefinition {
     id: AndyModuleId;
@@ -88,6 +97,14 @@ export const ANDY_RUNTIME_MODULES: readonly AndyModuleDefinition[] = [
         budgetBytes: 24_576,
     },
     { id: "site", version: 1, dependencies: ["core"], activation: { kind: "marker", pattern: ANDY_SITE_ACTIVATION }, source: ANDY_SITE_SOURCE, budgetBytes: 10_240 },
+    {
+        id: "kit-transport",
+        version: 1,
+        dependencies: ["core"],
+        activation: { kind: "with", modules: ["forms-capture", "arcade"] },
+        source: ANDY_KIT_TRANSPORT_SOURCE,
+        budgetBytes: 6_144,
+    },
 ];
 
 const MODULE_BY_ID = new Map(ANDY_RUNTIME_MODULES.map((module) => [module.id, module]));
@@ -99,6 +116,8 @@ export interface AndyRuntimePlanInput {
     forms?: AndyFormsRuntimeConfig | null;
     /** Modules the delivery context always loads (the Arcade shell forces `arcade`). */
     force?: readonly AndyModuleId[];
+    /** The transport the delivery names; `platform` when absent. Only the ZIP export writes `kit`. */
+    transport?: AndyTransportName;
 }
 
 function refuse(message: string): Error {
@@ -162,6 +181,10 @@ export function resolveAndyRuntimePlan(input: AndyRuntimePlanInput): RuntimePlan
         if (!MODULE_BY_ID.has(id)) throw refuse(`Unknown platform runtime module '${id}'`);
         wanted.add(id);
     }
+    for (const module of ANDY_RUNTIME_MODULES) {
+        const activation = module.activation;
+        if (activation.kind === "with" && activation.modules.some((id) => wanted.has(id))) wanted.add(module.id);
+    }
     if (wanted.size === 0) return null;
     wanted.add("core");
 
@@ -174,7 +197,7 @@ export function resolveAndyRuntimePlan(input: AndyRuntimePlanInput): RuntimePlan
     return {
         version: ANDY_RUNTIME_PLAN_VERSION,
         sdkVersion: ANDY_SDK_VERSION,
-        transport: "platform",
+        transport: input.transport ?? "platform",
         modules: modules.map((module) => ({ id: module.id, version: module.version, sha256: hashOf(module) })),
         capabilities,
         bundle: { fileName: bundle.fileName, sha256: bundle.sha256 },
@@ -284,6 +307,12 @@ export interface AndyRuntimeDeliveryInput {
     forms?: AndyFormsRuntimeConfig | null;
     force?: readonly AndyModuleId[];
     delivery: AndyRuntimeDelivery;
+    /**
+     * The transport capabilities that reach a server use; `platform` when absent. The ZIP export
+     * passes `kit` with `exportedAt` (the bundle bytes do not change, only the config).
+     */
+    transport?: AndyTransportName;
+    exportedAt?: string;
 }
 
 export interface AndyRuntimeDeliveryResult {
@@ -298,11 +327,20 @@ export function applyAndyRuntime(html: string, input: AndyRuntimeDeliveryInput):
     const carried = input.forms === undefined ? readAndyRuntimeConfig(html) : null;
     const clean = stripAndyRuntime(html);
     const forms = input.forms === undefined ? carried?.forms ?? null : input.forms;
-    const plan = resolveAndyRuntimePlan({ sources: [clean, input.js], forms, force: input.force });
+    const transport = input.transport && input.transport !== "platform" ? input.transport : undefined;
+    const plan = resolveAndyRuntimePlan({ sources: [clean, input.js], forms, force: input.force, transport });
     if (!plan) return { html: clean, plan: null, files: {} };
 
     const bundle = buildAndyRuntimeBundle(plan.modules.map((module) => module.id as AndyModuleId));
-    const config: AndyRuntimeConfig | null = forms && forms.enabled ? { version: "andy-config-v1", forms } : null;
+    const enabledForms = forms && forms.enabled ? forms : null;
+    const config: AndyRuntimeConfig | null = enabledForms || transport
+        ? {
+            version: "andy-config-v1",
+            ...(transport ? { transport } : {}),
+            ...(transport && input.exportedAt ? { exportedAt: input.exportedAt } : {}),
+            ...(enabledForms ? { forms: enabledForms } : {}),
+        }
+        : null;
     const attributes = [
         `data-andy-runtime="${bundle.sha256.slice(0, 12)}"`,
         `data-andy-modules="${plan.modules.map((module) => module.id).join(",")}"`,
