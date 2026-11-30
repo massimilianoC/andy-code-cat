@@ -662,6 +662,18 @@ it, with the single documented exception of the kit's server probe (§9.4).
 
 ### 7. (a) `Andy.site` — pages in one document
 
+> **Status 2026-11-30:** built on `feat/andy-site` as specified, with these differences (recorded
+> in [ANDY_RUNTIME.md](../specs/ANDY_RUNTIME.md) §7): the page event is the document event
+> `andy:site-page` plus `Andy.site.onPage(fn)`, because the core has no generic `Andy.on`; it also
+> fires on first load with `from: null`. Two more codes, `SITE_PAGE_INVALID` (a marker that is not
+> a page) and `SITE_MENU_INVALID` (a toggle that controls nothing), so a broken marker is never
+> ignored silently. Anchors are added by `applyAndyRuntime` (shared by API and web), not by
+> `prepareArtifactServices` alone. The module handles fragment link clicks itself, because in the
+> srcdoc preview the browser resolves `#/id` against the parent page; and in that preview a hash
+> change adds no history entry in Chrome, so Back is not part of the preview gate. The MOBILE MENU
+> line is taught only with PAGES (multi-page presets) for now; extending it to every document
+> preset, with the removal of the competing menu instructions there, is still open.
+
 #### 7.1 Markers
 
 ```html
@@ -1031,6 +1043,18 @@ collection; publish refuses with the two codes above; vhost rule present in the 
 stress criteria of §6.
 
 ### 9. (c) Export kit
+
+> **Status (2026-11-30, `feat/export-kit`):** kit step 1 implemented (EXPORT_AND_PUBLISH_SPEC
+> §B1.7). Deviations from this contract, all keeping what P2 shipped: the seam is P2's per-capability
+> `core.registerTransport(capability, name, …)` with the transport named in the `data-andy-config`
+> attribute, not an `AndyTransport` object in `<script id="andy-config">`; the kit transport is the
+> module `kit-transport` (forms and state; `data` comes with D3b), carried in every bundle with capture
+> forms or the Arcade so the bundle bytes equal the publish; the dump files keep the data dump's
+> names (`data/forms.json`, `data/arcade_saves.json`, not `form_submissions.json` /
+> `project_state.json`); the ZIP has no `{project-slug}/` top folder (README, `site/`, `data/`,
+> `server/` at its root); `server/site.json` carries the capture forms and the privacy notice version.
+> Not done: the `mongoimport` round trip of a second ZIP (no MongoDB tools in the test environment) and
+> `andy-data.js` (kit step 2, with D3b).
 
 #### 9.1 Goal
 

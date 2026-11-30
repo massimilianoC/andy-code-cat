@@ -261,7 +261,8 @@ core.registerAdapter("mailto", {
 export const ANDY_FORMS_CAPTURE_SOURCE = String.raw`
 const italian = String(document.documentElement.lang || "it").toLowerCase().indexOf("it") === 0;
 const MESSAGES = italian ? {
-  unavailable: "Questo modulo salva i dati solo sul sito pubblicato. In anteprima e nell'export ZIP l'invio non è attivo: nessun dato è stato inviato.",
+  unavailable: "Questo modulo salva i dati solo sul sito pubblicato. In anteprima l'invio non è attivo: nessun dato è stato inviato.",
+  kitUnavailable: "Questo modulo salva i dati solo sul sito pubblicato o con il server incluso nell'export: nessun dato è stato inviato.",
   sending: "Invio in corso…",
   success: "Grazie, il modulo è stato inviato.",
   invalid: "Alcuni campi non sono validi. Controlla i campi evidenziati e riprova.",
@@ -271,7 +272,8 @@ const MESSAGES = italian ? {
   offline: "Sei offline: i dati non sono stati inviati. Restano nel modulo, riprova quando torna la connessione.",
   timeout: "La connessione è troppo lenta: non sappiamo se l'invio è arrivato. Controlla la connessione e riprova.",
 } : {
-  unavailable: "This form saves data only on the published site. In preview and in the ZIP export sending is disabled: nothing was sent.",
+  unavailable: "This form saves data only on the published site. In preview sending is disabled: nothing was sent.",
+  kitUnavailable: "This form saves data only on the published site or with the server included in the export: nothing was sent.",
   sending: "Sending…",
   success: "Thank you, the form has been sent.",
   invalid: "Some fields are not valid. Check the highlighted fields and try again.",
@@ -320,18 +322,25 @@ core.registerTransport("forms", "platform", {
     });
   },
 });
-// Without a way to submit (preview, ZIP) the notice is shown up front, not only after a click.
+const unavailableText = () => (core.config().transport === "kit" ? MESSAGES.kitUnavailable : MESSAGES.unavailable);
+// A transport that has to find out first whether it can submit (the export kit probing for its
+// server) exposes a "ready" promise; everything else is decided synchronously.
+const whenReady = (transport) => (transport && transport.ready && typeof transport.ready.then === "function"
+  ? transport.ready.then(() => transport, () => transport)
+  : Promise.resolve(transport));
+// Without a way to submit (preview, ZIP without its server) the notice is shown up front, not only after a click.
 core.registerModule({
   id: "forms-capture",
   mount() {
     const formsConfig = core.config().forms;
     if (!formsConfig || formsConfig.mode !== "capture") return;
-    const transport = core.transport("forms");
-    document.querySelectorAll("form[data-pf-form-runtime='service-manifest-v1']").forEach((form) => {
-      if (transport && transport.canSubmit(form.dataset.pfFormId, formsConfig)) return;
-      setState(form, "unavailable");
-      const status = form.querySelector(".pf-form__status");
-      if (status) status.textContent = MESSAGES.unavailable;
+    whenReady(core.transport("forms")).then((transport) => {
+      document.querySelectorAll("form[data-pf-form-runtime='service-manifest-v1']").forEach((form) => {
+        if (transport && transport.canSubmit(form.dataset.pfFormId, formsConfig)) return;
+        setState(form, "unavailable");
+        const status = form.querySelector(".pf-form__status");
+        if (status) status.textContent = unavailableText();
+      });
     });
   },
 });
@@ -341,10 +350,10 @@ core.registerAdapter("capture", {
     const definition = context.definition;
     const emit = (status, extra) => context.emit("pf:form-capture", Object.assign({ formId: definition.id, mode: "capture", status: status }, extra || {}), false);
     try {
-      const transport = core.transport("forms");
+      const transport = await whenReady(core.transport("forms"));
       if (!transport || !transport.canSubmit(definition.id, context.settings)) {
         setState(form, "unavailable");
-        context.showStatus(MESSAGES.unavailable);
+        context.showStatus(unavailableText());
         core.refuse("forms", "submit", "FORMS_UNAVAILABLE");
         emit("unavailable");
         return;

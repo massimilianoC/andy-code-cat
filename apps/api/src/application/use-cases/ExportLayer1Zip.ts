@@ -20,6 +20,8 @@ import type { ProjectDataRegistry } from "../projectData/ProjectDataRegistry";
 import { buildProjectDataDump, type ProjectDataDump } from "../projectData/projectDataDump";
 import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
 import type { ExportDataSummary } from "../../domain/entities/ExportRecord";
+import type { FormDefinitionV1 } from "@andy-code-cat/contracts";
+import { buildKitServerSource, buildKitSiteConfig, KIT_FORMS_FILE, KIT_STATE_FILE } from "../exportKit/kitServer";
 
 /** What an export with the project's data needs: the capabilities to dump, and where the declaration is recorded. */
 export interface ExportDataDependencies {
@@ -222,6 +224,16 @@ function renderChatHistorySection(messages: Message[]): string {
     return lines.join("\n");
 }
 
+/** What the kit's runtime does without and with its server, for the README (§9.7). */
+export interface KitCapabilitySummary {
+    /** Capture forms of this version: they need the server. */
+    captureForms: string[];
+    /** Mailto forms: they open the mail client, with or without the server. */
+    mailtoForms: string[];
+    /** The version uses the Arcade SDK: saves need the server. */
+    arcade: boolean;
+}
+
 function generateReadme(options: {
     projectName: string;
     exportId: string;
@@ -230,6 +242,8 @@ function generateReadme(options: {
     filesIncluded: string[];
     chatMessages?: Message[];
     data?: ExportDataSummary;
+    kit: KitCapabilitySummary;
+    withServer: boolean;
 }): string {
     const date = new Date().toISOString().slice(0, 10);
     const assetTable =
@@ -248,26 +262,54 @@ function generateReadme(options: {
             ? `\n${renderChatHistorySection(options.chatMessages)}\n`
             : "";
 
+    const { kit, withServer } = options;
+    const offlineIt = [
+        ...kit.captureForms.map((id) => `- il modulo \`${id}\`: **serve il server** (aperto da disco o su un hosting statico l'invio è rifiutato con un avviso visibile e nessun dato viene inviato)`),
+        ...kit.mailtoForms.map((id) => `- il modulo \`${id}\`: apre il programma di posta, con o senza server`),
+        ...(kit.arcade ? ["- i salvataggi del gioco: **serve il server** (senza, il gioco funziona ma non salva)"] : []),
+    ];
+    const offlineEn = [
+        ...kit.captureForms.map((id) => `- the \`${id}\` form: **needs the server** (opened from disk or on a static host, submitting is refused with a visible notice and nothing is sent)`),
+        ...kit.mailtoForms.map((id) => `- the \`${id}\` form: opens the mail client, with or without the server`),
+        ...(kit.arcade ? ["- the game's saves: **need the server** (without it the game plays but does not save)"] : []),
+    ];
+    const serverFiles = [
+        ...(kit.captureForms.length > 0 ? [`\`${KIT_FORMS_FILE}\` (un invio per riga)`] : []),
+        ...(kit.arcade ? [`\`${KIT_STATE_FILE}\` (i salvataggi, separati per browser)`] : []),
+    ];
+    const hasData = Boolean(options.data) || withServer;
+
     return `# ${options.projectName} — Export Andy Code Cat
 
-**Data export:** ${date}
+**Data export / Export date:** ${date}
 **Export ID:** ${options.exportId}
 **Snapshot:** ${options.snapshotId}
 
-## Deploy rapido
+## Cosa c'è nel pacchetto
 
-Apri \`index.html\` nel browser, oppure servi la cartella con:
+- \`site/\` — il sito: è l'unica cartella da mettere online.
+${hasData ? "- `data/` — i dati (moduli, salvataggi, contenuti): privati, **mai** dentro una cartella pubblica.\n" : ""}${withServer ? "- `server/` — un piccolo server facoltativo (Node 18 o successivo, nessuna dipendenza) che fa funzionare moduli e salvataggi fuori dalla piattaforma.\n" : ""}
+## Aprirlo
+
+Doppio clic su \`site/index.html\`: pagine, stile, animazioni e controlli funzionano.
+${offlineIt.length > 0 ? `Senza server:\n\n${offlineIt.join("\n")}\n` : ""}
+## Metterlo online così com'è
+
+Carica su qualsiasi hosting statico **solo il contenuto di \`site/\`**. Non caricare mai \`data/\` né
+\`server/\` in una cartella pubblica.
+${withServer ? `
+## Farlo funzionare con moduli e salvataggi
+
+Serve Node 18 o successivo. Dalla cartella del pacchetto:
 
 \`\`\`bash
-npx serve .
+node server/server.mjs --port 8080
 \`\`\`
 
-Oppure su NGINX/Apache punta la root a questa cartella.
-
-## Struttura
-
-${options.filesIncluded.map((f) => `- \`${f}\``).join("\n")}
-
+poi apri http://127.0.0.1:8080/. Il server salva in ${serverFiles.join(" e ")}, un documento
+MongoDB Extended JSON per riga (importabile con \`mongoimport\`). Per esporlo su internet mettilo dietro
+un reverse proxy con HTTPS e avvialo con \`--host 0.0.0.0\`; fai un backup regolare di \`data/\`.
+` : ""}
 ## Asset da sostituire
 
 ${assetTable}
@@ -277,8 +319,29 @@ ${options.data ? `
 La cartella \`data/\` contiene i dati raccolti dal sito, importabili in MongoDB: istruzioni in
 \`data/README.md\`. Dichiarazione di responsabilità accettata (versione ${options.data.noticeVersion}) il
 ${options.data.acceptedAt.toISOString()}.
+` : ""}${withServer ? `
+## Responsabilità
+
+Fuori dalla piattaforma sei anche il gestore del servizio: chi compila un modulo o salva una partita
+affida i suoi dati a te e al server che fai girare. L'informativa privacy e le pagine legali del sito
+descrivono la piattaforma: vanno riviste prima di pubblicare il sito con il server.
 ` : ""}
-${chatSection}
+## English
+
+**What is in the package:** \`site/\` is the website and the only folder to upload.${hasData ? " `data/` holds the data (forms, saves, content): private, never inside a public folder." : ""}${withServer ? " `server/` is an optional small server (Node 18 or later, no dependencies) that makes forms and saves work outside the platform." : ""}
+
+**Open it:** double-click \`site/index.html\`.${offlineEn.length > 0 ? ` Without the server:\n\n${offlineEn.join("\n")}\n` : ""}
+
+**Put it online as it is:** upload the content of \`site/\` only to any static host. Never upload
+\`data/\` or \`server/\` to a public folder.
+${withServer ? `
+**Run it with forms and saves:** Node 18 or later; from the package folder run
+\`node server/server.mjs --port 8080\` and open http://127.0.0.1:8080/. Submissions and saves are
+stored in \`data/\`, one MongoDB Extended JSON document per line (importable with \`mongoimport\`). To
+expose it on the internet put it behind a reverse proxy with HTTPS and start it with
+\`--host 0.0.0.0\`; back up \`data/\`. Outside the platform you are also the operator of the service:
+review the privacy notice and the legal pages before going public.
+` : ""}${chatSection}
 ---
 
 *Generato da [Andy Code Cat](https://andycodecat.io)*
@@ -410,21 +473,39 @@ export class ExportLayer1Zip {
             }
         }
 
-        // Post-process artifacts
+        // Post-process artifacts. The ZIP is the export kit (EXPORT_AND_PUBLISH_SPEC §B1.7): the
+        // same runtime bundle as a publish, with the `kit` transport — forms and saves go to the
+        // kit's own server when it runs, and are refused with a visible notice when it does not.
         assertGeneratedJavaScriptSyntax(snapshot.artifacts.js);
+        const exportedAt = new Date();
         const formRuntime = prepareArtifactServices({
             artifacts: snapshot.artifacts,
             serviceManifest: snapshot.serviceManifest,
             formSettings: input.formSettings,
             delivery: "external-files",
+            transport: "kit",
+            exportedAt: exportedAt.toISOString(),
         });
         const processed = postProcess(formRuntime.artifacts);
 
-        const filesIncluded: string[] = ["index.html"];
-        if (processed.css.trim()) filesIncluded.push("style.css");
-        if (processed.js.trim()) filesIncluded.push("script.js");
+        const capabilities = formRuntime.runtimePlan?.capabilities ?? [];
+        const formsCapability = capabilities.find((capability) => capability.id === "forms");
+        const formsMode = formsCapability?.id === "forms" ? formsCapability.mode : null;
+        const compiledForms: FormDefinitionV1[] = (snapshot.serviceManifest?.forms ?? [])
+            .filter((form) => formRuntime.compiledFormIds.includes(form.id));
+        const kit: KitCapabilitySummary = {
+            captureForms: formsMode === "capture" ? compiledForms.map((form) => form.id) : [],
+            mailtoForms: formsMode === "mailto" ? compiledForms.map((form) => form.id) : [],
+            arcade: capabilities.some((capability) => capability.id === "arcade"),
+        };
+        const withServer = kit.captureForms.length > 0 || kit.arcade;
+
+        const filesIncluded: string[] = ["site/index.html"];
+        if (processed.css.trim()) filesIncluded.push("site/style.css");
+        if (processed.js.trim()) filesIncluded.push("site/script.js");
+        filesIncluded.push(...Object.keys(formRuntime.runtimeFiles).map((file) => `site/${file}`));
         if (formRuntime.compiledFormIds.length > 0) filesIncluded.push("serviceManifest.json");
-        filesIncluded.push(...Object.keys(formRuntime.runtimeFiles));
+        if (withServer) filesIncluded.push("server/server.mjs", "server/site.json");
         filesIncluded.push("preview-screenshot.jpg", "preview-screenshot.pdf", "README.md");
 
         // Project data (opt-in). The declaration is recorded before any data is read, so a dump
@@ -440,7 +521,7 @@ export class ExportLayer1Zip {
                     statusCode: 400, code: "EXPORT_DATA_RESPONSIBILITY_REQUIRED",
                 });
             }
-            const acceptedAt = new Date();
+            const acceptedAt = exportedAt;
             const recorded = await this.dataExport.projects.recordDataExportResponsibility(input.projectId, input.userId, {
                 noticeVersion: input.dataResponsibility.noticeVersion,
                 acceptedAt,
@@ -456,6 +537,14 @@ export class ExportLayer1Zip {
                 capabilities: dataDump.entries.map(({ capability, exported, total, truncated }) => ({ capability, exported, total, truncated })),
             };
             filesIncluded.splice(filesIncluded.indexOf("README.md"), 0, ...Object.keys(dataDump.files));
+        }
+        // The kit's server writes its dump files as visitors use the site. Without the dump the
+        // folder starts with empty files, so what is collected is where the README says it is.
+        const emptyDataFiles: Record<string, string> = {};
+        if (withServer) {
+            if (kit.captureForms.length > 0 && dataDump?.files[KIT_FORMS_FILE] === undefined) emptyDataFiles[KIT_FORMS_FILE] = "";
+            if (kit.arcade && dataDump?.files[KIT_STATE_FILE] === undefined) emptyDataFiles[KIT_STATE_FILE] = "";
+            filesIncluded.splice(filesIncluded.indexOf("README.md"), 0, ...Object.keys(emptyDataFiles));
         }
 
         const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
@@ -480,6 +569,8 @@ export class ExportLayer1Zip {
                 filesIncluded,
                 chatMessages,
                 data: dataSummary,
+                kit,
+                withServer,
             });
 
             // Build ZIP in memory-mapped temp path
@@ -505,13 +596,23 @@ export class ExportLayer1Zip {
             ]);
 
             const files: Record<string, string | Buffer> = {
-                "index.html": processed.html,
-                "style.css": processed.css,
-                "script.js": processed.js,
+                "site/index.html": processed.html,
+                "site/style.css": processed.css,
+                "site/script.js": processed.js,
                 "README.md": readme,
-                ...formRuntime.runtimeFiles,
+                ...Object.fromEntries(Object.entries(formRuntime.runtimeFiles).map(([file, source]) => [`site/${file}`, source])),
                 ...(dataDump?.files ?? {}),
+                ...emptyDataFiles,
             };
+            if (withServer) {
+                files["server/server.mjs"] = buildKitServerSource();
+                files["server/site.json"] = JSON.stringify(buildKitSiteConfig({
+                    exportedAt,
+                    forms: kit.captureForms.length > 0 ? compiledForms : [],
+                    privacyNoticeVersion: input.formSettings?.mode === "capture" ? input.formSettings.privacyNotice?.version : undefined,
+                    state: kit.arcade,
+                }), null, 2);
+            }
             if (formRuntime.compiledFormIds.length > 0 && snapshot.serviceManifest) {
                 files["serviceManifest.json"] = JSON.stringify(snapshot.serviceManifest, null, 2);
             }
