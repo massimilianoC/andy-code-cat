@@ -28,7 +28,7 @@ import { conversationOf } from "../../../application/background/backgroundRunNot
 import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
 import { EstimateBackgroundRunDuration } from "../../../application/background/EstimateBackgroundRunDuration";
 import { ManageProject } from "../../../application/use-cases/ManageProject";
-import type { BackgroundRun } from "../../../domain/entities/BackgroundRun";
+import { pendingPublishHold, type BackgroundRun } from "../../../domain/entities/BackgroundRun";
 import { MongoBackgroundRunDurationStats } from "../../../infra/repositories/MongoBackgroundRunDurationStats";
 import { MongoBackgroundRunRepository } from "../../../infra/repositories/MongoBackgroundRunRepository";
 import { MongoProjectMoodboardRepository } from "../../../infra/repositories/MongoProjectMoodboardRepository";
@@ -77,7 +77,7 @@ export function toBackgroundRunDto(run: BackgroundRun, estimate: BackgroundRunEs
         site: publish
             ? { publishId: publish.publishId, publicUrl: publish.publicUrl, proposedSlug: publish.proposedSlug }
             : undefined,
-        ...(run.outputs.publishHeld ? { publishHeld: run.outputs.publishHeld } : {}),
+        ...(pendingPublishHold(run.outputs) ? { publishHeld: pendingPublishHold(run.outputs) } : {}),
         error: run.error,
     };
 }
