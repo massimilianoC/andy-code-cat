@@ -45,6 +45,8 @@ export class MongoPromptExecutionLogRepository implements PromptExecutionLogRepo
                 runs?: number;
                 totalCost?: number;
                 totalTokens?: number;
+                costPercentiles?: Array<number | null>;
+                tokenMedian?: number | null;
             }>;
         }>([
             {
@@ -72,6 +74,9 @@ export class MongoPromptExecutionLogRepository implements PromptExecutionLogRepo
                                 runs: { $sum: 1 },
                                 totalCost: { $sum: { $ifNull: ["$costEstimate.amount", 0] } },
                                 totalTokens: { $sum: { $ifNull: ["$usage.totalTokens", 0] } },
+                                // MongoDB 7+: typical and large calls, not only the mean.
+                                costPercentiles: { $percentile: { input: { $ifNull: ["$costEstimate.amount", 0] }, p: [0.5, 0.9], method: "approximate" } },
+                                tokenMedian: { $median: { input: "$usage.totalTokens", method: "approximate" } },
                             },
                         },
                         { $sort: { totalCost: -1, runs: -1 } },
@@ -88,6 +93,9 @@ export class MongoPromptExecutionLogRepository implements PromptExecutionLogRepo
             runs: entry.runs ?? 0,
             totalCost: entry.totalCost ?? 0,
             totalTokens: entry.totalTokens ?? 0,
+            ...(typeof entry.costPercentiles?.[0] === "number" ? { medianCost: entry.costPercentiles[0] } : {}),
+            ...(typeof entry.costPercentiles?.[1] === "number" ? { p90Cost: entry.costPercentiles[1] } : {}),
+            ...(typeof entry.tokenMedian === "number" ? { medianTokens: entry.tokenMedian } : {}),
         }));
 
         return {

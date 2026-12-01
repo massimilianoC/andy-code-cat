@@ -71,7 +71,10 @@ function MiniBars({ values, labels, format, ariaLabel }: { values: number[]; lab
 }
 
 /** A ranked list: name, amount, and a rounded bar sized to the leader. */
-function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.ReactNode; amount: string; share: number; href?: string; title?: string; detail?: string }>; empty: string }) {
+/** At most this many ticks in a bar; beyond it one tick stands for several runs. */
+const MAX_TICKS = 40;
+
+function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.ReactNode; amount: string; share: number; href?: string; title?: string; detail?: string; ticks?: number }>; empty: string }) {
     if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
     return (
         <ol className="space-y-2 list-none p-0 m-0">
@@ -86,7 +89,19 @@ function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.R
                         </span>
                         {row.detail ? <span className="block text-xs text-muted-foreground tabular-nums truncate">{row.detail}</span> : null}
                         <span className="mt-1 block h-2 rounded-full bg-muted/70 overflow-hidden" aria-hidden="true">
-                            <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(4, row.share * 100)}%` }} />
+                            <span
+                                className="block h-full rounded-full bg-primary"
+                                style={{
+                                    width: `${Math.max(4, row.share * 100)}%`,
+                                    // Runs as ticks (2px surface gaps) over a light→dark gradient: how many
+                                    // generations the cost took, read along the bar.
+                                    ...(row.ticks && row.ticks > 1
+                                        ? {
+                                            backgroundImage: `repeating-linear-gradient(90deg, transparent 0 calc(${100 / Math.min(row.ticks, MAX_TICKS)}% - 2px), #1a1d27 calc(${100 / Math.min(row.ticks, MAX_TICKS)}% - 2px) ${100 / Math.min(row.ticks, MAX_TICKS)}%), linear-gradient(90deg, #a5b4fc, #4f46e5 60%, #3730a3)`,
+                                        }
+                                        : { backgroundImage: "linear-gradient(90deg, #a5b4fc, #4f46e5 60%, #3730a3)" }),
+                                }}
+                            />
                         </span>
                     </>
                 );
@@ -228,13 +243,21 @@ export function UsageDashboard({ token }: { token: string }) {
                         <Card title={t("dashboard.usage.topProjects")} icon={<Activity className="w-3.5 h-3.5" />}>
                             <Leaderboard
                                 empty={t("dashboard.usage.none")}
-                                rows={topProjects.map((project) => ({
-                                    key: project.projectId,
-                                    name: project.projectName ?? t("dashboard.usage.deleted"),
-                                    amount: eur(project.cost),
-                                    share: project.cost / (topCost || 1),
-                                    href: project.projectName ? `/workspace/${project.projectId}` : undefined,
-                                }))}
+                                rows={topProjects.map((project) => {
+                                    const perTick = Math.max(1, Math.ceil(project.runs / MAX_TICKS));
+                                    return {
+                                        key: project.projectId,
+                                        name: project.projectName ?? t("dashboard.usage.deleted"),
+                                        amount: eur(project.cost),
+                                        share: project.cost / (topCost || 1),
+                                        href: project.projectName ? `/workspace/${project.projectId}` : undefined,
+                                        ticks: project.runs,
+                                        detail: project.runs > 0
+                                            ? t("dashboard.usage.projectDetail", { count: project.runs, cost: eur(project.cost / project.runs) })
+                                            : undefined,
+                                        title: perTick > 1 ? t("dashboard.usage.tickHint", { count: perTick }) : t("dashboard.usage.tickHintOne"),
+                                    };
+                                })}
                             />
                         </Card>
 
@@ -251,17 +274,23 @@ export function UsageDashboard({ token }: { token: string }) {
                                         title: [
                                             `${model.provider} · ${model.model}`,
                                             t("dashboard.usage.modelRuns", { count: model.runs }),
+                                            model.medianCost !== undefined ? t("dashboard.usage.typicalLong", { cost: eur(model.medianCost) }) : "",
+                                            model.p90Cost !== undefined ? t("dashboard.usage.upToLong", { cost: eur(model.p90Cost) }) : "",
                                             model.runs > 0 ? t("dashboard.usage.perRunLong", { cost: eur(model.totalCost / model.runs) }) : "",
-                                            model.kind === "llm" && model.totalTokens && model.runs > 0 ? t("dashboard.usage.tokensPerRunLong", { tokens: compactTokens(model.totalTokens / model.runs) }) : "",
+                                            model.medianTokens !== undefined ? t("dashboard.usage.tokensPerRunLong", { tokens: compactTokens(model.medianTokens) }) : "",
                                         ].filter(Boolean).join(" · "),
                                         amount: eur(model.totalCost),
                                         share: model.totalCost / lead,
                                         // Usage against cost: calls, average cost per call, and for text models the average size.
+                                        // Typical call (median) and how far the large ones go (90%), not the
+                                        // mean: one model serves both short calls and long generations.
                                         detail: [
                                             t("dashboard.usage.runsShort", { count: model.runs }),
-                                            model.runs > 0 ? t("dashboard.usage.perRun", { cost: eur(model.totalCost / model.runs) }) : null,
-                                            model.kind === "llm" && model.totalTokens && model.runs > 0
-                                                ? t("dashboard.usage.tokensPerRun", { tokens: compactTokens(model.totalTokens / model.runs) })
+                                            model.medianCost !== undefined
+                                                ? t("dashboard.usage.typical", { cost: eur(model.medianCost) })
+                                                : model.runs > 0 ? t("dashboard.usage.perRun", { cost: eur(model.totalCost / model.runs) }) : null,
+                                            model.p90Cost !== undefined && model.p90Cost > (model.medianCost ?? 0) * 1.5
+                                                ? t("dashboard.usage.upTo", { cost: eur(model.p90Cost) })
                                                 : null,
                                         ].filter(Boolean).join(" · "),
                                     }));
