@@ -144,7 +144,9 @@
       "visitsHint": "esterne, 30 gg",
       "visitsTooltip_one": "{{count}} visita",
       "visitsTooltip_other": "{{count}} visite",
-      "visitsAria": "Visite esterne ai tuoi siti negli ultimi 30 giorni: {{count}} in totale."
+      "visitsAria": "Visite esterne ai tuoi siti negli ultimi 30 giorni: {{count}} in totale.",
+      "visitsHintInternal_one": "esterne · {{count}} tua esclusa",
+      "visitsHintInternal_other": "esterne · {{count}} tue escluse"
     }
   },
   "onboarding": {
@@ -1694,7 +1696,9 @@
       "errori": {
         "title": "Errori del sito pubblicato",
         "planned": "In arrivo: errori JavaScript del sito pubblicato, raccolti in forma tecnica (tipo, messaggio, riga), mai testo dei moduli o parametri degli indirizzi."
-      }
+      },
+      "visitsTitle": "Visite al sito",
+      "costsTitle": "Costi AI del progetto"
     },
     "brief": {
       "brandSubtitle": "Elementi del brand del progetto usati nei prompt",

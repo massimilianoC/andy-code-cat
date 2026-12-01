@@ -119,6 +119,9 @@ function toHistoryDto(e: PublishHistoryEntry) {
  * short-circuits the request with 401 before it ever reaches the handler — which is exactly
  * why slug validation silently failed in production. Mounting publicRouter early fixes it.
  */
+/** One SIGTERM flush per process, however many times the routes are built. */
+let shutdownFlushRegistered = false;
+
 export function createPublishRoutes() {
     const apiRouter = Router();
     const staticRouter = Router();
@@ -697,6 +700,17 @@ export function createPublishRoutes() {
         });
     }, SITE_VISIT_FLUSH_MS);
     siteVisitFlush.unref();
+    // A deploy stops the API with SIGTERM: write the last minute of counts before exiting
+    // (Docker waits up to 10 s). Not in tests, where many routers are built and no signal comes.
+    if (process.env.NODE_ENV !== "test" && !shutdownFlushRegistered) {
+        shutdownFlushRegistered = true;
+        process.once("SIGTERM", () => {
+            clearInterval(siteVisitFlush);
+            siteVisitCounter.flush()
+                .catch(() => { /* nothing more to do on the way out */ })
+                .finally(() => process.exit(0));
+        });
+    }
 
     const projectDataNotifier = new ProjectDataNotifier({ notifications: new MongoSystemNotificationRepository(), email: composeEmailQueue() });
     const formSubmitRouter = createPublishedFormSubmitRouter({

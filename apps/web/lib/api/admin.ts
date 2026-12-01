@@ -828,7 +828,7 @@ export function seedServiceKeysFromEnv(token: string): Promise<SeedFromEnvResult
 /** The signed-in user's own consumption (home dashboard): same shape, scoped to the caller. */
 export interface MyUsageDto extends AdminUserAnalyticsDto {
     /** External views of the user's sites over the same 30 days. */
-    siteVisits?: { total: number; byDay: Array<{ day: string; views: number }> };
+    siteVisits?: { total: number; internalTotal?: number; byDay: Array<{ day: string; views: number }> };
 }
 
 export function getMyUsage(token: string): Promise<MyUsageDto> {

@@ -47,5 +47,5 @@ export interface SiteVisitRepository {
     /** Daily documents of one project of one owner, days in [fromDay, toDay]. */
     listForProject(scope: { ownerUserId: string; projectId: string }, fromDay: string, toDay: string): Promise<SiteVisitDay[]>;
     /** External views (internal ones excluded) of all the owner's sites, per day in [fromDay, toDay]. */
-    externalViewsByDayForOwner(ownerUserId: string, fromDay: string, toDay: string): Promise<Array<{ day: string; views: number }>>;
+    externalViewsByDayForOwner(ownerUserId: string, fromDay: string, toDay: string): Promise<Array<{ day: string; views: number; internalViews: number }>>;
 }

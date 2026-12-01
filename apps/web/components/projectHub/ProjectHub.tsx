@@ -87,7 +87,7 @@ export function ProjectHub({
                 ) : tab === "dati" ? (
                     <HubDataTab projectId={projectId} token={token} active={ready} sub={sub ?? "moduli"} onSubChange={(next) => go("dati", next)} onExportZip={onExportZip} />
                 ) : tab === "analytics" ? (
-                    <HubAnalyticsTab projectId={projectId} token={token} active={ready} sub={sub ?? "visite"} onSubChange={(next) => go("analytics", next)} />
+                    <HubAnalyticsTab projectId={projectId} token={token} active={ready} />
                 ) : (
                     <HubBriefTab projectId={projectId} token={token} active={ready} briefGuideQuestions={briefGuideQuestions} />
                 )}
