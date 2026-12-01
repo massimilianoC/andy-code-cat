@@ -1399,7 +1399,9 @@
     "csvSeparator": "CSV separator",
     "csvSemicolon": "CSV with ; (Excel, EU)",
     "csvComma": "CSV with ,",
-    "copyValue": "Copy {{label}}"
+    "copyValue": "Copy {{label}}",
+    "from": "From",
+    "to": "To"
   },
   "projectRecords": {
     "collections": "Collections",
@@ -1569,7 +1571,22 @@
       "zipHint": "ZIP with the site and, if you choose, all project data as MongoDB-importable JSON.",
       "zipButton": "Export ZIP",
       "zipFromWorkspace": "Available from the workspace once the project has a version.",
-      "capsTitle": "Export by data type"
+      "capsTitle": "Export by data type",
+      "register": {
+        "title": "Export register",
+        "hint": "Every download of project data leaves a line: who, which view, how many rows and the file's SHA-256 fingerprint. The content is never kept. Lines are kept 400 days.",
+        "empty": "No export recorded.",
+        "at": "When",
+        "what": "What",
+        "view": "View",
+        "rows": "Rows",
+        "group": "group {{group}}",
+        "search": "search “{{search}}”",
+        "range": "from {{from}} to {{to}}",
+        "subject": "data-subject request",
+        "all": "all data",
+        "more": "Load more"
+      }
     },
     "analytics": {
       "subLabel": "Statistics types",
@@ -1600,6 +1617,23 @@
       "formsShort": "Tell me about new submissions:",
       "inApp": "In the app",
       "email": "By e-mail"
+    },
+    "subject": {
+      "title": "Data-subject requests (GDPR)",
+      "subtitle": "Access, copy and erasure of one person's submissions (arts. 15–17)",
+      "hint": "Find the submissions holding exactly the e-mail address the person gives you. You can hand them a copy (JSON) or erase them. The address is not written to the export register.",
+      "email": "Person's e-mail",
+      "find": "Find",
+      "found_one": "{{count}} submission found.",
+      "found_other": "{{count}} submissions found.",
+      "export": "Download copy (JSON)",
+      "confirmLabel": "To erase, type the address again",
+      "erase_one": "Erase {{count}} submission",
+      "erase_other": "Erase {{count}} submissions",
+      "erased_one": "{{count}} submission erased.",
+      "erased_other": "{{count}} submissions erased.",
+      "exported": "Copy downloaded and recorded.",
+      "error": "The operation failed."
     }
   }
 }

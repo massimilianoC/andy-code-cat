@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cellText, pageCount, previewOfData, prettyJson, tableColumns, visibleRange } from "../projectDataView";
+import { cellText, localDayRange, pageCount, previewOfData, prettyJson, tableColumns, visibleRange } from "../projectDataView";
 
 describe("project data panel view helpers", () => {
     it("previews a record on one line, nested values as JSON, cut to the limit", () => {
@@ -56,5 +56,15 @@ describe("cellText", () => {
         expect(cellText("due\nrighe")).toBe("due righe");
         expect(cellText(3)).toBe("3");
         expect(cellText({ a: 1 })).toBe('{"a":1}');
+    });
+});
+
+describe("localDayRange", () => {
+    it("turns local days into an inclusive range of instants, ignoring empty or malformed days", () => {
+        const range = localDayRange("2026-12-01", "2026-12-02");
+        expect(new Date(range.from!).getTime()).toBe(new Date("2026-12-01T00:00:00").getTime());
+        expect(new Date(range.to!).getTime()).toBe(new Date("2026-12-02T23:59:59.999").getTime());
+        expect(localDayRange("", "")).toEqual({});
+        expect(localDayRange("12/01/2026", "")).toEqual({});
     });
 });

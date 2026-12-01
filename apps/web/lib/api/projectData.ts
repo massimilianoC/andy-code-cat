@@ -3,10 +3,18 @@
  * capability stored for a project. Every call carries x-project-id; the API also requires the
  * path to name the same project.
  */
-import type { ProjectDataRecordPageDto, ProjectDataSummaryDto } from "@andy-code-cat/contracts";
+import type { FormSubjectMatchesDto, ProjectDataExportPageDto, ProjectDataRecordPageDto, ProjectDataSummaryDto } from "@andy-code-cat/contracts";
 import { ApiError, call, getValidAccessToken, refreshAccessToken } from "./call";
 
 export type ProjectDataExportFormat = "json" | "csv";
+
+/** The owner's current view: group, plain-text search, date range (ISO instants with offset). */
+export interface ProjectDataView {
+    groupId?: string;
+    search?: string;
+    from?: string;
+    to?: string;
+}
 
 const headers = (token: string, projectId: string) => ({ Authorization: `Bearer ${token}`, "x-project-id": projectId });
 const basePath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/data`;
@@ -29,11 +37,11 @@ export function listProjectDataRecords(
     token: string,
     projectId: string,
     capabilityId: string,
-    query: { groupId?: string; page?: number; limit?: number; search?: string } = {},
+    query: ProjectDataView & { page?: number; limit?: number } = {},
 ) {
     return call<ProjectDataRecordPageDto>(
         "GET",
-        `${capabilityPath(projectId, capabilityId)}/records${queryString(query)}`,
+        `${capabilityPath(projectId, capabilityId)}/records${queryString({ ...query })}`,
         undefined,
         headers(token, projectId),
     );
@@ -80,10 +88,61 @@ function filenameFrom(disposition: string | null): string | null {
 export async function downloadProjectDataExport(
     projectId: string,
     capabilityId: string,
-    options: { format: ProjectDataExportFormat; groupId?: string; separator?: "comma" | "semicolon" },
+    options: ProjectDataView & { format: ProjectDataExportFormat; separator?: "comma" | "semicolon" },
 ): Promise<void> {
-    const url = `${getApiBaseUrl()}${capabilityPath(projectId, capabilityId)}/export${queryString({ format: options.format, groupId: options.groupId, separator: options.format === "csv" ? options.separator : undefined })}`;
-    const fetchExport = (accessToken: string) => fetch(url, { headers: headers(accessToken, projectId), cache: "no-store" });
+    const url = `${getApiBaseUrl()}${capabilityPath(projectId, capabilityId)}/export${queryString({
+        format: options.format,
+        groupId: options.groupId,
+        search: options.search,
+        from: options.from,
+        to: options.to,
+        separator: options.format === "csv" ? options.separator : undefined,
+    })}`;
+    await downloadFile(url, projectId, { method: "GET" }, fallbackFilename(capabilityId, options.groupId, options.format));
+}
+
+/** The export register of the project, newest first (PROJECT_HUB_SPEC.md §3 DATI). */
+export function listProjectDataExports(token: string, projectId: string, query: { limit?: number; before?: string } = {}) {
+    return call<ProjectDataExportPageDto>(
+        "GET",
+        `/v1/projects/${encodeURIComponent(projectId)}/data-exports${queryString(query)}`,
+        undefined,
+        headers(token, projectId),
+    );
+}
+
+// ── Data-subject requests (GDPR arts. 15–17): the address goes in a POST body, never in a URL.
+const subjectPath = (projectId: string) => `/v1/projects/${encodeURIComponent(projectId)}/data-subject/forms`;
+
+export function findFormSubject(token: string, projectId: string, email: string) {
+    return call<FormSubjectMatchesDto>("POST", `${subjectPath(projectId)}/find`, { email }, headers(token, projectId));
+}
+
+export function eraseFormSubject(token: string, projectId: string, email: string, confirm: string) {
+    return call<{ removed: number }>("POST", `${subjectPath(projectId)}/erase`, { email, confirm }, headers(token, projectId));
+}
+
+export async function downloadFormSubjectExport(projectId: string, email: string): Promise<void> {
+    await downloadFile(
+        `${getApiBaseUrl()}${subjectPath(projectId)}/export`,
+        projectId,
+        { method: "POST", body: JSON.stringify({ email }), contentType: "application/json" },
+        "form-submissions-data-subject.json",
+    );
+}
+
+async function downloadFile(
+    url: string,
+    projectId: string,
+    request: { method: "GET" | "POST"; body?: string; contentType?: string },
+    fallback: string,
+): Promise<void> {
+    const fetchExport = (accessToken: string) => fetch(url, {
+        method: request.method,
+        headers: { ...headers(accessToken, projectId), ...(request.contentType ? { "Content-Type": request.contentType } : {}) },
+        ...(request.body ? { body: request.body } : {}),
+        cache: "no-store",
+    });
 
     let res = await fetchExport(await getValidAccessToken());
     if (res.status === 401) {
@@ -94,7 +153,7 @@ export async function downloadProjectDataExport(
     }
 
     const blob = await res.blob();
-    const filename = filenameFrom(res.headers.get("content-disposition")) ?? fallbackFilename(capabilityId, options.groupId, options.format);
+    const filename = filenameFrom(res.headers.get("content-disposition")) ?? fallback;
     const objectUrl = URL.createObjectURL(blob);
     try {
         const link = document.createElement("a");

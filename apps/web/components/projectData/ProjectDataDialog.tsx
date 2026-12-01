@@ -32,7 +32,7 @@ import {
     listProjectDataRecords,
     type ProjectDataExportFormat,
 } from "@/lib/api/projectData";
-import { cellText, pageCount, previewOfData, prettyJson, tableColumns, visibleRange } from "./projectDataView";
+import { cellText, localDayRange, pageCount, previewOfData, prettyJson, tableColumns, visibleRange } from "./projectDataView";
 import RecordsPanel from "./RecordsPanel";
 
 const PAGE_SIZE = 25;
@@ -100,6 +100,10 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
     const [groupId, setGroupId] = useState("");
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
+    // Date range of the view (local days, inclusive); exports take the same view.
+    const [fromDay, setFromDay] = useState("");
+    const [toDay, setToDay] = useState("");
+    const dayRange = useMemo(() => localDayRange(fromDay, toDay), [fromDay, toDay]);
     const [page, setPage] = useState(1);
     const [records, setRecords] = useState<ProjectDataRecordPageDto | null>(null);
     const [recordsLoading, setRecordsLoading] = useState(false);
@@ -175,6 +179,7 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
             setRecords(await listProjectDataRecords(token, projectId, activeCapabilityId, {
                 groupId: groupId || undefined,
                 search: search || undefined,
+                ...dayRange,
                 page,
                 limit: PAGE_SIZE,
             }));
@@ -183,7 +188,7 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
         } finally {
             setRecordsLoading(false);
         }
-    }, [activeCapabilityId, groupId, page, projectId, search, t, token]);
+    }, [activeCapabilityId, groupId, page, projectId, search, dayRange, t, token]);
 
     useEffect(() => {
         if (!open) {
@@ -271,7 +276,7 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
         setExporting(format);
         setNotice(null);
         try {
-            await downloadProjectDataExport(projectId, active.id, { format, groupId: groupId || undefined, separator: csvSeparator });
+            await downloadProjectDataExport(projectId, active.id, { format, groupId: groupId || undefined, search: search || undefined, ...dayRange, separator: csvSeparator });
         } catch (error) {
             setNotice(errorText(error, t("projectData.exportError")));
         } finally {
@@ -382,6 +387,14 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                                                 disabled={!hasAnyRecord}
                                             />
                                         </div>
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <Label htmlFor="project-data-from" className="text-xs text-muted-foreground">{t("projectData.from")}</Label>
+                                        <Input id="project-data-from" type="date" value={fromDay} max={toDay || undefined} onChange={(event) => { setFromDay(event.target.value); setPage(1); }} className="h-9 w-[10.5rem]" disabled={!hasAnyRecord} />
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <Label htmlFor="project-data-to" className="text-xs text-muted-foreground">{t("projectData.to")}</Label>
+                                        <Input id="project-data-to" type="date" value={toDay} min={fromDay || undefined} onChange={(event) => { setToDay(event.target.value); setPage(1); }} className="h-9 w-[10.5rem]" disabled={!hasAnyRecord} />
                                     </div>
                                     <div className="flex flex-wrap gap-2">
                                         <select
