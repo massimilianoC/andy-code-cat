@@ -439,7 +439,7 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                                 </div>
 
                                 {/* Records, with the selected one's detail beside the table (no popup) */}
-                                <div className="flex-1 min-h-0 flex gap-3">
+                                <div className="flex-1 min-h-[22rem] flex gap-3">
                                 <div className="flex-1 min-w-0 min-h-0 overflow-auto rounded-md border border-border" aria-busy={recordsLoading}>
                                     {recordsError ? (
                                         <p role="alert" className="p-6 text-sm text-destructive text-center">{recordsError}</p>
