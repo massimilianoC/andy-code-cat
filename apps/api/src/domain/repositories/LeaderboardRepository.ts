@@ -5,6 +5,9 @@ export interface LeaderboardEntryListQuery {
     boardId?: string;
     /** Plain text, matched case-insensitively as a substring of the player name. Never a pattern. */
     playerContains?: string;
+    /** Inclusive range on createdAt. */
+    from?: Date;
+    to?: Date;
     skip: number;
     limit: number;
 }

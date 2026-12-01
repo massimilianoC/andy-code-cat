@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import AiUsageSummaryPanel from "@/components/AiUsageSummaryPanel";
 import { getProjectAiAnalytics, type AiUsageAnalyticsDto } from "@/lib/api/assets";
 import { HubTabList } from "./HubTabList";
+import { HubVisitsPanel } from "./HubVisitsPanel";
 import { HUB_SUBTABS } from "./projectHubNav";
 
 interface HubAnalyticsTabProps {
@@ -16,7 +17,7 @@ interface HubAnalyticsTabProps {
 }
 
 /**
- * ANALYTICS tab of the Project Hub. AI costs are live; visits (A1) and runtime errors (A2) are
+ * ANALYTICS tab of the Project Hub: anonymous visits (A1) and AI costs. Runtime errors (A2) are
  * specified in docs/specs/PROJECT_HUB_SPEC.md §7 and not collected yet — the tab says so.
  */
 export function HubAnalyticsTab({ projectId, token, active, sub, onSubChange }: HubAnalyticsTabProps) {
@@ -42,6 +43,8 @@ export function HubAnalyticsTab({ projectId, token, active, sub, onSubChange }: 
             <div id="hub-analytics-panel" role="tabpanel" aria-labelledby={`hub-analytics-tab-${sub}`}>
                 {sub === "costi" ? (
                     <AiUsageSummaryPanel analytics={analytics} loading={loading} projectId={projectId} />
+                ) : sub === "visite" ? (
+                    <HubVisitsPanel projectId={projectId} token={token} active={active} />
                 ) : (
                     <div className="rounded-md border border-dashed border-border p-6 space-y-2 max-w-2xl">
                         <p className="text-sm font-medium text-foreground">{t(`hub.analytics.${sub}.title`)}</p>

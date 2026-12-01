@@ -2,6 +2,7 @@ import type { FormSubmission, FormSubmissionLimits } from "../../domain/entities
 import type {
     ProjectDataCapability,
     ProjectDataColumn,
+    ProjectDataFilter,
     ProjectDataGroupSummary,
     ProjectDataListQuery,
     ProjectDataPolicy,
@@ -107,12 +108,14 @@ export class FormsProjectDataCapability implements ProjectDataCapability {
             page: query.page,
             limit: query.limit,
             search: query.search,
+            from: query.from,
+            to: query.to,
         });
         return { items: page.items.map(toRecord), total: page.total };
     }
 
-    async exportRecords(scope: ProjectDataScope, groupId: string | undefined, max: number): Promise<ProjectDataRecord[]> {
-        return (await this.deps.submissions.listNewest(scope, groupId, max)).map(toRecord);
+    async exportRecords(scope: ProjectDataScope, filter: ProjectDataFilter, max: number): Promise<ProjectDataRecord[]> {
+        return (await this.deps.submissions.listNewest(scope, { formId: filter.groupId, search: filter.search, from: filter.from, to: filter.to }, max)).map(toRecord);
     }
 
     async deleteRecord(scope: ProjectDataScope, recordId: string): Promise<boolean> {

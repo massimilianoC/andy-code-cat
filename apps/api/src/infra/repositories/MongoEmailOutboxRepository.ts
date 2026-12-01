@@ -1,7 +1,8 @@
 import { randomUUID } from "crypto";
 import type { Collection, Filter } from "mongodb";
 import { getDb } from "../db/mongo";
-import type { EmailOutboxItem, EmailType, NewEmailOutboxItem } from "../../domain/email/Email";
+import type { EmailLogQuery, EmailOutboxItem, EmailType, NewEmailOutboxItem } from "../../domain/email/Email";
+import { dateRangeCondition } from "./dateRangeFilter";
 import type { EmailOutboxRepository } from "../../domain/repositories/EmailOutboxRepository";
 import { hashEmail, maskEmail } from "../../application/email/emailAddress";
 
@@ -27,6 +28,8 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
             col.createIndex({ status: 1, nextAttemptAt: 1 }, { name: "email_outbox_due" }),
             col.createIndex({ type: 1, projectId: 1, createdAt: -1 }, { name: "email_outbox_rate" }),
             col.createIndex({ createdAt: 1 }, { expireAfterSeconds: LOG_TTL_SECONDS, name: "email_outbox_ttl" }),
+            col.createIndex({ createdAt: -1, _id: -1 }, { name: "email_outbox_newest" }),
+            col.createIndex({ toHash: 1, createdAt: -1 }, { name: "email_outbox_recipient" }),
         ]).catch((error: unknown) => {
             this.indexes = null;
             throw error;
@@ -92,7 +95,7 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
         });
     }
 
-    async markFailed(id: string, error: { code: string; message: string }, retryAt: Date | null): Promise<void> {
+    async markFailed(id: string, error: { code: string; message: string }, retryAt: Date | null, now: Date = new Date()): Promise<void> {
         const col = await this.col();
         if (retryAt) {
             await col.updateOne({ _id: id } as Filter<EmailOutboxDocument>, {
@@ -102,8 +105,42 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
             return;
         }
         await col.updateOne({ _id: id } as Filter<EmailOutboxDocument>, {
-            $set: { status: "failed", lastErrorCode: error.code, lastError: error.message },
-            $unset: { message: "", leaseUntil: "" },
+            $set: { status: "failed", failedAt: now, lastErrorCode: error.code, lastError: error.message },
+            $unset: { leaseUntil: "" },
         });
+    }
+
+    async dropFailedBodies(before: Date): Promise<number> {
+        const col = await this.col();
+        const result = await col.updateMany(
+            { status: "failed", failedAt: { $lt: before }, message: { $exists: true } } as Filter<EmailOutboxDocument>,
+            { $unset: { message: "" } },
+        );
+        return result.modifiedCount;
+    }
+
+    async search(query: EmailLogQuery): Promise<EmailOutboxItem[]> {
+        const col = await this.col();
+        const created = dateRangeCondition(query);
+        const filter = {
+            ...(query.status ? { status: query.status } : {}),
+            ...(query.type ? { type: query.type } : {}),
+            ...(query.projectId ? { projectId: query.projectId } : {}),
+            ...(query.toHash ? { toHash: query.toHash } : {}),
+            ...(query.messageId ? { messageId: query.messageId } : {}),
+            ...(created ? { createdAt: created } : {}),
+            ...(query.before ? { $or: [{ createdAt: { $lt: query.before.createdAt } }, { createdAt: query.before.createdAt, _id: { $lt: query.before.id } }] } : {}),
+        } as Filter<EmailOutboxDocument>;
+        const docs = await col.find(filter, { projection: { message: 0 } }).sort({ createdAt: -1, _id: -1 }).limit(query.limit).toArray();
+        return docs.map(toEntity);
+    }
+
+    async requeueFailed(id: string, now: Date): Promise<boolean> {
+        const col = await this.col();
+        const result = await col.updateOne(
+            { _id: id, status: "failed", message: { $exists: true } } as Filter<EmailOutboxDocument>,
+            { $set: { status: "queued", attempts: 0, nextAttemptAt: now }, $unset: { failedAt: "", leaseUntil: "" } },
+        );
+        return result.modifiedCount === 1;
     }
 }

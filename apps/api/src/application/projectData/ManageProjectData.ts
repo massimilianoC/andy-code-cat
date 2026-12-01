@@ -6,7 +6,8 @@ import {
     type ProjectDataRecordPageDto,
     type ProjectDataSummaryDto,
 } from "@andy-code-cat/contracts";
-import type { ProjectDataCapability, ProjectDataGroupSummary, ProjectDataRecord, ProjectDataScope } from "../../domain/projectData/ProjectDataCapability";
+import type { ProjectDataCapability, ProjectDataFilter, ProjectDataGroupSummary, ProjectDataRecord, ProjectDataScope } from "../../domain/projectData/ProjectDataCapability";
+import { sha256Hex, type ProjectDataExportRegister } from "./exportRegister";
 import type { ProjectDataRegistry } from "./ProjectDataRegistry";
 import { encodeProjectDataCsv } from "./projectDataCsv";
 
@@ -64,8 +65,30 @@ function notFound(capabilityId: string): Error {
  * Every call takes the scope resolved by the sandbox; nothing here accepts a filter beyond the
  * closed set of the contract (group, page, limit, plain-text search).
  */
+/** "2026-12-01T00:00:00+01:00" → Date; undefined stays undefined. */
+function instant(text: string | undefined): Date | undefined {
+    return text ? new Date(text) : undefined;
+}
+
+function viewOf(input: { groupId?: string; search?: string; from?: string; to?: string }): ProjectDataFilter {
+    return {
+        groupId: input.groupId,
+        search: input.search || undefined,
+        from: instant(input.from),
+        to: instant(input.to),
+    };
+}
+
+function hasNarrowing(filter: ProjectDataFilter): boolean {
+    return Boolean(filter.search || filter.from || filter.to);
+}
+
 export class ManageProjectData {
-    constructor(private readonly registry: ProjectDataRegistry) { }
+    constructor(
+        private readonly registry: ProjectDataRegistry,
+        /** When given, every export is recorded before the file is returned (PROJECT_HUB_SPEC.md §3). */
+        private readonly register?: Pick<ProjectDataExportRegister, "record">,
+    ) { }
 
     private capability(capabilityId: string): ProjectDataCapability {
         const capability = this.registry.get(capabilityId);
@@ -97,12 +120,7 @@ export class ManageProjectData {
 
     async list(scope: ProjectDataScope, capabilityId: string, query: ListProjectDataRecordsQuery): Promise<ProjectDataRecordPageDto> {
         const capability = this.capability(capabilityId);
-        const { items, total } = await capability.list(scope, {
-            groupId: query.groupId,
-            page: query.page,
-            limit: query.limit,
-            search: query.search || undefined,
-        });
+        const { items, total } = await capability.list(scope, { ...viewOf(query), page: query.page, limit: query.limit });
         const toRow = capability.toRow?.bind(capability);
         return { items: items.map((item) => toProjectDataRecordDto(item, toRow)), total, page: query.page, limit: query.limit };
     }
@@ -127,15 +145,20 @@ export class ManageProjectData {
     async exportFile(
         scope: ProjectDataScope,
         capabilityId: string,
-        input: { groupId?: string; format: "json" | "csv"; separator?: "comma" | "semicolon" },
+        input: { groupId?: string; search?: string; from?: string; to?: string; format: "json" | "csv"; separator?: "comma" | "semicolon" },
         now: Date = new Date(),
     ): Promise<ProjectDataExportFile> {
         const capability = this.capability(capabilityId);
-        const [records, groups] = await Promise.all([
-            capability.exportRecords(scope, input.groupId, PROJECT_DATA_EXPORT_MAX_RECORDS),
+        const filter = viewOf(input);
+        const [records, groups, narrowed] = await Promise.all([
+            capability.exportRecords(scope, filter, PROJECT_DATA_EXPORT_MAX_RECORDS),
             capability.groups(scope),
+            // A search or a date range: count what the view holds, not the whole group.
+            hasNarrowing(filter) ? capability.list(scope, { ...filter, page: 1, limit: 1 }) : Promise.resolve(null),
         ]);
-        const total = sumRecords(input.groupId === undefined ? groups : groups.filter((group) => group.id === input.groupId));
+        const total = narrowed
+            ? narrowed.total
+            : sumRecords(input.groupId === undefined ? groups : groups.filter((group) => group.id === input.groupId));
         const exportedRecords = records.slice(0, PROJECT_DATA_EXPORT_MAX_RECORDS);
         const filename = [
             "project-data",
@@ -153,23 +176,47 @@ export class ManageProjectData {
                 separator: input.separator === "semicolon" ? ";" : ",",
                 columns: declaredColumns(groups, input.groupId),
             });
+            await this.recordExport(scope, capability.id, filter, "csv", exportedRecords.length, body, now);
             return { filename, contentType: "text/csv; charset=utf-8", body, exported: exportedRecords.length, total };
         }
         const document = {
             capability: capability.id,
             label: capability.label,
             groupId: input.groupId ?? null,
+            ...(hasNarrowing(filter) ? { filter: { search: filter.search ?? null, from: filter.from?.toISOString() ?? null, to: filter.to?.toISOString() ?? null } } : {}),
             exportedAt: now.toISOString(),
             total,
             truncated: total > exportedRecords.length,
             records: exportedRecords.map((record) => toProjectDataRecordDto(record)),
         };
+        const body = JSON.stringify(document, null, 2);
+        await this.recordExport(scope, capability.id, filter, "json", exportedRecords.length, body, now);
         return {
             filename,
             contentType: "application/json; charset=utf-8",
-            body: JSON.stringify(document, null, 2),
+            body,
             exported: exportedRecords.length,
             total,
         };
+    }
+
+    private async recordExport(scope: ProjectDataScope, capabilityId: string, filter: ProjectDataFilter, format: "json" | "csv", rows: number, body: string, at: Date): Promise<void> {
+        if (!this.register) return;
+        await this.register.record({
+            ownerUserId: scope.ownerUserId,
+            projectId: scope.projectId,
+            userId: scope.ownerUserId,
+            capability: capabilityId,
+            ...(filter.groupId !== undefined ? { groupId: filter.groupId } : {}),
+            filter: {
+                ...(filter.search ? { search: filter.search } : {}),
+                ...(filter.from ? { from: filter.from } : {}),
+                ...(filter.to ? { to: filter.to } : {}),
+            },
+            format,
+            rows,
+            sha256: sha256Hex(body),
+            at,
+        });
     }
 }

@@ -33,7 +33,19 @@ export interface ProjectDataRecord {
     data: Record<string, unknown>;
 }
 
-export interface ProjectDataListQuery {
+/** Inclusive bounds on the time a record shows (its createdAt in the owner's panel). */
+export interface ProjectDataDateRange {
+    from?: Date;
+    to?: Date;
+}
+
+/** What an export takes from the owner's current view: group, text search, date range. */
+export interface ProjectDataFilter extends ProjectDataDateRange {
+    groupId?: string;
+    search?: string;
+}
+
+export interface ProjectDataListQuery extends ProjectDataDateRange {
     groupId?: string;
     page: number;
     limit: number;
@@ -67,7 +79,7 @@ export interface ProjectDataCapability {
     groups(scope: ProjectDataScope): Promise<ProjectDataGroupSummary[]>;
     list(scope: ProjectDataScope, query: ProjectDataListQuery): Promise<{ items: ProjectDataRecord[]; total: number }>;
     /** Newest first, at most `max` records. */
-    exportRecords(scope: ProjectDataScope, groupId: string | undefined, max: number): Promise<ProjectDataRecord[]>;
+    exportRecords(scope: ProjectDataScope, filter: ProjectDataFilter, max: number): Promise<ProjectDataRecord[]>;
     /**
      * The record as one flat table row (column key → value), for capabilities whose stored shape is
      * nested (form submissions keep their values under `fields`). Used by the owner's table and the

@@ -69,4 +69,14 @@ export interface FormSubmissionListQuery {
     limit: number;
     /** Plain text, matched case-insensitively against string values. Never a query language. */
     search?: string;
+    from?: Date;
+    to?: Date;
+}
+
+/** An export of the owner's current view: no paging, at most `max` newest. */
+export interface FormSubmissionExportQuery {
+    formId?: string;
+    search?: string;
+    from?: Date;
+    to?: Date;
 }

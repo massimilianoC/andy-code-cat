@@ -30,7 +30,7 @@ describe("buildProjectDataDump", () => {
         const leaderboard = capability("leaderboard", [record("l1", "main", { player: "ABC", score: 9 }), record("l2", "main", { player: "XYZ", score: 3 })]);
         const dump = await buildProjectDataDump(new ProjectDataRegistry([forms, leaderboard]), scope, { exportedAt, noticeVersion: "v1" });
 
-        expect(forms.exportRecords).toHaveBeenCalledWith(scope, undefined, PROJECT_DATA_EXPORT_MAX_RECORDS);
+        expect(forms.exportRecords).toHaveBeenCalledWith(scope, {}, PROJECT_DATA_EXPORT_MAX_RECORDS);
         expect(Object.keys(dump.files).sort()).toEqual(["data/README.md", "data/forms.json", "data/leaderboard.json", "data/manifest.json"]);
 
         const lines = dump.files["data/leaderboard.json"]!.trimEnd().split("\n").map((line) => JSON.parse(line));

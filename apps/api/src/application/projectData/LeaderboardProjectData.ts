@@ -1,6 +1,7 @@
 import type { LeaderboardEntry } from "../../domain/entities/LeaderboardEntry";
 import type {
     ProjectDataCapability,
+    ProjectDataFilter,
     ProjectDataGroupSummary,
     ProjectDataListQuery,
     ProjectDataRecord,
@@ -38,14 +39,23 @@ export class LeaderboardProjectData implements ProjectDataCapability {
         const { items, total } = await this.repository.listNewest(scope, {
             boardId: query.groupId,
             playerContains: query.search || undefined,
+            from: query.from,
+            to: query.to,
             skip: (query.page - 1) * query.limit,
             limit: query.limit,
         });
         return { items: items.map(toRecord), total };
     }
 
-    async exportRecords(scope: ProjectDataScope, groupId: string | undefined, max: number): Promise<ProjectDataRecord[]> {
-        const { items } = await this.repository.listNewest(scope, { boardId: groupId, skip: 0, limit: max });
+    async exportRecords(scope: ProjectDataScope, filter: ProjectDataFilter, max: number): Promise<ProjectDataRecord[]> {
+        const { items } = await this.repository.listNewest(scope, {
+            boardId: filter.groupId,
+            playerContains: filter.search || undefined,
+            from: filter.from,
+            to: filter.to,
+            skip: 0,
+            limit: max,
+        });
         return items.map(toRecord);
     }
 

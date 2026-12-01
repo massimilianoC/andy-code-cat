@@ -68,7 +68,10 @@ Replaces `ProjectDataDialog` and the form settings dialog.
     option; UTF-8 BOM; existing formula-injection guard; format name `andy-form-csv/1` in the
     filename) and JSON.
   - **Data-subject tool**: find a person's submissions by e-mail → export or delete them
-    (GDPR arts. 15–17).
+    (GDPR arts. 15–17). Implemented as `POST /v1/projects/:id/data-subject/forms/{find,export,erase}`
+    (address in the body only, exact case-insensitive match on any string field, erase needs the
+    address typed again); the export is registered as `forms-subject` with `filter.subject: true`,
+    never the address.
   - Inline *Impostazioni modulo* panel (today's `FormSettingsDialog`) and the notification switch
     for this project's forms.
 - **Arcade**: leaderboards and saves (existing capabilities).
@@ -78,6 +81,14 @@ Replaces `ProjectDataDialog` and the form settings dialog.
 - **Export register**: every export writes an event
   `{ userId, projectId, capability, groupId?, filter, format, rows, sha256, at }` — never the
   content. Shown in DATI → Export and to the superadmin.
+  Implemented: collection `project_data_exports` (TTL 400 days), written before the file is
+  returned — a register that cannot be written refuses the export. Capability exports, the ZIP
+  with data (`capability: "zip"`) and data-subject copies are recorded. Owner API
+  `GET /v1/projects/:id/data-exports`, superadmin `GET /v1/admin/data-exports` (cursor pages).
+- **Filters**: lists and exports take group, plain-text search and an inclusive date range
+  (`from`/`to`, ISO instants; the UI sends the owner's local day bounds) for every capability —
+  forms and records on `createdAt`, scores on `createdAt`, saves on `updatedAt`; search on saves
+  matches the player key.
 
 ### ANALYTICS (phases A1, A2)
 - *Visite*: views and unique visitors per day and per page, referrer domains, mobile/desktop.
@@ -126,10 +137,14 @@ Design agreed with the operator (deployment details kept in private notes, not i
   1 min / 5 min / 30 min / 2 h, owner e-mail text), `infra/repositories/MongoEmailOutboxRepository.ts`
   (collection `email_outbox` = queue and log, TTL 90 days, body removed once final),
   `infra/email/SmtpEmailSender.ts` (nodemailer 10.6.0), `composition/composeEmail.ts`. The api
-  queues; the worker drains every 15 s. Superadmin log page: not built yet.
+  queues; the worker drains every 15 s. A final failure keeps its body 14 days (manual retry),
+  then only metadata remains.
 - Config: `SMTP_*` and `MAIL_TRANSPORT=smtp|disabled` from `.env.mail`, loaded only by api and
   worker. No silent "log" transport in production.
-- Superadmin page *Email*: log filterable by status, type, project, date, exact address (hash).
+- Superadmin page *Admin → Records → E-mail log*: filterable by status, project, date range,
+  Message-ID and exact recipient (hashed server-side; searched with `POST /v1/admin/emails/search`
+  so the address never appears in a URL); cursor pages; retry of a failed e-mail
+  (`POST /v1/admin/emails/:id/retry`, 10/min) while its body is kept. Never a body in the log.
 
 ## 7. Anonymous analytics (phases A1, A2)
 
@@ -146,16 +161,21 @@ Practice reviewed with the SinergyMES session (2026-12-01).
     `$inc`. Paths without query string. TTL 400 days.
   - No consent banner needed (no cookie, no device identifier); the platform privacy page gets a
     paragraph describing the counting.
+  - Implemented: `application/analytics/SiteVisitCounter.ts` (in the api process, counted in
+    `sendSiteIndex` for 200 and 304), `MongoSiteVisitRepository` (document key includes the owner),
+    owner API `GET /v1/projects/:id/analytics/visits?from&to` (UTC days, ≤ 400), ANALYTICS → Visite.
+    Sites are single documents with hash routing today, so the path is always `/`. Counts not yet
+    flushed are lost if the api process stops (≤ 60 s).
 - **A2 — runtime errors** through the Andy runtime: `POST /p/{publishId}/_pf/telemetry`,
   rate-limited, error class + message (truncated) + file:line, never query strings or form text;
   raw events TTL 30 days, daily aggregates kept like A1.
 
 ## 8. Phases
 
-Status on 2026-12-01 (branch `feat/project-hub`, not released): **H1, H2 (table + CSV `;`), N1 (forms), E1 done**;
-open in H2: export register, data-subject tool, date-range filter, export of a text-search
-selection; N1 for leaderboards waits for public score submit (scores are owner-written today);
-H3, A1, A2 not started.
+Status on 2026-12-01: **H1, H2 (table, CSV `;`, filters, export register, data-subject tool),
+N1 (forms), E1 (with superadmin log), A1 done** — H1/H2-table/N1/E1 released in 2026.12.01.2,
+the rest on `feat/project-hub-data`. N1 for leaderboards waits for public score submit (scores
+are owner-written today); H3 and A2 not started.
 
 | Phase | Content | Needs |
 |---|---|---|

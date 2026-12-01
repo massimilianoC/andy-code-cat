@@ -51,6 +51,23 @@ export interface EmailOutboxItem {
     lastError?: string;
     createdAt: Date;
     sentAt?: Date;
+    /** When the item was given up; its body is kept 14 days after it for a manual retry. */
+    failedAt?: Date;
+}
+
+/** Superadmin view of the log; metadata only, never bodies. */
+export interface EmailLogQuery {
+    status?: EmailStatus;
+    type?: EmailType;
+    projectId?: string;
+    from?: Date;
+    to?: Date;
+    /** sha256 of the lower-cased address (exact recipient search). */
+    toHash?: string;
+    messageId?: string;
+    limit: number;
+    /** Items strictly older than this one (createdAt desc, id desc). */
+    before?: { createdAt: Date; id: string };
 }
 
 export interface NewEmailOutboxItem {

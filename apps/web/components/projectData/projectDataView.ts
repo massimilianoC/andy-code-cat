@@ -75,3 +75,15 @@ export function cellText(value: unknown): string {
     if (typeof value === "number" || typeof value === "boolean") return String(value);
     return JSON.stringify(value) ?? "";
 }
+
+/**
+ * Inclusive day range from two <input type="date"> values ("YYYY-MM-DD", the owner's local days)
+ * as ISO instants: `from` at local midnight, `to` at the last millisecond of its day.
+ */
+export function localDayRange(fromDay: string, toDay: string): { from?: string; to?: string } {
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    const range: { from?: string; to?: string } = {};
+    if (day.test(fromDay)) range.from = new Date(`${fromDay}T00:00:00`).toISOString();
+    if (day.test(toDay)) range.to = new Date(`${toDay}T23:59:59.999`).toISOString();
+    return range;
+}

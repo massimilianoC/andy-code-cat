@@ -12,6 +12,8 @@ import { FormSettingsPanel } from "@/components/forms/FormSettingsDialog";
 import { downloadProjectDataExport, getProjectDataSummary, type ProjectDataExportFormat } from "@/lib/api/projectData";
 import { HubTabList } from "./HubTabList";
 import { DataNotificationSettings } from "./DataNotificationSettings";
+import { ExportRegisterList } from "./ExportRegisterList";
+import { FormSubjectTool } from "./FormSubjectTool";
 import { DATA_SUBTAB_CAPABILITIES, HUB_SUBTABS } from "./projectHubNav";
 
 interface HubDataTabProps {
@@ -28,6 +30,8 @@ interface HubDataTabProps {
 export function HubDataTab({ projectId, token, active, sub, onSubChange, onExportZip }: HubDataTabProps) {
     const { t } = useTranslation();
     const items = HUB_SUBTABS.dati.map((id) => ({ id, label: t(`hub.data.sub.${id}`) }));
+    // Bumped after a data-subject erasure so the table reloads.
+    const [formsVersion, setFormsVersion] = useState(0);
 
     return (
         <div className="flex flex-col gap-3 min-h-0 flex-1">
@@ -39,14 +43,20 @@ export function HubDataTab({ projectId, token, active, sub, onSubChange, onExpor
                             <FormSettingsPanel active={active} token={token} projectId={projectId} />
                         </DisclosurePanel>
                         <DataNotificationSettings projectId={projectId} token={token} active={active} compact />
-                        <ProjectDataPanel key="moduli" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.moduli} />
+                        <DisclosurePanel title={t("hub.subject.title")} subtitle={t("hub.subject.subtitle")}>
+                            <FormSubjectTool projectId={projectId} token={token} onErased={() => setFormsVersion((n) => n + 1)} />
+                        </DisclosurePanel>
+                        <ProjectDataPanel key={`moduli-${formsVersion}`} projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.moduli} />
                     </>
                 ) : sub === "arcade" ? (
                     <ProjectDataPanel key="arcade" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.arcade} />
                 ) : sub === "record" ? (
                     <ProjectDataPanel key="record" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.record} />
                 ) : (
-                    <DataExports projectId={projectId} token={token} active={active} onExportZip={onExportZip} />
+                    <>
+                        <DataExports projectId={projectId} token={token} active={active} onExportZip={onExportZip} />
+                        <ExportRegisterList projectId={projectId} token={token} active={active} />
+                    </>
                 )}
             </div>
         </div>

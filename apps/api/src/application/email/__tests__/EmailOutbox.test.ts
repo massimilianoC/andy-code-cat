@@ -19,6 +19,7 @@ function outbox(items: EmailOutboxItem[]) {
         log,
         repo: {
             claimDue: async () => items,
+            dropFailedBodies: async () => 0,
             markSent: async (id: string, messageId?: string) => { log.push(["sent", id, messageId]); },
             markFailed: async (id: string, error: { code: string }, retryAt: Date | null) => { log.push(["failed", id, error.code, retryAt]); },
         },

@@ -1,6 +1,7 @@
 import type {
     FormSubmission,
     FormSubmissionGroup,
+    FormSubmissionExportQuery,
     FormSubmissionListQuery,
     FormSubmissionProjectScope,
     FormSubmissionScope,
@@ -22,8 +23,15 @@ export interface FormSubmissionRepository {
     /** Newest first. */
     list(scope: FormSubmissionProjectScope, query: FormSubmissionListQuery): Promise<{ items: FormSubmission[]; total: number }>;
     /** Newest first, at most `max`. */
-    listNewest(scope: FormSubmissionProjectScope, formId: string | undefined, max: number): Promise<FormSubmission[]>;
+    listNewest(scope: FormSubmissionProjectScope, query: FormSubmissionExportQuery, max: number): Promise<FormSubmission[]>;
     deleteById(scope: FormSubmissionProjectScope, submissionId: string): Promise<boolean>;
+    /**
+     * Submissions holding `value` (an e-mail address, compared case-insensitively) in any field:
+     * a data subject's request (GDPR arts. 15–17). Newest first, at most `max`.
+     */
+    findByFieldValue(scope: FormSubmissionProjectScope, value: string, max: number): Promise<FormSubmission[]>;
+    /** Deletes every submission `findByFieldValue` would find; returns how many. */
+    deleteByFieldValue(scope: FormSubmissionProjectScope, value: string): Promise<number>;
     /** One form, or every form of the project when formId is undefined. Returns how many were removed. */
     deleteMany(scope: FormSubmissionProjectScope, formId?: string): Promise<number>;
 }
