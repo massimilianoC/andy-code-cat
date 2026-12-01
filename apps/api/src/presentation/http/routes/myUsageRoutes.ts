@@ -8,6 +8,7 @@ import { MongoPromptExecutionLogRepository } from "../../../infra/repositories/M
 import { MongoProjectAssetRepository } from "../../../infra/repositories/MongoProjectAssetRepository";
 import { MongoBackgroundRunRepository } from "../../../infra/repositories/MongoBackgroundRunRepository";
 import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
+import { MongoSiteVisitRepository } from "../../../infra/repositories/MongoSiteVisitRepository";
 import { authMiddleware } from "../middlewares/authMiddleware";
 import type { RequestWithContext } from "../types";
 
@@ -23,12 +24,24 @@ export function createMyUsageRoutes(): Router {
         backgroundRuns: new MongoBackgroundRunRepository(),
         formSubmissions: new MongoFormSubmissionRepository(),
     });
+    const siteVisits = new MongoSiteVisitRepository();
     const limiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
 
     router.get("/users/me/usage", limiter, authMiddleware, async (req: RequestWithContext, res, next) => {
         try {
             res.setHeader("Cache-Control", "no-store");
-            res.json(await usage.execute(req.auth!.userId));
+            const result = await usage.execute(req.auth!.userId);
+            // The same 30 days, seen from the other side: external views of the user's sites.
+            const days = result.activity.byDay.map((day) => day.day);
+            const views = days.length > 0
+                ? await siteVisits.externalViewsByDayForOwner(req.auth!.userId, days[0]!, days[days.length - 1]!)
+                : [];
+            const byDay = new Map(views.map((row) => [row.day, row.views]));
+            const siteVisitsByDay = days.map((day) => ({ day, views: byDay.get(day) ?? 0 }));
+            res.json({
+                ...result,
+                siteVisits: { total: siteVisitsByDay.reduce((sum, row) => sum + row.views, 0), byDay: siteVisitsByDay },
+            });
         } catch (error) {
             next(error);
         }
