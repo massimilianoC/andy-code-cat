@@ -14,6 +14,9 @@ import type { PreviewSnapshotRepository } from "../../domain/repositories/Previe
 import { getFileStorage } from "../../infra/storage/StorageFactory";
 
 const inFlight = new Set<string>();
+/** A snapshot whose capture failed is not retried before this delay (self-healing callers retry). */
+export const THUMBNAIL_RETRY_AFTER_MS = 30 * 60 * 1000;
+const lastFailure = new Map<string, number>();
 
 export class SnapshotThumbnailJob {
     /**
@@ -36,11 +39,17 @@ export class SnapshotThumbnailJob {
     ): void {
         const key = `${projectId}:${snapshotId}`;
         if (inFlight.has(key)) return; // already running for this snapshot
+        const failedAt = lastFailure.get(key);
+        if (failedAt !== undefined && Date.now() - failedAt < THUMBNAIL_RETRY_AFTER_MS) return;
         inFlight.add(key);
 
         // Intentionally NOT awaited — fire and forget
         SnapshotThumbnailJob.run(projectId, snapshotId, artifacts, repository)
+            .then(() => {
+                lastFailure.delete(key);
+            })
             .catch((err) => {
+                lastFailure.set(key, Date.now());
                 console.error(
                     `[SnapshotThumbnailJob] failed for snapshot ${snapshotId}:`,
                     err instanceof Error ? err.message : String(err)

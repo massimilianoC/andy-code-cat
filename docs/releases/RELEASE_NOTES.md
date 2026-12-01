@@ -10,6 +10,22 @@ database.
 
 ---
 
+## 2026.12.01.8 — Template and badges on project cards, self-healing previews
+
+### Features
+
+- Project cards show the template and its category, plus **Arcade** and **Multi-page** badges;
+  versions not analysed yet no longer show "Legacy".
+- A project whose latest preview capture failed gets a new screenshot when its owner opens the
+  library.
+
+### Upgrade notes
+
+- Run `node apps/api/dist/scripts/backfill-artifact-profiles.js` once to give older active
+  versions their badges (deterministic, no model calls; `--dry-run` counts only).
+
+---
+
 ## 2026.12.01.7 — Usage against cost per model
 
 ### Features

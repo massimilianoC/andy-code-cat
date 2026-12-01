@@ -197,7 +197,9 @@
       "data": "Data",
       "sound": "Sound",
       "issues_one": "{{count}} issue",
-      "issues_other": "{{count}} issues"
+      "issues_other": "{{count}} issues",
+      "arcade": "Arcade",
+      "multipage": "Multi-page · {{count}}"
     },
     "settings": "Settings of {{name}}",
     "data_one": "{{count}} collected item in {{name}}",

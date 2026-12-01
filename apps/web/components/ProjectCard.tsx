@@ -26,6 +26,8 @@ interface ProjectCardProps {
     onOpenData?: (project: Project) => void;
     /** Opens the Project Hub (settings, media, data, analytics) in a dialog. */
     onOpenSettings?: (project: Project) => void;
+    /** Template the project was made from, and its macro category (e.g. "Game & XR"). */
+    template?: { label: string; category?: string };
     onDuplicate: (project: Project) => void;
     onDelete: (project: Project) => void;
     onCopyPrompt?: (project: Project, what: "userPrompt" | "brief") => void;
@@ -80,7 +82,7 @@ export async function fetchThumbnailBlobUrl(projectId: string, snapshotId: strin
     }
 }
 
-export default function ProjectCard({ project, onOpen, onOpenData, onOpenSettings, onDuplicate, onDelete, onCopyPrompt }: ProjectCardProps) {
+export default function ProjectCard({ project, onOpen, onOpenData, onOpenSettings, onDuplicate, onDelete, onCopyPrompt, template }: ProjectCardProps) {
     const { t } = useTranslation();
     const gradientIndex = project.id.charCodeAt(0) % GRADIENT_PALETTES.length;
     const gradient = GRADIENT_PALETTES[gradientIndex];
@@ -296,6 +298,15 @@ export default function ProjectCard({ project, onOpen, onOpenData, onOpenSetting
                             {t("card.version", { count: snapCount })}
                         </Badge>
                     )}
+                    {template ? (
+                        <Badge
+                            variant="outline"
+                            className="h-auto px-1.5 py-0.5 text-xs border-primary/40 text-primary"
+                            title={template.category ? `${template.category} · ${template.label}` : template.label}
+                        >
+                            {template.category ? <span className="text-muted-foreground mr-1">{template.category} ·</span> : null}{template.label}
+                        </Badge>
+                    ) : null}
                     <ArtifactBadges status={project.artifactStatus} />
                 </div>
 
