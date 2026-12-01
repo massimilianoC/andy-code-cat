@@ -10,6 +10,22 @@ database.
 
 ---
 
+## 2026.12.01.9 — Typical cost per model, data at a glance
+
+### Features
+
+- **Most used models** shows the typical call (median) and how far the large calls go (90th
+  percentile) instead of a mean that blends short and long calls; **most expensive projects**
+  draw one tick per generation inside the bar.
+- **DATI**: record counters on the sub-tabs, a pointer to where data is when a sub-tab is empty,
+  the table first in Moduli, and a bolder table (coloured header, cell borders, zebra rows).
+
+### Upgrade notes
+
+- The per-model median uses `$percentile`/`$median`: MongoDB 7.0 or later.
+
+---
+
 ## 2026.12.01.8 — Template and badges on project cards, self-healing previews
 
 ### Features
