@@ -11,6 +11,13 @@ import { useTranslation } from "react-i18next";
 import { Activity, Coins, Globe, ImageIcon, Inbox, Sparkles } from "lucide-react";
 import { getMyUsage, type AdminUserAnalyticsDto } from "@/lib/api/admin";
 
+/** 12_400 → "12k", 1_250_000 → "1.3M". */
+function compactTokens(value: number): string {
+    if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+    if (value >= 1_000) return `${Math.round(value / 1_000)}k`;
+    return String(Math.round(value));
+}
+
 function eur(value: number): string {
     if (value <= 0) return "€0";
     if (value < 0.01) return `€${value.toFixed(4)}`;
@@ -64,7 +71,7 @@ function MiniBars({ values, labels, format, ariaLabel }: { values: number[]; lab
 }
 
 /** A ranked list: name, amount, and a rounded bar sized to the leader. */
-function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.ReactNode; amount: string; share: number; href?: string; title?: string }>; empty: string }) {
+function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.ReactNode; amount: string; share: number; href?: string; title?: string; detail?: string }>; empty: string }) {
     if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
     return (
         <ol className="space-y-2 list-none p-0 m-0">
@@ -77,6 +84,7 @@ function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.R
                             </span>
                             <span className="tabular-nums font-medium text-foreground shrink-0">{row.amount}</span>
                         </span>
+                        {row.detail ? <span className="block text-xs text-muted-foreground tabular-nums truncate">{row.detail}</span> : null}
                         <span className="mt-1 block h-2 rounded-full bg-muted/70 overflow-hidden" aria-hidden="true">
                             <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(4, row.share * 100)}%` }} />
                         </span>
@@ -234,14 +242,28 @@ export function UsageDashboard({ token }: { token: string }) {
                             <Leaderboard
                                 empty={t("dashboard.usage.none")}
                                 rows={(() => {
-                                    const models = usage.topModels.slice(0, 5);
+                                    // Four at most: the salient figures stay readable in a narrow column.
+                                    const models = usage.topModels.slice(0, 4);
                                     const lead = Math.max(0.0001, ...models.map((model) => model.totalCost));
                                     return models.map((model) => ({
                                         key: `${model.kind}-${model.provider}-${model.model}`,
                                         name: `${model.kind === "image" ? "🖼 " : ""}${model.model.split("/").pop() ?? model.model}`,
-                                        title: `${model.provider} · ${model.model} · ${t("dashboard.usage.modelRuns", { count: model.runs })}`,
+                                        title: [
+                                            `${model.provider} · ${model.model}`,
+                                            t("dashboard.usage.modelRuns", { count: model.runs }),
+                                            model.runs > 0 ? t("dashboard.usage.perRunLong", { cost: eur(model.totalCost / model.runs) }) : "",
+                                            model.kind === "llm" && model.totalTokens && model.runs > 0 ? t("dashboard.usage.tokensPerRunLong", { tokens: compactTokens(model.totalTokens / model.runs) }) : "",
+                                        ].filter(Boolean).join(" · "),
                                         amount: eur(model.totalCost),
                                         share: model.totalCost / lead,
+                                        // Usage against cost: calls, average cost per call, and for text models the average size.
+                                        detail: [
+                                            t("dashboard.usage.runsShort", { count: model.runs }),
+                                            model.runs > 0 ? t("dashboard.usage.perRun", { cost: eur(model.totalCost / model.runs) }) : null,
+                                            model.kind === "llm" && model.totalTokens && model.runs > 0
+                                                ? t("dashboard.usage.tokensPerRun", { tokens: compactTokens(model.totalTokens / model.runs) })
+                                                : null,
+                                        ].filter(Boolean).join(" · "),
                                     }));
                                 })()}
                             />

@@ -10,6 +10,15 @@ database.
 
 ---
 
+## 2026.12.01.7 — Usage against cost per model
+
+### Features
+
+- **Most used models** shows four models, each with calls, average cost per call and (text
+  models) average tokens per call under its name.
+
+---
+
 ## 2026.12.01.6 — Compact usage row
 
 ### Features
