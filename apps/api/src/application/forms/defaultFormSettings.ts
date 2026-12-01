@@ -7,14 +7,27 @@
 import { projectFormSettingsSchema } from "@andy-code-cat/contracts";
 import type { ProjectFormSettings } from "../../domain/entities/Project";
 
-/** Version of the platform's privacy page for forms (apps/web/app/privacy/moduli). */
-export const PLATFORM_FORMS_PRIVACY_VERSION = "platform-forms-2026-11-30";
+/** Version of the platform's privacy page for forms (apps/web/app/privacy/moduli). Any `platform-forms-*` is the platform's. */
+export const PLATFORM_FORMS_PRIVACY_VERSION = "platform-forms-2026-12-01";
 export const PLATFORM_FORMS_PRIVACY_PATH = "/privacy/moduli";
 
 export interface FormSettingsOwner {
     email: string;
     firstName?: string;
     lastName?: string;
+}
+
+/**
+ * True when the form uses the platform's policy (the default), not one the owner wrote: the form
+ * then links the site's own policy page (siteLegal.ts) and names nobody (owner, 2026-12-01).
+ */
+export function usesPlatformPrivacyNotice(notice: { url: string; version: string }): boolean {
+    if (notice.version.startsWith("platform-forms-")) return true;
+    try {
+        return new URL(notice.url).pathname.replace(/\/+$/, "") === PLATFORM_FORMS_PRIVACY_PATH;
+    } catch {
+        return false;
+    }
 }
 
 /** The first https origin of the app (CORS_ORIGIN), where the platform privacy page lives. */

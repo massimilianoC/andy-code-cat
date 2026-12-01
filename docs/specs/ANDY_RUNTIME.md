@@ -273,3 +273,22 @@ preset module no longer asks for hand-written cards: repeated items are a data l
 | `apps/api/.../llm/__tests__/promptContradictions.test.ts` | PAGES block only for `multi_page` presets; no anchor, scroll or menu rule taught to them |
 | `packages/contracts/src/__tests__/andyRuntimeKit.contract.test.ts` | the `kit` transport: same bundle as publish, inert on a site, no request from disk, one probe, saves with revisions |
 | `apps/api/.../exportKit/__tests__/kitServer.test.ts`, `exportKitBrowser.test.ts` | the kit server run with `node`; the ZIP in real Chrome from disk, a static host and its server |
+
+## 9. Legal links — `data-andy-legal` (owner, 2026-12-01)
+
+Contract `packages/contracts/src/siteLegal.ts`. Every published site has ONE policy page, written
+and hosted by the platform on the site's own origin: `GET /p/{publishId}/_pf/legal` (sections
+`#privacy`, `#cookie`, `#stats`, `#ai`), built by `application/legal/siteLegalPage.ts` from what the
+deployed version does (declared forms and fields, Arcade, data lists, third-party hosts the pages
+load resources from) — light, no script, strict CSP, Italian or English from `<html lang>` or
+`?lang=`. It names nobody: the controller is "the operator of this site", unless the owner set a
+policy of their own in the form settings (then their name, contact and URL are shown).
+
+The SDK side is a marker, not a runtime module: `<a data-andy-legal="privacy|cookie|stats|ai|all">`.
+`prepareArtifactServices` rewrites it deterministically for each delivery — published: the policy
+address (`target=_blank`); ZIP: the bundled `site/legal.html`; preview: inert `href="#"`. Works
+without JavaScript; no footer is imposed (the model is told to place the links in its footer or a
+game's menu, `ANDY_LEGAL_PROMPT_BLOCK`, and to write no policy text, cookie banner or consent popup).
+Platform forms use the same marker for their privacy line ("trattati dal gestore di questo sito").
+Sites published before 2026-12-01 keep their old link to the app's `/privacy/moduli` (now light and
+name-free) until they are published again.

@@ -10,6 +10,25 @@ database.
 
 ---
 
+## 2026.12.01.17 — Site policy page and legal links, live refresh everywhere
+
+### Features
+
+- Every published site has one policy page on its own address (privacy, cookies, statistics,
+  AI-generated content), written from what the site actually does and naming nobody. The SDK marker
+  `data-andy-legal` links it from footers, game menus and forms; the ZIP carries it as `legal.html`.
+- Forms say "trattati dal gestore di questo sito" instead of the account owner's name; the platform
+  forms policy page is light and readable.
+- One Refresh button and an opt-in live switch (every 5 s, changed numbers flash) on the home usage
+  dashboard and in the Project Hub (DATI and ANALYTICS share it); visit counts are written every 5 s.
+- Data tables: long values on two lines, wide tables scroll sideways.
+
+### Fixes
+
+- E-mails are sent as "Andy Code Cat".
+
+---
+
 ## 2026.12.01.16 — Form e-mail status, copy the AI prompt
 
 ### Features
