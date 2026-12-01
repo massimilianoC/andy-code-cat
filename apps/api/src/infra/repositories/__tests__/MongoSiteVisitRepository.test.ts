@@ -38,4 +38,12 @@ describe("MongoSiteVisitRepository", () => {
         expect(days[0]).toMatchObject({ day: "2026-12-01", views: 5, internalViews: 2, uniques: 2, ips: 2, returning: 0, referrers: { "www.example.com": 5, direct: 2 }, devices: { desktop: 5 } });
         expect(await repo.listForProject({ ownerUserId: "owner-a", projectId: "project-1" }, "2026-12-02", "2026-12-31")).toEqual([]);
     });
+
+    it("sums external views per day across the owner's sites only", async () => {
+        const repo = new RepositoryClass();
+        await repo.apply([increment("owner-c", "project-9", "2026-11-30", 4), increment("owner-c", "project-8", "2026-11-30", 6), increment("owner-d", "project-9", "2026-11-30", 50)]);
+        // increment() records one internal view per document: 4 + 6 views, 2 internal → 8 external.
+        expect(await repo.externalViewsByDayForOwner("owner-c", "2026-11-01", "2026-12-31")).toEqual([{ day: "2026-11-30", views: 8 }]);
+        expect(await repo.externalViewsByDayForOwner("owner-c", "2026-12-01", "2026-12-31")).toEqual([]);
+    });
 });

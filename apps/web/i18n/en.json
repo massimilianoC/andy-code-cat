@@ -139,7 +139,12 @@
       "tickHint_other": "Each tick of the bar groups {{count}} generations",
       "tickHintOne": "Each tick of the bar is one generation",
       "last30Short": "Spend 30 d",
-      "generationsShort": "30 d · {{tokens}} tokens"
+      "generationsShort": "30 d · {{tokens}} tokens",
+      "visits": "Site visits",
+      "visitsHint": "external, 30 d",
+      "visitsTooltip_one": "{{count}} visit",
+      "visitsTooltip_other": "{{count}} visits",
+      "visitsAria": "External visits to your sites over the last 30 days: {{count}} in total."
     }
   },
   "onboarding": {

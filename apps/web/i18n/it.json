@@ -139,7 +139,12 @@
       "tickHint_other": "Ogni tacca della barra raggruppa {{count}} generazioni",
       "tickHintOne": "Ogni tacca della barra è una generazione",
       "last30Short": "Spesa 30 gg",
-      "generationsShort": "30 gg · {{tokens}} token"
+      "generationsShort": "30 gg · {{tokens}} token",
+      "visits": "Visite ai siti",
+      "visitsHint": "esterne, 30 gg",
+      "visitsTooltip_one": "{{count}} visita",
+      "visitsTooltip_other": "{{count}} visite",
+      "visitsAria": "Visite esterne ai tuoi siti negli ultimi 30 giorni: {{count}} in totale."
     }
   },
   "onboarding": {
