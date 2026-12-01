@@ -170,3 +170,11 @@ export function canTransition(from: BackgroundRunStatus, to: BackgroundRunStatus
     // entering the current step (queued → its first step) or completing it (step → next)
     return to === step || to === statusAfter(step, kind);
 }
+
+/**
+ * Why publishing was held, unless a later attempt of the same run published after all (a resumed
+ * run keeps the outputs of its earlier attempt; only the publish output proves the site is live).
+ */
+export function pendingPublishHold(outputs: Pick<BackgroundRunOutputs, "publish" | "publishHeld">): BackgroundRunPublishHeldDto | undefined {
+    return outputs.publish ? undefined : outputs.publishHeld;
+}

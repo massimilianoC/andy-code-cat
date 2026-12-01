@@ -6,7 +6,7 @@
  * for any client that only shows title and message.
  */
 import { backgroundRunWorkspacePath } from "@andy-code-cat/contracts";
-import type { BackgroundRun } from "../../domain/entities/BackgroundRun";
+import { pendingPublishHold, type BackgroundRun } from "../../domain/entities/BackgroundRun";
 import type { Project } from "../../domain/entities/Project";
 import { SystemNotifier } from "../services/SystemNotifier";
 
@@ -63,7 +63,7 @@ export async function notifyBackgroundRunFinished(run: BackgroundRun, project: P
         });
         return;
     }
-    const held = run.status === "done" ? run.outputs.publishHeld : undefined;
+    const held = run.status === "done" ? pendingPublishHold(run.outputs) : undefined;
     if (held) {
         // The site is ready and paid for; publishing waits for the owner. A notice, not an error.
         const approval = held.code === "DATA_COLLECTIONS_NOT_APPROVED";
