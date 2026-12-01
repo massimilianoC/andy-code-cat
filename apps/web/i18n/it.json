@@ -1476,7 +1476,9 @@
     "csvComma": "CSV con ,",
     "copyValue": "Copia {{label}}",
     "from": "Dal",
-    "to": "Al"
+    "to": "Al",
+    "rowsInView_one": "riga",
+    "rowsInView_other": "righe"
   },
   "projectRecords": {
     "collections": "Collezioni",
@@ -1672,7 +1674,8 @@
         "subject": "richiesta di un interessato",
         "all": "tutti i dati",
         "more": "Carica altri"
-      }
+      },
+      "emptyHere": "Qui non ci sono dati. Ne trovi in:"
     },
     "analytics": {
       "subLabel": "Tipi di statistiche",

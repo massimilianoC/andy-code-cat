@@ -1476,7 +1476,9 @@
     "csvComma": "CSV with ,",
     "copyValue": "Copy {{label}}",
     "from": "From",
-    "to": "To"
+    "to": "To",
+    "rowsInView_one": "row",
+    "rowsInView_other": "rows"
   },
   "projectRecords": {
     "collections": "Collections",
@@ -1672,7 +1674,8 @@
         "subject": "data-subject request",
         "all": "all data",
         "more": "Load more"
-      }
+      },
+      "emptyHere": "No data here. You have some in:"
     },
     "analytics": {
       "subLabel": "Statistics types",
