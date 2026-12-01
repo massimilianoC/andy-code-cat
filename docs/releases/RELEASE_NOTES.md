@@ -10,6 +10,15 @@ database.
 
 ---
 
+## 2026.12.01.18 — Hotfix: the platform is not a third party
+
+### Fixes
+
+- The site policy no longer lists the platform's own hosts (app, sites origin) among the external
+  services a site loads resources from.
+
+---
+
 ## 2026.12.01.17 — Site policy page and legal links, live refresh everywhere
 
 ### Features
