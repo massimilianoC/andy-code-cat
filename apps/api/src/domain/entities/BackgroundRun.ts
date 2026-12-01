@@ -95,6 +95,8 @@ export interface BackgroundRunInput {
     provider?: string;
     model?: string;
     generationMode?: "auto" | "website" | "data_dashboard";
+    /** A `vibe` run started with files: the assets uploaded to its project, awaited before the brief. */
+    attachmentAssetIds?: string[];
     /** A `turn` run: the workspace's generation request and the user message it answers. */
     turn?: WorkspaceTurnRun;
     /** A `turn` run: the work session the workspace was in (resolved like chat-preview resolves it). */

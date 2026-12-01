@@ -791,7 +791,6 @@
       "onTitle": "Auto: brief approvato in automatico, generazione e pubblicazione in background. Clicca per passare a Review (rivedi il brief prima di generare).",
       "hint": "Auto-mode: il brief viene approvato in automatico, il sito generato e pubblicato in background. Segui l'avanzamento nelle notifiche; puoi chiudere la pagina.",
       "started": "Avviato in background: “{{prompt}}”. Segui l'avanzamento nelle notifiche; puoi avviare un altro progetto.",
-      "noAttachments": "In auto-mode gli allegati non sono ancora supportati: rimuovili o disattiva Auto.",
       "startFailed": "Non sono riuscito ad avviare la generazione in background.",
       "reviewLabel": "Review",
       "reviewTitle": "Review: rivedi e conferma il brief prima della generazione (flusso guidato). Clicca per tornare ad Auto.",

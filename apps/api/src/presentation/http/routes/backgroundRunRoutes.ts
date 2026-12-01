@@ -34,6 +34,7 @@ import { MongoBackgroundRunRepository } from "../../../infra/repositories/MongoB
 import { MongoProjectMoodboardRepository } from "../../../infra/repositories/MongoProjectMoodboardRepository";
 import { MongoProjectPresetRepository } from "../../../infra/repositories/MongoProjectPresetRepository";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
+import { MongoProjectAssetRepository } from "../../../infra/repositories/MongoProjectAssetRepository";
 import { authMiddleware } from "../middlewares/authMiddleware";
 import type { RequestWithContext } from "../types";
 
@@ -86,6 +87,7 @@ export function createBackgroundRunRoutes(): Router {
     const router = Router();
     const runs = new MongoBackgroundRunRepository();
     const projects = new MongoProjectRepository();
+    const assets = new MongoProjectAssetRepository();
     const manageProject = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository());
     const estimate = new EstimateBackgroundRunDuration(new MongoBackgroundRunDurationStats());
     const limits = backgroundRunLimitsReader(new MongoPlatformConfigRepository());
@@ -115,12 +117,28 @@ export function createBackgroundRunRoutes(): Router {
                 return;
             }
 
-            // The run's own project, created here by the authenticated owner: authority is
+            // The run's own project: created here by the authenticated owner, or — with attachments —
+            // the one the home created and uploaded them to, checked here. Either way authority is
             // established once, now, and the worker acts only inside it (§4).
-            const project = await manageProject.create({
-                userId,
-                name: input.prompt.slice(0, PROJECT_NAME_FROM_PROMPT_CHARS).trim(),
-            });
+            let project;
+            if (input.projectId) {
+                project = await projects.findByIdForUser(input.projectId, userId);
+                if (!project) {
+                    res.status(404).json({ error: "Project not found", code: "PROJECT_NOT_FOUND" });
+                    return;
+                }
+                for (const assetId of input.attachmentAssetIds ?? []) {
+                    if (!(await assets.findById(assetId, project.id, userId))) {
+                        res.status(400).json({ error: "Attachment not found in the project", code: "ATTACHMENT_NOT_FOUND", details: { assetId } });
+                        return;
+                    }
+                }
+            } else {
+                project = await manageProject.create({
+                    userId,
+                    name: input.prompt.slice(0, PROJECT_NAME_FROM_PROMPT_CHARS).trim(),
+                });
+            }
             const run = await runs.create({
                 userId,
                 projectId: project.id,
@@ -132,6 +150,7 @@ export function createBackgroundRunRoutes(): Router {
                     provider: input.provider,
                     model: input.model,
                     generationMode: input.generationMode,
+                    attachmentAssetIds: input.attachmentAssetIds?.length ? input.attachmentAssetIds : undefined,
                 }).filter(([, value]) => value !== undefined)) as typeof input,
             });
             res.status(201).json({ run: await present(run) });
