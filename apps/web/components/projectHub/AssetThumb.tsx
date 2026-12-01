@@ -1,5 +1,6 @@
 "use client";
 
+import { AssetDatasetDigest } from "./AssetDatasetDigest";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bookmark, FileText, Globe, Trash2 } from "lucide-react";
@@ -206,6 +207,7 @@ export function AssetThumb({
                             <Badge variant="secondary" className="text-[9px] px-1 py-0">{asset.enrichmentTrace.documentBrief.suggestedStyleRole}</Badge>
                         </div>
                     )}
+                    {asset.enrichmentTrace?.dataset ? <AssetDatasetDigest dataset={asset.enrichmentTrace.dataset} /> : null}
                     {asset.enrichmentTrace?.designSignals && (
                         <div className="space-y-1 pt-1 border-t border-border">
                             <p className="text-[9px] uppercase text-muted-foreground tracking-wide">{t("config.media.assetDesignSignalsHeading")}</p>

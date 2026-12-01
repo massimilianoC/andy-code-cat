@@ -23,6 +23,8 @@ const CODE_TEXT_MIMES = new Set([
     "text/css",
     "text/javascript", "application/javascript",
     "application/json",
+    // SQL dumps: read as text, and their INSERT statements as tables by DatasetRuntime.
+    "application/sql", "text/sql", "text/x-sql",
 ]);
 const IMAGE_RASTER_MIMES = new Set([
     "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff",

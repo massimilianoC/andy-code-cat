@@ -317,16 +317,17 @@ describe("buildProjectKnowledgeLayer — Layer D enrichment timing", () => {
         expect(result).toBe("");
     });
 
-    it("appends deterministic structured-data notes in calce when dataset runtime is available", () => {
+    it("describes the dataset once, in the asset's own block, with a digest of its columns", () => {
         const asset = makeAsset({
             originalName: "artisti-industriali.xlsx",
             enrichmentTrace: makeTrace("ready", { withBrief: true, withDatasetStructuredData: true }),
         });
         const result = buildProjectKnowledgeLayer([asset]);
-        expect(result).toContain("### Structured data appendix");
-        expect(result).toContain("artisti-industriali.xlsx");
-        expect(result).toContain("Possible measures: Ingaggio");
-        expect(result).toContain("Possible dimensions or filters: Nome, Genere, Data");
+        expect(result).toContain("Measures: Ingaggio");
+        expect(result).toContain("Dimensions: Nome, Genere, Data");
+        expect(result).toContain("Columns:");
+        // The separate appendix repeated the same facts (DATA_IMPORT_ENGINE.md): gone.
+        expect(result).not.toContain("### Structured data appendix");
     });
 
     it("appends the dataset-aware llm appendix after deterministic facts when available", () => {
@@ -337,7 +338,8 @@ describe("buildProjectKnowledgeLayer — Layer D enrichment timing", () => {
         const result = buildProjectKnowledgeLayer([asset]);
         expect(result).toContain("Analytical summary: The dataset looks like an event booking roster");
         expect(result).toContain("Key signals: Ingaggio is the main KPI");
-        expect(result).toContain("Questions the generated page SHOULD answer: Which genre has the highest total ingaggio?");
+        expect(result).toContain("Questions this dataset can answer for the page:");
+        expect(result).toContain("- Which genre has the highest total ingaggio?");
         expect(result).toContain("Grounding cautions: Single-table runtime only");
     });
 

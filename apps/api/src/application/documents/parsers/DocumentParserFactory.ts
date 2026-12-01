@@ -31,6 +31,8 @@ const PLAIN_MIMES = new Set([
     "text/css",
     "text/javascript", "application/javascript",
 ]);
+/** SQL dumps (accepted by UploadProjectAsset): text layer here, tables via DatasetRuntime. */
+const SQL_MIMES = new Set(["application/sql", "text/sql", "text/x-sql"]);
 const JSON_MIMES = new Set(["application/json"]);
 const XML_MIMES = new Set(["text/xml", "application/xml"]);
 const HTML_MIMES = new Set(["text/html", "application/xhtml+xml"]);
@@ -93,7 +95,7 @@ export function getParser(mimeType: string): DocumentParser | null {
         };
     }
 
-    if (JSON_MIMES.has(mime) || XML_MIMES.has(mime)) {
+    if (JSON_MIMES.has(mime) || XML_MIMES.has(mime) || SQL_MIMES.has(mime)) {
         return { parse: (buf, mt) => Promise.resolve(parseStructuredData(buf, mt)) };
     }
 

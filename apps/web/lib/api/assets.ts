@@ -124,6 +124,10 @@ export interface ProjectAssetDto {
                     max?: number | string | null;
                     mean?: number | null;
                     sum?: number | null;
+                    median?: number | null;
+                    topValues?: Array<{ value: string; count: number }>;
+                    enumCandidate?: boolean;
+                    uniqueCandidate?: boolean;
                 }>;
                 sampleHeaders: string[];
                 sampleRows: string[][];
