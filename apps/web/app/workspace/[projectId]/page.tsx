@@ -104,7 +104,7 @@ import { WorkspaceLayoutProvider, useWorkspaceLayout } from "../contexts/Workspa
 import { usePublish } from "../features/header/usePublish";
 import { useSiteDataPreview } from "../features/preview/useSiteDataPreview";
 import { WORKSPACE_APPROVE_DATA_PARAM } from "@andy-code-cat/contracts";
-import { resolvePublicSiteAddress } from "../features/header/publishUrl";
+import { ownerSiteLink } from "../features/header/publishUrl";
 import {
     clipIdentifier,
     estimateTokens,
@@ -4391,7 +4391,7 @@ function WorkspacePageContent() {
                             {/* Public address (primary): what the installation's publish URL mode advertises */}
                             {publishUrl ? (
                                 <a
-                                    href={publishUrl}
+                                    href={ownerSiteLink(publishUrl)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     style={{ color: "#7dd3fc", textDecoration: "underline" }}
@@ -4403,7 +4403,7 @@ function WorkspacePageContent() {
                                 permanent /p/{publishId}, which answers in every mode, also after a slug change */}
                             {publishDeployment.betaUrl || publishDeployment.customSlug ? (
                                 <a
-                                    href={publishDeployment.betaUrl ?? resolvePublicSiteAddress(`/p/${publishDeployment.publishId}/`)}
+                                    href={ownerSiteLink(publishDeployment.betaUrl ?? `/p/${publishDeployment.publishId}/`)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     style={{ color: "#7dd3fc", textDecoration: "underline", opacity: 0.6 }}

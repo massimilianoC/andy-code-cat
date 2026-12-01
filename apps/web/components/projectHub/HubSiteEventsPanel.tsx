@@ -9,7 +9,7 @@ import { getSiteEvents } from "@/lib/api/projectData";
  * What the published page reports through the analytics runtime module (A1b/A2): page views of
  * multi-page sites, form outcomes and JavaScript errors, last 30 days. Compact by design.
  */
-export function HubSiteEventsPanel({ projectId, token, active }: { projectId: string; token: string; active: boolean }) {
+export function HubSiteEventsPanel({ projectId, token, active, refreshKey = 0 }: { projectId: string; token: string; active: boolean; refreshKey?: number }) {
     const { t, i18n } = useTranslation();
     const [report, setReport] = useState<SiteEventsReportDto | null>(null);
 
@@ -18,7 +18,7 @@ export function HubSiteEventsPanel({ projectId, token, active }: { projectId: st
         let live = true;
         getSiteEvents(token, projectId).then((next) => { if (live) setReport(next); }).catch(() => {});
         return () => { live = false; };
-    }, [active, token, projectId]);
+    }, [active, token, projectId, refreshKey]);
 
     if (!report) return null;
     const number = (n: number) => n.toLocaleString(i18n.language || undefined);

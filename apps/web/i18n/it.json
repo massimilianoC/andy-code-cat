@@ -1701,7 +1701,10 @@
         "planned": "In arrivo: errori JavaScript del sito pubblicato, raccolti in forma tecnica (tipo, messaggio, riga), mai testo dei moduli o parametri degli indirizzi."
       },
       "visitsTitle": "Visite al sito",
-      "costsTitle": "Costi AI del progetto"
+      "costsTitle": "Costi AI del progetto",
+      "refresh": "Aggiorna",
+      "live": "Tempo reale",
+      "updatedAt": "Aggiornato alle {{time}}"
     },
     "brief": {
       "brandSubtitle": "Elementi del brand del progetto usati nei prompt",
@@ -1759,7 +1762,7 @@
       "error": "Operazione non riuscita."
     },
     "visits": {
-      "hint": "Conteggio anonimo lato server: nessun cookie, nessun identificativo salvato. Visitatori e IP sono contati giorno per giorno e non sono collegabili tra giorni diversi. Le visite dalla rete da cui usi Andy quel giorno sono «interne» e restano fuori dagli altri numeri.",
+      "hint": "Conteggio anonimo lato server: nessun cookie, nessun identificativo salvato. Visitatori e IP sono contati giorno per giorno e non sono collegabili tra giorni diversi. Le visite aperte dai link di Andy sono «interne» e restano fuori dagli altri numeri; chi scrive l'indirizzo o arriva da altri siti è esterno.",
       "views": "Visualizzazioni",
       "uniques": "Visitatori unici",
       "mobile": "Da mobile",
@@ -1782,7 +1785,7 @@
       "returning": "Visitatori di ritorno",
       "returningHint": "Visitatori tornati almeno una seconda volta nello stesso giorno.",
       "internal": "Visite interne",
-      "internalHint": "Dalla rete da cui tu (proprietario) hai usato Andy quel giorno: le tue prove, o colleghi sulla stessa rete.",
+      "internalHint": "Aperte da un link dentro Andy (le tue prove): non entrano negli altri numeri.",
       "mobileHint": "Quota di visite esterne da smartphone o tablet.",
       "sourceSite": "Dal sito stesso",
       "sourceApp": "Da Andy (link aperti dall'app)",

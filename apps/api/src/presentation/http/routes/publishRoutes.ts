@@ -3,7 +3,6 @@ import { composeReadPublishedSiteData } from "../../../composition/composeSiteDa
 import { SiteVisitCounter } from "../../../application/analytics/SiteVisitCounter";
 import { SiteEventCounter } from "../../../application/analytics/SiteEventCounter";
 import { MongoSiteEventRepository } from "../../../infra/repositories/MongoSiteEventRepository";
-import { onAuthenticatedRequest } from "../../../application/analytics/authenticatedRequests";
 import { MongoSiteVisitRepository } from "../../../infra/repositories/MongoSiteVisitRepository";
 
 import express, { Router, type NextFunction, type Request, type Response } from "express";
@@ -41,7 +40,8 @@ import type { SiteDeployment } from "../../../domain/entities/SiteDeployment";
 import type { PublishHistoryEntry } from "../../../domain/entities/PublishHistory";
 
 /** How often counted site visits are written as daily aggregates (A1). */
-const SITE_VISIT_FLUSH_MS = 60_000;
+/** Counts reach the database within 15 s (the ANALYTICS tab can follow them live). */
+const SITE_VISIT_FLUSH_MS = 15_000;
 
 // MIME map for static files served from /p/:publishId
 const MIME_MAP: Record<string, string> = {
@@ -470,6 +470,7 @@ export function createPublishRoutes() {
                     userAgent: String(req.headers["user-agent"] ?? "").slice(0, 400),
                     referrer: typeof req.headers.referer === "string" ? req.headers.referer : undefined,
                     host: req.hostname,
+                    fromApp: req.query.from === "andy",
                 });
             } catch (error) {
                 console.warn("[site-visits] not counted", { error: error instanceof Error ? error.name : "unknown" });
@@ -695,8 +696,6 @@ export function createPublishRoutes() {
 
     // A1 anonymous visit statistics: counted in memory, daily aggregates flushed every 60 s.
     const siteVisitCounter = new SiteVisitCounter({ repository: new MongoSiteVisitRepository(), appHosts: [...APP_HOSTS] });
-    // Views from an address the owner used the app from today are counted as internal.
-    onAuthenticatedRequest((userId, ip) => siteVisitCounter.rememberOwnerNetwork(userId, ip));
     const siteVisitFlush = setInterval(() => {
         siteVisitCounter.flush().catch((error: unknown) => {
             console.warn("[site-visits] flush failed; kept for the next one", { error: error instanceof Error ? error.name : "unknown" });
@@ -728,7 +727,8 @@ export function createPublishRoutes() {
                 ownerUserId: deployment.userId,
                 projectId: deployment.projectId,
                 publishId: deployment.publishId,
-                internal: siteVisitCounter.isOwnerNetwork(deployment.userId, req.ip ?? ""),
+                // The page was opened from Andy (`?from=andy` in the page address the beacon carries).
+                internal: /[?&]from=andy(?:[&#]|$)/.test(String(req.get("referer") ?? "")),
             });
         } catch {
             // malformed beacon: nothing to record

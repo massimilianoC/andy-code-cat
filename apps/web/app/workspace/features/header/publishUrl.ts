@@ -43,3 +43,17 @@ export function resolvePublicDeploymentUrl(
 ): string {
     return resolvePublicSiteAddress(deployment.publicUrl, options);
 }
+
+/**
+ * A link the OWNER follows from the app to their own site: marked `from=andy`, so the site's
+ * statistics count the visit as internal (PROJECT_HUB_SPEC.md §7). Only for "open" links — an
+ * address the owner copies to share stays unmarked.
+ */
+export function ownerSiteLink(address: string): string {
+    const resolved = resolvePublicSiteAddress(address);
+    const hashAt = resolved.indexOf("#");
+    const base = hashAt >= 0 ? resolved.slice(0, hashAt) : resolved;
+    const hash = hashAt >= 0 ? resolved.slice(hashAt) : "";
+    if (/[?&]from=andy(?:&|$)/.test(base)) return resolved;
+    return `${base}${base.includes("?") ? "&" : "?"}from=andy${hash}`;
+}

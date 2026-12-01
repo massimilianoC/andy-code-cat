@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getProject, renameProject, type Project } from "@/lib/api/projects";
 import { getProjectDataSummary } from "@/lib/api/projectData";
-import { resolvePublicSiteAddress } from "@/app/workspace/features/header/publishUrl";
+import { ownerSiteLink } from "@/app/workspace/features/header/publishUrl";
 import type { HubLocation } from "./projectHubNav";
 import { HubCover } from "./HubCover";
 import { HubCard, HubStat } from "./HubCard";
@@ -92,7 +92,7 @@ export function HubInfoTab({ projectId, token, active, projectName, onRename, fa
         }
     };
 
-    const publicHref = facts.publishedUrl ? resolvePublicSiteAddress(facts.publishedUrl) : null;
+    const publicHref = facts.publishedUrl ? ownerSiteLink(facts.publishedUrl) : null;
     const capabilities = summary?.capabilities ?? [];
     const totalRecords = capabilities.reduce((sum, c) => sum + c.records, 0);
     const lastWrite = capabilities.map((c) => c.lastWriteAt).filter((d): d is string => Boolean(d)).sort().pop();
