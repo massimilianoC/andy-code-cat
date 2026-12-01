@@ -127,8 +127,17 @@
       "perRun": "{{cost}} each",
       "tokensPerRun": "{{tokens}} tok",
       "runsShort": "{{count}}×",
-      "perRunLong": "{{cost}} per call on average",
-      "tokensPerRunLong": "{{tokens}} tokens per call on average"
+      "perRunLong": "mean {{cost}} (raised by the largest calls)",
+      "tokensPerRunLong": "{{tokens}} tokens in a typical call",
+      "typical": "typical {{cost}}",
+      "upTo": "up to {{cost}}",
+      "typicalLong": "typical call (median) {{cost}}",
+      "upToLong": "90% of calls cost less than {{cost}}",
+      "projectDetail_one": "{{count}} generation · {{cost}} on average",
+      "projectDetail_other": "{{count}} generations · {{cost}} on average",
+      "tickHint_one": "Each tick of the bar is one generation",
+      "tickHint_other": "Each tick of the bar groups {{count}} generations",
+      "tickHintOne": "Each tick of the bar is one generation"
     }
   },
   "onboarding": {
@@ -1467,7 +1476,9 @@
     "csvComma": "CSV with ,",
     "copyValue": "Copy {{label}}",
     "from": "From",
-    "to": "To"
+    "to": "To",
+    "rowsInView_one": "row",
+    "rowsInView_other": "rows"
   },
   "projectRecords": {
     "collections": "Collections",
@@ -1663,7 +1674,8 @@
         "subject": "data-subject request",
         "all": "all data",
         "more": "Load more"
-      }
+      },
+      "emptyHere": "No data here. You have some in:"
     },
     "analytics": {
       "subLabel": "Statistics types",

@@ -186,6 +186,13 @@ export interface PromptExecutionModelSummary {
     runs: number;
     totalCost: number;
     totalTokens: number;
+    /**
+     * Typical call (median) and large calls (90th percentile) of cost and tokens: one model serves
+     * short calls (classify, prefill) and long generations, so the mean alone describes neither.
+     */
+    medianCost?: number;
+    p90Cost?: number;
+    medianTokens?: number;
 }
 
 export interface PromptExecutionUsageSummary {

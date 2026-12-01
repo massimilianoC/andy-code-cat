@@ -322,6 +322,10 @@ export interface AiUsageAnalyticsDto {
         runs: number;
         totalCost: number;
         totalTokens?: number;
+        /** Text models: median and 90th percentile cost per call, median tokens per call. */
+        medianCost?: number;
+        p90Cost?: number;
+        medianTokens?: number;
     }>;
     recentRequests: AiUsageRecentRequestDto[];
 }

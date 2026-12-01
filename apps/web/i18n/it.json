@@ -127,8 +127,17 @@
       "perRun": "{{cost}} cad.",
       "tokensPerRun": "{{tokens}} tok",
       "runsShort": "{{count}}×",
-      "perRunLong": "{{cost}} per chiamata in media",
-      "tokensPerRunLong": "{{tokens}} token per chiamata in media"
+      "perRunLong": "media {{cost}} (alzata dalle chiamate più grandi)",
+      "tokensPerRunLong": "{{tokens}} token in una chiamata tipica",
+      "typical": "tipica {{cost}}",
+      "upTo": "fino a {{cost}}",
+      "typicalLong": "chiamata tipica (mediana) {{cost}}",
+      "upToLong": "il 90% delle chiamate costa meno di {{cost}}",
+      "projectDetail_one": "{{count}} generazione · {{cost}} in media",
+      "projectDetail_other": "{{count}} generazioni · {{cost}} in media",
+      "tickHint_one": "Ogni tacca della barra è una generazione",
+      "tickHint_other": "Ogni tacca della barra raggruppa {{count}} generazioni",
+      "tickHintOne": "Ogni tacca della barra è una generazione"
     }
   },
   "onboarding": {
@@ -1467,7 +1476,9 @@
     "csvComma": "CSV con ,",
     "copyValue": "Copia {{label}}",
     "from": "Dal",
-    "to": "Al"
+    "to": "Al",
+    "rowsInView_one": "riga",
+    "rowsInView_other": "righe"
   },
   "projectRecords": {
     "collections": "Collezioni",
@@ -1663,7 +1674,8 @@
         "subject": "richiesta di un interessato",
         "all": "tutti i dati",
         "more": "Carica altri"
-      }
+      },
+      "emptyHere": "Qui non ci sono dati. Ne trovi in:"
     },
     "analytics": {
       "subLabel": "Tipi di statistiche",
