@@ -348,6 +348,7 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
 2026.11.30 to 2026.12.01.19, before new features.
 
 **Pending — to review after the hub track:**
+- "Trova e modifica" inline assistant, spec to write next (owner 2026-12-01): from Didactic Mode (instrumented HTML, numbered CSS/JS, validated anchors), the owner names a problem → a cheap model locates 2–4 candidate places with a short diagnosis and asks 1–2 targeted questions → the generation model patches only those places (search/replace on the whole version) → inline diff with accept/reject per hunk → verify with scanner and preview console errors. Scanner findings feed the locate step (e.g. an orphan form slot needs a regeneration, not an HTML patch). Phases: locate (~2 d), scoped patch + diff (~2–3 d), verify (~1 d).
 - Dataset SDK, not urgent (owner 2026-12-01): phases 3–5 of [DATA_IMPORT_ENGINE.md](../specs/DATA_IMPORT_ENGINE.md) — read-only dataset source in `Andy.data`, `data/<id>.json` in publish and `site/data/` in the ZIP, column allow-list approval, optional import into DATI.
 - Release gate: the owner tests multipage (2026.12.01.1) before anything newer ships.
 - D3b site data (`feat/site-data-d3b`): pushed and green, plus uncommitted, unreviewed work in an agent worktree.
