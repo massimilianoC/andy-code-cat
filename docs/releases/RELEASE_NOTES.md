@@ -10,6 +10,32 @@ database.
 
 ---
 
+## 2026.12.01.4 — Data filters, export register, GDPR requests, visits
+
+### Features
+
+- **Filtered views and exports**: every data tab filters by group, text and date range; an export
+  covers exactly the current view.
+- **Export register**: each download of project data (per type, ZIP with data, data-subject copy)
+  records who, which view, how many rows and the file's SHA-256 — never the content. Shown in
+  PROGETTO → Dati → Export and to the superadmin; kept 400 days.
+- **Data-subject requests (GDPR arts. 15–17)**: in Dati → Moduli, find a person's submissions by
+  their e-mail address, hand them a JSON copy or erase them (typed confirmation).
+- **Superadmin → Records**: e-mail log (status, project, dates, Message-ID, exact recipient by
+  hash; masked addresses, no bodies; retry for failed ones) and the export register.
+- **Visits (ANALYTICS → Visite)**: anonymous server-side counting of published-site page views —
+  no cookies, daily in-memory salt for unique visitors, daily totals only, kept 400 days; chart,
+  referring sites, mobile share. The forms privacy page describes it.
+- A held background run that later publishes no longer shows "awaiting approval".
+
+### Upgrade notes
+
+- New collections `project_data_exports` and `site_analytics_daily` (TTL indexes created on first
+  use) and two new indexes on `email_outbox`.
+- An export is refused when its register entry cannot be written.
+
+---
+
 ## 2026.12.01.3 — Site data lists, slimmer prompts, featured image
 
 ### Features
