@@ -281,6 +281,7 @@ export function buildServiceContractLayer(input: {
         "- successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.",
         "",
         "Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.",
+        "- kind is one of: contact, commercial_lead, quote_request, booking_request, newsletter_request, feedback, survey, onboarding, custom. dataCategory is one of: identity, contact, request, preference, consent, context.",
         ...(data ? ["", ANDY_DATA_PROMPT_BLOCK] : []),
     ].join("\n");
 }
