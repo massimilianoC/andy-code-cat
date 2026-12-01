@@ -18,6 +18,8 @@ export interface SiteVisit {
     referrer?: string;
     /** The host the page was served on (a referrer from it is the site itself). */
     host?: string;
+    /** Opened from a link inside Andy (`?from=andy`): the owner's own visit, counted as internal. */
+    fromApp?: boolean;
 }
 
 /** Sources that are not a referring domain. */
@@ -80,8 +82,10 @@ function emptyIncrement(visit: SiteVisit, day: string, path: string): SiteVisitI
  * - a visitor is (address, browser, site): distinct ones are the unique visitors, and a visitor
  *   seen a second time that day counts once as "returning";
  * - an address alone (per site) gives the distinct addresses;
- * - the addresses the owner used the app from that day (rememberOwnerNetwork) make a view
+ * - a view opened from a link inside Andy (`?from=andy`, the owner opening their own site) is
  *   "internal": counted in views and internalViews, never in visitors, sources or devices.
+ *   (Until 2026-12-01 the owner's network address decided it; behind a shared router that made
+ *   every visit from the same office internal.)
  * At the day change salt and sets are dropped, so nothing links a visit to a person afterwards.
  * A restart starts a new salt: that day's visitors may be over-counted, never linked.
  */
@@ -90,7 +94,6 @@ export class SiteVisitCounter {
     private salt: Buffer = randomBytes(32);
     private visitors = new Map<string, number>();
     private addresses = new Set<string>();
-    private ownerNetworks = new Map<string, Set<string>>();
     private pending = new Map<string, SiteVisitIncrement>();
 
     constructor(private readonly deps: {
@@ -107,31 +110,12 @@ export class SiteVisitCounter {
             this.salt = randomBytes(32);
             this.visitors = new Map();
             this.addresses = new Set();
-            this.ownerNetworks = new Map();
         }
         return day;
     }
 
     private hash(text: string): string {
         return createHash("sha256").update(this.salt).update(text).digest("base64");
-    }
-
-    /** An authenticated app request: its address is the owner's own network for today. */
-    rememberOwnerNetwork(ownerUserId: string, ip: string): void {
-        if (!ownerUserId || !ip) return;
-        this.rollDay(this.deps.now?.() ?? new Date());
-        let networks = this.ownerNetworks.get(ownerUserId);
-        if (!networks) {
-            networks = new Set();
-            this.ownerNetworks.set(ownerUserId, networks);
-        }
-        if (networks.size < 50) networks.add(this.hash(`|net|${ip}`));
-    }
-
-    /** Whether the address is one the owner used the app from today (their own network). */
-    isOwnerNetwork(ownerUserId: string, ip: string): boolean {
-        this.rollDay(this.deps.now?.() ?? new Date());
-        return Boolean(ip && this.ownerNetworks.get(ownerUserId)?.has(this.hash(`|net|${ip}`)));
     }
 
     count(visit: SiteVisit): void {
@@ -143,7 +127,7 @@ export class SiteVisitCounter {
         this.pending.set(key, entry);
         entry.views += 1;
 
-        if (this.ownerNetworks.get(visit.ownerUserId)?.has(this.hash(`|net|${visit.ip}`))) {
+        if (visit.fromApp) {
             entry.internalViews += 1;
             return;
         }

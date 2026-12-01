@@ -1701,7 +1701,10 @@
         "planned": "Coming: JavaScript errors of the published site, collected as technical data (type, message, line), never form text or address parameters."
       },
       "visitsTitle": "Site visits",
-      "costsTitle": "Project AI costs"
+      "costsTitle": "Project AI costs",
+      "refresh": "Refresh",
+      "live": "Live",
+      "updatedAt": "Updated at {{time}}"
     },
     "brief": {
       "brandSubtitle": "Project brand elements used in prompts",
@@ -1759,7 +1762,7 @@
       "error": "The operation failed."
     },
     "visits": {
-      "hint": "Anonymous server-side counting: no cookies, no stored identifiers. Visitors and addresses are counted day by day and cannot be linked across days. Views from the network you use Andy from that day are “internal” and stay out of the other numbers.",
+      "hint": "Anonymous server-side counting: no cookies, no stored identifiers. Visitors and addresses are counted day by day and cannot be linked across days. Visits opened from Andy's links are “internal” and stay out of the other numbers; anyone typing the address or coming from other sites is external.",
       "views": "Views",
       "uniques": "Unique visitors",
       "mobile": "From mobile",
@@ -1782,7 +1785,7 @@
       "returning": "Returning visitors",
       "returningHint": "Visitors who came back at least a second time the same day.",
       "internal": "Internal views",
-      "internalHint": "From the network you (the owner) used Andy from that day: your own checks, or colleagues on the same network.",
+      "internalHint": "Opened from a link inside Andy (your own checks): left out of the other numbers.",
       "mobileHint": "Share of external views from phones or tablets.",
       "sourceSite": "From the site itself",
       "sourceApp": "From Andy (links opened from the app)",
