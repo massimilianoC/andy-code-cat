@@ -1,0 +1,54 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { Project } from "@/lib/api/projects";
+import { ProjectHub } from "./ProjectHub";
+import type { HubLocation } from "./projectHubNav";
+
+interface ProjectHubDialogProps {
+    project: Project | null;
+    initialLocation?: HubLocation;
+    onClose: () => void;
+    onRename?: (projectId: string, name: string) => void;
+}
+
+/** The Project Hub from the library: a large dialog over the project list (PROJECT_HUB_SPEC.md §1.2). */
+export function ProjectHubDialog({ project, initialLocation, onClose, onRename }: ProjectHubDialogProps) {
+    const { t } = useTranslation();
+    const [location, setLocation] = useState<HubLocation>(initialLocation ?? { tab: "info" });
+
+    useEffect(() => {
+        if (project) setLocation(initialLocation ?? { tab: "info" });
+    }, [project, initialLocation]);
+
+    return (
+        <Dialog open={project !== null} onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="max-w-[min(96vw,90rem)] w-[calc(100vw-2rem)] p-0 overflow-hidden">
+                {project ? (
+                    <div className="flex flex-col h-[90vh]">
+                        <DialogHeader className="px-6 pt-4 pb-2 shrink-0">
+                            <DialogTitle>{project.name}</DialogTitle>
+                            <DialogDescription>{t("hub.dialogDescription")}</DialogDescription>
+                        </DialogHeader>
+                        <ProjectHub
+                            projectId={project.id}
+                            active
+                            location={location}
+                            onNavigate={setLocation}
+                            projectName={project.name}
+                            onRename={(name) => onRename?.(project.id, name)}
+                            facts={{
+                                publishedUrl: project.publishedUrl,
+                                totalCostEur: project.totalCostEur,
+                                thumbnailSnapshotId: project.activeThumbnailSnapshotId,
+                            }}
+                            className="flex-1"
+                        />
+                    </div>
+                ) : null}
+            </DialogContent>
+        </Dialog>
+    );
+}

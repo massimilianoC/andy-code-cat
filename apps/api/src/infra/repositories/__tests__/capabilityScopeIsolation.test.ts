@@ -49,6 +49,11 @@ const leaderboardSuite: IsolationSuite<MongoLeaderboardRepository> = {
     seed: (repo) => seedEach((scope, boardId, rank) => repo.create({ ...scope, boardId }, { player: "ABC", score: rank * 100 })),
     cases: {
         create: async (repo) => ({ returned: await repo.create({ ...TENANT, boardId: "main" }, { player: "NEW", score: 5 }) }),
+        countByProjectForOwner: async (repo) => {
+            // owner-b also has a "project-1": a leak across owners would count 4 there.
+            expect(await repo.countByProjectForOwner(TENANT.ownerUserId)).toEqual({ "project-1": 2, "project-2": 2 });
+            return {};
+        },
         top: async (repo) => {
             const top = await repo.top({ ...TENANT, boardId: "main" }, 10);
             expect(top).toHaveLength(1);
@@ -176,6 +181,11 @@ const arcadeStateSuite: IsolationSuite<MongoArcadeStateRepository> = {
             expect(keys.map((entry) => [entry.key, entry.subjectKey])).toEqual([["progress", PLAYER], ["slot-1", PLAYER]]);
             return { returned: keys };
         },
+        countByProjectForOwner: async (repo) => {
+            // Tenant: two keys for two players; owner-a's project-2: two keys for one player.
+            expect(await repo.countByProjectForOwner(TENANT.ownerUserId)).toEqual({ "project-1": 4, "project-2": 2 });
+            return {};
+        },
         get: async (repo) => {
             const entry = await repo.get(save(TENANT), "slot-1");
             expect(entry?.subjectKey).toBe(PLAYER);
@@ -288,6 +298,11 @@ const projectRecordSuite: IsolationSuite<MongoProjectRecordRepository> = {
         return ids;
     },
     cases: {
+        countByProjectForOwner: async (repo) => {
+            // One category and one product per scope; owner-b's "project-1" must not be counted.
+            expect(await repo.countByProjectForOwner(TENANT.ownerUserId)).toEqual({ "project-1": 2, "project-2": 2 });
+            return {};
+        },
         create: async (repo) => {
             const by = { kind: "owner" as const, id: TENANT.ownerUserId };
             expect(await repo.create(productsOf(TENANT), recordWrite(productsDefinition, { name: "Again", slug: "SACHER" }), by)).toEqual({ outcome: "duplicate", field: "slug" });

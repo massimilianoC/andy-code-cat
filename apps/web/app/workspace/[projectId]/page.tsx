@@ -54,7 +54,9 @@ import { getToken } from "../../../lib/token-store";
 import { useNotifications } from "../../../lib/notifications";
 import { getProjectCostSummary } from "../../../lib/api/cost";
 import { saveThumbnail, savePromptExcerpt, incrementSnapCount } from "../../../lib/thumbnail";
-import ProjectConfigPopup from "../../../components/ProjectConfigPopup";
+import { ProjectHub } from "@/components/projectHub/ProjectHub";
+import { MediaPickerDialog } from "@/components/projectHub/MediaPickerDialog";
+import { formatHubParam, parseHubParam, type HubLocation } from "@/components/projectHub/projectHubNav";
 import MediaInspectorPanel from "../../../components/MediaInspectorPanel";
 import { LlmProviderErrorDialog, type LlmProviderErrorDialogState } from "../../../components/LlmProviderErrorDialog";
 import { MediaGrid, type MediaItem } from "@/components/media";
@@ -245,7 +247,9 @@ function WorkspacePageContent() {
     const [conversationLoading, setConversationLoading] = useState(true);
 
     const [projectName, setProjectName] = useState("");
-    const [configOpen, setConfigOpen] = useState(false);
+    // Media picker of the edit mode (pick an asset for the selected element). Project settings,
+    // media management and data live in the PROGETTO tab (docs/specs/PROJECT_HUB_SPEC.md).
+    const [mediaPickerOpen, setMediaPickerOpen] = useState(false);
     const [projectPresetId, setProjectPresetId] = useState<string | undefined>(undefined);
     const [presetCatalog, setPresetCatalog] = useState<ProjectPreset[]>([]);
 
@@ -394,6 +398,39 @@ function WorkspacePageContent() {
         workMode, setWorkMode,
         splitMode, setSplitMode,
     } = useWorkspaceLayout();
+
+    // ── Project Hub (PROGETTO tab) — its tab and sub-tab live in `?hub=` so a view can be linked.
+    const [hubLocation, setHubLocation] = useState<HubLocation>(() => parseHubParam(searchParams?.get("hub")));
+    const writeHubParam = useCallback((location: HubLocation | null) => {
+        if (typeof window === "undefined") return;
+        const params = new URLSearchParams(window.location.search);
+        if (location) params.set("hub", formatHubParam(location));
+        else params.delete("hub");
+        const query = params.toString();
+        window.history.replaceState(window.history.state, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    }, []);
+    const navigateHub = useCallback((location: HubLocation) => {
+        setHubLocation(location);
+        writeHubParam(location);
+    }, [writeHubParam]);
+    const openProjectHub = useCallback((location: HubLocation) => {
+        setSplitMode(false);
+        setPreviewTab("project");
+        navigateHub(location);
+    }, [navigateHub, setPreviewTab, setSplitMode]);
+    useEffect(() => {
+        if (searchParams?.get("hub")) setPreviewTab("project");
+        // Only the address the page was opened with selects the tab.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    // Leaving the PROGETTO tab drops `?hub=`; only a real change of tab does, not the first render
+    // (which still shows the default tab while the address asks for the hub).
+    const previousPreviewTabRef = useRef(previewTab);
+    useEffect(() => {
+        const previous = previousPreviewTabRef.current;
+        previousPreviewTabRef.current = previewTab;
+        if (previous === "project" && previewTab !== "project") writeHubParam(null);
+    }, [previewTab, writeHubParam]);
     const [promptTemplate, setPromptTemplate] = useState("");
     const [promptEnabled, setPromptEnabled] = useState(true);
     const [isSavingPrompt, setIsSavingPrompt] = useState(false);
@@ -1303,7 +1340,7 @@ function WorkspacePageContent() {
 
             const updatedHtml = applyMediaToPreview(resolvedUrl);
             const versioned = await saveMediaVersion(updatedHtml || editorHtmlRef.current, "media-apply");
-            setConfigOpen(false);
+            setMediaPickerOpen(false);
             addNotification({
             label: versioned ? t("workspace.notifications.media.doneSaved") : t("workspace.notifications.media.done"),
                 status: "done",
@@ -3337,7 +3374,7 @@ function WorkspacePageContent() {
             projectName={projectName}
             totalCostEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
             projectId={projectId}
-            onConfigOpen={() => setConfigOpen(true)}
+            onConfigOpen={() => openProjectHub({ tab: "info" })}
             onDashboard={() => router.push("/dashboard")}
             workMode={workMode}
             onWorkModeChange={setWorkMode}
@@ -3381,7 +3418,7 @@ function WorkspacePageContent() {
                             {projectName || "…"}
                         </span>
                         <button
-                            onClick={() => setConfigOpen(true)}
+                            onClick={() => openProjectHub({ tab: "info" })}
                             title={t("workspace.ui.configureProject")}
                             style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)", padding: "0.15rem", display: "flex", alignItems: "center", opacity: 0.7 }}
                         >
@@ -3920,7 +3957,7 @@ function WorkspacePageContent() {
                                         setMediaToolsOpen(false);
                                     }}
                                     onRegenerateStockImage={handleRegenerateStockImage}
-                                    onOpenGallery={() => setConfigOpen(true)}
+                                    onOpenGallery={() => setMediaPickerOpen(true)}
                                     onApplyAsset={(asset) => void handleApplyAsset(asset)}
                                     onApplyCurrentStyles={handleApplyCurrentStyles}
                                 />
@@ -4284,11 +4321,24 @@ function WorkspacePageContent() {
                         </>
                     )}
 
-                    {!splitMode && previewTab !== "preview" && (
+                    {!splitMode && previewTab !== "preview" && previewTab !== "project" && (
                         <span style={{ marginLeft: "auto", color: "var(--text-muted)", fontSize: "0.75rem" }}>
                             {editorSelectionLabel || t("workspace.selectionNone")}
                         </span>
                     )}
+
+                    {/* Project Hub tab — always last, at the right end (PROJECT_HUB_SPEC.md §1.1) */}
+                    <button
+                        type="button"
+                        className="secondary"
+                        data-active={previewTab === "project" ? "true" : "false"}
+                        onClick={() => openProjectHub(hubLocation)}
+                        title={t("hub.workspaceTabTitle")}
+                        style={previewTab === "project" ? { marginLeft: "auto" } : undefined}
+                    >
+                        <Settings size={13} style={{ marginRight: 4, verticalAlign: "-2px" }} aria-hidden="true" />
+                        {t("hub.workspaceTab")}
+                    </button>
 
                 </div>
 
@@ -4515,7 +4565,30 @@ function WorkspacePageContent() {
                         and never asked the journal for anything. */}
                     {!artifacts && previewTab === "prompt" && PromptCanvas()}
 
-                    {!artifacts && previewTab !== "prompt" && (
+                    {previewTab === "project" && (
+                        <ProjectHub
+                            projectId={projectId}
+                            active={previewTab === "project"}
+                            location={hubLocation}
+                            onNavigate={navigateHub}
+                            projectName={projectName}
+                            onRename={(name: string) => setProjectName(name)}
+                            facts={{
+                                presetLabel: presetCatalog.find(p => p.id === projectPresetId)?.labelIt,
+                                presetRecommendedModelLabel: pipelineModelOverride?.applied
+                                    ? `Pipeline: ${pipelineModelOverride.provider} · ${pipelineModelOverride.model}`
+                                    : presetCatalog.find(p => p.id === projectPresetId)?.recommendedModel?.label ?? presetCatalog.find(p => p.id === projectPresetId)?.recommendedModel?.modelId,
+                                publishedUrl: publishDeployment?.status === "live" ? publishDeployment.publicUrl : null,
+                                totalCostEur: Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0)),
+                                thumbnailSnapshotId: previewSnapshots.find((snap) => snap.isActive && snap.thumbnailPath)?.id,
+                            }}
+                            briefGuideQuestions={presetCatalog.find(p => p.id === projectPresetId)?.briefGuideQuestions}
+                            onExportZip={artifacts ? () => setExportDialogOpen(true) : undefined}
+                            onAssetsChanged={() => void loadProjectAssets()}
+                        />
+                    )}
+
+                    {!artifacts && previewTab !== "prompt" && previewTab !== "project" && (
                         <div style={emptyStateStyle}>
                             <div style={{ fontSize: "2.2rem", marginBottom: "0.75rem" }}>⬡</div>
                             <h2 style={{ fontSize: "1.1rem", fontWeight: 700, marginBottom: "0.4rem" }}>{t("workspace.ui.noCodeTitle")}</h2>
@@ -4646,21 +4719,14 @@ function WorkspacePageContent() {
             </section>
         </div>
 
-        <ProjectConfigPopup
+        <MediaPickerDialog
             projectId={projectId}
-            open={configOpen}
+            open={mediaPickerOpen}
             onClose={() => {
-                setConfigOpen(false);
+                setMediaPickerOpen(false);
                 void loadProjectAssets();
             }}
-            initialProjectName={projectName}
-            onRename={(name: string) => setProjectName(name)}
-            presetLabel={presetCatalog.find(p => p.id === projectPresetId)?.labelIt}
-            briefGuideQuestions={presetCatalog.find(p => p.id === projectPresetId)?.briefGuideQuestions}
-            presetRecommendedModelLabel={pipelineModelOverride?.applied
-                ? `Pipeline: ${pipelineModelOverride.provider} · ${pipelineModelOverride.model}`
-                : presetCatalog.find(p => p.id === projectPresetId)?.recommendedModel?.label ?? presetCatalog.find(p => p.id === projectPresetId)?.recommendedModel?.modelId}
-            onAssetPick={(asset) => void handleApplyAsset(asset)}
+            onPick={(asset) => void handleApplyAsset(asset)}
         />
         <LlmProviderErrorDialog
             open={Boolean(llmErrorDialog)}

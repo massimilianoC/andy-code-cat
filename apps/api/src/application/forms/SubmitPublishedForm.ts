@@ -7,6 +7,7 @@ import type { UserRepository } from "../../domain/repositories/UserRepository";
 import type { FormSubmissionRepository } from "../../domain/repositories/FormSubmissionRepository";
 import type { FormSubmissionQuota } from "../../domain/entities/FormSubmission";
 import { validateFormSubmission } from "./FormSubmissionValidator";
+import type { FormSubmissionEvent } from "../projectData/ProjectDataNotifier";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -63,6 +64,11 @@ export class SubmitPublishedForm {
         quota: FormSubmissionQuota;
         retentionDays: number;
         now?: () => Date;
+        /**
+         * Told after a submission is stored (owner notifications, PROJECT_HUB_SPEC.md §5). Runs
+         * after the answer is decided and never changes it: a failure is logged, not returned.
+         */
+        onStored?: (event: FormSubmissionEvent) => Promise<void>;
     }) { }
 
     async execute(input: SubmitPublishedFormInput): Promise<SubmitPublishedFormResult> {
@@ -125,6 +131,26 @@ export class SubmitPublishedForm {
             },
             new Date(now.getTime() + this.deps.retentionDays * DAY_MS),
         );
+        if (this.deps.onStored) {
+            const event: FormSubmissionEvent = {
+                ownerUserId: deployment.userId,
+                projectId: deployment.projectId,
+                projectName: project.name,
+                formId: form.id,
+                formTitle: form.title,
+                settings: project.serviceConfig?.notifications,
+                submissionId: stored.id,
+                ownerEmail: owner.email,
+                values: form.steps.flatMap((step) => step.fields).map((field) => ({
+                    label: field.label,
+                    type: field.type,
+                    value: validation.values[field.id],
+                })),
+            };
+            void this.deps.onStored(event).catch((error: unknown) => {
+                console.warn("[forms] owner notification failed", { projectId: deployment.projectId, formId: form.id, error: error instanceof Error ? error.name : "unknown" });
+            });
+        }
         return { outcome: "stored", submissionId: stored.id };
     }
 }

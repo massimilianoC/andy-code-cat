@@ -1,0 +1,87 @@
+"use client";
+
+/**
+ * Project Hub (docs/specs/PROJECT_HUB_SPEC.md): one place for a project's facts, media, collected
+ * data, analytics and brief. The workspace shows it as its PROGETTO tab; the library opens the same
+ * component in a large dialog (ProjectHubDialog). Tabs and sub-tabs, no nested popups.
+ */
+import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { getToken } from "@/lib/token-store";
+import { cn } from "@/lib/utils";
+import { HubTabList } from "./HubTabList";
+import { HubInfoTab, type HubProjectFacts } from "./HubInfoTab";
+import { HubMediaTab } from "./HubMediaTab";
+import { HubDataTab } from "./HubDataTab";
+import { HubAnalyticsTab } from "./HubAnalyticsTab";
+import { HubBriefTab } from "./HubBriefTab";
+import { HUB_TABS, resolveSubtab, type HubLocation, type HubTab } from "./projectHubNav";
+
+export interface ProjectHubProps {
+    projectId: string;
+    /** False while the hub is hidden: tabs fetch nothing. */
+    active: boolean;
+    location: HubLocation;
+    onNavigate: (location: HubLocation) => void;
+    projectName?: string;
+    onRename?: (name: string) => void;
+    facts?: HubProjectFacts;
+    briefGuideQuestions?: string[];
+    onExportZip?: () => void;
+    onAssetsChanged?: () => void;
+    className?: string;
+}
+
+export function ProjectHub({
+    projectId,
+    active,
+    location,
+    onNavigate,
+    projectName,
+    onRename,
+    facts = {},
+    briefGuideQuestions,
+    onExportZip,
+    onAssetsChanged,
+    className,
+}: ProjectHubProps) {
+    const { t } = useTranslation();
+    const [token, setToken] = useState("");
+    useEffect(() => { if (active) setToken(getToken() ?? ""); }, [active]);
+
+    const tab = location.tab;
+    const sub = resolveSubtab(tab, location.sub);
+    const go = (nextTab: HubTab, nextSub?: string) => onNavigate({ tab: nextTab, sub: nextSub });
+    const items = HUB_TABS.map((id) => ({ id, label: t(`hub.tabs.${id}`) }));
+    const ready = active && Boolean(token);
+
+    return (
+        <div className={cn("flex flex-col min-h-0 h-full bg-background text-foreground", className)}>
+            <HubTabList
+                items={items}
+                selected={tab}
+                onSelect={(id) => go(id as HubTab)}
+                label={t("hub.tabsLabel")}
+                idPrefix="hub"
+                className="px-4 shrink-0"
+            />
+            <div id="hub-panel" role="tabpanel" aria-labelledby={`hub-tab-${tab}`} className="flex-1 min-h-0 overflow-auto p-4 flex flex-col">
+                {!token ? (
+                    <p className="text-sm text-muted-foreground py-8 text-center">{t("config.loading")}</p>
+                ) : tab === "info" ? (
+                    <HubInfoTab projectId={projectId} token={token} active={ready} projectName={projectName} onRename={onRename} facts={facts} onNavigate={onNavigate} />
+                ) : tab === "media" ? (
+                    <HubMediaTab projectId={projectId} token={token} active={ready} onAssetsChanged={onAssetsChanged} />
+                ) : tab === "dati" ? (
+                    <HubDataTab projectId={projectId} token={token} active={ready} sub={sub ?? "moduli"} onSubChange={(next) => go("dati", next)} onExportZip={onExportZip} />
+                ) : tab === "analytics" ? (
+                    <HubAnalyticsTab projectId={projectId} token={token} active={ready} sub={sub ?? "visite"} onSubChange={(next) => go("analytics", next)} />
+                ) : (
+                    <HubBriefTab projectId={projectId} token={token} active={ready} briefGuideQuestions={briefGuideQuestions} />
+                )}
+            </div>
+        </div>
+    );
+}
+
+export type { HubProjectFacts };

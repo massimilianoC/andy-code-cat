@@ -226,7 +226,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
                     const existingRemoteIds = new Set(prev.map((n) => n.remoteId).filter(Boolean));
                     const remote = mapped.map((incoming) => {
                         const previous = prev.find((n) => n.remoteId === incoming.remoteId);
-                        return previous ?? incoming;
+                        // A notification the server keeps counting on (new form submissions)
+                        // changes its wording and time: take those, keep the local state.
+                        return previous
+                            ? { ...previous, label: incoming.label, message: incoming.message, startedAt: incoming.startedAt, completedAt: incoming.completedAt }
+                            : incoming;
                     });
                     const missingExisting = prev.filter((n) => n.remoteId && !existingRemoteIds.has(n.remoteId));
                     return [...local, ...missingExisting, ...remote];

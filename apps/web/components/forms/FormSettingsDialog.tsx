@@ -73,6 +73,32 @@ interface FormSettingsDialogProps {
  */
 export function FormSettingsDialog({ open, onOpenChange, token, projectId }: FormSettingsDialogProps) {
     const { t } = useTranslation();
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="max-w-2xl" data-testid="form-settings-dialog">
+                <DialogHeader>
+                    <DialogTitle>{t("config.forms.title")}</DialogTitle>
+                    <DialogDescription>{t("config.forms.explanation")}</DialogDescription>
+                </DialogHeader>
+                <FormSettingsPanel active={open} token={token} projectId={projectId} onClose={() => onOpenChange(false)} />
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+interface FormSettingsPanelProps {
+    /** False while hidden: nothing is loaded. */
+    active: boolean;
+    token: string;
+    projectId: string;
+    /** Shows a Close button next to Save when given (the dialog form). */
+    onClose?: () => void;
+}
+
+/** The settings form without a dialog around it; the Project Hub shows it inside DATI → Moduli. */
+export function FormSettingsPanel({ active, token, projectId, onClose }: FormSettingsPanelProps) {
+    const open = active;
+    const { t } = useTranslation();
     const [settings, setSettings] = useState<EditableFormSettings>(EMPTY_SETTINGS);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -120,13 +146,7 @@ export function FormSettingsDialog({ open, onOpenChange, token, projectId }: For
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-2xl" data-testid="form-settings-dialog">
-                <DialogHeader>
-                    <DialogTitle>{t("config.forms.title")}</DialogTitle>
-                    <DialogDescription>{t("config.forms.explanation")}</DialogDescription>
-                </DialogHeader>
-
+            <div className="space-y-4">
                 {loading ? (
                     <p className="text-xs text-muted-foreground">{t("config.loading")}</p>
                 ) : (
@@ -192,16 +212,17 @@ export function FormSettingsDialog({ open, onOpenChange, token, projectId }: For
                     </div>
                 )}
 
-                <DialogFooter className="items-center gap-2">
+                <div className="flex flex-col-reverse sm:flex-row sm:justify-end items-center gap-2">
                     <p className="text-xs text-muted-foreground sm:mr-auto" role="status">{message}</p>
-                    <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
-                        {t("config.forms.close")}
-                    </Button>
+                    {onClose ? (
+                        <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>
+                            {t("config.forms.close")}
+                        </Button>
+                    ) : null}
                     <Button type="button" onClick={save} disabled={saving || loading}>
                         {saving ? t("config.forms.saving") : t("config.forms.save")}
                     </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                </div>
+            </div>
     );
 }

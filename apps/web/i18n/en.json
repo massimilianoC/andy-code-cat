@@ -139,11 +139,12 @@
     "version_other": "{{count}} versions",
     "menu": {
       "open": "Open",
-      "openData": "Data dashboard",
+      "openData": "Collected data",
       "duplicate": "Duplicate",
       "copyPrompt": "Copy prompt",
       "copyBrief": "Copy brief",
-      "delete": "Delete"
+      "delete": "Delete",
+      "settings": "Project settings"
     },
     "badge": {
       "sdk": "SDK {{major}}",
@@ -158,7 +159,10 @@
       "sound": "Sound",
       "issues_one": "{{count}} issue",
       "issues_other": "{{count}} issues"
-    }
+    },
+    "settings": "Settings of {{name}}",
+    "data_one": "{{count}} collected item in {{name}}",
+    "data_other": "{{count}} collected items in {{name}}"
   },
   "admin": {
     "experimental": {
@@ -1391,7 +1395,11 @@
       "none": "No limit: records stay until you delete them",
       "perSubject": "up to {{n}} per player",
       "recordBytes": "up to {{size}} per record"
-    }
+    },
+    "csvSeparator": "CSV separator",
+    "csvSemicolon": "CSV with ; (Excel, EU)",
+    "csvComma": "CSV with ,",
+    "copyValue": "Copy {{label}}"
   },
   "projectRecords": {
     "collections": "Collections",
@@ -1507,6 +1515,91 @@
       "PROJECT_RECORD_TOO_LARGE": "This record is too large.",
       "PROJECT_DATA_QUOTA_EXCEEDED": "The project has reached a limit.",
       "PROJECT_DATA_CONFIRMATION_MISMATCH": "The confirmation does not match."
+    }
+  },
+  "hub": {
+    "workspaceTab": "PROJECT",
+    "workspaceTabTitle": "Project settings, media, data and statistics",
+    "dialogDescription": "Project settings, media, collected data and statistics.",
+    "tabsLabel": "Project sections",
+    "tabs": {
+      "info": "Info",
+      "media": "Media",
+      "dati": "Data",
+      "analytics": "Analytics",
+      "brief": "Brief"
+    },
+    "loadError": "Could not load the data.",
+    "saved": "Saved.",
+    "saveError": "Saving failed.",
+    "unsaved": "Unsaved changes.",
+    "info": {
+      "identity": "Project",
+      "preset": "Type",
+      "model": "Model",
+      "created": "Created on",
+      "cost": "AI cost",
+      "address": "Address",
+      "notPublished": "Not published",
+      "data_one": "Collected data: {{count}} item",
+      "data_other": "Collected data: {{count}} items",
+      "cover": "Featured image",
+      "coverAlt": "Preview of {{name}}",
+      "coverAuto": "Computed from the active version's screenshot. Replacing and generating it come in a later phase."
+    },
+    "media": {
+      "filter": "Filter by source",
+      "source": {
+        "all": "All",
+        "user_upload": "Uploaded",
+        "url_reference": "From the web",
+        "platform_generated": "Generated"
+      }
+    },
+    "data": {
+      "subLabel": "Data types",
+      "sub": {
+        "moduli": "Forms",
+        "arcade": "Arcade",
+        "record": "Records",
+        "export": "Export"
+      },
+      "formSettingsSubtitle": "On/off, delivery mode and privacy notice",
+      "zipTitle": "Full package",
+      "zipHint": "ZIP with the site and, if you choose, all project data as MongoDB-importable JSON.",
+      "zipButton": "Export ZIP",
+      "zipFromWorkspace": "Available from the workspace once the project has a version.",
+      "capsTitle": "Export by data type"
+    },
+    "analytics": {
+      "subLabel": "Statistics types",
+      "sub": {
+        "visite": "Visits",
+        "errori": "Errors",
+        "costi": "AI costs"
+      },
+      "visite": {
+        "title": "Visits to the published site",
+        "planned": "Coming: views and unique visitors per day and page, referring sites, mobile or desktop. Anonymous server-side counting, no cookies and no stored identifiers."
+      },
+      "errori": {
+        "title": "Errors of the published site",
+        "planned": "Coming: JavaScript errors of the published site, collected as technical data (type, message, line), never form text or address parameters."
+      }
+    },
+    "brief": {
+      "brandSubtitle": "Project brand elements used in prompts"
+    },
+    "mediaPicker": {
+      "title": "Pick a media item",
+      "description": "Select an item from the project library to apply to the selected element."
+    },
+    "notify": {
+      "title": "Form notifications",
+      "formsHint": "When a visitor sends a form of the published site. Notifications never contain the submitted data: read it in Data → Forms.",
+      "formsShort": "Tell me about new submissions:",
+      "inApp": "In the app",
+      "email": "By e-mail"
     }
   }
 }

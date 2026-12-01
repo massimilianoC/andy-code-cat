@@ -1,8 +1,9 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { updateProjectFormSettingsSchema } from "@andy-code-cat/contracts";
+import { projectNotificationSettingsSchema, updateProjectFormSettingsSchema } from "@andy-code-cat/contracts";
 import { GetProjectFormSettings, SetProjectFormSettings, toProjectFormSettingsDto } from "../../../application/forms/ProjectFormSettings";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
+import { resolveProjectNotificationSettings } from "../../../application/projectData/ProjectDataNotifier";
 import { authMiddleware } from "../middlewares/authMiddleware";
 import { createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
 import type { RequestWithContext } from "../types";
@@ -35,6 +36,34 @@ export function createFormServiceRoutes(): Router {
             const settings = updateProjectFormSettingsSchema.parse(req.body);
             const project = await setSettings.execute(req.sandbox!.projectId, req.auth!.userId, settings);
             res.json({ settings: toProjectFormSettingsDto(project.serviceConfig?.forms) });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // Where the owner hears about new data of the project (PROJECT_HUB_SPEC.md §5).
+    router.get("/projects/:projectId/services/notifications", formServiceLimiter, authMiddleware, sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            const project = await projectRepository.findByIdForUser(req.sandbox!.projectId, req.auth!.userId);
+            if (!project) {
+                res.status(404).json({ error: "Project not found" });
+                return;
+            }
+            res.json({ settings: resolveProjectNotificationSettings(project.serviceConfig?.notifications) });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    router.put("/projects/:projectId/services/notifications", formServiceLimiter, authMiddleware, sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            const settings = projectNotificationSettingsSchema.parse(req.body);
+            const project = await projectRepository.updateNotificationSettings(req.sandbox!.projectId, req.auth!.userId, settings);
+            if (!project) {
+                res.status(404).json({ error: "Project not found" });
+                return;
+            }
+            res.json({ settings: resolveProjectNotificationSettings(project.serviceConfig?.notifications) });
         } catch (error) {
             next(error);
         }

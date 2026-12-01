@@ -124,6 +124,7 @@ Read in this order before making changes:
 | Document | Description |
 | --- | --- |
 | [docs/specs/EXPORT_AND_PUBLISH_SPEC.md](specs/EXPORT_AND_PUBLISH_SPEC.md) | ZIP export and web publishing model |
+| [docs/specs/PROJECT_HUB_SPEC.md](specs/PROJECT_HUB_SPEC.md) | Project Hub: PROGETTO tab in the workspace and large dialog from the library (INFO, MEDIA, DATI, ANALYTICS, BRIEF), form tables with CSV `;`, export register, per-project notifications, form e-mail via noreply, anonymous server-side analytics; phases H1–A2 |
 | [docs/specs/PROJECT_DATA_PANEL.md](specs/PROJECT_DATA_PANEL.md) | Owner's project data panel: every record a platform capability stored (leaderboards, …) — browse, JSON view, delete, typed-confirmation clear, JSON/CSV export; the capability contract and how to add one |
 | [docs/specs/GENERATION_PROGRESS_INSPECTOR_PLAN.md](specs/GENERATION_PROGRESS_INSPECTOR_PLAN.md) | **Proposed, not implemented** — why the first generation feels silent, and an incremental plan for real progress events and an inspector panel |
 | [docs/specs/SESSION_INSPECTOR_SPEC.md](specs/SESSION_INSPECTOR_SPEC.md) | **Feature B, ready to implement** — the Prompt view becomes three collapsible blocks (Vibe / Zero Effort / Generation) reading only what the database already owns |

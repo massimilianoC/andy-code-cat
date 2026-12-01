@@ -20,12 +20,15 @@ import { MongoPlatformConfigRepository } from "./infra/repositories/MongoPlatfor
 import { SystemNotifier } from "./application/services/SystemNotifier";
 import { MongoSystemNotificationRepository } from "./infra/repositories/MongoSystemNotificationRepository";
 import { installProcessSafetyNet } from "./composition/processSafetyNet";
+import { composeEmailDrainer } from "./composition/composeEmail";
 
 installProcessSafetyNet("background-worker");
 
 /** Touched on every loop turn; the container health check fails when it goes stale. */
 export const WORKER_ALIVE_FILE = "/tmp/background-worker.alive";
 const SHUTDOWN_GRACE_MS = 8_000;
+/** How often the outbox is drained when MAIL_TRANSPORT=smtp. */
+const EMAIL_DRAIN_MS = 15_000;
 
 async function main(): Promise<void> {
     await getDb();
@@ -55,10 +58,25 @@ async function main(): Promise<void> {
         },
     });
 
+    // Outgoing e-mail: the api queues, this process sends (one at a time, low volume).
+    const emailDrainer = composeEmailDrainer();
+    let emailTimer: NodeJS.Timeout | null = null;
+    let draining = false;
+    if (emailDrainer) {
+        emailTimer = setInterval(() => {
+            if (draining) return;
+            draining = true;
+            emailDrainer.tick()
+                .catch((error: unknown) => console.warn("[email] drain failed", { error: error instanceof Error ? error.name : "unknown" }))
+                .finally(() => { draining = false; });
+        }, EMAIL_DRAIN_MS);
+    }
+
     let shuttingDown = false;
     const shutdown = async (signal: string) => {
         if (shuttingDown) return;
         shuttingDown = true;
+        if (emailTimer) clearInterval(emailTimer);
         console.log(`[background-worker] ${signal}: stopping, releasing ${worker.activeRunIds.length} run(s)`);
         await worker.stop(SHUTDOWN_GRACE_MS);
         const db = await getDb();
@@ -72,7 +90,8 @@ async function main(): Promise<void> {
     console.log(
         `[background-worker] ${workerId} started — pool ${(await limits()).poolSize}, `
         + `lease ${env.BACKGROUND_RUN_LEASE_MS}ms, poll ${env.BACKGROUND_RUN_POLL_MS}ms, `
-        + `cost ceiling €${(await limits()).maxCostEur} per run (${(await limits()).source})`,
+        + `cost ceiling €${(await limits()).maxCostEur} per run (${(await limits()).source}), `
+        + `e-mail ${emailDrainer ? "on" : "off"}`,
     );
 }
 

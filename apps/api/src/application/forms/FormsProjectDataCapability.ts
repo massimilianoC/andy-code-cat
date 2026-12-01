@@ -1,6 +1,7 @@
 import type { FormSubmission, FormSubmissionLimits } from "../../domain/entities/FormSubmission";
 import type {
     ProjectDataCapability,
+    ProjectDataColumn,
     ProjectDataGroupSummary,
     ProjectDataListQuery,
     ProjectDataPolicy,
@@ -61,12 +62,16 @@ export class FormsProjectDataCapability implements ProjectDataCapability {
      * Form titles from the live deployment's manifest, when there is one. Two point reads; a
      * failure only costs the labels (the group falls back to its form id), never the data.
      */
-    private async formTitles(scope: ProjectDataScope): Promise<Map<string, string>> {
+    private async formTitles(scope: ProjectDataScope): Promise<Map<string, { title: string; columns: ProjectDataColumn[] }>> {
         try {
             const deployment = await this.deps.deployments.findActiveByProjectId(scope.projectId);
             if (!deployment || deployment.userId !== scope.ownerUserId) return new Map();
             const snapshot = await this.deps.snapshots.findById(scope.projectId, deployment.snapshotId);
-            return new Map((snapshot?.serviceManifest?.forms ?? []).map((form) => [form.id, form.title]));
+            return new Map((snapshot?.serviceManifest?.forms ?? []).map((form) => [form.id, {
+                title: form.title,
+                // Declared fields in form order: the owner's table and CSV columns.
+                columns: form.steps.flatMap((step) => step.fields).map((field) => ({ key: field.id, label: field.label })),
+            }]));
         } catch (error) {
             console.warn("[form-capture] form titles unavailable; using form ids", {
                 projectId: scope.projectId,
@@ -78,12 +83,22 @@ export class FormsProjectDataCapability implements ProjectDataCapability {
 
     async groups(scope: ProjectDataScope): Promise<ProjectDataGroupSummary[]> {
         const [groups, titles] = await Promise.all([this.deps.submissions.groups(scope), this.formTitles(scope)]);
-        return groups.map((group) => ({
-            id: group.formId,
-            label: titles.get(group.formId) ?? group.formId,
-            records: group.records,
-            lastWriteAt: group.lastWriteAt,
-        }));
+        return groups.map((group) => {
+            const form = titles.get(group.formId);
+            return {
+                id: group.formId,
+                label: form?.title ?? group.formId,
+                records: group.records,
+                lastWriteAt: group.lastWriteAt,
+                ...(form?.columns.length ? { columns: form.columns } : {}),
+            };
+        });
+    }
+
+    /** One submission as a table row: its field values, then the privacy notice it was sent under. */
+    toRow(record: ProjectDataRecord): Record<string, unknown> {
+        const fields = (record.data.fields ?? {}) as Record<string, unknown>;
+        return { ...fields, privacyNoticeVersion: record.data.privacyNoticeVersion };
     }
 
     async list(scope: ProjectDataScope, query: ProjectDataListQuery): Promise<{ items: ProjectDataRecord[]; total: number }> {

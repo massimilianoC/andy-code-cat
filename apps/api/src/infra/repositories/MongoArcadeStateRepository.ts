@@ -121,4 +121,14 @@ export class MongoArcadeStateRepository implements ArcadeStateRepository {
         const col = await this.col();
         return (await col.deleteMany({ ...projectFilter(scope), ...(key !== undefined ? { key } : {}) })).deletedCount;
     }
+
+    /** Arcade saves of every project of the owner, by project (library card data badge). */
+    async countByProjectForOwner(ownerUserId: string): Promise<Record<string, number>> {
+        const col = await this.col();
+        const rows = await col.aggregate<{ _id: string; count: number }>([
+            { $match: { ownerUserId, instanceId: INSTANCE_ID } },
+            { $group: { _id: "$projectId", count: { $sum: 1 } } },
+        ]).toArray();
+        return Object.fromEntries(rows.map((row) => [row._id, row.count]));
+    }
 }

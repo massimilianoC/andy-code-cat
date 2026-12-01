@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pageCount, previewOfData, prettyJson, visibleRange } from "../projectDataView";
+import { cellText, pageCount, previewOfData, prettyJson, tableColumns, visibleRange } from "../projectDataView";
 
 describe("project data panel view helpers", () => {
     it("previews a record on one line, nested values as JSON, cut to the limit", () => {
@@ -23,5 +23,38 @@ describe("project data panel view helpers", () => {
 
     it("pretty-prints JSON with two spaces", () => {
         expect(prettyJson({ a: [1] })).toBe("{\n  \"a\": [\n    1\n  ]\n}");
+    });
+});
+
+describe("tableColumns", () => {
+    const groups = [
+        { id: "contatti", columns: [{ key: "nome", label: "Nome" }, { key: "email", label: "E-mail" }] },
+        { id: "prenota", columns: [{ key: "data", label: "Data" }, { key: "email", label: "E-mail" }] },
+    ];
+
+    it("is empty when the records have no flat row", () => {
+        expect(tableColumns(groups, "", [undefined, undefined])).toEqual([]);
+    });
+
+    it("uses the selected group's declared columns, then extra keys from the rows", () => {
+        expect(tableColumns(groups, "contatti", [{ email: "a@b.it", nome: "Ada", privacyNoticeVersion: "1" }])).toEqual([
+            { key: "nome", label: "Nome" },
+            { key: "email", label: "E-mail" },
+            { key: "privacyNoticeVersion", label: "privacyNoticeVersion" },
+        ]);
+    });
+
+    it("merges every group's columns without duplicates when no group is selected", () => {
+        expect(tableColumns(groups, "", [{}]).map((column) => column.key)).toEqual(["nome", "email", "data"]);
+    });
+});
+
+describe("cellText", () => {
+    it("shows a dash for empty values and one line for text", () => {
+        expect(cellText(undefined)).toBe("—");
+        expect(cellText("")).toBe("—");
+        expect(cellText("due\nrighe")).toBe("due righe");
+        expect(cellText(3)).toBe("3");
+        expect(cellText({ a: 1 })).toBe('{"a":1}');
     });
 });
