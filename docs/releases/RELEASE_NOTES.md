@@ -10,6 +10,19 @@ database.
 
 ---
 
+## 2026.12.02.1 — README: what's new
+
+### Documentation
+
+- The README opens with the highlights of the latest releases and links the data model and the
+  roadmap.
+
+### Upgrade notes
+
+- Documentation only: no rebuild needed.
+
+---
+
 ## 2026.12.01.22 — Clean public documentation
 
 ### Fixes
