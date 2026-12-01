@@ -874,5 +874,5 @@ function normalizeProviderError(
 | [apps/api/src/application/media/generateImageWithSiliconFlow.ts](../../apps/api/src/application/media/generateImageWithSiliconFlow.ts) | Image gen + timeout |
 | [docs/guides/LLM_JSON_PARSING_GUIDELINES.md](LLM_JSON_PARSING_GUIDELINES.md) | Robust LLM output parsing |
 | [docs/guides/OPENROUTER_INTEGRATION_GUIDE.md](OPENROUTER_INTEGRATION_GUIDE.md) | Detailed OpenRouter integration |
-| [docs/archive/specs/MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md](../archive/specs/MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md) | Complete platform architecture playbook |
+| MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md (retired) | Complete platform architecture playbook |
 | [apps/api/src/config.ts](../../apps/api/src/config.ts) | Complete Zod env schema |

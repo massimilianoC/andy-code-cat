@@ -1,5 +1,5 @@
 /**
- * E2E test for WP4c of docs/specs/SESSION_TRACING_EXECUTION_PLAN.md.
+ * E2E test for WP4c of SESSION_TRACING_EXECUTION_PLAN.md (retired).
  *
  * The `generate` stage (`POST /projects/:projectId/llm/chat-preview`) already writes a full
  * `PromptExecutionLog` "pending" row (I11) before the provider call is dispatched, but until this

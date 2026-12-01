@@ -4,7 +4,7 @@
 > Date: 2026-06-10  
 > Scope: analysis of standard protocols (MCP, A2A, OpenAPI, CLI) for external media engine integration; definition of the REST contract that any podcast/video/music engine must expose to be consumed by the platform; dual-mode integration strategy (direct API vs. standard adapters)  
 > Audience: maintainers, podcast engine developers, integration agents  
-> Related specs: `docs/specs/GEN_AI_MEDIA_MODE_SPEC.md`, `docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md`, `docs/archive/specs/PROVIDER_SPEC.md`, `docs/archive/specs/MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md`  
+> Related specs: `docs/specs/GEN_AI_MEDIA_MODE_SPEC.md`, `docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md`, `PROVIDER_SPEC.md` (retired), `MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md` (retired)  
 > Related codebase: `apps/api/src/application/media/generateImageWithSiliconFlow.ts`, `apps/api/src/application/use-cases/GenerateProjectImage.ts`, `apps/api/src/application/media/ResolveArtifactMedia.ts`
 
 ---

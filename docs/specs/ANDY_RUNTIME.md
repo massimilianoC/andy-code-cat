@@ -1,9 +1,9 @@
 # Platform runtime — `window.Andy`
 
 > **Status:** core, registry, bundle and Arcade module built (slice P2 of
-> [SDK_PLAN_REVIEW_2026-11-30.md](../research/SDK_PLAN_REVIEW_2026-11-30.md)); `site` module
+> SDK_PLAN_REVIEW_2026-11-30.md (retired)); `site` module
 > (`Andy.site`, pages and mobile menu, §7) built on contract (a) of
-> [PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md](../research/PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md). Delivery decided in
+> PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md (retired). Delivery decided in
 > the AL-032 proposal [ANDY_RUNTIME_DELIVERY_PROPOSAL.md](ANDY_RUNTIME_DELIVERY_PROPOSAL.md).
 > **Code:** `packages/contracts/src/andyRuntime.ts` (registry, plan, bundle, injection),
 > `andyRuntimeModules.ts` (core and form sources), `arcade.ts` (the `arcade` module),

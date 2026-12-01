@@ -338,4 +338,4 @@ interface PlatformConfig {
 - [SUPER_ADMIN_SPEC.md](SUPER_ADMIN_SPEC.md) — superadmin role model and admin API
 - [ROADMAP.md](../project/ROADMAP.md) — milestone placement (R0.5)
 - [LOCAL_DOCKER_START.md](../guides/LOCAL_DOCKER_START.md) — local dev stack and safe rebuild
-- [BETA_LAUNCH_HARDENING_PLAN.md](../runbooks/BETA_LAUNCH_HARDENING_PLAN.md) — deployment readiness
+- BETA_LAUNCH_HARDENING_PLAN.md (retired) — deployment readiness

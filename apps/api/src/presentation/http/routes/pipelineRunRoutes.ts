@@ -24,7 +24,7 @@ function toDto(run: PipelineRun): PipelineRunDto {
 }
 
 /**
- * I7 of the SSOT program — see docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md. These routes are the only
+ * I7 of the SSOT program — see SSOT_REFACTOR_PROGRESS.md (retired). These routes are the only
  * persisted PipelineRun surface; rollback is a code revert and redeploy, not a runtime branch.
  */
 export function createPipelineRunRoutes(): Router {

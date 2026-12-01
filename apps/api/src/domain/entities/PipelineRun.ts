@@ -11,8 +11,8 @@ import type {
 
 /**
  * `PipelineRun` domain entity — I7 of the SSOT program (see
- * docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md and
- * docs/archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md).
+ * SSOT_REFACTOR_PROGRESS.md (retired) and
+ * SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md (retired)).
  *
  * Follows this repo's existing entity convention (see PreviewSnapshot.ts / ExecutionLog.ts):
  * a plain TS interface describing the persisted document shape, plus free (non-method) pure

@@ -1,6 +1,6 @@
 /**
  * The image-generation slice must leave a readable trace too
- * (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md WP4b, docs/specs/WORK_SESSION_TRACING_SPEC.md §2).
+ * (SESSION_TRACING_EXECUTION_PLAN.md (retired) WP4b, docs/specs/WORK_SESSION_TRACING_SPEC.md §2).
  *
  * Before this, `GenerateProjectImage` recorded no journal row at all for its SiliconFlow calls: an
  * image that cost money and took 30 seconds left no record of what prompt produced it. These tests

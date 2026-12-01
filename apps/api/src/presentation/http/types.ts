@@ -14,7 +14,7 @@ export interface SandboxContext {
  *
  * Rides here rather than through use-case constructors on purpose: every tool invoked inside a
  * session has to record its membership, and threading the id through thirteen constructors is the
- * refactor docs/specs/SESSION_TRACING_EXECUTION_PLAN.md WP4 explicitly forbids. A tool receives it
+ * refactor SESSION_TRACING_EXECUTION_PLAN.md (retired) WP4 explicitly forbids. A tool receives it
  * the way it already receives `projectId` — inside the call it is already being given.
  *
  * Always optional. Tracing must never fail a generation, so a missing or unresolvable session leaves

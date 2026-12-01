@@ -37,7 +37,7 @@ import { env } from "../../config";
 import { tracePromptLayers } from "../services/PipelineTrace";
 
 /**
- * I10 of the SSOT program (see docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md) — extracted verbatim (pure move,
+ * I10 of the SSOT program (see SSOT_REFACTOR_PROGRESS.md (retired)) — extracted verbatim (pure move,
  * no logic change) from the `resolveContext()` function nested inside
  * `apps/api/src/presentation/http/routes/llmRoutes.ts`'s `createLlmRoutes()`. This is the SOLE
  * composer call site: every one of `/llm/prompt-preview`, `/llm/chat-preview`, and

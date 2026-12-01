@@ -7,7 +7,7 @@
 > Points **f** and **g** (the export kit's layout and standalone server) are implemented by
 > `feat/export-kit` and take effect when that branch is merged.
 > **Rule it is filed under:** [ARTIFACT_LIFECYCLE_SPEC.md](ARTIFACT_LIFECYCLE_SPEC.md) AL-031/AL-032.
-> **Source:** [SDK_PLAN_REVIEW_2026-11-30.md](../research/SDK_PLAN_REVIEW_2026-11-30.md) §3
+> **Source:** SDK_PLAN_REVIEW_2026-11-30.md (retired) §3
 > ("AL-032 proposal AL-P — draft points"), on the owner decisions of 2026-11-30.
 > **Runtime reference:** [ANDY_RUNTIME.md](ANDY_RUNTIME.md).
 

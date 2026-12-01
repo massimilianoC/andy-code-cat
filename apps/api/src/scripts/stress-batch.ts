@@ -2,7 +2,7 @@
  * stress-batch.ts — generates a batch of projects through the normal path (background Vibe runs,
  * as a dedicated test account), scans every result with the M1 scanner, runs the five dynamic
  * probes and writes a report (JSON + Markdown) against the pass criteria of
- * docs/research/PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md §6.
+ * PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md (retired) §6.
  *
  * It COSTS MONEY: every job is a paid generation. It first prints a cost estimate from the
  * prompt-execution journal (median cost of a full generation per model, plus the median of the

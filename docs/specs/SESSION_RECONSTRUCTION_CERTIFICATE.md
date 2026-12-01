@@ -7,7 +7,7 @@ history is complete — or find the precise hole.
 The user interface is out of scope. The claim is about the database and nothing else: if the data is
 there and joins up, the tool works, whether or not anything renders it yet.
 
-Companion: `WORK_SESSION_TRACING_SPEC.md` (the design), `SESSION_TRACING_EXECUTION_PLAN.md` (the
+Companion: `WORK_SESSION_TRACING_SPEC.md` (the design), `SESSION_TRACING_EXECUTION_PLAN.md` (retired) (the
 work).
 
 ---

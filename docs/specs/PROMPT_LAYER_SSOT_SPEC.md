@@ -2,14 +2,14 @@
 
 Status: **implemented foundation; traceability remediation active**
 Owner: platform maintainer
-Supersedes the presentation/duplication aspects of: `PROMPT_LAYER_RESTRUCTURE_PLAN.md` (implemented), `PREPROMPT_ENGINE_SPEC.md` (composition flow section)
+Supersedes the presentation/duplication aspects of: `PROMPT_LAYER_RESTRUCTURE_PLAN.md` (retired) (implemented), `PREPROMPT_ENGINE_SPEC.md` (retired) (composition flow section)
 Related: `PROMPTING_SERVICE_PLATFORM_SPEC.md`, `SUPER_ADMIN_SPEC.md`, `OUTPUT_LANGUAGE_CONTROL_SPEC.md`, `DOCUMENT_CONTEXT_LAYER_SPEC.md`
 
 > **Current execution guidance (2026-08-18):** the registry, marker and Prompt-tab foundation
 > described here are implemented. The remaining gap is server-authoritative persistence and
 > complete Workshop/provider-payload parity. Do not execute the historical step list in
-> `PROMPT_LAYER_SSOT_EXECUTION_PLAN.md` as a new plan. Use
-> [PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md](../archive/ssot/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md)
+> `PROMPT_LAYER_SSOT_EXECUTION_PLAN.md` (retired) as a new plan. Use
+> PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md (retired)
 > for the active, incremental remediation plan.
 
 ---
@@ -44,12 +44,12 @@ Operative rules:
 
 ## 3. Canonical layer registry
 
-> **Implementation note (PROMPT_LAYER_SSOT_EXECUTION_PLAN.md, Step 1-5):** the registry described
+> **Implementation note (PROMPT_LAYER_SSOT_EXECUTION_PLAN.md (retired), Step 1-5):** the registry described
 > below was realized as `PROMPT_LAYER_DESCRIPTORS` inside the existing
 > `apps/api/src/application/llm/systemPromptComposer.ts` — reusing the already-established
 > composer module — instead of the new `promptLayerRegistry.ts` file sketched here. Layer S
 > (`template-skills`) was additionally added to the registry as a reserved, always-empty slot
-> pending `TEMPLATE_SKILLS_INJECTION_PLAN.md` Wave 3. The `PromptLayerId` union, order, and field
+> pending `TEMPLATE_SKILLS_INJECTION_PLAN.md` (retired) Wave 3. The `PromptLayerId` union, order, and field
 > names below are otherwise accurate to the shipped implementation.
 
 New module: `apps/api/src/application/llm/promptLayerRegistry.ts`.
@@ -167,7 +167,7 @@ export interface LlmPromptingTrace {
 
 ## 8. Layer T decision
 
-Layer T is wired for real (option chosen over removal, since template-driven guidance is part of the product vision and `TEMPLATE_SKILLS_INJECTION_PLAN.md` depends on the slot):
+Layer T is wired for real (option chosen over removal, since template-driven guidance is part of the product vision and `TEMPLATE_SKILLS_INJECTION_PLAN.md` (retired) depends on the slot):
 
 - The Vibe brief's `formatHint` / `templateId` is threaded into `resolveContext` as `templateResolution`.
 - The chat-preview path resolves `templateResolution` from the project (persisted at project creation from the brief) so follow-up turns keep the format guidance.
@@ -214,7 +214,7 @@ New "Prompt Layers" section in the superadmin governance panel (per product, wit
 | 2 | Frontend Prompt tab | Single renderer on trace/dry-run, delete `splitSentPromptSections`, empty-layer rows, raw toggle. |
 | 3 | Superadmin overrides | `promptLayers` in `governanceByProduct`, CRUD endpoints, Prompt Layers panel. |
 | 4 | Layer T wiring | Thread `templateResolution` end-to-end (or registry removal if deferred). |
-| 5 | Docs alignment | Fix composer doc-comment naming, update `PREPROMPT_ENGINE_SPEC.md`, `PROMPTING_PIPELINE_AGENT_GUARDRAILS.md`, INDEX. |
+| 5 | Docs alignment | Fix composer doc-comment naming, update `PREPROMPT_ENGINE_SPEC.md` (retired), `PROMPTING_PIPELINE_AGENT_GUARDRAILS.md`, INDEX. |
 
 Phases 1–2 alone eliminate the structural drift (findings 2–6). Phase 3 delivers the superadmin control surface. Phase 4 closes finding 1.
 

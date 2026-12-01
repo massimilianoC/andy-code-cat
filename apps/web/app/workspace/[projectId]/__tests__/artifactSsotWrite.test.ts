@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
 
-// WP1 step 3 regression test (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md).
+// WP1 step 3 regression test (SESSION_TRACING_EXECUTION_PLAN.md (retired)).
 //
 // handleSend used to write `generatedArtifacts: llm.structured?.artifacts` into the assistant
 // message's metadata on every turn - a second, independently-updated copy of the artifact,
@@ -28,7 +28,7 @@ describe("WP1 step 3 — handleSend no longer writes metadata.generatedArtifacts
 
     it("keeps writing rawResponse — a history record, not a second authority", () => {
         // Guards against a future cleanup pass conflating the two: rawResponse is explicitly
-        // out of scope for WP1 (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md WP1 closing note).
+        // out of scope for WP1 (SESSION_TRACING_EXECUTION_PLAN.md (retired) WP1 closing note).
         // Since BACKGROUND_RUNS.md §3.1 the assistant message of a generation is written by the
         // engine itself (GenerateArtifact.persistTurn), so that is where the field must stay —
         // and where generatedArtifacts must never come back.

@@ -156,8 +156,8 @@ When conflicts exist, apply this priority:
 3. technical specs under docs/specs/ (especially ARTIFACT_LIFECYCLE_SPEC.md, ANDY_RUNTIME.md and
    BACKGROUND_RUNS.md) and the collection map docs/architecture/DATA_MODEL.md
 
-Documents under `docs/archive/` are historical: they never decide anything, even when they say
-"active" or "binding" — each one names the current document to read instead.
+Superseded documents are not kept in the repository: they are removed and live in the git history
+only. A mention marked "(retired)" names such a document; it never decides anything.
 
 ## Documentation Layout Rules
 
@@ -463,7 +463,7 @@ second requirements registry, execution tracker, ADR ritual or agent workflow.
    Record durable decisions in the owning spec or focused proposal, not only in chat.
 5. **Keep documentation states knowable.** Binding contracts and current specs win over dated
    reports, plans and proposals. When live documents conflict, resolve the conflict in the same
-   change by updating, superseding or moving the stale document under `docs/archive/`; do not leave
+   change by updating the current one and removing the stale one from the repository; do not leave
    two documents appearing current.
 6. **Close with evidence.** The PR records the owning spec/rules, risk tier, observable acceptance,
    commands or manual evidence, and any justified skipped check. `N/A` with a one-line reason is
@@ -477,13 +477,15 @@ Any structural change must be reflected in:
 - docs/architecture/BOOTSTRAP_ARCHITECTURE.md
 - docs/runbooks/TESTABLE_STEPS.md
 
-New, moved, superseded or archived documentation must be reflected in `docs/INDEX.md` in the same
+New, moved or retired documentation must be reflected in `docs/INDEX.md` in the same
 change. Do not duplicate a canonical contract merely to satisfy a template.
 
 Documentation in this repository is written in English (it is public). Quoted product text in
 Italian (UI strings, an owner's words) stays as quoted, with its meaning in English beside it. A
-document that no longer describes the platform moves to `docs/archive/` with a first line naming
-its replacement (`docs/archive/README.md`); it is not left in `docs/specs/` marked "superseded".
+document that no longer describes the platform is removed (git history keeps it) and its mentions
+become "(retired)"; it is not left in `docs/specs/` marked "superseded". Dated reports, progress
+logs, hand-off notes and research do not belong in the repository once their conclusions are in a
+spec.
 
 ## Stepwise Delivery Protocol
 

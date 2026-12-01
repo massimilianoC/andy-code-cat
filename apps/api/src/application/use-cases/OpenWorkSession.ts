@@ -12,7 +12,7 @@ export interface OpenWorkSessionInput {
 
 /**
  * Opens the session that everything downstream will name
- * (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md WP4a).
+ * (SESSION_TRACING_EXECUTION_PLAN.md (retired) WP4a).
  *
  * Called by the three entry routes at the moment the user engages a tool. The id it returns travels
  * back to the client, which sends it on every subsequent request as `x-work-session-id`, so the

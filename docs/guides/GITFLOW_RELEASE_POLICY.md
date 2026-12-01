@@ -121,12 +121,12 @@ you haven't just fetched.
 ### Private, deploy-critical files
 
 Some files are deliberately excluded from this (public) repo's git history — see
-[`docs/PRIVATE_CONFIG_GUIDE.md`](../PRIVATE_CONFIG_GUIDE.md) for the full list and rationale (live
+`docs/guides/PUBLIC_REPO_CHECKLIST.md` for the full list and rationale (live
 server IPs, real domain layout). This includes production `nginx/sites-enabled/*.conf` vhosts,
 host-specific compose overrides, live `.env*` files, and anything under `.deploy/`.
 
 Being gitignored does **not** mean these files are exempt from version control — it means they
-must go through the **private** remote described in `PRIVATE_CONFIG_GUIDE.md`, not `origin`. A
+must go through the owner's **private** remote, not `origin`. A
 live edit made directly on a server (or locally, then deployed) with no corresponding commit
 anywhere is a silent regression waiting to happen: the next full deploy that rsyncs from a clean
 checkout of this repo will overwrite the live fix with the old, un-fixed version, with no diff to

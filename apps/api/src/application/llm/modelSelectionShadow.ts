@@ -2,8 +2,8 @@ import { ExecutionLogger } from "../services/ExecutionLogger";
 import { resolveModelSelection, type ModelSelectionDecision, type ResolveModelSelectionInput } from "./modelSelection";
 
 /**
- * I8 shadow-mode instrumentation (see docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md and
- * docs/archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md).
+ * I8 shadow-mode instrumentation (see SSOT_REFACTOR_PROGRESS.md (retired) and
+ * SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md (retired)).
  *
  * Computes what `policy: "strict"` would have decided for the exact same input already used
  * to make a real (`policy: "legacy"`) dispatch decision, and logs a divergence if the two

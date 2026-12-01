@@ -5,7 +5,7 @@
 **Date:** 2026-07-13
 **Branch:** `feat/dashboard-lovable-chat`
 
-> Active Vibe → Zero Effort → GodMode work must follow [SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md](../archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md). This document remains the reference for the implemented prefill domain and fields.
+> Active Vibe → Zero Effort → GodMode work must follow SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md (retired). This document remains the reference for the implemented prefill domain and fields.
 
 ---
 

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
 
-// WP1 step 2 regression test (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md).
+// WP1 step 2 regression test (SESSION_TRACING_EXECUTION_PLAN.md (retired)).
 //
 // The two live decision points named in the plan:
 //   - what the preview panel displays (`artifacts`, formerly

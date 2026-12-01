@@ -94,8 +94,8 @@ Then push only sanitized commits to the public remote.
 
 The 2026-09-09 audit found 29 tracked `.md` files written substantially in Italian. Three guides
 were translated then. On 2026-11-25, 25 of the remaining 26 were replaced by the translations
-prepared on `chore/public-repo-hygiene`; the last one, `docs/runbooks/BETA_LAUNCH_HARDENING_PLAN.md`,
-was already English apart from one phrase, fixed the same day. No tracked document is predominantly
+prepared on `chore/public-repo-hygiene`; the last one was already English
+apart from one phrase, fixed the same day. No tracked document is predominantly
 Italian any more, and the guard (check 4) keeps it that way for new documents.
 
 ---

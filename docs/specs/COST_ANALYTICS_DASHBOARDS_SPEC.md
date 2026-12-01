@@ -948,5 +948,5 @@ All charts must:
 |---|---|
 | `COST_TRANSACTION_LEDGER_SPEC.md` | Ledger schema, `ResourceType` enum, rate resolution — this spec reads from it |
 | `SUPER_ADMIN_SPEC.md` | Admin role, middleware, nav structure — admin cost tab extends the existing admin shell |
-| `MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md` | Provider identity and model naming conventions used in `meta.provider` and `resourceSubtype` |
-| `SPEC.md` | Overall platform spec; cost analytics surfaces the platform economics |
+| `MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md` (retired) | Provider identity and model naming conventions used in `meta.provider` and `resourceSubtype` |
+| `SPEC.md` (retired) | Overall platform spec; cost analytics surfaces the platform economics |

@@ -3,7 +3,7 @@
  * JSON file, so a run can be inspected without a Mongo client.
  *
  * This is the read half of the replay harness in
- * docs/specs/SESSION_TRACING_EXECUTION_PLAN.md WP6: if a session cannot be exported completely, it
+ * SESSION_TRACING_EXECUTION_PLAN.md (retired) WP6: if a session cannot be exported completely, it
  * cannot be replayed either, and the gap is in the journal rather than in the harness.
  *
  * Runs inside the mongo container, because that is where the database is reachable:

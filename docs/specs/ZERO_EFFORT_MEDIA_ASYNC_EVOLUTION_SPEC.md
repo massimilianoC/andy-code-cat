@@ -74,7 +74,7 @@ This document analyses each gap, establishes what is feasible, defines the imple
 | MongoDB-backed job tracking (async job) | Simple new collection — no dependency on Redis or Bull |
 | Frontend polling + "come back later" | Simple pattern — polling on `/v1/jobs/:jobId` |
 | Email via Nodemailer + SMTP config | Simple dependency, configurable via env |
-| Auto-publish on completion (UUID path) | Reuses `PublishProject`, already spec'd in `UX_REVIEW_AND_PUBLISH_SPEC.md` — adds `source` and `ttlDays` |
+| Auto-publish on completion (UUID path) | Reuses `PublishProject`, already spec'd in `UX_REVIEW_AND_PUBLISH_SPEC.md` (retired) — adds `source` and `ttlDays` |
 | Deeplink page `/preview/[publishId]` | New public Next.js route, no new backend dependency |
 
 ### Feasible with medium-high impact (Wave 4+)
@@ -228,7 +228,7 @@ The job is updated by the worker (today's `setTimeout` evolves into a function c
 
 ### 4.5 Auto-publish on completion — "Zero Effort Preview"
 
-When generation ends (snapshot created in MongoDB), the backend automatically publishes to the UUID path already defined in `UX_REVIEW_AND_PUBLISH_SPEC.md` (`/p/{publishId}`).
+When generation ends (snapshot created in MongoDB), the backend automatically publishes to the UUID path already defined in `UX_REVIEW_AND_PUBLISH_SPEC.md` (retired) (`/p/{publishId}`).
 
 #### Extending the `SiteDeployment` entity
 
@@ -734,7 +734,7 @@ Every added layer is **additive and opt-in**:
 | Wave 5 | 3–4 | Telegram Bot API token |
 | **Total (Waves 1–4)** | **17–23 days** | SMTP account + `PublishProject` completed |
 
-Waves 1 and 2 are independent and can run in parallel (frontend vs backend). Wave 3 depends on Wave 2. Wave 4 depends on Wave 2 (stable Layer F) and on the `PublishProject` use case existing (already spec'd in `UX_REVIEW_AND_PUBLISH_SPEC.md`, to be completed if not yet implemented).
+Waves 1 and 2 are independent and can run in parallel (frontend vs backend). Wave 3 depends on Wave 2. Wave 4 depends on Wave 2 (stable Layer F) and on the `PublishProject` use case existing (already spec'd in `UX_REVIEW_AND_PUBLISH_SPEC.md` (retired), to be completed if not yet implemented).
 
 ---
 
@@ -743,10 +743,10 @@ Waves 1 and 2 are independent and can run in parallel (frontend vs backend). Wav
 | Existing spec | Relationship to this document |
 |---|---|
 | `ASSET_AWARE_CONTEXT_ENRICHMENT_SPEC.md` | Layer F is the implementation of the "media context block" described in that spec. This document applies it concretely to zero-effort mode and generalises it across modes. |
-| `MULTIMODE_UX_MVP_EXECUTION_SPEC.md` | The media step 4 is an additive extension of the already-planned zero-effort wizard — no conflict. |
+| `MULTIMODE_UX_MVP_EXECUTION_SPEC.md` (retired) | The media step 4 is an additive extension of the already-planned zero-effort wizard — no conflict. |
 | `IMAGE_PROMPTING_PIPELINE_SPEC.md` | Complementary — that spec covers AI image generation. This one covers using user-uploaded images as context. |
-| `PREPROMPT_ENGINE_SPEC.md` | Layer F slots into the preprompt engine chain — compatible. |
-| `UX_REVIEW_AND_PUBLISH_SPEC.md` | Auto-publish (Wave 4) reuses the `PublishProject` use case and the `/p/{publishId}` UUID path already spec'd there. It extends `SiteDeployment` with `source` and `ttlDays` additively. The deeplink page `/preview/[publishId]` is a new Next.js route wrapping the UUID-path iframe with guided CTAs. |
+| `PREPROMPT_ENGINE_SPEC.md` (retired) | Layer F slots into the preprompt engine chain — compatible. |
+| `UX_REVIEW_AND_PUBLISH_SPEC.md` (retired) | Auto-publish (Wave 4) reuses the `PublishProject` use case and the `/p/{publishId}` UUID path already spec'd there. It extends `SiteDeployment` with `source` and `ttlDays` additively. The deeplink page `/preview/[publishId]` is a new Next.js route wrapping the UUID-path iframe with guided CTAs. |
 | `EXPORT_AND_PUBLISH_SPEC.md` | The random subdomain system (M4b) is the future target. For the MVP the UUID path is used (implementable without nginx). The `SubdomainAllocation` structure remains for permanent publication on a custom subdomain. |
 
 ---
