@@ -31,6 +31,8 @@ export interface ProjectHubProps {
     onExportZip?: () => void;
     onAssetsChanged?: () => void;
     onCoverChanged?: (coverAssetId: string | undefined) => void;
+    /** Shown left of the tabs, on the same bar (the dialog has no separate header). */
+    title?: string;
     className?: string;
 }
 
@@ -46,6 +48,7 @@ export function ProjectHub({
     onExportZip,
     onAssetsChanged,
     onCoverChanged,
+    title,
     className,
 }: ProjectHubProps) {
     const { t } = useTranslation();
@@ -67,7 +70,8 @@ export function ProjectHub({
 
     return (
         <div className={cn("flex flex-col min-h-0 h-full bg-background text-foreground", className)}>
-            <div className="shrink-0 px-4 py-3 border-b border-border bg-card/40">
+            <div className="shrink-0 pl-5 pr-14 py-2.5 border-b border-border bg-gradient-to-r from-primary/15 via-card/40 to-card/40 flex flex-wrap items-center gap-x-5 gap-y-2">
+                {title ? <h2 className="text-base font-semibold text-foreground truncate max-w-[18rem]" title={title}>{title}</h2> : null}
                 <HubTabList
                     items={items}
                     selected={tab}

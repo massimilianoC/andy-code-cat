@@ -4,7 +4,7 @@ import React, { createContext, useContext, useState, useRef, useEffect } from "r
 
 import { PreviewViewport } from "../../../components/workspace/PreviewViewportSelector";
 
-export type PreviewTab = "preview" | "html" | "css" | "js" | "prompt" | "forms" | "data" | "project";
+export type PreviewTab = "preview" | "html" | "css" | "js" | "prompt" | "forms" | "data";
 export type WorkMode = "build" | "didactic";
 
 const SPLIT_COOKIE = "andy-code-cat_workspace_split";

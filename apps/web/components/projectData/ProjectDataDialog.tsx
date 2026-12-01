@@ -8,7 +8,8 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, Check, Database, Download, Eye, Search, Trash2 } from "lucide-react";
+import { Copy, Check, Database, Download, Eye, Info, Search, Trash2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
     PROJECT_DATA_EXPORT_MAX_RECORDS,
     type ProjectDataCapabilitySummaryDto,
@@ -271,12 +272,12 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
         }
     }
 
-    async function runExport(format: ProjectDataExportFormat) {
+    async function runExport(format: ProjectDataExportFormat, separator: "semicolon" | "comma" = csvSeparator) {
         if (!active) return;
         setExporting(format);
         setNotice(null);
         try {
-            await downloadProjectDataExport(projectId, active.id, { format, groupId: groupId || undefined, search: search || undefined, ...dayRange, separator: csvSeparator });
+            await downloadProjectDataExport(projectId, active.id, { format, groupId: groupId || undefined, search: search || undefined, ...dayRange, separator });
         } catch (error) {
             setNotice(errorText(error, t("projectData.exportError")));
         } finally {
@@ -297,7 +298,7 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
 
     return (
         <>
-                <div className="flex-1 flex flex-col min-h-0">
+                <div className="flex flex-col">
                     {summaryError ? (
                         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
                             <p role="alert" className="text-sm text-destructive">{summaryError}</p>
@@ -310,149 +311,121 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                     ) : capabilities.length === 0 || !active ? (
                         <EmptyState title={t("projectData.empty")} />
                     ) : (
-                        <div className="flex-1 flex flex-col min-h-0">
-                            {/* Capabilities */}
-                            <div role="tablist" aria-label={t("projectData.tabsLabel")} className="flex gap-2 overflow-x-auto px-6 pt-4 shrink-0">
-                                {capabilities.map((capability, index) => {
-                                    const selected = capability.id === active.id;
-                                    return (
-                                        <button
-                                            key={capability.id}
-                                            ref={(node) => { tabRefs.current[capability.id] = node; }}
-                                            type="button"
-                                            role="tab"
-                                            id={`project-data-tab-${capability.id}`}
-                                            aria-selected={selected}
-                                            aria-controls="project-data-panel"
-                                            tabIndex={selected ? 0 : -1}
-                                            onClick={() => selectCapability(capability.id)}
-                                            onKeyDown={(event) => onTabKeyDown(event, index)}
-                                            className={cn(
-                                                "min-w-[11rem] rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                                selected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : "border-border bg-card hover:bg-secondary hover:bg-card",
-                                                capability.records === 0 && !selected && "opacity-70",
-                                            )}
-                                        >
-                                            <span className="flex items-center justify-between gap-3">
-                                                <span className="text-sm font-medium text-foreground">{t(`hub.capability.${capability.id}`, { defaultValue: capability.label })}</span>
-                                                <span className={cn(
-                                                    "min-w-[2rem] rounded-full px-2 py-0.5 text-center text-sm font-semibold tabular-nums",
-                                                    capability.records > 0 ? "bg-primary text-white" : "bg-muted text-muted-foreground",
-                                                )}>{capability.records}</span>
-                                            </span>
-                                            <span className="block text-xs text-muted-foreground mt-0.5">
-                                                {capability.lastWriteAt
-                                                    ? t("projectData.lastWrite", { date: formatDate(capability.lastWriteAt) })
-                                                    : t("projectData.noWrites")}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
+                        <div className="flex flex-col">
+                            {/* Types of data: only when there is a choice (Arcade: scores and saves) */}
+                            {capabilities.length > 1 ? (
+                                <div role="tablist" aria-label={t("projectData.tabsLabel")} className="flex flex-wrap gap-2 pb-3">
+                                    {capabilities.map((capability, index) => {
+                                        const selected = capability.id === active.id;
+                                        return (
+                                            <button
+                                                key={capability.id}
+                                                ref={(node) => { tabRefs.current[capability.id] = node; }}
+                                                type="button"
+                                                role="tab"
+                                                id={`project-data-tab-${capability.id}`}
+                                                aria-selected={selected}
+                                                aria-controls="project-data-panel"
+                                                tabIndex={selected ? 0 : -1}
+                                                onClick={() => selectCapability(capability.id)}
+                                                onKeyDown={(event) => onTabKeyDown(event, index)}
+                                                title={capability.lastWriteAt ? t("projectData.lastWrite", { date: formatDate(capability.lastWriteAt) }) : t("projectData.noWrites")}
+                                                className={cn(
+                                                    "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                                    selected ? "border-primary bg-primary/15 hover:bg-primary/15 text-foreground" : "border-border bg-card hover:bg-card text-muted-foreground hover:text-foreground",
+                                                )}
+                                            >
+                                                {t(`hub.capability.${capability.id}`, { defaultValue: capability.label })}
+                                                <span className={cn("min-w-[1.5rem] rounded-full px-1.5 text-xs font-semibold tabular-nums", capability.records > 0 ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>{capability.records}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            ) : null}
 
                             <div
                                 id="project-data-panel"
-                                role="tabpanel"
-                                aria-labelledby={`project-data-tab-${active.id}`}
-                                className="flex-1 flex flex-col min-h-0 px-6 pb-4 pt-3 gap-3"
+                                role={capabilities.length > 1 ? "tabpanel" : undefined}
+                                aria-labelledby={capabilities.length > 1 ? `project-data-tab-${active.id}` : undefined}
+                                className="flex flex-col gap-3"
                             >
                                 {active.id === RECORDS_CAPABILITY_ID ? (
                                     <RecordsPanel projectId={projectId} token={token} onChanged={() => { onChanged?.(); void loadSummary(); }} />
                                 ) : (<>
-                                {/* Toolbar */}
-                                <div className="flex flex-wrap items-end gap-2 shrink-0">
-                                    <div className="flex flex-col gap-1">
-                                        <Label htmlFor="project-data-group" className="text-xs text-muted-foreground">{t("projectData.groupFilter")}</Label>
+                                {/* One row: count, filters, export menu, clear */}
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
+                                        <span className="rounded-full bg-primary px-2.5 py-0.5 text-sm font-semibold tabular-nums text-white">{total.toLocaleString(i18n.language || undefined)}</span>
+                                        {t("projectData.rowsInView", { count: total })}
+                                        <span title={`${t("projectData.policy.label")}: ${describePolicy(active.policy)}`} aria-label={`${t("projectData.policy.label")}: ${describePolicy(active.policy)}`} className="inline-flex">
+                                            <Info className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
+                                        </span>
+                                    </span>
+                                    {active.groups.length > 1 ? (
                                         <select
                                             id="project-data-group"
+                                            aria-label={t("projectData.groupFilter")}
                                             value={groupId}
                                             onChange={(event) => { setGroupId(event.target.value); setPage(1); }}
-                                            disabled={active.groups.length === 0}
-                                            className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                                            className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                         >
                                             <option value="">{t("projectData.allGroups", { count: active.records })}</option>
                                             {active.groups.map((group) => (
                                                 <option key={group.id} value={group.id}>{`${group.label} (${group.records})`}</option>
                                             ))}
                                         </select>
+                                    ) : null}
+                                    <div className="relative flex-1 min-w-[10rem]">
+                                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                                        <Input
+                                            id="project-data-search"
+                                            type="search"
+                                            aria-label={t("projectData.search")}
+                                            value={searchInput}
+                                            maxLength={100}
+                                            onChange={(event) => setSearchInput(event.target.value)}
+                                            placeholder={t("projectData.searchPlaceholder")}
+                                            className="pl-8 h-9"
+                                            disabled={!hasAnyRecord}
+                                        />
                                     </div>
-                                    <div className="flex flex-col gap-1 flex-1 min-w-[12rem]">
-                                        <Label htmlFor="project-data-search" className="text-xs text-muted-foreground">{t("projectData.search")}</Label>
-                                        <div className="relative">
-                                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
-                                            <Input
-                                                id="project-data-search"
-                                                type="search"
-                                                value={searchInput}
-                                                maxLength={100}
-                                                onChange={(event) => setSearchInput(event.target.value)}
-                                                placeholder={t("projectData.searchPlaceholder")}
-                                                className="pl-8"
-                                                disabled={!hasAnyRecord}
-                                            />
-                                        </div>
-                                    </div>
-                                    <div className="flex flex-col gap-1">
-                                        <Label htmlFor="project-data-from" className="text-xs text-muted-foreground">{t("projectData.from")}</Label>
-                                        <Input id="project-data-from" type="date" value={fromDay} max={toDay || undefined} onChange={(event) => { setFromDay(event.target.value); setPage(1); }} className="h-9 w-[10.5rem]" disabled={!hasAnyRecord} />
-                                    </div>
-                                    <div className="flex flex-col gap-1">
-                                        <Label htmlFor="project-data-to" className="text-xs text-muted-foreground">{t("projectData.to")}</Label>
-                                        <Input id="project-data-to" type="date" value={toDay} min={fromDay || undefined} onChange={(event) => { setToDay(event.target.value); setPage(1); }} className="h-9 w-[10.5rem]" disabled={!hasAnyRecord} />
-                                    </div>
-                                    <div className="flex flex-wrap gap-2">
-                                        <select
-                                            aria-label={t("projectData.csvSeparator")}
-                                            title={t("projectData.csvSeparator")}
-                                            value={csvSeparator}
-                                            onChange={(event) => setCsvSeparator(event.target.value as "semicolon" | "comma")}
-                                            className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                        >
-                                            <option value="semicolon">{t("projectData.csvSemicolon")}</option>
-                                            <option value="comma">{t("projectData.csvComma")}</option>
-                                        </select>
-                                        <Button variant="outline" size="sm" className="h-9 gap-1.5" disabled={!hasAnyRecord || exporting !== null} onClick={() => void runExport("csv")}>
-                                            <Download className="w-4 h-4" aria-hidden="true" />
-                                            {exporting === "csv" ? t("projectData.exporting") : t("projectData.exportCsv")}
-                                        </Button>
-                                        <Button variant="outline" size="sm" className="h-9 gap-1.5" disabled={!hasAnyRecord || exporting !== null} onClick={() => void runExport("json")}>
-                                            <Download className="w-4 h-4" aria-hidden="true" />
-                                            {exporting === "json" ? t("projectData.exporting") : t("projectData.exportJson")}
-                                        </Button>
-                                        {activeGroup ? (
-                                            <Button variant="outline" size="sm" className="h-9 gap-1.5 text-destructive" onClick={() => setClearing({ groupId: activeGroup.id })}>
-                                                <Trash2 className="w-4 h-4" aria-hidden="true" />
-                                                {t("projectData.clearGroup")}
+                                    <Input id="project-data-from" type="date" aria-label={t("projectData.from")} title={t("projectData.from")} value={fromDay} max={toDay || undefined} onChange={(event) => { setFromDay(event.target.value); setPage(1); }} className="h-9 w-[9.5rem]" disabled={!hasAnyRecord} />
+                                    <Input id="project-data-to" type="date" aria-label={t("projectData.to")} title={t("projectData.to")} value={toDay} min={fromDay || undefined} onChange={(event) => { setToDay(event.target.value); setPage(1); }} className="h-9 w-[9.5rem]" disabled={!hasAnyRecord} />
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="outline" size="sm" className="h-9 gap-1.5" disabled={!hasAnyRecord || exporting !== null}>
+                                                <Download className="w-4 h-4" aria-hidden="true" />
+                                                {exporting ? t("projectData.exporting") : t("projectData.export")}
                                             </Button>
-                                        ) : null}
-                                        <Button variant="destructive" size="sm" className="h-9 gap-1.5" disabled={!hasAnyRecord} onClick={() => setClearing({})}>
-                                            <Trash2 className="w-4 h-4" aria-hidden="true" />
-                                            {t("projectData.clearAll")}
-                                        </Button>
-                                    </div>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuItem className="cursor-pointer" onClick={() => { setCsvSeparator("semicolon"); void runExport("csv", "semicolon"); }}>{t("projectData.csvSemicolon")}</DropdownMenuItem>
+                                            <DropdownMenuItem className="cursor-pointer" onClick={() => { setCsvSeparator("comma"); void runExport("csv", "comma"); }}>{t("projectData.csvComma")}</DropdownMenuItem>
+                                            <DropdownMenuItem className="cursor-pointer" onClick={() => void runExport("json")}>{t("projectData.exportJson")}</DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-9 w-9 text-destructive"
+                                        disabled={!hasAnyRecord}
+                                        aria-label={activeGroup ? t("projectData.clearGroup") : t("projectData.clearAll")}
+                                        title={activeGroup ? t("projectData.clearGroup") : t("projectData.clearAll")}
+                                        onClick={() => setClearing(activeGroup ? { groupId: activeGroup.id } : {})}
+                                    >
+                                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                                    </Button>
                                 </div>
 
-                                <p className="text-xs text-muted-foreground shrink-0">
-                                    <span className="font-medium text-foreground">{t("projectData.policy.label")}:</span> {describePolicy(active.policy)}
-                                </p>
-
-                                <div aria-live="polite" className="min-h-[1.25rem] text-xs text-muted-foreground shrink-0">
-                                    {notice ?? (hasAnyRecord && selectionCount > PROJECT_DATA_EXPORT_MAX_RECORDS
-                                        ? t("projectData.exportLimit", { max: PROJECT_DATA_EXPORT_MAX_RECORDS })
-                                        : null)}
-                                </div>
-
-                                {hasAnyRecord ? (
-                                    <div className="flex flex-wrap items-center gap-2 shrink-0 text-sm">
-                                        <span className="rounded-full bg-primary px-2.5 py-0.5 text-sm font-semibold tabular-nums text-white">{total.toLocaleString(i18n.language || undefined)}</span>
-                                        <span className="text-foreground font-medium">{t("projectData.rowsInView", { count: total })}</span>
-                                        {active.lastWriteAt ? <span className="text-muted-foreground">· {t("projectData.lastWrite", { date: formatDate(active.lastWriteAt) })}</span> : null}
+                                {notice || (hasAnyRecord && selectionCount > PROJECT_DATA_EXPORT_MAX_RECORDS) ? (
+                                    <div aria-live="polite" className="text-xs text-muted-foreground">
+                                        {notice ?? t("projectData.exportLimit", { max: PROJECT_DATA_EXPORT_MAX_RECORDS })}
                                     </div>
                                 ) : null}
 
                                 {/* Records, with the selected one's detail beside the table (no popup) */}
-                                <div className="flex-1 min-h-[22rem] flex gap-3">
-                                <div className="flex-1 min-w-0 min-h-0 overflow-auto rounded-xl border border-border bg-card/60 shadow-sm" aria-busy={recordsLoading}>
+                                <div className="flex gap-3 items-start">
+                                <div className="flex-1 min-w-0 overflow-x-auto rounded-xl border border-border bg-card/60 shadow-sm" aria-busy={recordsLoading}>
                                     {recordsError ? (
                                         <p role="alert" className="p-6 text-sm text-destructive text-center">{recordsError}</p>
                                     ) : !hasAnyRecord ? (
@@ -462,7 +435,7 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                                     ) : (
                                         <table className="w-full text-sm border-collapse">
                                             <caption className="sr-only">{t("projectData.tableCaption", { label: active.label })}</caption>
-                                            <thead className="sticky top-0 z-10 bg-[#24284a] text-foreground text-xs uppercase tracking-wide shadow-[inset_0_-1px_0_rgba(99,102,241,0.45)]">
+                                            <thead className="bg-[#24284a] text-foreground text-xs uppercase tracking-wide shadow-[inset_0_-1px_0_rgba(99,102,241,0.45)]">
                                                 <tr>
                                                     <th scope="col" className="text-left font-semibold px-3 py-2.5 whitespace-nowrap border-r border-border/60">{t("projectData.columns.createdAt")}</th>
                                                     {showGroupColumn ? <th scope="col" className="text-left font-semibold px-3 py-2.5 border-r border-border/60">{t("projectData.columns.group")}</th> : null}

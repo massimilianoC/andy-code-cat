@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Info } from "lucide-react";
 import type { SiteVisitsReportDto } from "@andy-code-cat/contracts";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +47,6 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
     // Everything but "views" and "internal" is about external visitors: the owner's own views
     // (from the network they use the app from) are counted apart and kept out of the rest.
     const externalViews = report ? Math.max(0, report.totals.views - report.totals.internalViews) : 0;
-    const mobileShare = externalViews > 0 ? Math.round(((report?.totals.mobile ?? 0) / externalViews) * 100) : 0;
     const repeatViews = report ? Math.max(0, externalViews - report.totals.uniques) : 0;
     const sourceLabel = (domain: string) =>
         domain === "direct" ? t("hub.visits.direct")
@@ -77,7 +77,9 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
                     <Label htmlFor="hub-visits-to" className="text-xs text-muted-foreground">{t("projectData.to")}</Label>
                     <Input id="hub-visits-to" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="h-9 w-[10.5rem]" />
                 </div>
-                <p className="text-xs text-muted-foreground max-w-xl">{t("hub.visits.hint")}</p>
+                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" title={t("hub.visits.hint")}>
+                    <Info className="w-3.5 h-3.5" aria-hidden="true" />{t("hub.visits.anonymous")}
+                </span>
             </div>
 
             {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
@@ -88,12 +90,8 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
                         {[
                             { label: t("hub.visits.externalViews"), value: number(externalViews), hint: t("hub.visits.externalViewsHint") },
                             { label: t("hub.visits.uniques"), value: number(report.totals.uniques), hint: t("hub.visits.uniquesHint") },
-                            { label: t("hub.visits.ips"), value: number(report.totals.ips), hint: t("hub.visits.ipsHint") },
                             { label: t("hub.visits.repeatViews"), value: number(repeatViews), hint: t("hub.visits.repeatViewsHint") },
-                            { label: t("hub.visits.returning"), value: number(report.totals.returning), hint: t("hub.visits.returningHint") },
                             { label: t("hub.visits.internal"), value: number(report.totals.internalViews), hint: t("hub.visits.internalHint") },
-                            { label: t("hub.visits.mobile"), value: `${mobileShare}%`, hint: t("hub.visits.mobileHint") },
-                            { label: t("hub.visits.days"), value: number(report.days.length), hint: undefined },
                         ].map((tile) => (
                             <div key={tile.label} className="rounded-md border border-border bg-card px-3 py-2" title={tile.hint}>
                                 <dt className="text-xs text-muted-foreground">{tile.label}</dt>
@@ -109,7 +107,7 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
                             <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-muted-foreground/50" aria-hidden="true" />{t("hub.visits.legendInternal")}</span>
                         </figcaption>
                         <div className="relative rounded-md border border-border bg-card p-3">
-                            <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-48" role="img" aria-label={t("hub.visits.chartAria", { from: dayLabel(report.from), to: dayLabel(report.to), views: number(report.totals.views) })} onMouseLeave={() => setHover(null)}>
+                            <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-32" role="img" aria-label={t("hub.visits.chartAria", { from: dayLabel(report.from), to: dayLabel(report.to), views: number(report.totals.views) })} onMouseLeave={() => setHover(null)}>
                                 {/* Recessive baseline and mid grid line */}
                                 <line x1={0} x2={width} y1={top + plot} y2={top + plot} className="stroke-border" strokeWidth={1} />
                                 <line x1={0} x2={width} y1={top + plot / 2} y2={top + plot / 2} className="stroke-border" strokeWidth={1} strokeDasharray="2 4" />
@@ -184,32 +182,6 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
                                 </ul>
                             )}
                         </section>
-                        <details className="space-y-1">
-                            <summary className="cursor-pointer text-sm font-semibold text-foreground">{t("hub.visits.table")}</summary>
-                            <div className="max-h-64 overflow-auto rounded-md border border-border">
-                                <table className="w-full text-sm">
-                                    <caption className="sr-only">{t("hub.visits.chartTitle")}</caption>
-                                    <thead className="bg-muted text-muted-foreground text-xs sticky top-0">
-                                        <tr>
-                                            <th scope="col" className="text-left font-medium px-3 py-1.5">{t("hub.visits.day")}</th>
-                                            <th scope="col" className="text-right font-medium px-3 py-1.5">{t("hub.visits.views")}</th>
-                                            <th scope="col" className="text-right font-medium px-3 py-1.5">{t("hub.visits.uniques")}</th>
-                                            <th scope="col" className="text-right font-medium px-3 py-1.5">{t("hub.visits.internal")}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {report.days.map((day) => (
-                                            <tr key={day.day} className="border-t border-border">
-                                                <td className="px-3 py-1 text-foreground">{dayLabel(day.day)}</td>
-                                                <td className="px-3 py-1 text-right tabular-nums">{number(Math.max(0, day.views - day.internalViews))}</td>
-                                                <td className="px-3 py-1 text-right tabular-nums">{number(day.uniques)}</td>
-                                                <td className="px-3 py-1 text-right tabular-nums text-muted-foreground">{number(day.internalViews)}</td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </details>
                     </div>
                 </>
             ) : null}
