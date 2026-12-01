@@ -10,6 +10,16 @@ database.
 
 ---
 
+## 2026.12.01.20 — Attachments in auto-mode
+
+### Features
+
+- Vibe auto-mode accepts attachments: the files are uploaded to the new project, analysed, and
+  used by the brief and the generation as in the guided flow; a file that cannot be analysed is
+  left out instead of stopping the run.
+
+---
+
 ## 2026.12.01.19 — Data files: one engine, a sharper digest
 
 ### Changes
