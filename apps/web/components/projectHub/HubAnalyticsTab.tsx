@@ -2,32 +2,29 @@
 
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Coins, Eye } from "lucide-react";
 import AiUsageSummaryPanel from "@/components/AiUsageSummaryPanel";
 import { getProjectAiAnalytics, type AiUsageAnalyticsDto } from "@/lib/api/assets";
-import { HubTabList } from "./HubTabList";
 import { HubVisitsPanel } from "./HubVisitsPanel";
-import { HUB_SUBTABS } from "./projectHubNav";
+import { HubCard } from "./HubCard";
 
 interface HubAnalyticsTabProps {
     projectId: string;
     token: string;
     active: boolean;
-    sub: string;
-    onSubChange: (sub: string) => void;
 }
 
 /**
- * ANALYTICS tab of the Project Hub: anonymous visits (A1) and AI costs. Runtime errors (A2) are
- * specified in docs/specs/PROJECT_HUB_SPEC.md §7 and not collected yet — the tab says so.
+ * ANALYTICS tab of the Project Hub, one page (owner, 2026-12-01: no sub-tabs): anonymous visits
+ * of the published site (A1), then the project's AI costs.
  */
-export function HubAnalyticsTab({ projectId, token, active, sub, onSubChange }: HubAnalyticsTabProps) {
+export function HubAnalyticsTab({ projectId, token, active }: HubAnalyticsTabProps) {
     const { t } = useTranslation();
     const [analytics, setAnalytics] = useState<AiUsageAnalyticsDto | null>(null);
     const [loading, setLoading] = useState(false);
-    const items = HUB_SUBTABS.analytics.map((id) => ({ id, label: t(`hub.analytics.sub.${id}`) }));
 
     useEffect(() => {
-        if (!active || !token || sub !== "costi") return;
+        if (!active || !token) return;
         let live = true;
         setLoading(true);
         getProjectAiAnalytics(token, projectId)
@@ -35,23 +32,16 @@ export function HubAnalyticsTab({ projectId, token, active, sub, onSubChange }: 
             .catch(() => {})
             .finally(() => { if (live) setLoading(false); });
         return () => { live = false; };
-    }, [active, token, projectId, sub]);
+    }, [active, token, projectId]);
 
     return (
-        <div className="flex flex-col gap-3 min-h-0">
-            <HubTabList items={items} selected={sub} onSelect={onSubChange} label={t("hub.analytics.subLabel")} idPrefix="hub-analytics" variant="pills" />
-            <div id="hub-analytics-panel" role="tabpanel" aria-labelledby={`hub-analytics-tab-${sub}`}>
-                {sub === "costi" ? (
-                    <AiUsageSummaryPanel analytics={analytics} loading={loading} projectId={projectId} />
-                ) : sub === "visite" ? (
-                    <HubVisitsPanel projectId={projectId} token={token} active={active} />
-                ) : (
-                    <div className="rounded-md border border-dashed border-border p-6 space-y-2 max-w-2xl">
-                        <p className="text-sm font-medium text-foreground">{t(`hub.analytics.${sub}.title`)}</p>
-                        <p className="text-sm text-muted-foreground">{t(`hub.analytics.${sub}.planned`)}</p>
-                    </div>
-                )}
-            </div>
+        <div className="space-y-5">
+            <HubCard id="hub-analytics-visits" title={t("hub.analytics.visitsTitle")} icon={<Eye className="w-4 h-4" />}>
+                <HubVisitsPanel projectId={projectId} token={token} active={active} />
+            </HubCard>
+            <HubCard id="hub-analytics-costs" title={t("hub.analytics.costsTitle")} icon={<Coins className="w-4 h-4" />}>
+                <AiUsageSummaryPanel analytics={analytics} loading={loading} projectId={projectId} />
+            </HubCard>
         </div>
     );
 }

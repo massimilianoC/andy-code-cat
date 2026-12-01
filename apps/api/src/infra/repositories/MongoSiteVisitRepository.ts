@@ -91,14 +91,20 @@ export class MongoSiteVisitRepository implements SiteVisitRepository {
         await col.bulkWrite(operations, { ordered: false });
     }
 
-    async externalViewsByDayForOwner(ownerUserId: string, fromDay: string, toDay: string): Promise<Array<{ day: string; views: number }>> {
+    async externalViewsByDayForOwner(ownerUserId: string, fromDay: string, toDay: string): Promise<Array<{ day: string; views: number; internalViews: number }>> {
         const col = await this.col();
-        const rows = await col.aggregate<{ _id: string; views: number }>([
+        const rows = await col.aggregate<{ _id: string; views: number; internalViews: number }>([
             { $match: { ownerUserId, day: { $gte: fromDay, $lte: toDay } } },
-            { $group: { _id: "$day", views: { $sum: { $subtract: [{ $ifNull: ["$views", 0] }, { $ifNull: ["$internalViews", 0] }] } } } },
+            {
+                $group: {
+                    _id: "$day",
+                    views: { $sum: { $subtract: [{ $ifNull: ["$views", 0] }, { $ifNull: ["$internalViews", 0] }] } },
+                    internalViews: { $sum: { $ifNull: ["$internalViews", 0] } },
+                },
+            },
             { $sort: { _id: 1 } },
         ]).toArray();
-        return rows.map((row) => ({ day: row._id, views: Math.max(0, row.views) }));
+        return rows.map((row) => ({ day: row._id, views: Math.max(0, row.views), internalViews: row.internalViews }));
     }
 
     async listForProject(scope: { ownerUserId: string; projectId: string }, fromDay: string, toDay: string): Promise<SiteVisitDay[]> {
