@@ -15,7 +15,7 @@ interface HubTabListProps {
     label: string;
     /** Prefix of the tab and panel ids, unique per tab list on the page. */
     idPrefix: string;
-    variant?: "tabs" | "pills";
+    variant?: "tabs" | "pills" | "segmented";
     className?: string;
 }
 
@@ -37,7 +37,16 @@ export function HubTabList({ items, selected, onSelect, label, idPrefix, variant
     }
 
     return (
-        <div role="tablist" aria-label={label} className={cn("flex gap-1 overflow-x-auto overflow-y-hidden", variant === "tabs" && "border-b border-border", className)}>
+        <div
+            role="tablist"
+            aria-label={label}
+            className={cn(
+                "flex gap-1 overflow-x-auto overflow-y-hidden",
+                variant === "tabs" && "border-b border-border",
+                variant === "segmented" && "w-fit max-w-full rounded-xl border border-border bg-muted/50 p-1",
+                className,
+            )}
+        >
             {items.map((item, index) => {
                 const isSelected = item.id === selected;
                 return (
@@ -56,7 +65,19 @@ export function HubTabList({ items, selected, onSelect, label, idPrefix, variant
                             "shrink-0 whitespace-nowrap text-sm font-medium rounded-none bg-transparent hover:bg-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             variant === "tabs"
                                 ? cn("px-3 py-2 -mb-px border-b-2 font-medium", isSelected ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")
-                                : cn("px-3 py-1 rounded-full border", isSelected ? "border-primary bg-primary/10 hover:bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:text-foreground hover:bg-secondary"),
+                                : variant === "segmented"
+                                    ? cn(
+                                        "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg",
+                                        isSelected
+                                            ? "bg-primary/20 hover:bg-primary/20 text-foreground ring-1 ring-primary/60 shadow-[0_0_12px_-4px_rgba(99,102,241,0.7)]"
+                                            : "text-muted-foreground hover:text-foreground hover:bg-card",
+                                    )
+                                    : cn(
+                                        "px-3 py-1 rounded-full border",
+                                        isSelected
+                                            ? "border-primary bg-primary hover:bg-primary text-white"
+                                            : "border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/50 hover:bg-card",
+                                    ),
                         )}
                     >
                         {item.label}

@@ -26,11 +26,11 @@ export function ProjectHubDialog({ project, initialLocation, onClose, onRename, 
 
     return (
         <Dialog open={project !== null} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-w-[min(96vw,90rem)] w-[calc(100vw-2rem)] p-0 overflow-hidden">
+            <DialogContent className="max-w-[min(96vw,90rem)] w-[calc(100vw-2rem)] p-0 overflow-hidden rounded-2xl border border-primary/50 bg-background shadow-[0_0_0_1px_rgba(99,102,241,0.35),0_0_60px_-10px_rgba(99,102,241,0.65),0_24px_80px_-20px_rgba(0,0,0,0.8)]">
                 {project ? (
                     <div className="flex flex-col h-[90vh]">
-                        <DialogHeader className="px-6 pt-4 pb-2 shrink-0">
-                            <DialogTitle>{project.name}</DialogTitle>
+                        <DialogHeader className="px-6 pt-5 pb-3 shrink-0 bg-gradient-to-r from-primary/15 via-transparent to-transparent border-b border-border">
+                            <DialogTitle className="text-lg">{project.name}</DialogTitle>
                             <DialogDescription>{t("hub.dialogDescription")}</DialogDescription>
                         </DialogHeader>
                         <ProjectHub

@@ -90,7 +90,35 @@
       "yes": "Yes",
       "notNow": "Not now"
     },
-    "arcade": "Arcade"
+    "arcade": "Arcade",
+    "usage": {
+      "title": "Your usage",
+      "subtitle": "AI spend, activity and where it went, last 30 days.",
+      "lastActivity": "Last activity: {{date}}",
+      "loading": "Loading usage",
+      "last30": "Spend, last 30 days",
+      "last30Hint": "Text generations, day by day",
+      "generations": "Generations",
+      "generationsHint": "last 30 days · {{tokens}} tokens",
+      "runs_one": "{{count}} generation",
+      "runs_other": "{{count}} generations",
+      "runsAria": "Generations per day over the last 30 days: {{count}} in total.",
+      "chartTitle": "Spend per day",
+      "chartAria": "Spend per day over the last 30 days: {{total}} in total. The value table is below.",
+      "table": "Value table",
+      "day": "Day",
+      "cost": "Cost",
+      "topProjects": "Most expensive projects",
+      "topModels": "Most used models",
+      "none": "No usage yet.",
+      "deleted": "Deleted project",
+      "modelRuns_one": "{{count}} call",
+      "modelRuns_other": "{{count}} calls",
+      "totalChip": "All-time total {{total}}",
+      "imagesChip": "{{count}} images · {{cost}}",
+      "sitesChip": "{{count}} live sites of {{projects}} projects",
+      "submissionsChip": "{{count}} form submissions"
+    }
   },
   "onboarding": {
     "loading": "Loading...",
@@ -1572,7 +1600,18 @@
       "data_other": "Collected data: {{count}} items",
       "cover": "Featured image",
       "coverAlt": "Preview of {{name}}",
-      "coverAuto": "Automatic: screenshot of the active version."
+      "coverAuto": "Automatic: screenshot of the active version.",
+      "status": "Site",
+      "published": "Published",
+      "openSite": "Open the site",
+      "publishHint": "Publish from the workspace",
+      "dataStat": "Collected data",
+      "lastData": "Latest: {{date}}",
+      "costHint": "AI generations and images",
+      "dataTitle": "Data collected by the site",
+      "dataHint": "Form submissions, scores, saves and content. Click a type to open it.",
+      "openData": "Open Data",
+      "noPreset": "Free (no preset)"
     },
     "media": {
       "filter": "Filter by source",
@@ -1626,7 +1665,12 @@
       }
     },
     "brief": {
-      "brandSubtitle": "Project brand elements used in prompts"
+      "brandSubtitle": "Project brand elements used in prompts",
+      "title": "Brief and style notes",
+      "hint": "What the project must be: the AI reads it at every generation.",
+      "tagsTitle": "Visual style",
+      "tagsHint": "Pick the tags that describe the result: era, palette, typography, tone, audience.",
+      "noTags": "The style tag catalogue is not available."
     },
     "mediaPicker": {
       "title": "Pick a media item",
@@ -1676,7 +1720,7 @@
       "error": "The operation failed."
     },
     "visits": {
-      "hint": "Anonymous server-side counting: no cookies, no stored identifiers. Unique visitors are counted day by day and cannot be linked across days.",
+      "hint": "Anonymous server-side counting: no cookies, no stored identifiers. Visitors and addresses are counted day by day and cannot be linked across days. Views from the network you use Andy from that day are “internal” and stay out of the other numbers.",
       "views": "Views",
       "uniques": "Unique visitors",
       "mobile": "From mobile",
@@ -1688,7 +1732,31 @@
       "direct": "Direct or from the site itself",
       "other": "Other sites",
       "table": "Table of values",
-      "day": "Day"
+      "day": "Day",
+      "externalViews": "Views",
+      "externalViewsHint": "Pages viewed by external visitors (yours excluded).",
+      "uniquesHint": "Distinct address + browser pairs in a day, summed over the days.",
+      "ips": "Distinct IPs",
+      "ipsHint": "Distinct network addresses in a day (anonymous), summed over the days. People behind one router count as one.",
+      "repeatViews": "Repeat views",
+      "repeatViewsHint": "Views beyond a visitor's first on the same day.",
+      "returning": "Returning visitors",
+      "returningHint": "Visitors who came back at least a second time the same day.",
+      "internal": "Internal views",
+      "internalHint": "From the network you (the owner) used Andy from that day: your own checks, or colleagues on the same network.",
+      "mobileHint": "Share of external views from phones or tablets.",
+      "sourceSite": "From the site itself",
+      "sourceApp": "From Andy (links opened from the app)",
+      "tooltipExternal": "{{views}} external views · {{uniques}} visitors",
+      "tooltipInternal": "{{views}} internal views",
+      "legendExternal": "External",
+      "legendInternal": "Internal"
+    },
+    "capability": {
+      "forms": "Form submissions",
+      "leaderboard": "Leaderboards",
+      "arcade_saves": "Arcade saves",
+      "records": "Content (records)"
     }
   }
 }

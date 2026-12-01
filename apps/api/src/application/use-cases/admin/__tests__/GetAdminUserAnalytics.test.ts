@@ -79,3 +79,11 @@ describe("GetAdminUserAnalytics", () => {
         await expect(useCase().execute("nobody")).rejects.toMatchObject({ statusCode: 404 });
     });
 });
+
+describe("fillDays", () => {
+    it("lists every day of the window up to today, with zeros where nothing ran", async () => {
+        const { fillDays } = await import("../GetAdminUserAnalytics");
+        const days = fillDays([{ day: "2026-12-01", runs: 2, failedRuns: 0, totalCost: 0.5, totalTokens: 10 }], new Date("2026-11-28T15:00:00Z"), 3);
+        expect(days.map((d) => [d.day, d.runs])).toEqual([["2026-11-29", 0], ["2026-11-30", 0], ["2026-12-01", 2]]);
+    });
+});

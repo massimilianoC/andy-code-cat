@@ -9,6 +9,8 @@ import { Separator } from "@/components/ui/separator";
 import { DisclosurePanel } from "@/components/ui/disclosure-panel";
 import { BrandAssetsManager } from "@/components/brand/BrandAssetsManager";
 import { cn } from "@/lib/utils";
+import { FileText, Palette } from "lucide-react";
+import { HubCard } from "./HubCard";
 import { getProjectMoodboard, getStyleTags, updateProjectMoodboard, type ProjectMoodboardDto, type StyleTagCatalog } from "@/lib/api";
 
 type MoodboardTagField =
@@ -98,7 +100,8 @@ export function HubBriefTab({ projectId, token, active, briefGuideQuestions }: H
     if (loading) return <p className="text-sm text-muted-foreground py-8 text-center">{t("config.loading")}</p>;
 
     return (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
+            <HubCard id="hub-brief-text" title={t("hub.brief.title")} description={t("hub.brief.hint")} icon={<FileText className="w-4 h-4" />}>
             <div className="space-y-5">
                 <div className="space-y-1.5">
                     <Label htmlFor="hub-brief">{t("config.brief")}</Label>
@@ -156,8 +159,13 @@ export function HubBriefTab({ projectId, token, active, briefGuideQuestions }: H
                     <BrandAssetsManager scope="project" projectId={projectId} token={token} allowFileUpload={false} />
                 </DisclosurePanel>
             </div>
+            </HubCard>
 
+            <HubCard id="hub-brief-tags" title={t("hub.brief.tagsTitle")} description={t("hub.brief.tagsHint")} icon={<Palette className="w-4 h-4" />}>
             <div className="space-y-4">
+                {TAG_CATEGORY_KEYS.every(({ key }) => (catalog[key] ?? []).length === 0) ? (
+                    <p className="text-sm text-muted-foreground">{t("hub.brief.noTags")}</p>
+                ) : null}
                 {TAG_CATEGORY_KEYS.map(({ key, field }) => {
                     const catTags = catalog[key] ?? [];
                     if (catTags.length === 0) return null;
@@ -188,6 +196,7 @@ export function HubBriefTab({ projectId, token, active, briefGuideQuestions }: H
                     );
                 })}
             </div>
+            </HubCard>
         </div>
     );
 }

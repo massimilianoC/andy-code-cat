@@ -189,13 +189,18 @@ export class MongoPromptExecutionLogRepository implements PromptExecutionLogRepo
             totalTokens: { $sum: { $cond: [{ $eq: ["$status", "succeeded"] }, { $ifNull: ["$usage.totalTokens", 0] }, 0] } },
         };
         type Row = { _id: unknown; runs?: number; failedRuns?: number; totalCost?: number; totalTokens?: number; lastAt?: Date; firstAt?: Date };
-        const rows = await col.aggregate<{ byProject: Row[]; byMonth: Row[]; window: Row[]; span: Row[] }>([
+        const rows = await col.aggregate<{ byProject: Row[]; byMonth: Row[]; byDay: Row[]; window: Row[]; span: Row[] }>([
             { $match: { userId } },
             {
                 $facet: {
                     byProject: [{ $group: { _id: "$projectId", ...bucket, lastAt: { $max: "$createdAt" } } }],
                     byMonth: [
                         { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$createdAt", timezone: "UTC" } }, ...bucket } },
+                        { $sort: { _id: 1 } },
+                    ],
+                    byDay: [
+                        { $match: { createdAt: { $gte: windowStart } } },
+                        { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } }, ...bucket } },
                         { $sort: { _id: 1 } },
                     ],
                     window: [{ $match: { createdAt: { $gte: windowStart } } }, { $group: { _id: null, ...bucket } }],
@@ -214,6 +219,7 @@ export class MongoPromptExecutionLogRepository implements PromptExecutionLogRepo
         return {
             byProject: (result?.byProject ?? []).map((row) => ({ projectId: String(row._id), ...toBucket(row), lastAt: row.lastAt })),
             byMonth: (result?.byMonth ?? []).map((row) => ({ month: String(row._id), ...toBucket(row) })),
+            byDay: (result?.byDay ?? []).map((row) => ({ day: String(row._id), ...toBucket(row) })),
             window: toBucket(result?.window[0]),
             failedRuns: span?.failedRuns ?? 0,
             firstAt: span?.firstAt,

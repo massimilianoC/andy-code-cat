@@ -12,10 +12,16 @@ export type SiteVisitsQuery = z.infer<typeof siteVisitsQuerySchema>;
 export interface SiteVisitsReportDto {
     from: string;
     to: string;
-    totals: { views: number; uniques: number; mobile: number; desktop: number };
+    /**
+     * views: every view; internalViews: from the owner's own network (excluded from everything
+     * else); uniques: external visitors (address + browser, per day); ips: distinct external
+     * addresses (per day); returning: external visitors with 2+ views in a day. Day-based counts
+     * are summed over the range, never matched across days.
+     */
+    totals: { views: number; internalViews: number; uniques: number; ips: number; returning: number; mobile: number; desktop: number };
     /** One entry per day of the range, zeros included. */
-    days: Array<{ day: string; views: number; uniques: number }>;
-    /** Top referring domains of the range ("direct" = none or the site itself). */
+    days: Array<{ day: string; views: number; internalViews: number; uniques: number }>;
+    /** Top external sources: "direct" (no referrer), "site" (the site itself), "app" (the Andy app), else a domain. */
     referrers: Array<{ domain: string; views: number }>;
     paths: Array<{ path: string; views: number }>;
 }

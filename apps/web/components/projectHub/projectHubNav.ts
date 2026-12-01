@@ -3,7 +3,9 @@
  * carries them in the workspace URL ("dati.moduli"). Pure, so it is tested without a DOM.
  */
 
-export const HUB_TABS = ["info", "media", "dati", "analytics", "brief"] as const;
+// Order chosen by the owner (2026-12-01): what the project is, how it is briefed, what it collects,
+// how it is used, and its media last.
+export const HUB_TABS = ["info", "brief", "dati", "analytics", "media"] as const;
 export type HubTab = (typeof HUB_TABS)[number];
 
 export const HUB_SUBTABS = {

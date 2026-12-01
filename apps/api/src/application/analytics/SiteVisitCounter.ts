@@ -16,25 +16,36 @@ export interface SiteVisit {
     userAgent: string;
     /** The Referer header, if any. */
     referrer?: string;
-    /** The host the page was served on (a referrer from it is "direct"). */
+    /** The host the page was served on (a referrer from it is the site itself). */
     host?: string;
 }
+
+/** Sources that are not a referring domain. */
+export const VISIT_SOURCE_DIRECT = "direct";
+export const VISIT_SOURCE_SITE = "site";
+export const VISIT_SOURCE_APP = "app";
 
 function utcDay(now: Date): string {
     return now.toISOString().slice(0, 10);
 }
 
-/** "https://www.example.com/x?y" → "www.example.com"; same host or garbage → "direct". */
-export function referrerDomain(referrer: string | undefined, host: string | undefined): string {
-    if (!referrer) return "direct";
+/**
+ * Where a view came from: "direct" (no or unusable referrer), "site" (the site itself),
+ * "app" (an Andy app host — the owner opening their own site), else the referring domain.
+ */
+export function referrerDomain(referrer: string | undefined, host: string | undefined, appHosts: readonly string[] = []): string {
+    if (!referrer) return VISIT_SOURCE_DIRECT;
     try {
         const url = new URL(referrer);
-        if (url.protocol !== "http:" && url.protocol !== "https:") return "direct";
+        if (url.protocol !== "http:" && url.protocol !== "https:") return VISIT_SOURCE_DIRECT;
         const domain = url.hostname.toLowerCase().slice(0, 100);
+        if (!domain) return VISIT_SOURCE_DIRECT;
         const own = (host ?? "").split(":")[0]?.toLowerCase();
-        return !domain || domain === own ? "direct" : domain;
+        if (domain === own) return VISIT_SOURCE_SITE;
+        if (appHosts.includes(domain)) return VISIT_SOURCE_APP;
+        return domain;
     } catch {
-        return "direct";
+        return VISIT_SOURCE_DIRECT;
     }
 }
 
@@ -44,55 +55,104 @@ export function visitPath(path: string): string {
     return clean.startsWith("/") ? clean : `/${clean}`;
 }
 
+function emptyIncrement(visit: SiteVisit, day: string, path: string): SiteVisitIncrement {
+    return {
+        ownerUserId: visit.ownerUserId,
+        projectId: visit.projectId,
+        publishId: visit.publishId,
+        day,
+        path,
+        views: 0,
+        internalViews: 0,
+        uniques: 0,
+        ips: 0,
+        returning: 0,
+        referrers: {},
+        devices: { mobile: 0, desktop: 0 },
+    };
+}
+
 /**
  * Counts page views of published sites in memory and flushes daily aggregates (A1).
  *
- * Unique visitors of a day: sha256(salt | ip | user agent | publishId) in an in-memory set, where
- * the salt is random, regenerated every UTC day and never written anywhere. At the day change the
- * set and the salt are dropped, so nothing can link a visit to a person afterwards. A restart
- * starts a new salt: the uniques of that day may be over-counted, never linked.
+ * Everything that tells visitors apart is a sha256 keyed with a random salt that is regenerated
+ * every UTC day, kept only in memory and never written:
+ * - a visitor is (address, browser, site): distinct ones are the unique visitors, and a visitor
+ *   seen a second time that day counts once as "returning";
+ * - an address alone (per site) gives the distinct addresses;
+ * - the addresses the owner used the app from that day (rememberOwnerNetwork) make a view
+ *   "internal": counted in views and internalViews, never in visitors, sources or devices.
+ * At the day change salt and sets are dropped, so nothing links a visit to a person afterwards.
+ * A restart starts a new salt: that day's visitors may be over-counted, never linked.
  */
 export class SiteVisitCounter {
     private day = "";
     private salt: Buffer = randomBytes(32);
-    private seen = new Set<string>();
+    private visitors = new Map<string, number>();
+    private addresses = new Set<string>();
+    private ownerNetworks = new Map<string, Set<string>>();
     private pending = new Map<string, SiteVisitIncrement>();
 
-    constructor(private readonly deps: { repository: Pick<SiteVisitRepository, "apply">; now?: () => Date }) { }
+    constructor(private readonly deps: {
+        repository: Pick<SiteVisitRepository, "apply">;
+        /** Hostnames of the Andy app: a referrer from them is the "app" source. */
+        appHosts?: readonly string[];
+        now?: () => Date;
+    }) { }
 
-    count(visit: SiteVisit): void {
-        if (!visit.userAgent || BOT_UA.test(visit.userAgent)) return;
-        const now = this.deps.now?.() ?? new Date();
+    private rollDay(now: Date): string {
         const day = utcDay(now);
         if (day !== this.day) {
             this.day = day;
             this.salt = randomBytes(32);
-            this.seen = new Set();
+            this.visitors = new Map();
+            this.addresses = new Set();
+            this.ownerNetworks = new Map();
         }
+        return day;
+    }
+
+    private hash(text: string): string {
+        return createHash("sha256").update(this.salt).update(text).digest("base64");
+    }
+
+    /** An authenticated app request: its address is the owner's own network for today. */
+    rememberOwnerNetwork(ownerUserId: string, ip: string): void {
+        if (!ownerUserId || !ip) return;
+        this.rollDay(this.deps.now?.() ?? new Date());
+        let networks = this.ownerNetworks.get(ownerUserId);
+        if (!networks) {
+            networks = new Set();
+            this.ownerNetworks.set(ownerUserId, networks);
+        }
+        if (networks.size < 50) networks.add(this.hash(`|net|${ip}`));
+    }
+
+    count(visit: SiteVisit): void {
+        if (!visit.userAgent || BOT_UA.test(visit.userAgent)) return;
+        const day = this.rollDay(this.deps.now?.() ?? new Date());
         const path = visitPath(visit.path);
         const key = `${visit.ownerUserId}|${visit.projectId}|${visit.publishId}|${day}|${path}`;
-        let entry = this.pending.get(key);
-        if (!entry) {
-            entry = {
-                ownerUserId: visit.ownerUserId,
-                projectId: visit.projectId,
-                publishId: visit.publishId,
-                day,
-                path,
-                views: 0,
-                uniques: 0,
-                referrers: {},
-                devices: { mobile: 0, desktop: 0 },
-            };
-            this.pending.set(key, entry);
-        }
+        const entry = this.pending.get(key) ?? emptyIncrement(visit, day, path);
+        this.pending.set(key, entry);
         entry.views += 1;
-        const visitor = createHash("sha256").update(this.salt).update(`|${visit.ip}|${visit.userAgent}|${visit.publishId}`).digest("base64");
-        if (!this.seen.has(visitor)) {
-            this.seen.add(visitor);
-            entry.uniques += 1;
+
+        if (this.ownerNetworks.get(visit.ownerUserId)?.has(this.hash(`|net|${visit.ip}`))) {
+            entry.internalViews += 1;
+            return;
         }
-        const domain = referrerDomain(visit.referrer, visit.host);
+
+        const visitor = this.hash(`|${visit.ip}|${visit.userAgent}|${visit.publishId}`);
+        const seen = (this.visitors.get(visitor) ?? 0) + 1;
+        this.visitors.set(visitor, seen);
+        if (seen === 1) entry.uniques += 1;
+        if (seen === 2) entry.returning += 1;
+        const address = this.hash(`|ip|${visit.ip}|${visit.publishId}`);
+        if (!this.addresses.has(address)) {
+            this.addresses.add(address);
+            entry.ips += 1;
+        }
+        const domain = referrerDomain(visit.referrer, visit.host, this.deps.appHosts);
         const bucket = domain in entry.referrers || Object.keys(entry.referrers).length < MAX_REFERRERS ? domain : "other";
         entry.referrers[bucket] = (entry.referrers[bucket] ?? 0) + 1;
         if (MOBILE_UA.test(visit.userAgent)) entry.devices.mobile += 1;
@@ -116,7 +176,10 @@ export class SiteVisitCounter {
                     continue;
                 }
                 current.views += entry.views;
+                current.internalViews += entry.internalViews;
                 current.uniques += entry.uniques;
+                current.ips += entry.ips;
+                current.returning += entry.returning;
                 current.devices.mobile += entry.devices.mobile;
                 current.devices.desktop += entry.devices.desktop;
                 for (const [domain, count] of Object.entries(entry.referrers)) current.referrers[domain] = (current.referrers[domain] ?? 0) + count;
@@ -127,6 +190,6 @@ export class SiteVisitCounter {
 
     /** Visible for tests: the number of distinct visitors remembered today. */
     get rememberedVisitors(): number {
-        return this.seen.size;
+        return this.visitors.size;
     }
 }
