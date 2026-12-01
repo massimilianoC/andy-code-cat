@@ -29,29 +29,76 @@ interface HubDataTabProps {
 /** DATI tab of the Project Hub: forms, Arcade, records and exports, one sub-tab each. */
 export function HubDataTab({ projectId, token, active, sub, onSubChange, onExportZip }: HubDataTabProps) {
     const { t } = useTranslation();
-    const items = HUB_SUBTABS.dati.map((id) => ({ id, label: t(`hub.data.sub.${id}`) }));
     // Bumped after a data-subject erasure so the table reloads.
     const [formsVersion, setFormsVersion] = useState(0);
+    // Records per sub-tab, shown as counters so the owner sees at once where data is.
+    const [summary, setSummary] = useState<ProjectDataSummaryDto | null>(null);
+    const [summaryVersion, setSummaryVersion] = useState(0);
+    useEffect(() => {
+        if (!active || !token) return;
+        let live = true;
+        getProjectDataSummary(token, projectId).then((next) => { if (live) setSummary(next); }).catch(() => {});
+        return () => { live = false; };
+    }, [active, token, projectId, summaryVersion, formsVersion]);
+    const countOf = (sub: string): number | undefined => {
+        if (!summary || !(sub in DATA_SUBTAB_CAPABILITIES)) return undefined;
+        const ids = DATA_SUBTAB_CAPABILITIES[sub as keyof typeof DATA_SUBTAB_CAPABILITIES];
+        return summary.capabilities.filter((c) => ids.includes(c.id)).reduce((sum, c) => sum + c.records, 0);
+    };
+    const refreshCounts = () => setSummaryVersion((n) => n + 1);
+    const items = HUB_SUBTABS.dati.map((id) => {
+        const count = countOf(id);
+        return {
+            id,
+            label: (
+                <span className="inline-flex items-center gap-2">
+                    {t(`hub.data.sub.${id}`)}
+                    {count !== undefined ? (
+                        <span className={count > 0
+                            ? "min-w-[1.5rem] rounded-full bg-white/90 px-1.5 text-xs font-bold tabular-nums text-primary"
+                            : "min-w-[1.5rem] rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground"}
+                        >{count}</span>
+                    ) : null}
+                </span>
+            ),
+        };
+    });
+    const here = countOf(sub);
+    const elsewhere = HUB_SUBTABS.dati.filter((id) => id !== sub && (countOf(id) ?? 0) > 0);
 
     return (
         <div className="flex flex-col gap-3 min-h-0 flex-1">
             <HubTabList items={items} selected={sub} onSelect={onSubChange} label={t("hub.data.subLabel")} idPrefix="hub-data" variant="pills" />
+            {here === 0 && elsewhere.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-sm">
+                    <span className="text-foreground">{t("hub.data.emptyHere")}</span>
+                    {elsewhere.map((id) => (
+                        <Button key={id} size="sm" variant="outline" className="h-7" onClick={() => onSubChange(id)}>
+                            {t(`hub.data.sub.${id}`)} · {countOf(id)}
+                        </Button>
+                    ))}
+                </div>
+            ) : null}
             <div id="hub-data-panel" role="tabpanel" aria-labelledby={`hub-data-tab-${sub}`} className="flex flex-col gap-3 min-h-0 flex-1">
                 {sub === "moduli" ? (
                     <>
+                        {/* The data first; settings and the GDPR tool below it. */}
+                        {/* Own height: the settings below scroll after the table, never over it. */}
+                        <div className="flex flex-col shrink-0 min-h-[40rem]">
+                            <ProjectDataPanel key={`moduli-${formsVersion}`} projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.moduli} onChanged={refreshCounts} />
+                        </div>
+                        <DataNotificationSettings projectId={projectId} token={token} active={active} compact />
                         <DisclosurePanel title={t("config.forms.title")} subtitle={t("hub.data.formSettingsSubtitle")}>
                             <FormSettingsPanel active={active} token={token} projectId={projectId} />
                         </DisclosurePanel>
-                        <DataNotificationSettings projectId={projectId} token={token} active={active} compact />
                         <DisclosurePanel title={t("hub.subject.title")} subtitle={t("hub.subject.subtitle")}>
                             <FormSubjectTool projectId={projectId} token={token} onErased={() => setFormsVersion((n) => n + 1)} />
                         </DisclosurePanel>
-                        <ProjectDataPanel key={`moduli-${formsVersion}`} projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.moduli} />
                     </>
                 ) : sub === "arcade" ? (
-                    <ProjectDataPanel key="arcade" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.arcade} />
+                    <ProjectDataPanel key="arcade" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.arcade} onChanged={refreshCounts} />
                 ) : sub === "record" ? (
-                    <ProjectDataPanel key="record" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.record} />
+                    <ProjectDataPanel key="record" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.record} onChanged={refreshCounts} />
                 ) : (
                     <>
                         <DataExports projectId={projectId} token={token} active={active} onExportZip={onExportZip} />

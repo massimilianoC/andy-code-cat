@@ -37,6 +37,10 @@ export interface AiUsageAnalyticsResult {
         runs: number;
         totalCost: number;
         totalTokens?: number;
+        /** Text models: median and 90th percentile cost per call, median tokens per call. */
+        medianCost?: number;
+        p90Cost?: number;
+        medianTokens?: number;
     }>;
     recentRequests: AiUsageRecentRequest[];
 }
@@ -111,6 +115,9 @@ export function buildAiUsageAnalytics(
                 runs: entry.runs,
                 totalCost: entry.totalCost,
                 totalTokens: entry.totalTokens,
+                ...(entry.medianCost !== undefined ? { medianCost: entry.medianCost } : {}),
+                ...(entry.p90Cost !== undefined ? { p90Cost: entry.p90Cost } : {}),
+                ...(entry.medianTokens !== undefined ? { medianTokens: entry.medianTokens } : {}),
             })),
             ...(imageSummary.topModels ?? []).map((entry) => ({
                 kind: "image" as const,

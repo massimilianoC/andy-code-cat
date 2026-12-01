@@ -329,12 +329,16 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                                             onKeyDown={(event) => onTabKeyDown(event, index)}
                                             className={cn(
                                                 "min-w-[11rem] rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                                selected ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-secondary",
+                                                selected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : "border-border bg-card hover:bg-secondary hover:bg-card",
+                                                capability.records === 0 && !selected && "opacity-70",
                                             )}
                                         >
-                                            <span className="flex items-center justify-between gap-2">
+                                            <span className="flex items-center justify-between gap-3">
                                                 <span className="text-sm font-medium text-foreground">{t(`hub.capability.${capability.id}`, { defaultValue: capability.label })}</span>
-                                                <Badge variant={capability.records > 0 ? "accent" : "outline"}>{capability.records}</Badge>
+                                                <span className={cn(
+                                                    "min-w-[2rem] rounded-full px-2 py-0.5 text-center text-sm font-semibold tabular-nums",
+                                                    capability.records > 0 ? "bg-primary text-white" : "bg-muted text-muted-foreground",
+                                                )}>{capability.records}</span>
                                             </span>
                                             <span className="block text-xs text-muted-foreground mt-0.5">
                                                 {capability.lastWriteAt
@@ -438,9 +442,17 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                                         : null)}
                                 </div>
 
+                                {hasAnyRecord ? (
+                                    <div className="flex flex-wrap items-center gap-2 shrink-0 text-sm">
+                                        <span className="rounded-full bg-primary px-2.5 py-0.5 text-sm font-semibold tabular-nums text-white">{total.toLocaleString(i18n.language || undefined)}</span>
+                                        <span className="text-foreground font-medium">{t("projectData.rowsInView", { count: total })}</span>
+                                        {active.lastWriteAt ? <span className="text-muted-foreground">· {t("projectData.lastWrite", { date: formatDate(active.lastWriteAt) })}</span> : null}
+                                    </div>
+                                ) : null}
+
                                 {/* Records, with the selected one's detail beside the table (no popup) */}
                                 <div className="flex-1 min-h-[22rem] flex gap-3">
-                                <div className="flex-1 min-w-0 min-h-0 overflow-auto rounded-md border border-border" aria-busy={recordsLoading}>
+                                <div className="flex-1 min-w-0 min-h-0 overflow-auto rounded-xl border border-border bg-card/60 shadow-sm" aria-busy={recordsLoading}>
                                     {recordsError ? (
                                         <p role="alert" className="p-6 text-sm text-destructive text-center">{recordsError}</p>
                                     ) : !hasAnyRecord ? (
@@ -448,18 +460,18 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                                     ) : records && records.items.length === 0 && !recordsLoading ? (
                                         <EmptyState title={t("projectData.noMatches")} />
                                     ) : (
-                                        <table className="w-full text-sm">
+                                        <table className="w-full text-sm border-collapse">
                                             <caption className="sr-only">{t("projectData.tableCaption", { label: active.label })}</caption>
-                                            <thead className="sticky top-0 bg-muted text-muted-foreground text-xs">
+                                            <thead className="sticky top-0 z-10 bg-[#24284a] text-foreground text-xs uppercase tracking-wide shadow-[inset_0_-1px_0_rgba(99,102,241,0.45)]">
                                                 <tr>
-                                                    <th scope="col" className="text-left font-medium px-3 py-2 whitespace-nowrap">{t("projectData.columns.createdAt")}</th>
-                                                    {showGroupColumn ? <th scope="col" className="text-left font-medium px-3 py-2">{t("projectData.columns.group")}</th> : null}
+                                                    <th scope="col" className="text-left font-semibold px-3 py-2.5 whitespace-nowrap border-r border-border/60">{t("projectData.columns.createdAt")}</th>
+                                                    {showGroupColumn ? <th scope="col" className="text-left font-semibold px-3 py-2.5 border-r border-border/60">{t("projectData.columns.group")}</th> : null}
                                                     {columns.length > 0
                                                         ? columns.map((column) => (
-                                                            <th key={column.key} scope="col" className="text-left font-medium px-3 py-2 whitespace-nowrap" title={column.key}>{column.label}</th>
+                                                            <th key={column.key} scope="col" className="text-left font-semibold px-3 py-2.5 whitespace-nowrap border-r border-border/60" title={column.key}>{column.label}</th>
                                                         ))
-                                                        : <th scope="col" className="text-left font-medium px-3 py-2 w-full">{t("projectData.columns.data")}</th>}
-                                                    <th scope="col" className="text-right font-medium px-3 py-2"><span className="sr-only">{t("projectData.columns.actions")}</span></th>
+                                                        : <th scope="col" className="text-left font-semibold px-3 py-2.5 w-full border-r border-border/60">{t("projectData.columns.data")}</th>}
+                                                    <th scope="col" className="text-right font-semibold px-3 py-2.5"><span className="sr-only">{t("projectData.columns.actions")}</span></th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -467,17 +479,20 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                                                     <tr
                                                         key={record.id}
                                                         aria-selected={viewing?.id === record.id}
-                                                        className={cn("border-t border-border hover:bg-secondary/60 cursor-pointer", viewing?.id === record.id && "bg-primary/10")}
+                                                        className={cn(
+                                                            "border-t border-border/70 cursor-pointer even:bg-muted/30 hover:bg-primary/10 transition-colors",
+                                                            viewing?.id === record.id && "bg-primary/15 even:bg-primary/15 shadow-[inset_3px_0_0_#6366f1]",
+                                                        )}
                                                         onClick={() => setViewing(record)}
                                                     >
-                                                        <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{formatDate(record.createdAt)}</td>
-                                                        {showGroupColumn ? <td className="px-3 py-2 whitespace-nowrap"><Badge variant="outline">{groupLabel(record.groupId)}</Badge></td> : null}
+                                                        <td className="px-3 py-2 whitespace-nowrap text-muted-foreground tabular-nums border-r border-border/40">{formatDate(record.createdAt)}</td>
+                                                        {showGroupColumn ? <td className="px-3 py-2 whitespace-nowrap border-r border-border/40"><Badge variant="outline">{groupLabel(record.groupId)}</Badge></td> : null}
                                                         {columns.length > 0
                                                             ? columns.map((column) => {
                                                                 const text = cellText(record.row?.[column.key]);
-                                                                return <td key={column.key} className="px-3 py-2 max-w-[18rem] truncate text-foreground" title={text}>{text}</td>;
+                                                                return <td key={column.key} className={cn("px-3 py-2 max-w-[18rem] truncate border-r border-border/40", text === "—" ? "text-muted-foreground/60" : "text-foreground")} title={text}>{text}</td>;
                                                             })
-                                                            : <td className="px-3 py-2 max-w-0 truncate text-foreground" title={previewOfData(record.data, 1000)}>{previewOfData(record.data)}</td>}
+                                                            : <td className="px-3 py-2 max-w-0 truncate text-foreground border-r border-border/40" title={previewOfData(record.data, 1000)}>{previewOfData(record.data)}</td>}
                                                         <td className="px-3 py-1 whitespace-nowrap text-right" onClick={(event) => event.stopPropagation()}>
                                                             <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("projectData.view")} title={t("projectData.view")} onClick={() => setViewing(record)}>
                                                                 <Eye className="w-4 h-4" aria-hidden="true" />
@@ -549,9 +564,9 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
 
 function EmptyState({ title }: { title: string }) {
     return (
-        <div className="h-full min-h-[12rem] flex flex-col items-center justify-center gap-3 p-8 text-center">
-            <Database className="w-10 h-10 text-muted-foreground/40" aria-hidden="true" />
-            <p className="text-sm text-muted-foreground max-w-md">{title}</p>
+        <div className="m-4 min-h-[12rem] rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-3 p-8 text-center">
+            <Database className="w-10 h-10 text-muted-foreground/50" aria-hidden="true" />
+            <p className="text-base font-medium text-muted-foreground max-w-md">{title}</p>
         </div>
     );
 }
