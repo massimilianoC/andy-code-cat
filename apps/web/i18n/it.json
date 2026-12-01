@@ -1545,7 +1545,7 @@
       "data_other": "Dati raccolti: {{count}} elementi",
       "cover": "Immagine in evidenza",
       "coverAlt": "Anteprima di {{name}}",
-      "coverAuto": "Calcolata dallo screenshot della versione attiva. Sostituzione e generazione arriveranno in una fase successiva."
+      "coverAuto": "Automatica: screenshot della versione attiva."
     },
     "media": {
       "filter": "Filtra per origine",
@@ -1600,6 +1600,25 @@
       "formsShort": "Avvisami dei nuovi invii:",
       "inApp": "Nell'app",
       "email": "Per email"
+    },
+    "cover": {
+      "auto": "Automatica: screenshot della versione attiva.",
+      "custom": "Scelta da te. Puoi tornare a quella automatica.",
+      "pick": "Scegli dai media",
+      "upload": "Carica",
+      "generate": "Genera con AI",
+      "useAuto": "Usa automatica",
+      "noImages": "Nessuna immagine nei media del progetto.",
+      "useImage": "Usa {{name}} come immagine in evidenza",
+      "promptLabel": "Descrivi l'immagine da generare",
+      "promptSeed": "Immagine di copertina per «{{name}}»: {{about}}. Stile pulito e professionale, senza testo.",
+      "costHint": "La generazione usa il modello immagini del progetto e ha un costo.",
+      "generateNow": "Genera",
+      "generating": "Generazione in corso…",
+      "generated": "Immagine generata e impostata.",
+      "generateError": "Generazione non riuscita.",
+      "set": "Immagine in evidenza aggiornata.",
+      "reset": "Torna all'immagine automatica."
     }
   }
 }

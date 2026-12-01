@@ -29,6 +29,7 @@ export interface ProjectHubProps {
     briefGuideQuestions?: string[];
     onExportZip?: () => void;
     onAssetsChanged?: () => void;
+    onCoverChanged?: (coverAssetId: string | undefined) => void;
     className?: string;
 }
 
@@ -43,6 +44,7 @@ export function ProjectHub({
     briefGuideQuestions,
     onExportZip,
     onAssetsChanged,
+    onCoverChanged,
     className,
 }: ProjectHubProps) {
     const { t } = useTranslation();
@@ -69,7 +71,7 @@ export function ProjectHub({
                 {!token ? (
                     <p className="text-sm text-muted-foreground py-8 text-center">{t("config.loading")}</p>
                 ) : tab === "info" ? (
-                    <HubInfoTab projectId={projectId} token={token} active={ready} projectName={projectName} onRename={onRename} facts={facts} onNavigate={onNavigate} />
+                    <HubInfoTab projectId={projectId} token={token} active={ready} projectName={projectName} onRename={onRename} facts={facts} onNavigate={onNavigate} onCoverChanged={onCoverChanged} />
                 ) : tab === "media" ? (
                     <HubMediaTab projectId={projectId} token={token} active={ready} onAssetsChanged={onAssetsChanged} />
                 ) : tab === "dati" ? (

@@ -12,10 +12,11 @@ interface ProjectHubDialogProps {
     initialLocation?: HubLocation;
     onClose: () => void;
     onRename?: (projectId: string, name: string) => void;
+    onCoverChanged?: (projectId: string, coverAssetId: string | undefined) => void;
 }
 
 /** The Project Hub from the library: a large dialog over the project list (PROJECT_HUB_SPEC.md §1.2). */
-export function ProjectHubDialog({ project, initialLocation, onClose, onRename }: ProjectHubDialogProps) {
+export function ProjectHubDialog({ project, initialLocation, onClose, onRename, onCoverChanged }: ProjectHubDialogProps) {
     const { t } = useTranslation();
     const [location, setLocation] = useState<HubLocation>(initialLocation ?? { tab: "info" });
 
@@ -39,6 +40,7 @@ export function ProjectHubDialog({ project, initialLocation, onClose, onRename }
                             onNavigate={setLocation}
                             projectName={project.name}
                             onRename={(name) => onRename?.(project.id, name)}
+                            onCoverChanged={(coverAssetId) => onCoverChanged?.(project.id, coverAssetId)}
                             facts={{
                                 publishedUrl: project.publishedUrl,
                                 totalCostEur: project.totalCostEur,

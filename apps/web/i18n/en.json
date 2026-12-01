@@ -1545,7 +1545,7 @@
       "data_other": "Collected data: {{count}} items",
       "cover": "Featured image",
       "coverAlt": "Preview of {{name}}",
-      "coverAuto": "Computed from the active version's screenshot. Replacing and generating it come in a later phase."
+      "coverAuto": "Automatic: screenshot of the active version."
     },
     "media": {
       "filter": "Filter by source",
@@ -1600,6 +1600,25 @@
       "formsShort": "Tell me about new submissions:",
       "inApp": "In the app",
       "email": "By e-mail"
+    },
+    "cover": {
+      "auto": "Automatic: screenshot of the active version.",
+      "custom": "Chosen by you. You can go back to the automatic one.",
+      "pick": "Pick from media",
+      "upload": "Upload",
+      "generate": "Generate with AI",
+      "useAuto": "Use automatic",
+      "noImages": "No images in the project media.",
+      "useImage": "Use {{name}} as featured image",
+      "promptLabel": "Describe the image to generate",
+      "promptSeed": "Cover image for “{{name}}”: {{about}}. Clean, professional style, no text.",
+      "costHint": "Generation uses the project's image model and has a cost.",
+      "generateNow": "Generate",
+      "generating": "Generating…",
+      "generated": "Image generated and set.",
+      "generateError": "Generation failed.",
+      "set": "Featured image updated.",
+      "reset": "Back to the automatic image."
     }
   }
 }

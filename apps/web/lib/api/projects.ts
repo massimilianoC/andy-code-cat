@@ -28,6 +28,8 @@ export interface Project {
     artifactStatus?: ProjectArtifactStatus;
     /** Records collected by the project's services (form submissions, scores, saves, records). */
     dataRecords?: number;
+    /** Image asset chosen as featured image; absent = the active version's screenshot. */
+    coverAssetId?: string;
 }
 
 export interface PresetOutputSpec {
@@ -114,6 +116,16 @@ export function getProject(token: string, projectId: string) {
         "GET",
         `/v1/projects/${projectId}`,
         undefined,
+        { Authorization: `Bearer ${token}`, "x-project-id": projectId }
+    );
+}
+
+/** Featured image: an image asset of the project, or null for the automatic screenshot. */
+export function setProjectCover(token: string, projectId: string, assetId: string | null) {
+    return call<{ project: Project }>(
+        "PUT",
+        `/v1/projects/${projectId}/cover`,
+        { assetId },
         { Authorization: `Bearer ${token}`, "x-project-id": projectId }
     );
 }
