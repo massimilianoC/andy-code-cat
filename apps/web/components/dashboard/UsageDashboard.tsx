@@ -28,7 +28,7 @@ function MiniBars({ values, labels, format, ariaLabel }: { values: number[]; lab
     const bar = Math.max(2, slot - 2);
     return (
         <div className="relative">
-            <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-16" role="img" aria-label={ariaLabel} onMouseLeave={() => setHover(null)}>
+            <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-12" role="img" aria-label={ariaLabel} onMouseLeave={() => setHover(null)}>
                 <line x1={0} x2={width} y1={height - 0.5} y2={height - 0.5} className="stroke-border" strokeWidth={1} />
                 {values.map((value, index) => {
                     const h = (value / max) * (height - 4);
@@ -65,13 +65,13 @@ function MiniBars({ values, labels, format, ariaLabel }: { values: number[]; lab
 
 /** A ranked list: name, amount, and a rounded bar sized to the leader. */
 function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.ReactNode; amount: string; share: number; href?: string; title?: string }>; empty: string }) {
-    if (rows.length === 0) return <p className="text-xs text-muted-foreground">{empty}</p>;
+    if (rows.length === 0) return <p className="text-sm text-muted-foreground">{empty}</p>;
     return (
-        <ol className="space-y-2.5 list-none p-0 m-0">
+        <ol className="space-y-2 list-none p-0 m-0">
             {rows.map((row, index) => {
                 const body = (
                     <>
-                        <span className="flex items-baseline justify-between gap-2 text-xs">
+                        <span className="flex items-baseline justify-between gap-2 text-sm">
                             <span className="truncate text-foreground" title={row.title}>
                                 <span className="mr-1.5 tabular-nums text-muted-foreground">{index + 1}</span>{row.name}
                             </span>
@@ -96,14 +96,14 @@ function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.R
 
 function Card({ title, icon, amount, sub, children }: { title: string; icon: React.ReactNode; amount?: string; sub?: string; children: React.ReactNode }) {
     return (
-        <div className="rounded-2xl border border-border bg-card/80 p-4 shadow-sm min-w-0 flex flex-col gap-3">
-            <div className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-muted-foreground">
+        <div className="rounded-2xl border border-border bg-card/80 p-4 shadow-sm min-w-0 flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 <span className="text-primary" aria-hidden="true">{icon}</span>{title}
             </div>
             {amount !== undefined ? (
                 <div>
                     <div className="text-3xl font-semibold tabular-nums text-foreground leading-none">{amount}</div>
-                    {sub ? <div className="mt-1 text-xs text-muted-foreground">{sub}</div> : null}
+                    {sub ? <div className="mt-1 text-sm text-muted-foreground">{sub}</div> : null}
                 </div>
             ) : null}
             {/* Charts sit at the bottom under their amount; ranked lists start at the top. */}
@@ -139,37 +139,23 @@ export function UsageDashboard({ token }: { token: string }) {
     if (failed) return null;
 
     return (
-        <section aria-labelledby="usage-title" className="relative overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card/60 to-background p-6 shadow-[0_0_60px_-24px_rgba(99,102,241,0.6)]">
-            <div className="flex flex-wrap items-end justify-between gap-2 mb-5">
-                <div>
-                    <h2 id="usage-title" className="text-lg font-semibold text-foreground">{t("dashboard.usage.title")}</h2>
-                    <p className="text-sm text-muted-foreground">{t("dashboard.usage.subtitle")}</p>
-                </div>
+        <section aria-labelledby="usage-title" className="relative overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card/60 to-background p-5 shadow-[0_0_60px_-24px_rgba(99,102,241,0.6)]">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-4">
+                <h2 id="usage-title" className="text-xl font-semibold text-foreground">
+                    {t("dashboard.usage.title")}
+                    <span className="ml-3 text-sm font-normal text-muted-foreground">{t("dashboard.usage.subtitle")}</span>
+                </h2>
                 {usage?.activity.lastAt ? (
-                    <p className="text-xs text-muted-foreground">{t("dashboard.usage.lastActivity", { date: new Date(usage.activity.lastAt).toLocaleString(i18n.language || undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}</p>
+                    <p className="text-sm text-muted-foreground">{t("dashboard.usage.lastActivity", { date: new Date(usage.activity.lastAt).toLocaleString(i18n.language || undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}</p>
                 ) : null}
             </div>
 
             {!usage ? (
                 <div className="h-40 rounded-2xl bg-card/40 animate-pulse" aria-busy="true" aria-label={t("dashboard.usage.loading")} />
             ) : (
-                <div className="space-y-4">
-                    {/* Secondary figures as one line of chips */}
-                    <ul className="flex flex-wrap gap-2 list-none p-0 m-0 text-xs">
-                        {[
-                            { icon: <Coins className="w-3.5 h-3.5" />, text: t("dashboard.usage.totalChip", { total: eur(usage.totals.totalCost) }) },
-                            { icon: <ImageIcon className="w-3.5 h-3.5" />, text: t("dashboard.usage.imagesChip", { count: usage.totals.imageRuns, cost: eur(usage.totals.imageCost) }) },
-                            { icon: <Globe className="w-3.5 h-3.5" />, text: t("dashboard.usage.sitesChip", { count: usage.counts.liveSites, projects: usage.counts.projects }) },
-                            { icon: <Inbox className="w-3.5 h-3.5" />, text: t("dashboard.usage.submissionsChip", { count: usage.counts.formSubmissions }) },
-                        ].map((chip) => (
-                            <li key={chip.text} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/70 px-3 py-1 text-muted-foreground">
-                                <span className="text-primary" aria-hidden="true">{chip.icon}</span>
-                                <span className="text-foreground">{chip.text}</span>
-                            </li>
-                        ))}
-                    </ul>
-
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div>
+                    {/* Desktop: one row of five blocks — two charts, the key figures in the centre, two rankings. */}
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
                         <Card title={t("dashboard.usage.last30")} icon={<Coins className="w-3.5 h-3.5" />} amount={eur(usage.activity.window.totalCost)} sub={t("dashboard.usage.last30Hint")}>
                             <MiniBars
                                 values={days.map((day) => day.totalCost)}
@@ -211,6 +197,25 @@ export function UsageDashboard({ token }: { token: string }) {
                                 ariaLabel={t("dashboard.usage.runsAria", { count: usage.activity.window.runs })}
                             />
                         </Card>
+
+                        <div className="rounded-2xl border border-primary/40 bg-primary/10 p-3 shadow-sm min-w-0 md:col-span-2 xl:col-span-1">
+                            <dl className="grid grid-cols-2 gap-2 h-full">
+                                {[
+                                    { icon: <Coins className="w-4 h-4" />, label: t("dashboard.usage.totalLabel"), value: eur(usage.totals.totalCost) },
+                                    { icon: <ImageIcon className="w-4 h-4" />, label: t("dashboard.usage.imagesLabel"), value: number(usage.totals.imageRuns), hint: eur(usage.totals.imageCost) },
+                                    { icon: <Globe className="w-4 h-4" />, label: t("dashboard.usage.sitesLabel"), value: number(usage.counts.liveSites), hint: t("dashboard.usage.ofProjects", { count: usage.counts.projects }) },
+                                    { icon: <Inbox className="w-4 h-4" />, label: t("dashboard.usage.submissionsLabel"), value: number(usage.counts.formSubmissions) },
+                                ].map((item) => (
+                                    <div key={item.label} className="rounded-xl bg-card/80 px-3 py-2 min-w-0 flex flex-col justify-center">
+                                        <dt className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
+                                            <span className="text-primary shrink-0" aria-hidden="true">{item.icon}</span>{item.label}
+                                        </dt>
+                                        <dd className="text-xl font-semibold tabular-nums text-foreground truncate">{item.value}</dd>
+                                        {item.hint ? <dd className="text-xs text-muted-foreground truncate">{item.hint}</dd> : null}
+                                    </div>
+                                ))}
+                            </dl>
+                        </div>
 
                         <Card title={t("dashboard.usage.topProjects")} icon={<Activity className="w-3.5 h-3.5" />}>
                             <Leaderboard
