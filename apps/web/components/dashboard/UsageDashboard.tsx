@@ -1,0 +1,249 @@
+"use client";
+
+/**
+ * Home dashboard of the signed-in user's own consumption (GET /v1/users/me/usage): key figures,
+ * the last 30 days of AI spend, the projects and models it went to. Sits on the scrolling
+ * dashboard, before the templates; the full-screen Vibe entry above it is untouched.
+ */
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useTranslation } from "react-i18next";
+import { Activity, Coins, Globe, ImageIcon, Inbox, Sparkles } from "lucide-react";
+import { getMyUsage, type AdminUserAnalyticsDto } from "@/lib/api/admin";
+
+function eur(value: number): string {
+    if (value <= 0) return "€0";
+    if (value < 0.01) return `€${value.toFixed(4)}`;
+    if (value < 10) return `€${value.toFixed(2)}`;
+    return `€${value.toFixed(0)}`;
+}
+
+/** A small bar chart: one rounded bar per day, hover shows the day's value. */
+function MiniBars({ values, labels, format, ariaLabel }: { values: number[]; labels: string[]; format: (n: number) => string; ariaLabel: string }) {
+    const [hover, setHover] = useState<number | null>(null);
+    const max = Math.max(0.0001, ...values);
+    const width = 300;
+    const height = 64;
+    const slot = values.length > 0 ? width / values.length : width;
+    const bar = Math.max(2, slot - 2);
+    return (
+        <div className="relative">
+            <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-16" role="img" aria-label={ariaLabel} onMouseLeave={() => setHover(null)}>
+                <line x1={0} x2={width} y1={height - 0.5} y2={height - 0.5} className="stroke-border" strokeWidth={1} />
+                {values.map((value, index) => {
+                    const h = (value / max) * (height - 4);
+                    const x = index * slot + (slot - bar) / 2;
+                    const y = height - h;
+                    const r = Math.min(3, bar / 2, h);
+                    return (
+                        <g key={index}>
+                            {h > 0.5 ? (
+                                <path
+                                    d={`M${x},${height} V${y + r} Q${x},${y} ${x + r},${y} H${x + bar - r} Q${x + bar},${y} ${x + bar},${y + r} V${height} Z`}
+                                    className="fill-primary"
+                                    opacity={hover === null || hover === index ? 1 : 0.4}
+                                />
+                            ) : (
+                                <rect x={x} y={height - 2} width={bar} height={2} rx={1} className="fill-muted" />
+                            )}
+                            <rect x={index * slot} y={0} width={slot} height={height} fill="transparent" onMouseEnter={() => setHover(index)} />
+                        </g>
+                    );
+                })}
+            </svg>
+            {hover !== null ? (
+                <div
+                    className="pointer-events-none absolute -top-7 rounded-md border border-border bg-popover px-2 py-0.5 text-[11px] text-popover-foreground shadow whitespace-nowrap"
+                    style={{ left: `clamp(0rem, ${((hover + 0.5) / values.length) * 100}%, calc(100% - 7rem))` }}
+                >
+                    {labels[hover]} · <span className="tabular-nums">{format(values[hover] ?? 0)}</span>
+                </div>
+            ) : null}
+        </div>
+    );
+}
+
+/** A ranked list: name, amount, and a rounded bar sized to the leader. */
+function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.ReactNode; amount: string; share: number; href?: string; title?: string }>; empty: string }) {
+    if (rows.length === 0) return <p className="text-xs text-muted-foreground">{empty}</p>;
+    return (
+        <ol className="space-y-2.5 list-none p-0 m-0">
+            {rows.map((row, index) => {
+                const body = (
+                    <>
+                        <span className="flex items-baseline justify-between gap-2 text-xs">
+                            <span className="truncate text-foreground" title={row.title}>
+                                <span className="mr-1.5 tabular-nums text-muted-foreground">{index + 1}</span>{row.name}
+                            </span>
+                            <span className="tabular-nums font-medium text-foreground shrink-0">{row.amount}</span>
+                        </span>
+                        <span className="mt-1 block h-2 rounded-full bg-muted/70 overflow-hidden" aria-hidden="true">
+                            <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(4, row.share * 100)}%` }} />
+                        </span>
+                    </>
+                );
+                return (
+                    <li key={row.key}>
+                        {row.href ? (
+                            <Link href={row.href} className="block rounded-md hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{body}</Link>
+                        ) : body}
+                    </li>
+                );
+            })}
+        </ol>
+    );
+}
+
+function Card({ title, icon, amount, sub, children }: { title: string; icon: React.ReactNode; amount?: string; sub?: string; children: React.ReactNode }) {
+    return (
+        <div className="rounded-2xl border border-border bg-card/80 p-4 shadow-sm min-w-0 flex flex-col gap-3">
+            <div className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-muted-foreground">
+                <span className="text-primary" aria-hidden="true">{icon}</span>{title}
+            </div>
+            {amount !== undefined ? (
+                <div>
+                    <div className="text-3xl font-semibold tabular-nums text-foreground leading-none">{amount}</div>
+                    {sub ? <div className="mt-1 text-xs text-muted-foreground">{sub}</div> : null}
+                </div>
+            ) : null}
+            {/* Charts sit at the bottom under their amount; ranked lists start at the top. */}
+            <div className={amount !== undefined ? "mt-auto" : undefined}>{children}</div>
+        </div>
+    );
+}
+
+export function UsageDashboard({ token }: { token: string }) {
+    const { t, i18n } = useTranslation();
+    const [usage, setUsage] = useState<AdminUserAnalyticsDto | null>(null);
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        let live = true;
+        getMyUsage(token).then((data) => { if (live) setUsage(data); }).catch(() => { if (live) setFailed(true); });
+        return () => { live = false; };
+    }, [token]);
+
+    const days = usage?.activity.byDay ?? [];
+    const topProjects = useMemo(
+        () => [...(usage?.activity.byProject ?? [])]
+            .map((project) => ({ ...project, cost: project.totalCost + project.imageCost }))
+            .filter((project) => project.cost > 0)
+            .sort((a, b) => b.cost - a.cost)
+            .slice(0, 5),
+        [usage],
+    );
+    const topCost = topProjects[0]?.cost ?? 0;
+    const number = (n: number) => n.toLocaleString(i18n.language || undefined);
+    const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(i18n.language || undefined, { day: "numeric", month: "short" });
+
+    if (failed) return null;
+
+    return (
+        <section aria-labelledby="usage-title" className="relative overflow-hidden rounded-3xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card/60 to-background p-6 shadow-[0_0_60px_-24px_rgba(99,102,241,0.6)]">
+            <div className="flex flex-wrap items-end justify-between gap-2 mb-5">
+                <div>
+                    <h2 id="usage-title" className="text-lg font-semibold text-foreground">{t("dashboard.usage.title")}</h2>
+                    <p className="text-sm text-muted-foreground">{t("dashboard.usage.subtitle")}</p>
+                </div>
+                {usage?.activity.lastAt ? (
+                    <p className="text-xs text-muted-foreground">{t("dashboard.usage.lastActivity", { date: new Date(usage.activity.lastAt).toLocaleString(i18n.language || undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}</p>
+                ) : null}
+            </div>
+
+            {!usage ? (
+                <div className="h-40 rounded-2xl bg-card/40 animate-pulse" aria-busy="true" aria-label={t("dashboard.usage.loading")} />
+            ) : (
+                <div className="space-y-4">
+                    {/* Secondary figures as one line of chips */}
+                    <ul className="flex flex-wrap gap-2 list-none p-0 m-0 text-xs">
+                        {[
+                            { icon: <Coins className="w-3.5 h-3.5" />, text: t("dashboard.usage.totalChip", { total: eur(usage.totals.totalCost) }) },
+                            { icon: <ImageIcon className="w-3.5 h-3.5" />, text: t("dashboard.usage.imagesChip", { count: usage.totals.imageRuns, cost: eur(usage.totals.imageCost) }) },
+                            { icon: <Globe className="w-3.5 h-3.5" />, text: t("dashboard.usage.sitesChip", { count: usage.counts.liveSites, projects: usage.counts.projects }) },
+                            { icon: <Inbox className="w-3.5 h-3.5" />, text: t("dashboard.usage.submissionsChip", { count: usage.counts.formSubmissions }) },
+                        ].map((chip) => (
+                            <li key={chip.text} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/70 px-3 py-1 text-muted-foreground">
+                                <span className="text-primary" aria-hidden="true">{chip.icon}</span>
+                                <span className="text-foreground">{chip.text}</span>
+                            </li>
+                        ))}
+                    </ul>
+
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                        <Card title={t("dashboard.usage.last30")} icon={<Coins className="w-3.5 h-3.5" />} amount={eur(usage.activity.window.totalCost)} sub={t("dashboard.usage.last30Hint")}>
+                            <MiniBars
+                                values={days.map((day) => day.totalCost)}
+                                labels={days.map((day) => dayLabel(day.day))}
+                                format={eur}
+                                ariaLabel={t("dashboard.usage.chartAria", { total: eur(usage.activity.window.totalCost) })}
+                            />
+                            <details className="mt-2">
+                                <summary className="cursor-pointer text-[11px] text-muted-foreground">{t("dashboard.usage.table")}</summary>
+                                <div className="mt-1 max-h-40 overflow-auto rounded-md border border-border">
+                                    <table className="w-full text-[11px]">
+                                        <caption className="sr-only">{t("dashboard.usage.chartTitle")}</caption>
+                                        <thead className="bg-muted text-muted-foreground sticky top-0">
+                                            <tr>
+                                                <th scope="col" className="text-left font-medium px-2 py-1">{t("dashboard.usage.day")}</th>
+                                                <th scope="col" className="text-right font-medium px-2 py-1">{t("dashboard.usage.cost")}</th>
+                                                <th scope="col" className="text-right font-medium px-2 py-1">{t("dashboard.usage.generations")}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {days.map((day) => (
+                                                <tr key={day.day} className="border-t border-border">
+                                                    <td className="px-2 py-0.5 text-foreground">{dayLabel(day.day)}</td>
+                                                    <td className="px-2 py-0.5 text-right tabular-nums">{eur(day.totalCost)}</td>
+                                                    <td className="px-2 py-0.5 text-right tabular-nums">{day.runs}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </details>
+                        </Card>
+
+                        <Card title={t("dashboard.usage.generations")} icon={<Sparkles className="w-3.5 h-3.5" />} amount={number(usage.activity.window.runs)} sub={t("dashboard.usage.generationsHint", { tokens: number(usage.activity.window.totalTokens) })}>
+                            <MiniBars
+                                values={days.map((day) => day.runs)}
+                                labels={days.map((day) => dayLabel(day.day))}
+                                format={(n) => t("dashboard.usage.runs", { count: n })}
+                                ariaLabel={t("dashboard.usage.runsAria", { count: usage.activity.window.runs })}
+                            />
+                        </Card>
+
+                        <Card title={t("dashboard.usage.topProjects")} icon={<Activity className="w-3.5 h-3.5" />}>
+                            <Leaderboard
+                                empty={t("dashboard.usage.none")}
+                                rows={topProjects.map((project) => ({
+                                    key: project.projectId,
+                                    name: project.projectName ?? t("dashboard.usage.deleted"),
+                                    amount: eur(project.cost),
+                                    share: project.cost / (topCost || 1),
+                                    href: project.projectName ? `/workspace/${project.projectId}` : undefined,
+                                }))}
+                            />
+                        </Card>
+
+                        <Card title={t("dashboard.usage.topModels")} icon={<Sparkles className="w-3.5 h-3.5" />}>
+                            <Leaderboard
+                                empty={t("dashboard.usage.none")}
+                                rows={(() => {
+                                    const models = usage.topModels.slice(0, 5);
+                                    const lead = Math.max(0.0001, ...models.map((model) => model.totalCost));
+                                    return models.map((model) => ({
+                                        key: `${model.kind}-${model.provider}-${model.model}`,
+                                        name: `${model.kind === "image" ? "🖼 " : ""}${model.model.split("/").pop() ?? model.model}`,
+                                        title: `${model.provider} · ${model.model} · ${t("dashboard.usage.modelRuns", { count: model.runs })}`,
+                                        amount: eur(model.totalCost),
+                                        share: model.totalCost / lead,
+                                    }));
+                                })()}
+                            />
+                        </Card>
+                    </div>
+                </div>
+            )}
+        </section>
+    );
+}

@@ -23,6 +23,8 @@ export interface UserGenerationActivity {
     byProject: Array<UserGenerationBucket & { projectId: string; lastAt?: Date }>;
     /** `month` is "YYYY-MM" (UTC), oldest first. */
     byMonth: Array<UserGenerationBucket & { month: string }>;
+    /** Days of the window that had activity ("YYYY-MM-DD", UTC). */
+    byDay?: Array<UserGenerationBucket & { day: string }>;
     window: UserGenerationBucket;
     failedRuns: number;
     firstAt?: Date;
@@ -58,6 +60,8 @@ export interface AdminUserAnalyticsResult extends AiUsageAnalyticsResult {
         windowDays: number;
         window: UserGenerationBucket;
         byMonth: Array<UserGenerationBucket & { month: string }>;
+        /** Every day of the window, zeros included. */
+        byDay: Array<UserGenerationBucket & { day: string }>;
         byProject: Array<UserGenerationBucket & {
             projectId: string;
             /** Absent when the project was deleted: its journal entries remain. */
@@ -74,6 +78,22 @@ export interface AdminUserAnalyticsResult extends AiUsageAnalyticsResult {
         formSubmissions: number;
         backgroundRuns: Record<string, number>;
     };
+}
+
+/** The window's days in order, each with its activity or zeros. */
+export function fillDays(
+    rows: Array<UserGenerationBucket & { day: string }>,
+    windowStart: Date,
+    days: number,
+): Array<UserGenerationBucket & { day: string }> {
+    const byDay = new Map(rows.map((row) => [row.day, row]));
+    const result: Array<UserGenerationBucket & { day: string }> = [];
+    const first = Date.UTC(windowStart.getUTCFullYear(), windowStart.getUTCMonth(), windowStart.getUTCDate());
+    for (let index = 1; index <= days; index += 1) {
+        const day = new Date(first + index * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        result.push(byDay.get(day) ?? { day, runs: 0, failedRuns: 0, totalCost: 0, totalTokens: 0 });
+    }
+    return result;
 }
 
 export class GetAdminUserAnalytics {
@@ -146,6 +166,7 @@ export class GetAdminUserAnalytics {
                 windowDays: USER_ANALYTICS_WINDOW_DAYS,
                 window: activity.window,
                 byMonth: activity.byMonth,
+                byDay: fillDays(activity.byDay ?? [], windowStart, USER_ANALYTICS_WINDOW_DAYS),
                 byProject,
             },
             counts: {
