@@ -296,6 +296,8 @@ export interface AiUsageRecentRequestDto {
     costEur: number;
     totalTokens?: number;
     promptPreview: string;
+    /** Whole prompt (bounded server-side), for "copy". */
+    prompt?: string;
     imageSize?: string;
     mediaResolution?: {
         resolvedCount: number;

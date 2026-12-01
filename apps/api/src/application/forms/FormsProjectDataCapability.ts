@@ -12,6 +12,7 @@ import type {
 import type { FormSubmissionRepository } from "../../domain/repositories/FormSubmissionRepository";
 import type { PreviewSnapshotRepository } from "../../domain/repositories/PreviewSnapshotRepository";
 import type { SiteDeploymentRepository } from "../../domain/repositories/SiteDeploymentRepository";
+import type { EmailOutboxRepository } from "../../domain/repositories/EmailOutboxRepository";
 
 export const FORMS_PROJECT_DATA_CAPABILITY_ID = "forms";
 
@@ -48,6 +49,8 @@ export class FormsProjectDataCapability implements ProjectDataCapability {
         deployments: Pick<SiteDeploymentRepository, "findActiveByProjectId">;
         snapshots: Pick<PreviewSnapshotRepository, "findById">;
         limits: FormSubmissionLimits;
+        /** The owner's notice of each submission (`form-submission:<id>`), shown beside it. */
+        emails?: Pick<EmailOutboxRepository, "deliveriesByKeys">;
     }) {
         const { quota, retentionDays } = deps.limits;
         this.policy = {
@@ -96,10 +99,42 @@ export class FormsProjectDataCapability implements ProjectDataCapability {
         });
     }
 
-    /** One submission as a table row: its field values, then the privacy notice it was sent under. */
+    /**
+     * One submission as a table row: its field values, the e-mail sent to the owner for it (when
+     * known), then the privacy notice it was sent under.
+     */
     toRow(record: ProjectDataRecord): Record<string, unknown> {
         const fields = (record.data.fields ?? {}) as Record<string, unknown>;
-        return { ...fields, privacyNoticeVersion: record.data.privacyNoticeVersion };
+        const email = record.data.ownerEmail as { status: string; at?: string; to: string } | undefined;
+        return {
+            ...fields,
+            ...(email ? { ownerEmail: email.at ? `${email.status} ${email.at} ${email.to}` : `${email.status} ${email.to}` } : {}),
+            privacyNoticeVersion: record.data.privacyNoticeVersion,
+        };
+    }
+
+    /** Attaches the owner's notice e-mail of each submission; a failure only costs the column. */
+    private async withOwnerEmails(scope: ProjectDataScope, records: ProjectDataRecord[]): Promise<ProjectDataRecord[]> {
+        if (!this.deps.emails || records.length === 0) return records;
+        try {
+            const deliveries = await this.deps.emails.deliveriesByKeys(scope.ownerUserId, records.map((record) => `form-submission:${record.id}`));
+            const byKey = new Map(deliveries.map((delivery) => [delivery.idempotencyKey, delivery]));
+            return records.map((record) => {
+                const delivery = byKey.get(`form-submission:${record.id}`);
+                if (!delivery) return record;
+                const at = delivery.sentAt ?? delivery.failedAt;
+                return {
+                    ...record,
+                    data: {
+                        ...record.data,
+                        ownerEmail: { status: delivery.status, ...(at ? { at: at.toISOString() } : {}), to: delivery.toMasked },
+                    },
+                };
+            });
+        } catch (error) {
+            console.warn("[form-capture] e-mail state unavailable", { projectId: scope.projectId, error: error instanceof Error ? error.name : "unknown" });
+            return records;
+        }
     }
 
     async list(scope: ProjectDataScope, query: ProjectDataListQuery): Promise<{ items: ProjectDataRecord[]; total: number }> {
@@ -111,11 +146,15 @@ export class FormsProjectDataCapability implements ProjectDataCapability {
             from: query.from,
             to: query.to,
         });
-        return { items: page.items.map(toRecord), total: page.total };
+        return { items: await this.withOwnerEmails(scope, page.items.map(toRecord)), total: page.total };
     }
 
     async exportRecords(scope: ProjectDataScope, filter: ProjectDataFilter, max: number): Promise<ProjectDataRecord[]> {
-        return (await this.deps.submissions.listNewest(scope, { formId: filter.groupId, search: filter.search, from: filter.from, to: filter.to }, max)).map(toRecord);
+        const records = (await this.deps.submissions.listNewest(scope, { formId: filter.groupId, search: filter.search, from: filter.from, to: filter.to }, max)).map(toRecord);
+        // Export batches of 200 keys (the repository's bound), newest first like the file.
+        const out: ProjectDataRecord[] = [];
+        for (let i = 0; i < records.length; i += 200) out.push(...await this.withOwnerEmails(scope, records.slice(i, i + 200)));
+        return out;
     }
 
     async deleteRecord(scope: ProjectDataScope, recordId: string): Promise<boolean> {

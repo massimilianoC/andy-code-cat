@@ -205,3 +205,13 @@ link of the app carries `?from=andy` (`ownerSiteLink`). Typing the address, a sh
 site is external, whatever the network. (The first rule — the address the owner used the app from
 that day — made every visit from a shared office router internal and was dropped.) The ANALYTICS
 tab has a Refresh button and an opt-in live mode (every 15 s, the server's flush period).
+
+### Form notice e-mail beside each submission (owner request, 2026-12-01)
+
+DATI → Moduli shows, for each submission, the e-mail the owner received for it ("E-mail a te":
+sent / queued / failed, local time, masked address). It is read from the e-mail log by the
+submission's idempotency key (`form-submission:<id>`, `EmailOutboxRepository.deliveriesByKeys`),
+never stored on the submission; CSV and JSON exports carry it too. Submissions from before the
+notices existed, or with notices off, have no value. AI costs: every request has "Copia prompt",
+which copies the whole prompt the model received (the optimised one when optimisation ran,
+bounded at 20,000 characters).

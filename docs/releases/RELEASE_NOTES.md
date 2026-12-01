@@ -10,6 +10,16 @@ database.
 
 ---
 
+## 2026.12.01.16 — Form e-mail status, copy the AI prompt
+
+### Features
+
+- DATI → Moduli: an "E-mail a te" column shows the notice e-mail sent for each submission (status,
+  time, masked address); exports carry it too.
+- AI costs: "Copia prompt" copies the whole prompt each request sent to the model.
+
+---
+
 ## 2026.12.01.15 — Internal visits by link, live analytics
 
 ### Fixes

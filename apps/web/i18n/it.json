@@ -1312,7 +1312,9 @@
     "technicalSummaryTitle": "Riepilogo tecnico",
     "technicalSummarySubtitle": "Utile per admin/support senza aprire i log grezzi",
     "requestId": "ID richiesta",
-    "imageSize": "Dimensione immagine"
+    "imageSize": "Dimensione immagine",
+    "copyPrompt": "Copia prompt",
+    "copied": "Copiato"
   },
   "recovery": {
     "title": "La generazione si è interrotta",
@@ -1441,7 +1443,9 @@
       "createdAt": "Salvato il",
       "group": "Gruppo",
       "data": "Dati",
-      "actions": "Azioni"
+      "actions": "Azioni",
+      "ownerEmail": "E-mail a te",
+      "privacyNoticeVersion": "Informativa"
     },
     "view": "Vedi record",
     "delete": "Elimina record",
@@ -1488,7 +1492,13 @@
     "to": "Al",
     "rowsInView_one": "riga",
     "rowsInView_other": "righe",
-    "export": "Esporta"
+    "export": "Esporta",
+    "emailStatus": {
+      "sent": "✓ Inviata",
+      "queued": "In coda",
+      "sending": "In invio",
+      "failed": "Non riuscita"
+    }
   },
   "projectRecords": {
     "collections": "Collezioni",
