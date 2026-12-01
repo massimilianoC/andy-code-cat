@@ -55,6 +55,15 @@ export interface EmailOutboxItem {
     failedAt?: Date;
 }
 
+/** What the owner sees of one e-mail sent for them (e.g. the notice of a form submission). */
+export interface EmailDelivery {
+    idempotencyKey: string;
+    status: EmailStatus;
+    toMasked: string;
+    sentAt?: Date;
+    failedAt?: Date;
+}
+
 /** Superadmin view of the log; metadata only, never bodies. */
 export interface EmailLogQuery {
     status?: EmailStatus;

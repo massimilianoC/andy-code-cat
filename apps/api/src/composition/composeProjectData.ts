@@ -20,6 +20,7 @@ import { MongoLeaderboardRepository } from "../infra/repositories/MongoLeaderboa
 import { MongoPreviewSnapshotRepository } from "../infra/repositories/MongoPreviewSnapshotRepository";
 import { MongoSiteDeploymentRepository } from "../infra/repositories/MongoSiteDeploymentRepository";
 import { formSubmissionLimits } from "./formSubmissionLimits";
+import { MongoEmailOutboxRepository } from "../infra/repositories/MongoEmailOutboxRepository";
 
 export function composeProjectDataCapabilities(): ProjectDataCapability[] {
     return [
@@ -31,6 +32,7 @@ export function composeProjectDataCapabilities(): ProjectDataCapability[] {
             deployments: new MongoSiteDeploymentRepository(),
             snapshots: new MongoPreviewSnapshotRepository(),
             limits: formSubmissionLimits(),
+            emails: new MongoEmailOutboxRepository(),
         }),
     ];
 }

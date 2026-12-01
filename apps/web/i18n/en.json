@@ -1312,7 +1312,9 @@
     "technicalSummaryTitle": "Technical summary",
     "technicalSummarySubtitle": "Useful for admin/support review without opening raw logs",
     "requestId": "Request ID",
-    "imageSize": "Image size"
+    "imageSize": "Image size",
+    "copyPrompt": "Copy prompt",
+    "copied": "Copied"
   },
   "recovery": {
     "title": "The generation stopped",
@@ -1441,7 +1443,9 @@
       "createdAt": "Saved at",
       "group": "Group",
       "data": "Data",
-      "actions": "Actions"
+      "actions": "Actions",
+      "ownerEmail": "E-mail to you",
+      "privacyNoticeVersion": "Privacy notice"
     },
     "view": "View record",
     "delete": "Delete record",
@@ -1488,7 +1492,13 @@
     "to": "To",
     "rowsInView_one": "row",
     "rowsInView_other": "rows",
-    "export": "Export"
+    "export": "Export",
+    "emailStatus": {
+      "sent": "✓ Sent",
+      "queued": "Queued",
+      "sending": "Sending",
+      "failed": "Failed"
+    }
   },
   "projectRecords": {
     "collections": "Collections",

@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import type { Collection, Filter } from "mongodb";
 import { getDb } from "../db/mongo";
-import type { EmailLogQuery, EmailOutboxItem, EmailType, NewEmailOutboxItem } from "../../domain/email/Email";
+import type { EmailDelivery, EmailLogQuery, EmailOutboxItem, EmailType, NewEmailOutboxItem } from "../../domain/email/Email";
 import { dateRangeCondition } from "./dateRangeFilter";
 import type { EmailOutboxRepository } from "../../domain/repositories/EmailOutboxRepository";
 import { hashEmail, maskEmail } from "../../application/email/emailAddress";
@@ -60,6 +60,22 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
             if ((error as { code?: number }).code === 11000) return false;
             throw error;
         }
+    }
+
+    async deliveriesByKeys(ownerUserId: string, keys: string[]): Promise<EmailDelivery[]> {
+        if (keys.length === 0) return [];
+        const col = await this.col();
+        const docs = await col.find(
+            { ownerUserId, idempotencyKey: { $in: keys.slice(0, 200) } },
+            { projection: { idempotencyKey: 1, status: 1, toMasked: 1, sentAt: 1, failedAt: 1 } },
+        ).toArray();
+        return docs.map((doc) => ({
+            idempotencyKey: doc.idempotencyKey,
+            status: doc.status,
+            toMasked: doc.toMasked,
+            ...(doc.sentAt ? { sentAt: doc.sentAt } : {}),
+            ...(doc.failedAt ? { failedAt: doc.failedAt } : {}),
+        }));
     }
 
     async countSince(type: EmailType, projectId: string, since: Date): Promise<number> {

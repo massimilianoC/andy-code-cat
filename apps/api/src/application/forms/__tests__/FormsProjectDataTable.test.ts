@@ -17,7 +17,7 @@ const stored = [
     submission("s2", { email: "luca@example.com", nome: "Luca" }),
 ];
 
-function capability() {
+function capability(emails?: ConstructorParameters<typeof FormsProjectDataCapability>[0]["emails"]) {
     return new FormsProjectDataCapability({
         submissions: {
             groups: async () => [{ formId: "contatti", records: 2, lastWriteAt: at }],
@@ -42,6 +42,7 @@ function capability() {
             }) as never,
         },
         limits: { quota: { maxPerForm: 10, maxPerProject: 10, maxBytesPerProject: 1000 }, retentionDays: 365 } as never,
+        emails,
     });
 }
 
@@ -81,5 +82,28 @@ describe("form submissions as a table", () => {
         const document = JSON.parse(file.body) as { records: Array<{ data: { fields: unknown }; row?: unknown }> };
         expect(document.records[0]!.data.fields).toEqual({ nome: "Ada", email: "ada@example.com", messaggio: "Torta; sabato" });
         expect(document.records[0]!.row).toBeUndefined();
+    });
+
+    it("shows the owner's notice e-mail of each submission: status, time and masked address", async () => {
+        const asked: Array<{ owner: string; keys: string[] }> = [];
+        const manage = new ManageProjectData(new ProjectDataRegistry([capability({
+            deliveriesByKeys: async (owner, keys) => {
+                asked.push({ owner, keys });
+                return [{ idempotencyKey: "form-submission:s1", status: "sent", toMasked: "o***@example.com", sentAt: new Date("2026-12-01T09:00:05.000Z") }];
+            },
+        })]));
+        const page = await manage.list(scope, "forms", { page: 1, limit: 50 });
+        expect(asked).toEqual([{ owner: "owner-1", keys: ["form-submission:s1", "form-submission:s2"] }]);
+        expect(page.items[0]!.data.ownerEmail).toEqual({ status: "sent", at: "2026-12-01T09:00:05.000Z", to: "o***@example.com" });
+        expect(page.items[0]!.row!.ownerEmail).toBe("sent 2026-12-01T09:00:05.000Z o***@example.com");
+        // No e-mail for this one (notices off, or sent before the feature): no column value.
+        expect(page.items[1]!.row!.ownerEmail).toBeUndefined();
+    });
+
+    it("lists the submissions even when the e-mail log cannot be read", async () => {
+        const manage = new ManageProjectData(new ProjectDataRegistry([capability({ deliveriesByKeys: async () => { throw new Error("down"); } })]));
+        const page = await manage.list(scope, "forms", { page: 1, limit: 50 });
+        expect(page.items).toHaveLength(2);
+        expect(page.items[0]!.data.ownerEmail).toBeUndefined();
     });
 });

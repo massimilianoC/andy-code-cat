@@ -292,7 +292,21 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
     const selectionCount = activeGroup ? activeGroup.records : active?.records ?? 0;
     const hasAnyRecord = (active?.records ?? 0) > 0;
     // Flat rows (forms): one column per field. Otherwise one "data" column with a preview.
-    const columns = tableColumns(active?.groups ?? [], groupId, (records?.items ?? []).map((item) => item.row));
+    // Platform columns (not the form's own fields) get a readable name.
+    const platformLabels: Record<string, string> = {
+        ownerEmail: t("projectData.columns.ownerEmail"),
+        privacyNoticeVersion: t("projectData.columns.privacyNoticeVersion"),
+    };
+    const columns = tableColumns(active?.groups ?? [], groupId, (records?.items ?? []).map((item) => item.row))
+        .map((column) => (platformLabels[column.key] && column.label === column.key ? { ...column, label: platformLabels[column.key] } : column));
+    const ownerEmailCell = (data: Record<string, unknown>): { text: string; tone: string; title: string } | null => {
+        const email = data.ownerEmail as { status?: string; at?: string; to?: string } | undefined;
+        if (!email?.status) return null;
+        const when = email.at ? formatDate(email.at) : "";
+        const label = t(`projectData.emailStatus.${email.status}`, { defaultValue: email.status });
+        const tone = email.status === "sent" ? "text-emerald-400" : email.status === "failed" ? "text-destructive" : "text-amber-400";
+        return { text: [label, when].filter(Boolean).join(" · "), tone, title: [label, when, email.to].filter(Boolean).join(" · ") };
+    };
     const showGroupColumn = (!groupId && (active?.groups.length ?? 0) > 1) || columns.length === 0;
     const groupLabel = (id: string) => active?.groups.find((group) => group.id === id)?.label ?? id;
 
@@ -462,6 +476,8 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                                                         {showGroupColumn ? <td className="px-3 py-2 whitespace-nowrap border-r border-border/40"><Badge variant="outline">{groupLabel(record.groupId)}</Badge></td> : null}
                                                         {columns.length > 0
                                                             ? columns.map((column) => {
+                                                                const email = column.key === "ownerEmail" ? ownerEmailCell(record.data) : null;
+                                                                if (email) return <td key={column.key} className={cn("px-3 py-2 whitespace-nowrap border-r border-border/40", email.tone)} title={email.title}>{email.text}</td>;
                                                                 const text = cellText(record.row?.[column.key]);
                                                                 return <td key={column.key} className={cn("px-3 py-2 max-w-[18rem] truncate border-r border-border/40", text === "—" ? "text-muted-foreground/60" : "text-foreground")} title={text}>{text}</td>;
                                                             })

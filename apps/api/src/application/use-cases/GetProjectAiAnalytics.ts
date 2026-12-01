@@ -11,6 +11,8 @@ export interface AiUsageRecentRequest {
     costEur: number;
     totalTokens?: number;
     promptPreview: string;
+    /** The whole prompt the model received (the optimised one, when optimisation ran), to copy. */
+    prompt: string;
     imageSize?: string;
     mediaResolution?: {
         resolvedCount: number;
@@ -51,6 +53,12 @@ function clipPrompt(value: string | undefined, max = 140): string {
     return trimmed.length > max ? `${trimmed.slice(0, max - 1)}…` : trimmed;
 }
 
+/** Whole, but bounded: a prompt pasted from a document stays copyable without bloating the list. */
+function fullPrompt(value: string | undefined, max = 20_000): string {
+    const trimmed = value?.trim() ?? "";
+    return trimmed.length > max ? trimmed.slice(0, max) : trimmed;
+}
+
 type LlmSummary = Awaited<ReturnType<PromptExecutionLogRepository["summarizeByProject"]>>;
 type LlmEntry = Awaited<ReturnType<PromptExecutionLogRepository["listRecentByProject"]>>[number];
 type ImageSummary = Awaited<ReturnType<ProjectAssetRepository["summarizeGenerationByProject"]>>;
@@ -73,6 +81,7 @@ export function buildAiUsageAnalytics(
             costEur: entry.costEstimate?.amount ?? 0,
             totalTokens: entry.usage?.totalTokens,
             promptPreview: clipPrompt(entry.inputPrompt),
+            prompt: fullPrompt(entry.inputPrompt),
             mediaResolution: entry.mediaResolutionSummary
                 ? {
                     resolvedCount: entry.mediaResolutionSummary.resolvedCount,
@@ -91,6 +100,7 @@ export function buildAiUsageAnalytics(
             costEur: entry.generationMetadata?.cost?.amount ?? 0,
             totalTokens: entry.generationMetadata?.tokenUsage?.totalTokens,
             promptPreview: clipPrompt(entry.generationPrompt ?? entry.label ?? entry.originalName),
+            prompt: fullPrompt(entry.generationPrompt),
             imageSize: entry.generationMetadata?.imageSize,
         })),
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())

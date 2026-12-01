@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check, Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +21,31 @@ interface AiUsageSummaryPanelProps {
     compact?: boolean;
     /** When provided, the "Total cost" KPI becomes a clickable CostBadge opening the ledger drawer. */
     projectId?: string;
+}
+
+
+/** Copies the whole prompt of a request (the optimised one when optimisation ran). */
+function CopyPromptButton({ text, label, copiedLabel }: { text: string; label: string; copiedLabel: string }) {
+    const [copied, setCopied] = useState(false);
+    if (!text) return null;
+    return (
+        <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-6 gap-1 px-2 text-[10px]"
+            title={label}
+            onClick={() => {
+                void navigator.clipboard?.writeText(text).then(() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                }).catch(() => {});
+            }}
+        >
+            {copied ? <Check className="h-3 w-3" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+            {copied ? copiedLabel : label}
+        </Button>
+    );
 }
 
 function formatMoney(amount: number | undefined): string {
@@ -134,6 +160,7 @@ export default function AiUsageSummaryPanel({
                                                     </Badge>
                                                     <span className="text-xs font-medium text-foreground">{entry.model ?? entry.provider}</span>
                                                     <span className="ml-auto text-xs text-muted-foreground">{formatMoney(entry.costEur)}</span>
+                                                    <CopyPromptButton text={entry.prompt ?? ""} label={t("aiUsagePanel.copyPrompt")} copiedLabel={t("aiUsagePanel.copied")} />
                                                 </div>
                                                 <p className="mt-2 text-sm text-foreground">{entry.promptPreview || t("aiUsagePanel.noPromptPreview")}</p>
                                                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -245,9 +272,12 @@ export default function AiUsageSummaryPanel({
                                     subtitle={t("aiUsagePanel.promptPreviewSubtitle")}
                                     defaultOpen
                                 >
-                                    <p className="whitespace-pre-wrap text-sm text-foreground">
-                                        {selectedRequest.promptPreview || t("aiUsagePanel.noPromptPreview")}
-                                    </p>
+                                    <div className="space-y-2">
+                                        <CopyPromptButton text={selectedRequest.prompt ?? ""} label={t("aiUsagePanel.copyPrompt")} copiedLabel={t("aiUsagePanel.copied")} />
+                                        <p className="whitespace-pre-wrap text-sm text-foreground">
+                                            {selectedRequest.prompt || selectedRequest.promptPreview || t("aiUsagePanel.noPromptPreview")}
+                                        </p>
+                                    </div>
                                 </DisclosurePanel>
 
                                 <DisclosurePanel
