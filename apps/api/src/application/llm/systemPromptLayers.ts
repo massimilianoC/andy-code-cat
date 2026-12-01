@@ -1,4 +1,4 @@
-import { ANDY_SITE_PROMPT_BLOCK, ARCADE_GAME_PRESET_IDS } from "@andy-code-cat/contracts";
+import { ANDY_DATA_PROMPT_BLOCK, ANDY_SITE_PROMPT_BLOCK, ARCADE_GAME_PRESET_IDS, presetUsesSiteData } from "@andy-code-cat/contracts";
 import { PRESET_MAP, type ProjectPreset } from "../../domain/entities/ProjectPreset";
 import type { ProjectAsset } from "../../domain/entities/ProjectAsset";
 import type { AssetEnrichmentTrace } from "../../domain/entities/AssetEnrichmentTrace";
@@ -243,6 +243,9 @@ export function buildServiceContractLayer(input: {
     // contract reaches every preset, except Arcade games, which are one screen without forms.
     const formsEnabled = !isArcadeGamePreset(input.presetId) || input.enabledCapabilities?.includes("forms");
     if (!formsEnabled) return "";
+    // Site data (D3b): presets that keep repeated content as project records declare collections
+    // in the same manifest, version 2.
+    const data = presetUsesSiteData(input.presetId);
 
     return [
         "## LAYER V — DECLARATIVE SERVICE CONTRACT",
@@ -257,7 +260,9 @@ export function buildServiceContractLayer(input: {
         "- Never emit an endpoint, recipient email, credential, SMTP setting, retention value, or legal claim.",
         "",
         "TOP-LEVEL RESPONSE FIELD:",
-        "- serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.",
+        data
+            ? "- serviceManifest must be service-manifest-v2 when a form or a data collection is present (forms and collections in the same manifest, the other one null); otherwise return null."
+            : "- serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.",
         "- serviceManifest appears ONLY in the top-level JSON response field. Never paste, comment, serialize, or append it inside artifacts.html, artifacts.css, or artifacts.js.",
         "- forms: 1..5; steps per form: 1..5; visible fields per step: 1..5; fields per form: max 20.",
         "- IDs are lowercase kebab-case and unique in their scope.",
@@ -268,6 +273,7 @@ export function buildServiceContractLayer(input: {
         "- successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.",
         "",
         "Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.",
+        ...(data ? ["", ANDY_DATA_PROMPT_BLOCK] : []),
     ].join("\n");
 }
 

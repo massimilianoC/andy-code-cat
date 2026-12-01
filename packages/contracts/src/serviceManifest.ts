@@ -1,4 +1,12 @@
 import { z } from "zod";
+import {
+    SITE_DATA_COLLECTIONS_JSON_SCHEMA,
+    SITE_DATA_LIMITS,
+    normalizeSiteDataSeed,
+    refineSiteDataCollections,
+    siteDataCollectionDeclarationSchema,
+    type SiteDataCollectionDeclaration,
+} from "./siteData";
 
 /**
  * Declarative service contract emitted by the LLM. It describes user intent and
@@ -221,19 +229,88 @@ const formDefinitionJsonSchema = {
 /**
  * Provider-facing strict JSON Schema. Optional Zod fields are represented as
  * required nullable properties because strict structured-output providers
- * require every object property to appear in `required`.
+ * require every object property to appear in `required`. One schema for both
+ * versions: `forms` and `collections` are each an array or null.
  */
 export const SERVICE_MANIFEST_JSON_SCHEMA = {
     type: "object",
     properties: {
-        version: { type: "string", enum: ["service-manifest-v1"] },
-        forms: { type: "array", minItems: 1, maxItems: 5, items: formDefinitionJsonSchema },
+        version: { type: "string", enum: ["service-manifest-v1", "service-manifest-v2"] },
+        forms: { anyOf: [{ type: "array", minItems: 1, maxItems: 5, items: formDefinitionJsonSchema }, { type: "null" }] },
+        collections: SITE_DATA_COLLECTIONS_JSON_SCHEMA,
     },
-    required: ["version", "forms"],
+    required: ["version", "forms", "collections"],
     additionalProperties: false,
 } as const;
 
+/**
+ * `service-manifest-v2` (PROMPT_PIPELINE_AND_CONTRACTS_REVIEW §8.2): forms as in v1, plus the data
+ * collections the site reads (D3b). At least one of the two is non-empty. The reader accepts v1
+ * and v2; stored versions keep what they have.
+ */
+export const serviceManifestV2Schema = z.object({
+    version: z.literal("service-manifest-v2"),
+    forms: z.array(formDefinitionSchema).max(5).optional(),
+    collections: z.array(siteDataCollectionDeclarationSchema).max(SITE_DATA_LIMITS.collectionsPerManifest).optional(),
+}).strict().superRefine((manifest, context) => {
+    if (!manifest.forms?.length && !manifest.collections?.length) {
+        context.addIssue({ code: z.ZodIssueCode.custom, path: [], message: "a manifest declares at least one form or collection" });
+    }
+    const ids = new Set<string>();
+    for (const [index, form] of (manifest.forms ?? []).entries()) {
+        if (ids.has(form.id)) {
+            context.addIssue({ code: z.ZodIssueCode.custom, path: ["forms", index, "id"], message: "form ids must be unique" });
+        }
+        ids.add(form.id);
+    }
+    refineSiteDataCollections(manifest.collections ?? [], context);
+});
+
+export const serviceManifestAnySchema = z.union([serviceManifestSchema, serviceManifestV2Schema]);
+
 export type ServiceManifestV1 = z.infer<typeof serviceManifestSchema>;
+export type ServiceManifestV2 = z.infer<typeof serviceManifestV2Schema>;
+export type ServiceManifest = ServiceManifestV1 | ServiceManifestV2;
+
+/** The forms of a manifest of either version, as the form runtime reads them (v1 shape), or undefined. */
+export function formsManifestOf(manifest: ServiceManifest | null | undefined): ServiceManifestV1 | undefined {
+    if (!manifest) return undefined;
+    if (manifest.version === "service-manifest-v1") return manifest;
+    return manifest.forms && manifest.forms.length > 0 ? { version: "service-manifest-v1", forms: manifest.forms } : undefined;
+}
+
+/** The data collections a manifest declares (none for v1). */
+export function collectionsOf(manifest: ServiceManifest | null | undefined): SiteDataCollectionDeclaration[] {
+    return manifest && manifest.version === "service-manifest-v2" ? manifest.collections ?? [] : [];
+}
+
+export type ServiceManifestParseResult =
+    | { success: true; data: ServiceManifest }
+    | { success: false; issues: string[] };
+
+/**
+ * Reads what the model returned: lossless repairs first (oversized form steps split, seed objects
+ * turned into pairs, a v1 manifest carrying collections read as v2, empty parts dropped), then the
+ * schema of its version. Null when nothing is declared at all.
+ */
+export function parseServiceManifest(candidate: unknown): ServiceManifestParseResult | null {
+    if (candidate === undefined || candidate === null) return null;
+    if (typeof candidate !== "object" || Array.isArray(candidate)) return { success: false, issues: [": not an object"] };
+    const repaired = { ...(splitOversizedFormSteps(candidate) as Record<string, unknown>) };
+    if (Array.isArray(repaired.forms) && repaired.forms.length === 0) delete repaired.forms;
+    if (repaired.collections === null || (Array.isArray(repaired.collections) && repaired.collections.length === 0)) delete repaired.collections;
+    if (repaired.forms === null) delete repaired.forms;
+    if (repaired.forms === undefined && repaired.collections === undefined) return null;
+    if (repaired.collections !== undefined) {
+        repaired.collections = normalizeSiteDataSeed(repaired.collections);
+        if (repaired.version === "service-manifest-v1") repaired.version = "service-manifest-v2";
+    }
+    const schema = repaired.version === "service-manifest-v2" ? serviceManifestV2Schema : serviceManifestSchema;
+    const parsed = schema.safeParse(repaired);
+    return parsed.success
+        ? { success: true, data: parsed.data }
+        : { success: false, issues: parsed.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.message}`) };
+}
 export type FormDefinitionV1 = z.infer<typeof formDefinitionSchema>;
 export type FormFieldV1 = z.infer<typeof formFieldSchema>;
 

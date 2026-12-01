@@ -31,6 +31,7 @@ import { createLeaderboardRoutes } from "./presentation/http/routes/leaderboardR
 import { createArcadeSaveRoutes } from "./presentation/http/routes/arcadeSaveRoutes";
 import { createProjectDataRoutes } from "./presentation/http/routes/projectDataRoutes";
 import { createProjectRecordsRoutes } from "./presentation/http/routes/projectRecordsRoutes";
+import { createSiteDataRoutes } from "./presentation/http/routes/siteDataRoutes";
 import { createDatasetRoutes } from "./presentation/http/routes/datasetRoutes";
 import { createDidacticRoutes } from "./presentation/http/routes/didacticRoutes";
 import { createFormServiceRoutes } from "./presentation/http/routes/formServiceRoutes";
@@ -72,7 +73,7 @@ export function createApp() {
     // Publish routes are created up-front so the PUBLIC check-slug router can be
     // mounted before any router that applies a global authMiddleware. The auth-protected
     // apiRouter and the static /p router are mounted later, at their normal positions.
-    const { apiRouter: publishApi, staticRouter: publishStatic, publicRouter: publishPublic, siteRouter: publishSites, formSubmitRouter: publishFormSubmit, siteHostGate } = createPublishRoutes();
+    const { apiRouter: publishApi, staticRouter: publishStatic, publicRouter: publishPublic, siteRouter: publishSites, formSubmitRouter: publishFormSubmit, siteDataRouter: publishSiteData, siteHostGate } = createPublishRoutes();
 
     // A site's own subdomain reaches only that site's pages, /health, public media and its form
     // submit — never /v1 (createPublishRoutes, "A site's own subdomain").
@@ -81,6 +82,8 @@ export function createApp() {
     // Public capture submit (POST /p/:publishId/_pf/forms/:formId/submit). Before the global JSON
     // parser so its own 16 KB body limit applies, not the 8 MB one (docs/specs/FORMS_CAPTURE.md).
     app.use("/p", publishFormSubmit);
+    // Public read of a published site's records (GET /p/:publishId/_pf/data/:collectionId[/:key], D3b).
+    app.use("/p", publishSiteData);
 
     app.use(express.json({ limit: "8mb" }));
 
@@ -116,6 +119,7 @@ export function createApp() {
     app.use("/v1", createArcadeSaveRoutes());
     app.use("/v1", createProjectDataRoutes());
     app.use("/v1", createProjectRecordsRoutes());
+    app.use("/v1", createSiteDataRoutes());
     app.use("/v1", createDidacticRoutes());
     app.use("/v1", createDatasetRoutes());
 

@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { serviceManifestSchema, type FormSubmissionErrorCode, type FormSubmissionIssue } from "@andy-code-cat/contracts";
+import { formsManifestOf, parseServiceManifest, type FormSubmissionErrorCode, type FormSubmissionIssue } from "@andy-code-cat/contracts";
 import type { PreviewSnapshotRepository } from "../../domain/repositories/PreviewSnapshotRepository";
 import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
 import type { SiteDeploymentRepository } from "../../domain/repositories/SiteDeploymentRepository";
@@ -101,8 +101,8 @@ export class SubmitPublishedForm {
         // The manifest of the DEPLOYED snapshot — not the project's active version — is what the
         // visitor's page was built from, so it is the only definition a submission is checked against.
         const snapshot = await this.deps.snapshots.findById(deployment.projectId, deployment.snapshotId);
-        const manifest = snapshot?.serviceManifest ? serviceManifestSchema.safeParse(snapshot.serviceManifest) : null;
-        const form = manifest?.success ? manifest.data.forms.find((candidate) => candidate.id === input.formId) : undefined;
+        const manifest = parseServiceManifest(snapshot?.serviceManifest);
+        const form = manifest?.success ? formsManifestOf(manifest.data)?.forms.find((candidate) => candidate.id === input.formId) : undefined;
         if (!form) return refuse(404, "FORM_NOT_FOUND");
 
         const validation = validateFormSubmission(form, input.fields);

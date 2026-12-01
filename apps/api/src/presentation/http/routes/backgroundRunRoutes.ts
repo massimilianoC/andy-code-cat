@@ -77,6 +77,7 @@ export function toBackgroundRunDto(run: BackgroundRun, estimate: BackgroundRunEs
         site: publish
             ? { publishId: publish.publishId, publicUrl: publish.publicUrl, proposedSlug: publish.proposedSlug }
             : undefined,
+        ...(run.outputs.publishHeld ? { publishHeld: run.outputs.publishHeld } : {}),
         error: run.error,
     };
 }

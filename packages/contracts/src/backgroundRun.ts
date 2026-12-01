@@ -102,6 +102,33 @@ export interface BackgroundRunEstimateDto {
     generationExpectedTokens: number;
 }
 
+/**
+ * Why a finished Vibe run left its site unpublished although the generation succeeded: the version
+ * reads data collections the owner has not approved (`DATA_COLLECTIONS_NOT_APPROVED`), or would
+ * retype a stored field (`DATA_SCHEMA_CONFLICT`). Nothing was published or imported; the owner acts
+ * in the Workspace (D3b, PROJECT_DATA_STORE.md §9.2).
+ */
+export const BACKGROUND_RUN_PUBLISH_HELD_CODES = ["DATA_COLLECTIONS_NOT_APPROVED", "DATA_SCHEMA_CONFLICT"] as const;
+export type BackgroundRunPublishHeldCode = (typeof BACKGROUND_RUN_PUBLISH_HELD_CODES)[number];
+
+export interface BackgroundRunPublishHeldDto {
+    code: BackgroundRunPublishHeldCode;
+    snapshotId: string;
+    /** Ids of the collections concerned. */
+    collections: string[];
+}
+
+/** Query parameter of the Workspace deep link that opens the data approval of a version. */
+export const WORKSPACE_APPROVE_DATA_PARAM = "approveData";
+
+/** The Workspace deep link of a project; with a held publish for approval, it opens the approval dialog. */
+export function backgroundRunWorkspacePath(projectId: string, conversationId: string | undefined, held?: BackgroundRunPublishHeldDto): string {
+    const params: string[] = [];
+    if (conversationId) params.push(`conv=${encodeURIComponent(conversationId)}`);
+    if (held?.code === "DATA_COLLECTIONS_NOT_APPROVED") params.push(`${WORKSPACE_APPROVE_DATA_PARAM}=${encodeURIComponent(held.snapshotId)}`);
+    return `/workspace/${projectId}${params.length ? `?${params.join("&")}` : ""}`;
+}
+
 export interface BackgroundRunDto {
     id: string;
     kind: BackgroundRunKind;
@@ -129,6 +156,8 @@ export interface BackgroundRunDto {
         /** A free, valid slug the user may adopt with one click (nothing is reserved). */
         proposedSlug?: string;
     };
+    /** Done without a site: the publish waits for the owner (data approval). Never an error. */
+    publishHeld?: BackgroundRunPublishHeldDto;
     /** `details`: structured facts of a refusal the client acts on (e.g. ARTIFACT_CONTEXT_TOO_LARGE). */
     error?: { code: string; message: string; step?: BackgroundRunStatus; details?: Record<string, unknown> };
 }

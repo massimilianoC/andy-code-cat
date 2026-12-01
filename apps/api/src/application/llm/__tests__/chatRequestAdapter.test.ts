@@ -135,11 +135,18 @@ describe("buildChatCompletionRequestBody", () => {
             json_schema: { schema: { properties: Record<string, any> } };
         };
         const serviceSchema = responseFormat.json_schema.schema.properties.serviceManifest.anyOf[0];
-        const fieldSchema = serviceSchema.properties.forms.items.properties.steps.items.properties.fields.items;
-        expect(serviceSchema.properties.forms.maxItems).toBe(5);
+        const formsSchema = serviceSchema.properties.forms.anyOf[0];
+        const fieldSchema = formsSchema.items.properties.steps.items.properties.fields.items;
+        expect(formsSchema.maxItems).toBe(5);
         expect(fieldSchema.additionalProperties).toBe(false);
         expect(fieldSchema.required).toContain("dataCategory");
         expect(fieldSchema.properties.type.enum).toContain("email");
+        // v2: data collections, every object closed and every property required (strict providers).
+        expect(serviceSchema.properties.version.enum).toEqual(["service-manifest-v1", "service-manifest-v2"]);
+        expect(serviceSchema.required).toEqual(["version", "forms", "collections"]);
+        const collectionSchema = serviceSchema.properties.collections.anyOf[0].items;
+        expect(collectionSchema.additionalProperties).toBe(false);
+        expect(collectionSchema.properties.seed.items.properties.values.items.additionalProperties).toBe(false);
     });
 
     it("falls back to JSON mode for OpenRouter models that only advertise response_format", () => {

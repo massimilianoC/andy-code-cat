@@ -330,6 +330,8 @@ export default function RecordsPanel({ projectId, token, onChanged }: RecordsPan
                                                     <button type="button" className="text-left text-foreground hover:underline" onClick={() => setEditing(record)}>
                                                         {recordTitle(definition, record)}
                                                     </button>
+                                                    {/* The key a site links with (D3b): fixed once the record exists. */}
+                                                    <span className="block text-xs text-muted-foreground font-mono truncate" title={record.key}>{record.key}</span>
                                                 </td>
                                                 {definition.kind === "content" ? (
                                                     <td className="px-3 py-2 whitespace-nowrap">

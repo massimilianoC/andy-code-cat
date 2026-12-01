@@ -1,3 +1,5 @@
+import { createPublishedSiteDataRouter } from "./publishedSiteDataRoutes";
+import { composeReadPublishedSiteData } from "../../../composition/composeSiteData";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import path from "path";
 import fs from "fs";
@@ -149,7 +151,11 @@ export function createPublishRoutes() {
                     formSettings: project?.serviceConfig?.forms,
                 });
 
-                res.status(201).json(toDto(deployment, await publicSites()));
+                res.status(201).json({
+                    ...toDto(deployment, await publicSites()),
+                    // Site data: example records of this version that were not imported (D3b §8.3).
+                    ...(deployment.seedIgnored ? { seedIgnored: deployment.seedIgnored } : {}),
+                });
             } catch (error) {
                 next(error);
             }
@@ -684,6 +690,8 @@ export function createPublishRoutes() {
         { method: "GET", pattern: /^\/health$/ },
         { method: "GET", pattern: /^\/p\/media\/[^/]+$/ },
         { method: "POST", pattern: /^\/p\/[a-z0-9]{6,12}\/_pf\/forms\/[^/]+\/submit$/ },
+        // Site data (D3b): the site's own records, read-only. ReadPublishedSiteData refuses any other site's.
+        { method: "GET", pattern: /^\/p\/[a-z0-9]{6,12}\/_pf\/data\/[a-z][a-z0-9-]{0,31}(?:\/[a-z0-9-]{1,48})?$/ },
         { method: "GET", pattern: /^\/(?:data\/)?[^/]*$/ },
     ];
 
@@ -703,5 +711,7 @@ export function createPublishRoutes() {
         }
     }
 
-    return { apiRouter, staticRouter, publicRouter, siteRouter, formSubmitRouter, siteHostGate };
+    const siteDataRouter = createPublishedSiteDataRouter({ read: composeReadPublishedSiteData(), isSiteHost });
+
+    return { apiRouter, staticRouter, publicRouter, siteRouter, formSubmitRouter, siteDataRouter, siteHostGate };
 }

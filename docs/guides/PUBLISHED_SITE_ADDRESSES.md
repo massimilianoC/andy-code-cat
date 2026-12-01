@@ -84,7 +84,9 @@ credential in the visitor's browser require ([Project Data Store](../specs/PROJE
 - `{label}.{publicDomain}` serves the site named by the label (its slug or its publishId) at the
   root: `/`, `/{file}`, `/data/{file}`. A suspended site answers 403, an unknown label 404.
 - On that host the API lets through only those paths, `/health`, `/p/media/{assetId}` and the
-  site's own form submit (`/p/{publishId}/_pf/forms/{formId}/submit`, refused for any other site).
+  site's own form submit (`/p/{publishId}/_pf/forms/{formId}/submit`, refused for any other site)
+  and its data reads (`GET /p/{publishId}/_pf/data/{collection}[/{key}]`, D3b). A reverse proxy
+  that keeps its own allow-list of site paths in front of the API must forward both.
   Path addresses of any site (`/p/{id}/`, `/{slug}/`) and `/v1` answer 404 (`siteHostGate` in
   `publishRoutes.ts`, `decideSiteRequest`). An app host is never treated as a site host.
 - `publicPort` (optional) puts a non-standard port in every address, e.g. `:8443` behind a proxy

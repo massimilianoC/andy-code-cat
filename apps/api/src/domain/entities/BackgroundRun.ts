@@ -13,6 +13,7 @@ import {
     BACKGROUND_RUN_TERMINAL_STATUSES,
     backgroundRunStepsOf,
     type BackgroundRunKind,
+    type BackgroundRunPublishHeldDto,
     type BackgroundRunStatus,
     type BackgroundRunStep,
     type WorkspaceTurnRun,
@@ -65,6 +66,11 @@ export interface BackgroundRunOutputs {
         publicUrl: string;
         proposedSlug?: string;
     };
+    /**
+     * The publishing step ended without publishing because the site's data waits for the owner
+     * (D3b): the run is done, the generation is kept, nothing was published or imported.
+     */
+    publishHeld?: BackgroundRunPublishHeldDto;
 }
 
 /** Live output of the step in flight, written by the worker while it streams (not a transition). */

@@ -101,6 +101,16 @@ record written only on success cannot explain a run that never came back). Each 
 output reference (classification, brief draft, pipelineRunId, snapshotId, deploymentId), so a
 restarted worker resumes at the first step without one.
 
+**Publishing held for the owner (D3b, 2026-12-01).** When the generated site reads data
+collections the owner has not approved (`DATA_COLLECTIONS_NOT_APPROVED`), or would retype a stored
+field (`DATA_SCHEMA_CONFLICT`), the `publishing` step completes without publishing and stores
+`outputs.publishHeld = { code, snapshotId, collections }`; the run is `done`, without `site`. The
+generation succeeded and is kept; nothing is published, created or imported. The DTO carries
+`publishHeld`; the notice says "Approva i dati per pubblicare" with `approveDataPath`, the Workspace
+deep link `?approveData=<snapshotId>` that opens the approval dialog (`GET …/data/collections/pending`),
+whose approval publishes. The notification manager shows the run as ready, waiting for data
+approval, never as an error. Any other publish error still fails the run.
+
 ### 3.3 Queue and worker
 
 - **Queue in MongoDB**, no new infrastructure at our volume: the worker claims a run with an atomic
