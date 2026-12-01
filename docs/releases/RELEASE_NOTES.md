@@ -10,6 +10,27 @@ database.
 
 ---
 
+## 2026.12.01.5 — Your usage on the home page, clearer Project Hub, visit breakdown
+
+### Features
+
+- **Your usage** on the home page (before the templates, below the full-screen Vibe entry):
+  30-day spend and generations as rounded bar charts, most expensive projects and most used
+  models as ranked bars, plus all-time total, images, live sites and form submissions.
+- **Project Hub redesign**: glowing dialog from the library, segmented tabs with icons in the
+  order INFO, BRIEF, DATI, ANALYTICS, MEDIA, key figures at the top of INFO, sections as cards,
+  data types named in the interface language.
+- **Visits**: views from the network the owner uses Andy from are counted as internal and kept
+  out of the other numbers; distinct addresses, repeat views and returning visitors per day;
+  sources tell the site itself and the Andy app apart from direct traffic. Still anonymous: all
+  of it relies on the daily in-memory salt, nothing identifying is stored.
+
+### Upgrade notes
+
+- No migration; days counted before this release show zero internal views and addresses.
+
+---
+
 ## 2026.12.01.4 — Data filters, export register, GDPR requests, visits
 
 ### Features
