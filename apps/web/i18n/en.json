@@ -1595,10 +1595,6 @@
         "errori": "Errors",
         "costi": "AI costs"
       },
-      "visite": {
-        "title": "Visits to the published site",
-        "planned": "Coming: views and unique visitors per day and page, referring sites, mobile or desktop. Anonymous server-side counting, no cookies and no stored identifiers."
-      },
       "errori": {
         "title": "Errors of the published site",
         "planned": "Coming: JavaScript errors of the published site, collected as technical data (type, message, line), never form text or address parameters."
@@ -1634,6 +1630,21 @@
       "erased_other": "{{count}} submissions erased.",
       "exported": "Copy downloaded and recorded.",
       "error": "The operation failed."
+    },
+    "visits": {
+      "hint": "Anonymous server-side counting: no cookies, no stored identifiers. Unique visitors are counted day by day and cannot be linked across days.",
+      "views": "Views",
+      "uniques": "Unique visitors",
+      "mobile": "From mobile",
+      "days": "Days",
+      "chartTitle": "Views per day",
+      "chartAria": "Views per day from {{from}} to {{to}}: {{views}} in total. The table below lists the values.",
+      "tooltip": "{{views}} views · {{uniques}} unique",
+      "referrers": "Referrers",
+      "direct": "Direct or from the site itself",
+      "other": "Other sites",
+      "table": "Table of values",
+      "day": "Day"
     }
   }
 }

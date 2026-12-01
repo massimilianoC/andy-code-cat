@@ -45,3 +45,4 @@ export * from "./sha256";
 export * from "./artifactProfile";
 export * from "./projectNotifications";
 export * from "./emailLog";
+export * from "./siteVisits";

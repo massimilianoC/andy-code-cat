@@ -1595,10 +1595,6 @@
         "errori": "Errori",
         "costi": "Costi AI"
       },
-      "visite": {
-        "title": "Visite al sito pubblicato",
-        "planned": "In arrivo: visite e visitatori unici per giorno e per pagina, siti di provenienza, mobile o desktop. Conteggio anonimo lato server, senza cookie e senza identificativi salvati."
-      },
       "errori": {
         "title": "Errori del sito pubblicato",
         "planned": "In arrivo: errori JavaScript del sito pubblicato, raccolti in forma tecnica (tipo, messaggio, riga), mai testo dei moduli o parametri degli indirizzi."
@@ -1634,6 +1630,21 @@
       "erased_other": "Cancellati {{count}} invii.",
       "exported": "Copia scaricata e registrata.",
       "error": "Operazione non riuscita."
+    },
+    "visits": {
+      "hint": "Conteggio anonimo lato server: nessun cookie, nessun identificativo salvato. I visitatori unici sono contati giorno per giorno e non sono collegabili tra giorni diversi.",
+      "views": "Visualizzazioni",
+      "uniques": "Visitatori unici",
+      "mobile": "Da mobile",
+      "days": "Giorni",
+      "chartTitle": "Visualizzazioni al giorno",
+      "chartAria": "Visualizzazioni al giorno dal {{from}} al {{to}}: {{views}} in totale. La tabella sotto riporta i valori.",
+      "tooltip": "{{views}} visualizzazioni · {{uniques}} unici",
+      "referrers": "Provenienza",
+      "direct": "Diretto o dal sito stesso",
+      "other": "Altri siti",
+      "table": "Tabella dei valori",
+      "day": "Giorno"
     }
   }
 }

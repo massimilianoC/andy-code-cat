@@ -7,11 +7,14 @@ import {
     formSubjectDeleteSchema,
     formSubjectQuerySchema,
     listProjectDataExportsQuerySchema,
+    siteVisitsQuerySchema,
     listProjectDataRecordsQuerySchema,
 } from "@andy-code-cat/contracts";
 import { ManageProjectData } from "../../../application/projectData/ManageProjectData";
 import { ProjectDataExportRegister } from "../../../application/projectData/exportRegister";
 import { FormSubjectRequests } from "../../../application/forms/FormSubjectRequests";
+import { SiteVisitReport } from "../../../application/analytics/SiteVisitReport";
+import { MongoSiteVisitRepository } from "../../../infra/repositories/MongoSiteVisitRepository";
 import { MongoProjectDataExportLogRepository } from "../../../infra/repositories/MongoProjectDataExportLogRepository";
 import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
 import type { ProjectDataRegistry } from "../../../application/projectData/ProjectDataRegistry";
@@ -35,6 +38,7 @@ export function createProjectDataRoutes(registry: ProjectDataRegistry = composeP
     const register = new ProjectDataExportRegister(new MongoProjectDataExportLogRepository());
     const manageProjectData = new ManageProjectData(registry, register);
     const formSubjects = new FormSubjectRequests({ submissions: new MongoFormSubmissionRepository(), register });
+    const siteVisitReport = new SiteVisitReport({ repository: new MongoSiteVisitRepository() });
     const sandboxMiddleware = createSandboxMiddleware(new MongoProjectRepository());
     const readLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
     const writeLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false });
@@ -53,6 +57,17 @@ export function createProjectDataRoutes(registry: ProjectDataRegistry = composeP
     }
 
     const guarded = [authMiddleware, sandboxMiddleware, samePathProject] as const;
+
+    // ── A1 anonymous visit statistics of the project's published site (daily aggregates only).
+    router.get("/projects/:projectId/analytics/visits", readLimiter, ...guarded,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const query = siteVisitsQuerySchema.parse(req.query);
+                res.json(await siteVisitReport.execute(scopeOf(req), query));
+            } catch (error) {
+                next(error);
+            }
+        });
 
     // ── Export register: who downloaded which view of the project's data (never the content).
     router.get("/projects/:projectId/data-exports", readLimiter, ...guarded,

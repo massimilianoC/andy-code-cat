@@ -3,7 +3,7 @@
  * capability stored for a project. Every call carries x-project-id; the API also requires the
  * path to name the same project.
  */
-import type { FormSubjectMatchesDto, ProjectDataExportPageDto, ProjectDataRecordPageDto, ProjectDataSummaryDto } from "@andy-code-cat/contracts";
+import type { FormSubjectMatchesDto, ProjectDataExportPageDto, ProjectDataRecordPageDto, ProjectDataSummaryDto, SiteVisitsReportDto } from "@andy-code-cat/contracts";
 import { ApiError, call, getValidAccessToken, refreshAccessToken } from "./call";
 
 export type ProjectDataExportFormat = "json" | "csv";
@@ -167,4 +167,14 @@ async function downloadFile(
         // Give the browser a moment to start the download before the URL is released.
         setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
     }
+}
+
+/** Anonymous visit statistics of the project's published site (A1), UTC days inclusive. */
+export function getSiteVisits(token: string, projectId: string, range: { from?: string; to?: string } = {}) {
+    return call<SiteVisitsReportDto>(
+        "GET",
+        `/v1/projects/${encodeURIComponent(projectId)}/analytics/visits${queryString({ ...range })}`,
+        undefined,
+        headers(token, projectId),
+    );
 }
