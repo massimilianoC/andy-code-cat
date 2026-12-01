@@ -1,3 +1,4 @@
+import { senderWithName } from "../infra/email/senderAddress";
 /**
  * The one wiring of outgoing e-mail (PROJECT_HUB_SPEC.md §6). Null while MAIL_TRANSPORT is
  * disabled: nothing is queued and nothing is sent.
@@ -25,7 +26,7 @@ export function composeEmailDrainer(): EmailOutboxDrainer | null {
             secure: env.SMTP_SECURE,
             user: env.SMTP_USER!,
             pass: env.SMTP_PASS!,
-            from: env.SMTP_FROM!,
+            from: senderWithName(env.SMTP_FROM!, env.SMTP_FROM_NAME),
             replyTo: env.SMTP_REPLY_TO,
         }),
     });
