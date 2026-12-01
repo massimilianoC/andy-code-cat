@@ -223,13 +223,7 @@
     "data_one": "{{count}} dato raccolto in {{name}}",
     "data_other": "{{count}} dati raccolti in {{name}}"
   },
-  "admin": {
-    "experimental": {
-      "title": "Sperimentale",
-      "dataDashboardLabel": "Data Dashboard Alpha",
-      "dataDashboardDescription": "Console separata, solo superadmin, per esperimenti con dataset grounded fuori dalla UX principale."
-    }
-  },
+  "admin": {},
   "guide": {
     "title": "Come iniziare con ANDY",
     "subtitle": "Guarda la guida rapida e crea il tuo primo sito in pochi minuti.",
@@ -687,7 +681,17 @@
       "confirmDelete": "Eliminare \"{{name}}\"?",
       "uploadError": "Errore durante il caricamento.",
       "assetBriefHeading": "Brief",
-      "assetDesignSignalsHeading": "Analisi immagine"
+      "assetDesignSignalsHeading": "Analisi immagine",
+      "dataset": {
+        "heading": "Dati estratti (contesto per l'AI)",
+        "table": "{{name}} · {{rows}} righe · {{columns}} colonne",
+        "identifier": "{{name}}: identificativo",
+        "number": "{{name}}: numero {{min}}–{{max}}, mediana {{median}}",
+        "date": "{{name}}: date {{min}} → {{max}}",
+        "category": "{{name}}: categoria ({{values}})",
+        "text": "{{name}}: testo, {{count}} valori diversi",
+        "more": "+{{count}} colonne"
+      }
     },
     "tagCategories": {
       "era": "Era / Movimento",

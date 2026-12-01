@@ -33,7 +33,6 @@ import { createArcadeSaveRoutes } from "./presentation/http/routes/arcadeSaveRou
 import { createProjectDataRoutes } from "./presentation/http/routes/projectDataRoutes";
 import { createProjectRecordsRoutes } from "./presentation/http/routes/projectRecordsRoutes";
 import { createSiteDataRoutes } from "./presentation/http/routes/siteDataRoutes";
-import { createDatasetRoutes } from "./presentation/http/routes/datasetRoutes";
 import { createDidacticRoutes } from "./presentation/http/routes/didacticRoutes";
 import { createFormServiceRoutes } from "./presentation/http/routes/formServiceRoutes";
 import { createRecoveryRoutes } from "./presentation/http/routes/recoveryRoutes";
@@ -126,7 +125,6 @@ export function createApp() {
     app.use("/v1", createProjectRecordsRoutes());
     app.use("/v1", createSiteDataRoutes());
     app.use("/v1", createDidacticRoutes());
-    app.use("/v1", createDatasetRoutes());
 
     // Public media serving must be mounted before publish static routes.
     // Otherwise /p/media/:assetId is swallowed by /p/:publishId/:file.

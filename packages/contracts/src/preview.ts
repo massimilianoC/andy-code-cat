@@ -2,7 +2,6 @@ import { z } from "zod";
 import { artifactProfileSchema } from "./artifactProfile";
 import { llmFocusContextSchema } from "./llm";
 import { mediaResolutionMetadataSchema } from "./mediaResolution";
-import { dataDashboardArtifactMetadataSchema } from "./datasetBindings";
 import { serviceManifestAnySchema, type ServiceManifest } from "./serviceManifest";
 import type { RuntimePlan } from "./runtimePlan";
 
@@ -93,7 +92,6 @@ export const previewSnapshotMetadataSchema = z.object({
     tokenUsage: previewSnapshotTokenUsageSchema.optional(),
     promptingTrace: previewSnapshotPromptingTraceSchema.optional(),
     mediaResolution: mediaResolutionMetadataSchema.optional(),
-    dataDashboard: dataDashboardArtifactMetadataSchema.optional(),
     /**
      * M1 — what the version contains and asks for, from the deterministic scanner. Written by
      * the server in CreatePreviewSnapshot like `contentHash`; a value supplied by a client is

@@ -21,7 +21,6 @@ export * from "./cost";
 export * from "./vibecore";
 export * from "./userTemplates";
 export * from "./datasets";
-export * from "./datasetBindings";
 export * from "./brandAssets";
 export * from "./userPreferences";
 export * from "./didactic";

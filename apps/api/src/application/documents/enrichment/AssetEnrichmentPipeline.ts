@@ -10,6 +10,9 @@ import { detectEnrichmentKind, isDocumentKind, isImageKind } from "./EnrichmentK
 import { buildEnrichmentTrace } from "./EnrichmentTraceBuilder";
 import { getParser } from "../parsers/DocumentParserFactory";
 import { extractDatasetAppendix, extractDocumentBrief, type DocumentJournalContext } from "./DocumentBriefExtractor";
+
+/** Rows from which a data file also gets the LLM's analytical synthesis. */
+export const DATASET_APPENDIX_MIN_ROWS = 200;
 import { analyzeImage } from "../image/ImageAnalyzer";
 import { prepareImageBuffer } from "../image/ImageResizeGuard";
 import type { DocumentTextLayer } from "../../../domain/entities/AssetEnrichmentTrace";
@@ -18,8 +21,6 @@ import { ResourceType } from "../../../domain/entities/CostTransaction";
 import { estimateCost } from "../../llm/costPolicy";
 import { getSiliconFlowPrice } from "../../llm/siliconflowPricing";
 import { buildDatasetStructuredData, normalizeDatasetBuffer } from "../../datasets/DatasetRuntime";
-import { getFileStorage } from "../../../infra/storage/StorageFactory";
-import { DatasetCacheStore } from "../../datasets/DatasetCacheStore";
 import type { PromptExecutionLogRepository } from "../../../domain/repositories/PromptExecutionLogRepository";
 import { ExecutionLogger } from "../../services/ExecutionLogger";
 
@@ -137,7 +138,6 @@ function recordEnrichmentCost(params: {
 }
 
 export class AssetEnrichmentPipeline {
-    private readonly datasetCache = new DatasetCacheStore(getFileStorage());
 
     /**
      * Builds the per-call journal wiring passed down into DocumentBriefExtractor / ImageAnalyzer,
@@ -403,10 +403,6 @@ export class AssetEnrichmentPipeline {
 
         const datasetStructuredData = dataset ? buildDatasetStructuredData(dataset) : null;
 
-        if (dataset) {
-            await this.datasetCache.write(input.asset, dataset);
-        }
-
         const textLayer: DocumentTextLayer = {
             wordCount: parsed.wordCount,
             charCount: parsed.charCount,
@@ -528,7 +524,10 @@ export class AssetEnrichmentPipeline {
                     }
                 }
 
-                if (datasetStructuredData) {
+                // The analytical synthesis is worth an LLM call only on data too large to read at a
+                // glance; under DATASET_APPENDIX_MIN_ROWS the deterministic digest says it all
+                // (DATA_IMPORT_ENGINE.md).
+                if (datasetStructuredData && datasetStructuredData.facts.rowCount >= DATASET_APPENDIX_MIN_ROWS) {
                     const datasetAppendixStartMs = Date.now();
                     try {
                         const appendixResult = await extractDatasetAppendix({
