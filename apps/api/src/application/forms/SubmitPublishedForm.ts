@@ -139,6 +139,13 @@ export class SubmitPublishedForm {
                 formId: form.id,
                 formTitle: form.title,
                 settings: project.serviceConfig?.notifications,
+                submissionId: stored.id,
+                ownerEmail: owner.email,
+                values: form.steps.flatMap((step) => step.fields).map((field) => ({
+                    label: field.label,
+                    type: field.type,
+                    value: validation.values[field.id],
+                })),
             };
             void this.deps.onStored(event).catch((error: unknown) => {
                 console.warn("[forms] owner notification failed", { projectId: deployment.projectId, formId: form.id, error: error instanceof Error ? error.name : "unknown" });

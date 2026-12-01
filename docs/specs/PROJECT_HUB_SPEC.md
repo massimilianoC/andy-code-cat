@@ -120,7 +120,13 @@ Design agreed with the operator (deployment details kept in private notes, not i
   (`toMasked`, `toHash`, type, project, messageId, status, SMTP code) with TTL 90 days; no body.
   `mail_suppressions` holds hashed addresses (manual unsuppress).
 - Owner notification per submission (form name, site, field values — the owner is the
-  controller of that data). Cap per project per hour (default 30), then a digest.
+  controller of that data). Cap per project per hour (default 30, `MAIL_OWNER_NOTICES_PER_PROJECT_HOUR`);
+  past it the in-app notice still counts the submissions (no digest e-mail yet).
+- Implementation: `domain/email/Email.ts`, `application/email/` (queue, drainer with retries at
+  1 min / 5 min / 30 min / 2 h, owner e-mail text), `infra/repositories/MongoEmailOutboxRepository.ts`
+  (collection `email_outbox` = queue and log, TTL 90 days, body removed once final),
+  `infra/email/SmtpEmailSender.ts` (nodemailer 10.6.0), `composition/composeEmail.ts`. The api
+  queues; the worker drains every 15 s. Superadmin log page: not built yet.
 - Config: `SMTP_*` and `MAIL_TRANSPORT=smtp|disabled` from `.env.mail`, loaded only by api and
   worker. No silent "log" transport in production.
 - Superadmin page *Email*: log filterable by status, type, project, date, exact address (hash).
@@ -145,6 +151,11 @@ Practice reviewed with the SinergyMES session (2026-12-01).
   raw events TTL 30 days, daily aggregates kept like A1.
 
 ## 8. Phases
+
+Status on 2026-12-01 (branch `feat/project-hub`, not released): **H1, H2 (table + CSV `;`), N1 (forms), E1 done**;
+open in H2: export register, data-subject tool, date-range filter, export of a text-search
+selection; N1 for leaderboards waits for public score submit (scores are owner-written today);
+H3, A1, A2 not started.
 
 | Phase | Content | Needs |
 |---|---|---|

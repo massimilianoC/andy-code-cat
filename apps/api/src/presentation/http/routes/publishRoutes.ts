@@ -12,6 +12,7 @@ import { MongoPreviewSnapshotRepository } from "../../../infra/repositories/Mong
 import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
 import { SubmitPublishedForm, resolveFormIpHashSalt } from "../../../application/forms/SubmitPublishedForm";
 import { ProjectDataNotifier } from "../../../application/projectData/ProjectDataNotifier";
+import { composeEmailQueue } from "../../../composition/composeEmail";
 import { MongoSystemNotificationRepository } from "../../../infra/repositories/MongoSystemNotificationRepository";
 import { createPublishedFormSubmitRouter } from "./publishedFormSubmitRoutes";
 import { localFileStorage } from "../../../infra/storage/LocalFileStorage";
@@ -653,7 +654,7 @@ export function createPublishRoutes() {
         return decision.action === "serve";
     }
 
-    const projectDataNotifier = new ProjectDataNotifier({ notifications: new MongoSystemNotificationRepository() });
+    const projectDataNotifier = new ProjectDataNotifier({ notifications: new MongoSystemNotificationRepository(), email: composeEmailQueue() });
     const formSubmitRouter = createPublishedFormSubmitRouter({
         submitForm: new SubmitPublishedForm({
             deployments: deploymentRepository,
