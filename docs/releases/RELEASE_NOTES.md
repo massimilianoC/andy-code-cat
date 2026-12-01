@@ -10,6 +10,15 @@ database.
 
 ---
 
+## 2026.12.01.11 — Site visits next to spend
+
+### Features
+
+- **Your usage** adds external visits to your sites over the same 30 days under spend and
+  generations; the model ranking shows five models; the value table under the trends is removed.
+
+---
+
 ## 2026.12.01.10 — Usage trends stacked
 
 ### Features

@@ -8,8 +8,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { Activity, Coins, Globe, ImageIcon, Inbox, Sparkles } from "lucide-react";
-import { getMyUsage, type AdminUserAnalyticsDto } from "@/lib/api/admin";
+import { Activity, Coins, Eye, Globe, ImageIcon, Inbox, Sparkles } from "lucide-react";
+import { getMyUsage, type MyUsageDto } from "@/lib/api/admin";
 
 /** 12_400 → "12k", 1_250_000 → "1.3M". */
 function compactTokens(value: number): string {
@@ -120,7 +120,7 @@ function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.R
 /** A 30-day trend laid out horizontally: the figure on the left, its daily bars on the right. */
 function TrendRow({ title, icon, amount, sub, children }: { title: string; icon: React.ReactNode; amount: string; sub?: string; children: React.ReactNode }) {
     return (
-        <div className="rounded-2xl border border-border bg-card/80 p-3 shadow-sm min-w-0 grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)] items-center gap-3">
+        <div className="flex-1 rounded-2xl border border-border bg-card/80 p-3 shadow-sm min-w-0 grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)] items-center gap-3">
             <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground truncate">
                     <span className="text-primary shrink-0" aria-hidden="true">{icon}</span>{title}
@@ -153,7 +153,7 @@ function Card({ title, icon, amount, sub, children }: { title: string; icon: Rea
 
 export function UsageDashboard({ token }: { token: string }) {
     const { t, i18n } = useTranslation();
-    const [usage, setUsage] = useState<AdminUserAnalyticsDto | null>(null);
+    const [usage, setUsage] = useState<MyUsageDto | null>(null);
     const [failed, setFailed] = useState(false);
 
     useEffect(() => {
@@ -222,30 +222,21 @@ export function UsageDashboard({ token }: { token: string }) {
                                     ariaLabel={t("dashboard.usage.runsAria", { count: usage.activity.window.runs })}
                                 />
                             </TrendRow>
-                            <details>
-                                <summary className="cursor-pointer text-[11px] text-muted-foreground">{t("dashboard.usage.table")}</summary>
-                                <div className="mt-1 max-h-40 overflow-auto rounded-md border border-border">
-                                    <table className="w-full text-[11px]">
-                                        <caption className="sr-only">{t("dashboard.usage.chartTitle")}</caption>
-                                        <thead className="bg-muted text-muted-foreground sticky top-0">
-                                            <tr>
-                                                <th scope="col" className="text-left font-medium px-2 py-1">{t("dashboard.usage.day")}</th>
-                                                <th scope="col" className="text-right font-medium px-2 py-1">{t("dashboard.usage.cost")}</th>
-                                                <th scope="col" className="text-right font-medium px-2 py-1">{t("dashboard.usage.generations")}</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {days.map((day) => (
-                                                <tr key={day.day} className="border-t border-border">
-                                                    <td className="px-2 py-0.5 text-foreground">{dayLabel(day.day)}</td>
-                                                    <td className="px-2 py-0.5 text-right tabular-nums">{eur(day.totalCost)}</td>
-                                                    <td className="px-2 py-0.5 text-right tabular-nums">{day.runs}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </details>
+                            {usage.siteVisits ? (
+                                <TrendRow
+                                    title={t("dashboard.usage.visits")}
+                                    icon={<Eye className="w-3.5 h-3.5" />}
+                                    amount={number(usage.siteVisits.total)}
+                                    sub={t("dashboard.usage.visitsHint")}
+                                >
+                                    <MiniBars
+                                        values={usage.siteVisits.byDay.map((day) => day.views)}
+                                        labels={usage.siteVisits.byDay.map((day) => dayLabel(day.day))}
+                                        format={(n) => t("dashboard.usage.visitsTooltip", { count: n })}
+                                        ariaLabel={t("dashboard.usage.visitsAria", { count: usage.siteVisits.total })}
+                                    />
+                                </TrendRow>
+                            ) : null}
                         </div>
 
                         <div className="rounded-2xl border border-primary/40 bg-primary/10 p-3 shadow-sm min-w-0">
@@ -292,8 +283,8 @@ export function UsageDashboard({ token }: { token: string }) {
                             <Leaderboard
                                 empty={t("dashboard.usage.none")}
                                 rows={(() => {
-                                    // Four at most: the salient figures stay readable in a narrow column.
-                                    const models = usage.topModels.slice(0, 4);
+                                    // Five, like the projects.
+                                    const models = usage.topModels.slice(0, 5);
                                     const lead = Math.max(0.0001, ...models.map((model) => model.totalCost));
                                     return models.map((model) => ({
                                         key: `${model.kind}-${model.provider}-${model.model}`,

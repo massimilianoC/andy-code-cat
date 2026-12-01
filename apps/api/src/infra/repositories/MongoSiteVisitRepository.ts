@@ -91,6 +91,16 @@ export class MongoSiteVisitRepository implements SiteVisitRepository {
         await col.bulkWrite(operations, { ordered: false });
     }
 
+    async externalViewsByDayForOwner(ownerUserId: string, fromDay: string, toDay: string): Promise<Array<{ day: string; views: number }>> {
+        const col = await this.col();
+        const rows = await col.aggregate<{ _id: string; views: number }>([
+            { $match: { ownerUserId, day: { $gte: fromDay, $lte: toDay } } },
+            { $group: { _id: "$day", views: { $sum: { $subtract: [{ $ifNull: ["$views", 0] }, { $ifNull: ["$internalViews", 0] }] } } } },
+            { $sort: { _id: 1 } },
+        ]).toArray();
+        return rows.map((row) => ({ day: row._id, views: Math.max(0, row.views) }));
+    }
+
     async listForProject(scope: { ownerUserId: string; projectId: string }, fromDay: string, toDay: string): Promise<SiteVisitDay[]> {
         const col = await this.col();
         const docs = await col
