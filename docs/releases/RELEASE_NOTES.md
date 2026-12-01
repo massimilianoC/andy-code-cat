@@ -10,6 +10,16 @@ database.
 
 ---
 
+## 2026.12.01.12 — One-page analytics
+
+### Features
+
+- **ANALYTICS** is one page: site visits, then project AI costs (no sub-tabs).
+- **Your usage** says how many of your own visits were left out of the site visits.
+- Visit counts still in memory are written when the API stops, so deploys no longer lose them.
+
+---
+
 ## 2026.12.01.11 — Site visits next to spend
 
 ### Features
