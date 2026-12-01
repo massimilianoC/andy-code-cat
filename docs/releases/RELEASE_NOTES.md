@@ -10,6 +10,38 @@ database.
 
 ---
 
+## 2026.12.01.2 — Project Hub, form data as tables, owner e-mail
+
+### Features
+
+- **Project Hub**: the workspace gets a **PROGETTO** tab (right end of the tab bar) with INFO,
+  MEDIA, DATI, ANALYTICS and BRIEF; the library opens the same hub in a large dialog from a gear
+  next to the cost badge, and a data badge on cards with collected data. Each view has its own
+  address (`?hub=dati.moduli`). The old project configuration popup is gone; the edit-mode media
+  picker stays a dialog.
+- **Form data as a table**: one column per form field (in form order, from the published
+  manifest), the record detail beside the table with copy per value, CSV export with the form
+  fields as columns and `;` as separator for Excel (comma still available).
+- **Data notifications**: a new form submission adds to one in-app notification per form
+  (counted over 10 minutes, link to PROGETTO → Dati → Moduli, never the submitted values);
+  per-project switches for in-app and e-mail.
+- **Owner e-mail per submission**: one plain-text e-mail to the account owner with the values in
+  form order, Reply-To the visitor's e-mail field; queued by the API, sent by the worker with
+  retries, capped per project per hour, 90-day metadata-only log (`email_outbox`).
+- **Follow-up chat turns** see the whole current version (no 16k truncation) and are refused with
+  a model choice when it does not fit; a turn waits while the code editor has unsaved changes.
+- **Artifact scanner (M1)**: every new version gets a deterministic profile (runtime, forms,
+  pages, games) shown as shelf badges.
+
+### Upgrade notes
+
+- E-mail is off unless `MAIL_TRANSPORT=smtp` with `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` and
+  `SMTP_FROM` (see `.env.example`); keep them in a file loaded only by `api` and `worker`.
+- New collection `email_outbox` (indexes created on first use, TTL 90 days).
+- No preset reseed needed.
+
+---
+
 ## 2026.12.01.1 — Multi-page sites, one platform runtime, export kit
 
 ### Features
