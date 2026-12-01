@@ -14,6 +14,8 @@ import { ManageProjectData } from "../../../application/projectData/ManageProjec
 import { ProjectDataExportRegister } from "../../../application/projectData/exportRegister";
 import { FormSubjectRequests } from "../../../application/forms/FormSubjectRequests";
 import { SiteVisitReport } from "../../../application/analytics/SiteVisitReport";
+import { SiteEventReport } from "../../../application/analytics/SiteEventReport";
+import { MongoSiteEventRepository } from "../../../infra/repositories/MongoSiteEventRepository";
 import { MongoSiteVisitRepository } from "../../../infra/repositories/MongoSiteVisitRepository";
 import { MongoProjectDataExportLogRepository } from "../../../infra/repositories/MongoProjectDataExportLogRepository";
 import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
@@ -39,6 +41,7 @@ export function createProjectDataRoutes(registry: ProjectDataRegistry = composeP
     const manageProjectData = new ManageProjectData(registry, register);
     const formSubjects = new FormSubjectRequests({ submissions: new MongoFormSubmissionRepository(), register });
     const siteVisitReport = new SiteVisitReport({ repository: new MongoSiteVisitRepository() });
+    const siteEventReport = new SiteEventReport({ repository: new MongoSiteEventRepository() });
     const sandboxMiddleware = createSandboxMiddleware(new MongoProjectRepository());
     const readLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
     const writeLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false });
@@ -64,6 +67,17 @@ export function createProjectDataRoutes(registry: ProjectDataRegistry = composeP
             try {
                 const query = siteVisitsQuerySchema.parse(req.query);
                 res.json(await siteVisitReport.execute(scopeOf(req), query));
+            } catch (error) {
+                next(error);
+            }
+        });
+
+    // ── A1b/A2 runtime statistics of the published site: pages, forms, refusals, errors.
+    router.get("/projects/:projectId/analytics/events", readLimiter, ...guarded,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const query = siteVisitsQuerySchema.parse(req.query);
+                res.json(await siteEventReport.execute(scopeOf(req), query));
             } catch (error) {
                 next(error);
             }

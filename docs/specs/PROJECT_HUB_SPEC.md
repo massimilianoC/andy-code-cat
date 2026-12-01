@@ -166,9 +166,17 @@ Practice reviewed with the SinergyMES session (2026-12-01).
     owner API `GET /v1/projects/:id/analytics/visits?from&to` (UTC days, ≤ 400), ANALYTICS → Visite.
     Sites are single documents with hash routing today, so the path is always `/`. Counts not yet
     flushed are lost if the api process stops (≤ 60 s).
-- **A2 — runtime errors** through the Andy runtime: `POST /p/{publishId}/_pf/telemetry`,
-  rate-limited, error class + message (truncated) + file:line, never query strings or form text;
-  raw events TTL 30 days, daily aggregates kept like A1.
+- **A1b/A2 — runtime statistics (done 2026-12-01)**: the `analytics` runtime module
+  (`packages/contracts/src/andyAnalytics.ts`) is forced by publish (`prepareArtifactServices`) with
+  its endpoint; the ZIP export carries it inert (no endpoint, same bundle as the publish); never in
+  previews, never written by the model. It sends `navigator.sendBeacon` to
+  `POST /p/{publishId}/_pf/events` (text, 2 KB, 120/min per address, always 204): page changes of
+  multi-page sites, form outcomes, refused runtime calls, JavaScript errors (message ≤160 chars,
+  file name without query, line; at most 5 errors and 60 events per page view). The API keeps
+  daily totals only in `site_events_daily` (TTL 400 days): pages and forms of visitors (owner's
+  network excluded), errors and refusals of everyone. Owner report:
+  `GET /v1/projects/:id/analytics/events`; shown in ANALYTICS → "Pagine, moduli ed errori".
+  Sites published before this release get the module at their next publication.
 
 ## 8. Phases
 

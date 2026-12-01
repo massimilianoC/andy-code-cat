@@ -1,5 +1,6 @@
 import {
     applyAndyRuntime,
+    siteEventsPath,
     collectionsOf,
     formsManifestOf,
     type AndyDataRuntimeConfig,
@@ -57,10 +58,16 @@ export function prepareArtifactServices(input: {
     exportedAt?: string;
 }): FormRuntimeCompileResult {
     const compiled = compileConfiguredForms(input.artifacts, formsManifestOf(input.serviceManifest), input.formSettings, { publishId: input.publishId });
+    // A published site (platform transport) always carries the statistics module, with its
+    // same-origin endpoint. The ZIP export carries the same module INERT (no endpoint: it sends
+    // nothing), so its bundle stays the publish bundle byte for byte. Previews never do.
+    const published = Boolean(input.publishId) && !input.transport;
+    const exported = input.transport === "kit";
     const runtime = applyAndyRuntime(compiled.artifacts.html, {
         js: compiled.artifacts.js,
         forms: compiled.formsConfig,
-        force: input.force,
+        force: published || exported ? [...(input.force ?? []), "analytics"] : input.force,
+        analytics: published ? { endpoint: siteEventsPath(input.publishId!) } : null,
         delivery: input.delivery,
         transport: input.transport,
         exportedAt: input.exportedAt,

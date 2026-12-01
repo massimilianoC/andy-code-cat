@@ -50,6 +50,7 @@ weight budget. Adding a module is one entry.
 | `arcade` | 4 | the artifact names `AndyArcade` or `Andy.arcade`; the Arcade shell forces it | 24 KB |
 | `site` | 1 | the artifact carries a marker: `data-andy-page` or `data-andy-menu-toggle` (activation kind `marker`) | 10 KB |
 | `kit-transport` | 1 | whenever `forms-capture` or `arcade` is in the plan (inert unless the config names `kit`) | 6 KB |
+| `analytics` | 1 | never from the document: publish forces it with `config.analytics.endpoint` (statistics beacons, PROJECT_HUB_SPEC.md §7); the ZIP forces it inert, without endpoint | 3 KB |
 
 `resolveAndyRuntimePlan({ sources, forms, force })` is pure: same inputs, same plan, in the API
 and in the browser. It ignores the platform's own tags when it reads the sources, so a delivered
