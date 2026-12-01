@@ -29,7 +29,8 @@ export function DisclosurePanel({
             <Button
                 type="button"
                 variant="ghost"
-                className="flex h-auto w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left hover:bg-muted/40"
+                className="flex h-auto w-full items-center justify-between gap-3 rounded-md bg-transparent px-3 py-2 text-left hover:bg-muted/40"
+                aria-expanded={open}
                 onClick={() => setOpen((value) => !value)}
             >
                 <div className="min-w-0">
