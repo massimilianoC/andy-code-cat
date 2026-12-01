@@ -15,6 +15,27 @@
 
 ---
 
+## Stato al 2026-12-01 (branch `feat/prompt-slimming`)
+
+Applicato, per decisione del proprietario (2026-11-30) e dalle voci sicure del §4:
+
+- Alpine, GSAP e Chart.js tolti dal catalogo (Layer E), dalla guida alla scelta e dal Layer A; i
+  grafici dei preset infographic e data-dashboard usano la skill `dataviz-svg` (SVG inline).
+- CSS vanilla di default; Tailwind solo quando la richiesta lo chiede esplicitamente (K-1).
+- M-1: regole di codifica JSON in quattro righe, con gli escape corretti nel testo composto e un
+  test che lo verifica; il blocco "MANDATORY SPLIT" è unito a queste righe.
+- D-1 tabella di accoppiamento sostituita da una riga; K-2 Google Fonts ammesso; K-4 eccezione
+  onclick tolta; K-9 "prefer leveraging approved CDN libraries" tolto.
+- D-3, D-4: dal Layer P tolte le righe ripetute (formato, wrapper, escape, 30 KB) e gli obiettivi
+  di token; resta il tetto massimo.
+- D-5: tolte le righe su commenti HTML (già rimossi al salvataggio) e indentazione.
+- D-8: `creative-canvas-p5` tolto dalla cartella videogame.
+
+Il gate `promptContradictions.test.ts` vieta ora Alpine, GSAP e Chart.js in tutti i testi composti.
+Prompt composto del preset di test: da 36.875 a 31.481 caratteri. Non toccati: Layer C (M-8),
+skill visive (M-5), media contract (D-2), composizione per famiglia (F-1, F-2), da fare in seguito.
+I progetti con un template di prompt salvato in `llm_prompt_configs` mantengono il loro testo.
+
 ## 0. Sintesi per il proprietario (italiano)
 
 1. **Il prompt di sistema pesa 28–42 mila caratteri (7–10,6 mila token) prima del brief**, e in produzione arriva a 42–49 mila. Il 60–89% è identico per tutti i preset (Layer A, E e la policy di budget): un sito riceve le istruzioni per Phaser e A-Frame, un gioco quelle per AOS e Swiper.

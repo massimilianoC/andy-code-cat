@@ -23,11 +23,11 @@ Each child folder name must match a real preset id from
 | `form` | active | `form-ux-validation`, `product-interface-craft`, `anti-ai-slop-ui-review` |
 | `manifesto` | active | `manifesto-editorial-rhetoric`, `svg-illustration-craft`, `modern-impact-visual-direction`, `brand-led-identity-system`, `anti-ai-slop-ui-review` |
 | `a4poster` | active | `print-layout-a4`, `svg-illustration-craft`, `modern-impact-visual-direction`, `brand-led-identity-system` |
-| `infographic` | active | `dataviz-chartjs`, `svg-illustration-craft`, `creative-canvas-p5`, `product-interface-craft`, `brand-led-identity-system` |
-| `data-dashboard` | hidden | `data-dashboard-grounded`, `dataviz-chartjs`, `product-interface-craft`, `anti-ai-slop-ui-review` |
+| `infographic` | active | `dataviz-svg`, `svg-illustration-craft`, `creative-canvas-p5`, `product-interface-craft`, `brand-led-identity-system` |
+| `data-dashboard` | hidden | `data-dashboard-grounded`, `dataviz-svg`, `product-interface-craft`, `anti-ai-slop-ui-review` |
 | `slideshow` | active | `slide-deck-craft`, `modern-impact-visual-direction`, `anti-ai-slop-ui-review` |
 | `keynote` | active | `slide-deck-craft`, `svg-illustration-craft`, `modern-impact-visual-direction`, `brand-led-identity-system`, `anti-ai-slop-ui-review` |
-| `videogame` | active | `game-input-and-loop`, `arcade-physics-phaser`, `creative-canvas-p5` |
+| `videogame` | active | `game-input-and-loop`, `arcade-physics-phaser` |
 | `freerunner` | hidden | `game-input-and-loop`, `arcade-physics-phaser` |
 | `seriousgame` | active | `game-input-and-loop`, `serious-game-learning-loop` |
 | `game3d` | active | `game-input-and-loop`, `webgl-scene-three` |

@@ -3,32 +3,31 @@ import { DEFAULT_PRE_PROMPT } from "../../use-cases/GetLlmPromptConfig";
 
 /**
  * DEFAULT_PRE_PROMPT is a template literal: a single backslash in its source is consumed before
- * the text reaches the model. Until 2026-11-30 that turned the JSON ENCODING RULES upside down —
- * the example labelled WRONG became valid JSON and the one labelled RIGHT carried a raw newline
- * (PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md, Part 1). These assertions are on the
+ * the text reaches the model. Until 2026-11-30 that turned the JSON ENCODING RULES upside down
+ * (PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md, Part 1). Since 2026-12-01 the block is the
+ * short form of item M-1: one rule line, no WRONG/RIGHT examples. These assertions are on the
  * composed text, i.e. what the provider actually receives.
  */
-describe("DEFAULT_PRE_PROMPT JSON encoding examples", () => {
-    const lines = DEFAULT_PRE_PROMPT.split("\n");
-    const line = (prefix: string) => lines.find((candidate) => candidate.trimStart().startsWith(prefix) && candidate.includes("line1"));
+describe("DEFAULT_PRE_PROMPT JSON encoding rule", () => {
+    const rule = DEFAULT_PRE_PROMPT.split("\n").find((line) => line.startsWith("- Inside JSON strings escape once:"));
 
-    it("shows the escape sequences as the model must write them", () => {
-        expect(DEFAULT_PRE_PROMPT).toContain("- HTML attribute quotes  ->  \\\"  (one backslash + quote)");
-        expect(DEFAULT_PRE_PROMPT).toContain("- Line break             ->  \\n  (one backslash + n)");
-        expect(DEFAULT_PRE_PROMPT).toContain("- Literal backslash      ->  \\\\  (two backslashes");
-        expect(DEFAULT_PRE_PROMPT).toContain("WRONG:  \"html\": \"<html lang=\\\\\\\"it\\\\\\\">\"");
+    it("shows each escape sequence as the two characters the model must write", () => {
+        expect(rule).toBe("- Inside JSON strings escape once: \\\" for a double quote, \\n for a line break, \\\\ for a backslash. Never double-escape (\\\\n shows a literal \\n in the page).");
     });
 
-    it("labels as RIGHT the line break that parses to a newline, and as WRONG the one that does not", () => {
-        const right = line("RIGHT:")!;
-        const wrong = line("WRONG:")!;
-        const jsonOf = (text: string) => JSON.parse(`{${text.slice(text.indexOf("\"html\""), text.indexOf("<-")).trim()}}`) as { html: string };
-        expect(jsonOf(right).html).toBe("line1\nline2");
-        expect(jsonOf(wrong).html).toBe("line1\\nline2");
+    it("parses the sequences it teaches to the characters they stand for", () => {
+        // \" → quote, \n → line break, \\ → one backslash; \\n → backslash + n (the mistake it names).
+        expect(JSON.parse('"a\\"b"')).toBe("a\"b");
+        expect(JSON.parse('"a\\nb"')).toBe("a\nb");
+        expect(JSON.parse('"a\\\\b"')).toBe("a\\b");
+        expect(JSON.parse('"a\\\\nb"')).toBe("a\\nb");
+        expect(rule).toContain("\\\" for a double quote");
+        expect(rule).toContain("\\n for a line break");
     });
 
-    it("keeps every example on one line (no raw newline or tab inside an example)", () => {
+    it("keeps the block free of raw tabs and of the removed example lines", () => {
         expect(DEFAULT_PRE_PROMPT).not.toContain("\t");
-        expect(lines.some((candidate) => candidate.trim() === "line2\"             <- produces an actual line break")).toBe(false);
+        expect(DEFAULT_PRE_PROMPT).not.toContain("line1");
+        expect(DEFAULT_PRE_PROMPT).not.toMatch(/onclick/i);
     });
 });

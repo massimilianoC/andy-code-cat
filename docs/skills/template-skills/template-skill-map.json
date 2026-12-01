@@ -72,7 +72,7 @@
       "presetId": "infographic",
       "isActive": true,
       "skills": [
-        "dataviz-chartjs",
+        "dataviz-svg",
         "svg-illustration-craft",
         "creative-canvas-p5",
         "product-interface-craft",
@@ -84,7 +84,7 @@
       "isActive": false,
       "skills": [
         "data-dashboard-grounded",
-        "dataviz-chartjs",
+        "dataviz-svg",
         "product-interface-craft",
         "anti-ai-slop-ui-review"
       ]
@@ -108,7 +108,7 @@
     {
       "presetId": "videogame",
       "isActive": true,
-      "skills": ["game-input-and-loop", "arcade-physics-phaser", "creative-canvas-p5"]
+      "skills": ["game-input-and-loop", "arcade-physics-phaser"]
     },
     {
       "presetId": "freerunner",
