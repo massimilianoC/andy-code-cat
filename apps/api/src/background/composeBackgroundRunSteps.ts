@@ -3,6 +3,7 @@
  * that wires concrete repositories into what the worker executes. The stages, the generation
  * engine and the publish use case come from the same composition functions the API uses.
  */
+import { MongoProjectAssetRepository } from "../infra/repositories/MongoProjectAssetRepository";
 import { env } from "../config";
 import type { BackgroundRunSteps } from "../application/background/BackgroundRunEngine";
 import { notifyBackgroundRunFinished } from "../application/background/backgroundRunNotifications";
@@ -46,6 +47,7 @@ export function composeBackgroundRunSteps(runs: BackgroundRunRepository): Backgr
         runs,
         users,
         projects,
+        assets: new MongoProjectAssetRepository(),
         manageProject: new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository()),
         documentContextPolicy: async (presetId) =>
             resolveDocumentContextPolicyFromConfig(await platformConfig.get().catch(() => null), presetId ?? "default"),

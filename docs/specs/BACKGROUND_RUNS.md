@@ -272,3 +272,20 @@ in-app notification says when the answer is ready.
 - **Not carried:** media-resolution progress events (the version arrives with its media resolved).
 - **Next (E1):** e-mail notification of a finished run, per-user opt-in in the profile, once the
   platform sender exists.
+
+## 9. Auto-mode with attachments (2026-12-01)
+
+Auto-mode used to refuse files ("In auto-mode gli allegati non sono ancora supportati"): the run
+created its own project on the server, so files had nowhere to go before it existed. Now:
+
+- The home creates the project, uploads the files to it (their analysis starts at once, in the
+  attachment enrichment pipeline) and starts the run with `projectId` and `attachmentAssetIds`
+  (≤ 10). The route checks the project belongs to the caller and every asset is in it
+  (`404 PROJECT_NOT_FOUND`, `400 ATTACHMENT_NOT_FOUND`); ids without a project are refused. A
+  project made for a run that did not start is deleted by the home.
+- `classifying` names the files to the classifier; `briefing` waits (≤ 120 s, polling every 2 s,
+  interruptible) until each file has its extracted context — the rule the prefill enforces
+  (`assetHasResolvedContext`, else `ATTACHMENT_CONTEXT_NOT_READY`) — or its analysis ended without
+  one (failed, skipped). Only files with context are named to the prefill, so one file that cannot
+  be analysed never blocks the brief (it is logged); Layer D carries their content as in the
+  guided flow.

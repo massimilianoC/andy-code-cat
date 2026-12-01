@@ -21,9 +21,12 @@ import {
     guidedIntakeFromDraft,
     isPublicSiteSlug,
     launchWorkspacePipelineSchema,
+    type AttachmentMeta,
     type BackgroundRunPublishHeldDto,
     type LaunchWorkspacePipelineInput,
 } from "@andy-code-cat/contracts";
+import type { ProjectAssetRepository } from "../../domain/repositories/ProjectAssetRepository";
+import { assetHasResolvedContext } from "../vibe/VibeEntryStages";
 import type { BackgroundRun, BackgroundRunOutputs, BackgroundRunStep } from "../../domain/entities/BackgroundRun";
 import type { ProductDocumentContextPolicy } from "../../domain/entities/PlatformConfig";
 import type { Project } from "../../domain/entities/Project";
@@ -78,6 +81,10 @@ export interface VibeBackgroundRunDependencies {
     /** Persists the completion notice of a run that reached done or failed. */
     notifyFinished: (run: BackgroundRun, project: Project | null) => Promise<void>;
     generationTimeoutMs: number;
+    /** The run's attachments (auto-mode with files), read inside the run's project. */
+    assets?: Pick<ProjectAssetRepository, "findById">;
+    /** How long the brief waits for the attachments' analysis (default 120 s). */
+    attachmentWaitMs?: number;
 }
 
 /** Idempotency key of a run's generation: one per run, so a resumed worker never pays twice. */
@@ -164,6 +171,40 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
         await this.deps.notifyFinished(run, project);
     }
 
+    // ── attachments (auto-mode with files) ─────────────────────────────────
+
+    /**
+     * The run's attachments as classify and prefill describe them. With `waitForAnalysis`, polls
+     * until every file has its extracted context (the rule the prefill enforces) or its analysis
+     * ended without one (failed, skipped), or the wait runs out; then only the files with context
+     * are named, so one file that cannot be analysed never blocks the brief.
+     */
+    private async attachmentMeta(run: BackgroundRun, opts?: { waitForAnalysis?: boolean; signal?: AbortSignal }): Promise<AttachmentMeta[]> {
+        const ids = run.input.attachmentAssetIds ?? [];
+        if (ids.length === 0 || !this.deps.assets) return [];
+        const read = async () => (await Promise.all(ids.map((id) => this.deps.assets!.findById(id, run.projectId, run.userId))))
+            .filter((asset): asset is NonNullable<typeof asset> => Boolean(asset));
+        let found = await read();
+        const describe = (list: typeof found) => list.map((asset) => ({ filename: asset.originalName, mimeType: asset.mimeType, sizeBytes: asset.fileSize }));
+        if (!opts?.waitForAnalysis) return describe(found);
+        const unsettled = (asset: (typeof found)[number]) => !assetHasResolvedContext(asset)
+            && (!asset.enrichmentTrace || asset.enrichmentTrace.provenance.enrichmentStatus === "pending");
+        const deadline = Date.now() + (this.deps.attachmentWaitMs ?? 120_000);
+        while (found.some(unsettled) && Date.now() < deadline) {
+            if (opts.signal?.aborted) throw opts.signal.reason instanceof RunInterrupt ? opts.signal.reason : new RunInterrupt("shutdown");
+            await new Promise((resolve) => setTimeout(resolve, 2_000));
+            found = await read();
+        }
+        const ready = found.filter((asset) => assetHasResolvedContext(asset));
+        if (ready.length < found.length) {
+            console.warn("[background-run] attachments without context left out of the brief", {
+                runId: run.id,
+                files: found.filter((asset) => !ready.includes(asset)).map((asset) => asset.originalName),
+            });
+        }
+        return describe(ready);
+    }
+
     // ── classifying ────────────────────────────────────────────────────────
 
     private async classify({ run }: BackgroundRunStepContext): Promise<Partial<BackgroundRunOutputs>> {
@@ -171,7 +212,7 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
             userId: run.userId,
             projectId: run.projectId,
             prompt: run.input.prompt,
-            attachmentMeta: [],
+            attachmentMeta: await this.attachmentMeta(run),
             generationMode: run.input.generationMode,
             provider: run.input.provider,
             model: run.input.model,
@@ -198,14 +239,16 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
 
     // ── briefing ───────────────────────────────────────────────────────────
 
-    private async brief({ run }: BackgroundRunStepContext): Promise<Partial<BackgroundRunOutputs>> {
+    private async brief({ run, signal }: BackgroundRunStepContext): Promise<Partial<BackgroundRunOutputs>> {
         const classification = requireOutput(run.outputs.classification, "briefing", "classification");
         const project = await this.deps.projects.findByIdForUser(run.projectId, run.userId);
+        // The brief reads the attachments' analysis (Layer D): wait for it, as the home does.
+        const attachmentMeta = await this.attachmentMeta(run, { waitForAnalysis: true, signal });
         const { result } = await this.deps.prefill.execute({
             userId: run.userId,
             projectId: run.projectId,
             prompt: run.input.prompt,
-            attachmentMeta: [],
+            attachmentMeta,
             documentContextPolicy: await this.deps.documentContextPolicy(project?.presetId),
             generationMode: run.input.generationMode,
             templateId: classification.templateId,
