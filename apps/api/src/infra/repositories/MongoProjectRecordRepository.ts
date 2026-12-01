@@ -4,7 +4,7 @@ import type { RecordStatus, RecordValue } from "@andy-code-cat/contracts";
 import { getDb } from "../db/mongo";
 import { SCOPE_PROPERTIES, withCollectionValidator } from "../db/collectionValidator";
 import type { ProjectRecord, ProjectRecordWrite, ProjectRecordsScope, RecordCollectionScope, RecordIndexEntry } from "../../domain/entities/ProjectRecord";
-import type { ProjectRecordListQuery, ProjectRecordRepository, ProjectRecordWriteOutcome } from "../../domain/repositories/ProjectRecordRepository";
+import type { ProjectRecordListQuery, ProjectRecordRepository, ProjectRecordWriteOutcome, PublishedRecordQuery } from "../../domain/repositories/ProjectRecordRepository";
 
 /**
  * `project_records` (PROJECT_DATA_STORE.md §4.2): one shared collection, scoped documents. The
@@ -14,6 +14,7 @@ const COLLECTION = "project_records";
 
 interface ProjectRecordDocument {
     _id: string;
+    key: string;
     ownerUserId: string;
     projectId: string;
     instanceId: string;
@@ -36,6 +37,7 @@ interface ProjectRecordDocument {
 function toEntity(doc: ProjectRecordDocument): ProjectRecord {
     return {
         id: doc._id,
+        key: doc.key,
         ownerUserId: doc.ownerUserId,
         projectId: doc.projectId,
         collectionId: doc.instanceId,
@@ -66,6 +68,7 @@ function escapeRegex(text: string): string {
 /** The field a duplicate-key error is about, from the `uniq` entry it collided on. */
 function duplicateField(error: unknown): string | null {
     if (!(error instanceof MongoServerError) || error.code !== 11000) return null;
+    if (typeof (error.keyValue as Record<string, unknown> | undefined)?.key === "string") return "key";
     const value = (error.keyValue as Record<string, unknown> | undefined)?.uniq;
     return typeof value === "string" ? value.split(":")[0]! : "unique";
 }
@@ -94,8 +97,13 @@ export class MongoProjectRecordRepository implements ProjectRecordRepository {
         const col = await this.col();
         await withCollectionValidator(db, COLLECTION, {
             bsonType: "object",
-            required: ["ownerUserId", "projectId", "instanceId", "data", "revision", "sizeBytes"],
-            properties: { ...SCOPE_PROPERTIES, data: { bsonType: "object" }, revision: { bsonType: ["int", "long"], minimum: 1 } },
+            required: ["ownerUserId", "projectId", "instanceId", "key", "data", "revision", "sizeBytes"],
+            properties: {
+                ...SCOPE_PROPERTIES,
+                key: { bsonType: "string", pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength: 48 },
+                data: { bsonType: "object" },
+                revision: { bsonType: ["int", "long"], minimum: 1 },
+            },
         }, () => Promise.all([
             col.createIndex({ ownerUserId: 1, projectId: 1, instanceId: 1, updatedAt: -1 }, { name: "project_records_newest" }),
             col.createIndex({ ownerUserId: 1, projectId: 1, instanceId: 1, "idx.k": 1, "idx.v": 1 }, { name: "project_records_idx" }),
@@ -105,14 +113,20 @@ export class MongoProjectRecordRepository implements ProjectRecordRepository {
                 partialFilterExpression: { uniq: { $exists: true } },
             }),
             col.createIndex({ ownerUserId: 1, projectId: 1, refs: 1 }, { name: "project_records_refs" }),
+            col.createIndex({ ownerUserId: 1, projectId: 1, instanceId: 1, key: 1 }, {
+                name: "project_records_key",
+                unique: true,
+                partialFilterExpression: { key: { $exists: true } },
+            }),
         ]));
     }
 
-    async create(scope: RecordCollectionScope, write: ProjectRecordWrite, createdBy: ProjectRecord["createdBy"]): Promise<ProjectRecordWriteOutcome> {
+    async create(scope: RecordCollectionScope, write: ProjectRecordWrite, createdBy: ProjectRecord["createdBy"], key: string): Promise<ProjectRecordWriteOutcome> {
         const col = await this.col();
         const now = new Date();
         const doc: ProjectRecordDocument = {
             _id: randomUUID(),
+            key,
             ownerUserId: scope.ownerUserId,
             projectId: scope.projectId,
             instanceId: scope.collectionId,
@@ -214,6 +228,47 @@ export class MongoProjectRecordRepository implements ProjectRecordRepository {
             { $group: { _id: null, records: { $sum: 1 }, bytes: { $sum: "$sizeBytes" } } },
         ]).toArray();
         return { records: row?.records ?? 0, bytes: row?.bytes ?? 0 };
+    }
+
+    async findByKeys(scope: RecordCollectionScope, keys: string[]): Promise<ProjectRecord[]> {
+        if (keys.length === 0) return [];
+        const col = await this.col();
+        const docs = await col.find({ ...collectionFilter(scope), key: { $in: keys } }).toArray();
+        return docs.map(toEntity);
+    }
+
+    async findByIds(scope: RecordCollectionScope, recordIds: string[]): Promise<ProjectRecord[]> {
+        if (recordIds.length === 0) return [];
+        const col = await this.col();
+        const docs = await col.find({ ...collectionFilter(scope), _id: { $in: recordIds } }).toArray();
+        return docs.map(toEntity);
+    }
+
+    async queryPublished(scope: RecordCollectionScope, query: PublishedRecordQuery): Promise<{ items: ProjectRecord[]; total: number }> {
+        const col = await this.col();
+        const match: Filter<ProjectRecordDocument> = {
+            ...collectionFilter(scope),
+            status: "published",
+            ...(query.where.length > 0 ? { $and: query.where.map((entry) => ({ idx: { $elemMatch: { k: entry.k, v: entry.v } } })) } : {}),
+        };
+        // Missing sort values come first ascending (MongoDB order); creation order breaks ties.
+        const pipeline = [
+            { $match: match },
+            ...(query.sort
+                ? [
+                    { $addFields: { _sort: { $arrayElemAt: [{ $filter: { input: "$idx", as: "e", cond: { $eq: ["$$e.k", query.sort.k] } } }, 0] } } },
+                    { $sort: { "_sort.v": query.sort.direction, createdAt: 1, _id: 1 } as Record<string, 1 | -1> },
+                ]
+                : [{ $sort: { createdAt: 1, _id: 1 } as Record<string, 1 | -1> }]),
+            { $skip: query.skip },
+            { $limit: query.limit },
+            { $project: { _sort: 0 } },
+        ];
+        const [docs, total] = await Promise.all([
+            col.aggregate<ProjectRecordDocument>(pipeline).toArray(),
+            col.countDocuments(match),
+        ]);
+        return { items: docs.map(toEntity), total };
     }
 
     async existing(scope: RecordCollectionScope, recordIds: string[]): Promise<string[]> {

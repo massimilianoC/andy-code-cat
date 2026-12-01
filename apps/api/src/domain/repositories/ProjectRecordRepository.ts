@@ -1,5 +1,5 @@
 import type { RecordStatus } from "@andy-code-cat/contracts";
-import type { ProjectRecord, ProjectRecordWrite, ProjectRecordsScope, RecordCollectionScope } from "../entities/ProjectRecord";
+import type { ProjectRecord, ProjectRecordWrite, ProjectRecordsScope, RecordCollectionScope, RecordIndexEntry } from "../entities/ProjectRecord";
 
 export type ProjectRecordWriteOutcome =
     | { outcome: "written"; record: ProjectRecord }
@@ -17,8 +17,17 @@ export interface ProjectRecordListQuery {
     limit: number;
 }
 
+/** A read of published records for a site (D3b). Values are already of the stored index type. */
+export interface PublishedRecordQuery {
+    where: Array<{ k: string; v: RecordIndexEntry["v"] }>;
+    sort: { k: string; direction: 1 | -1 } | null;
+    skip: number;
+    limit: number;
+}
+
 export interface ProjectRecordRepository {
-    create(scope: RecordCollectionScope, write: ProjectRecordWrite, createdBy: ProjectRecord["createdBy"]): Promise<ProjectRecordWriteOutcome>;
+    /** `duplicate` with field "key" when the key is taken in the collection. */
+    create(scope: RecordCollectionScope, write: ProjectRecordWrite, createdBy: ProjectRecord["createdBy"], key: string): Promise<ProjectRecordWriteOutcome>;
     get(scope: RecordCollectionScope, recordId: string): Promise<ProjectRecord | null>;
     /** The record with this id in any collection of the project (data panel, which knows only the id). */
     findInProject(scope: ProjectRecordsScope, recordId: string): Promise<ProjectRecord | null>;
@@ -30,6 +39,15 @@ export interface ProjectRecordRepository {
     /** Records and latest write per collection. */
     countsByCollection(scope: ProjectRecordsScope): Promise<Array<{ collectionId: string; records: number; lastWriteAt: Date }>>;
     usage(scope: ProjectRecordsScope): Promise<{ records: number; bytes: number }>;
+    /** Records of the collection with these keys (any status). */
+    findByKeys(scope: RecordCollectionScope, keys: string[]): Promise<ProjectRecord[]>;
+    /** Records of the collection with these ids (any status). */
+    findByIds(scope: RecordCollectionScope, recordIds: string[]): Promise<ProjectRecord[]>;
+    /**
+     * Published records only, filtered and sorted on index entries; ties and the default order are
+     * creation order. `total` counts every match.
+     */
+    queryPublished(scope: RecordCollectionScope, query: PublishedRecordQuery): Promise<{ items: ProjectRecord[]; total: number }>;
     /** Of `recordIds`, those that exist in the collection. */
     existing(scope: RecordCollectionScope, recordIds: string[]): Promise<string[]>;
     /** Whether a record other than `exceptRecordId` points to `ref` (`<collectionId>/<recordId>`). */

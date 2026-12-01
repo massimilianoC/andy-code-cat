@@ -205,6 +205,23 @@ describe("scanArtifact — pages and data (contract markers, PENDING P4a/D3b)", 
         expect(found["DATA_SEED_INVALID:F"]).toBe(3); // duplicate key, bad date, dangling ref
     });
 
+    it("reads stored seeds in the pairs form of service-manifest-v2", () => {
+        const pairs = (key: string, values: Record<string, unknown>) => ({ key, values: Object.entries(values).map(([field, value]) => ({ field, value })) });
+        const manifest = {
+            version: "service-manifest-v2",
+            collections: [
+                { id: "categorie", fields: [{ id: "label", type: "text", required: true, indexed: false }], seed: [pairs("gite", { label: "Gite" })] },
+                {
+                    id: "eventi",
+                    fields: [{ id: "title", type: "text", required: true, indexed: false }, { id: "category", type: "ref", collection: "categorie", required: false, indexed: true }],
+                    seed: [pairs("a", { title: "A", category: "gite" }), pairs("b", { title: "B", category: "mare" })],
+                },
+            ],
+        };
+        const profile = scanArtifact({ html: doc("<div data-andy-list='eventi'><template><h3 data-andy-field='title'></h3></template></div>"), css: "p{}", js: "", serviceManifest: manifest });
+        expect(codes(profile)["DATA_SEED_INVALID:F"]).toBe(1); // only the dangling ref
+    });
+
     it("rejects data-andy-* names outside the registry", () => {
         const profile = scanArtifact({ html: doc("<div data-andy-sticky></div><div data-andy-limit='99' data-andy-list='x'></div>"), css: "p{}", js: "" });
         const found = codes(profile);

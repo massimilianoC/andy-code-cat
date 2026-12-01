@@ -1,4 +1,4 @@
-import { ANDY_SITE_PROMPT_BLOCK, ARCADE_GAME_PRESET_IDS } from "@andy-code-cat/contracts";
+import { ANDY_DATA_PROMPT_BLOCK, ANDY_SITE_PROMPT_BLOCK, ARCADE_GAME_PRESET_IDS, presetUsesSiteData } from "@andy-code-cat/contracts";
 import { PRESET_MAP, type ProjectPreset } from "../../domain/entities/ProjectPreset";
 import type { ProjectAsset } from "../../domain/entities/ProjectAsset";
 import type { AssetEnrichmentTrace } from "../../domain/entities/AssetEnrichmentTrace";
@@ -243,6 +243,9 @@ export function buildServiceContractLayer(input: {
     // contract reaches every preset, except Arcade games, which are one screen without forms.
     const formsEnabled = !isArcadeGamePreset(input.presetId) || input.enabledCapabilities?.includes("forms");
     if (!formsEnabled) return "";
+    // Site data (D3b): presets that keep repeated content as project records declare collections
+    // in the same manifest, version 2.
+    const data = presetUsesSiteData(input.presetId);
 
     return [
         "## LAYER V — DECLARATIVE SERVICE CONTRACT",
@@ -257,7 +260,9 @@ export function buildServiceContractLayer(input: {
         "- Never emit an endpoint, recipient email, credential, SMTP setting, retention value, or legal claim.",
         "",
         "TOP-LEVEL RESPONSE FIELD:",
-        "- serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.",
+        data
+            ? "- serviceManifest must be service-manifest-v2 when a form or a data collection is present (forms and collections in the same manifest, the other one null); otherwise return null."
+            : "- serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.",
         "- serviceManifest appears ONLY in the top-level JSON response field. Never paste, comment, serialize, or append it inside artifacts.html, artifacts.css, or artifacts.js.",
         "- forms: 1..5; steps per form: 1..5; visible fields per step: 1..5; fields per form: max 20.",
         "- IDs are lowercase kebab-case and unique in their scope.",
@@ -268,6 +273,7 @@ export function buildServiceContractLayer(input: {
         "- successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.",
         "",
         "Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.",
+        ...(data ? ["", ANDY_DATA_PROMPT_BLOCK] : []),
     ].join("\n");
 }
 
@@ -287,7 +293,6 @@ export function buildBaseConstraintsLayer(): string {
         "- NEVER return only a structure and defer the rest to 'next steps', 'future improvements', or 'you can now add…'. If you would propose a follow-up step to make it functional, do that work now instead.",
         "- Real, final content — not lorem ipsum, not 'TODO', not placeholder headings. Write the actual copy, labels, and data the artifact needs (invent credible, clearly-replaceable content when facts are unknown).",
         "- Every feature, control, link and interaction you introduce MUST be fully implemented and working: forms are platform forms declared as the service contract says (never a hand-written submit, endpoint or simulated success), navigation links resolve to real in-page sections/anchors, buttons perform their action, dynamic UI actually updates.",
-        "- Prefer leveraging approved CDN libraries to reach a functional result rather than leaving behaviour unimplemented.",
         "- Match completeness to the format: a landing/website is publish-ready with full copy and working CTAs/forms; a slideshow has all its slides; a videogame is fully PLAYABLE (start → core loop → win/lose → restart) with real input handling and HUD, not just a title screen.",
         "- Token efficiency serves completeness, never the opposite: optimise by compact markup and reuse, NEVER by shrinking scope, truncating, or omitting parts. If the budget is tight, ship a smaller scope that is 100% functional rather than a larger one that is incomplete.",
         "",
@@ -299,15 +304,13 @@ export function buildBaseConstraintsLayer(): string {
         "- Accessibility baseline: meaningful alt text on images, sufficient color contrast (WCAG AA), keyboard-navigable focus.",
         "- Performance: keep the critical render path light; use loading=\"lazy\" for off-screen images when the layout scrolls.",
         "- No JavaScript framework (React, Vue, Angular, Svelte) — vanilla JS only.",
-        "- CSS strategy: choose Tailwind CDN OR vanilla CSS — never both in the same output.",
+        "- CSS strategy: vanilla CSS in artifacts.css by default. Use the Tailwind CDN only when the request explicitly asks for Tailwind.",
         "- artifacts.css and artifacts.js must be plain strings without <style> or <script> wrappers.",
         "- All JavaScript MUST go exclusively in artifacts.js. Never embed script logic inline in the HTML artifact — not in <script> tags, not as event attributes. In the HTML, reference exactly one external script — <script src=\"script.js\"></script> — placed immediately before </body>, with no defer, async, or type='module'.",
-        "- For vanilla (non-Tailwind) CSS, reference the stylesheet exactly once in <head> with: <link rel=\"stylesheet\" href=\"style.css\">. The platform serves artifacts.css as style.css and artifacts.js as script.js — NEVER use other filenames (e.g. app.css, app.js, main.js) or they will 404 in publication.",
+        "- Reference the stylesheet exactly once in <head> with: <link rel=\"stylesheet\" href=\"style.css\">. The platform serves artifacts.css as style.css and artifacts.js as script.js — NEVER use other filenames (e.g. app.css, app.js, main.js) or they will 404 in publication.",
         "",
         "HTML compactness rules (mandatory):",
         "- Target HTML under 30 KB (approx 30 000 chars). Aim for the minimum markup that achieves the design.",
-        "- Use 2-space indentation — never 4-space or tabs.",
-        "- Do NOT add HTML comments in the output.",
         "- Never duplicate a structural pattern — extract repeating markup into reusable CSS classes instead.",
         "- Avoid inline style= attributes; put all styling in artifacts.css.",
         "- Do not repeat identical class lists across sibling elements — factor them into a shared parent or CSS rule.",
@@ -316,8 +319,8 @@ export function buildBaseConstraintsLayer(): string {
         "- All primary content (text, images, sections) MUST be visible on initial render with CSS alone, before any JS executes.",
         "- Never set `opacity:0`, `visibility:hidden`, `height:0`, `display:none`, or off-screen `transform` as the DEFAULT state of content unless a pure-CSS rule restores it without JS (e.g. a `@keyframes` animation that ENDS in the visible state and is applied directly in CSS).",
         "- JavaScript may ENHANCE (animate, reveal, interact) but must never GATE the appearance of static content. If the script never runs, every section, card, image and text block must still be fully visible.",
-        "- Scroll-reveal libraries: only AOS, used exactly as the library catalogue says (its CSS, its JS and AOS.init() together); never WOW.js or ScrollReveal. Alpine directives that hide content (`x-show`, `x-collapse`, `x-cloak`, `x-transition`) are FORBIDDEN unless you load every required plugin AND the content is visible by default without them.",
-        "- Specifically: do NOT use Alpine `x-collapse` or `x-cloak` unless you load the matching plugin via CDN (e.g. `@alpinejs/collapse`) AND the content is visible by default without it. Prefer the native HTML `<details>`/`<summary>` element for collapsible sections — it needs no JS and is always visible.",
+        "- Scroll-reveal libraries: only AOS, used exactly as the library catalogue says (its CSS, its JS and AOS.init() together); never WOW.js or ScrollReveal.",
+        "- For collapsible sections prefer the native HTML `<details>`/`<summary>` element: it needs no JS and is always visible.",
         "- Reveal-on-scroll pattern that is SAFE: start elements visible, then add an OPTIONAL entrance animation via `@keyframes` in CSS only. Do not couple visibility to a JS-added class without a CSS fallback.",
         "- The iframe sandbox is `allow-scripts` only: no `window.parent`/`top` access, no top-level navigation.",
         "",
@@ -325,7 +328,6 @@ export function buildBaseConstraintsLayer(): string {
         "- Do not rely on keyboard focus alone. Make the experience playable with pointer/touch, focus the main container on load and pointerdown when applicable, and listen for keyboard input on window rather than document.body.",
         "- Show interaction hints whenever the experience depends on movement, action, or scene navigation. Draw on-screen controls yourself only when the format does not provide them: for Arcade games the ARCADE SDK section governs controls.",
         "- Keep runtime state in memory. Never use localStorage, sessionStorage, indexedDB, or cookies; progress that must survive a reload goes only through a platform save API when the format provides one (ARCADE SDK saves).",
-        "- For game/canvas/fullscreen experiences, prefer vanilla CSS in artifacts.css over Tailwind CDN unless the format explicitly needs document-style UI.",
         "- Ship the full playable loop in one pass: entry/start state, active controls, core loop, feedback/HUD, completion or fail state, and restart/replay.",
         "",
         "Canvas / game-engine container rules (mandatory when using Phaser, Three.js, A-Frame, p5.js, etc.):",

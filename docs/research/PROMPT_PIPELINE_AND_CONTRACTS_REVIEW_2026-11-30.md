@@ -15,6 +15,27 @@
 
 ---
 
+## Stato al 2026-12-01 (branch `feat/prompt-slimming`)
+
+Applicato, per decisione del proprietario (2026-11-30) e dalle voci sicure del §4:
+
+- Alpine, GSAP e Chart.js tolti dal catalogo (Layer E), dalla guida alla scelta e dal Layer A; i
+  grafici dei preset infographic e data-dashboard usano la skill `dataviz-svg` (SVG inline).
+- CSS vanilla di default; Tailwind solo quando la richiesta lo chiede esplicitamente (K-1).
+- M-1: regole di codifica JSON in quattro righe, con gli escape corretti nel testo composto e un
+  test che lo verifica; il blocco "MANDATORY SPLIT" è unito a queste righe.
+- D-1 tabella di accoppiamento sostituita da una riga; K-2 Google Fonts ammesso; K-4 eccezione
+  onclick tolta; K-9 "prefer leveraging approved CDN libraries" tolto.
+- D-3, D-4: dal Layer P tolte le righe ripetute (formato, wrapper, escape, 30 KB) e gli obiettivi
+  di token; resta il tetto massimo.
+- D-5: tolte le righe su commenti HTML (già rimossi al salvataggio) e indentazione.
+- D-8: `creative-canvas-p5` tolto dalla cartella videogame.
+
+Il gate `promptContradictions.test.ts` vieta ora Alpine, GSAP e Chart.js in tutti i testi composti.
+Prompt composto del preset di test: da 36.875 a 31.481 caratteri. Non toccati: Layer C (M-8),
+skill visive (M-5), media contract (D-2), composizione per famiglia (F-1, F-2), da fare in seguito.
+I progetti con un template di prompt salvato in `llm_prompt_configs` mantengono il loro testo.
+
 ## 0. Sintesi per il proprietario (italiano)
 
 1. **Il prompt di sistema pesa 28–42 mila caratteri (7–10,6 mila token) prima del brief**, e in produzione arriva a 42–49 mila. Il 60–89% è identico per tutti i preset (Layer A, E e la policy di budget): un sito riceve le istruzioni per Phaser e A-Frame, un gioco quelle per AOS e Swiper.
@@ -803,6 +824,30 @@ submits; the composed prompt of every other preset does not contain the PAGES bl
 criteria of §6.
 
 ### 8. (b) Project records read by the site (D3b)
+
+> **Status (2026-12-01, `feat/site-data-d3b`):** implemented as specified below, T1 plus the detail
+> pages of §8.9 (PROJECT_DATA_STORE.md §9.2, ANDY_RUNTIME.md §8). Deviations, each forced by code or
+> by a gap in the text:
+> - **Field ids** are lowercase with underscores (`^[a-z][a-z0-9_]{0,31}$`), not kebab-case: the
+>   HTML parser lowercases attribute names (`data-andy-where-<field>`) and the store's field keys
+>   admit no hyphen.
+> - **Seed records** are `{ key, values: [{ field, value }] }`: strict structured-output providers
+>   allow no free-form keys. The flat `{ key, title, … }` is still accepted and turned into pairs.
+> - **`text`** becomes a single-line store `text` (title, indexed fields) or a multi-line
+>   `longtext` (others), both ≤ 2,000 characters.
+> - **Conflicts:** only a retyped field (or a `table` collection) is `DATA_SCHEMA_CONFLICT`. A field
+>   the instance has and the declaration does not is not a conflict (the owner may add fields); a
+>   declared index the instance lacks is a `fields_added` approval; an `owner_only` instance is a
+>   `made_public` approval.
+> - **Examples** are imported only when the approval creates the collection.
+> - **Refs:** an unexpanded ref to a missing or unpublished target reads as `null` (a draft's key is
+>   never exposed); an expanded target carries its fields without its own refs.
+> - **Default order** is creation order (not `-createdAt`): the in-memory dataset has no dates.
+> - **Preview data** is built by an owner route (`GET /v1/projects/:id/data/preview?snapshotId=`),
+>   not assembled by the workspace from several routes: one place applies the public shape.
+> - **Transport:** the module registers `data` under `platform` (public route or inline dataset,
+>   from the config) and exposes `core.localData(dataset)` for the kit's transport (kit step 2).
+> - **Not done:** the Layer X "PROJECT DATA" line of §8.3.7.
 
 D3a (owner side: `project_records`, instances in `project_capabilities`, data panel create and
 edit, isolation suite) is being built separately. This section specifies what the generated site

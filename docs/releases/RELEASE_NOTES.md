@@ -10,6 +10,33 @@ database.
 
 ---
 
+## 2026.12.01.3 — Site data lists, slimmer prompts, featured image
+
+### Features
+
+- **Site data (D3b)**: a version can declare data collections (service-manifest-v2, with example
+  records); publishing asks the owner to approve them once (`DATA_COLLECTIONS_NOT_APPROVED`, or
+  `DATA_SCHEMA_CONFLICT` when a field would change type), then creates them and imports the
+  examples. Published sites read published records through
+  `GET /p/{publishId}/_pf/data/{collection}[/{key}]` (declared collections, public fields only);
+  the runtime fills `data-andy-list` / `data-andy-record`. The multi-page template now writes
+  repeated content as data lists. A background run that needs this approval ends ready, not
+  failed, and its notification opens the approval dialog.
+- **Slimmer generation prompt**: no Alpine, GSAP or Chart.js; vanilla CSS by default and Tailwind
+  only on explicit request; charts as inline SVG; JSON escaping rules written as the model must
+  produce them; duplicated lines removed (about 15% shorter).
+- **Featured image**: PROGETTO → Info lets the owner pick an image from the media, upload one or
+  generate it from the brief; library cards show it (the screenshot stays the automatic choice).
+
+### Upgrade notes
+
+- Reseed presets after the upgrade (`docs/runbooks/PRESET_RESEED.md`).
+- A reverse proxy with a path allow-list on site hosts must let
+  `GET /p/{publishId}/_pf/data/{collection}[/{key}]` through, like the form submit path.
+- Projects with a saved custom prompt template keep their old text until it is reset.
+
+---
+
 ## 2026.12.01.2 — Project Hub, form data as tables, owner e-mail
 
 ### Features

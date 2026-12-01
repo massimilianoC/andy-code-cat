@@ -358,7 +358,10 @@
         "BACKGROUND_RUN_PROJECT_GONE": "The project was deleted during the generation.",
         "BACKGROUND_RUN_TOO_MANY_ATTEMPTS": "Stopped after too many resume attempts."
       },
-      "turnDone": "Answer ready in the Workspace."
+      "turnDone": "Answer ready in the Workspace.",
+      "heldForApproval": "Ready, waiting for data approval ({{collections}}): approve it and the site is published. Nothing was published yet.",
+      "heldForConflict": "Ready, but the site would change fields that already hold data ({{collections}}): fix them in the data panel, then publish.",
+      "approveData": "Approve the data to publish"
     }
   },
   "launch": {
@@ -1195,6 +1198,28 @@
       "saving": "Saving…",
       "saveFailedLabel": "Message not sent",
       "saveFailed": "The code changes could not be saved, so the message was not sent. The text is still in the chat box."
+    },
+    "siteData": {
+      "exampleData": "example data",
+      "previewUnavailable": "data not available",
+      "approvalNeeded": "This site reads data collections to approve before publishing.",
+      "approvalTitle": "Approve the site's data",
+      "approvalDescription": "This version shows lists read from your project's data. Approve the collections below: they are created in the data panel, where you edit their records. Only published records and the fields you tick are visible on the site.",
+      "change": {
+        "new": "New collection.",
+        "fields_added": "The collection exists: this version adds fields or filters.",
+        "made_public": "The collection exists and becomes readable by the site."
+      },
+      "publicFields": "Fields shown on the site",
+      "added": "new",
+      "importSeed": "Import the {{count}} example records of this version (published, editable in the data panel)",
+      "approveAndPublish": "Approve and publish",
+      "cancel": "Cancel",
+      "approvalFailed": "The approval failed.",
+      "schemaConflict": "This version changes the type of fields that already hold records ({{fields}}). Change them in the data panel, or ask for a version that keeps them.",
+      "seedIgnoredLabel": "Site data",
+      "seedIgnored": "Example records of this version were not imported into existing collections ({{collections}}): the site shows the records of the data panel.",
+      "nothingToApprove": "This version has no data collections left to approve."
     }
   },
   "aiUsagePanel": {
@@ -1545,7 +1570,7 @@
       "data_other": "Collected data: {{count}} items",
       "cover": "Featured image",
       "coverAlt": "Preview of {{name}}",
-      "coverAuto": "Computed from the active version's screenshot. Replacing and generating it come in a later phase."
+      "coverAuto": "Automatic: screenshot of the active version."
     },
     "media": {
       "filter": "Filter by source",
@@ -1600,6 +1625,25 @@
       "formsShort": "Tell me about new submissions:",
       "inApp": "In the app",
       "email": "By e-mail"
+    },
+    "cover": {
+      "auto": "Automatic: screenshot of the active version.",
+      "custom": "Chosen by you. You can go back to the automatic one.",
+      "pick": "Pick from media",
+      "upload": "Upload",
+      "generate": "Generate with AI",
+      "useAuto": "Use automatic",
+      "noImages": "No images in the project media.",
+      "useImage": "Use {{name}} as featured image",
+      "promptLabel": "Describe the image to generate",
+      "promptSeed": "Cover image for “{{name}}”: {{about}}. Clean, professional style, no text.",
+      "costHint": "Generation uses the project's image model and has a cost.",
+      "generateNow": "Generate",
+      "generating": "Generating…",
+      "generated": "Image generated and set.",
+      "generateError": "Generation failed.",
+      "set": "Featured image updated.",
+      "reset": "Back to the automatic image."
     }
   }
 }

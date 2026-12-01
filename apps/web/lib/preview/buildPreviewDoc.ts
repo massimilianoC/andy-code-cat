@@ -1,4 +1,4 @@
-import { applyAndyRuntime, type AndyModuleId } from "@andy-code-cat/contracts";
+import { applyAndyRuntime, type AndyDataRuntimeConfig, type AndyModuleId } from "@andy-code-cat/contracts";
 const TAILWIND_CDN = '<script src="https://cdn.tailwindcss.com/3.4.17"><\/script>';
 const TAILWIND_CLASS_RE = /class=["'][^"']*(?:flex|grid|py-|px-|text-|bg-|font-|rounded|shadow|container|mx-auto)/i;
 // Match only LOCAL placeholder stylesheet/script references (not CDN URLs starting with http/https//)
@@ -22,6 +22,11 @@ function ensureTailwind(doc: string): string {
 export interface PreviewDocOptions {
     /** Platform runtime modules this frame always loads (the Arcade shell forces `arcade`). */
     forceModules?: readonly AndyModuleId[];
+    /**
+     * Site data of the previewed version (D3b): the records inline, as the owner's preview reads
+     * them. Absent: the declaration the document carries, without records (lists say so).
+     */
+    data?: AndyDataRuntimeConfig | null;
 }
 
 /**
@@ -35,7 +40,12 @@ export interface PreviewDocOptions {
 export function buildPreviewDoc(html: string, css: string, js: string, rawResponse?: string, options: PreviewDocOptions = {}): PreviewResult {
     const result = buildPreviewDocInner(html, css, js, rawResponse);
     if (!result.doc) return result;
-    const runtime = applyAndyRuntime(result.doc, { js, force: options.forceModules, delivery: "inline-preview" });
+    const runtime = applyAndyRuntime(result.doc, {
+        js,
+        force: options.forceModules,
+        delivery: "inline-preview",
+        ...(options.data !== undefined ? { data: options.data } : {}),
+    });
     return { ...result, doc: runtime.html };
 }
 

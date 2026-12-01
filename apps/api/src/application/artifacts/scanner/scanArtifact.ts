@@ -691,7 +691,16 @@ function readCollections(raw: unknown): Map<string, Collection> {
                 });
             }
         }
-        map.set(candidate.id, { id: candidate.id, fields, seed: Array.isArray(candidate.seed) ? candidate.seed as Array<Record<string, unknown>> : [] });
+        // Stored seeds are `{ key, values: [{ field, value }] }` (service-manifest-v2); read them flat.
+        const seed = (Array.isArray(candidate.seed) ? candidate.seed as Array<Record<string, unknown>> : []).map((record) => {
+            if (!record || !Array.isArray(record.values)) return record;
+            const flat: Record<string, unknown> = { key: record.key };
+            for (const pair of record.values as Array<{ field?: unknown; value?: unknown }>) {
+                if (typeof pair?.field === "string") flat[pair.field] = pair.value;
+            }
+            return flat;
+        });
+        map.set(candidate.id, { id: candidate.id, fields, seed });
     }
     return map;
 }

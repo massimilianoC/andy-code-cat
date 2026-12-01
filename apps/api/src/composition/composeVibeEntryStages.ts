@@ -7,6 +7,7 @@
  * the interactive flow and a background run cannot differ by wiring (AGENTS.md Rule Zero,
  * BACKGROUND_RUNS.md §1).
  */
+import { composeSiteDataCollections } from "./composeSiteData";
 import { PublishProject } from "../application/use-cases/PublishProject";
 import { LaunchGuidedProject } from "../application/use-cases/LaunchGuidedProject";
 import { LaunchWorkspacePipeline } from "../application/use-cases/LaunchWorkspacePipeline";
@@ -89,5 +90,6 @@ export function composePublishProject(): PublishProject {
         new MongoProjectAssetRepository(),
         new MongoPublishHistoryRepository(),
         new MongoPlatformConfigRepository(),
+        composeSiteDataCollections(),
     );
 }

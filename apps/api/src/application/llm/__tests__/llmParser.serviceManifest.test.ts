@@ -28,7 +28,7 @@ describe("llmParser serviceManifest", () => {
         }));
 
         expect(result.parseValid).toBe(true);
-        expect(result.structured?.serviceManifest?.forms[0]?.id).toBe("contact");
+        expect(result.structured?.serviceManifest?.forms?.[0]?.id).toBe("contact");
     });
 
     it("rescues a nested JSON-encoded manifest and drops invalid manifests safely", () => {
@@ -48,19 +48,19 @@ describe("llmParser serviceManifest", () => {
     });
 
     it("repairs a step with too many fields, and reports why an invalid manifest was refused", () => {
-        const many = { ...serviceManifest, forms: [{ ...serviceManifest.forms[0]!, steps: [{ id: "details", title: "Details", fields: Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, type: "text", label: `F${i}`, required: false, dataCategory: "request" })) }] }] };
+        const many = { ...serviceManifest, forms: [{ ...serviceManifest.forms![0]!, steps: [{ id: "details", title: "Details", fields: Array.from({ length: 6 }, (_, i) => ({ id: `f${i}`, type: "text", label: `F${i}`, required: false, dataCategory: "request" })) }] }] };
         const repaired = tryParseStructuredJson(JSON.stringify({
             chat: { summary: "Done", bullets: [], nextActions: [] },
             artifacts: { html: "<div data-pf-form-id='contact'></div>", css: "", js: "" },
             serviceManifest: many,
         }));
-        expect(repaired.structured?.serviceManifest?.forms[0]?.steps.map((step) => step.fields.length)).toEqual([5, 1]);
+        expect(repaired.structured?.serviceManifest?.forms?.[0]?.steps.map((step) => step.fields.length)).toEqual([5, 1]);
         expect(repaired.structured?.serviceManifestIssues).toBeUndefined();
 
         const refused = tryParseStructuredJson(JSON.stringify({
             chat: { summary: "Done", bullets: [], nextActions: [] },
             artifacts: { html: "<div data-pf-form-id='contact'></div>", css: "", js: "" },
-            serviceManifest: { ...serviceManifest, forms: [{ ...serviceManifest.forms[0]!, id: "Not Kebab" }] },
+            serviceManifest: { ...serviceManifest, forms: [{ ...serviceManifest.forms![0]!, id: "Not Kebab" }] },
         }));
         expect(refused.structured?.serviceManifest).toBeUndefined();
         expect(refused.structured?.serviceManifestIssues?.[0]).toMatch(/^forms\.0\.id: /);
@@ -87,6 +87,6 @@ describe("llmParser serviceManifest", () => {
             serviceManifest: providerManifest,
         }));
 
-        expect(result.structured?.serviceManifest?.forms[0]?.steps[0]?.fields[0]?.id).toBe("email");
+        expect(result.structured?.serviceManifest?.forms?.[0]?.steps[0]?.fields[0]?.id).toBe("email");
     });
 });

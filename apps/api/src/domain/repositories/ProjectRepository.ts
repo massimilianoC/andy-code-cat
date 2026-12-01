@@ -25,6 +25,8 @@ export interface ProjectRepository {
     /** Updates only owner-managed form delivery configuration. Auth/sandbox stays in the presentation layer. */
     updateFormSettings(projectId: string, userId: string, settings: ProjectFormSettings): Promise<Project | null>;
     updateNotificationSettings(projectId: string, userId: string, settings: ProjectNotificationSettings): Promise<Project | null>;
+    /** null goes back to the automatic featured image (the active version's screenshot). */
+    setCover(projectId: string, userId: string, assetId: string | null): Promise<Project | null>;
     /** Records the owner's acceptance of the data export declaration; false when the project is not theirs. */
     recordDataExportResponsibility(projectId: string, userId: string, acceptance: { noticeVersion: string; acceptedAt: Date }): Promise<boolean>;
     // ── Admin ops ─────────────────────────────────────────────────────────────

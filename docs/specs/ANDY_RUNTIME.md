@@ -201,7 +201,60 @@ Catalogue preset: `website-multipage` (skill folder
 unchanged and keeps its anchor navigation. A document with page markers is served by `Andy.site`
 whatever its preset.
 
-## 8. Tests
+## 8. `Andy.data` — lists and detail pages from project records (D3b)
+
+Contract (b) of PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30 §8; code in `siteData.ts` (markers,
+query, module, prompt lines), owner side in PROJECT_DATA_STORE.md §9.2.
+
+### 8.1 Markers
+
+| Marker | On | Rule |
+|---|---|---|
+| `data-andy-list="collection"` | a container with exactly one direct `<template>` | one clone of the template per record, inserted after it, each with `data-andy-item="<key>"` |
+| `data-andy-sort="field"` / `"-field"`, `data-andy-limit="n"` | the container | indexed, non-ref field; 1..50 (default 20). A list holding a nested list reads at most 12 parents |
+| `data-andy-where-<field>="value"` | the container | equality on an indexed field; `{key}` inside a template means the key of the record being rendered (parent → children) |
+| `data-andy-field="field"` / `"ref.field"` | inside a template or a detail page | `textContent` (numbers through `Intl.NumberFormat`), `<time>` gets `datetime` + a localised date, `<a>` gets `href` for http(s) values. Never `innerHTML`. A dot path expands the ref (one level) |
+| `data-andy-if="field"` | idem | removed when the value is empty, `false` or missing |
+| `data-andy-empty` | a direct child of the container | shown when the list has no record |
+| `data-andy-record="collection"` | a `data-andy-page` | on `#/<page>/<key>` the record fills the page's fields; nested lists may use `{key}` |
+| `data-andy-link="page"` | an `<a>` in a template | `href="#/<page>/<key>"` |
+
+Rendering sets `aria-busy` during a read. A failure is never an empty list: the container gets
+`data-andy-state="error"` and a one-line notice (`data-andy-notice`, "Contenuti non disponibili." /
+"Contenuto non trovato."), and `andy:refused` fires with the code. A list naming a collection the
+delivered version does not declare is refused before any read (`DATA_COLLECTION_NOT_FOUND`).
+Without JavaScript lists show nothing (records are read at run time; search indexing is not a goal).
+
+### 8.2 API and transports
+
+`Andy.data.list(collection, { where, sort, limit, cursor, expand }) → { items, next }` and
+`Andy.data.get(collection, key) → record`; rejections carry `DATA_UNAVAILABLE`,
+`DATA_COLLECTION_NOT_FOUND`, `DATA_RECORD_NOT_FOUND` or `DATA_QUERY_INVALID`. A record is
+`{ key, ...public fields }`; a ref is the target's key, or the target's fields without its own refs
+when expanded, `null` when the target is missing or not published.
+
+Reads go through `core.transport("data")`, registered by the module under `platform` from the
+config the delivery writes (`data-andy-config` → `data`):
+
+| Delivery | `data` config | Transport |
+|---|---|---|
+| published site | `{ collections, base: "/p/{publishId}/_pf/data" }` | `httpData(base)`: `GET {base}/{collection}?…`, `GET {base}/{collection}/{key}` |
+| workspace preview | `{ collections, dataset }` (the workspace fetches it, PROJECT_DATA_STORE §9.2) | `localData(dataset)`: `ANDY_DATA_QUERY_SOURCE` in memory |
+| server preview, ZIP (today) | `{ collections }` | none: lists show the notice until the export kit adds its transport |
+
+`core.localData(dataset)` is exposed to other modules: the export kit's `data` transport (kit step 2,
+`site/andy-data.js`) is one `core.registerTransport("data", "kit", core.localData(…))`. The
+in-memory query and the public route follow one rule set (`normalizeSiteDataQuery`): filter, stable
+sort with missing values lowest, creation order otherwise, pages with an opaque cursor; one table of
+queries runs against both in `siteData.e2e.test.ts`.
+
+### 8.3 What the model is taught
+
+Presets in `SITE_DATA_PRESET_IDS` (`website-multipage`) get `ANDY_DATA_PROMPT_BLOCK` (about 370
+tokens) at the end of Layer V, and the manifest line of Layer V says `service-manifest-v2`. The
+preset module no longer asks for hand-written cards: repeated items are a data list.
+
+## 9. Tests
 
 | Test | What it pins |
 |---|---|
@@ -212,6 +265,9 @@ whatever its preset.
 | `apps/api/.../forms/__tests__/*` | form compiler and capture adapter through the transport |
 | `apps/web/lib/arcade/__tests__/arcade.test.ts` | the shell's forced Arcade module, one tag, idempotent |
 | `packages/contracts/src/__tests__/andySite.contract.test.ts` | `site` activation by marker, capability in the plan, page anchors per delivery (none in `reference`), strip round-trip, refusal codes in the closed list, prompt block |
+| `packages/contracts/src/__tests__/siteData.contract.test.ts` | manifest v2 parse and repairs, store definition of an approved declaration, in-memory query (filter, sort, page, expand, codes) against the server's normalizer, `data` activation, config round-trip, module codes, prompt block |
+| `apps/api/.../routes/__tests__/siteData.e2e.test.ts` | publish gate, approval (ref order, seed import, idempotent), public read (published only, public fields only, refs, cursor, invalid queries), undeclared collection, cross-project, schema conflict, preview data, parity with the in-memory query |
+| `apps/api/.../platform-runtime/__tests__/siteDataBrowser.test.ts` | real Chrome: category → events lists with `{key}`, detail page from a list item, record not found, undeclared list, route failure as notice, scripts off, sandboxed srcdoc preview with examples and drafts marked |
 | `apps/api/.../platform-runtime/__tests__/andySiteBrowser.test.ts` | real Chrome: published multi-page site under CSP `script-src 'self'` (pages, title, focus, `aria-current`, event, back/forward, unknown page, plain anchors, menu, form in a hidden page submitted), scripts off (every page visible, `#/id` lands), sandboxed srcdoc preview (links, `go`, refusal) |
 | `apps/api/.../llm/__tests__/promptContradictions.test.ts` | PAGES block only for `multi_page` presets; no anchor, scroll or menu rule taught to them |
 | `packages/contracts/src/__tests__/andyRuntimeKit.contract.test.ts` | the `kit` transport: same bundle as publish, inert on a site, no request from disk, one probe, saves with revisions |

@@ -2,7 +2,7 @@ import type {
     PreviewArtifactsDto,
     PreviewSnapshotFocusContextDto,
     PreviewSnapshotMetadataDto,
-    ServiceManifestV1,
+    ServiceManifest,
 } from "@andy-code-cat/contracts";
 
 // The shape of an artifact version is declared once, in packages/contracts/src/preview.ts.
@@ -24,7 +24,7 @@ export interface PreviewSnapshot {
     isActive: boolean;
     artifacts: PreviewSnapshotArtifacts;
     /** Immutable declarative service definition paired with this artifact version. */
-    serviceManifest?: ServiceManifestV1;
+    serviceManifest?: ServiceManifest;
     focusContext?: PreviewSnapshotFocusContext;
     metadata?: PreviewSnapshotMetadata;
     /**

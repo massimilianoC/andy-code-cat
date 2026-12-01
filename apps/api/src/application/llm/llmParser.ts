@@ -1,4 +1,4 @@
-import { artifactMediaManifestSchema, serviceManifestSchema, splitOversizedFormSteps, type LlmStructuredResponse } from "@andy-code-cat/contracts";
+import { artifactMediaManifestSchema, parseServiceManifest, splitOversizedFormSteps, type LlmStructuredResponse } from "@andy-code-cat/contracts";
 import { jsonrepair } from "jsonrepair";
 
 /**
@@ -377,15 +377,12 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
     const rawServiceManifest =
         coerceManifestCandidate(parsed.serviceManifest)
         ?? coerceManifestCandidate((parsed.artifacts as unknown as Record<string, unknown>)?.serviceManifest);
-    const splitServiceManifest = rawServiceManifest ? splitOversizedFormSteps(rawServiceManifest) : null;
+    // v1 or v2, after the lossless repairs (oversized form steps, seed objects, empty parts).
+    const serviceManifest = rawServiceManifest ? parseServiceManifest(rawServiceManifest) : null;
+    const serviceManifestIssues = serviceManifest && !serviceManifest.success ? serviceManifest.issues : undefined;
+    // The scanner reports FORM_MANIFEST_REPAIRED when the form steps had to be split.
     const serviceManifestRepaired = Boolean(rawServiceManifest)
-        && JSON.stringify(splitServiceManifest) !== JSON.stringify(rawServiceManifest);
-    const serviceManifest = rawServiceManifest
-        ? serviceManifestSchema.safeParse(splitServiceManifest)
-        : null;
-    const serviceManifestIssues = serviceManifest && !serviceManifest.success
-        ? serviceManifest.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-        : undefined;
+        && JSON.stringify(splitOversizedFormSteps(rawServiceManifest)) !== JSON.stringify(rawServiceManifest);
 
     return {
         chat: {

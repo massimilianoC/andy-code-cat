@@ -20,6 +20,7 @@ const BANNED: Array<{ phrase: RegExp; because: string }> = [
     { phrase: /without (a )?backend|senza backend|nessun backend/i, because: "forms are platform forms that deliver" },
     { phrase: /Persist game state to memory only/i, because: "replaced by the single persistence rule of Layer A" },
     { phrase: /validazione client-side|client-side validation/i, because: "the platform form runtime validates" },
+    { phrase: /\balpine(\.js)?\b|\bgsap\b|chart\.js|chartjs/i, because: "Alpine, GSAP and Chart.js left the catalogue (owner, 2026-11-30): native HTML, CSS keyframes and inline SVG instead" },
 ];
 
 function allowed(text: string, match: RegExpMatchArray): boolean {
@@ -83,6 +84,46 @@ describe("prompt layers do not contradict each other", () => {
             ];
             for (const source of texts) expect(source.text, `${preset.id}/${source.name}`).not.toMatch(competing);
         }
+    });
+
+    it("teaches data lists only to presets that keep content as data, with a manifest version that agrees", async () => {
+        const { buildServiceContractLayer } = await import("../systemPromptLayers");
+        const { PRESET_CATALOG } = await import("../../../domain/entities/ProjectPreset");
+        const { ANDY_DATA_PROMPT_BLOCK, presetUsesSiteData } = await import("@andy-code-cat/contracts");
+        expect(presetUsesSiteData("website-multipage")).toBe(true);
+        for (const preset of PRESET_CATALOG) {
+            const layer = buildServiceContractLayer({ presetId: preset.id });
+            const data = presetUsesSiteData(preset.id);
+            expect(layer.includes(ANDY_DATA_PROMPT_BLOCK), preset.id).toBe(data);
+            if (data) {
+                expect(layer, preset.id).toContain("serviceManifest must be service-manifest-v2");
+                expect(layer, preset.id).not.toContain("serviceManifest must be service-manifest-v1");
+            }
+        }
+        // Repeated items are a data list there: nothing may ask for hand-written cards of them.
+        const handWritten = /con card chiare|write (each|every) (item|card)|one card per (item|product|event)/i;
+        for (const preset of PRESET_CATALOG.filter((item) => presetUsesSiteData(item.id))) {
+            expect(preset.outputSpec.systemPromptModule, preset.id).not.toMatch(handWritten);
+            expect(preset.outputSpec.systemPromptModule, preset.id).toContain("DATA LISTS");
+        }
+    });
+
+    it("makes vanilla CSS the default and Tailwind an explicit request", async () => {
+        const { buildBaseConstraintsLayer } = await import("../systemPromptLayers");
+        const { DEFAULT_PRE_PROMPT } = await import("../../use-cases/GetLlmPromptConfig");
+        expect(buildBaseConstraintsLayer()).toContain("vanilla CSS in artifacts.css by default. Use the Tailwind CDN only when the request explicitly asks for Tailwind.");
+        expect(DEFAULT_PRE_PROMPT).toContain("Tailwind CSS 3.4.17, ONLY when the request explicitly asks for Tailwind");
+        // The old either/or rule forbade the CSS file that factors repeated class lists (K-1).
+        expect(buildBaseConstraintsLayer()).not.toMatch(/Tailwind CDN OR vanilla/);
+    });
+
+    it("writes the JSON escapes the model must produce, as the model reads them", async () => {
+        const { DEFAULT_PRE_PROMPT } = await import("../../use-cases/GetLlmPromptConfig");
+        // Two characters each (backslash + letter): a template literal must not swallow them.
+        expect(DEFAULT_PRE_PROMPT).toContain('escape once: \\" for a double quote, \\n for a line break, \\\\ for a backslash.');
+        // The example attribute needs no escaping inside a JSON string.
+        expect(DEFAULT_PRE_PROMPT).toContain("<div class='hero'>");
+        expect(JSON.parse(`{"html":"<div class='hero'></div>"}`).html).toBe("<div class='hero'></div>");
     });
 
     it("keeps every copy of a template skill byte-identical", () => {

@@ -26,12 +26,13 @@ import {
     ANDY_CORE_SOURCE, ANDY_FORMS_CAPTURE_SOURCE, ANDY_FORMS_MAILTO_SOURCE, ANDY_FORMS_UI_SOURCE, ANDY_SDK_VERSION,
 } from "./andyRuntimeModules";
 import { ANDY_SITE_ACTIVATION, ANDY_SITE_SOURCE, addSitePageAnchors, stripSitePageAnchors } from "./andySite";
+import { ANDY_DATA_ACTIVATION, ANDY_DATA_SOURCE, type AndyDataRuntimeConfig } from "./siteData";
 import { ANDY_RUNTIME_PLAN_VERSION, type AndyTransportName, type RuntimeCapability, type RuntimePlan } from "./runtimePlan";
 import { sha256Hex } from "./sha256";
 
 export { ANDY_SDK_VERSION } from "./andyRuntimeModules";
 
-export const ANDY_MODULE_IDS = ["core", "forms-ui", "forms-mailto", "forms-capture", "arcade", "site", "kit-transport"] as const;
+export const ANDY_MODULE_IDS = ["core", "forms-ui", "forms-mailto", "forms-capture", "arcade", "site", "kit-transport", "data"] as const;
 export type AndyModuleId = (typeof ANDY_MODULE_IDS)[number];
 
 export type AndyRuntimeDelivery = "inline-preview" | "external-files" | "reference";
@@ -53,6 +54,8 @@ export interface AndyRuntimeConfig {
     /** Export kit only: when the ZIP was built (ISO), readable as `Andy.capabilities.exportedAt`. */
     exportedAt?: string;
     forms?: AndyFormsRuntimeConfig;
+    /** Site data (D3b): the declared collections and where records are read from. */
+    data?: AndyDataRuntimeConfig;
 }
 
 /** When the plan includes a module. One rule per module; no module is ever added by guess. */
@@ -105,6 +108,7 @@ export const ANDY_RUNTIME_MODULES: readonly AndyModuleDefinition[] = [
         source: ANDY_KIT_TRANSPORT_SOURCE,
         budgetBytes: 6_144,
     },
+    { id: "data", version: 1, dependencies: ["core"], activation: { kind: "marker", pattern: ANDY_DATA_ACTIVATION }, source: ANDY_DATA_SOURCE, budgetBytes: 20_480 },
 ];
 
 const MODULE_BY_ID = new Map(ANDY_RUNTIME_MODULES.map((module) => [module.id, module]));
@@ -191,6 +195,7 @@ export function resolveAndyRuntimePlan(input: AndyRuntimePlanInput): RuntimePlan
     if (forms) capabilities.push({ id: "forms", mode: forms.mode, manifestVersion: "service-manifest-v1" });
     if (wanted.has("arcade")) capabilities.push({ id: "arcade", activation: forced.has("arcade") ? "forced" : "reference" });
     if (wanted.has("site")) capabilities.push({ id: "site" });
+    if (wanted.has("data")) capabilities.push({ id: "data" });
 
     const modules = ordered(wanted);
     const bundle = buildAndyRuntimeBundle(modules.map((module) => module.id));
@@ -313,6 +318,11 @@ export interface AndyRuntimeDeliveryInput {
      */
     transport?: AndyTransportName;
     exportedAt?: string;
+    /**
+     * Site data (D3b). `undefined`: keep what the document carries; `null`: none. Written only when
+     * the plan has the `data` module.
+     */
+    data?: AndyDataRuntimeConfig | null;
 }
 
 export interface AndyRuntimeDeliveryResult {
@@ -324,7 +334,7 @@ export interface AndyRuntimeDeliveryResult {
 
 /** The one injection point. See the module comment. */
 export function applyAndyRuntime(html: string, input: AndyRuntimeDeliveryInput): AndyRuntimeDeliveryResult {
-    const carried = input.forms === undefined ? readAndyRuntimeConfig(html) : null;
+    const carried = input.forms === undefined || input.data === undefined ? readAndyRuntimeConfig(html) : null;
     const clean = stripAndyRuntime(html);
     const forms = input.forms === undefined ? carried?.forms ?? null : input.forms;
     const transport = input.transport && input.transport !== "platform" ? input.transport : undefined;
@@ -333,12 +343,16 @@ export function applyAndyRuntime(html: string, input: AndyRuntimeDeliveryInput):
 
     const bundle = buildAndyRuntimeBundle(plan.modules.map((module) => module.id as AndyModuleId));
     const enabledForms = forms && forms.enabled ? forms : null;
-    const config: AndyRuntimeConfig | null = enabledForms || transport
+    const dataConfig = plan.modules.some((module) => module.id === "data")
+        ? (input.data === undefined ? carried?.data ?? null : input.data)
+        : null;
+    const config: AndyRuntimeConfig | null = enabledForms || transport || dataConfig
         ? {
             version: "andy-config-v1",
             ...(transport ? { transport } : {}),
             ...(transport && input.exportedAt ? { exportedAt: input.exportedAt } : {}),
             ...(enabledForms ? { forms: enabledForms } : {}),
+            ...(dataConfig ? { data: dataConfig } : {}),
         }
         : null;
     const attributes = [

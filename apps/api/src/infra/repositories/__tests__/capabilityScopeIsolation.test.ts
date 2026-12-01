@@ -273,8 +273,8 @@ const recordCollectionSuite: IsolationSuite<MongoRecordCollectionRepository> = {
     },
 };
 
-const recordWrite = (definition: RecordCollectionDefinition, data: Record<string, RecordValue>) =>
-    deriveRecordWrite({ definition, schemaVersion: 1 }, data, "draft", null);
+const recordWrite = (definition: RecordCollectionDefinition, data: Record<string, RecordValue>, status: "draft" | "published" = "draft") =>
+    deriveRecordWrite({ definition, schemaVersion: 1 }, data, status, status === "published" ? new Date() : null);
 const productsOf = (scope: TenantScope) => ({ ...scope, collectionId: "products" });
 
 /**
@@ -289,9 +289,9 @@ const projectRecordSuite: IsolationSuite<MongoProjectRecordRepository> = {
         const ids: SeededIds = { tenant: [], neighbours: [] };
         for (const scope of [TENANT, ...NEIGHBOURS]) {
             const by = { kind: "owner" as const, id: scope.ownerUserId };
-            const category = await repo.create({ ...scope, collectionId: "product-categories" }, recordWrite(categoriesDefinition, { name: "Torte", slug: "torte" }), by);
+            const category = await repo.create({ ...scope, collectionId: "product-categories" }, recordWrite(categoriesDefinition, { name: "Torte", slug: "torte" }), by, "torte");
             if (category.outcome !== "written") throw new Error("seed refused");
-            const product = await repo.create(productsOf(scope), recordWrite(productsDefinition, { name: "Sacher", slug: "sacher", category: category.record.id }), by);
+            const product = await repo.create(productsOf(scope), recordWrite(productsDefinition, { name: "Sacher", slug: "sacher", category: category.record.id }, "published"), by, "sacher");
             if (product.outcome !== "written") throw new Error("seed refused");
             (scope === TENANT ? ids.tenant : ids.neighbours).push(category.record.id, product.record.id);
         }
@@ -305,8 +305,9 @@ const projectRecordSuite: IsolationSuite<MongoProjectRecordRepository> = {
         },
         create: async (repo) => {
             const by = { kind: "owner" as const, id: TENANT.ownerUserId };
-            expect(await repo.create(productsOf(TENANT), recordWrite(productsDefinition, { name: "Again", slug: "SACHER" }), by)).toEqual({ outcome: "duplicate", field: "slug" });
-            return { returned: await repo.create(productsOf(TENANT), recordWrite(productsDefinition, { name: "New", slug: "new" }), by) };
+            expect(await repo.create(productsOf(TENANT), recordWrite(productsDefinition, { name: "Again", slug: "SACHER" }), by, "again")).toEqual({ outcome: "duplicate", field: "slug" });
+            expect(await repo.create(productsOf(TENANT), recordWrite(productsDefinition, { name: "Twin", slug: "twin" }), by, "sacher")).toEqual({ outcome: "duplicate", field: "key" });
+            return { returned: await repo.create(productsOf(TENANT), recordWrite(productsDefinition, { name: "New", slug: "new" }), by, "new") };
         },
         get: async (repo, ids) => {
             for (const id of ids.neighbours) expect(await repo.get(productsOf(TENANT), id)).toBeNull();
@@ -343,6 +344,27 @@ const projectRecordSuite: IsolationSuite<MongoProjectRecordRepository> = {
         usage: async (repo) => {
             expect((await repo.usage(TENANT)).records).toBe(2);
             return {};
+        },
+        findByKeys: async (repo) => {
+            // Every tenant holds a "sacher": only the tenant's comes back.
+            const found = await repo.findByKeys(productsOf(TENANT), ["sacher", "torte"]);
+            expect(found.map((record) => record.key)).toEqual(["sacher"]);
+            return { returned: found };
+        },
+        findByIds: async (repo, ids) => {
+            const found = await repo.findByIds(productsOf(TENANT), [...ids.neighbours, ...ids.tenant]);
+            expect(found.map((record) => record.id)).toEqual([ids.tenant[1]]);
+            return { returned: found };
+        },
+        queryPublished: async (repo, ids) => {
+            const page = await repo.queryPublished(productsOf(TENANT), { where: [{ k: "category", v: ids.tenant[0]! }], sort: null, skip: 0, limit: 50 });
+            expect(page.items.map((record) => record.key)).toEqual(["sacher"]);
+            expect(page.total).toBe(1);
+            // A neighbour's category id matches nothing here.
+            expect((await repo.queryPublished(productsOf(TENANT), { where: [{ k: "category", v: ids.neighbours[0]! }], sort: null, skip: 0, limit: 50 })).total).toBe(0);
+            // Drafts are never read: the categories are drafts.
+            expect((await repo.queryPublished({ ...TENANT, collectionId: "product-categories" }, { where: [], sort: null, skip: 0, limit: 50 })).total).toBe(0);
+            return { returned: page.items };
         },
         existing: async (repo, ids) => {
             expect(await repo.existing({ ...TENANT, collectionId: "product-categories" }, [...ids.neighbours, ids.tenant[0]!])).toEqual([ids.tenant[0]]);

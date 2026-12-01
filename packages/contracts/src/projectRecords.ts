@@ -37,8 +37,28 @@ export const recordCollectionIdSchema = z.string().regex(/^[a-z][a-z0-9-]{0,31}$
 /** Field keys become property names of `data`: letters, digits and underscore only — never `$` or `.`. */
 export const recordFieldKeySchema = z.string().regex(/^[a-z][a-zA-Z0-9_]{0,39}$/, "Letters, digits and underscore, starting with a lowercase letter");
 
+/**
+ * The public identifier of a record (D3b): unique in its collection, immutable, the value a site
+ * uses in a `ref`, a filter and a detail route. The internal id is never exposed to a site.
+ */
+export const RECORD_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const RECORD_KEY_MAX_LENGTH = 48;
+export const recordKeySchema = z.string().max(RECORD_KEY_MAX_LENGTH).regex(RECORD_KEY_PATTERN, "Lowercase words joined by single hyphens");
+
+/** A key derived from free text: lowercase ascii words joined by hyphens, or "" when nothing is left. */
+export function recordKeyFrom(text: string): string {
+    return text
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, RECORD_KEY_MAX_LENGTH - 4)
+        .replace(/-+$/g, "");
+}
+
 /** Names the record envelope already uses; a field may not shadow them in exports. */
-export const RESERVED_RECORD_FIELD_KEYS = ["id", "status", "createdAt", "updatedAt", "publishedAt", "revision", "schemaVersion"] as const;
+export const RESERVED_RECORD_FIELD_KEYS = ["id", "key", "status", "createdAt", "updatedAt", "publishedAt", "revision", "schemaVersion"] as const;
 
 const labelSchema = z.string().trim().min(1).max(80);
 
@@ -229,6 +249,8 @@ export type RecordValue = string | number | boolean;
 
 export const writeProjectRecordSchema = z.object({
     data: z.record(z.string(), z.unknown()),
+    /** Create only: the record's key. Derived from the title when absent; it never changes afterwards. */
+    key: recordKeySchema.optional(),
     /** Content collections only; a new record is a draft unless said otherwise. */
     status: z.enum(RECORD_STATUSES).optional(),
     /** Update only: the revision that was read. A write in between is refused (PROJECT_RECORD_STALE). */
@@ -270,6 +292,8 @@ export interface ProjectRecordsOverviewDto {
 
 export interface ProjectRecordDto {
     id: string;
+    /** Public identifier, immutable (RECORD_KEY_PATTERN). */
+    key: string;
     collectionId: string;
     /** null for table collections. */
     status: RecordStatus | null;

@@ -2,6 +2,7 @@ import {
     PROJECT_RECORDS_LIMITS,
     RECORD_BLUEPRINTS,
     isBreakingRecordSchemaChange,
+    recordKeyFrom,
     recordCollectionDefinitionSchema,
     recordDataBytes,
     validateRecordData,
@@ -57,6 +58,7 @@ export function projectRecordsError(code: ProjectRecordsErrorCode, userMessage: 
 export function toRecordDto(record: ProjectRecord): ProjectRecordDto {
     return {
         id: record.id,
+        key: record.key,
         collectionId: record.collectionId,
         status: record.status,
         schemaVersion: record.schemaVersion,
@@ -246,8 +248,18 @@ export class ManageProjectRecords {
         const write = deriveRecordWrite(collection, data, status, status === "published" ? new Date() : null);
         await this.assertQuota(scope, write.sizeBytes, 0, 1);
 
-        const outcome = await this.records.create({ ...scope, collectionId }, write, { kind: "owner", id: ownerUserId });
+        const key = input.key ?? await this.freeKey({ ...scope, collectionId }, recordKeyFrom(String(data[collection.definition.titleField] ?? "")) || "record");
+        const outcome = await this.records.create({ ...scope, collectionId }, write, { kind: "owner", id: ownerUserId }, key);
         return this.written(outcome);
+    }
+
+    /** `base`, else `base-2`, `base-3`, … — the first one no record of the collection holds. */
+    private async freeKey(scope: Parameters<ProjectRecordRepository["findByKeys"]>[0], base: string): Promise<string> {
+        const candidates = [base, ...Array.from({ length: 49 }, (_, index) => `${base}-${index + 2}`)];
+        const taken = new Set((await this.records.findByKeys(scope, candidates)).map((record) => record.key));
+        const free = candidates.find((candidate) => !taken.has(candidate));
+        if (!free) throw projectRecordsError("PROJECT_RECORD_DUPLICATE", "Too many records share this title: give the record its own key.", { field: "key" });
+        return free;
     }
 
     async updateRecord(scope: ProjectRecordsScope, collectionId: string, recordId: string, input: WriteProjectRecordInput): Promise<ProjectRecordDto> {
@@ -255,6 +267,9 @@ export class ManageProjectRecords {
         if (input.revision === undefined) throw projectRecordsError("PROJECT_RECORDS_INVALID", "An update names the revision it read.");
         const current = await this.records.get({ ...scope, collectionId }, recordId);
         if (!current) throw projectRecordsError("PROJECT_RECORD_NOT_FOUND", "This record does not exist.");
+        if (input.key !== undefined && input.key !== current.key) {
+            throw projectRecordsError("PROJECT_RECORDS_INVALID", "A record's key never changes: a site may already link to it.", { field: "key" });
+        }
         const status = this.statusOf(collection, input.status, current.status ?? "draft");
         const data = await this.validData(scope, collection, input.data);
         const publishedAt = status === "published" ? current.publishedAt ?? new Date() : null;
@@ -355,7 +370,9 @@ export class ManageProjectRecords {
     private written(outcome: Awaited<ReturnType<ProjectRecordRepository["create"]>>): ProjectRecordDto {
         switch (outcome.outcome) {
             case "written": return toRecordDto(outcome.record);
-            case "duplicate": throw projectRecordsError("PROJECT_RECORD_DUPLICATE", `Another record already has this "${outcome.field}".`, { field: outcome.field });
+            case "duplicate": throw projectRecordsError("PROJECT_RECORD_DUPLICATE", outcome.field === "key"
+                ? "Another record of this collection already has this key."
+                : `Another record already has this "${outcome.field}".`, { field: outcome.field });
             case "stale": throw projectRecordsError("PROJECT_RECORD_STALE", "The record was changed meanwhile: reload it and try again.");
             case "missing": throw projectRecordsError("PROJECT_RECORD_NOT_FOUND", "This record does not exist.");
         }

@@ -358,7 +358,10 @@
         "BACKGROUND_RUN_PROJECT_GONE": "Il progetto è stato eliminato durante la generazione.",
         "BACKGROUND_RUN_TOO_MANY_ATTEMPTS": "Fermata dopo troppi tentativi di ripresa."
       },
-      "turnDone": "Risposta pronta nel Workspace."
+      "turnDone": "Risposta pronta nel Workspace.",
+      "heldForApproval": "Pronto, in attesa di approvazione dati ({{collections}}): approvali e il sito viene pubblicato. Ancora nulla è stato pubblicato.",
+      "heldForConflict": "Pronto, ma il sito cambierebbe campi che contengono già dei dati ({{collections}}): sistemali nel pannello dati, poi pubblica.",
+      "approveData": "Approva i dati per pubblicare"
     }
   },
   "launch": {
@@ -1195,6 +1198,28 @@
       "saving": "Salvataggio…",
       "saveFailedLabel": "Messaggio non inviato",
       "saveFailed": "Non è stato possibile salvare le modifiche del codice, quindi il messaggio non è stato inviato. Il testo è ancora nel campo della chat."
+    },
+    "siteData": {
+      "exampleData": "dati di esempio",
+      "previewUnavailable": "dati non disponibili",
+      "approvalNeeded": "Questo sito legge raccolte di dati da approvare prima di pubblicare.",
+      "approvalTitle": "Approva i dati del sito",
+      "approvalDescription": "Questa versione mostra elenchi letti dai dati del progetto. Approva le raccolte qui sotto: vengono create nel pannello dati, dove ne modifichi i record. Sul sito sono visibili solo i record pubblicati e i campi che selezioni.",
+      "change": {
+        "new": "Nuova raccolta.",
+        "fields_added": "La raccolta esiste: questa versione aggiunge campi o filtri.",
+        "made_public": "La raccolta esiste e diventa leggibile dal sito."
+      },
+      "publicFields": "Campi mostrati sul sito",
+      "added": "nuovo",
+      "importSeed": "Importa i {{count}} record di esempio di questa versione (pubblicati, modificabili nel pannello dati)",
+      "approveAndPublish": "Approva e pubblica",
+      "cancel": "Annulla",
+      "approvalFailed": "Approvazione non riuscita.",
+      "schemaConflict": "Questa versione cambia il tipo di campi che contengono già dei record ({{fields}}). Modificali nel pannello dati, oppure chiedi una versione che li mantenga.",
+      "seedIgnoredLabel": "Dati del sito",
+      "seedIgnored": "I record di esempio di questa versione non sono stati importati nelle raccolte esistenti ({{collections}}): il sito mostra i record del pannello dati.",
+      "nothingToApprove": "Questa versione non ha raccolte di dati da approvare."
     }
   },
   "aiUsagePanel": {
@@ -1545,7 +1570,7 @@
       "data_other": "Dati raccolti: {{count}} elementi",
       "cover": "Immagine in evidenza",
       "coverAlt": "Anteprima di {{name}}",
-      "coverAuto": "Calcolata dallo screenshot della versione attiva. Sostituzione e generazione arriveranno in una fase successiva."
+      "coverAuto": "Automatica: screenshot della versione attiva."
     },
     "media": {
       "filter": "Filtra per origine",
@@ -1600,6 +1625,25 @@
       "formsShort": "Avvisami dei nuovi invii:",
       "inApp": "Nell'app",
       "email": "Per email"
+    },
+    "cover": {
+      "auto": "Automatica: screenshot della versione attiva.",
+      "custom": "Scelta da te. Puoi tornare a quella automatica.",
+      "pick": "Scegli dai media",
+      "upload": "Carica",
+      "generate": "Genera con AI",
+      "useAuto": "Usa automatica",
+      "noImages": "Nessuna immagine nei media del progetto.",
+      "useImage": "Usa {{name}} come immagine in evidenza",
+      "promptLabel": "Descrivi l'immagine da generare",
+      "promptSeed": "Immagine di copertina per «{{name}}»: {{about}}. Stile pulito e professionale, senza testo.",
+      "costHint": "La generazione usa il modello immagini del progetto e ha un costo.",
+      "generateNow": "Genera",
+      "generating": "Generazione in corso…",
+      "generated": "Immagine generata e impostata.",
+      "generateError": "Generazione non riuscita.",
+      "set": "Immagine in evidenza aggiornata.",
+      "reset": "Torna all'immagine automatica."
     }
   }
 }
