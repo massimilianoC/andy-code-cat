@@ -1,0 +1,160 @@
+# Project Hub — PROGETTO tab, owner notifications, form e-mail, anonymous analytics
+
+Status: **approved direction (owner, 2026-12-01)** — phases H1…A2 below; each phase ships on its own
+`feat/*` branch into `develop`. Supersedes the modal layout of `ProjectConfigPopup` and
+`ProjectDataDialog`; the data contract in [PROJECT_DATA_PANEL.md](PROJECT_DATA_PANEL.md) and the
+store model in [PROJECT_DATA_STORE.md](PROJECT_DATA_STORE.md) stay valid.
+
+## 1. Owner decisions (2026-12-01)
+
+1. **The workspace stays the single design environment.** The hub is a tab, `PROGETTO`, at the
+   right end of the workspace tab bar (`PREVIEW · HTML · CSS · JS · PROMPT · … · PROGETTO`). It
+   uses the preview area, like the other workspace-internal views. No modal from the workspace.
+2. **From the library** the same component opens in a large dialog (near full screen):
+   - a **gear icon** next to the cost badge on the project card, and the same entry in the card's
+     context menu;
+   - a **database icon** on the card when the project has collected data; it opens the hub on DATI.
+3. Inside the hub: **tabs and sub-tabs, no nested popups.** A record's detail opens in a side
+   panel (master–detail), not in another dialog. Confirmations for destructive actions stay as
+   small confirm dialogs.
+4. Form e-mail is sent from a real, dedicated no-reply mailbox of the operator.
+5. Sites stay on the port-8443 addresses during the test phase; serving them on 443 is decided
+   later, outside this spec.
+6. New data (form submissions, leaderboard entries, …) raises **internal notifications**, configurable
+   per project.
+
+## 2. Layout
+
+```
+┌ Workspace ───────────────────────────────────────────────────────────────────────────┐
+│ chat │ PREVIEW  HTML  CSS  JS  🔍PROMPT  ⫼                              ⚙ PROGETTO │
+│      │ ┌ INFO │ MEDIA │ DATI │ ANALYTICS │ BRIEF ───────────────────────────────────┐ │
+│      │ │ DATI ▸  Moduli · Arcade · Record · Export                                 │ │
+│      │ │ ┌ table (columns = form fields) ───────────────┐ ┌ detail ─────────────┐ │ │
+│      │ │ │ …                                           │ │ key: value  ⧉      │ │ │
+└──────┴─┴─┴─────────────────────────────────────────────┴─┴─────────────────────┴─┴─┘
+```
+
+- Component: `components/projectHub/ProjectHub.tsx`, props `{ projectId, surface: "workspace" | "dialog", initialTab?, onClose? }`.
+- Workspace: hub state lives in the URL query (`?hub=dati.moduli`) so a view can be linked and
+  the browser back button works. Dialog (library): local state, same tab ids.
+- Tab ids are stable: `info`, `media`, `dati` (`moduli`, `arcade`, `record`, `export`),
+  `analytics` (`visite`, `errori`, `costi`), `brief`.
+
+## 3. Tabs
+
+### INFO
+- Name, preset, created/updated, output language, published addresses (path, subdomain, short
+  link if any), current version.
+- **Featured image** (phase H3): automatic = latest snapshot thumbnail (existing
+  `SnapshotThumbnailJob`); override = pick a MEDIA asset or upload; *Generate* = `GenerateProjectImage`
+  with a prompt built from name + brief, saved as an asset and set as cover. *Reset to automatic*.
+  Stored as `Project.coverAssetId` (optional). Used by library cards and INFO.
+- **Project notifications** (phase N1): the per-project switches of §5.
+
+### MEDIA
+The asset grid of today's `ProjectConfigPopup` right column, with sub-filters
+*Caricati · Da web · Generati*, preview, label, "use in project", delete.
+
+### DATI
+Replaces `ProjectDataDialog` and the form settings dialog.
+
+- **Moduli** (phase H2): one table per form (`groupId` = form id).
+  - Columns = the form's declared fields in declared order, then any extra key seen in the data;
+    fixed columns *Data/ora* and *Pagina*. The API returns the column list (catalogue from the
+    backend, never copied in the frontend).
+  - Filters: text, date range; sort by date. Detail in a side panel with a copy button.
+  - Export of **the current filter**: CSV (separator `;` by default for Excel in Italian, `,` as
+    option; UTF-8 BOM; existing formula-injection guard; format name `andy-form-csv/1` in the
+    filename) and JSON.
+  - **Data-subject tool**: find a person's submissions by e-mail → export or delete them
+    (GDPR arts. 15–17).
+  - Inline *Impostazioni modulo* panel (today's `FormSettingsDialog`) and the notification switch
+    for this project's forms.
+- **Arcade**: leaderboards and saves (existing capabilities).
+- **Record**: existing `RecordsPanel`.
+- **Export**: ZIP with project data (existing `ExportZipDialog` flow), per-capability JSON
+  (Extended JSON lines), and the **export register** (below).
+- **Export register**: every export writes an event
+  `{ userId, projectId, capability, groupId?, filter, format, rows, sha256, at }` — never the
+  content. Shown in DATI → Export and to the superadmin.
+
+### ANALYTICS (phases A1, A2)
+- *Visite*: views and unique visitors per day and per page, referrer domains, mobile/desktop.
+- *Errori*: runtime errors of the published site (A2).
+- *Costi AI*: the project's AI usage (reuse `AiUsageSummaryPanel` with a project filter).
+
+### BRIEF
+Brief, style notes, style tags, inherit-from-user, project brand assets (left column of today's
+`ProjectConfigPopup`). The workspace `🔍 PROMPT` tab (prompt preview) is unchanged.
+
+## 4. Library card
+
+- Gear icon beside `CostBadge` → hub dialog on INFO. Context menu entry *Impostazioni progetto*.
+- Database icon with count when `dataRecords > 0` → hub dialog on DATI.
+- The project list response gains `dataRecords` (one aggregate per collection over the user's
+  project ids, not one query per card).
+
+## 5. Notifications (phase N1)
+
+Uses the existing `SystemNotification` store and bell panel.
+
+- New domain `data`, events `form_submission_received`, `leaderboard_entry_received`
+  (later `record_created` when visitors can write records).
+- Per-project settings `Project.notificationSettings`:
+  `{ formSubmissions: { inApp, email }, leaderboard: { inApp, email } }`.
+  Defaults: forms in-app **on**, e-mail **on** once E1 is live; leaderboard in-app **off**, e-mail **off**.
+- Flood control: in-app notifications are coalesced per project + event in a 10-minute window
+  ("3 nuovi invii su *Contatti*"), updating the open notification instead of adding new ones.
+- Clicking the notification opens the workspace on `?hub=dati.moduli` for that form.
+
+## 6. Form e-mail (phase E1)
+
+Design agreed with the operator (deployment details kept in private notes, not in this repository).
+
+- Domain port `EmailSender`; infra `SmtpEmailSender` (nodemailer), SMTP over implicit TLS (465),
+  `From` = the authenticated no-reply mailbox, `Reply-To` = the visitor's
+  e-mail field when the form has one.
+- Outbox collection `email_outbox` (status `queued|sent|failed|suppressed`, attempts, idempotency
+  key per submission) drained by the worker with retry; `email_log` keeps metadata only
+  (`toMasked`, `toHash`, type, project, messageId, status, SMTP code) with TTL 90 days; no body.
+  `mail_suppressions` holds hashed addresses (manual unsuppress).
+- Owner notification per submission (form name, site, field values — the owner is the
+  controller of that data). Cap per project per hour (default 30), then a digest.
+- Config: `SMTP_*` and `MAIL_TRANSPORT=smtp|disabled` from `.env.mail`, loaded only by api and
+  worker. No silent "log" transport in production.
+- Superadmin page *Email*: log filterable by status, type, project, date, exact address (hash).
+
+## 7. Anonymous analytics (phases A1, A2)
+
+Practice reviewed with the SinergyMES session (2026-12-01).
+
+- **A1 — server-side counting, no script, no cookie.** The published-site router counts HTML
+  document requests (GET, 2xx, `text/html`; not `/p/media`, not known bots).
+  - A random **daily salt kept only in memory**; `sha256(salt | ip | user-agent | publishId)` lives
+    only in an in-memory set used to count unique visitors of the day. Neither salt nor hash is
+    ever written. A restart starts a new salt (uniques of that day may be over-counted —
+    acceptable).
+  - Persisted: aggregates only — `site_analytics_daily { projectId, publishId, day, path, views,
+    uniques, referrers{domain:n} (top 20), devices{mobile,desktop} }`, flushed every 60 s with
+    `$inc`. Paths without query string. TTL 400 days.
+  - No consent banner needed (no cookie, no device identifier); the platform privacy page gets a
+    paragraph describing the counting.
+- **A2 — runtime errors** through the Andy runtime: `POST /p/{publishId}/_pf/telemetry`,
+  rate-limited, error class + message (truncated) + file:line, never query strings or form text;
+  raw events TTL 30 days, daily aggregates kept like A1.
+
+## 8. Phases
+
+| Phase | Content | Needs |
+|---|---|---|
+| **H1** | `ProjectHub` shell; workspace tab PROGETTO; library gear + DB icons + dialog; INFO (base), MEDIA, BRIEF, DATI wrapping the existing panels; old popups removed | — |
+| **H2** | DATI → Moduli as a real table (columns from the form), filters, CSV `;`, side detail, export register, data-subject tool | — |
+| **N1** | In-app notifications for new data + per-project switches | — |
+| **E1** | E-mail sender + owner e-mail per submission + superadmin log | operator: `.env.mail` with the mailbox credentials on the server |
+| **H3** | Featured image: cover override + generate | — |
+| **A1** | Server-side visit analytics + ANALYTICS → Visite, Costi AI | privacy page paragraph |
+| **A2** | Runtime error telemetry + ANALYTICS → Errori | — |
+
+Out of scope here: per-site origins for visitor/member credentials (D4/D5 in PROJECT_DATA_STORE),
+site-mirror to Hostinger.
