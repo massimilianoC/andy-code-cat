@@ -2,6 +2,7 @@ import { ANDY_DATA_PROMPT_BLOCK, ANDY_LEGAL_PROMPT_BLOCK, ANDY_SITE_PROMPT_BLOCK
 import { PRESET_MAP, type ProjectPreset } from "../../domain/entities/ProjectPreset";
 import type { ProjectAsset } from "../../domain/entities/ProjectAsset";
 import type { AssetEnrichmentTrace } from "../../domain/entities/AssetEnrichmentTrace";
+import { describeDatasetColumn } from "../datasets/datasetDigest";
 import { FORMAT_HINT_RULES } from "../prompting/formatHintRules";
 import { env } from "../../config";
 import type { ResolvedBrandContext } from "../use-cases/ResolveBrandContext";
@@ -100,6 +101,13 @@ export function renderAssetLayerDFragment(
             if (visibleHeaders) lines.push(`Headers: ${visibleHeaders}`);
             if (measureHints) lines.push(`Measures: ${measureHints}`);
             if (dimensionHints) lines.push(`Dimensions: ${dimensionHints}`);
+            // Column digest (DATA_IMPORT_ENGINE.md): what each column holds, so the page can be
+            // designed on the data without its rows.
+            const digest = table.columns.slice(0, 12).map(describeDatasetColumn).filter(Boolean);
+            if (digest.length > 0) {
+                lines.push("Columns:");
+                digest.forEach((line) => lines.push(`- ${line}`));
+            }
             if (table.sampleRows.length > 0) {
                 const previewRows = table.sampleRows
                     .slice(0, 3)
@@ -506,15 +514,6 @@ export function buildProjectKnowledgeLayer(
 
     let content = `${header}\n\n${blocks.join("\n\n")}`;
 
-    if (opts?.includeStructuredDataAppendix !== false) {
-        const appendix = buildStructuredDataLayerDAppendix(selected, {
-            maxChars: Math.max(0, maxChars - content.length - 2),
-        });
-        if (appendix) {
-            content = `${content}\n\n${appendix}`;
-        }
-    }
-
     // Cross-asset correlation: only meaningful with 2+ enriched assets
     if (selected.length >= 2) {
         const correlation = buildCrossAssetCorrelationBlock(selected, {
@@ -691,78 +690,6 @@ function renderUnenrichedAssetLayerDFragment(asset: ProjectAsset): string {
     ].filter((line): line is string => Boolean(line)).join("\n");
 }
 
-function buildStructuredDataLayerDAppendix(
-    assets: ProjectAsset[],
-    opts?: { maxChars?: number },
-): string {
-    const maxChars = opts?.maxChars ?? 4_000;
-    if (maxChars <= 0) return "";
-
-    const datasetAssets = assets.filter((asset) => asset.enrichmentTrace?.structuredData?.dataset);
-    if (datasetAssets.length === 0) return "";
-
-    const lines: string[] = [
-        "### Structured data appendix",
-        "Deterministic notes extracted from structured attachments:",
-    ];
-
-    for (const asset of datasetAssets) {
-        const dataset = asset.enrichmentTrace?.structuredData?.dataset;
-        if (!dataset) continue;
-
-        lines.push(`- Dataset asset: ${asset.originalName}`);
-        lines.push(`  - Source format: ${dataset.sourceFormat}`);
-        lines.push(`  - Global facts: ${dataset.facts.rowCount} rows, ${dataset.facts.columnCount} columns, ${dataset.facts.numericColumnCount} numeric, ${dataset.facts.categoricalColumnCount} categorical, ${dataset.facts.dateColumnCount} date`);
-
-        for (const table of dataset.tables.slice(0, 2)) {
-            const numericColumns = table.columns
-                .filter((column) => column.valueType === "number")
-                .slice(0, 5)
-                .map((column) => column.label || column.key);
-            const dimensionColumns = table.columns
-                .filter((column) => column.valueType === "string" || column.valueType === "date" || column.valueType === "boolean")
-                .slice(0, 5)
-                .map((column) => column.label || column.key);
-
-            lines.push(`  - Table "${table.name}": ${table.rowCount} rows, ${table.columnCount} columns`);
-            if (table.sampleHeaders.length > 0) {
-                lines.push(`    - Visible headers: ${table.sampleHeaders.slice(0, 8).join(", ")}`);
-            }
-            if (numericColumns.length > 0) {
-                lines.push(`    - Possible measures: ${numericColumns.join(", ")}`);
-            }
-            if (dimensionColumns.length > 0) {
-                lines.push(`    - Possible dimensions or filters: ${dimensionColumns.join(", ")}`);
-            }
-        }
-
-        if (dataset.limitations && dataset.limitations.length > 0) {
-            lines.push(`  - Runtime limitations: ${dataset.limitations.slice(0, 3).join(" | ")}`);
-        }
-
-        if (dataset.llmAppendix) {
-            if (dataset.llmAppendix.analyticalSummary) {
-                lines.push(`  - Analytical summary: ${dataset.llmAppendix.analyticalSummary}`);
-            }
-            if (dataset.llmAppendix.keySignals.length > 0) {
-                lines.push(`  - Key signals: ${dataset.llmAppendix.keySignals.join(" | ")}`);
-            }
-            if (dataset.llmAppendix.suggestedQuestions.length > 0) {
-                lines.push(`  - Questions the generated page SHOULD answer: ${dataset.llmAppendix.suggestedQuestions.join(" | ")}`);
-            }
-            if (dataset.llmAppendix.cautions.length > 0) {
-                lines.push(`  - Grounding cautions: ${dataset.llmAppendix.cautions.join(" | ")}`);
-            }
-        }
-
-        if (lines.join("\n").length >= maxChars) break;
-    }
-
-    const content = lines.join("\n");
-    return content.length > maxChars
-        ? `${content.slice(0, Math.max(0, maxChars - 15))}\n...(truncated)`
-        : content;
-}
 
 /**
  * Layer T — Template resolution slot.

@@ -1,3 +1,4 @@
+import { DATASET_PARSE_MAX_ROWS, dateValue } from "../../datasets/DatasetRuntime";
 import type { ParsedDocument, ParsedDocumentSheet } from "./PdfParser";
 
 const MAX_CHARS = 120_000;
@@ -51,7 +52,7 @@ function inferColumnType(values: unknown[]): string {
 
 function csvEscape(value: unknown): string {
     if (value === null || value === undefined) return "";
-    let s = value instanceof Date ? value.toISOString().slice(0, 10) : String(value);
+    let s = value instanceof Date ? (dateValue(value) ?? "").slice(0, 10) : String(value);
     if (s.length === 0) return "";
     if (/[",\n\r]/.test(s)) {
         s = `"${s.replace(/"/g, '""')}"`;
@@ -93,8 +94,8 @@ export async function parseExcel(buffer: Buffer, mimeType?: string): Promise<Par
     // to parse them deterministically. Excel files go through the buffer path.
     const isCsv = mimeType === "text/csv" || mimeType === "application/csv";
     const workbook = isCsv
-        ? XLSX.read(buffer.toString("utf8"), { type: "string", cellDates: true, raw: false })
-        : XLSX.read(buffer, { type: "buffer", cellDates: true });
+        ? XLSX.read(buffer.toString("utf8"), { type: "string", cellDates: true, raw: false, sheetRows: DATASET_PARSE_MAX_ROWS + 2 })
+        : XLSX.read(buffer, { type: "buffer", cellDates: true, sheetRows: DATASET_PARSE_MAX_ROWS + 2 });
 
     const textParts: string[] = [];
     const sheets: ParsedDocumentSheet[] = [];
@@ -129,7 +130,7 @@ export async function parseExcel(buffer: Buffer, mimeType?: string): Promise<Par
         const sampleRows: string[][] = realRows.slice(0, SAMPLE_ROW_COUNT).map((row) =>
             columnHeaders.map((h) => {
                 const v = row[h];
-                return v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "");
+                return v instanceof Date ? (dateValue(v) ?? "").slice(0, 10) : String(v ?? "");
             }),
         );
 

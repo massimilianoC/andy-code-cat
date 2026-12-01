@@ -31,6 +31,21 @@ function isNil(value: unknown): value is null | undefined | "" {
     return value === null || value === undefined || value === "";
 }
 
+const DATE_SHAPE = /^(?:\d{4}-\d{1,2}-\d{1,2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}\s+\p{L}{3,}\.?\s+\d{4}|\p{L}{3,}\.?\s+\d{1,2},?\s+\d{4})$/u;
+
+/** Rows a table is profiled on; a larger table is sampled evenly and says so in its notes. */
+export const DATASET_PROFILE_MAX_ROWS = 50_000;
+/** Rows read per sheet: bounds memory on a huge upload (the rest is reported as truncated). */
+export const DATASET_PARSE_MAX_ROWS = 200_000;
+
+/** `count` rows spread over the whole table (first and last included), not just its head. */
+function spreadSample<T>(rows: T[], count: number): T[] {
+    if (rows.length <= count) return rows;
+    const out: T[] = [];
+    for (let i = 0; i < count; i += 1) out.push(rows[Math.round((i * (rows.length - 1)) / (count - 1))]!);
+    return out;
+}
+
 function inferValueType(values: unknown[]): DatasetColumnValueType {
     const nonNull = values.filter((value) => !isNil(value));
     if (nonNull.length === 0) return "unknown";
@@ -44,17 +59,32 @@ function inferValueType(values: unknown[]): DatasetColumnValueType {
     const strings = nonNull.map((value) => String(value).trim()).filter(Boolean);
     if (strings.length === 0) return "unknown";
 
-    const dateRatio = strings.filter((value) => !Number.isNaN(Date.parse(value)) && /\d{2,4}/.test(value)).length / strings.length;
+    // Dates need a date shape (2026-12-01, 01/12/2026, 1 dic 2026…): Date.parse alone accepts
+    // ids such as "12345" as a year.
+    const dateRatio = strings.filter((value) => DATE_SHAPE.test(value) && !Number.isNaN(Date.parse(value))).length / strings.length;
     if (dateRatio >= 0.7) return "date";
 
     return "string";
+}
+
+/**
+ * Spreadsheet dates arrive as local midnight: a date without a time stays that calendar day
+ * (`2026-12-01`), instead of the previous day in UTC east of Greenwich.
+ */
+export function dateValue(date: Date): string | null {
+    if (Number.isNaN(date.getTime())) return null;
+    if (date.getHours() === 0 && date.getMinutes() === 0 && date.getSeconds() === 0 && date.getMilliseconds() === 0) {
+        const pad = (n: number) => String(n).padStart(2, "0");
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+    return date.toISOString();
 }
 
 function toDatasetPrimitive(value: unknown, valueTypeHint?: DatasetColumnValueType): DatasetPrimitive {
     if (isNil(value)) return null;
     if (typeof value === "number") return Number.isFinite(value) ? value : null;
     if (typeof value === "boolean") return value;
-    if (value instanceof Date) return value.toISOString();
+    if (value instanceof Date) return dateValue(value);
 
     const text = String(value).trim();
     if (!text) return null;
@@ -189,8 +219,15 @@ function buildColumnProfile(columnKey: string, rawValues: unknown[]): DatasetCol
     const valueType = inferValueType(rawValues);
     const values = rawValues.map((value) => toDatasetPrimitive(value, valueType));
     const nonNull = values.filter((value): value is Exclude<DatasetPrimitive, null> => value !== null);
-    const distinct = new Set(nonNull.map((value) => String(value)));
-    const sampleValues = [...distinct].slice(0, 5);
+    const counts = new Map<string, number>();
+    for (const value of nonNull) {
+        const text = String(value);
+        counts.set(text, (counts.get(text) ?? 0) + 1);
+    }
+    const distinct = new Set(counts.keys());
+    const byFrequency = [...counts.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+    // The most frequent values tell more than the first ones in file order.
+    const sampleValues = byFrequency.slice(0, 5).map(([value]) => value.slice(0, 80));
     const base: DatasetColumnProfile = {
         key: columnKey,
         label: columnKey,
@@ -201,15 +238,33 @@ function buildColumnProfile(columnKey: string, rawValues: unknown[]): DatasetCol
         distinctCount: distinct.size,
         sampleValues,
     };
+    if (valueType === "string" || valueType === "boolean") {
+        base.topValues = byFrequency.slice(0, 5).map(([value, count]) => ({ value: value.slice(0, 80), count }));
+        base.enumCandidate = distinct.size >= 2 && distinct.size <= 20 && nonNull.length >= distinct.size * 2;
+    }
+    if (valueType !== "boolean") {
+        base.uniqueCandidate = values.length > 1 && base.nullCount === 0 && distinct.size === nonNull.length;
+    }
 
     if (valueType === "number") {
         const nums = nonNull.filter((value): value is number => typeof value === "number");
         if (nums.length > 0) {
-            const sum = nums.reduce((acc, value) => acc + value, 0);
-            base.min = Math.min(...nums);
-            base.max = Math.max(...nums);
+            // A loop, not Math.min(...nums): spreading 100k+ values overflows the call stack.
+            let min = nums[0]!;
+            let max = nums[0]!;
+            let sum = 0;
+            for (const value of nums) {
+                if (value < min) min = value;
+                if (value > max) max = value;
+                sum += value;
+            }
+            const sorted = [...nums].sort((a, b) => a - b);
+            const middle = Math.floor(sorted.length / 2);
+            base.min = min;
+            base.max = max;
             base.mean = Number((sum / nums.length).toFixed(4));
             base.sum = Number(sum.toFixed(4));
+            base.median = sorted.length % 2 ? sorted[middle]! : Number(((sorted[middle - 1]! + sorted[middle]!) / 2).toFixed(4));
         }
     } else if (valueType === "date") {
         const dates = nonNull
@@ -232,7 +287,13 @@ function buildTableProfile(
     rows: DatasetRow[],
     notes?: string[],
 ): DatasetTableProfile {
-    const columns = headers.map((header) => buildColumnProfile(header, rows.map((row) => row[header])));
+    // A huge table is profiled on an even spread of its rows; the row count stays the real one.
+    const profiled = spreadSample(rows, DATASET_PROFILE_MAX_ROWS);
+    const columns = headers.map((header) => buildColumnProfile(header, profiled.map((row) => row[header])));
+    const allNotes = [
+        ...(notes ?? []),
+        ...(profiled.length < rows.length ? [`Column profile computed on ${profiled.length} rows spread over ${rows.length}.`] : []),
+    ];
     return {
         name,
         sourceFormat,
@@ -240,8 +301,9 @@ function buildTableProfile(
         columnCount: headers.length,
         columns,
         sampleHeaders: headers,
-        sampleRows: rows.slice(0, 10).map((row) => headers.map((header) => formatSampleValue(row[header] ?? null))),
-        notes,
+        // Spread over the table (first and last row included), not just the first rows.
+        sampleRows: spreadSample(rows, 10).map((row) => headers.map((header) => formatSampleValue(row[header] ?? null))),
+        notes: allNotes.length ? allNotes : undefined,
     };
 }
 
@@ -270,15 +332,17 @@ export function buildDatasetStructuredData(dataset: NormalizedDataset): DatasetS
 async function readWorkbookTables(buffer: Buffer, sourceFormat: "csv" | "xlsx"): Promise<NormalizedDataset> {
     const XLSX: typeof import("xlsx") = await import("xlsx");
     const workbook = sourceFormat === "csv"
-        ? XLSX.read(buffer.toString("utf8"), { type: "string", cellDates: true, raw: false })
-        : XLSX.read(buffer, { type: "buffer", cellDates: true });
+        ? XLSX.read(buffer.toString("utf8"), { type: "string", cellDates: true, raw: false, sheetRows: DATASET_PARSE_MAX_ROWS + 2 })
+        : XLSX.read(buffer, { type: "buffer", cellDates: true, sheetRows: DATASET_PARSE_MAX_ROWS + 2 });
 
     const tables: NormalizedDatasetTable[] = [];
 
     for (const sheetName of workbook.SheetNames) {
         const sheet = workbook.Sheets[sheetName];
         if (!sheet) continue;
-        const jsonRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+        // sheetRows = header + MAX + 1: one row more than kept tells that the sheet was truncated.
+        const allRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+        const jsonRows = allRows.slice(0, DATASET_PARSE_MAX_ROWS);
         const headers = Array.from(
             new Set(
                 jsonRows.flatMap((row) => Object.keys(row).filter((key) => key && !/^__EMPTY/.test(key))),
@@ -294,7 +358,10 @@ async function readWorkbookTables(buffer: Buffer, sourceFormat: "csv" | "xlsx"):
             })
             .filter((row) => headers.some((header) => row[header] !== null));
 
-        const notes = headers.length >= 60 ? ["Column list truncated to the first 60 detected columns."] : undefined;
+        const notes = [
+            ...(headers.length >= 60 ? ["Column list truncated to the first 60 detected columns."] : []),
+            ...(allRows.length > DATASET_PARSE_MAX_ROWS ? [`Only the first ${DATASET_PARSE_MAX_ROWS} rows were read.`] : []),
+        ];
         tables.push({
             name: sheetName,
             sourceFormat,

@@ -1,7 +1,7 @@
 # Published Dataset Bindings Spec
 
 **Version:** 1.0  
-**Status:** Proposed  
+**Status:** Superseded (2026-12-01) by [DATA_IMPORT_ENGINE.md](DATA_IMPORT_ENGINE.md) — the publish-time binding package, the dataset query routes and the experimental dashboard were removed; the `/p/{id}/data/{file}` serving path is kept for the planned dataset SDK.  
 **Date:** 2026-06-04
 
 ---

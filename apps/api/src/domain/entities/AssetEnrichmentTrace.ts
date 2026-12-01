@@ -156,6 +156,14 @@ export interface DatasetColumnProfile {
     max?: number | string | null;
     mean?: number | null;
     sum?: number | null;
+    /** Numbers: the middle value of the profiled rows. */
+    median?: number | null;
+    /** Text and boolean columns: the most frequent values with their counts (top 5). */
+    topValues?: Array<{ value: string; count: number }>;
+    /** Few distinct values repeated across rows: a category (an enum field candidate). */
+    enumCandidate?: boolean;
+    /** Every row has a different, non-empty value: an identifier (a record key candidate). */
+    uniqueCandidate?: boolean;
 }
 
 export interface DatasetTableProfile {

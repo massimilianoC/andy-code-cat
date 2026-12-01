@@ -13,7 +13,6 @@ import { prepareArtifactServices } from "../platform-runtime/prepareArtifactServ
 import { assertGeneratedJavaScriptSyntax } from "../artifacts/generatedJavaScriptSyntax";
 import { assertNoUnresolvedMediaPlaceholders, UnresolvedMediaPlaceholderError } from "../media/assertResolvedMediaPlaceholders";
 import { SystemNotifier } from "../services/SystemNotifier";
-import { buildPublishedDatasetBindingPackage } from "../datasets/PublishedDatasetBindings";
 import { repairArtifactsForVisibility } from "../llm/artifactSafetyRepair";
 
 // ---------------------------------------------------------------------------
@@ -367,17 +366,6 @@ export class PublishProject {
         if (processed.css) files["style.css"] = processed.css;
         if (processed.js) files["script.js"] = processed.js;
         Object.assign(files, formRuntime.runtimeFiles);
-        const datasetPackage = this.assetRepository
-            ? await buildPublishedDatasetBindingPackage({
-                publishId,
-                projectId: input.projectId,
-                userId: input.userId,
-                metadata: snapshot.metadata,
-                assetRepository: this.assetRepository,
-                storage: this.storage,
-            })
-            : { files: {}, limitations: [], writtenBindings: [] };
-        Object.assign(files, datasetPackage.files);
 
         const filesDeployed = await this.storage.writePublishFiles(publishId, files);
 
@@ -463,17 +451,6 @@ export class PublishProject {
         if (processed.css) files["style.css"] = processed.css;
         if (processed.js) files["script.js"] = processed.js;
         Object.assign(files, formRuntime.runtimeFiles);
-        const datasetPackage = this.assetRepository
-            ? await buildPublishedDatasetBindingPackage({
-                publishId: existing.publishId,
-                projectId,
-                userId,
-                metadata,
-                assetRepository: this.assetRepository,
-                storage: this.storage,
-            })
-            : { files: {}, limitations: [], writtenBindings: [] };
-        Object.assign(files, datasetPackage.files);
 
         const filesDeployed = await this.storage.writePublishFiles(existing.publishId, files);
 
