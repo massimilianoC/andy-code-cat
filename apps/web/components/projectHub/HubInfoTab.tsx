@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Database, ExternalLink, PenLine } from "lucide-react";
+import { Database, ExternalLink } from "lucide-react";
 import type { ProjectDataSummaryDto } from "@andy-code-cat/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,6 @@ import { getProject, renameProject, type Project } from "@/lib/api/projects";
 import { getProjectDataSummary } from "@/lib/api/projectData";
 import { resolvePublicSiteAddress } from "@/app/workspace/features/header/publishUrl";
 import type { HubLocation } from "./projectHubNav";
-import { DataNotificationSettings } from "./DataNotificationSettings";
 import { HubCover } from "./HubCover";
 import { HubCard, HubStat } from "./HubCard";
 
@@ -115,48 +114,25 @@ export function HubInfoTab({ projectId, token, active, projectName, onRename, fa
                 />
                 <HubStat label={t("hub.info.dataStat")} value={totalRecords.toLocaleString(i18n.language || undefined)} hint={lastWrite ? t("hub.info.lastData", { date: dateTime(lastWrite) }) : t("projectData.noWrites")} />
                 <HubStat label={t("hub.info.cost")} value={facts.totalCostEur != null ? formatEur(facts.totalCostEur) : "—"} hint={t("hub.info.costHint")} />
-                <HubStat label={t("hub.info.created")} value={project?.createdAt ? new Date(project.createdAt).toLocaleDateString(i18n.language || undefined, { day: "numeric", month: "short", year: "numeric" }) : "—"} hint={facts.presetLabel ?? project?.presetId} />
+                <HubStat label={t("hub.info.created")} value={project?.createdAt ? new Date(project.createdAt).toLocaleDateString(i18n.language || undefined, { day: "numeric", month: "short", year: "numeric" }) : "—"} hint={facts.presetLabel ?? project?.presetId ?? t("hub.info.noPreset")} />
             </dl>
 
             <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
                 <div className="space-y-5 min-w-0">
-                    <HubCard id="hub-info-identity" title={t("hub.info.identity")} icon={<PenLine className="w-4 h-4" />}>
+                    <HubCard id="hub-info-identity">
                         <div className="space-y-1.5">
                             <Label htmlFor="hub-project-name" className="text-xs text-muted-foreground">{t("config.projectName")}</Label>
                             <div className="flex gap-2">
                                 <Input id="hub-project-name" value={name} onChange={(e) => { setName(e.target.value); setMessage(null); }} placeholder={t("config.projectNamePlaceholder")} className="text-base" />
                                 <Button onClick={() => void saveName()} disabled={!canSave || saving}>{saving ? t("config.saving") : t("config.save")}</Button>
                             </div>
-                            <p role="status" className="text-xs text-muted-foreground min-h-[1rem]">{message}</p>
+                            {message ? <p role="status" className="text-xs text-muted-foreground">{message}</p> : null}
                         </div>
-                        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                            <div className={facts.presetRecommendedModelLabel ? "rounded-lg bg-muted/40 px-3 py-2" : "rounded-lg bg-muted/40 px-3 py-2 sm:col-span-2"}>
-                                <dt className="text-xs text-muted-foreground">{t("hub.info.preset")}</dt>
-                                <dd className="text-foreground font-medium truncate">{facts.presetLabel ?? project?.presetId ?? t("hub.info.noPreset")}</dd>
-                            </div>
-                            {facts.presetRecommendedModelLabel ? (
-                                <div className="rounded-lg bg-muted/40 px-3 py-2">
-                                    <dt className="text-xs text-muted-foreground">{t("hub.info.model")}</dt>
-                                    <dd className="text-foreground font-medium truncate" title={facts.presetRecommendedModelLabel}>{facts.presetRecommendedModelLabel}</dd>
-                                </div>
-                            ) : null}
-                            <div className="rounded-lg bg-muted/40 px-3 py-2 sm:col-span-2">
-                                <dt className="text-xs text-muted-foreground">{t("hub.info.address")}</dt>
-                                <dd className="text-foreground break-all">
-                                    {publicHref ? (
-                                        <a href={publicHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-                                            {facts.publishedUrl}<ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                                        </a>
-                                    ) : <span className="text-muted-foreground">{t("hub.info.notPublished")}</span>}
-                                </dd>
-                            </div>
-                        </dl>
                     </HubCard>
 
                     <HubCard
                         id="hub-info-data"
                         title={t("hub.info.dataTitle")}
-                        description={t("hub.info.dataHint")}
                         icon={<Database className="w-4 h-4" />}
                         actions={<Button variant="outline" size="sm" onClick={() => onNavigate({ tab: "dati" })}>{t("hub.info.openData")}</Button>}
                     >
@@ -187,9 +163,6 @@ export function HubInfoTab({ projectId, token, active, projectName, onRename, fa
                         )}
                     </HubCard>
 
-                    <HubCard id="hub-info-notify">
-                        <DataNotificationSettings projectId={projectId} token={token} active={active} />
-                    </HubCard>
                 </div>
 
                 <aside>

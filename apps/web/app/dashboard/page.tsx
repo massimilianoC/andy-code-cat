@@ -589,13 +589,30 @@ export default function DashboardPage() {
             </main>
             </div>{/* end pt-[56px] */}
 
-            <ProjectHubDialog
-                project={hubProject?.project ?? null}
-                initialLocation={hubProject?.location}
-                onClose={() => setHubProject(null)}
-                onRename={(projectId, name) => setProjects((list) => list.map((p) => (p.id === projectId ? { ...p, name } : p)))}
-                onCoverChanged={(projectId, coverAssetId) => setProjects((list) => list.map((p) => (p.id === projectId ? { ...p, coverAssetId } : p)))}
-            />
+            {hubProject ? (
+                <ProjectHubDialog
+                    open
+                    projectId={hubProject.project.id}
+                    projectName={hubProject.project.name}
+                    location={hubProject.location}
+                    onNavigate={(location) => setHubProject((current) => (current ? { ...current, location } : current))}
+                    onClose={() => setHubProject(null)}
+                    onRename={(name) => {
+                        const id = hubProject.project.id;
+                        setProjects((list) => list.map((p) => (p.id === id ? { ...p, name } : p)));
+                        setHubProject((current) => (current ? { ...current, project: { ...current.project, name } } : current));
+                    }}
+                    onCoverChanged={(coverAssetId) => {
+                        const id = hubProject.project.id;
+                        setProjects((list) => list.map((p) => (p.id === id ? { ...p, coverAssetId } : p)));
+                    }}
+                    facts={{
+                        publishedUrl: hubProject.project.publishedUrl,
+                        totalCostEur: hubProject.project.totalCostEur,
+                        thumbnailSnapshotId: hubProject.project.activeThumbnailSnapshotId,
+                    }}
+                />
+            ) : null}
 
             {/* Footer bar */}
             <footer className="fixed bottom-0 left-0 right-0 z-30 bg-card/90 backdrop-blur-sm border-t border-border h-12 flex items-center px-8 gap-4">

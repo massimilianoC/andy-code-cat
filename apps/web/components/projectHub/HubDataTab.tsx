@@ -67,7 +67,7 @@ export function HubDataTab({ projectId, token, active, sub, onSubChange, onExpor
     const elsewhere = HUB_SUBTABS.dati.filter((id) => id !== sub && (countOf(id) ?? 0) > 0);
 
     return (
-        <div className="flex flex-col gap-3 min-h-0 flex-1">
+        <div className="flex flex-col gap-3">
             <HubTabList items={items} selected={sub} onSelect={onSubChange} label={t("hub.data.subLabel")} idPrefix="hub-data" variant="pills" />
             {here === 0 && elsewhere.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-sm">
@@ -79,20 +79,23 @@ export function HubDataTab({ projectId, token, active, sub, onSubChange, onExpor
                     ))}
                 </div>
             ) : null}
-            <div id="hub-data-panel" role="tabpanel" aria-labelledby={`hub-data-tab-${sub}`} className="flex flex-col gap-3 min-h-0 flex-1">
+            <div id="hub-data-panel" role="tabpanel" aria-labelledby={`hub-data-tab-${sub}`} className="flex flex-col gap-3">
                 {sub === "moduli" ? (
                     <>
-                        {/* The data first; settings and the GDPR tool below it. */}
-                        {/* Own height: the settings below scroll after the table, never over it. */}
-                        <div className="flex flex-col shrink-0 min-h-[40rem]">
-                            <ProjectDataPanel key={`moduli-${formsVersion}`} projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.moduli} onChanged={refreshCounts} />
-                        </div>
-                        <DataNotificationSettings projectId={projectId} token={token} active={active} compact />
-                        <DisclosurePanel title={t("config.forms.title")} subtitle={t("hub.data.formSettingsSubtitle")}>
-                            <FormSettingsPanel active={active} token={token} projectId={projectId} />
-                        </DisclosurePanel>
-                        <DisclosurePanel title={t("hub.subject.title")} subtitle={t("hub.subject.subtitle")}>
-                            <FormSubjectTool projectId={projectId} token={token} onErased={() => setFormsVersion((n) => n + 1)} />
+                        {/* The data first; everything else in one closed panel below it. */}
+                        <ProjectDataPanel key={`moduli-${formsVersion}`} projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.moduli} onChanged={refreshCounts} />
+                        <DisclosurePanel title={t("hub.data.formsMoreTitle")} subtitle={t("hub.data.formsMoreSubtitle")}>
+                            <div className="space-y-5">
+                                <DataNotificationSettings projectId={projectId} token={token} active={active} compact />
+                                <section className="space-y-2">
+                                    <h4 className="text-sm font-semibold text-foreground">{t("config.forms.title")}</h4>
+                                    <FormSettingsPanel active={active} token={token} projectId={projectId} />
+                                </section>
+                                <section className="space-y-2">
+                                    <h4 className="text-sm font-semibold text-foreground">{t("hub.subject.title")}</h4>
+                                    <FormSubjectTool projectId={projectId} token={token} onErased={() => setFormsVersion((n) => n + 1)} />
+                                </section>
+                            </div>
                         </DisclosurePanel>
                     </>
                 ) : sub === "arcade" ? (

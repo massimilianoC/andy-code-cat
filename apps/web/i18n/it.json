@@ -1487,7 +1487,8 @@
     "from": "Dal",
     "to": "Al",
     "rowsInView_one": "riga",
-    "rowsInView_other": "righe"
+    "rowsInView_other": "righe",
+    "export": "Esporta"
   },
   "projectRecords": {
     "collections": "Collezioni",
@@ -1684,7 +1685,9 @@
         "all": "tutti i dati",
         "more": "Carica altri"
       },
-      "emptyHere": "Qui non ci sono dati. Ne trovi in:"
+      "emptyHere": "Qui non ci sono dati. Ne trovi in:",
+      "formsMoreTitle": "Impostazioni dei moduli",
+      "formsMoreSubtitle": "Notifiche, invio e privacy, richieste GDPR"
     },
     "analytics": {
       "subLabel": "Tipi di statistiche",
@@ -1786,7 +1789,8 @@
       "tooltipExternal": "{{views}} visite esterne · {{uniques}} visitatori",
       "tooltipInternal": "{{views}} visite interne",
       "legendExternal": "Esterne",
-      "legendInternal": "Interne"
+      "legendInternal": "Interne",
+      "anonymous": "Conteggio anonimo, senza cookie"
     },
     "capability": {
       "forms": "Invii dei moduli",

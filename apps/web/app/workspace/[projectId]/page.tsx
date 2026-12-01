@@ -54,7 +54,7 @@ import { getToken } from "../../../lib/token-store";
 import { useNotifications } from "../../../lib/notifications";
 import { getProjectCostSummary } from "../../../lib/api/cost";
 import { saveThumbnail, savePromptExcerpt, incrementSnapCount } from "../../../lib/thumbnail";
-import { ProjectHub } from "@/components/projectHub/ProjectHub";
+import { ProjectHubDialog } from "@/components/projectHub/ProjectHubDialog";
 import { MediaPickerDialog } from "@/components/projectHub/MediaPickerDialog";
 import { formatHubParam, parseHubParam, type HubLocation } from "@/components/projectHub/projectHubNav";
 import MediaInspectorPanel from "../../../components/MediaInspectorPanel";
@@ -402,8 +402,10 @@ function WorkspacePageContent() {
         splitMode, setSplitMode,
     } = useWorkspaceLayout();
 
-    // ── Project Hub (PROGETTO tab) — its tab and sub-tab live in `?hub=` so a view can be linked.
+    // ── Project Hub: a dialog (owner, 2026-12-01 — the inline tab complicated the workspace). Its tab
+    // and sub-tab live in `?hub=` while it is open, so a view can be linked.
     const [hubLocation, setHubLocation] = useState<HubLocation>(() => parseHubParam(searchParams?.get("hub")));
+    const [hubOpen, setHubOpen] = useState(() => Boolean(searchParams?.get("hub")));
     const writeHubParam = useCallback((location: HubLocation | null) => {
         if (typeof window === "undefined") return;
         const params = new URLSearchParams(window.location.search);
@@ -417,23 +419,13 @@ function WorkspacePageContent() {
         writeHubParam(location);
     }, [writeHubParam]);
     const openProjectHub = useCallback((location: HubLocation) => {
-        setSplitMode(false);
-        setPreviewTab("project");
+        setHubOpen(true);
         navigateHub(location);
-    }, [navigateHub, setPreviewTab, setSplitMode]);
-    useEffect(() => {
-        if (searchParams?.get("hub")) setPreviewTab("project");
-        // Only the address the page was opened with selects the tab.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-    // Leaving the PROGETTO tab drops `?hub=`; only a real change of tab does, not the first render
-    // (which still shows the default tab while the address asks for the hub).
-    const previousPreviewTabRef = useRef(previewTab);
-    useEffect(() => {
-        const previous = previousPreviewTabRef.current;
-        previousPreviewTabRef.current = previewTab;
-        if (previous === "project" && previewTab !== "project") writeHubParam(null);
-    }, [previewTab, writeHubParam]);
+    }, [navigateHub]);
+    const closeProjectHub = useCallback(() => {
+        setHubOpen(false);
+        writeHubParam(null);
+    }, [writeHubParam]);
     const [promptTemplate, setPromptTemplate] = useState("");
     const [promptEnabled, setPromptEnabled] = useState(true);
     const [isSavingPrompt, setIsSavingPrompt] = useState(false);
@@ -4354,7 +4346,7 @@ function WorkspacePageContent() {
                         </>
                     )}
 
-                    {!splitMode && previewTab !== "preview" && previewTab !== "project" && (
+                    {!splitMode && previewTab !== "preview" && (
                         <span style={{ marginLeft: "auto", color: "var(--text-muted)", fontSize: "0.75rem" }}>
                             {editorSelectionLabel || t("workspace.selectionNone")}
                         </span>
@@ -4364,10 +4356,9 @@ function WorkspacePageContent() {
                     <button
                         type="button"
                         className="secondary"
-                        data-active={previewTab === "project" ? "true" : "false"}
+                        data-active={hubOpen ? "true" : "false"}
                         onClick={() => openProjectHub(hubLocation)}
                         title={t("hub.workspaceTabTitle")}
-                        style={previewTab === "project" ? { marginLeft: "auto" } : undefined}
                     >
                         <Settings size={13} style={{ marginRight: 4, verticalAlign: "-2px" }} aria-hidden="true" />
                         {t("hub.workspaceTab")}
@@ -4598,30 +4589,7 @@ function WorkspacePageContent() {
                         and never asked the journal for anything. */}
                     {!artifacts && previewTab === "prompt" && PromptCanvas()}
 
-                    {previewTab === "project" && (
-                        <ProjectHub
-                            projectId={projectId}
-                            active={previewTab === "project"}
-                            location={hubLocation}
-                            onNavigate={navigateHub}
-                            projectName={projectName}
-                            onRename={(name: string) => setProjectName(name)}
-                            facts={{
-                                presetLabel: presetCatalog.find(p => p.id === projectPresetId)?.labelIt,
-                                presetRecommendedModelLabel: pipelineModelOverride?.applied
-                                    ? `Pipeline: ${pipelineModelOverride.provider} · ${pipelineModelOverride.model}`
-                                    : presetCatalog.find(p => p.id === projectPresetId)?.recommendedModel?.label ?? presetCatalog.find(p => p.id === projectPresetId)?.recommendedModel?.modelId,
-                                publishedUrl: publishDeployment?.status === "live" ? publishDeployment.publicUrl : null,
-                                totalCostEur: Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0)),
-                                thumbnailSnapshotId: previewSnapshots.find((snap) => snap.isActive && snap.thumbnailPath)?.id,
-                            }}
-                            briefGuideQuestions={presetCatalog.find(p => p.id === projectPresetId)?.briefGuideQuestions}
-                            onExportZip={artifacts ? () => setExportDialogOpen(true) : undefined}
-                            onAssetsChanged={() => void loadProjectAssets()}
-                        />
-                    )}
-
-                    {!artifacts && previewTab !== "prompt" && previewTab !== "project" && (
+                    {!artifacts && previewTab !== "prompt" && (
                         <div style={emptyStateStyle}>
                             <div style={{ fontSize: "2.2rem", marginBottom: "0.75rem" }}>⬡</div>
                             <h2 style={{ fontSize: "1.1rem", fontWeight: 700, marginBottom: "0.4rem" }}>{t("workspace.ui.noCodeTitle")}</h2>
@@ -4752,6 +4720,27 @@ function WorkspacePageContent() {
             </section>
         </div>
 
+        <ProjectHubDialog
+            open={hubOpen}
+            projectId={projectId}
+            projectName={projectName || "…"}
+            location={hubLocation}
+            onNavigate={navigateHub}
+            onClose={closeProjectHub}
+            onRename={(name: string) => setProjectName(name)}
+            facts={{
+                presetLabel: presetCatalog.find(p => p.id === projectPresetId)?.labelIt,
+                presetRecommendedModelLabel: pipelineModelOverride?.applied
+                    ? `Pipeline: ${pipelineModelOverride.provider} · ${pipelineModelOverride.model}`
+                    : presetCatalog.find(p => p.id === projectPresetId)?.recommendedModel?.label ?? presetCatalog.find(p => p.id === projectPresetId)?.recommendedModel?.modelId,
+                publishedUrl: publishDeployment?.status === "live" ? publishDeployment.publicUrl : null,
+                totalCostEur: Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0)),
+                thumbnailSnapshotId: previewSnapshots.find((snap) => snap.isActive && snap.thumbnailPath)?.id,
+            }}
+            briefGuideQuestions={presetCatalog.find(p => p.id === projectPresetId)?.briefGuideQuestions}
+            onExportZip={artifacts ? () => { closeProjectHub(); setExportDialogOpen(true); } : undefined}
+            onAssetsChanged={() => void loadProjectAssets()}
+        />
         <MediaPickerDialog
             projectId={projectId}
             open={mediaPickerOpen}
