@@ -40,7 +40,12 @@ export function createMyUsageRoutes(): Router {
             const siteVisitsByDay = days.map((day) => ({ day, views: byDay.get(day) ?? 0 }));
             res.json({
                 ...result,
-                siteVisits: { total: siteVisitsByDay.reduce((sum, row) => sum + row.views, 0), byDay: siteVisitsByDay },
+                siteVisits: {
+                    total: siteVisitsByDay.reduce((sum, row) => sum + row.views, 0),
+                    // The owner's own views (from the network they use the app from), kept apart.
+                    internalTotal: views.reduce((sum, row) => sum + row.internalViews, 0),
+                    byDay: siteVisitsByDay,
+                },
             });
         } catch (error) {
             next(error);

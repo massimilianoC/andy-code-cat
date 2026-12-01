@@ -10,7 +10,6 @@ export type HubTab = (typeof HUB_TABS)[number];
 
 export const HUB_SUBTABS = {
     dati: ["moduli", "arcade", "record", "export"],
-    analytics: ["visite", "errori", "costi"],
 } as const satisfies Partial<Record<HubTab, readonly string[]>>;
 
 export interface HubLocation {

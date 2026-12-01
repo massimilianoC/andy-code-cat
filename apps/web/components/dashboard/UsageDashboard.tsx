@@ -227,7 +227,9 @@ export function UsageDashboard({ token }: { token: string }) {
                                     title={t("dashboard.usage.visits")}
                                     icon={<Eye className="w-3.5 h-3.5" />}
                                     amount={number(usage.siteVisits.total)}
-                                    sub={t("dashboard.usage.visitsHint")}
+                                    sub={usage.siteVisits.internalTotal
+                                        ? t("dashboard.usage.visitsHintInternal", { count: usage.siteVisits.internalTotal })
+                                        : t("dashboard.usage.visitsHint")}
                                 >
                                     <MiniBars
                                         values={usage.siteVisits.byDay.map((day) => day.views)}

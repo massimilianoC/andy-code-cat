@@ -8,7 +8,9 @@ describe("project hub navigation", () => {
 
     it("gives a tab with sub-tabs its first sub-tab", () => {
         expect(parseHubParam("dati")).toEqual({ tab: "dati", sub: "moduli" });
-        expect(parseHubParam("analytics.nope")).toEqual({ tab: "analytics", sub: "visite" });
+        expect(parseHubParam("dati.nope")).toEqual({ tab: "dati", sub: "moduli" });
+        // ANALYTICS is one page: an old "analytics.visite" link lands on it.
+        expect(parseHubParam("analytics.visite")).toEqual({ tab: "analytics" });
     });
 
     it("falls back to INFO for anything unknown or empty", () => {
