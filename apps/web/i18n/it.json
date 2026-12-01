@@ -197,7 +197,9 @@
       "data": "Dati",
       "sound": "Suoni",
       "issues_one": "{{count}} problema",
-      "issues_other": "{{count}} problemi"
+      "issues_other": "{{count}} problemi",
+      "arcade": "Arcade",
+      "multipage": "Multipagina · {{count}}"
     },
     "settings": "Impostazioni di {{name}}",
     "data_one": "{{count}} dato raccolto in {{name}}",
