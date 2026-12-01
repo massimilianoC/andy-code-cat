@@ -10,6 +10,16 @@ database.
 
 ---
 
+## 2026.12.01.6 — Compact usage row
+
+### Features
+
+- **Your usage** takes one compact row on desktop: spend and generations with shorter charts,
+  all-time total, images, live sites and form submissions as a 2×2 block in the centre, then the
+  project and model rankings; larger text.
+
+---
+
 ## 2026.12.01.5 — Your usage on the home page, clearer Project Hub, visit breakdown
 
 ### Features
