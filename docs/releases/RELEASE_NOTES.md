@@ -10,6 +10,17 @@ database.
 
 ---
 
+## 2026.12.01.14 — Project Hub as a popup everywhere, simpler
+
+### Features
+
+- The workspace **PROGETTO** button opens the same popup as the library; title and tabs share
+  one bar.
+- Less to read and scroll: INFO without duplicated details, DATI with one row of filters and an
+  Export menu, form settings grouped in one closed panel, no scroll inside tables, four visit tiles.
+
+---
+
 ## 2026.12.01.13 — Runtime statistics of published sites
 
 ### Features
