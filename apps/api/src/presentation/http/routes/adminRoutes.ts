@@ -1,3 +1,9 @@
+import rateLimit from "express-rate-limit";
+import { emailLogSearchSchema, listProjectDataExportsQuerySchema } from "@andy-code-cat/contracts";
+import { EmailLog } from "../../../application/email/EmailLog";
+import { MongoEmailOutboxRepository } from "../../../infra/repositories/MongoEmailOutboxRepository";
+import { ProjectDataExportRegister } from "../../../application/projectData/exportRegister";
+import { MongoProjectDataExportLogRepository } from "../../../infra/repositories/MongoProjectDataExportLogRepository";
 import { z } from "zod";
 import { pipeFileToResponse } from "../pipeFileToResponse";
 import { Router } from "express";
@@ -1102,6 +1108,48 @@ export function createAdminRoutes(): Router {
             pipeFileToResponse(await brandStorage.createReadStream(filePath), res, `platform brand asset ${asset.id}`);
         } catch (err) {
             next(err);
+        }
+    });
+
+    // ── Outgoing e-mail log (PROJECT_HUB_SPEC.md §6): metadata only, never bodies. Searched with
+    // a POST body so a recipient address never lands in a URL or an access log.
+    const emailLog = new EmailLog({ outbox: new MongoEmailOutboxRepository() });
+    const emailRetryLimiter = rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: true, legacyHeaders: false });
+    router.post("/admin/emails/search", async (req, res, next) => {
+        try {
+            res.setHeader("Cache-Control", "no-store");
+            res.json(await emailLog.search(emailLogSearchSchema.parse(req.body ?? {})));
+        } catch (error) {
+            next(error);
+        }
+    });
+    router.post("/admin/emails/:emailId/retry", emailRetryLimiter, async (req, res, next) => {
+        try {
+            const id = String(req.params.emailId);
+            if (!/^[A-Za-z0-9-]{1,64}$/.test(id)) {
+                res.status(400).json({ error: "Invalid e-mail id" });
+                return;
+            }
+            const result = await emailLog.retry(id);
+            if (!result.requeued) {
+                res.status(409).json({ error: "Only a failed e-mail whose body is still kept can be retried", code: "EMAIL_NOT_RETRYABLE" });
+                return;
+            }
+            res.json(result);
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // ── Export register of the whole installation (who downloaded project data, never the content).
+    const exportRegister = new ProjectDataExportRegister(new MongoProjectDataExportLogRepository());
+    router.get("/admin/data-exports", async (req, res, next) => {
+        try {
+            const query = listProjectDataExportsQuerySchema.parse(req.query);
+            const projectId = typeof req.query.projectId === "string" && /^[a-f0-9]{24}$/.test(req.query.projectId) ? req.query.projectId : undefined;
+            res.json(await exportRegister.listAll({ ...query, projectId }));
+        } catch (error) {
+            next(error);
         }
     });
 
