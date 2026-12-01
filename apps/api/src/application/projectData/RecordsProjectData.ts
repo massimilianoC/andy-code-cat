@@ -4,6 +4,7 @@ import type { ProjectRecordRepository } from "../../domain/repositories/ProjectR
 import type { RecordCollectionRepository } from "../../domain/repositories/RecordCollectionRepository";
 import type {
     ProjectDataCapability,
+    ProjectDataFilter,
     ProjectDataGroupSummary,
     ProjectDataListQuery,
     ProjectDataRecord,
@@ -64,14 +65,23 @@ export class RecordsProjectData implements ProjectDataCapability {
         const { items, total } = await this.records.list(scope, {
             collectionId: query.groupId,
             search: query.search,
+            from: query.from,
+            to: query.to,
             skip: (query.page - 1) * query.limit,
             limit: query.limit,
         });
         return { items: items.map(toRecord), total };
     }
 
-    async exportRecords(scope: ProjectDataScope, groupId: string | undefined, max: number): Promise<ProjectDataRecord[]> {
-        const { items } = await this.records.list(scope, { collectionId: groupId, skip: 0, limit: max });
+    async exportRecords(scope: ProjectDataScope, filter: ProjectDataFilter, max: number): Promise<ProjectDataRecord[]> {
+        const { items } = await this.records.list(scope, {
+            collectionId: filter.groupId,
+            search: filter.search,
+            from: filter.from,
+            to: filter.to,
+            skip: 0,
+            limit: max,
+        });
         return items.map(toRecord);
     }
 

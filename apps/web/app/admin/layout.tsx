@@ -20,6 +20,7 @@ import {
     Menu,
     MessageSquareCode,
     Palette,
+    ScrollText,
     Send,
     Settings2,
     Users,
@@ -64,6 +65,7 @@ const ADVANCED: NavItem[] = [
     { href: "/admin/integrations", label: "Media providers", icon: ImageIcon },
     { href: "/admin/presets", label: "Presets", icon: LayoutTemplate },
     { href: "/admin/brand", label: "Brand", icon: Palette },
+    { href: "/admin/records", label: "Records", icon: ScrollText },
 ];
 
 function isActive(pathname: string, item: NavItem): boolean {

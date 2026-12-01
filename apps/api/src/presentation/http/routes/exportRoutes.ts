@@ -1,3 +1,5 @@
+import { ProjectDataExportRegister } from "../../../application/projectData/exportRegister";
+import { MongoProjectDataExportLogRepository } from "../../../infra/repositories/MongoProjectDataExportLogRepository";
 import { Router } from "express";
 import { pipeFileToResponse } from "../pipeFileToResponse";
 import jwt from "jsonwebtoken";
@@ -56,6 +58,7 @@ export function createExportRoutes(): Router {
     const exportLayer1Zip = new ExportLayer1Zip(exportRepository, snapshotRepository, localFileStorage, conversationRepository, {
         registry: composeProjectDataRegistry(),
         projects: projectRepository,
+        register: new ProjectDataExportRegister(new MongoProjectDataExportLogRepository()),
     });
     const getExport = new GetExport(exportRepository);
 

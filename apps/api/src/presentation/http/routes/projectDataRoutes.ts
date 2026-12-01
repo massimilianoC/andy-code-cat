@@ -4,9 +4,19 @@ import { z } from "zod";
 import {
     clearProjectDataSchema,
     exportProjectDataQuerySchema,
+    formSubjectDeleteSchema,
+    formSubjectQuerySchema,
+    listProjectDataExportsQuerySchema,
+    siteVisitsQuerySchema,
     listProjectDataRecordsQuerySchema,
 } from "@andy-code-cat/contracts";
 import { ManageProjectData } from "../../../application/projectData/ManageProjectData";
+import { ProjectDataExportRegister } from "../../../application/projectData/exportRegister";
+import { FormSubjectRequests } from "../../../application/forms/FormSubjectRequests";
+import { SiteVisitReport } from "../../../application/analytics/SiteVisitReport";
+import { MongoSiteVisitRepository } from "../../../infra/repositories/MongoSiteVisitRepository";
+import { MongoProjectDataExportLogRepository } from "../../../infra/repositories/MongoProjectDataExportLogRepository";
+import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
 import type { ProjectDataRegistry } from "../../../application/projectData/ProjectDataRegistry";
 import { composeProjectDataRegistry } from "../../../composition/composeProjectData";
 import type { ProjectDataScope } from "../../../domain/projectData/ProjectDataCapability";
@@ -25,7 +35,10 @@ const recordIdSchema = z.string().min(1).max(128);
  */
 export function createProjectDataRoutes(registry: ProjectDataRegistry = composeProjectDataRegistry()): Router {
     const router = Router();
-    const manageProjectData = new ManageProjectData(registry);
+    const register = new ProjectDataExportRegister(new MongoProjectDataExportLogRepository());
+    const manageProjectData = new ManageProjectData(registry, register);
+    const formSubjects = new FormSubjectRequests({ submissions: new MongoFormSubmissionRepository(), register });
+    const siteVisitReport = new SiteVisitReport({ repository: new MongoSiteVisitRepository() });
     const sandboxMiddleware = createSandboxMiddleware(new MongoProjectRepository());
     const readLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
     const writeLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false });
@@ -44,6 +57,67 @@ export function createProjectDataRoutes(registry: ProjectDataRegistry = composeP
     }
 
     const guarded = [authMiddleware, sandboxMiddleware, samePathProject] as const;
+
+    // ── A1 anonymous visit statistics of the project's published site (daily aggregates only).
+    router.get("/projects/:projectId/analytics/visits", readLimiter, ...guarded,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const query = siteVisitsQuerySchema.parse(req.query);
+                res.json(await siteVisitReport.execute(scopeOf(req), query));
+            } catch (error) {
+                next(error);
+            }
+        });
+
+    // ── Export register: who downloaded which view of the project's data (never the content).
+    router.get("/projects/:projectId/data-exports", readLimiter, ...guarded,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const query = listProjectDataExportsQuerySchema.parse(req.query);
+                res.json(await register.listForProject(scopeOf(req), query));
+            } catch (error) {
+                next(error);
+            }
+        });
+
+    // ── Data-subject requests on form submissions (GDPR arts. 15–17). POST only: the address
+    // travels in the body, never in a URL or an access log.
+    router.post("/projects/:projectId/data-subject/forms/find", exportLimiter, ...guarded,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const { email } = formSubjectQuerySchema.parse(req.body ?? {});
+                res.setHeader("Cache-Control", "no-store");
+                res.json(await formSubjects.find(scopeOf(req), email));
+            } catch (error) {
+                next(error);
+            }
+        });
+
+    router.post("/projects/:projectId/data-subject/forms/export", exportLimiter, ...guarded,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const { email } = formSubjectQuerySchema.parse(req.body ?? {});
+                const file = await formSubjects.exportFile(scopeOf(req), email);
+                res.setHeader("Content-Type", "application/json; charset=utf-8");
+                res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+                res.setHeader("Cache-Control", "no-store");
+                res.setHeader("X-Content-Type-Options", "nosniff");
+                res.setHeader("X-Export-Records", String(file.rows));
+                res.status(200).send(file.body);
+            } catch (error) {
+                next(error);
+            }
+        });
+
+    router.post("/projects/:projectId/data-subject/forms/erase", writeLimiter, ...guarded,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const input = formSubjectDeleteSchema.parse(req.body ?? {});
+                res.json(await formSubjects.erase(scopeOf(req), input.email, input.confirm));
+            } catch (error) {
+                next(error);
+            }
+        });
 
     router.get("/projects/:projectId/data", readLimiter, ...guarded,
         async (req: RequestWithContext, res, next) => {

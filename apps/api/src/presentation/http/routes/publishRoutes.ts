@@ -1,5 +1,8 @@
 import { createPublishedSiteDataRouter } from "./publishedSiteDataRoutes";
 import { composeReadPublishedSiteData } from "../../../composition/composeSiteData";
+import { SiteVisitCounter } from "../../../application/analytics/SiteVisitCounter";
+import { MongoSiteVisitRepository } from "../../../infra/repositories/MongoSiteVisitRepository";
+
 import { Router, type NextFunction, type Request, type Response } from "express";
 import path from "path";
 import fs from "fs";
@@ -32,6 +35,9 @@ import { asyncHandler } from "../asyncHandler";
 import { pipeFileToResponse } from "../pipeFileToResponse";
 import type { SiteDeployment } from "../../../domain/entities/SiteDeployment";
 import type { PublishHistoryEntry } from "../../../domain/entities/PublishHistory";
+
+/** How often counted site visits are written as daily aggregates (A1). */
+const SITE_VISIT_FLUSH_MS = 60_000;
 
 // MIME map for static files served from /p/:publishId
 const MIME_MAP: Record<string, string> = {
@@ -443,6 +449,26 @@ export function createPublishRoutes() {
             return;
         }
 
+        // A1: one page view of a live site (200 or 304 — a revalidated page is still a view).
+        // Anonymous: the counter keeps only daily aggregates (PROJECT_HUB_SPEC.md §7).
+        if (req.method === "GET" && deploymentRecord) {
+            try {
+                siteVisitCounter.count({
+                    ownerUserId: deploymentRecord.userId,
+                    projectId: deploymentRecord.projectId,
+                    publishId: deploymentRecord.publishId,
+                    // Single-document sites: the page is the site root, whatever address served it.
+                    path: "/",
+                    ip: req.ip ?? "",
+                    userAgent: String(req.headers["user-agent"] ?? "").slice(0, 400),
+                    referrer: typeof req.headers.referer === "string" ? req.headers.referer : undefined,
+                    host: req.hostname,
+                });
+            } catch (error) {
+                console.warn("[site-visits] not counted", { error: error instanceof Error ? error.name : "unknown" });
+            }
+        }
+
         // index.html must never be served stale — always revalidate.
         // ETag allows the browser to get a 304 Not Modified when the file hasn't changed,
         // avoiding a full re-download while still guaranteeing freshness on every republish.
@@ -659,6 +685,15 @@ export function createPublishRoutes() {
         });
         return decision.action === "serve";
     }
+
+    // A1 anonymous visit statistics: counted in memory, daily aggregates flushed every 60 s.
+    const siteVisitCounter = new SiteVisitCounter({ repository: new MongoSiteVisitRepository() });
+    const siteVisitFlush = setInterval(() => {
+        siteVisitCounter.flush().catch((error: unknown) => {
+            console.warn("[site-visits] flush failed; kept for the next one", { error: error instanceof Error ? error.name : "unknown" });
+        });
+    }, SITE_VISIT_FLUSH_MS);
+    siteVisitFlush.unref();
 
     const projectDataNotifier = new ProjectDataNotifier({ notifications: new MongoSystemNotificationRepository(), email: composeEmailQueue() });
     const formSubmitRouter = createPublishedFormSubmitRouter({

@@ -13,6 +13,9 @@ export interface ProjectRecordListQuery {
     status?: RecordStatus;
     /** Plain text, matched case-insensitively. Never a query. */
     search?: string;
+    /** Inclusive range on createdAt. */
+    from?: Date;
+    to?: Date;
     skip: number;
     limit: number;
 }

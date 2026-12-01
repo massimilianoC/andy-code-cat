@@ -59,12 +59,22 @@ export interface ProjectDataRecordDto {
     row?: Record<string, unknown>;
 }
 
-export const listProjectDataRecordsQuerySchema = z.object({
+/** An instant with its offset (the browser sends local midnight / end of day as ISO 8601). */
+const instantSchema = z.string().datetime({ offset: true });
+
+/** The owner's current view of a capability: group, plain-text search, date range (inclusive). */
+const projectDataViewSchema = {
     groupId: projectDataGroupIdSchema.optional(),
-    page: z.coerce.number().int().min(1).max(10_000).default(1),
-    limit: z.coerce.number().int().min(1).max(200).default(50),
     /** Plain text, matched case-insensitively against the record's string values. Never a query language. */
     search: z.string().trim().max(100).optional(),
+    from: instantSchema.optional(),
+    to: instantSchema.optional(),
+};
+
+export const listProjectDataRecordsQuerySchema = z.object({
+    ...projectDataViewSchema,
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 export type ListProjectDataRecordsQuery = z.infer<typeof listProjectDataRecordsQuerySchema>;
 
@@ -82,7 +92,7 @@ export const clearProjectDataSchema = z.object({
 }).strict();
 
 export const exportProjectDataQuerySchema = z.object({
-    groupId: projectDataGroupIdSchema.optional(),
+    ...projectDataViewSchema,
     format: z.enum(["json", "csv"]).default("json"),
     /** CSV separator: `comma` (RFC 4180) or `semicolon` (Excel in Italian and most European locales). */
     separator: z.enum(["comma", "semicolon"]).default("comma"),
@@ -90,3 +100,54 @@ export const exportProjectDataQuerySchema = z.object({
 
 /** Upper bound of one export; a capability with more records is exported in its newest N. */
 export const PROJECT_DATA_EXPORT_MAX_RECORDS = 10_000;
+
+// ── Export register (PROJECT_HUB_SPEC.md §3 DATI): who exported what, never the content ──
+
+export type ProjectDataExportFormatDto = "json" | "csv" | "zip";
+
+export interface ProjectDataExportEntryDto {
+    id: string;
+    projectId: string;
+    /** The account that downloaded the file. */
+    userId: string;
+    /** Capability id, "zip" for the whole-project package, "forms-subject" for a data-subject export. */
+    capability: string;
+    groupId?: string;
+    /** The view exported; a data-subject export records only that it was one, never the address. */
+    filter: { search?: string; from?: string; to?: string; subject?: boolean };
+    format: ProjectDataExportFormatDto;
+    rows: number;
+    /** SHA-256 of the downloaded file, hex. */
+    sha256: string;
+    at: string;
+}
+
+export interface ProjectDataExportPageDto {
+    items: ProjectDataExportEntryDto[];
+    /** Pass as `before` to get the next (older) page; absent on the last page. */
+    nextBefore?: string;
+}
+
+export const listProjectDataExportsQuerySchema = z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    /** Cursor: the `nextBefore` of the previous page. */
+    before: z.string().max(80).optional(),
+});
+
+// ── Data-subject requests on form submissions (GDPR arts. 15–17) ──
+// The address travels in the request body, never in a URL.
+
+export const formSubjectQuerySchema = z.object({
+    email: z.string().trim().toLowerCase().email().max(254),
+}).strict();
+
+export const formSubjectDeleteSchema = z.object({
+    email: z.string().trim().toLowerCase().email().max(254),
+    /** Must repeat the address: a typed confirmation. */
+    confirm: z.string().trim().toLowerCase(),
+}).strict();
+
+export interface FormSubjectMatchesDto {
+    total: number;
+    items: ProjectDataRecordDto[];
+}

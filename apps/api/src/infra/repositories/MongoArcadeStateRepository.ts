@@ -1,3 +1,4 @@
+import { dateRangeCondition } from "./dateRangeFilter";
 import { randomUUID } from "crypto";
 import { MongoServerError, type Collection } from "mongodb";
 import { getDb } from "../db/mongo";
@@ -102,9 +103,17 @@ export class MongoArcadeStateRepository implements ArcadeStateRepository {
         return rows.map((row) => ({ key: row._id, entries: row.entries, lastWriteAt: row.lastWriteAt }));
     }
 
-    async listNewest(scope: ArcadeStateProjectScope, query: { key?: string; skip: number; limit: number }): Promise<{ items: ArcadeStateEntry[]; total: number }> {
+    async listNewest(scope: ArcadeStateProjectScope, query: { key?: string; subjectContains?: string; from?: Date; to?: Date; skip: number; limit: number }): Promise<{ items: ArcadeStateEntry[]; total: number }> {
         const col = await this.col();
-        const filter = { ...projectFilter(scope), ...(query.key !== undefined ? { key: query.key } : {}) };
+        const updated = dateRangeCondition(query);
+        const subject = query.subjectContains?.trim();
+        const filter = {
+            ...projectFilter(scope),
+            ...(query.key !== undefined ? { key: query.key } : {}),
+            // Plain text: every regex metacharacter is escaped.
+            ...(subject ? { subjectKey: { $regex: subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } } : {}),
+            ...(updated ? { updatedAt: updated } : {}),
+        };
         const [docs, total] = await Promise.all([
             col.find(filter).sort({ updatedAt: -1, _id: 1 }).skip(query.skip).limit(query.limit).toArray(),
             col.countDocuments(filter),

@@ -20,7 +20,8 @@ export interface ArcadeStateRepository {
     // ── Owner data panel and deletion: every player of the project ───────────────────────────────
     /** One group per key: how many players hold it, and the latest write. */
     keys(scope: ArcadeStateProjectScope): Promise<Array<{ key: string; entries: number; lastWriteAt: Date }>>;
-    listNewest(scope: ArcadeStateProjectScope, query: { key?: string; skip: number; limit: number }): Promise<{ items: ArcadeStateEntry[]; total: number }>;
+    /** Newest first; `subjectContains` matches the player key as plain text; range on updatedAt. */
+    listNewest(scope: ArcadeStateProjectScope, query: { key?: string; subjectContains?: string; from?: Date; to?: Date; skip: number; limit: number }): Promise<{ items: ArcadeStateEntry[]; total: number }>;
     deleteInProject(scope: ArcadeStateProjectScope, id: string): Promise<boolean>;
     clear(scope: ArcadeStateProjectScope, key?: string): Promise<number>;
 }

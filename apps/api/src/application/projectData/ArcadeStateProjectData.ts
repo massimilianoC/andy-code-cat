@@ -3,6 +3,7 @@ import type { ArcadeStateEntry } from "../../domain/entities/ArcadeState";
 import type { ArcadeStateRepository } from "../../domain/repositories/ArcadeStateRepository";
 import type {
     ProjectDataCapability,
+    ProjectDataFilter,
     ProjectDataGroupSummary,
     ProjectDataListQuery,
     ProjectDataRecord,
@@ -39,12 +40,26 @@ export class ArcadeStateProjectData implements ProjectDataCapability {
     }
 
     async list(scope: ProjectDataScope, query: ProjectDataListQuery): Promise<{ items: ProjectDataRecord[]; total: number }> {
-        const { items, total } = await this.repository.listNewest(scope, { key: query.groupId, skip: (query.page - 1) * query.limit, limit: query.limit });
+        const { items, total } = await this.repository.listNewest(scope, {
+            key: query.groupId,
+            subjectContains: query.search || undefined,
+            from: query.from,
+            to: query.to,
+            skip: (query.page - 1) * query.limit,
+            limit: query.limit,
+        });
         return { items: items.map(toRecord), total };
     }
 
-    async exportRecords(scope: ProjectDataScope, groupId: string | undefined, max: number): Promise<ProjectDataRecord[]> {
-        const { items } = await this.repository.listNewest(scope, { key: groupId, skip: 0, limit: max });
+    async exportRecords(scope: ProjectDataScope, filter: ProjectDataFilter, max: number): Promise<ProjectDataRecord[]> {
+        const { items } = await this.repository.listNewest(scope, {
+            key: filter.groupId,
+            subjectContains: filter.search || undefined,
+            from: filter.from,
+            to: filter.to,
+            skip: 0,
+            limit: max,
+        });
         return items.map(toRecord);
     }
 

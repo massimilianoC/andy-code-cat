@@ -1,3 +1,4 @@
+import { dateRangeCondition } from "./dateRangeFilter";
 import { randomUUID } from "crypto";
 import { MongoServerError, type Collection, type Filter } from "mongodb";
 import type { RecordStatus, RecordValue } from "@andy-code-cat/contracts";
@@ -203,6 +204,7 @@ export class MongoProjectRecordRepository implements ProjectRecordRepository {
             ...(query.collectionId !== undefined ? { instanceId: query.collectionId } : {}),
             ...(query.status !== undefined ? { status: query.status } : {}),
             ...(query.search ? { searchText: { $regex: escapeRegex(query.search.toLowerCase()) } } : {}),
+            ...(dateRangeCondition(query) ? { createdAt: dateRangeCondition(query) } : {}),
         };
         const [docs, total] = await Promise.all([
             col.find(filter).sort({ updatedAt: -1, _id: 1 }).skip(query.skip).limit(query.limit).toArray(),

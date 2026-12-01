@@ -1424,7 +1424,9 @@
     "csvSeparator": "Separatore CSV",
     "csvSemicolon": "CSV con ; (Excel)",
     "csvComma": "CSV con ,",
-    "copyValue": "Copia {{label}}"
+    "copyValue": "Copia {{label}}",
+    "from": "Dal",
+    "to": "Al"
   },
   "projectRecords": {
     "collections": "Collezioni",
@@ -1594,7 +1596,22 @@
       "zipHint": "ZIP con il sito e, se lo scegli, tutti i dati del progetto in JSON importabile in MongoDB.",
       "zipButton": "Esporta ZIP",
       "zipFromWorkspace": "Disponibile dal workspace quando il progetto ha una versione.",
-      "capsTitle": "Esporta per tipo di dato"
+      "capsTitle": "Esporta per tipo di dato",
+      "register": {
+        "title": "Registro degli export",
+        "hint": "Ogni download di dati del progetto lascia una riga: chi, quale vista, quante righe e l'impronta SHA-256 del file. Il contenuto non viene mai conservato. Le righe restano 400 giorni.",
+        "empty": "Nessun export registrato.",
+        "at": "Quando",
+        "what": "Cosa",
+        "view": "Vista",
+        "rows": "Righe",
+        "group": "gruppo {{group}}",
+        "search": "ricerca «{{search}}»",
+        "range": "dal {{from}} al {{to}}",
+        "subject": "richiesta di un interessato",
+        "all": "tutti i dati",
+        "more": "Carica altri"
+      }
     },
     "analytics": {
       "subLabel": "Tipi di statistiche",
@@ -1602,10 +1619,6 @@
         "visite": "Visite",
         "errori": "Errori",
         "costi": "Costi AI"
-      },
-      "visite": {
-        "title": "Visite al sito pubblicato",
-        "planned": "In arrivo: visite e visitatori unici per giorno e per pagina, siti di provenienza, mobile o desktop. Conteggio anonimo lato server, senza cookie e senza identificativi salvati."
       },
       "errori": {
         "title": "Errori del sito pubblicato",
@@ -1644,6 +1657,38 @@
       "generateError": "Generazione non riuscita.",
       "set": "Immagine in evidenza aggiornata.",
       "reset": "Torna all'immagine automatica."
+    },
+    "subject": {
+      "title": "Richieste degli interessati (GDPR)",
+      "subtitle": "Accesso, copia e cancellazione degli invii di una persona (artt. 15–17)",
+      "hint": "Cerca gli invii che contengono esattamente l'indirizzo e-mail indicato dalla persona. Puoi consegnarle una copia (JSON) o cancellarli. L'indirizzo non viene salvato nel registro degli export.",
+      "email": "E-mail della persona",
+      "find": "Cerca",
+      "found_one": "Trovato {{count}} invio.",
+      "found_other": "Trovati {{count}} invii.",
+      "export": "Scarica copia (JSON)",
+      "confirmLabel": "Per cancellare, riscrivi l'indirizzo",
+      "erase_one": "Cancella {{count}} invio",
+      "erase_other": "Cancella {{count}} invii",
+      "erased_one": "Cancellato {{count}} invio.",
+      "erased_other": "Cancellati {{count}} invii.",
+      "exported": "Copia scaricata e registrata.",
+      "error": "Operazione non riuscita."
+    },
+    "visits": {
+      "hint": "Conteggio anonimo lato server: nessun cookie, nessun identificativo salvato. I visitatori unici sono contati giorno per giorno e non sono collegabili tra giorni diversi.",
+      "views": "Visualizzazioni",
+      "uniques": "Visitatori unici",
+      "mobile": "Da mobile",
+      "days": "Giorni",
+      "chartTitle": "Visualizzazioni al giorno",
+      "chartAria": "Visualizzazioni al giorno dal {{from}} al {{to}}: {{views}} in totale. La tabella sotto riporta i valori.",
+      "tooltip": "{{views}} visualizzazioni · {{uniques}} unici",
+      "referrers": "Provenienza",
+      "direct": "Diretto o dal sito stesso",
+      "other": "Altri siti",
+      "table": "Tabella dei valori",
+      "day": "Giorno"
     }
   }
 }

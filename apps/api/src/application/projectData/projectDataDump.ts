@@ -101,7 +101,7 @@ export async function buildProjectDataDump(
     const entries: ProjectDataDumpEntry[] = [];
     for (const capability of registry.capabilities) {
         const [records, groups] = await Promise.all([
-            capability.exportRecords(scope, undefined, PROJECT_DATA_EXPORT_MAX_RECORDS),
+            capability.exportRecords(scope, {}, PROJECT_DATA_EXPORT_MAX_RECORDS),
             capability.groups(scope),
         ]);
         const exported = records.slice(0, PROJECT_DATA_EXPORT_MAX_RECORDS);

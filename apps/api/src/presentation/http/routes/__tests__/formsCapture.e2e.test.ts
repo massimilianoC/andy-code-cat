@@ -507,7 +507,7 @@ describe("forms capture — public submit and project data", () => {
         expect(found.total).toBe(1);
         expect(found.items[0]!.data).toMatchObject({ fields: { email: "needle@example.com" } });
         expect((await capability.list(scopeA, { page: 1, limit: 50, search: ".*" })).total).toBe(1);
-        const exported = await capability.exportRecords(scopeA, "contact", 2);
+        const exported = await capability.exportRecords(scopeA, { groupId: "contact" }, 2);
         expect(exported).toHaveLength(2);
         expect(exported[0]!.createdAt.getTime()).toBeGreaterThanOrEqual(exported[1]!.createdAt.getTime());
         expect(exported[0]!.data).toMatchObject({ fields: { email: "needle@example.com" } });

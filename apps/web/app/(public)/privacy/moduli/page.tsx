@@ -105,6 +105,19 @@ export default function FormsPrivacyPage() {
                 </p>
             </section>
 
+            <section className="space-y-2">
+                <h2 className="text-lg font-semibold">9. Statistiche di visita anonime</h2>
+                <p>
+                    Quando apri un sito pubblicato con la piattaforma, il server conta la visita in forma anonima: nessun
+                    cookie, nessun identificativo salvato sul tuo dispositivo. Per contare i visitatori unici di una
+                    giornata usa per poche ore, solo in memoria, un&apos;impronta calcolata dal tuo indirizzo IP e dal
+                    browser con una chiave casuale che cambia ogni giorno e non viene mai salvata; a fine giornata
+                    impronta e chiave vengono eliminate. Vengono conservati soltanto totali giornalieri (visualizzazioni,
+                    visitatori unici, sito di provenienza, mobile o computer) per 400 giorni, senza parametri degli
+                    indirizzi e senza testo dei moduli.
+                </p>
+            </section>
+
             <hr />
 
             <section className="space-y-2 text-muted-foreground">
@@ -117,6 +130,11 @@ export default function FormsPrivacyPage() {
                     them or the platform&apos;s maximum retention ends. To exercise your rights (access, rectification, erasure,
                     restriction, portability, objection) contact the controller; you may also complain to the Italian data
                     protection authority (Garante per la protezione dei dati personali).
+                </p>
+                <p>
+                    Visits to published sites are counted anonymously on the server: no cookies and no stored identifiers.
+                    Unique visitors of a day are counted with a fingerprint of IP address and browser made with a random key
+                    that changes every day and is never stored; only daily totals are kept, for 400 days.
                 </p>
             </section>
         </article>

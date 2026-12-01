@@ -55,10 +55,25 @@ describe("MongoEmailOutboxRepository", () => {
         expect(await repo.claimDue(now, 60_000, 5)).toEqual([]);
         const [again] = await repo.claimDue(new Date(now.getTime() + 61_000), 60_000, 5);
         expect(again).toMatchObject({ id: first!.id, attempts: 2, lastErrorCode: "421" });
-        await repo.markFailed(again!.id, { code: "550", message: "no" }, null);
+        await repo.markFailed(again!.id, { code: "550", message: "no" }, null, now);
         const { getDb } = await import("../../db/mongo");
-        const stored = await (await getDb()).collection("email_outbox").findOne({ _id: again!.id as never });
-        expect(stored).toMatchObject({ status: "failed", lastErrorCode: "550" });
-        expect(stored).not.toHaveProperty("message");
+        const col = (await getDb()).collection("email_outbox");
+        expect(await col.findOne({ _id: again!.id as never })).toMatchObject({ status: "failed", lastErrorCode: "550", message: { subject: "s" } });
+
+        // The superadmin log never carries bodies and finds the item by its recipient's hash.
+        const [listed] = await repo.search({ status: "failed", toHash: again!.toHash, limit: 10 });
+        expect(listed).toMatchObject({ id: again!.id });
+        expect(listed).not.toHaveProperty("message");
+
+        // A manual retry puts it back in the queue while the body is kept…
+        expect(await repo.requeueFailed(again!.id, now)).toBe(true);
+        expect(await col.findOne({ _id: again!.id as never })).toMatchObject({ status: "queued", attempts: 0 });
+        const [reclaimed] = await repo.claimDue(now, 60_000, 5);
+        await repo.markFailed(reclaimed!.id, { code: "550", message: "no" }, null, now);
+
+        // …and after 14 days the body is dropped: no retry possible any more.
+        expect(await repo.dropFailedBodies(new Date(now.getTime() + 1))).toBe(1);
+        expect(await col.findOne({ _id: again!.id as never })).not.toHaveProperty("message");
+        expect(await repo.requeueFailed(again!.id, now)).toBe(false);
     });
 });
