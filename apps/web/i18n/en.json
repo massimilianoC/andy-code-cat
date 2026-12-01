@@ -123,7 +123,12 @@
       "sitesLabel": "Live sites",
       "submissionsLabel": "Form submissions",
       "ofProjects_one": "of {{count}} project",
-      "ofProjects_other": "of {{count}} projects"
+      "ofProjects_other": "of {{count}} projects",
+      "perRun": "{{cost}} each",
+      "tokensPerRun": "{{tokens}} tok",
+      "runsShort": "{{count}}×",
+      "perRunLong": "{{cost}} per call on average",
+      "tokensPerRunLong": "{{tokens}} tokens per call on average"
     }
   },
   "onboarding": {
