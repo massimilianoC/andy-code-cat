@@ -342,12 +342,18 @@ H1 hub shell (workspace tab PROGETTO + library dialog) → H2 form tables and CS
 notifications → E1 form e-mail via noreply (waits for the mail credentials file on the server) →
 H3 featured image → A1 visit analytics → A2 runtime errors.
 
+**Hub track: delivered** (2026.12.01.2 – .19, see RELEASE_NOTES.md).
+
+**Now (owner, 2026-12-01): extensive testing** of multi-page sites and of everything shipped from
+2026.11.30 to 2026.12.01.19, before new features.
+
 **Pending — to review after the hub track:**
+- Dataset SDK, not urgent (owner 2026-12-01): phases 3–5 of [DATA_IMPORT_ENGINE.md](../specs/DATA_IMPORT_ENGINE.md) — read-only dataset source in `Andy.data`, `data/<id>.json` in publish and `site/data/` in the ZIP, column allow-list approval, optional import into DATI.
 - Release gate: the owner tests multipage (2026.12.01.1) before anything newer ships.
 - D3b site data (`feat/site-data-d3b`): pushed and green, plus uncommitted, unreviewed work in an agent worktree.
 - Prompt slimming: drop Alpine/GSAP/Chart.js, Tailwind only on request, top-10 items from the prompt review.
 - Export kit step 2 (`andy-data.js`); browser checks of the model-fit and unsaved-editor dialogs.
-- Legal pages (privacy/cookie/terms), GDPR art. 30 register, terms acceptance at registration.
+- Legal: site policy page and `data-andy-legal` links delivered (2026.12.01.17); still open: platform terms, GDPR art. 30 register, terms acceptance at registration, legal review of the default texts.
 - Superadmin backend fixes ([SUPER_ADMIN_SPEC.md](../specs/SUPER_ADMIN_SPEC.md) TODO list); real-cost ledger.
 - Container hardening (non-root, `cap_drop`, `no-new-privileges`).
 - Artifact scanner stress batch (not a priority); site-mirror to Hostinger (last).
