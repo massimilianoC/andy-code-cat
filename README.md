@@ -17,6 +17,32 @@
 > releases. The current release is in [`RELEASE_VERSION`](RELEASE_VERSION); what changed is in the
 > [release notes](docs/releases/RELEASE_NOTES.md).
 
+## What's New
+
+Highlights of the latest releases (2026.11.30 – 2026.12.01.22); details and upgrade notes in the
+[release notes](docs/releases/RELEASE_NOTES.md).
+
+- **Multi-page sites and one platform runtime.** The `website-multipage` template; routing, menus,
+  forms, data lists, Arcade and statistics come from one platform script (`window.Andy`), the same
+  file in previews, published sites and the ZIP.
+- **Project Hub.** INFO, MEDIA, DATI, ANALYTICS and BRIEF in one place: form submissions as
+  tables with filters, CSV/Excel export, an export register and GDPR access and erasure requests;
+  the owner's records (news, catalogue, events) that sites list on their pages.
+- **Owner e-mail.** Each form submission can e-mail the owner, sent by the worker with retries; the
+  data table shows whether and when the notice went out.
+- **Anonymous statistics.** Visits, sources, pages, form outcomes and JavaScript errors of each
+  published site, no cookies; visits opened from Andy count as internal. One Refresh button and an
+  opt-in live mode on the home usage dashboard and in the hub.
+- **A policy page per site.** Privacy, cookies, statistics and AI-generated content, written from
+  what the site actually does and naming nobody; the model links it with `data-andy-legal`, the ZIP
+  carries it as `legal.html`.
+- **Better context for the model.** Follow-up turns see the whole current version; data files
+  (CSV, Excel, JSON, XML, SQL) become a per-column digest; Vibe auto-mode accepts attachments.
+- **Export kit.** The ZIP holds the site, an optional data dump and, when needed, a zero-dependency
+  Node server that receives forms and saves.
+- **Clean documentation.** One current set of documents in English; superseded plans, reports and
+  hand-off notes were removed from the repository (git history keeps them).
+
 ## What Andy Code Cat Helps You Do
 
 | Capability | Outcome |
@@ -26,7 +52,7 @@
 | Live iteration | Refine in chat with the whole current version in context, live preview, version history |
 | Visual editing | Pick an element in the preview and edit it, or ask the model to change only that part |
 | Working forms and data | Forms store submissions for the owner and notify by e-mail; sites can list the owner's own records (products, events, news); everything is visible, filterable and exportable in the **project hub** |
-| Anonymous statistics | Visits, sources, pages, form outcomes and JavaScript errors of each published site — no cookies, no identifiers |
+| Anonymous statistics | Visits, sources, pages, form outcomes and JavaScript errors of each published site — no cookies, no identifiers; your usage and AI cost per model on the home page |
 | Publishing and export | Each site on its own address (subdomain or path), a policy page written from what the site does, or a ZIP with an optional zero-dependency server for forms and saves |
 | Learn from the result | **Didactic Mode** explains the generated code in topics and quizzes, and answers questions about it |
 | Open architecture | Self-hosted stack, multi-provider LLM support |
@@ -259,9 +285,11 @@ Full variable reference: [`.env.deploy.example`](.env.deploy.example).
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability |
 | [docs/agents/CODE_AGENT_INDEX.md](docs/agents/CODE_AGENT_INDEX.md) | Agent-oriented codebase map |
 | [docs/architecture/BOOTSTRAP_ARCHITECTURE.md](docs/architecture/BOOTSTRAP_ARCHITECTURE.md) | Platform structure and runtime overview |
+| [docs/architecture/DATA_MODEL.md](docs/architecture/DATA_MODEL.md) | Every MongoDB collection, its repository and its spec |
+| [docs/project/ROADMAP.md](docs/project/ROADMAP.md) | What is being built and what is pending |
 | [docs/specs/](docs/specs/) | Technical and feature specifications |
 | [docs/guides/](docs/guides/) | Operational guides and policies |
-| [docs/runbooks/](docs/runbooks/) | Validation and hardening runbooks |
+| [docs/runbooks/](docs/runbooks/) | Testing steps, preset reseed, CDN compatibility |
 
 ---
 
