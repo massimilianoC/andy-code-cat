@@ -1,0 +1,82 @@
+# Data model — MongoDB collections
+
+The collections the API uses, grouped by area, with the repository that owns each one and the
+document that specifies it. The schemas themselves live in the code (`apps/api/src/domain/` for the
+entities, `apps/api/src/infra/repositories/` for storage, `packages/contracts/` for the API shapes):
+this page is the map, not a second copy. A test (`dataModelDoc.test.ts`) fails when a repository
+uses a collection that is not listed here.
+
+Every tenant-owned document carries its owner (`userId` / `ownerUserId`) and, when it belongs to a
+project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.md`).
+
+## Accounts and access
+
+| Collection | Repository | Holds | Reference |
+| --- | --- | --- | --- |
+| `users` | `MongoUserRepository` | accounts, roles, verification | `docs/security/SECURITY_BASELINE.md` |
+| `sessions` | `MongoSessionRepository` | refresh-token sessions | `docs/guides/AUTH_HARDENING.md` |
+| `user_preferences` | `MongoUserPreferencesRepository` | per-user UI and model preferences | — |
+| `user_style_profiles` | `MongoUserStyleProfileRepository` | the user's style profile | `docs/specs/ONBOARDING_AND_STYLE_PROFILING_SPEC.md` |
+| `user_templates` | `MongoUserTemplateRepository` | templates saved by a user | — |
+| `service_api_keys` | `MongoServiceApiKeyRepository` | keys for platform service calls | `docs/specs/USER_SETTINGS_AND_API_KEYS_SPEC.md` |
+| `admin_audit_logs` | `MongoAdminAuditLogRepository` | superadmin actions with reasons | `docs/specs/SUPER_ADMIN_SPEC.md` |
+| `platform_config` | `MongoPlatformConfigRepository` | platform settings (sites origin, limits, prompt tasks) | `docs/specs/SUPER_ADMIN_SPEC.md` |
+
+## Projects, versions and generation
+
+| Collection | Repository | Holds | Reference |
+| --- | --- | --- | --- |
+| `projects` | `MongoProjectRepository` | projects, preset, form and notification settings, cover | `docs/specs/PROJECT_HUB_SPEC.md` |
+| `project_presets` | `MongoProjectPresetRepository` | the preset catalogue (seeded) | `docs/specs/PRESET_TYPED_SPECS.md`, `docs/runbooks/PRESET_RESEED.md` |
+| `project_moodboards` | `MongoProjectMoodboardRepository` | per-project style and brief | `docs/specs/ONBOARDING_AND_STYLE_PROFILING_SPEC.md` |
+| `conversations` | `MongoConversationRepository` | workspace chat and its messages | `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md` |
+| `preview_snapshots` | `MongoPreviewSnapshotRepository` | artifact versions, their lineage and profile | `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md`, `docs/specs/ARTIFACT_SCANNER.md` |
+| `pipeline_runs` | `MongoPipelineRunRepository` | generation pipeline runs, model lock, canonical brief | `docs/SSOT_STATUS.md` |
+| `work_sessions` | `MongoWorkSessionRepository` | work sessions that group model calls | `docs/specs/WORK_SESSION_TRACING_SPEC.md` |
+| `vibe_intakes` | `MongoVibeIntakeRepository` | Vibe entries and their classification | `docs/specs/GUIDED_MODE_PREFILL_SPEC.md` |
+| `zero_effort_form_proposals` | `MongoZeroEffortFormProposalRepository` | Zero Effort guided forms | `docs/specs/GUIDED_MODE_PREFILL_SPEC.md` |
+| `background_runs` | `MongoBackgroundRunRepository` | the worker's queue: Vibe runs and workspace turns | `docs/specs/BACKGROUND_RUNS.md` |
+| `wysiwyg_edit_sessions` | `MongoWysiwygEditSessionRepository` | visual edit sessions | `docs/specs/WYSIWYG_EDIT_MODE_SPEC.md` |
+| `llm_providers` | `MongoLlmCatalogRepository` | dispatchable providers and models | `docs/specs/LLM_PROVIDER_CATALOG_ALIGNMENT_SPEC.md` |
+| `llm_prompt_configs` | `MongoLlmPromptConfigRepository` | per-project prompt template overrides | `docs/specs/PROMPT_LAYER_SSOT_SPEC.md` |
+| `didactic_artifact_knowledge` | `MongoDidacticArtifactKnowledgeRepository` | Didactic Mode analysis per version | `docs/specs/DIDACTIC_MODE_SPEC.md` |
+| `didactic_qna` | `MongoDidacticQnaRepository` | Didactic Mode questions and answers | `docs/specs/DIDACTIC_MODE_SPEC.md` |
+
+## Media
+
+| Collection | Repository | Holds | Reference |
+| --- | --- | --- | --- |
+| `project_assets` | `MongoProjectAssetRepository` | uploaded, generated and referenced media; attachment enrichment | `docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md`, `docs/specs/DATA_IMPORT_ENGINE.md` |
+| `brand_assets` | `MongoBrandAssetRepository` | the user's reusable brand files | `docs/specs/GLOBAL_BRAND_IDENTITY_SPEC.md` |
+| `media_resolution_traces` | `MongoMediaResolutionTraceRepository` | how each media placeholder was resolved | `docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md` |
+
+## Publishing and export
+
+| Collection | Repository | Holds | Reference |
+| --- | --- | --- | --- |
+| `site_deployments` | `MongoSiteDeploymentRepository` | published sites, slugs, status | `docs/specs/EXPORT_AND_PUBLISH_SPEC.md`, `docs/guides/PUBLISHED_SITE_ADDRESSES.md` |
+| `publish_history` | `MongoPublishHistoryRepository` | publish and unpublish events | `docs/specs/EXPORT_AND_PUBLISH_SPEC.md` |
+| `export_records` | `MongoExportRepository` | ZIP exports and their download tokens | `docs/specs/EXPORT_AND_PUBLISH_SPEC.md` |
+
+## Project data (what published sites collect and read)
+
+| Collection | Repository | Holds | Reference |
+| --- | --- | --- | --- |
+| `form_submissions` | `MongoFormSubmissionRepository` | form submissions stored for the owner | `docs/specs/FORMS_CAPTURE.md` |
+| `leaderboard_scores` | `MongoLeaderboardRepository` | Arcade leaderboards | `docs/specs/ARCADE_SDK.md` |
+| `project_state` | `MongoArcadeStateRepository` | Arcade saves per player | `docs/specs/ARCADE_SDK.md` |
+| `project_capabilities` | `MongoRecordCollectionRepository` | record collection definitions | `docs/specs/PROJECT_DATA_STORE.md` |
+| `project_records` | `MongoProjectRecordRepository` | records (products, events, news…) | `docs/specs/PROJECT_DATA_STORE.md` |
+| `project_data_exports` | `MongoProjectDataExportLogRepository` | the export register of project data | `docs/specs/PROJECT_HUB_SPEC.md` |
+| `email_outbox` | `MongoEmailOutboxRepository` | outgoing e-mail and its delivery log | `docs/specs/PROJECT_HUB_SPEC.md` |
+| `system_notifications` | `MongoSystemNotificationRepository` | in-app notifications | `docs/specs/PROJECT_HUB_SPEC.md` |
+
+## Statistics, logs and cost
+
+| Collection | Repository | Holds | Reference |
+| --- | --- | --- | --- |
+| `site_analytics_daily` | `MongoSiteVisitRepository` | anonymous daily visit totals per site | `docs/specs/PROJECT_HUB_SPEC.md` |
+| `site_events_daily` | `MongoSiteEventRepository` | daily totals of pages, form outcomes, JavaScript errors | `docs/specs/ANDY_RUNTIME.md` |
+| `prompt_execution_logs` | `MongoPromptExecutionLogRepository` | every model call, its prompt, reply and cost | `docs/specs/EXECUTION_LOG_SPEC.md` |
+| `execution_logs` | `MongoExecutionLogRepository` | technical execution log (TTL) | `docs/specs/EXECUTION_LOG_SPEC.md` |
+| `cost_transactions` | `MongoCostTransactionRepository` | the cost ledger per project | `docs/specs/COST_TRANSACTION_LEDGER_SPEC.md` |

@@ -138,7 +138,7 @@ Waves are ordered so the build stays green at every step. Lanes inside a wave ma
 | Lane | File | Change |
 |---|---|---|
 | 0a ∥ | `docs/project/ROADMAP.md` | Add **Brand Identity (Layer G)** as ✅ delivered (release 2026.06.10.1, PR #26); add this reusable-context track as 🟡 in progress; note Didactic Mode as live |
-| 0b ∥ | `docs/DEVELOPMENT_PLAN.md` | Register Brand + Didactic under delivered foundations / active tracks |
+| 0b ∥ | `docs/archive/plans/DEVELOPMENT_PLAN.md` | Register Brand + Didactic under delivered foundations / active tracks |
 | 0c ∥ | `docs/specs/GLOBAL_BRAND_IDENTITY_SPEC.md` | Flip header `Status: planned` → `delivered`; add pointer to this plan for the reusable-document extension |
 | 0d ∥ | `docs/INDEX.md` | Link this implementation doc |
 

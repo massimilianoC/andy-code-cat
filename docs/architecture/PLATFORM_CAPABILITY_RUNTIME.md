@@ -1,7 +1,9 @@
 # Platform Capability Runtime — Architecture Decision
 
-> **Status:** target architecture for deferred R4/BaaS work; not a declaration that networked
-> capabilities are enabled in the canonical stack
+> **Status:** partly delivered — forms (capture and mailto), owner e-mail, Arcade data, project
+> records read by sites and runtime statistics run through the platform runtime and the project data
+> layer ([ANDY_RUNTIME.md](../specs/ANDY_RUNTIME.md), [PROJECT_DATA_STORE.md](../specs/PROJECT_DATA_STORE.md));
+> the other BaaS services (leads, payments, bookings, members) remain target architecture.
 > **Last aligned:** 2026-11-25 (forms capture)
 > **Implementation plan:** [Form Runtime + BaaS Delivery](../specs/FORM_RUNTIME_BAAS_IMPLEMENTATION_PLAN.md)
 > **Legacy parent spec:** [BaaS Services Layer](../specs/BAAS_SERVICES_SPEC.md)

@@ -9,7 +9,7 @@ Related: `PROMPTING_SERVICE_PLATFORM_SPEC.md`, `SUPER_ADMIN_SPEC.md`, `OUTPUT_LA
 > described here are implemented. The remaining gap is server-authoritative persistence and
 > complete Workshop/provider-payload parity. Do not execute the historical step list in
 > `PROMPT_LAYER_SSOT_EXECUTION_PLAN.md` as a new plan. Use
-> [PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md](PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md)
+> [PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md](../archive/ssot/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md)
 > for the active, incremental remediation plan.
 
 ---

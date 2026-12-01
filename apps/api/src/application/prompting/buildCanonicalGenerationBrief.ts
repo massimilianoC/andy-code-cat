@@ -3,7 +3,7 @@ import type { CanonicalBriefEnvelope, GuidedLaunchInput } from "@andy-code-cat/c
 import { PRESET_MAP } from "../../domain/entities/ProjectPreset";
 
 /**
- * I9 of the SSOT program (see docs/SSOT_REFACTOR_PROGRESS.md) — the single place that turns a
+ * I9 of the SSOT program (see docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md) — the single place that turns a
  * Zero-Effort/Guided-Mode intake into brief text. Before this, the server built one version
  * (`buildNormalizedBrief`, persisted as the conversation's first message and the moodboard's
  * `projectBrief`) and the launch page independently rebuilt a SECOND, differently-formatted

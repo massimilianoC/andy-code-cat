@@ -153,7 +153,11 @@ When conflicts exist, apply this priority:
 
 1. AGENTS.md
 2. docs/INDEX.md and docs/agents/CODE_AGENT_INDEX.md
-3. technical specs under docs/specs/ (especially ARTIFACT_LIFECYCLE_SPEC.md, SPEC.md, DB_PLATFORM_SPEC.md, and WORKFLOWS.md)
+3. technical specs under docs/specs/ (especially ARTIFACT_LIFECYCLE_SPEC.md, ANDY_RUNTIME.md and
+   BACKGROUND_RUNS.md) and the collection map docs/architecture/DATA_MODEL.md
+
+Documents under `docs/archive/` are historical: they never decide anything, even when they say
+"active" or "binding" — each one names the current document to read instead.
 
 ## Documentation Layout Rules
 
@@ -475,6 +479,11 @@ Any structural change must be reflected in:
 
 New, moved, superseded or archived documentation must be reflected in `docs/INDEX.md` in the same
 change. Do not duplicate a canonical contract merely to satisfy a template.
+
+Documentation in this repository is written in English (it is public). Quoted product text in
+Italian (UI strings, an owner's words) stays as quoted, with its meaning in English beside it. A
+document that no longer describes the platform moves to `docs/archive/` with a first line naming
+its replacement (`docs/archive/README.md`); it is not left in `docs/specs/` marked "superseded".
 
 ## Stepwise Delivery Protocol
 

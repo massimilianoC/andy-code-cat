@@ -505,7 +505,7 @@ Analysis, engine research, documented proposal. No implementation.
 Once this proposal is approved, update:
 
 - `docs/INDEX.md`: add this spec to the "Technical Specifications" table
-- `docs/DEVELOPMENT_PLAN.md`: add milestones M-WYSIWYG-0..4 after the existing M4a milestones
+- `docs/archive/plans/DEVELOPMENT_PLAN.md`: add milestones M-WYSIWYG-0..4 after the existing M4a milestones
 
 ---
 

@@ -52,7 +52,7 @@ export interface PromptSlotDescriptor {
 
 /**
  * Describes how a task participates in model routing / the future `PipelineRun` model lock
- * (see docs/specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md).
+ * (see docs/archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md).
  * Purely descriptive metadata today: nothing resolves against this yet (that's later SSOT
  * increments, U2 onward). `excludeProviders` mirrors what the real resolver call site already
  * does — it is not itself a new enforcement point.

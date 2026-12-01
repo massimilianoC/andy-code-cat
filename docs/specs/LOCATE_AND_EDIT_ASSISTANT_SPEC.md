@@ -38,7 +38,8 @@ anchor; the model only writes the replacement.
    - `diagnosis`: at most two sentences;
    - `candidates`: 1–4 places, each `{ file: html|css|js, lineRange | pfId, reason, confidence }`;
    - `questions`: 0–2 short questions with at most 4 options each, only when the answer changes the
-     edit ("Tutto il labirinto sempre visibile, oppure segui la capra con zoom a rotella?");
+     edit ("Tutto il labirinto sempre visibile, oppure segui la capra con zoom a rotella?" — the whole
+maze always visible, or follow the goat with wheel zoom?);
    - `route`: `patch` (an edit there can solve it) · `regenerate` (it cannot — e.g. an orphan form
      slot needs a definition, a structural change spans the page) · `explain` (nothing to change).
    Anchors are validated with Didactic's validator; invalid ones are dropped and logged. Each

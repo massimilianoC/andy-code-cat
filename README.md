@@ -2,8 +2,9 @@
 
 ![Andy Code Cat](docs/brand/andy.jpg)
 
-> **Open-source AI website builder for teams, freelancers, founders, and agencies.**  
-> Turn a plain-language idea into a production-ready website with chat refinement, visual editing, export, and publish flows built in.
+> **Open-source AI builder for websites, multi-page sites and browser games.**  
+> Turn a plain-language idea into a published site with working forms, its own data and anonymous
+> statistics — refined in chat, edited visually, exported or published in one click.
 
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-green)](https://nodejs.org)
@@ -20,11 +21,14 @@
 
 | Capability | Outcome |
 | --- | --- |
-| Three ways to start | **Vibe**: describe the site and attach documents. **Zero Effort**: answer a short guided form. **Project**: start from a template or a blank workspace |
-| Live iteration | Refine copy, structure and layout in chat, with a live preview and version history |
+| Three ways to start | **Vibe**: describe the site and attach documents or data files; with **auto-mode** the whole flow (brief, generation, publish) runs in the background. **Zero Effort**: answer a short guided form. **Project**: start from a template or a blank workspace |
+| Sites, pages and games | One-page and **multi-page** sites, presentations, infographics, and **Arcade** browser games with leaderboards and saves |
+| Live iteration | Refine in chat with the whole current version in context, live preview, version history |
 | Visual editing | Pick an element in the preview and edit it, or ask the model to change only that part |
+| Working forms and data | Forms store submissions for the owner and notify by e-mail; sites can list the owner's own records (products, events, news); everything is visible, filterable and exportable in the **project hub** |
+| Anonymous statistics | Visits, sources, pages, form outcomes and JavaScript errors of each published site — no cookies, no identifiers |
+| Publishing and export | Each site on its own address (subdomain or path), a policy page written from what the site does, or a ZIP with an optional zero-dependency server for forms and saves |
 | Learn from the result | **Didactic Mode** explains the generated code in topics and quizzes, and answers questions about it |
-| Portable delivery | Export static assets or publish under a managed slug |
 | Open architecture | Self-hosted stack, multi-provider LLM support |
 
 ---
@@ -39,8 +43,14 @@
   cost
 - **Real cost accounting**: the cost the provider reports for each call where it exposes one, a
   price table or flat-rate estimate otherwise, in one ledger per project
-- **Documents as context**: PDF, DOCX, legacy DOC, ODT, RTF, XLSX, PPTX, CSV, TXT and Markdown attachments feed the brief
-- **Working forms in generated sites**: a declarative form runtime, delivered by email (mailto)
+- **Documents and data as context**: PDF, DOCX, legacy DOC, ODT, RTF, PPTX, TXT and Markdown
+  attachments feed the brief; CSV, Excel, JSON, XML and SQL files are digested into a per-column
+  summary instead of raw rows
+- **One platform runtime in every artifact** (`window.Andy`): forms, pages, data lists, Arcade,
+  statistics and legal links are platform code injected at delivery — the model writes markers, not
+  plumbing
+- **Working forms in generated sites**: submissions stored for the owner, e-mailed through a
+  persistent outbox, exportable, with GDPR access and erasure requests (or a mailto hand-off)
 - **Focused editing** for targeted HTML, CSS and JS changes, with recovery of interrupted runs
 - **JWT auth and tenant isolation** with double-sandbox enforcement
 - **Docker-first self-hosting** for local and domain deployments

@@ -1092,7 +1092,7 @@ in the process environment. Never persist it to MongoDB.
 ## Related Documents
 
 - [EXPORT_AND_PUBLISH_SPEC.md](EXPORT_AND_PUBLISH_SPEC.md) — DeployWorker and NginxController baseline
-- [DB_PLATFORM_SPEC.md](DB_PLATFORM_SPEC.md) — User and Deployment base schemas
+- [DB_PLATFORM_SPEC.md](../archive/specs/DB_PLATFORM_SPEC.md) — User and Deployment base schemas
 - [SUPER_ADMIN_SPEC.md](SUPER_ADMIN_SPEC.md) — Admin route pattern, requireSuperAdmin, governance model
 - [SECURITY_BASELINE.md](../security/SECURITY_BASELINE.md) — Double sandbox and auth rules
 - [PRODUCTION_HARDENING_PLAN.md](../runbooks/PRODUCTION_HARDENING_PLAN.md) — Deploy safety checklist

@@ -8,7 +8,7 @@
 > `docs/research/template-skills/AGENT_SKILLS_TREND_REPORT_2026-07-08.md`
 > Filesystem strategy update: 2026-07-08 — first implementation should read
 > Markdown skills from `docs/skills/template-skills/` without Mongo/admin policy.
-> Related: [PROMPT_LAYER_RESTRUCTURE_PLAN.md](PROMPT_LAYER_RESTRUCTURE_PLAN.md) ·
+> Related: [PROMPT_LAYER_RESTRUCTURE_PLAN.md](../archive/plans/PROMPT_LAYER_RESTRUCTURE_PLAN.md) ·
 > [PROMPTING_PIPELINE_AGENT_GUARDRAILS.md](../agents/PROMPTING_PIPELINE_AGENT_GUARDRAILS.md) ·
 > [ProjectPreset.ts](../../apps/api/src/domain/entities/ProjectPreset.ts) ·
 > [GetLlmPromptConfig.ts](../../apps/api/src/application/use-cases/GetLlmPromptConfig.ts) (Layer E)

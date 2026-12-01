@@ -12,6 +12,7 @@ not.
 ## 1. The complaint
 
 > "Non sappiamo bene cosa abbiamo chiesto, quando, perché, e perché abbiamo avuto quella risposta."
+> *(We do not really know what we asked, when, why, and why we got that answer.)*
 
 Two readings of this are worth separating, because one of them is already false.
 

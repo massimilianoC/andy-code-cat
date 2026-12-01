@@ -9,7 +9,7 @@ Read in this order before making changes:
 1. [AGENTS.md](../AGENTS.md) — repository contract, architecture rules, sandbox requirements
 2. [docs/agents/CODE_AGENT_INDEX.md](agents/CODE_AGENT_INDEX.md) — codebase map and implementation boundaries
 3. [docs/architecture/BOOTSTRAP_ARCHITECTURE.md](architecture/BOOTSTRAP_ARCHITECTURE.md) — current platform shape
-4. [docs/architecture/PIPELINE_LAYERS.md](architecture/PIPELINE_LAYERS.md) — generation pipeline and layer model
+4. [docs/archive/specs/PIPELINE_LAYERS.md](archive/specs/PIPELINE_LAYERS.md) — generation pipeline and layer model
 5. [docs/security/SECURITY_BASELINE.md](security/SECURITY_BASELINE.md) — security, auth, and isolation baseline
 6. [docs/guides/GITFLOW_RELEASE_POLICY.md](guides/GITFLOW_RELEASE_POLICY.md) — branch and release governance
 7. [docs/runbooks/TESTABLE_STEPS.md](runbooks/TESTABLE_STEPS.md) — verification path for current milestones
@@ -23,14 +23,10 @@ Read in this order before making changes:
 | --- | --- |
 | [README.md](../README.md) | Public project overview, quick start, and positioning |
 | [docs/project/PRODUCT_VISION.md](project/PRODUCT_VISION.md) | Current product vision: interactive artifact platform, VibeCore/Workspace/Didactic modes, Layer S direction, deferred BaaS boundary |
-| [docs/DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md) | Current development-state summary: `R1` delivered, `R2`/`R3` active, live cross-cutting tracks |
 | [docs/project/ROADMAP.md](project/ROADMAP.md) | Project roadmap and release direction |
 | [docs/releases/RELEASE_NOTES.md](releases/RELEASE_NOTES.md) | Release notes, newest first, with upgrade notes per release |
 | [docs/project/KNOWN_ISSUES.md](project/KNOWN_ISSUES.md) | Cross-cutting defects and small gaps found in real use, queued for the next review/refactor/fix pass |
 | [docs/SSOT_STATUS.md](SSOT_STATUS.md) | **Start here for model routing, prompt composition and artifact versioning:** the single consolidated status of the SSOT programme — what is actually live in code, what is genuinely still open, and which older documents it retires |
-| [docs/specs/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md](specs/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md) | ⚠️ Superseded by [SSOT_STATUS.md](SSOT_STATUS.md) — historical diagnosis of the prompt-execution traceability gap, since remediated |
-| [docs/specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md](specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md) | ⚠️ Superseded by [SSOT_STATUS.md](SSOT_STATUS.md) — the `U0`–`U5` programme, kept for design rationale; no longer the implementation authority |
-| [docs/SSOT_REFACTOR_PROGRESS.md](SSOT_REFACTOR_PROGRESS.md) | ⚠️ Superseded by [SSOT_STATUS.md](SSOT_STATUS.md) — stale progress tracker; its remaining `I18`–`I20` increments are defined in no document |
 | [docs/project/WORKFLOW_PIPELINE_MODULARIZATION_PLAN.md](project/WORKFLOW_PIPELINE_MODULARIZATION_PLAN.md) | ⚠️ Deferred architecture reference for future generic/node workflows; not the current implementation plan |
 | [docs/PRIVATE_CONFIG_GUIDE.md](PRIVATE_CONFIG_GUIDE.md) | Owner-only guidance for public/private repo hygiene |
 
@@ -40,9 +36,9 @@ Read in this order before making changes:
 
 | Document | Description |
 | --- | --- |
+| [docs/architecture/DATA_MODEL.md](architecture/DATA_MODEL.md) | The MongoDB collections by area, with their repository and specification (kept in sync by a test) |
 | [docs/architecture/BOOTSTRAP_ARCHITECTURE.md](architecture/BOOTSTRAP_ARCHITECTURE.md) | Current implementation shape: services, route surface, frontend modes, media/storage, and governance baseline |
 | [docs/architecture/PLATFORM_CAPABILITY_RUNTIME.md](architecture/PLATFORM_CAPABILITY_RUNTIME.md) | Declarative capability boundary, runtimePlan registry, separate browser assets, generated-JS gate, and mailto privacy contract |
-| [docs/architecture/PIPELINE_LAYERS.md](architecture/PIPELINE_LAYERS.md) | Layer 1 preview flow, Layer 2 generation pipeline, and transition mechanics |
 | [docs/architecture/PLATFORM_CAPABILITY_RUNTIME.md](architecture/PLATFORM_CAPABILITY_RUNTIME.md) | Current deferred-R4 architecture decision for declarative capabilities, Layer V/runtime separation, tenant/project/capability data scope, Forms Inbox, GDPR tooling, secure automations and service roadmap |
 | [docs/security/SECURITY_BASELINE.md](security/SECURITY_BASELINE.md) | Auth baseline, tenant isolation, and operational security rules |
 | [docs/security/NODE22_RUNTIME_UPGRADE.md](security/NODE22_RUNTIME_UPGRADE.md) | Node 20 (EOL) → Node 22 runtime upgrade for CVE-2026-111497: images on `node:22.23.5-alpine` |
@@ -72,8 +68,6 @@ Read in this order before making changes:
 | [install.sh](../install.sh) | Self-configuring one-file installer — local and domain modes, auto SSL via certbot |
 | [docs/guides/LOCAL_DOCKER_START.md](guides/LOCAL_DOCKER_START.md) | Local Docker workflow for dev and deploy-like stacks |
 | [docs/research/ARCADE_GAMES_RESEARCH_2026-11-25.md](research/ARCADE_GAMES_RESEARCH_2026-11-25.md) | Arcade research: genres by generation reliability, quality dynamics, verified CDN game libraries, allowlist problems and backlog |
-| [docs/research/PLATFORM_DATA_SDK_ANALYSIS_2026-11-27.md](research/PLATFORM_DATA_SDK_ANALYSIS_2026-11-27.md) | Analysis (dated, statuses as of 2026-11-30): platform SDK for leaderboards and forms, tenant isolation and security findings, shared collections vs per-project databases, databases in use, multi-page site generation path |
-| [docs/research/ARTIFACT_PATTERNS_SDK_ANALYSIS_2026-11-30.md](research/ARTIFACT_PATTERNS_SDK_ANALYSIS_2026-11-30.md) | Analysis (dated): recurring patterns in 198 generated artifacts (fake form success, hand-written menus, dead links, game input/audio/loop), proposed `window.Andy` SDK (markers + JS), server runtime plan, prompt blocks with token budget, phases P0–P5, owner questions Q1–Q9 |
 | [docs/research/SDK_PLAN_REVIEW_2026-11-30.md](research/SDK_PLAN_REVIEW_2026-11-30.md) | Review (dated) of the SDK plan against the owner decisions of 2026-11-30: coherence findings, revised slices (P0, M1, P1, L1, E1, R0, P2, M2, S1, P4, D3, E2) with gates, compatibility matrix, e-mail, legal pages and metadata/badge designs, owner questions |
 | [docs/research/PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md](research/PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md) | Review (dated): system prompt size per layer and preset, measured adherence rule by rule, redundancy and contradictions with proposed cuts and token savings, M1 scanner rule set and stress batch criteria; contracts for `Andy.site` pages, site-declared records (manifest v2, D3b) and the export kit (ZIP layout, kit transport, standalone server), with dependency order |
 | [docs/specs/PROJECT_DATA_STORE.md](specs/PROJECT_DATA_STORE.md) | Proposal: one data layer for N services per project — records, per-subject state, closed access policies, subjects (owner, player, visitor, member), quotas, isolation contract test, phases D0–D5 and owner decisions |
@@ -85,6 +79,7 @@ Read in this order before making changes:
 | [docs/guides/PUBLISHED_SITE_ADDRESSES.md](guides/PUBLISHED_SITE_ADDRESSES.md) | Published site addresses: `/p/{id}/` and `/{slug}/`, the superadmin publish URL mode (path or subdomain), server and domain moves |
 | [docs/guides/AGENT_RELEASE_CHECKLIST.md](guides/AGENT_RELEASE_CHECKLIST.md) | Release and branch checklist for agents |
 | [docs/guides/GITFLOW_RELEASE_POLICY.md](guides/GITFLOW_RELEASE_POLICY.md) | Gitflow branch semantics and release policy |
+| [docs/guides/AUTH_HARDENING.md](guides/AUTH_HARDENING.md) | Authentication hardening notes: tokens, refresh, rate limits |
 | [docs/guides/PUBLIC_REPO_CHECKLIST.md](guides/PUBLIC_REPO_CHECKLIST.md) | Public repository safety and sanitization checklist |
 | [docs/guides/OPENROUTER_INTEGRATION_GUIDE.md](guides/OPENROUTER_INTEGRATION_GUIDE.md) | OpenRouter setup and multi-provider notes |
 | [docs/guides/I18N.md](guides/I18N.md) | Internationalization guide and translation workflow |
@@ -97,22 +92,13 @@ Read in this order before making changes:
 
 | Document | Description |
 | --- | --- |
-| [docs/specs/SPEC.md](specs/SPEC.md) | Backend API platform and MVP architecture |
-| [docs/specs/DB_PLATFORM_SPEC.md](specs/DB_PLATFORM_SPEC.md) | MongoDB schema design, publication model, and credit system |
 | [docs/specs/COST_TRANSACTION_LEDGER_SPEC.md](specs/COST_TRANSACTION_LEDGER_SPEC.md) | Centralized cost-transaction ledger — atomic per-event billing, configurable rates, policy enforcement, and SuperAdmin cost UI |
 | [docs/specs/COST_PRICING_SSOT_SIMPLIFICATION_PLAN.md](specs/COST_PRICING_SSOT_SIMPLIFICATION_PLAN.md) | Low-overhead implementation plan to standardize pricing around `CostTransactionService`, `PlatformConfig.costRates`, and the `cost_transactions` ledger as the single source of truth |
 | [docs/specs/COST_ANALYTICS_DASHBOARDS_SPEC.md](specs/COST_ANALYTICS_DASHBOARDS_SPEC.md) | User Usage tab and Admin Cost Intelligence dashboard — multi-dimensional cost explorer across providers, models, users, and projects |
 | [docs/specs/DIDACTIC_MODE_SPEC.md](specs/DIDACTIC_MODE_SPEC.md) | Didactic Mode — read-only artifact interrogation layer: knowledge generation, Q&A, quizzes, dual-view, and cost tracking |
-| [docs/DIDACTIC_MODE_PROGRESS.md](DIDACTIC_MODE_PROGRESS.md) | Implementation progress log for Didactic Mode (branch `feat/didactic-mode`)
-| [docs/specs/PROVIDER_SPEC.md](specs/PROVIDER_SPEC.md) | Multi-provider LLM integration contract |
-| [docs/specs/PREPROMPT_ENGINE_SPEC.md](specs/PREPROMPT_ENGINE_SPEC.md) | ⚠️ Partially historical PrepromptEngine reference; live prompt composition follows the registry/SSOT documentation |
 | [docs/specs/PROMPT_LAYER_SSOT_SPEC.md](specs/PROMPT_LAYER_SSOT_SPEC.md) | Prompt Layer SSOT — canonical layer registry, MongoDB override chain, self-describing markers, persisted trace, 1:1 superadmin/sent/stored/displayed correspondence |
 | [docs/specs/PROMPT_LAYER_COMPACTION_SPEC.md](specs/PROMPT_LAYER_COMPACTION_SPEC.md) | ⏸️ Specified, not implemented — Layer K context compaction: binary threshold on the composed system prompt, contract/evidence layers preserved, deferred with measured evidence |
-| [docs/specs/PROMPT_LAYER_SSOT_EXECUTION_PLAN.md](specs/PROMPT_LAYER_SSOT_EXECUTION_PLAN.md) | ⚠️ Superseded by [SSOT_STATUS.md](SSOT_STATUS.md) — historical implementation record for the first Prompt Layer SSOT wave; **not** an executable plan for new work |
-| [docs/specs/WORKFLOWS.md](specs/WORKFLOWS.md) | Automated workflow definitions WF-01 to WF-10 |
-| [docs/specs/UX_SPEC.md](specs/UX_SPEC.md) | End-to-end UX and product screen map |
 | [docs/specs/EXECUTION_LOG_SPEC.md](specs/EXECUTION_LOG_SPEC.md) | Structured operational audit logging |
-| [docs/specs/ARTIFACT_LIFECYCLE_EXECUTION_PLAN.md](specs/ARTIFACT_LIFECYCLE_EXECUTION_PLAN.md) | ⚠️ Superseded by [SSOT_STATUS.md](SSOT_STATUS.md) — historical wave-by-wave plan; both batches landed, live status lives in the spec's section 9 |
 | [docs/specs/ARTIFACT_LIFECYCLE_SPEC.md](specs/ARTIFACT_LIFECYCLE_SPEC.md) | **Binding** — artifact versioning, seed/branching, activation, publication, traceability (`AL-NNN`) |
 | [docs/specs/FOCUSED_EDIT_SPEC.md](specs/FOCUSED_EDIT_SPEC.md) | Focused editing behavior and constraints |
 | [docs/specs/OUTPUT_LANGUAGE_CONTROL_SPEC.md](specs/OUTPUT_LANGUAGE_CONTROL_SPEC.md) | Output language control — Layer L, per-mode resolution chain, contract changes, UI selector, Workspace fallback |
@@ -151,8 +137,6 @@ Read in this order before making changes:
 | [docs/specs/SECTION_CONTEXT_OPT_SPEC.md](specs/SECTION_CONTEXT_OPT_SPEC.md) | Section-aware context optimization |
 | [docs/specs/PROMPT_OPTIMIZER_SPEC.md](specs/PROMPT_OPTIMIZER_SPEC.md) | Prompt optimizer UX and guardrails — explicit user action only; not for runs with skip policy |
 | [docs/specs/PROMPTING_SERVICE_PLATFORM_SPEC.md](specs/PROMPTING_SERVICE_PLATFORM_SPEC.md) | Internal prompting platform and audit model |
-| [docs/specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md](specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md) | ⚠️ Superseded by [SSOT_STATUS.md](SSOT_STATUS.md) — see the Product & Project table above |
-| [docs/specs/VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md](specs/VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md) | ⚠️ Superseded by [SSOT_STATUS.md](SSOT_STATUS.md) — historical analysis of the silent model-substitution regression, since fixed on the locked path |
 | [docs/specs/TEMPLATE_SKILLS_INJECTION_PLAN.md](specs/TEMPLATE_SKILLS_INJECTION_PLAN.md) | ⚠️ Historical implementation plan for Layer S; runtime is implemented and active policy/implementation specs govern future work |
 | [docs/specs/TEMPLATE_SKILLS_LAYER_S_POLICY.md](specs/TEMPLATE_SKILLS_LAYER_S_POLICY.md) | Project policy for filesystem-first Layer S: ownership, source-of-truth files, selection rules, validation workflow, impact evaluation, and rollback |
 | [docs/specs/TEMPLATE_SKILLS_LAYER_S_IMPLEMENTATION.md](specs/TEMPLATE_SKILLS_LAYER_S_IMPLEMENTATION.md) | Implemented filesystem resolver for Layer S: by-template folder loading, env controls, prompt trace, DB logging, Docker packaging, and validation |
@@ -168,17 +152,14 @@ Read in this order before making changes:
 | [docs/specs/FORM_RUNTIME_MAILTO_FOUNDATION.md](specs/FORM_RUNTIME_MAILTO_FOUNDATION.md) | Definitive mailto v1 form runtime: Layer V ownership, canonical snapshots, owner configuration, deterministic multi-step compilation, and isolated E2E |
 | [docs/specs/FORMS_CAPTURE.md](specs/FORMS_CAPTURE.md) | Saved form submissions (`capture` mode): same-origin public submit path, server-side manifest validation, trust boundary, `form_submissions` data, project data capability, retention and GDPR notes |
 | [docs/specs/RAG_CHATBOT_SPEC.md](specs/RAG_CHATBOT_SPEC.md) | RAG chatbot integration for generated sites |
-| [docs/specs/MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md](specs/MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md) | ⚠️ Historical generic multi-model playbook; not the current product routing contract |
 | [docs/specs/SUPER_ADMIN_SPEC.md](specs/SUPER_ADMIN_SPEC.md) | Superadmin controls and platform governance |
+| [docs/specs/ADMIN_MODEL_CONSOLE_UX_SPEC.md](specs/ADMIN_MODEL_CONSOLE_UX_SPEC.md) | Recorded, not implemented: a clearer superadmin console for models, providers and routing |
 | [docs/specs/FIRST_INSTALL_SETUP_SPEC.md](specs/FIRST_INSTALL_SETUP_SPEC.md) | First-install wizard, guided server config, superadmin seed, emergency DB promotion |
 | [docs/specs/MULTIDOMAINS_IMPLEMENTATION_PLAN.md](specs/MULTIDOMAINS_IMPLEMENTATION_PLAN.md) | Multi-domain deployment implementation plan — R3.1–R3.4, nginx vhost generation, SSL automation, domain admin API/UI |
 | [docs/specs/USER_SETTINGS_AND_API_KEYS_SPEC.md](specs/USER_SETTINGS_AND_API_KEYS_SPEC.md) | R3.5 — User-owned API keys (programmatic access) and unified role-scoped settings panel |
-| [docs/specs/DASHBOARD_LOVABLE_CHAT_SPEC.md](specs/DASHBOARD_LOVABLE_CHAT_SPEC.md) | ⚠️ Historical VibeCore UX/design reference; model-routing, fallback and handoff directives are superseded |
-| [docs/specs/DATA_DASHBOARD_NATIVE_INTEGRATION_STRATEGY.md](specs/DATA_DASHBOARD_NATIVE_INTEGRATION_STRATEGY.md) | Historical: strategy for the grounded dataset runtime; the experimental console it describes was removed on 2026-12-01 (see DATA_IMPORT_ENGINE.md) |
 | [docs/specs/DATA_IMPORT_ENGINE.md](specs/DATA_IMPORT_ENGINE.md) | Data files in MEDIA (CSV, Excel, JSON, XML, SQL): the same attachment enrichment flow, the tabular knowledge digest the model reads instead of rows, bounds, when it is worth it, and the planned read-only dataset SDK (phases 3–5) |
 | [docs/specs/WEB_REFERENCE_FETCH_SPEC.md](specs/WEB_REFERENCE_FETCH_SPEC.md) | Proposal: a link in the vibe prompt or a MEDIA URL reference fetched, rendered and screenshotted as style/content context (existing enrichment pipeline), SSRF guard and isolated browser, optional menu crawl, cost, effort |
 | [docs/specs/LOCATE_AND_EDIT_ASSISTANT_SPEC.md](specs/LOCATE_AND_EDIT_ASSISTANT_SPEC.md) | Proposal: "Trova e modifica" — from Didactic Mode, locate 1–4 places with a short diagnosis, ask 1–2 targeted questions, patch only the confirmed lines (server-taken anchors, focused mode on the whole version), inline diff accept/reject, verify with scanner and preview errors |
-| [docs/specs/PUBLISHED_DATASET_BINDINGS_SPEC.md](specs/PUBLISHED_DATASET_BINDINGS_SPEC.md) | **Superseded** by DATA_IMPORT_ENGINE.md (2026-12-01): publish-time dataset bindings, never wired end to end, removed |
 | [docs/specs/GUIDED_MODE_PREFILL_SPEC.md](specs/GUIDED_MODE_PREFILL_SPEC.md) | Guided Mode LLM Prefill — one-pass LLM pre-population of all Guided Mode wizard fields, token counter, AI review card, Workspace one-click generation; legacy storage/handoff and fallback details are superseded by the SSOT program |
 | [docs/specs/GEN_AI_MEDIA_MODE_SPEC.md](specs/GEN_AI_MEDIA_MODE_SPEC.md) | Gen AI Media Mode — extension of Vibe/Guided Mode/Workspace to support podcast, video, and music generation via external engine REST APIs, async job tracking, and HTML artifact containers |
 | [docs/specs/GEN_AI_MEDIA_MODE_INTERFACE_STANDARDS.md](specs/GEN_AI_MEDIA_MODE_INTERFACE_STANDARDS.md) | Interface standards analysis (MCP, A2A, OpenAPI, CLI) and REST contract for external podcast/video/music engines; dual-mode integration strategy (Direct API + Standard Adapter) |
@@ -233,8 +214,6 @@ pattern proven in this codebase.
 | [docs/reports/E2E_DCL_REPORT_2026-05-14.md](reports/E2E_DCL_REPORT_2026-05-14.md) | Autonomous E2E session — DCL pipeline, Zero Effort flow, Layer D verification, 5 bugs found and fixed |
 | [docs/reports/ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md](reports/ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md) | Current implementation certification for Artifact Media Orchestrator: verified defaults, Docker smoke status, file map, human-test path, open gaps, and future development anchors |
 | [docs/reports/MINIMAX_M3_PARITY_IMPLEMENTATION_2026-06-02.md](reports/MINIMAX_M3_PARITY_IMPLEMENTATION_2026-06-02.md) | Wave-1 implementation report for MiniMax M3 conversation/media parity: message-to-snapshot linkage, first-class asset lineage, MongoDB query paths, and audit correlation strategy |
-| [docs/reports/DATA_DASHBOARD_ARCHITECTURAL_STATUS_2026-06-04.md](reports/DATA_DASHBOARD_ARCHITECTURAL_STATUS_2026-06-04.md) | Architectural report for the grounded data-dashboard work: implementation status, integration with the native generative pipeline, additive vs native boundaries, and remaining convergence gaps toward public runtime completion |
-| [docs/reports/DATA_DASHBOARD_ALPHA_RESCOPING_2026-06-05.md](reports/DATA_DASHBOARD_ALPHA_RESCOPING_2026-06-05.md) | Scope-correction report: detach data-dashboard from the main UX, keep it admin-experimental only, and clarify what runtime value is reusable for Layer D vs what remains separate |
 | [docs/reports/WORKSPACE_REFACTORING_REPORT_2026-07-13.md](reports/WORKSPACE_REFACTORING_REPORT_2026-07-13.md) | No-regression workspace refactor review: retained incremental boundaries, rejected the all-at-once chat/context extraction, and defined the runtime verification gate |
 
 ---
@@ -253,10 +232,43 @@ pattern proven in this codebase.
 
 ---
 
-## Deprecated Specs Archive
+## Archive — historical, not current
+
+Documents kept for their decisions and history. They do not describe the current platform; each starts with a line naming what to read instead. Policy: [archive/README.md](archive/README.md).
 
 | Document | Replacement |
 | --- | --- |
+| [docs/archive/plans/PROMPT_LAYER_RESTRUCTURE_PLAN.md](archive/plans/PROMPT_LAYER_RESTRUCTURE_PLAN.md) | Implemented in July 2026. Read instead: [specs/PROMPT_LAYER_SSOT_SPEC.md](specs/PROMPT_LAYER_SSOT_SPEC.md) |
+| [docs/archive/specs/PIPELINE_LAYERS.md](archive/specs/PIPELINE_LAYERS.md) | Two-layer architecture with an OpenCode 'Layer 2' that was never built. Read instead: [architecture/BOOTSTRAP_ARCHITECTURE.md](architecture/BOOTSTRAP_ARCHITECTURE.md), [specs/BACKGROUND_RUNS.md](specs/BACKGROUND_RUNS.md) |
+| [docs/archive/specs/DB_PLATFORM_SPEC.md](archive/specs/DB_PLATFORM_SPEC.md) | Schema and platform design of the original MVP plan (credit system, quality-check loop, nginx publication through dockerode, plans): mostly never built. Read instead: [architecture/DATA_MODEL.md](architecture/DATA_MODEL.md), [architecture/BOOTSTRAP_ARCHITECTURE.md](architecture/BOOTSTRAP_ARCHITECTURE.md) |
+| [docs/archive/specs/PROVIDER_SPEC.md](archive/specs/PROVIDER_SPEC.md) | Provider design of the original MVP plan (OpenCode, credit estimates). Read instead: [specs/LLM_PROVIDER_CATALOG_ALIGNMENT_SPEC.md](specs/LLM_PROVIDER_CATALOG_ALIGNMENT_SPEC.md), [guides/MULTIPROVIDER_LLM_BEST_PRACTICES.md](guides/MULTIPROVIDER_LLM_BEST_PRACTICES.md) |
+| [docs/archive/specs/PREPROMPT_ENGINE_SPEC.md](archive/specs/PREPROMPT_ENGINE_SPEC.md) | The PrepromptEngine of the original plan (Nunjucks, OpenCode CLI); prompt composition is the registry-driven composer. Read instead: [specs/PROMPT_LAYER_SSOT_SPEC.md](specs/PROMPT_LAYER_SSOT_SPEC.md), [agents/PROMPTING_PIPELINE_AGENT_GUARDRAILS.md](agents/PROMPTING_PIPELINE_AGENT_GUARDRAILS.md) |
+| [docs/archive/specs/UX_SPEC.md](archive/specs/UX_SPEC.md) | UX flow of the original plan (credits, billing, plans): not the product's flows. Read instead: [project/PRODUCT_VISION.md](project/PRODUCT_VISION.md), [specs/PROJECT_HUB_SPEC.md](specs/PROJECT_HUB_SPEC.md) |
+| [docs/archive/plans/DEVELOPMENT_PLAN.md](archive/plans/DEVELOPMENT_PLAN.md) | Status view of August 2026, no longer maintained. Read instead: [project/ROADMAP.md](project/ROADMAP.md), [releases/RELEASE_NOTES.md](releases/RELEASE_NOTES.md) |
+| [docs/archive/ssot/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md](archive/ssot/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md) | Historical diagnosis of the SSOT refactor, since remediated. Read instead: [SSOT_STATUS.md](SSOT_STATUS.md) |
+| [docs/archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md](archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md) | The U0–U5 programme of the SSOT refactor, kept for design rationale. Read instead: [SSOT_STATUS.md](SSOT_STATUS.md) |
+| [docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md](archive/ssot/SSOT_REFACTOR_PROGRESS.md) | Progress tracker of the August 2026 SSOT refactor; the live status is elsewhere. Read instead: [SSOT_STATUS.md](SSOT_STATUS.md) |
+| [docs/archive/research/PLATFORM_DATA_SDK_ANALYSIS_2026-11-27.md](archive/research/PLATFORM_DATA_SDK_ANALYSIS_2026-11-27.md) | Preparatory analysis (written in Italian); its conclusions are implemented and specified in English. Read instead: [specs/PROJECT_DATA_STORE.md](specs/PROJECT_DATA_STORE.md), [specs/ANDY_RUNTIME.md](specs/ANDY_RUNTIME.md) |
+| [docs/archive/research/ARTIFACT_PATTERNS_SDK_ANALYSIS_2026-11-30.md](archive/research/ARTIFACT_PATTERNS_SDK_ANALYSIS_2026-11-30.md) | Preparatory analysis (written in Italian); its conclusions are reviewed and specified in English. Read instead: [research/SDK_PLAN_REVIEW_2026-11-30.md](research/SDK_PLAN_REVIEW_2026-11-30.md), [specs/ANDY_RUNTIME.md](specs/ANDY_RUNTIME.md) |
+| [docs/archive/specs/SPEC.md](archive/specs/SPEC.md) | The original MVP plan (BullMQ, OpenCode CLI, a local Gitea): never the platform that shipped. Read instead: [architecture/BOOTSTRAP_ARCHITECTURE.md](architecture/BOOTSTRAP_ARCHITECTURE.md), [specs/ARTIFACT_LIFECYCLE_SPEC.md](specs/ARTIFACT_LIFECYCLE_SPEC.md) |
+| [docs/archive/plans/DIDACTIC_MODE_PROGRESS.md](archive/plans/DIDACTIC_MODE_PROGRESS.md) | Progress log of June 2026; the feature is in production. Read instead: [specs/DIDACTIC_MODE_SPEC.md](specs/DIDACTIC_MODE_SPEC.md) |
+| [docs/archive/ssot/PROMPT_LAYER_SSOT_EXECUTION_PLAN.md](archive/ssot/PROMPT_LAYER_SSOT_EXECUTION_PLAN.md) | Execution record of the first prompt-layer SSOT wave. Read instead: [SSOT_STATUS.md](SSOT_STATUS.md), [specs/PROMPT_LAYER_SSOT_SPEC.md](specs/PROMPT_LAYER_SSOT_SPEC.md) |
+| [docs/archive/specs/WORKFLOWS.md](archive/specs/WORKFLOWS.md) | Workflows of the original MVP plan (BullMQ workers, OpenCode): never the platform that shipped. Read instead: [specs/BACKGROUND_RUNS.md](specs/BACKGROUND_RUNS.md), [specs/ARTIFACT_LIFECYCLE_SPEC.md](specs/ARTIFACT_LIFECYCLE_SPEC.md) |
+| [docs/archive/plans/ARTIFACT_LIFECYCLE_EXECUTION_PLAN.md](archive/plans/ARTIFACT_LIFECYCLE_EXECUTION_PLAN.md) | Wave-by-wave plan; both batches landed. Read instead: [specs/ARTIFACT_LIFECYCLE_SPEC.md](specs/ARTIFACT_LIFECYCLE_SPEC.md) |
+| [docs/archive/ssot/VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md](archive/ssot/VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md) | Analysis of a model-substitution regression, since fixed. Read instead: [SSOT_STATUS.md](SSOT_STATUS.md) |
+| [docs/archive/specs/MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md](archive/specs/MULTIPROVIDER_MULTIMODEL_PLATFORM_PLAYBOOK.md) | A generic playbook, not the product's routing contract. Read instead: [guides/MULTIPROVIDER_LLM_BEST_PRACTICES.md](guides/MULTIPROVIDER_LLM_BEST_PRACTICES.md), [specs/PROVIDER_SPEC.md](archive/specs/PROVIDER_SPEC.md) |
+| [docs/archive/specs/DASHBOARD_LOVABLE_CHAT_SPEC.md](archive/specs/DASHBOARD_LOVABLE_CHAT_SPEC.md) | Historical design reference for the home chat. Read instead: [project/PRODUCT_VISION.md](project/PRODUCT_VISION.md) |
+| [docs/archive/specs/DATA_DASHBOARD_NATIVE_INTEGRATION_STRATEGY.md](archive/specs/DATA_DASHBOARD_NATIVE_INTEGRATION_STRATEGY.md) | The experimental data dashboard was removed in release 2026.12.01.19. Read instead: [specs/DATA_IMPORT_ENGINE.md](specs/DATA_IMPORT_ENGINE.md) |
+| [docs/archive/specs/PUBLISHED_DATASET_BINDINGS_SPEC.md](archive/specs/PUBLISHED_DATASET_BINDINGS_SPEC.md) | The dataset bindings were removed in release 2026.12.01.19. Read instead: [specs/DATA_IMPORT_ENGINE.md](specs/DATA_IMPORT_ENGINE.md) |
+| [docs/archive/reports/DATA_DASHBOARD_ARCHITECTURAL_STATUS_2026-06-04.md](archive/reports/DATA_DASHBOARD_ARCHITECTURAL_STATUS_2026-06-04.md) | The experimental data dashboard was removed in release 2026.12.01.19. Read instead: [specs/DATA_IMPORT_ENGINE.md](specs/DATA_IMPORT_ENGINE.md) |
+| [docs/archive/reports/DATA_DASHBOARD_ALPHA_RESCOPING_2026-06-05.md](archive/reports/DATA_DASHBOARD_ALPHA_RESCOPING_2026-06-05.md) | The experimental data dashboard was removed in release 2026.12.01.19. Read instead: [specs/DATA_IMPORT_ENGINE.md](specs/DATA_IMPORT_ENGINE.md) |
+| [docs/archive/handoff/INSPECTOR_BACKEND_PROGRESS.md](archive/handoff/INSPECTOR_BACKEND_PROGRESS.md) | Session hand-off note of September 2026; the work is merged. Read instead: [releases/RELEASE_NOTES.md](releases/RELEASE_NOTES.md) |
+| [docs/archive/handoff/INSPECTOR_FRONTEND_PROGRESS.md](archive/handoff/INSPECTOR_FRONTEND_PROGRESS.md) | Session hand-off note of September 2026; the work is merged. Read instead: [releases/RELEASE_NOTES.md](releases/RELEASE_NOTES.md) |
+| [docs/archive/handoff/WP1_ARTIFACT_SSOT_PROGRESS.md](archive/handoff/WP1_ARTIFACT_SSOT_PROGRESS.md) | Session hand-off note of September 2026; the work is merged. Read instead: [releases/RELEASE_NOTES.md](releases/RELEASE_NOTES.md) |
+| [docs/archive/handoff/WP4B_DIDACTIC_PROGRESS.md](archive/handoff/WP4B_DIDACTIC_PROGRESS.md) | Session hand-off note of September 2026; the work is merged. Read instead: [releases/RELEASE_NOTES.md](releases/RELEASE_NOTES.md) |
+| [docs/archive/handoff/WP4B_ENRICHMENT_PROGRESS.md](archive/handoff/WP4B_ENRICHMENT_PROGRESS.md) | Session hand-off note of September 2026; the work is merged. Read instead: [releases/RELEASE_NOTES.md](releases/RELEASE_NOTES.md) |
+| [docs/archive/handoff/WP4B_IMAGEGEN_PROGRESS.md](archive/handoff/WP4B_IMAGEGEN_PROGRESS.md) | Session hand-off note of September 2026; the work is merged. Read instead: [releases/RELEASE_NOTES.md](releases/RELEASE_NOTES.md) |
+| [docs/archive/handoff/WP4C_GENERATE_CORRELATION_PROGRESS.md](archive/handoff/WP4C_GENERATE_CORRELATION_PROGRESS.md) | Session hand-off note of September 2026; the work is merged. Read instead: [releases/RELEASE_NOTES.md](releases/RELEASE_NOTES.md) |
 | [docs/archive/specs/IMAGE_PICKER_SPEC.deprecated.md](archive/specs/IMAGE_PICKER_SPEC.deprecated.md) | Superseded by [docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md](specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md) |
 | [docs/archive/specs/EXTERNAL_API_KEYS_PLATFORM_SPEC.deprecated.md](archive/specs/EXTERNAL_API_KEYS_PLATFORM_SPEC.deprecated.md) | Image-provider governance superseded by [docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md](specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md); general API-key/BYOK ideas are historical only |
 | [docs/archive/vision/TARGET-VISION_2026-05-14.md](archive/vision/TARGET-VISION_2026-05-14.md) | Historical product/vertical vision; superseded by [docs/project/PRODUCT_VISION.md](project/PRODUCT_VISION.md) and current roadmap |

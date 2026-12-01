@@ -17,7 +17,7 @@ const FALLBACK_MODEL = "MiniMaxAI/MiniMax-M3";
 /**
  * Deterministic fingerprint of the currently active provider/model set. There is no live
  * "catalog revision" concept anywhere in this codebase yet (I8 scope note — see
- * docs/SSOT_REFACTOR_PROGRESS.md) so this hash stands in as the `catalogRevision` recorded
+ * docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md) so this hash stands in as the `catalogRevision` recorded
  * on a `PipelineModelLock`: two calls made against an unchanged active catalog produce the
  * same revision; any activation/deactivation of a provider or model changes it.
  */

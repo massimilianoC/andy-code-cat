@@ -3,7 +3,7 @@
 Last aligned review: 2026-06-03
 
 This document describes the current platform shape as implemented in code.
-It is not a historical roadmap. For milestone status, use `docs/DEVELOPMENT_PLAN.md`
+It is not a historical roadmap. For milestone status, use `docs/archive/plans/DEVELOPMENT_PLAN.md`
 and `docs/project/ROADMAP.md`.
 
 ---
@@ -441,7 +441,7 @@ Important nuance:
 - wildcard subdomain/custom-domain/SSL completion
 - unified `/settings` and user-owned API keys
 
-Use `docs/DEVELOPMENT_PLAN.md` for milestone priority and `docs/specs/*` for implementation detail.
+Use `docs/archive/plans/DEVELOPMENT_PLAN.md` for milestone priority and `docs/specs/*` for implementation detail.
 
 ---
 
@@ -451,7 +451,7 @@ Use `docs/DEVELOPMENT_PLAN.md` for milestone priority and `docs/specs/*` for imp
 - runtime env contract: `apps/api/src/config.ts`
 - runtime topology: `docker-compose.yml`
 - docs index: `docs/INDEX.md`
-- development state summary: `docs/DEVELOPMENT_PLAN.md`
+- development state summary: `docs/archive/plans/DEVELOPMENT_PLAN.md`
 - agent navigation: `docs/agents/CODE_AGENT_INDEX.md`
 
 ---

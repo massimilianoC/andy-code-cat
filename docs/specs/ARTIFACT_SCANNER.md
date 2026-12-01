@@ -1,6 +1,6 @@
 # Artifact scanner and profile (M1)
 
-> Status: implemented 2026-12-01 (branch `feat/artifact-scanner-m1`).
+> Status: implemented, in production since release 2026.12.01.2.
 > Design: [SDK_PLAN_REVIEW_2026-11-30.md](../research/SDK_PLAN_REVIEW_2026-11-30.md) §7 and
 > [PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md](../research/PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md) §5–§6.
 

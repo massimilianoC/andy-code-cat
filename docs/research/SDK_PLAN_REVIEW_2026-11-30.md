@@ -1,28 +1,28 @@
 # Review of the `window.Andy` SDK plan against the owner decisions of 2026-11-30
 
-Reviewed: `docs/research/ARTIFACT_PATTERNS_SDK_ANALYSIS_2026-11-30.md` ("the analysis") on
+Reviewed: `docs/archive/research/ARTIFACT_PATTERNS_SDK_ANALYSIS_2026-11-30.md` ("the analysis") on
 `develop@de5fb92`, against AGENTS.md (Rule Zero and corollaries), the AL spec, the shipped code and
 the eight owner decisions. Read-only review: nothing in the repository was changed, no server was
 contacted, no test was run. Line numbers are those of `develop@de5fb92`.
 
 ---
 
-## 0. Sintesi per il proprietario (italiano)
+## 0. Summary for the owner
 
-1. **L'impianto del piano regge** (un solo `window.Andy`, marker dichiarativi, un registro unico), ma tre proposte contraddicono le decisioni di oggi.
-2. **Form "non ancora attivo":** l'analisi pubblica il form con l'invio disabilitato; la decisione 1 lo vuole sempre attivo. Correzione: il publish viene rifiutato con un codice chiaro finché mancano nome e contatto del titolare.
-3. **Layer V a tutti i preset**, non solo website/landing/form: sei dei form finti censiti stanno in progetti senza preset o con altri preset.
-4. **AOS/Swiper/GLightbox:** l'analisi li toglie insieme; la decisione 2 li sostituisce uno alla volta. Tab, caroselli e contatori di piattaforma non sono giustificati dai numeri.
-5. **Errori: tenere il modello già rilasciato** (promise rifiutata con `error.code`). Il modello `{ ok:false }` romperebbe in silenzio i giochi v3 che usano `load()`.
-6. **Non salvare il `runtimePlan` nello snapshot:** dipende da impostazioni che cambiano. Va sul deployment (serve proposta AL); nello snapshot va solo un profilo immutabile dell'artifact (non serve).
-7. **Email:** oggi non c'è codice di invio. Proposta: porta `EmailSender`, un solo adapter, coda persistente con tentativi limitati. Il dato è salvato per primo; se l'email non parte lo si vede nel pannello dati.
-8. **La conferma al visitatore è il punto pericoloso** (spam relay): testo fisso, nessun contenuto altrui, limiti per indirizzo, lista di soppressione, solo su siti con origine propria. Slice separata, dopo l'email al titolare.
-9. **Pagine legali:** file statici di piattaforma (`legal/privacy.html`, `cookies.html`, `terms.html`) generati al publish da modelli versionati più i fatti del sito; mai testo scritto dal modello.
-10. **La dichiarazione "responsabile è il titolare dell'account" da sola non sposta la responsabilità:** serve una clausola DPA nei termini della piattaforma e una revisione legale prima del rilascio.
-11. **Badge:** SDK, funzioni, "form attivi / non configurati", "da aggiornare" su entrambi gli scaffali; i vecchi artifact restano "legacy, non analizzati", senza migrazione.
-12. **Rischi principali:** relay email; versioni miste quando si modifica un vecchio sito col nuovo contratto; generazioni pagate rifiutate al commit per uno slot mancante; publish e republish duplicati nel codice.
-13. **Ordine consigliato:** P0 prompt → M1 profilo e scanner → P1 form attivi → L1 pagine legali → E1 email al titolare → R0/P2 core e bundle (proposta AL) → M2 badge → suoni, loop, best → `Andy.site` → componenti UI uno per volta → D3 → E2 conferma al visitatore.
-14. **Cinque domande per te** in fondo (§9): identità pubblica del titolare, republish dei vecchi form finti, "best" fuori dall'Arcade, provider email, revisione legale.
+1. **The plan's structure holds** (one `window.Andy`, declarative markers, one registry), but three proposals contradict today's decisions.
+2. **Form "not active yet":** the analysis publishes the form with submission disabled; decision 1 wants it always active. Fix: publishing is refused with a clear code while the controller's name and contact are missing.
+3. **Layer V for every preset**, not only website/landing/form: six of the fake forms counted are in projects with no preset or another preset.
+4. **AOS/Swiper/GLightbox:** the analysis removes them together; decision 2 replaces them one at a time. Platform tabs, carousels and counters are not justified by the numbers.
+5. **Errors: keep the model already shipped** (rejected promise with `error.code`). The `{ ok:false }` model would silently break v3 games that use `load()`.
+6. **Do not store the `runtimePlan` in the snapshot:** it depends on settings that change. It belongs to the deployment (needs an AL proposal); the snapshot only gets an immutable artifact profile (not needed).
+7. **E-mail:** there is no sending code today. Proposal: an `EmailSender` port, a single adapter, a persistent queue with bounded retries. The data is saved first; if the e-mail does not leave, the data panel shows it.
+8. **The confirmation to the visitor is the dangerous part** (spam relay): fixed text, no third-party content, per-address limits, a suppression list, only on sites with their own origin. A separate slice, after the e-mail to the owner.
+9. **Legal pages:** static platform files (`legal/privacy.html`, `cookies.html`, `terms.html`) generated at publish from versioned templates plus the site's facts; never text written by the model.
+10. **Stating "the account owner is responsible" does not move responsibility by itself:** it needs a DPA clause in the platform terms and a legal review before release.
+11. **Badges:** SDK, features, "forms active / not configured", "needs update" on both shelves; old artifacts stay "legacy, not analysed", with no migration.
+12. **Main risks:** e-mail relay; mixed versions when an old site is edited under the new contract; paid generations refused at commit for a missing slot; publish and republish duplicated in the code.
+13. **Recommended order:** P0 prompt → M1 profile and scanner → P1 active forms → L1 legal pages → E1 owner e-mail → R0/P2 core and bundle (AL proposal) → M2 badges → sounds, loop, best → `Andy.site` → UI components one at a time → D3 → E2 visitor confirmation.
+14. **Five questions for the owner** at the end (§9): the controller's public identity, republishing the old fake forms, "best" outside the Arcade, e-mail provider, legal review.
 
 ---
 

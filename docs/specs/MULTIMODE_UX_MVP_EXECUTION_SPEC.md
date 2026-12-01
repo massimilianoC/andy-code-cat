@@ -5,7 +5,7 @@
 > Scope: Guided Mode + Workspace MVP, shared backend runtime, parallel multi-agent implementation, zero-regression rollout
 >
 > Do not use its endpoint, sprint, fallback or browser-handoff details as a current implementation
-> checklist. Use [SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md](SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md) for active work.
+> checklist. Use [SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md](../archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md) for active work.
 
 ---
 

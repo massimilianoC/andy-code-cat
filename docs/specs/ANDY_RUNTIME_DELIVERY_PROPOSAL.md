@@ -1,9 +1,9 @@
 # AL-032 proposal "AL-P" — one platform runtime, delivered the same way everywhere
 
-> **Status:** proposed 2026-11-30. Points **b** and **c** are implemented by slice P2
-> (`feat/andy-core-runtime`) and take effect when that branch is merged, which is the owner's
-> acceptance. Points **a**, **d** and **e** are argued here so the whole delivery model is decided
-> once; each is implemented by its own slice (M2, L1, D3b) and changes nothing until then.
+> **Status:** accepted and implemented — points **b** and **c** in release 2026.12.01.1 (slice
+> P2), point **e** (site data) in 2026.12.01.3; legal pages (**d**) are delivered differently, as
+> the per-site policy page of 2026.12.01.17 ([ANDY_RUNTIME.md](ANDY_RUNTIME.md) §9). Kept as the
+> record of why delivery works this way.
 > Points **f** and **g** (the export kit's layout and standalone server) are implemented by
 > `feat/export-kit` and take effect when that branch is merged.
 > **Rule it is filed under:** [ARTIFACT_LIFECYCLE_SPEC.md](ARTIFACT_LIFECYCLE_SPEC.md) AL-031/AL-032.
