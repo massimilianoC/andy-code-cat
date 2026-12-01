@@ -93,11 +93,11 @@
     "arcade": "Arcade",
     "usage": {
       "title": "I tuoi consumi",
-      "subtitle": "Spesa AI, attività e dove sono andate, ultimi 30 giorni.",
+      "subtitle": "spesa AI e attività, ultimi 30 giorni",
       "lastActivity": "Ultima attività: {{date}}",
       "loading": "Caricamento dei consumi",
       "last30": "Spesa ultimi 30 giorni",
-      "last30Hint": "Generazioni di testo, giorno per giorno",
+      "last30Hint": "testo, giorno per giorno",
       "generations": "Generazioni",
       "generationsHint": "ultimi 30 giorni · {{tokens}} token",
       "runs_one": "{{count}} generazione",
@@ -117,7 +117,13 @@
       "totalChip": "Totale da sempre {{total}}",
       "imagesChip": "{{count}} immagini · {{cost}}",
       "sitesChip": "{{count}} siti online su {{projects}} progetti",
-      "submissionsChip": "{{count}} invii dei moduli"
+      "submissionsChip": "{{count}} invii dei moduli",
+      "totalLabel": "Totale",
+      "imagesLabel": "Immagini",
+      "sitesLabel": "Siti online",
+      "submissionsLabel": "Invii moduli",
+      "ofProjects_one": "su {{count}} progetto",
+      "ofProjects_other": "su {{count}} progetti"
     }
   },
   "onboarding": {
