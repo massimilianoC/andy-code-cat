@@ -10,6 +10,15 @@ database.
 
 ---
 
+## 2026.12.01.10 — Usage trends stacked
+
+### Features
+
+- **Your usage**: 30-day spend and generations stacked as horizontal rows in one block, giving
+  the project and model rankings more room (four blocks on desktop).
+
+---
+
 ## 2026.12.01.9 — Typical cost per model, data at a glance
 
 ### Features
