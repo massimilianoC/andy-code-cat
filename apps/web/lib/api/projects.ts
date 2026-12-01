@@ -26,6 +26,8 @@ export interface Project {
     /** Snapshot ID of the active version, with or without a thumbnail. */
     activeSnapshotId?: string;
     artifactStatus?: ProjectArtifactStatus;
+    /** Records collected by the project's services (form submissions, scores, saves, records). */
+    dataRecords?: number;
 }
 
 export interface PresetOutputSpec {

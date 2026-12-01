@@ -43,8 +43,20 @@ export interface ProjectCaptureFormSettings {
 
 export type ProjectFormSettings = ProjectMailtoFormSettings | ProjectCaptureFormSettings;
 
+/** Where the owner hears about one kind of new project data (PROJECT_HUB_SPEC.md §5). */
+export interface ProjectNotificationChannels {
+    inApp: boolean;
+    email: boolean;
+}
+
+export interface ProjectNotificationSettings {
+    formSubmissions: ProjectNotificationChannels;
+}
+
 export interface ProjectServiceConfig {
     forms?: ProjectFormSettings;
+    /** Absent until the owner changes it: the defaults of resolveProjectNotificationSettings apply. */
+    notifications?: ProjectNotificationSettings;
 }
 
 export interface Project {

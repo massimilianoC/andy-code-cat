@@ -11,11 +11,18 @@ import { z } from "zod";
 export const projectDataCapabilityIdSchema = z.string().regex(/^[a-z][a-z0-9-]{1,31}$/);
 export const projectDataGroupIdSchema = z.string().min(1).max(64).regex(/^[A-Za-z0-9_.:-]+$/);
 
+export interface ProjectDataColumnDto {
+    key: string;
+    label: string;
+}
+
 export interface ProjectDataGroupSummaryDto {
     id: string;
     label: string;
     records: number;
     lastWriteAt?: string;
+    /** Declared columns (a form's fields, in form order); absent when the capability has none. */
+    columns?: ProjectDataColumnDto[];
 }
 
 /** Limits the capability enforces; an absent limit means none (PROJECT_DATA_STORE.md §4.5). */
@@ -48,6 +55,8 @@ export interface ProjectDataRecordDto {
     createdAt: string;
     /** The stored record, as the owner may see it. Never contains another project's data. */
     data: Record<string, unknown>;
+    /** The record as one flat table row, for capabilities with a nested stored shape (forms). */
+    row?: Record<string, unknown>;
 }
 
 export const listProjectDataRecordsQuerySchema = z.object({
@@ -75,6 +84,8 @@ export const clearProjectDataSchema = z.object({
 export const exportProjectDataQuerySchema = z.object({
     groupId: projectDataGroupIdSchema.optional(),
     format: z.enum(["json", "csv"]).default("json"),
+    /** CSV separator: `comma` (RFC 4180) or `semicolon` (Excel in Italian and most European locales). */
+    separator: z.enum(["comma", "semicolon"]).default("comma"),
 });
 
 /** Upper bound of one export; a capability with more records is exported in its newest N. */

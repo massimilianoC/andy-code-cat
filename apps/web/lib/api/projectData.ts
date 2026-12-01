@@ -80,9 +80,9 @@ function filenameFrom(disposition: string | null): string | null {
 export async function downloadProjectDataExport(
     projectId: string,
     capabilityId: string,
-    options: { format: ProjectDataExportFormat; groupId?: string },
+    options: { format: ProjectDataExportFormat; groupId?: string; separator?: "comma" | "semicolon" },
 ): Promise<void> {
-    const url = `${getApiBaseUrl()}${capabilityPath(projectId, capabilityId)}/export${queryString({ format: options.format, groupId: options.groupId })}`;
+    const url = `${getApiBaseUrl()}${capabilityPath(projectId, capabilityId)}/export${queryString({ format: options.format, groupId: options.groupId, separator: options.format === "csv" ? options.separator : undefined })}`;
     const fetchExport = (accessToken: string) => fetch(url, { headers: headers(accessToken, projectId), cache: "no-store" });
 
     let res = await fetchExport(await getValidAccessToken());

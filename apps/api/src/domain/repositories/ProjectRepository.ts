@@ -1,4 +1,4 @@
-import type { Project, ProjectFormSettings, ProjectTemplateResolution } from "../entities/Project";
+import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectTemplateResolution } from "../entities/Project";
 
 export interface AdminProjectFilters {
     search?: string;   // matches project name (case-insensitive)
@@ -24,6 +24,7 @@ export interface ProjectRepository {
     update(projectId: string, userId: string, input: { name?: string; presetId?: string; templateResolution?: ProjectTemplateResolution; outputLanguage?: string }): Promise<Project | null>;
     /** Updates only owner-managed form delivery configuration. Auth/sandbox stays in the presentation layer. */
     updateFormSettings(projectId: string, userId: string, settings: ProjectFormSettings): Promise<Project | null>;
+    updateNotificationSettings(projectId: string, userId: string, settings: ProjectNotificationSettings): Promise<Project | null>;
     /** Records the owner's acceptance of the data export declaration; false when the project is not theirs. */
     recordDataExportResponsibility(projectId: string, userId: string, acceptance: { noticeVersion: string; acceptedAt: Date }): Promise<boolean>;
     // ── Admin ops ─────────────────────────────────────────────────────────────

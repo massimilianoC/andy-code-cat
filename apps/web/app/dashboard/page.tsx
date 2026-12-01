@@ -19,6 +19,8 @@ import {
 import { getToken, clearSession, isPasswordChangeRequired, getRoles } from "../../lib/token-store";
 import { PasswordChangeDialog } from "../../components/PasswordChangeDialog";
 import ProjectCard from "../../components/ProjectCard";
+import { ProjectHubDialog } from "@/components/projectHub/ProjectHubDialog";
+import type { HubLocation } from "@/components/projectHub/projectHubNav";
 import { TipsFab } from "../../components/TipsPanel";
 import GuideBanner from "../../components/GuideBanner";
 import { LanguageSwitcher } from "../../components/LanguageSwitcher";
@@ -99,6 +101,8 @@ export default function DashboardPage() {
     const [token, setToken] = useState<string | null>(null);
     const [checkingAuth, setCheckingAuth] = useState(true);
     const [projects, setProjects] = useState<Project[]>([]);
+    // Project Hub opened from a card (gear → INFO, data badge → DATI).
+    const [hubProject, setHubProject] = useState<{ project: Project; location: HubLocation } | null>(null);
     const [recentIds, setRecentIds] = useState<string[]>([]);
     const [newProjectName, setNewProjectName] = useState("");
     const [createOpen, setCreateOpen] = useState(false);
@@ -563,6 +567,8 @@ export default function DashboardPage() {
                                     onDuplicate={handleDuplicate}
                                     onDelete={handleDelete}
                                     onCopyPrompt={handleCopyPrompt}
+                                    onOpenSettings={(project) => setHubProject({ project, location: { tab: "info" } })}
+                                    onOpenData={(project) => setHubProject({ project, location: { tab: "dati" } })}
                                 />
                             ))}
                         </div>
@@ -570,6 +576,13 @@ export default function DashboardPage() {
                 </section>
             </main>
             </div>{/* end pt-[56px] */}
+
+            <ProjectHubDialog
+                project={hubProject?.project ?? null}
+                initialLocation={hubProject?.location}
+                onClose={() => setHubProject(null)}
+                onRename={(projectId, name) => setProjects((list) => list.map((p) => (p.id === projectId ? { ...p, name } : p)))}
+            />
 
             {/* Footer bar */}
             <footer className="fixed bottom-0 left-0 right-0 z-30 bg-card/90 backdrop-blur-sm border-t border-border h-12 flex items-center px-8 gap-4">

@@ -139,11 +139,12 @@
     "version_other": "{{count}} versioni",
     "menu": {
       "open": "Apri",
-      "openData": "Data dashboard",
+      "openData": "Dati raccolti",
       "duplicate": "Duplica",
       "copyPrompt": "Copia prompt",
       "copyBrief": "Copia brief",
-      "delete": "Elimina"
+      "delete": "Elimina",
+      "settings": "Impostazioni progetto"
     },
     "badge": {
       "sdk": "SDK {{major}}",
@@ -158,7 +159,10 @@
       "sound": "Suoni",
       "issues_one": "{{count}} problema",
       "issues_other": "{{count}} problemi"
-    }
+    },
+    "settings": "Impostazioni di {{name}}",
+    "data_one": "{{count}} dato raccolto in {{name}}",
+    "data_other": "{{count}} dati raccolti in {{name}}"
   },
   "admin": {
     "experimental": {
@@ -1416,7 +1420,11 @@
       "none": "Nessun limite: i dati restano finché non li elimini",
       "perSubject": "fino a {{n}} per giocatore",
       "recordBytes": "fino a {{size}} per record"
-    }
+    },
+    "csvSeparator": "Separatore CSV",
+    "csvSemicolon": "CSV con ; (Excel)",
+    "csvComma": "CSV con ,",
+    "copyValue": "Copia {{label}}"
   },
   "projectRecords": {
     "collections": "Collezioni",
@@ -1532,6 +1540,91 @@
       "PROJECT_RECORD_TOO_LARGE": "Questo record è troppo grande.",
       "PROJECT_DATA_QUOTA_EXCEEDED": "Il progetto ha raggiunto un limite.",
       "PROJECT_DATA_CONFIRMATION_MISMATCH": "La conferma non corrisponde."
+    }
+  },
+  "hub": {
+    "workspaceTab": "PROGETTO",
+    "workspaceTabTitle": "Impostazioni, media, dati e statistiche del progetto",
+    "dialogDescription": "Impostazioni, media, dati raccolti e statistiche del progetto.",
+    "tabsLabel": "Sezioni del progetto",
+    "tabs": {
+      "info": "Info",
+      "media": "Media",
+      "dati": "Dati",
+      "analytics": "Analytics",
+      "brief": "Brief"
+    },
+    "loadError": "Impossibile caricare i dati.",
+    "saved": "Salvato.",
+    "saveError": "Salvataggio non riuscito.",
+    "unsaved": "Modifiche non salvate.",
+    "info": {
+      "identity": "Progetto",
+      "preset": "Tipo",
+      "model": "Modello",
+      "created": "Creato il",
+      "cost": "Costo AI",
+      "address": "Indirizzo",
+      "notPublished": "Non pubblicato",
+      "data_one": "Dati raccolti: {{count}} elemento",
+      "data_other": "Dati raccolti: {{count}} elementi",
+      "cover": "Immagine in evidenza",
+      "coverAlt": "Anteprima di {{name}}",
+      "coverAuto": "Calcolata dallo screenshot della versione attiva. Sostituzione e generazione arriveranno in una fase successiva."
+    },
+    "media": {
+      "filter": "Filtra per origine",
+      "source": {
+        "all": "Tutti",
+        "user_upload": "Caricati",
+        "url_reference": "Da web",
+        "platform_generated": "Generati"
+      }
+    },
+    "data": {
+      "subLabel": "Tipi di dati",
+      "sub": {
+        "moduli": "Moduli",
+        "arcade": "Arcade",
+        "record": "Record",
+        "export": "Export"
+      },
+      "formSettingsSubtitle": "Attivazione, modalità di invio e informativa privacy",
+      "zipTitle": "Pacchetto completo",
+      "zipHint": "ZIP con il sito e, se lo scegli, tutti i dati del progetto in JSON importabile in MongoDB.",
+      "zipButton": "Esporta ZIP",
+      "zipFromWorkspace": "Disponibile dal workspace quando il progetto ha una versione.",
+      "capsTitle": "Esporta per tipo di dato"
+    },
+    "analytics": {
+      "subLabel": "Tipi di statistiche",
+      "sub": {
+        "visite": "Visite",
+        "errori": "Errori",
+        "costi": "Costi AI"
+      },
+      "visite": {
+        "title": "Visite al sito pubblicato",
+        "planned": "In arrivo: visite e visitatori unici per giorno e per pagina, siti di provenienza, mobile o desktop. Conteggio anonimo lato server, senza cookie e senza identificativi salvati."
+      },
+      "errori": {
+        "title": "Errori del sito pubblicato",
+        "planned": "In arrivo: errori JavaScript del sito pubblicato, raccolti in forma tecnica (tipo, messaggio, riga), mai testo dei moduli o parametri degli indirizzi."
+      }
+    },
+    "brief": {
+      "brandSubtitle": "Elementi del brand del progetto usati nei prompt"
+    },
+    "mediaPicker": {
+      "title": "Scegli un media",
+      "description": "Seleziona un elemento della libreria del progetto da applicare all'elemento selezionato."
+    },
+    "notify": {
+      "title": "Notifiche dei moduli",
+      "formsHint": "Quando un visitatore invia un modulo del sito pubblicato. Le notifiche non contengono i dati inviati: li trovi in Dati → Moduli.",
+      "formsShort": "Avvisami dei nuovi invii:",
+      "inApp": "Nell'app",
+      "email": "Per email"
     }
   }
 }

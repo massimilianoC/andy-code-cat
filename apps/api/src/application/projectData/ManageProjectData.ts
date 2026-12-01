@@ -19,8 +19,19 @@ export interface ProjectDataExportFile {
     total: number;
 }
 
-export function toProjectDataRecordDto(record: ProjectDataRecord): ProjectDataRecordDto {
-    return { id: record.id, groupId: record.groupId, createdAt: record.createdAt.toISOString(), data: record.data };
+export function toProjectDataRecordDto(record: ProjectDataRecord, toRow?: (record: ProjectDataRecord) => Record<string, unknown>): ProjectDataRecordDto {
+    const dto: ProjectDataRecordDto = { id: record.id, groupId: record.groupId, createdAt: record.createdAt.toISOString(), data: record.data };
+    return toRow ? { ...dto, row: toRow(record) } : dto;
+}
+
+/** Declared columns of the exported group(s), first-seen order, no duplicates. */
+function declaredColumns(groups: ProjectDataGroupSummary[], groupId: string | undefined): string[] {
+    const keys = new Set<string>();
+    for (const group of groups) {
+        if (groupId !== undefined && group.id !== groupId) continue;
+        for (const column of group.columns ?? []) keys.add(column.key);
+    }
+    return [...keys];
 }
 
 function latest(dates: (Date | undefined)[]): Date | undefined {
@@ -77,6 +88,7 @@ export class ManageProjectData {
                     label: group.label,
                     records: group.records,
                     ...(group.lastWriteAt ? { lastWriteAt: group.lastWriteAt.toISOString() } : {}),
+                    ...(group.columns?.length ? { columns: group.columns.map((column) => ({ ...column })) } : {}),
                 })),
             };
         }));
@@ -91,7 +103,8 @@ export class ManageProjectData {
             limit: query.limit,
             search: query.search || undefined,
         });
-        return { items: items.map(toProjectDataRecordDto), total, page: query.page, limit: query.limit };
+        const toRow = capability.toRow?.bind(capability);
+        return { items: items.map((item) => toProjectDataRecordDto(item, toRow)), total, page: query.page, limit: query.limit };
     }
 
     async deleteRecord(scope: ProjectDataScope, capabilityId: string, recordId: string): Promise<boolean> {
@@ -114,7 +127,7 @@ export class ManageProjectData {
     async exportFile(
         scope: ProjectDataScope,
         capabilityId: string,
-        input: { groupId?: string; format: "json" | "csv" },
+        input: { groupId?: string; format: "json" | "csv"; separator?: "comma" | "semicolon" },
         now: Date = new Date(),
     ): Promise<ProjectDataExportFile> {
         const capability = this.capability(capabilityId);
@@ -132,7 +145,15 @@ export class ManageProjectData {
         ].join("-") + `.${input.format}`;
 
         if (input.format === "csv") {
-            return { filename, contentType: "text/csv; charset=utf-8", body: encodeProjectDataCsv(exportedRecords), exported: exportedRecords.length, total };
+            // Flat rows (a form's fields as columns) when the capability has a nested stored shape.
+            const rows = capability.toRow
+                ? exportedRecords.map((record) => ({ ...record, data: capability.toRow!(record) }))
+                : exportedRecords;
+            const body = encodeProjectDataCsv(rows, {
+                separator: input.separator === "semicolon" ? ";" : ",",
+                columns: declaredColumns(groups, input.groupId),
+            });
+            return { filename, contentType: "text/csv; charset=utf-8", body, exported: exportedRecords.length, total };
         }
         const document = {
             capability: capability.id,
@@ -141,7 +162,7 @@ export class ManageProjectData {
             exportedAt: now.toISOString(),
             total,
             truncated: total > exportedRecords.length,
-            records: exportedRecords.map(toProjectDataRecordDto),
+            records: exportedRecords.map((record) => toProjectDataRecordDto(record)),
         };
         return {
             filename,
