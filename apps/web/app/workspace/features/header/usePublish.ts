@@ -15,6 +15,7 @@ import {
     type PreviewSnapshot,
     approveSiteDataCollections,
     approvalRequiredOf,
+    getPendingSiteDataApproval,
     schemaConflictOf,
 } from "../../../../lib/api";
 import type { ApproveSiteDataCollectionsInput, SiteDataApprovalRequiredDto, SiteDataSeedIgnoredDto } from "@andy-code-cat/contracts";
@@ -62,6 +63,8 @@ export interface WorkspacePublishController {
         error: string | null;
         approve: (collections: ApproveSiteDataCollectionsInput["collections"]) => Promise<void>;
         dismiss: () => void;
+        /** Opens the approval of a version (deep link of a background run held for data approval). */
+        openForSnapshot: (snapshotId: string) => Promise<void>;
     };
     slug: {
         editMode: boolean;
@@ -251,7 +254,8 @@ export function usePublish({
         return () => { if (slugDebounceRef.current) clearTimeout(slugDebounceRef.current); };
     }, [slugInput, slugEditMode, publishDeployment?.customSlug, publishDeployment?.id]);
 
-    const handlePublish = useCallback(async () => {
+    /** Publishes the active version, or `snapshotId` (the version whose data was just approved). */
+    const handlePublish = useCallback(async (snapshotId?: string) => {
         if (!token) return;
         setPublishState("loading");
         const activeId = previewSnapshots.find((s) => s.isActive)?.id ?? null;
@@ -261,7 +265,7 @@ export function usePublish({
             message: t("workspace.notifications.publish.running"),
         });
         try {
-            const deployment = await publishProject(token, projectId, undefined) as SiteDeploymentDto & { seedIgnored?: SiteDataSeedIgnoredDto[] };
+            const deployment = await publishProject(token, projectId, snapshotId) as SiteDeploymentDto & { seedIgnored?: SiteDataSeedIgnoredDto[] };
             setPublishDeployment(deployment);
             setPublishState("idle");
             if (deployment.seedIgnored?.length) {
@@ -309,10 +313,12 @@ export function usePublish({
         setDataApprovalState("loading");
         setDataApprovalError(null);
         try {
-            await approveSiteDataCollections(token, projectId, { snapshotId: dataApprovalRequired.snapshotId, collections });
+            const approvedSnapshotId = dataApprovalRequired.snapshotId;
+            await approveSiteDataCollections(token, projectId, { snapshotId: approvedSnapshotId, collections });
             setDataApprovalRequired(null);
             setDataApprovalState("idle");
-            await handlePublish();
+            // The approved version, not whatever is active now (a deep link may name an older one).
+            await handlePublish(approvedSnapshotId);
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {
                 window.dispatchEvent(new CustomEvent("session-expired"));
@@ -323,6 +329,22 @@ export function usePublish({
             setDataApprovalError(err instanceof Error ? err.message : t("workspace.siteData.approvalFailed"));
         }
     }, [token, projectId, dataApprovalRequired, handlePublish, t]);
+
+    const openDataApprovalFor = useCallback(async (snapshotId: string) => {
+        if (!token) return;
+        try {
+            const { pending } = await getPendingSiteDataApproval(token, projectId, snapshotId);
+            if (pending) {
+                setDataApprovalError(null);
+                setDataApprovalState("idle");
+                setDataApprovalRequired(pending);
+                return;
+            }
+            addNotification({ label: t("workspace.siteData.seedIgnoredLabel"), status: "done", message: t("workspace.siteData.nothingToApprove") });
+        } catch (err) {
+            addNotification({ label: t("workspace.siteData.seedIgnoredLabel"), status: "error", message: err instanceof Error ? err.message : t("workspace.siteData.approvalFailed") });
+        }
+    }, [token, projectId, addNotification, t]);
 
     const dismissDataApproval = useCallback(() => {
         setDataApprovalRequired(null);
@@ -437,7 +459,7 @@ export function usePublish({
             deployment: publishDeployment,
             url: publishUrl,
             copied: publishCopied,
-            run: handlePublish,
+            run: () => handlePublish(),
             unpublish: handleUnpublish,
             copyLink: handleCopyPublishLink,
         },
@@ -447,6 +469,7 @@ export function usePublish({
             error: dataApprovalError,
             approve: handleApproveData,
             dismiss: dismissDataApproval,
+            openForSnapshot: openDataApprovalFor,
         },
         slug: {
             editMode: slugEditMode,

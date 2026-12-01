@@ -101,6 +101,7 @@ import { PF_INSPECT_SCRIPT, PF_EDIT_SCRIPT } from "./iframe-scripts";
 import { WorkspaceLayoutProvider, useWorkspaceLayout } from "../contexts/WorkspaceLayoutContext";
 import { usePublish } from "../features/header/usePublish";
 import { useSiteDataPreview } from "../features/preview/useSiteDataPreview";
+import { WORKSPACE_APPROVE_DATA_PARAM } from "@andy-code-cat/contracts";
 import { resolvePublicSiteAddress } from "../features/header/publishUrl";
 import {
     clipIdentifier,
@@ -1970,6 +1971,14 @@ function WorkspacePageContent() {
     // Selected snapshot: the one currently displayed in the preview panel
     const selectedBackendSnapshot =
         previewSnapshots.find((s) => s.id === selectedBackendSnapshotId) ?? activeBaselineSnapshot;
+    // Deep link of a background run held for data approval: open the approval of that version once.
+    const approveDataHandledRef = useRef(false);
+    useEffect(() => {
+        const snapshotId = searchParams?.get(WORKSPACE_APPROVE_DATA_PARAM);
+        if (!token || !snapshotId || approveDataHandledRef.current) return;
+        approveDataHandledRef.current = true;
+        void dataApproval.openForSnapshot(snapshotId);
+    }, [token, searchParams, dataApproval]);
     // Site data (D3b): the records the previewed version's lists read.
     const siteDataPreview = useSiteDataPreview(token, projectId, selectedBackendSnapshot);
 
@@ -4131,7 +4140,7 @@ function WorkspacePageContent() {
                                 type="button"
                                 className="secondary"
                                 disabled={publishState === "loading"}
-                                onClick={handlePublish}
+                                onClick={() => void handlePublish()}
                                 style={{ fontSize: "0.72rem", padding: "0.18rem 0.5rem" }}
                                 title={publishDeployment ? t("workspace.ui.publishUpdateTitle") : t("workspace.ui.publishTitle")}
                             >
@@ -4416,7 +4425,7 @@ function WorkspacePageContent() {
                                     </span>
                                     <button
                                         type="button"
-                                        onClick={handlePublish}
+                                        onClick={() => void handlePublish()}
                                         disabled={publishState === "loading"}
                                         style={{
                                             background: "transparent",

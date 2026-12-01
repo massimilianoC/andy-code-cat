@@ -16,6 +16,7 @@ const snapshotIdSchema = z.string().min(1).max(120);
  * gate's way out), and the preview's data. Double sandbox, as every owner data route.
  *
  *   POST /v1/projects/:projectId/data/collections/approve   { snapshotId, collections: [{ id, publicFields, importSeed }] }
+ *   GET  /v1/projects/:projectId/data/collections/pending?snapshotId=…  → { pending: SiteDataApprovalRequiredDto | null }
  *   GET  /v1/projects/:projectId/data/preview?snapshotId=…  → { data: AndyDataRuntimeConfig | null }
  */
 export function createSiteDataRoutes(siteData: SiteDataCollections = composeSiteDataCollections()): Router {
@@ -39,6 +40,17 @@ export function createSiteDataRoutes(siteData: SiteDataCollections = composeSite
             const parsed = approveSiteDataCollectionsSchema.safeParse(req.body);
             if (!parsed.success) throw siteDataError("DATA_APPROVAL_INVALID", "Invalid approval.", parsed.error.flatten());
             res.json(await siteData.approve(scopeOf(req), parsed.data));
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // The approval a version waits for (the Workspace deep link of a held background run opens it).
+    router.get("/projects/:projectId/data/collections/pending", readLimiter, ...guarded, async (req: RequestWithContext, res, next) => {
+        try {
+            const snapshotId = snapshotIdSchema.safeParse(req.query.snapshotId);
+            if (!snapshotId.success) throw siteDataError("DATA_APPROVAL_INVALID", "Name the version.");
+            res.setHeader("Cache-Control", "no-store").json({ pending: await siteData.pendingApproval(scopeOf(req), snapshotId.data) });
         } catch (error) {
             next(error);
         }

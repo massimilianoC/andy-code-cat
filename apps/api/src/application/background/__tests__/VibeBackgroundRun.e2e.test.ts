@@ -284,4 +284,60 @@ describe("background run — the Vibe flow carried by the worker", () => {
             .set("Authorization", `Bearer ${adminToken}`);
         expect(tooLong.status).toBe(400);
     });
+
+    it("a site whose data waits for approval ends the run done, unpublished, with a notice to approve — never failed", async () => {
+        const db = await getDb();
+        const stored = await db.collection("background_runs").findOne({ _id: runId as never });
+        const snapshotId = stored!.outputs.snapshot.snapshotId as string;
+        // The generated version reads a data collection the owner has not approved yet.
+        await db.collection("preview_snapshots").updateOne({ _id: snapshotId as never }, {
+            $set: {
+                serviceManifest: {
+                    version: "service-manifest-v2",
+                    collections: [{
+                        id: "events", label: "Eventi", seed: [{ key: "festa", values: [{ field: "title", value: "Festa" }] }],
+                        fields: [{ id: "title", type: "text", label: "Titolo", required: true, indexed: false }],
+                    }],
+                },
+            },
+        });
+        // Publishing again from scratch: no live site of this version, the step resumes.
+        await db.collection("site_deployments").deleteMany({ projectId });
+        await db.collection("system_notifications").deleteMany({ sourceEventType: "background_run_done" });
+        await db.collection("background_runs").updateOne(
+            { _id: runId as never },
+            { $set: { status: "publishing", lease: null, finishedAt: null }, $unset: { "outputs.publish": "", error: "" } },
+        );
+        stubProvider();
+        const journalBefore = await db.collection("prompt_execution_logs").countDocuments({ projectId });
+        await runWorkerOnce();
+
+        const run = (await getRun(runId)).body.run as BackgroundRunDto;
+        expect(run.status).toBe("done");
+        expect(run.error).toBeUndefined();
+        expect(run.site).toBeUndefined();
+        expect(run.publishHeld).toEqual({ code: "DATA_COLLECTIONS_NOT_APPROVED", snapshotId, collections: ["events"] });
+        expect(run.transitions.filter((t) => t.phase === "failed")).toEqual([]);
+        // Only publishing ran again: no new generation for this project.
+        expect(await db.collection("prompt_execution_logs").countDocuments({ projectId })).toBe(journalBefore);
+        // Rule Zero: nothing published, nothing created or imported without the owner.
+        expect(await db.collection("site_deployments").countDocuments({ projectId })).toBe(0);
+        expect(await db.collection("project_capabilities").countDocuments({ projectId, kind: "records" })).toBe(0);
+        expect(await db.collection("project_records").countDocuments({ projectId })).toBe(0);
+
+        const notices = await request(app).get("/v1/notifications").set("Authorization", `Bearer ${token(owner)}`);
+        const notice = notices.body.notifications.find((n: { sourceEventType: string; metadata: { backgroundRunId?: string } }) =>
+            n.sourceEventType === "background_run_done" && n.metadata.backgroundRunId === runId);
+        expect(notice?.severity).toBe("info");
+        expect(notice?.title).toMatch(/^Approva i dati per pubblicare/);
+        expect(notice?.metadata.publishHeld).toBe("DATA_COLLECTIONS_NOT_APPROVED");
+        expect(notice?.metadata.approveDataPath).toBe(`/workspace/${projectId}?conv=${run.conversationId}&approveData=${snapshotId}`);
+        expect(notice?.metadata.publicUrl ?? null).toBeNull();
+
+        // The deep link's dialog reads what waits for approval.
+        const pending = await request(app).get(`/v1/projects/${projectId}/data/collections/pending?snapshotId=${snapshotId}`)
+            .set("Authorization", `Bearer ${token(owner)}`).set("x-project-id", projectId);
+        expect(pending.status).toBe(200);
+        expect(pending.body.pending.collections.map((c: { id: string }) => c.id)).toEqual(["events"]);
+    });
 });

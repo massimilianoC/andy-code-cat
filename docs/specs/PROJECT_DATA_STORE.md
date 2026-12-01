@@ -323,9 +323,11 @@ lines) and `serviceManifest.ts` (`service-manifest-v2`, `parseServiceManifest`);
   examples are reported in the publish response (`seedIgnored`), never imported. Widening adds the
   missing fields as optional, sets declared indexes (at most 3), the public flags and
   `public_read`.
-- **Vibe background runs** publish through the same gate: a run whose site declares collections
-  ends at `publishing` with `DATA_COLLECTIONS_NOT_APPROVED` until the owner approves in the
-  workspace.
+- **Vibe background runs** publish through the same gate. A run whose site waits for approval (or
+  has a schema conflict) ends `done` without a site, `publishHeld` set, never failed; its notice and
+  the notification manager link to the Workspace with the approval dialog open
+  (`?approveData=<snapshotId>`, `GET /v1/projects/:projectId/data/collections/pending?snapshotId=`).
+  BACKGROUND_RUNS.md §3.2.
 - **Public fields only:** the public shape of a collection is its `public` fields; `where`, `sort`
   and `expand` may name only those. Drafts are never returned, also not as the key of a ref.
 - **Default order:** creation order (seed order for imported examples), ties broken the same way.

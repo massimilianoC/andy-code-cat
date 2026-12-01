@@ -354,7 +354,10 @@
         "BACKGROUND_RUN_PROJECT_GONE": "Il progetto è stato eliminato durante la generazione.",
         "BACKGROUND_RUN_TOO_MANY_ATTEMPTS": "Fermata dopo troppi tentativi di ripresa."
       },
-      "turnDone": "Risposta pronta nel Workspace."
+      "turnDone": "Risposta pronta nel Workspace.",
+      "heldForApproval": "Pronto, in attesa di approvazione dati ({{collections}}): approvali e il sito viene pubblicato. Ancora nulla è stato pubblicato.",
+      "heldForConflict": "Pronto, ma il sito cambierebbe campi che contengono già dei dati ({{collections}}): sistemali nel pannello dati, poi pubblica.",
+      "approveData": "Approva i dati per pubblicare"
     }
   },
   "launch": {
@@ -1211,7 +1214,8 @@
       "approvalFailed": "Approvazione non riuscita.",
       "schemaConflict": "Questa versione cambia il tipo di campi che contengono già dei record ({{fields}}). Modificali nel pannello dati, oppure chiedi una versione che li mantenga.",
       "seedIgnoredLabel": "Dati del sito",
-      "seedIgnored": "I record di esempio di questa versione non sono stati importati nelle raccolte esistenti ({{collections}}): il sito mostra i record del pannello dati."
+      "seedIgnored": "I record di esempio di questa versione non sono stati importati nelle raccolte esistenti ({{collections}}): il sito mostra i record del pannello dati.",
+      "nothingToApprove": "Questa versione non ha raccolte di dati da approvare."
     }
   },
   "aiUsagePanel": {

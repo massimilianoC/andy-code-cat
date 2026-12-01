@@ -10,6 +10,7 @@ import {
     normalizeSiteDataQuery,
     parseSiteDataQueryString,
     type SiteDataDataset,
+    type SiteDataQuery,
 } from "../siteData";
 import { recordCollectionDefinitionSchema } from "../projectRecords";
 import { runtimePlanSchema } from "../runtimePlan";
@@ -138,7 +139,7 @@ describe("in-memory query (preview and export kit)", () => {
 
     it("applies the same validation as the server's normalizer", () => {
         const fields = DATASET.collections.events!.fields;
-        const table = [{}, { sort: "date" }, { sort: "-category" }, { where: { category: "x" } }, { where: { title: "A" } }, { limit: 0 }, { cursor: "c0" }, { cursor: "c3" }, { expand: ["category", "category"] }];
+        const table: SiteDataQuery[] = [{}, { sort: "date" }, { sort: "-category" }, { where: { category: "x" } }, { where: { title: "A" } }, { limit: 0 }, { cursor: "c0" }, { cursor: "c3" }, { expand: ["category", "category"] }];
         for (const entry of table) {
             const serverOk = normalizeSiteDataQuery(fields, entry).ok;
             let localOk = true;

@@ -17,6 +17,16 @@ export function approveSiteDataCollections(token: string, projectId: string, inp
     );
 }
 
+/** The approval a version waits for before it can be published, or null. */
+export function getPendingSiteDataApproval(token: string, projectId: string, snapshotId: string) {
+    return call<{ pending: SiteDataApprovalRequiredDto | null }>(
+        "GET",
+        `/v1/projects/${projectId}/data/collections/pending?snapshotId=${encodeURIComponent(snapshotId)}`,
+        undefined,
+        { Authorization: `Bearer ${token}`, "x-project-id": projectId },
+    );
+}
+
 /** The data the workspace preview of a version reads: the project's records, or the version's examples. */
 export function getSiteDataPreview(token: string, projectId: string, snapshotId: string) {
     return call<{ data: AndyDataRuntimeConfig | null }>(

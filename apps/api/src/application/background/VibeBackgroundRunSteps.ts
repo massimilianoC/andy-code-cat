@@ -16,10 +16,12 @@
  * (the conversation, the journal's idempotency key, the live deployment) before paying for it again.
  */
 import {
+    BACKGROUND_RUN_PUBLISH_HELD_CODES,
     classifySlugFormat,
     guidedIntakeFromDraft,
     isPublicSiteSlug,
     launchWorkspacePipelineSchema,
+    type BackgroundRunPublishHeldDto,
     type LaunchWorkspacePipelineInput,
 } from "@andy-code-cat/contracts";
 import type { BackgroundRun, BackgroundRunOutputs, BackgroundRunStep } from "../../domain/entities/BackgroundRun";
@@ -94,6 +96,23 @@ export function slugCandidateFrom(name: string): string | null {
         .slice(0, SLUG_MAX)
         .replace(/-+$/g, "");
     return base.length >= 2 ? base : null;
+}
+
+/**
+ * A publish refusal that holds the site for the owner rather than failing the run: the site's data
+ * collections wait for approval, or a field would change type (D3b). Null for any other error.
+ */
+export function publishHeldBy(error: unknown, snapshotId: string): BackgroundRunPublishHeldDto | null {
+    const candidate = error as { code?: unknown; details?: { collections?: Array<{ id?: unknown }>; conflicts?: Array<{ collectionId?: unknown }> } };
+    if (!(BACKGROUND_RUN_PUBLISH_HELD_CODES as readonly unknown[]).includes(candidate?.code)) return null;
+    const ids = candidate.code === "DATA_COLLECTIONS_NOT_APPROVED"
+        ? (candidate.details?.collections ?? []).map((item) => item?.id)
+        : (candidate.details?.conflicts ?? []).map((item) => item?.collectionId);
+    return {
+        code: candidate.code as BackgroundRunPublishHeldDto["code"],
+        snapshotId,
+        collections: [...new Set(ids.filter((id): id is string => typeof id === "string"))],
+    };
 }
 
 function requireOutput<T>(value: T | undefined, step: BackgroundRunStep, what: string): T {
@@ -409,15 +428,24 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
         const { snapshotId } = requireOutput(run.outputs.snapshot, "publishing", "verified version");
         const project = await this.deps.projects.findByIdForUser(run.projectId, run.userId);
         const live = await this.deps.deployments.findActiveByProjectId(run.projectId);
-        const deployment = live && live.userId === run.userId && live.snapshotId === snapshotId
-            ? live
-            : await this.deps.publishProject.execute({
-                projectId: run.projectId,
-                userId: run.userId,
-                snapshotId,
-                presetId: project?.presetId,
-                formSettings: project?.serviceConfig?.forms,
-            });
+        let deployment;
+        try {
+            deployment = live && live.userId === run.userId && live.snapshotId === snapshotId
+                ? live
+                : await this.deps.publishProject.execute({
+                    projectId: run.projectId,
+                    userId: run.userId,
+                    snapshotId,
+                    presetId: project?.presetId,
+                    formSettings: project?.serviceConfig?.forms,
+                });
+        } catch (error) {
+            // The generation succeeded; only the owner can let its data go public (D3b). The run
+            // ends done without a site, saying why — never as a failure, never publishing anyway.
+            const held = publishHeldBy(error, snapshotId);
+            if (held) return { publishHeld: held };
+            throw error;
+        }
         return {
             publish: {
                 deploymentId: deployment.id,

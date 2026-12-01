@@ -354,7 +354,10 @@
         "BACKGROUND_RUN_PROJECT_GONE": "The project was deleted during the generation.",
         "BACKGROUND_RUN_TOO_MANY_ATTEMPTS": "Stopped after too many resume attempts."
       },
-      "turnDone": "Answer ready in the Workspace."
+      "turnDone": "Answer ready in the Workspace.",
+      "heldForApproval": "Ready, waiting for data approval ({{collections}}): approve it and the site is published. Nothing was published yet.",
+      "heldForConflict": "Ready, but the site would change fields that already hold data ({{collections}}): fix them in the data panel, then publish.",
+      "approveData": "Approve the data to publish"
     }
   },
   "launch": {
@@ -1211,7 +1214,8 @@
       "approvalFailed": "The approval failed.",
       "schemaConflict": "This version changes the type of fields that already hold records ({{fields}}). Change them in the data panel, or ask for a version that keeps them.",
       "seedIgnoredLabel": "Site data",
-      "seedIgnored": "Example records of this version were not imported into existing collections ({{collections}}): the site shows the records of the data panel."
+      "seedIgnored": "Example records of this version were not imported into existing collections ({{collections}}): the site shows the records of the data panel.",
+      "nothingToApprove": "This version has no data collections left to approve."
     }
   },
   "aiUsagePanel": {

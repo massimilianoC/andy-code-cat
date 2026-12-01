@@ -15,6 +15,9 @@ import {
     type BackgroundRunDto,
     type SystemNotificationDto,
 } from "@andy-code-cat/contracts";
+import { heldPublishOf, noticeLinks, type NotificationLink } from "./backgroundRunNotices";
+
+export { heldPublishOf };
 import { listBackgroundRuns, type BackgroundRunUserLimits } from "./api/backgroundRuns";
 import { listNotifications, markNotificationRead } from "./api/notifications";
 import { getAccessToken } from "./token-store";
@@ -42,10 +45,7 @@ export function isBackgroundRunActive(run: Pick<BackgroundRunDto, "status">): bo
 }
 
 /** A place a notification leads to; the panel renders the label for the kind. */
-export interface NotificationLink {
-    kind: "workspace" | "site" | "launch";
-    href: string;
-}
+export type { NotificationLink } from "./backgroundRunNotices";
 
 export interface SystemNotification {
     id: string;
@@ -290,7 +290,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     );
 }
 
-function mapPersistentNotification(notification: SystemNotificationDto): SystemNotification {
+export function mapPersistentNotification(notification: SystemNotificationDto): SystemNotification {
     const severityToStatus: Record<SystemNotificationDto["severity"], NotificationStatus> = {
         info: "done",
         warning: "done",
@@ -300,11 +300,7 @@ function mapPersistentNotification(notification: SystemNotificationDto): SystemN
     const metadata = notification.metadata ?? {};
     const text = (key: string) => (typeof metadata[key] === "string" ? metadata[key] as string : undefined);
     const backgroundRunId = text("backgroundRunId");
-    const links: NotificationLink[] = [];
-    const workspacePath = text("workspacePath");
-    const publicUrl = text("publicUrl");
-    if (workspacePath?.startsWith("/workspace/")) links.push({ kind: "workspace", href: workspacePath });
-    if (publicUrl && /^(https?:\/\/|\/)/.test(publicUrl)) links.push({ kind: "site", href: publicUrl });
+    const links = noticeLinks(metadata);
 
     return {
         id: `persistent-${notification.id}`,

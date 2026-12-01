@@ -149,6 +149,14 @@ export class SiteDataCollections {
         return review;
     }
 
+    /** What a version waits for before it can be published: the collections to approve, or null. */
+    async pendingApproval(scope: ProjectRecordsScope, snapshotId: string): Promise<SiteDataApprovalRequiredDto | null> {
+        const snapshot = await this.deps.snapshots.findById(scope.projectId, snapshotId);
+        if (!snapshot) throw siteDataError("DATA_SNAPSHOT_NOT_FOUND", "This version does not exist.");
+        const review = await this.review(scope, snapshot.serviceManifest);
+        return review.pending.length > 0 ? { code: "DATA_COLLECTIONS_NOT_APPROVED", snapshotId, collections: review.pending } : null;
+    }
+
     /**
      * The publish gate: refuses with `DATA_SCHEMA_CONFLICT` or `DATA_COLLECTIONS_NOT_APPROVED`, or
      * returns the seeds that will not be imported (said in the publish response, never silent).

@@ -5,6 +5,7 @@
  * never the brief or any generated content. The web reads the links from `metadata`; the text is
  * for any client that only shows title and message.
  */
+import { backgroundRunWorkspacePath } from "@andy-code-cat/contracts";
 import type { BackgroundRun } from "../../domain/entities/BackgroundRun";
 import type { Project } from "../../domain/entities/Project";
 import { SystemNotifier } from "../services/SystemNotifier";
@@ -20,6 +21,10 @@ export interface BackgroundRunNoticeMetadata extends Record<string, unknown> {
     proposedSlug?: string;
     errorCode?: string;
     failedStep?: string;
+    /** Done without a site (D3b): why the publish waits for the owner. */
+    publishHeld?: string;
+    /** App-relative: the Workspace with the data approval of the version open. */
+    approveDataPath?: string;
 }
 
 /** The conversation a run generated into: the one it launched (vibe) or the one it answered (turn). */
@@ -28,10 +33,7 @@ export function conversationOf(run: Pick<BackgroundRun, "outputs" | "input">): s
 }
 
 export function workspacePathOf(run: Pick<BackgroundRun, "projectId" | "outputs" | "input">): string {
-    const conversationId = conversationOf(run);
-    return conversationId
-        ? `/workspace/${run.projectId}?conv=${encodeURIComponent(conversationId)}`
-        : `/workspace/${run.projectId}`;
+    return backgroundRunWorkspacePath(run.projectId, conversationOf(run));
 }
 
 export async function notifyBackgroundRunFinished(run: BackgroundRun, project: Project | null): Promise<void> {
@@ -58,6 +60,29 @@ export async function notifyBackgroundRunFinished(run: BackgroundRun, project: P
                 : "La risposta è pronta nel Workspace.",
             sourceEventType: "background_run_done",
             metadata,
+        });
+        return;
+    }
+    const held = run.status === "done" ? run.outputs.publishHeld : undefined;
+    if (held) {
+        // The site is ready and paid for; publishing waits for the owner. A notice, not an error.
+        const approval = held.code === "DATA_COLLECTIONS_NOT_APPROVED";
+        await SystemNotifier.instance.emitAsync({
+            projectId: run.projectId,
+            userId: run.userId,
+            audience: "user",
+            domain: "publish",
+            severity: "info",
+            title: approval ? `Approva i dati per pubblicare: ${name}` : `Dati da sistemare prima di pubblicare: ${name}`,
+            message: approval
+                ? `Il sito è pronto. Mostra elenchi letti dai dati del progetto (${held.collections.join(", ")}): approvali nel Workspace e il sito viene pubblicato. Nulla è stato pubblicato né importato.`
+                : `Il sito è pronto, ma cambierebbe il tipo di campi che contengono già dei dati (${held.collections.join(", ")}). Sistemali nel pannello dati, poi pubblica. Nulla è stato pubblicato.`,
+            sourceEventType: "background_run_done",
+            metadata: {
+                ...metadata,
+                publishHeld: held.code,
+                ...(approval ? { approveDataPath: backgroundRunWorkspacePath(run.projectId, conversationOf(run), held) } : {}),
+            },
         });
         return;
     }
