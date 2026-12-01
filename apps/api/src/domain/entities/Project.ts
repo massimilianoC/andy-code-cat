@@ -77,6 +77,8 @@ export interface Project {
     serviceConfig?: ProjectServiceConfig;
     /** Latest acceptance of the data responsibility declaration for ZIP exports with data. */
     dataExportResponsibility?: DataExportResponsibility;
+    /** Image asset chosen as featured image; absent = the active version's screenshot. */
+    coverAssetId?: string;
     createdAt: Date;
 }
 

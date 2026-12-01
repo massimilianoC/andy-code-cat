@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Database, ExternalLink, ImageIcon } from "lucide-react";
+import { Database, ExternalLink } from "lucide-react";
 import type { ProjectDataSummaryDto } from "@andy-code-cat/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,10 +10,10 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { getProject, renameProject, type Project } from "@/lib/api/projects";
 import { getProjectDataSummary } from "@/lib/api/projectData";
-import { fetchThumbnailBlobUrl } from "@/components/ProjectCard";
 import { resolvePublicSiteAddress } from "@/app/workspace/features/header/publishUrl";
 import type { HubLocation } from "./projectHubNav";
 import { DataNotificationSettings } from "./DataNotificationSettings";
+import { HubCover } from "./HubCover";
 
 export interface HubProjectFacts {
     presetLabel?: string;
@@ -32,6 +32,8 @@ interface HubInfoTabProps {
     onRename?: (name: string) => void;
     facts: HubProjectFacts;
     onNavigate: (location: HubLocation) => void;
+    /** The library refreshes its card image when the featured image changes. */
+    onCoverChanged?: (coverAssetId: string | undefined) => void;
 }
 
 const SUBTAB_OF_CAPABILITY: Record<string, string> = {
@@ -47,14 +49,13 @@ function formatEur(value: number): string {
 }
 
 /** INFO tab of the Project Hub: name, preset, addresses, featured image and a data overview. */
-export function HubInfoTab({ projectId, token, active, projectName, onRename, facts, onNavigate }: HubInfoTabProps) {
+export function HubInfoTab({ projectId, token, active, projectName, onRename, facts, onNavigate, onCoverChanged }: HubInfoTabProps) {
     const { t, i18n } = useTranslation();
     const [project, setProject] = useState<Project | null>(null);
     const [name, setName] = useState(projectName ?? "");
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
     const [summary, setSummary] = useState<ProjectDataSummaryDto | null>(null);
-    const [thumbUrl, setThumbUrl] = useState<string | null>(null);
 
     useEffect(() => { if (projectName) setName(projectName); }, [projectName]);
 
@@ -73,21 +74,6 @@ export function HubInfoTab({ projectId, token, active, projectName, onRename, fa
             .catch(() => {});
         return () => { live = false; };
     }, [active, token, projectId]);
-
-    useEffect(() => {
-        if (!active || !facts.thumbnailSnapshotId) { setThumbUrl(null); return; }
-        let live = true;
-        let created: string | null = null;
-        void fetchThumbnailBlobUrl(projectId, facts.thumbnailSnapshotId).then((url) => {
-            created = url;
-            if (live) setThumbUrl(url);
-            else if (url) URL.revokeObjectURL(url);
-        });
-        return () => {
-            live = false;
-            if (created) URL.revokeObjectURL(created);
-        };
-    }, [active, projectId, facts.thumbnailSnapshotId]);
 
     const currentName = project?.name ?? projectName ?? "";
     const canSave = name.trim().length >= 3 && name.trim() !== currentName;
@@ -175,17 +161,19 @@ export function HubInfoTab({ projectId, token, active, projectName, onRename, fa
                 </section>
             </div>
 
-            <aside className="space-y-2" aria-labelledby="hub-info-cover">
-                <h3 id="hub-info-cover" className="text-sm font-semibold text-foreground">{t("hub.info.cover")}</h3>
-                <div className="aspect-video w-full overflow-hidden rounded-md border border-border bg-muted/30 flex items-center justify-center">
-                    {thumbUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={thumbUrl} alt={t("hub.info.coverAlt", { name: currentName })} className="w-full h-full object-cover" />
-                    ) : (
-                        <ImageIcon className="w-8 h-8 text-muted-foreground/50" aria-hidden="true" />
-                    )}
-                </div>
-                <p className="text-xs text-muted-foreground">{t("hub.info.coverAuto")}</p>
+            <aside>
+                <HubCover
+                    projectId={projectId}
+                    token={token}
+                    active={active}
+                    projectName={currentName}
+                    coverAssetId={project?.coverAssetId}
+                    thumbnailSnapshotId={facts.thumbnailSnapshotId}
+                    onChanged={(coverAssetId) => {
+                        setProject((current) => (current ? { ...current, coverAssetId } : current));
+                        onCoverChanged?.(coverAssetId);
+                    }}
+                />
             </aside>
         </div>
     );

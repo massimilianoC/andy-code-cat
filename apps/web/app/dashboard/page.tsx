@@ -582,6 +582,7 @@ export default function DashboardPage() {
                 initialLocation={hubProject?.location}
                 onClose={() => setHubProject(null)}
                 onRename={(projectId, name) => setProjects((list) => list.map((p) => (p.id === projectId ? { ...p, name } : p)))}
+                onCoverChanged={(projectId, coverAssetId) => setProjects((list) => list.map((p) => (p.id === projectId ? { ...p, coverAssetId } : p)))}
             />
 
             {/* Footer bar */}

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { getThumbnail, getPromptExcerpt, getSnapCount } from "@/lib/thumbnail";
 import { getValidAccessToken, refreshAccessToken } from "@/lib/api/call";
+import { downloadProjectAssetDataUrl } from "@/lib/api/assets";
 import CostBadge from "@/components/cost/CostBadge";
 import { ArtifactBadges } from "@/components/ArtifactBadges";
 import { Database, Settings } from "lucide-react";
@@ -99,6 +100,18 @@ export default function ProjectCard({ project, onOpen, onOpenData, onOpenSetting
         setSnapCount(getSnapCount(project.id));
     }, [project.id]);
 
+    // Featured image chosen by the owner (PROGETTO → Info) wins over the screenshot.
+    const [coverUrl, setCoverUrl] = useState<string | null>(null);
+    useEffect(() => {
+        setCoverUrl(null);
+        if (!project.coverAssetId) return;
+        let cancelled = false;
+        downloadProjectAssetDataUrl("", project.id, project.coverAssetId)
+            .then((url) => { if (!cancelled) setCoverUrl(url); })
+            .catch(() => { /* asset gone or not ready: the screenshot stays */ });
+        return () => { cancelled = true; };
+    }, [project.id, project.coverAssetId]);
+
     // Fetch Puppeteer screenshot when the project has one ready
     useEffect(() => {
         if (!project.activeThumbnailSnapshotId) return;
@@ -131,15 +144,15 @@ export default function ProjectCard({ project, onOpen, onOpenData, onOpenSetting
         <div className="group relative bg-card rounded-2xl border border-border overflow-hidden hover:shadow-xl hover:border-primary/40 transition-all duration-200 flex flex-col">
             {/* Thumbnail — full-width top section */}
             <button
-                className="relative overflow-hidden flex-shrink-0 cursor-pointer focus:outline-none w-full"
+                className="relative overflow-hidden flex-shrink-0 cursor-pointer focus:outline-none w-full p-0 rounded-none bg-transparent hover:bg-transparent"
                 style={{ height: "220px" }}
                 onClick={() => onOpen(project)}
                 aria-label={`Apri ${project.name}`}
             >
-                {screenshotUrl ? (
-                    /* Puppeteer JPEG screenshot — width-aligned, anchored to top */
+                {coverUrl || screenshotUrl ? (
+                    /* Featured image, else the Puppeteer JPEG screenshot — anchored to top */
                     <img
-                        src={screenshotUrl}
+                        src={coverUrl ?? screenshotUrl ?? undefined}
                         alt={`Anteprima ${project.name}`}
                         aria-hidden="true"
                         style={{

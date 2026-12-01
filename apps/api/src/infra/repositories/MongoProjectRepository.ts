@@ -11,6 +11,7 @@ interface ProjectDocument {
     templateResolution?: ProjectTemplateResolution;
     outputLanguage?: string;
     serviceConfig?: Project["serviceConfig"];
+    coverAssetId?: string;
     dataExportResponsibility?: { noticeVersion: string; acceptedAt: Date; userId: ObjectId };
     createdAt: Date;
 }
@@ -24,6 +25,7 @@ function mapDocument(doc: ProjectDocument): Project {
         templateResolution: doc.templateResolution,
         outputLanguage: doc.outputLanguage,
         serviceConfig: doc.serviceConfig,
+        ...(doc.coverAssetId ? { coverAssetId: doc.coverAssetId } : {}),
         ...(doc.dataExportResponsibility ? {
             dataExportResponsibility: { ...doc.dataExportResponsibility, userId: doc.dataExportResponsibility.userId.toHexString() },
         } : {}),
@@ -135,6 +137,16 @@ export class MongoProjectRepository implements ProjectRepository {
         const result = await collection.findOneAndUpdate(
             { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) },
             { $set: { "serviceConfig.notifications": settings } },
+            { returnDocument: "after" },
+        );
+        return result ? mapDocument(result) : null;
+    }
+
+    async setCover(projectId: string, userId: string, assetId: string | null): Promise<Project | null> {
+        const collection = await this.collection();
+        const result = await collection.findOneAndUpdate(
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) },
+            assetId ? { $set: { coverAssetId: assetId } } : { $unset: { coverAssetId: "" } },
             { returnDocument: "after" },
         );
         return result ? mapDocument(result) : null;

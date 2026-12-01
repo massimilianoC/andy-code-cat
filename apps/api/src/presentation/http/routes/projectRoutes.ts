@@ -35,6 +35,7 @@ import { hashPassword } from "../../../infra/security/password";
 import { signRefreshToken, verifyRefreshToken } from "../../../infra/security/jwt";
 import type { RequestWithContext } from "../types";
 import { countProjectDataByOwner } from "../../../application/projectData/countProjectDataByOwner";
+import { SetProjectCover } from "../../../application/projects/SetProjectCover";
 import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
 import { MongoLeaderboardRepository } from "../../../infra/repositories/MongoLeaderboardRepository";
 import { MongoArcadeStateRepository } from "../../../infra/repositories/MongoArcadeStateRepository";
@@ -103,6 +104,7 @@ export function createProjectRoutes(): Router {
     const getProjectMoodboard = new GetProjectMoodboard(moodboardRepository, projectRepository);
     const updateProjectMoodboard = new UpdateProjectMoodboard(moodboardRepository, projectRepository);
     const getArtifactProfile = new GetArtifactProfile(previewSnapshotRepository);
+    const setProjectCover = new SetProjectCover({ projects: projectRepository, assets: new MongoProjectAssetRepository() });
 
     router.use(authMiddleware);
 
@@ -184,6 +186,23 @@ export function createProjectRoutes(): Router {
         try {
             const snapshotId = typeof req.query.snapshotId === "string" && req.query.snapshotId ? req.query.snapshotId : undefined;
             res.json(await getArtifactProfile.execute(req.sandbox!.projectId, snapshotId));
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // PUT /v1/projects/:projectId/cover — featured image: { assetId } of an image in the project's
+    // media, or { assetId: null } for the automatic one (PROJECT_HUB_SPEC.md §3 INFO).
+    router.put("/projects/:projectId/cover", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            const body = (req.body ?? {}) as { assetId?: unknown };
+            const assetId = body.assetId === null ? null : typeof body.assetId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(body.assetId) ? body.assetId : undefined;
+            if (assetId === undefined) {
+                res.status(400).json({ error: "assetId must be an asset id or null", code: "VALIDATION_ERROR" });
+                return;
+            }
+            const project = await setProjectCover.execute(req.sandbox!.projectId, req.auth!.userId, assetId);
+            res.json({ project });
         } catch (error) {
             next(error);
         }
