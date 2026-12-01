@@ -265,7 +265,7 @@ declaration; the export button stays disabled until it is accepted. Each opening
 ### B1.7 Export kit — the ZIP works on its own
 
 Status: step 1 implemented (2026-11-30): layout, runtime, kit transport, server for forms and Arcade
-saves, README. Contract: [PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md](../research/PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md)
+saves, README. Contract: PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md (retired)
 §9; delivery recorded in the AL-032 proposal ([ANDY_RUNTIME_DELIVERY_PROPOSAL.md](ANDY_RUNTIME_DELIVERY_PROPOSAL.md)).
 
 A ZIP works three ways with the same runtime bundle as the published site: opened from disk,

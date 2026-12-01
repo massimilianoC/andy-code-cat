@@ -7,7 +7,7 @@ the hosting of public addresses (§10.1) waits for the infrastructure plan.
 two phases; where it and that document disagree, that document wins until this one is accepted.
 **Builds on:** [FORMS_CAPTURE.md](FORMS_CAPTURE.md), [ARCADE_SDK.md](ARCADE_SDK.md),
 [PROJECT_DATA_PANEL.md](PROJECT_DATA_PANEL.md),
-[analysis of 2026-11-27](../research/PLATFORM_DATA_SDK_ANALYSIS_2026-11-27.md).
+analysis of 2026-11-27 (retired).
 
 ## 1. Why
 

@@ -7,7 +7,7 @@ export const WORK_SESSION_HEADER = "x-work-session-id";
 /**
  * Resolves `x-work-session-id` into `req.workSession`, so every downstream tool can record which
  * session it belongs to without being handed a new constructor dependency
- * (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md WP4).
+ * (SESSION_TRACING_EXECUTION_PLAN.md (retired) WP4).
  *
  * **Deliberately non-blocking, unlike `sandboxMiddleware`.** That one rejects a request without a
  * valid project because the request is meaningless without one. This one never rejects: a missing,

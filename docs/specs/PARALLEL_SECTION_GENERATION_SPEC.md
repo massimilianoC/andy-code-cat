@@ -31,6 +31,10 @@ not an integrated feature.
 > Spezzare layer, compiti e contesto per fare chiamate parallele: uno swarm di chiamate piccole
 > e atomiche, una per sezione, con budget espliciti (500–1500 caratteri), un awaiter che raccoglie
 > tutti i risultati, e un prompt finale compatto.
+>
+> *(Split layers, tasks and context to make parallel calls: a swarm of small, atomic calls, one per
+> section, with explicit budgets (500–1,500 characters), an awaiter that collects all the results,
+> and a compact final prompt.)*
 
 Most of this survives review. Three parts do not, and one dependency should be rejected. This
 document separates them before any code is written.

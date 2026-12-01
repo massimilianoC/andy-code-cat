@@ -65,7 +65,7 @@ dropped.
 transport. With the kit's `server/server.mjs` running, a submission is validated by the same
 `validateFormSubmission` and appended to `data/forms.json`; opened from disk or from a static host
 without that server, the form says so up front ("…solo sul sito pubblicato o con il server incluso
-nell'export…") and sends nothing.
+nell'export…" — only on the published site or with the server included in the export) and sends nothing.
 
 States are announced through the form's `role="status"` region; the form carries `data-pf-state`
 (`sending`, `success`, `error`, `unavailable`) and `aria-busy`; fields the server rejected get

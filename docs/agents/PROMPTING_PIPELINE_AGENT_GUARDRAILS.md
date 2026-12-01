@@ -10,10 +10,10 @@
 > **Current planning status (2026-08-18):** registry-driven composition and the Prompt-tab
 > foundation are implemented. For server-owned persistence, complete provider-payload
 > transparency, snapshot linkage and application-layer extraction, follow
-> `docs/specs/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md`. Do not use the historical
-> `PROMPT_LAYER_SSOT_EXECUTION_PLAN.md` as a new implementation checklist. For Vibe, Zero Effort,
+> `PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` (retired). Do not use the historical
+> `PROMPT_LAYER_SSOT_EXECUTION_PLAN.md` (retired) as a new implementation checklist. For Vibe, Zero Effort,
 > model routing, optimization policy or GodMode handoff, also follow
-> `docs/specs/VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md`.
+> `VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md` (retired).
 
 ---
 
@@ -299,7 +299,7 @@ first, then strengthened in the repair if necessary.
 ## 8. Prompt Layer SSOT — Single Composition Path (PP-020)
 
 Implemented per `docs/specs/PROMPT_LAYER_SSOT_SPEC.md` /
-`docs/specs/PROMPT_LAYER_SSOT_EXECUTION_PLAN.md`.
+`PROMPT_LAYER_SSOT_EXECUTION_PLAN.md` (retired).
 
 - **`PP-020` MUST:** composition happens ONLY inside `resolveContext()` in
   `llmRoutes.ts`, via `composeSystemPromptWithLayers()` (the deprecated

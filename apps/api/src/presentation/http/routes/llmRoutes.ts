@@ -57,7 +57,7 @@ export function createLlmRoutes(): Router {
     router.use(authMiddleware);
     // Mounted after auth because the session lookup is ownership-scoped. Never rejects: a
     // missing or foreign session id leaves the request untraced rather than refused
-    // (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md rule 4).
+    // (SESSION_TRACING_EXECUTION_PLAN.md (retired) rule 4).
     router.use(createWorkSessionMiddleware(new MongoWorkSessionRepository()));
 
     const llmCatalogRepository = new MongoLlmCatalogRepository();

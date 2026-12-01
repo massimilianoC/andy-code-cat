@@ -138,7 +138,7 @@ Waves are ordered so the build stays green at every step. Lanes inside a wave ma
 | Lane | File | Change |
 |---|---|---|
 | 0a ∥ | `docs/project/ROADMAP.md` | Add **Brand Identity (Layer G)** as ✅ delivered (release 2026.06.10.1, PR #26); add this reusable-context track as 🟡 in progress; note Didactic Mode as live |
-| 0b ∥ | `docs/DEVELOPMENT_PLAN.md` | Register Brand + Didactic under delivered foundations / active tracks |
+| 0b ∥ | `DEVELOPMENT_PLAN.md` (retired) | Register Brand + Didactic under delivered foundations / active tracks |
 | 0c ∥ | `docs/specs/GLOBAL_BRAND_IDENTITY_SPEC.md` | Flip header `Status: planned` → `delivered`; add pointer to this plan for the reusable-document extension |
 | 0d ∥ | `docs/INDEX.md` | Link this implementation doc |
 
@@ -237,7 +237,7 @@ Wave 1 (model) ──┼─► Wave 2 (use cases) ─► Wave 3 (wiring) ─► 
 ```
 
 Progress is tracked in this file (append a `## Progress` section per wave on completion,
-mirroring `DIDACTIC_MODE_PROGRESS.md` convention).
+mirroring `DIDACTIC_MODE_PROGRESS.md` (retired) convention).
 
 ---
 
@@ -246,7 +246,7 @@ mirroring `DIDACTIC_MODE_PROGRESS.md` convention).
 > Branch: `feat/brand-reusable-context` (from `develop`). All waves below verified with
 > `tsc --noEmit` (api + web + contracts) green and the new unit test passing.
 
-- **Wave 0 — docs ✅** ROADMAP.md + DEVELOPMENT_PLAN.md register Brand (Layer G) and Didactic
+- **Wave 0 — docs ✅** ROADMAP.md + DEVELOPMENT_PLAN.md (retired) register Brand (Layer G) and Didactic
   as delivered; GLOBAL_BRAND_IDENTITY_SPEC status flipped to delivered; INDEX links this plan.
 - **Wave 1 — data model ✅** `BrandAsset` gains `brand_document` role, `document_ref` value type,
   and `documentFragment` / `enrichmentTrace` / `enrichmentStatus` (all optional). Mongo repo maps

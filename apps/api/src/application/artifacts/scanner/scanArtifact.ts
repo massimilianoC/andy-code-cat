@@ -12,7 +12,7 @@
  */
 import * as cheerio from "cheerio";
 import type { AnyNode, Element } from "domhandler";
-import {
+import { SITE_LEGAL_SECTIONS,
     ANDY_SDK_VERSION,
     ANDY_SITE_MAX_PAGES,
     ANDY_SITE_PAGE_ID_MAX,
@@ -55,6 +55,8 @@ const MODEL_MARKERS = new Set([
     "data-andy-page", "data-andy-title", "data-andy-menu-toggle",
     // PENDING D3b (data lists)
     "data-andy-list", "data-andy-sort", "data-andy-limit", "data-andy-field", "data-andy-if", "data-andy-empty",
+    // Legal links (siteLegal.ts): the delivery fills their address.
+    "data-andy-legal",
 ]);
 const WHERE_MARKER = /^data-andy-where-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const KEBAB_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -307,6 +309,7 @@ export function scanArtifact(input: ScanArtifactInput): ArtifactProfile {
             if (name === "data-andy-limit" && !(/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 50)) invalidValues++;
             if (name === "data-andy-sort" && !/^-?[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) invalidValues++;
             if (name === "data-andy-title" && value.length > 80) invalidValues++;
+            if (name === "data-andy-legal" && !(SITE_LEGAL_SECTIONS as readonly string[]).includes(value.trim().toLowerCase())) invalidValues++;
             // SITE_MENU_INVALID at runtime: a button whose aria-controls names an existing element.
             if (name === "data-andy-menu-toggle" && (el.tagName.toLowerCase() !== "button" || !attrs["aria-controls"]
                 || $("[id]").toArray().every((other) => attrsOf(other as Element).id !== attrs["aria-controls"]))) invalidValues++;
@@ -380,6 +383,8 @@ export function scanArtifact(input: ScanArtifactInput): ArtifactProfile {
     let deadLinks = 0;
     let brokenAnchors = 0;
     $("a[href]").each((_, node) => {
+        // A legal link has no address of its own: each delivery points it at the site's policy.
+        if (attrsOf(node as Element)["data-andy-legal"] !== undefined) return;
         const href = (attrsOf(node as Element).href ?? "").trim();
         if (href === "#" || href === "" || /^javascript:/i.test(href)) { deadLinks++; return; }
         if (href.startsWith("#") && !href.startsWith("#/")) {

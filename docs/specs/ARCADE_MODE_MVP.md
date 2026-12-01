@@ -93,7 +93,7 @@ score submitted once through `submitScore` (no network, no remote leaderboard), 
 procedural-audio rules (Canvas 2D first, pinned Phaser / Matter / three without addons, ZzFX, a
 visible message if the CDN fails), and originality: when a request cites an existing game, only its
 mechanics may be borrowed. The rules come from
-[ARCADE_GAMES_RESEARCH_2026-11-25.md](../research/ARCADE_GAMES_RESEARCH_2026-11-25.md).
+ARCADE_GAMES_RESEARCH_2026-11-25.md (retired).
 
 The live preset catalog is Mongo-backed and wins over the static one: **reseed presets** on every
 deployment that takes this release (`docs/runbooks/PRESET_RESEED.md`), or the block never reaches

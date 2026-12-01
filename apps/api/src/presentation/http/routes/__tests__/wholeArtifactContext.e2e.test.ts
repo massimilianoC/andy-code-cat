@@ -110,7 +110,7 @@ describe("whole-version context for follow-ups", () => {
         const calls = stubProvider(reply("Forno Rossi"));
         const { done } = await streamTurn({ message: "Una landing per un forno", conversationId });
         expect(done!.persisted.snapshotCreated).toBe(true);
-        expect(calls[0]!.messages.at(-1)!.content).not.toContain("Codice attuale");
+        expect(calls[0]!.messages.at(-1)!.content).not.toContain("[Current code");
         vi.restoreAllMocks();
     }, 60_000);
 
@@ -140,11 +140,11 @@ describe("whole-version context for follow-ups", () => {
 
         const sent = calls[0]!.messages;
         const userContent = sent.at(-1)!.content;
-        expect(userContent).toContain("versione COMPLETA");
+        expect(userContent).toContain("the COMPLETE version");
         expect(userContent).toContain("=== js ===");
         expect(userContent).toContain("const SPEED = 3;");
         expect(userContent).not.toContain("data-pf-id");
-        expect(userContent).not.toContain("[troncato]");
+        expect(userContent).not.toContain("[truncated]");
         expect(userContent).not.toContain("<main>cut");
         // The repeated "Pagina pronta." is sent once.
         expect(sent.filter((message) => message.content === "Pagina pronta.")).toHaveLength(1);

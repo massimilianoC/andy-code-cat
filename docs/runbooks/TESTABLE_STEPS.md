@@ -1,13 +1,10 @@
 # Testable Steps
 
-> This runbook now mixes three layers:
-> 1. established platform baseline checks,
-> 2. current active validation tracks,
-> 3. older deferred milestone sections kept as backlog references.
->
-> Do not assume every section below is the current delivery priority.
-> For active milestone focus, use [`docs/DEVELOPMENT_PLAN.md`](../DEVELOPMENT_PLAN.md)
-> and [`docs/project/ROADMAP.md`](../project/ROADMAP.md).
+> Checks a person (or an agent with a browser) runs to confirm a feature works end to end: the
+> platform baseline, then one section per feature track, newest at the end. For what is being built
+> now, see [`docs/project/ROADMAP.md`](../project/ROADMAP.md); for what shipped, the
+> [release notes](../releases/RELEASE_NOTES.md). The milestones of the original MVP plan (M1–M5:
+> BullMQ, credits, deploy worker) were never built and were removed from this runbook on 2026-12-01.
 
 ---
 
@@ -254,23 +251,17 @@ Passing this gate means R2/R3 are sufficiently stable to begin the Layer S imple
 
 This gate verifies the filesystem-backed Layer S resolver.
 
-- Open `docs/specs/TEMPLATE_SKILLS_INJECTION_PLAN.md`
-- Expected: filesystem-first strategy is documented
 - Open `docs/specs/TEMPLATE_SKILLS_LAYER_S_POLICY.md`
 - Expected: ownership, forbidden content, validation workflow, impact rubric, and rollback are documented
 - Open `docs/specs/TEMPLATE_SKILLS_LAYER_S_IMPLEMENTATION.md`
 - Expected: resolver, env contract, trace persistence, Docker packaging, and validation are documented
-- Open `docs/research/template-skills/AGENT_SKILLS_TREND_REPORT_2026-07-08.md`
-- Expected: the report cites external agent-skill and domain-craft sources
 - Open `docs/skills/template-skills/README.md`
 - Expected: README describes `by-template/<presetId>/*.md` as the runtime source for Layer S
-- Parse `docs/skills/template-skills/template-skill-map.json`
-- Expected: valid JSON; every skill id resolves to `docs/skills/template-skills/seed-catalog/<skill-id>.md`
 - Open `docs/skills/template-skills/by-template/landing/`
 - Expected: landing has strong style-forward skills including `premium-landing-art-direction`, `modern-impact-visual-direction`, `brand-led-identity-system`, and `anti-ai-slop-ui-review`
 - Open `docs/skills/template-skills/by-template/website/`
 - Expected: website has product/interface craft plus strong style-forward skills including `product-interface-craft`, `modern-impact-visual-direction`, `brand-led-identity-system`, and `anti-ai-slop-ui-review`
-- Open every file under `docs/skills/template-skills/seed-catalog/`
+- Open every file under `docs/skills/template-skills/by-template/`
 - Expected: each manual contains a focused directive, practical rules, and output checks
 - `GET /v1/projects/:projectId/llm/prompt-preview`
 - Expected with `LLM_TEMPLATE_SKILLS_ENABLED=true`: prompt trace contains Layer S with source `filesystem-template-skills:<presetId>:<skillIds>`, `chars > 0`, and `effectiveSystemPrompt` contains `## LAYER S — TEMPLATE SKILLS`
@@ -519,134 +510,6 @@ This gate verifies the filesystem-backed Layer S resolver.
 - Expected: publish/export fails explicitly and `GET /v1/notifications?status=unread` includes the matching blocked event
 
 Current automation coverage for this flow is backend-focused. Add Playwright coverage for the browser path before considering the end-to-end UX fully regression protected.
-
-### Step 16f - Artifact Media Implementation Status Handoff
-
-- Read `docs/reports/ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md` before starting any new media-orchestrator work.
-- Expected: the report identifies the verified default provider policy, Docker-local smoke status, current implementation files, manual E2E path, and open P0/P1/P2 gaps.
-- Expected: future work starts from `docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_GAPS.md` for short-term fixes or `docs/specs/MEDIA_STRATEGY_RESOLVER_PIPELINE_SPEC.md` for strategy/resolver expansion.
-- Expected: if the implementation state changes, update the status report or create a new dated report and link it from `docs/INDEX.md` and `docs/agents/CODE_AGENT_INDEX.md`.
-
----
-
-## M1 — Context Bridge
-
-### Step 17 - contextStats.atCapacity
-
-- Execute 6+ turns in a conversation with long messages
-- Expected: `contextStats.atCapacity === true` in the response
-
-### Step 18 - Job Creation
-
-- `POST /v1/projects/:id/generate`
-- body: `{ conversationId: "...", fromChat: true }`
-- Expected: `201 { jobId }`
-
-### Step 19 - Job Status
-
-- `GET /v1/jobs/:jobId`
-- Expected: `200 { job: { id, status: "queued", projectId, createdAt } }`
-
----
-
-## M2 — PrepromptEngine
-
-### Step 20 - Profiles List
-
-- `GET /v1/preprompt-profiles`
-- Expected: at least 2 default profiles (`landing-page-standard`, `mini-site-portfolio`)
-
-### Step 21 - Preprompt Test Preview
-
-- `POST /v1/preprompt-profiles/landing-page-standard/test`
-- body: `{ prompt: "Landing page for SEO agency SpeedRank", projectId: "..." }`
-- Expected: `200 { resolvedPrompt, resolvedClaudeMd, resolvedOpenCodeJson, tokenEstimate }`
-- Verify: `resolvedPrompt` is not empty and contains the prompt text
-
-### Step 22 - Layer Condizionale
-
-- Create a profile with a conditional layer `condition: "input.hasPdf == true"`
-- Test with `hasPdf: false` → layer is NOT included
-- Test with `hasPdf: true` → layer is included
-
----
-
-## M3 — GenerationWorker
-
-### Step 23 - BullMQ Queue
-
-- `POST /generate` with Redis available
-- Verify in Redis: `EXISTS bull:generation:*`
-
-### Step 24 - Workspace Setup
-
-- Expected: `/data/workspaces/{jobId}/` is created with `opencode.json`, `CLAUDE.md`, `skills/`
-
-### Step 25 - SSE Log Stream
-
-- `GET /v1/jobs/:jobId/logs` (SSE)
-- Expected: log stream from OpenCode stdout
-- Verify: SIGTERM timeout works if OpenCode hangs
-
-### Step 26 - Generation Completed
-
-- Wait until `job.status === "completed"`
-- Expected: `/data/workspaces/{jobId}/dist/index.html` exists
-- Expected: git log shows commit `iteration-1`
-
----
-
-## M4 — DeployWorker
-
-### Step 27 - Deploy Job
-
-- `POST /v1/projects/:id/deploy`
-- Expected: `202 { deployJobId }`
-
-### Step 28 - Nginx Config
-
-- Expected: `/etc/nginx/sites-available/{slug}.conf` is created
-- Verify: `nginx -t` → OK
-
-### Step 29 - Site Live
-
-- `GET /v1/projects/:id/deployment`
-- Expected: `{ status: "live", url: "http://slug.Andy Code Cat.local" }`
-- Verify: `curl http://slug.Andy Code Cat.local` → site HTML
-
-### Step 30 - Export ZIP
-
-- `POST /v1/projects/:id/export/layer1`
-- Expected: downloadable ZIP metadata containing `index.html`
-- Expected: if selected/active snapshot still contains `asset://media/*`, export returns an explicit error before creating an export record or ZIP file
-
-### Step 30a - Publish/Export Media Guardrail
-
-- Precondition: create or simulate a snapshot whose HTML or CSS still contains `asset://media/hero-main`
-- `POST /v1/projects/:id/publish` with that `snapshotId`
-- Expected: publish fails explicitly and does not write or overwrite public files
-- Expected: `GET /v1/notifications?domain=publish&status=unread` returns a notification with `sourceEventType = "publish_blocked_unresolved_media"`
-- `POST /v1/projects/:id/export/layer1` with that `snapshotId`
-- Expected: export fails explicitly and `GET /v1/notifications?domain=export&status=unread` returns `sourceEventType = "export_blocked_unresolved_media"`
-
----
-
-## M5 — Credit System
-
-### Step 31 - Insufficient Credits
-
-- Seed a user with 0 credits
-- `POST /generate` → `402 { error: "insufficient_credits", required: 6.5, balance: 0 }`
-
-### Step 32 - Credits Deducted
-
-- Seed a user with 20 credits
-- Complete one generation + deploy flow
-- `GET /v1/profile/credits` → reduced balance (6.5 credits: 0.5 preprompt + 5 generation + 1 deploy)
-
-### Step 33 - SSE Credits Event
-
-- During the job, the SSE listener receives `{ type: "credits_charged", amount: N, balance: M }`
 
 ---
 
@@ -944,3 +807,45 @@ Prerequisite: presets reseeded (`seed-presets.js`), at least one project made wi
 5. Esc pressed twice inside a game returns to the shelf.
 6. **New game** → turn the wheels or press **Random** → **Create**: a "forging" bar appears on the
    shelf and the game lands there when the background run finishes (a few minutes, AI credit).
+
+## Releases 2026.11.30 – 2026.12.01 — testing round
+
+One check per feature; each names the expected result. Run them on a beta stack with a real
+provider, a published site on its own subdomain, and a second browser that is not signed in.
+
+**Multi-page sites and runtime**
+- Generate from the *Multipagina* template: `#/page` links switch pages, back/forward works, the
+  active link is marked, the mobile menu opens and closes, no page stays hidden.
+- Republish an old site: it moves to the platform runtime (`pf-runtime.<hash>.js`) and still works.
+
+**Forms**
+- Submit a form on the published site from the second browser: the submission appears in
+  PROGETTO → DATI → Moduli, with an "E-mail a te" value; the owner receives the e-mail from
+  "Andy Code Cat"; an in-app notification appears.
+- A model reply with a wrong form `kind` (e.g. "lead") still yields a working form (2026.12.01.21).
+- The form says "trattati dal gestore di questo sito" and its link opens the site's policy page.
+
+**Project hub**
+- Opens from the library gear and from PROGETTO in the workspace (`?hub=` opens it directly).
+- DATI: filters (search, dates, group), Export menu (CSV `;`, CSV `,`, JSON), delete a record, clear
+  a group, GDPR request (find, copy, erase a person's submissions), export register.
+- Refresh / live switch on DATI and ANALYTICS: a new submission appears within about 5 seconds.
+
+**Statistics**
+- Opening the site from the app counts as internal; typing its address in another browser counts as
+  external (also on the same network). Pages, form outcomes and a JavaScript error appear after
+  republishing (runtime statistics).
+- Home "I tuoi consumi": numbers flash when the live switch updates them.
+
+**Publishing and export**
+- `https://<label>.<domain>/p/<publishId>/_pf/legal` shows the policy: privacy, cookies, statistics,
+  AI sections, the real forms and fields, no personal name.
+- ZIP export: `site/` opens with a double click; `site/legal.html` is present; with data, the
+  optional server stores forms and saves.
+
+**Generation**
+- Vibe auto-mode with a PDF and a CSV attached: the run waits for their analysis and the brief uses
+  them; a file that cannot be analysed is left out, the run does not fail.
+- A follow-up on a large game sends the whole version (journal `artifactContext.source =
+  stored-base`); a model whose context is too small opens the "pick a larger model" dialog.
+- A CSV/XLSX in MEDIA shows "Dati estratti"; spreadsheet dates keep their calendar day.

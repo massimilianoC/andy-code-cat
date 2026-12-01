@@ -212,7 +212,7 @@ export function artifactViewOf(artifacts: { html?: string; css?: string; js?: st
  * model is refused by assertArtifactContextFits instead.
  */
 export function buildWholeArtifactBlock(view: ArtifactView): string {
-    const parts = ["[Codice attuale — versione COMPLETA, non troncata: evolvila e restituisci l'artifact intero aggiornato]"];
+    const parts = ["[Current code — the COMPLETE version, not cut: evolve it and return the whole updated artifact]"];
     for (const file of ["html", "css", "js"] as const) {
         if (!view[file]) continue;
         parts.push(`=== ${file} ===\n${view[file]}\n=== end ${file} ===`);
@@ -323,7 +323,7 @@ export function buildMessagesWithHistory(
     let focusBlock = "";
     if (focusContext && focusContext.mode !== "project") {
         focusBlock = [
-            "[Focus Context — modifica solo il target indicato e preserva il resto]",
+            "[Focus context — change only the given target and keep everything else]",
             `mode: ${focusContext.mode}`,
             `targetType: ${focusContext.targetType}`,
             focusContext.userIntent ? `userIntent: ${focusContext.userIntent}` : "",
@@ -353,7 +353,7 @@ export function buildMessagesWithHistory(
         const jsRaw = currentArtifacts?.js ?? "";
         const MAX_JS_CHARS = 4000;
         const jsContext = jsRaw.length > MAX_JS_CHARS
-            ? jsRaw.slice(0, MAX_JS_CHARS) + "\n// [js-troncato]"
+            ? jsRaw.slice(0, MAX_JS_CHARS) + "\n// [js-truncated]"
             : jsRaw;
 
         // Strip data-pf-id from the section HTML: they are server-infrastructure
@@ -361,15 +361,15 @@ export function buildMessagesWithHistory(
         const sectionHtmlForLlm = sectionContextOpts.sectionHtml.replace(/ data-pf-id="[^"]*"/g, "");
 
         const parts: string[] = [
-            "[Sezione target — contesto ottimizzato per focused-edit]",
-            `Mappa struttura pagina: ${serializePageMap(sectionContextOpts.pageMap)}`,
-            `\nHTML sezione target (NON modificare altri elementi fuori da questa sezione):\n${sectionHtmlForLlm}`,
+            "[Target section — context reduced for a focused edit]",
+            `Page structure map: ${serializePageMap(sectionContextOpts.pageMap)}`,
+            `\nTarget section HTML (do NOT change elements outside this section):\n${sectionHtmlForLlm}`,
         ];
         if (sectionContextOpts.filteredCss) {
-            parts.push(`CSS rilevante per questa sezione:\n${sectionContextOpts.filteredCss}`);
+            parts.push(`CSS relevant to this section:\n${sectionContextOpts.filteredCss}`);
         }
         if (jsContext) {
-            parts.push(`JS pagina (riferimento):\n${jsContext}`);
+            parts.push(`Page JS (reference):\n${jsContext}`);
         }
         artifactBlock = parts.join("\n\n");
     } else if (currentArtifacts && (currentArtifacts.html || currentArtifacts.css || currentArtifacts.js)) {
@@ -377,13 +377,13 @@ export function buildMessagesWithHistory(
         // They are server-infrastructure attributes the LLM must not echo back,
         // and removing them saves ~300–600 prompt tokens on typical pages.
         const htmlForLlm = (currentArtifacts.html ?? "").replace(/ data-pf-id="[^"]*"/g, "");
-        const parts: string[] = ["[Codice attualmente generato — usalo come base per evoluzioni]"];
+        const parts: string[] = ["[Current code — use it as the base for the change]"];
         if (htmlForLlm) parts.push(`HTML:\n${htmlForLlm}`);
         if (currentArtifacts.css) parts.push(`CSS:\n${currentArtifacts.css}`);
         if (currentArtifacts.js) parts.push(`JS:\n${currentArtifacts.js}`);
         const full = parts.join("\n\n");
         artifactBlock = full.length > MAX_ARTIFACT_CHARS
-            ? full.slice(0, MAX_ARTIFACT_CHARS) + "\n...[troncato]"
+            ? full.slice(0, MAX_ARTIFACT_CHARS) + "\n...[truncated]"
             : full;
     }
 

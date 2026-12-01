@@ -1,7 +1,7 @@
 # Session Inspector — consolidated spec
 
-**Feature B.** Supersedes the scattered notes in `SESSION_TRACING_EXECUTION_PLAN.md` WP5 and
-`SESSION_REDUNDANCY_ANALYSIS.md` §6, which stay as background. This is the document to implement
+**Feature B.** Supersedes the scattered notes in `SESSION_TRACING_EXECUTION_PLAN.md` (retired) WP5 and
+`SESSION_REDUNDANCY_ANALYSIS.md` (retired) §6, which stay as background. This is the document to implement
 from.
 
 ---

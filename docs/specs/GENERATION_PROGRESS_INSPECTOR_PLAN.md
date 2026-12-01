@@ -8,6 +8,7 @@ built; the measurements and file references are from the code as of 2026-08-27.
 ## 0. The complaint, and what it actually is
 
 > "La prima compilazione vibe del zero-effort è molto lenta senza azioni e feedback UI."
+> *(The first Vibe build of Zero Effort is very slow, with no actions and no UI feedback.)*
 
 The obvious readings are both wrong, and worth killing before anything is designed on top of them.
 

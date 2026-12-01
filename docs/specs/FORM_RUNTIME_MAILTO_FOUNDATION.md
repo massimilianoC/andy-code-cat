@@ -1,7 +1,8 @@
 # Declarative Form Runtime — mailto v1 definitive specification
 
-Status: implemented and covered by an isolated browser E2E. Public BaaS delivery modes remain
-disabled.
+Status: implemented and covered by an isolated browser E2E. The mailto hand-off is one of two form
+modes; the default mode, `capture` (stored for the owner, e-mailed through an outbox), is specified
+in [FORMS_CAPTURE.md](FORMS_CAPTURE.md).
 
 ## Architectural decision
 

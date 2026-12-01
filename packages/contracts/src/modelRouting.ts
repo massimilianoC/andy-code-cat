@@ -2,8 +2,8 @@ import { z } from "zod";
 
 /**
  * Model routing / selection contracts for the future `PipelineRun` aggregate (I5 of the SSOT
- * program — see docs/specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md,
- * section 2.1/2.2, and docs/SSOT_REFACTOR_PROGRESS.md's U1/U2 sequencing).
+ * program — see SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md (retired),
+ * section 2.1/2.2, and SSOT_REFACTOR_PROGRESS.md (retired)'s U1/U2 sequencing).
  *
  * IMPORTANT — this is deliberately NOT the same type as the already-merged, already-tested
  * `ModelSelectionDecision` in apps/api/src/application/llm/modelSelection.ts. That type is the

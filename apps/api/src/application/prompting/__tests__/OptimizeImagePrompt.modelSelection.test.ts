@@ -16,7 +16,7 @@ import { OptimizeImagePrompt } from "../OptimizeImagePrompt";
 
 /**
  * The image-prompt optimizer resolves its model through the shared composer cascade
- * (SSOT_STATUS.md §3): a model the operator switched off in the catalog is never
+ * (SSOT_STATUS.md (retired) §3): a model the operator switched off in the catalog is never
  * dispatched, whoever asked for it, and no hardcoded model id is ever sent.
  */
 

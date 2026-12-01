@@ -24,7 +24,7 @@ import type { OptimizeImagePrompt } from "../prompting/OptimizeImagePrompt";
 import { SavePlatformAsset } from "./SavePlatformAsset";
 import type { PromptExecutionLogRepository } from "../../domain/repositories/PromptExecutionLogRepository";
 
-/** docs/specs/SESSION_TRACING_EXECUTION_PLAN.md WP4b — journal task key for this use case. */
+/** SESSION_TRACING_EXECUTION_PLAN.md (retired) WP4b — journal task key for this use case. */
 const TASK_KEY = "generate_project_image";
 
 function inferImageSizeFromElement(
@@ -81,7 +81,7 @@ export class GenerateProjectImage {
         /**
          * Optional so existing callers and tests keep working, but production wiring should pass
          * it: without it an image call that cost money and took 30 seconds leaves no record of
-         * what prompt produced it (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md WP4b).
+         * what prompt produced it (SESSION_TRACING_EXECUTION_PLAN.md (retired) WP4b).
          */
         private readonly promptExecutionLogRepository?: PromptExecutionLogRepository,
     ) { }

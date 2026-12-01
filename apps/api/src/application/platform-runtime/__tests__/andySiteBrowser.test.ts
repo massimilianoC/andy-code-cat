@@ -1,6 +1,6 @@
 /**
  * `Andy.site` in a real browser (docs/specs/ANDY_RUNTIME.md §7, contract (a) gates of
- * PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md §7.7): a published multi-page site under
+ * PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md (retired) §7.7): a published multi-page site under
  * `script-src 'self'`, the same site with scripts off, and the workspace preview (sandboxed srcdoc).
  *
  * Needs a Chrome or Chromium binary (see andyRuntimeBrowser.test.ts); without one the suite is

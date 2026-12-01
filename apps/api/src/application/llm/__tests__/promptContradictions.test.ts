@@ -1,6 +1,6 @@
 /**
- * The instructions a generation receives must not contradict each other (docs/research
- * SDK_PLAN_REVIEW_2026-11-30.md, slice P0). For every preset, the always-on layers (A, E), the
+ * The instructions a generation receives must not contradict each other (slice P0 of the
+ * SDK plan review, retired). For every preset, the always-on layers (A, E), the
  * preset module and its template skills are read together; none may carry a sentence that an
  * other layer forbids. Each banned phrase names the rule that replaced it.
  */

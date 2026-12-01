@@ -1,8 +1,7 @@
 # Template Skills Layer S Policy
 
-> Status: project policy for filesystem-first Layer S  
-> Runtime impact: none until the resolver is implemented and enabled  
-> Related: `docs/specs/TEMPLATE_SKILLS_INJECTION_PLAN.md`
+> Status: in force. Layer S is implemented and enabled by default (`LLM_TEMPLATE_SKILLS_ENABLED`).  
+> Related: `TEMPLATE_SKILLS_LAYER_S_IMPLEMENTATION.md`
 
 Layer S is the template-skill layer. It injects curated Markdown manuals after Layer B
 (`preset-format`) and before style/context layers. Its purpose is to improve artifact quality for a
@@ -33,22 +32,14 @@ Forbidden content:
 
 ## Filesystem Source Of Truth
 
-The first implementation must use:
-
 ```text
-docs/skills/template-skills/seed-catalog/          # canonical injectable manuals
-docs/skills/template-skills/template-skill-map.json # preset -> skill id validation/documentation map
-docs/skills/template-skills/by-template/           # runtime filesystem source, one folder per preset id
-docs/skills/template-skills/ingestion/             # raw inputs, never injected directly
+docs/skills/template-skills/by-template/<presetId>/*.md   # the only source, one folder per preset id
 ```
 
 Runtime reads Markdown bodies from `by-template/<presetId>/*.md`. The folder name is the unique
-template identifier and must exactly match `ProjectPreset.id`. `template-skill-map.json` remains a
-validation/documentation map and should be kept in sync, but it is not the primary runtime router in
-the filesystem-first phase.
-
-`seed-catalog/` remains the canonical library of reusable manuals. Copy a seed file into one or more
-`by-template/<presetId>/` folders to make it injectable for those templates.
+template identifier and must exactly match `ProjectPreset.id`; the table of folders and manuals is
+`by-template/README.md`. A manual used by several presets is a copy in each folder (keep the copies
+identical). Raw external material is never stored in the repository.
 
 ## Selection Policy
 
@@ -94,15 +85,12 @@ A Layer S change is not acceptable if it:
 
 For every skill-map change:
 
-1. Validate `template-skill-map.json` parses.
-2. Verify every skill id resolves to a file in `seed-catalog/`.
-3. Verify every mapped preset id exists in `ProjectPreset.ts`.
-4. Verify every runtime folder name under `by-template/` matches a real `ProjectPreset.id`.
-5. Verify every mapped skill is present as a Markdown file in `by-template/<preset-id>/`.
-6. Run prompt-preview for at least one changed template.
-7. Compare Layer S char count against `LLM_TEMPLATE_SKILLS_MAX_CHARS`.
-8. Generate at least one artifact before/after for a representative prompt.
-9. Record observed quality changes and regressions in the relevant roadmap or report.
+1. Verify every runtime folder name under `by-template/` matches a real `ProjectPreset.id`.
+2. Verify the copies of a shared manual are identical and `by-template/README.md` lists them.
+3. Run prompt-preview for at least one changed template.
+4. Compare Layer S char count against `LLM_TEMPLATE_SKILLS_MAX_CHARS`.
+5. Generate at least one artifact before/after for a representative prompt.
+6. Record observed quality changes and regressions in the relevant roadmap or report.
 
 ## Impact Evaluation
 
@@ -115,7 +103,7 @@ Use a small rubric before promoting Layer S from experiment to default:
 | Completeness | Are interactions/content more finished? | Equal or better |
 | Parse safety | Does JSON remain valid and within budget? | No regression |
 | Layer hygiene | Is the rule family owned by Layer S and not duplicated elsewhere? | Clean |
-| User control | Can an operator remove/edit the skill quickly? | Yes, file + map edit |
+| User control | Can an operator remove/edit the skill quickly? | Yes, one file edit |
 
 Recommended test prompts:
 
@@ -129,9 +117,7 @@ Recommended test prompts:
 
 Filesystem rollback is intentionally simple:
 
-1. Remove the skill id from `template-skill-map.json`.
-2. Leave the manual in `seed-catalog/` if it may be useful later.
-3. Remove the mirror file from `by-template/<preset-id>/` if it no longer applies.
-4. Re-run JSON and mirror validation.
+1. Remove the file from `by-template/<preset-id>/` (git history keeps it).
+2. Update `by-template/README.md`.
 
 No database migration or seed rollback is required in the filesystem-first phase.

@@ -10,6 +10,31 @@ database.
 
 ---
 
+## 2026.12.01.22 — Clean public documentation
+
+### Fixes
+
+- The artifact scanner knows the legal-link marker (`data-andy-legal`) and no longer reports
+  legal links as dead links.
+- The context labels the model receives with the current code ("the complete version, not cut",
+  "focus context", "truncated") are in English like the rest of the prompt.
+
+### Documentation
+
+- One current set of documents: superseded plans and specs, progress logs, hand-off notes, dated
+  reports and research are removed from the repository (git history keeps them; tag
+  `2026.12.01.21` is the last that contains them). The agent index, `AGENTS.md`, the README and
+  the testing runbook describe the platform as it is; `docs/architecture/DATA_MODEL.md` maps every
+  MongoDB collection, kept in sync by a test.
+- Skills: only the Layer S manuals the generation uses (`docs/skills/template-skills/by-template/`)
+  remain; the portable porting kits, the seed catalogue and the documentation-only maps are gone.
+
+### Upgrade notes
+
+- No configuration or data change. Rebuild `api`, `worker` and `web`.
+
+---
+
 ## 2026.12.01.21 — Forms survive a wrong form type
 
 ### Fixes
@@ -652,7 +677,7 @@ database.
 - **Arcade quality pass:** the game playability block now asks for levels or escalating tiers,
   fair and solvable levels, a fixed-timestep loop, game feel, accessibility, combo scoring and
   procedural audio, with pinned libraries; five new genres, three styles and four twists on the
-  wheels. Research: [ARCADE_GAMES_RESEARCH_2026-11-25.md](../research/ARCADE_GAMES_RESEARCH_2026-11-25.md).
+  wheels. Research: `ARCADE_GAMES_RESEARCH_2026-11-25.md` (retired).
 - Recovered work: RTF/ODT/legacy DOC parsing, shared model cascade for image prompts, `;` repair in
   model JSON, CI workflow (already in 2026.11.25.3).
 

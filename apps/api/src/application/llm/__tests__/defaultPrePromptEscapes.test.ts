@@ -4,7 +4,7 @@ import { DEFAULT_PRE_PROMPT } from "../../use-cases/GetLlmPromptConfig";
 /**
  * DEFAULT_PRE_PROMPT is a template literal: a single backslash in its source is consumed before
  * the text reaches the model. Until 2026-11-30 that turned the JSON ENCODING RULES upside down
- * (PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md, Part 1). Since 2026-12-01 the block is the
+ * (PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md (retired), Part 1). Since 2026-12-01 the block is the
  * short form of item M-1: one rule line, no WRONG/RIGHT examples. These assertions are on the
  * composed text, i.e. what the provider actually receives.
  */

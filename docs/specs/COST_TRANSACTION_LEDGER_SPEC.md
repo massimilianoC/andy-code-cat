@@ -690,7 +690,7 @@ infra
 
 | Out of scope | Reason |
 |---|---|
-| Stripe / payment integration | Covered by `DB_PLATFORM_SPEC.md §2.6` (future milestone) |
+| Stripe / payment integration | Covered by `DB_PLATFORM_SPEC.md (retired) §2.6` (future milestone) |
 | Credit wallet / balance | Separate concern; this spec is the ledger foundation |
 | Real-time WebSocket cost push | Nice-to-have; add after ledger is stable |
 | Removing existing `costEstimate` metadata from conversations/assets | Breaking change with no immediate benefit |
