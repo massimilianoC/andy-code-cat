@@ -47,6 +47,18 @@ describe("scanArtifact — site", () => {
         expect(profile.arcade).toBeUndefined();
     });
 
+    it("knows the legal links: no unknown marker, no dead link; an unknown section is an invalid value", () => {
+        const profile = scanArtifact({
+            html: doc("<footer><a data-andy-legal='privacy'>Privacy</a> <a data-andy-legal='cookie' href='#'>Cookie</a> <a data-andy-legal='ai'>AI</a></footer>"),
+            css: "body{margin:0}",
+            js: "",
+        });
+        expect(profile.diagnostics).toEqual([]);
+        const wrong = codes(scanArtifact({ html: doc("<footer><a data-andy-legal='terms'>Termini</a></footer>"), css: "", js: "" }));
+        expect(wrong["ANDY_MARKER_UNKNOWN:F"]).toBeUndefined();
+        expect(wrong["ANDY_VALUE_INVALID:F"]).toBe(1);
+    });
+
     it("finds the fake form, the storage use, dead links and an unresolved placeholder", () => {
         const profile = scanArtifact({
             html: doc("<a href='#'>Privacy</a><img src='asset://media/hero'><form><input type='email'><textarea></textarea><button>Invia</button></form>"),
