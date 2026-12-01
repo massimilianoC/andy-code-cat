@@ -1,4 +1,4 @@
-import { ANDY_DATA_PROMPT_BLOCK, ANDY_SITE_PROMPT_BLOCK, ARCADE_GAME_PRESET_IDS, presetUsesSiteData } from "@andy-code-cat/contracts";
+import { ANDY_DATA_PROMPT_BLOCK, ANDY_LEGAL_PROMPT_BLOCK, ANDY_SITE_PROMPT_BLOCK, ARCADE_GAME_PRESET_IDS, presetUsesSiteData } from "@andy-code-cat/contracts";
 import { PRESET_MAP, type ProjectPreset } from "../../domain/entities/ProjectPreset";
 import type { ProjectAsset } from "../../domain/entities/ProjectAsset";
 import type { AssetEnrichmentTrace } from "../../domain/entities/AssetEnrichmentTrace";
@@ -404,6 +404,8 @@ export function buildPresetLayerFromPreset(preset?: Pick<ProjectPreset, "outputS
     const parts: string[] = [
         buildViewportModeBlock(preset.outputSpec.viewportModel),
         preset.outputSpec.pageModel === "multi_page" ? ANDY_SITE_PROMPT_BLOCK : "",
+        // Policy links: the platform writes and hosts the site's policy (siteLegal.ts).
+        ANDY_LEGAL_PROMPT_BLOCK,
         preset.outputSpec.systemPromptModule,
     ].filter((p) => p && p.trim().length > 0);
 

@@ -74,7 +74,7 @@ describe("forms are active as soon as a version declares one", () => {
         await mongod?.stop();
     });
 
-    it("turns capture on with the account owner as controller, and compiles the form", async () => {
+    it("turns capture on with the account owner as controller, and compiles the form without naming them", async () => {
         const res = await commit(fresh, "conv-fresh");
         expect(res.status).toBe(201);
         const settings = await request(app).get(`/v1/projects/${fresh}/services/forms`)
@@ -83,13 +83,17 @@ describe("forms are active as soon as a version declares one", () => {
             enabled: true,
             mode: "capture",
             privacyNotice: {
-                version: "platform-forms-2026-11-30",
+                version: "platform-forms-2026-12-01",
                 url: "https://app.example.test/privacy/moduli",
                 controllerName: "Ada Forni",
                 contactEmail: "ada@example.test",
             },
         });
-        expect(res.body.snapshot.artifacts.html).toContain("I dati saranno trattati da Ada Forni");
+        // The platform policy names nobody (owner, 2026-12-01): "the operator of this site", linked
+        // with the legal marker the delivery points at the site's own policy page.
+        expect(res.body.snapshot.artifacts.html).toContain("trattati dal gestore di questo sito");
+        expect(res.body.snapshot.artifacts.html).toContain("data-andy-legal='privacy'");
+        expect(res.body.snapshot.artifacts.html).not.toContain("Ada Forni");
     });
 
     it("leaves settings the owner already chose untouched", async () => {

@@ -152,6 +152,8 @@ const envSchema = z.object({
     SMTP_PASS: z.string().optional(),
     /** Must be the authenticated mailbox (providers refuse another From), e.g. "Name <noreply@…>". */
     SMTP_FROM: z.string().optional(),
+    /** Display name of every e-mail, whatever name SMTP_FROM carries (owner, 2026-12-01). */
+    SMTP_FROM_NAME: z.string().default("Andy Code Cat"),
     /** Used when a message has no Reply-To of its own (a form without an e-mail field). */
     SMTP_REPLY_TO: z.string().optional(),
     /** Owner e-mails per project per hour; past it, submissions still notify in the app. */

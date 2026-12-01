@@ -1,3 +1,6 @@
+import { SITE_POLICY_EXPORT_FILE } from "@andy-code-cat/contracts";
+import { siteLegalFactsOf } from "../legal/siteLegalFacts";
+import { renderSiteLegalPage } from "../legal/siteLegalPage";
 import type { ProjectDataExportRegister } from "../projectData/exportRegister";
 import archiver from "archiver";
 import crypto from "crypto";
@@ -507,6 +510,7 @@ export class ExportLayer1Zip {
         if (processed.css.trim()) filesIncluded.push("site/style.css");
         if (processed.js.trim()) filesIncluded.push("site/script.js");
         filesIncluded.push(...Object.keys(formRuntime.runtimeFiles).map((file) => `site/${file}`));
+        filesIncluded.push(`site/${SITE_POLICY_EXPORT_FILE}`);
         if (formRuntime.compiledFormIds.length > 0) filesIncluded.push("serviceManifest.json");
         if (withServer) filesIncluded.push("server/server.mjs", "server/site.json");
         filesIncluded.push("preview-screenshot.jpg", "preview-screenshot.pdf", "README.md");
@@ -603,6 +607,15 @@ export class ExportLayer1Zip {
                 "site/style.css": processed.css,
                 "site/script.js": processed.js,
                 "README.md": readme,
+                // The site's policy, where its data-andy-legal links point in the ZIP (siteLegal.ts).
+                [`site/${SITE_POLICY_EXPORT_FILE}`]: renderSiteLegalPage(siteLegalFactsOf({
+                    siteName: input.projectName,
+                    updatedAt: new Date(),
+                    artifacts: snapshot.artifacts,
+                    serviceManifest: snapshot.serviceManifest,
+                    formSettings: input.formSettings,
+                    retentionDays: null,
+                })),
                 ...Object.fromEntries(Object.entries(formRuntime.runtimeFiles).map(([file, source]) => [`site/${file}`, source])),
                 ...(dataDump?.files ?? {}),
                 ...emptyDataFiles,

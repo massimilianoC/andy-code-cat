@@ -1,18 +1,20 @@
 /**
- * Platform privacy page for the forms of published sites (version platform-forms-2026-11-30,
+ * Platform privacy page for the forms of published sites (version platform-forms-2026-12-01,
  * apps/api/src/application/forms/defaultFormSettings.ts). Linked by every form whose owner did not
  * set a privacy policy of their own. Changing this text means bumping that version.
  */
 export const metadata = { title: "Informativa moduli — Andy Code Cat" };
 
-const VERSION = "platform-forms-2026-11-30";
+const VERSION = "platform-forms-2026-12-01";
 
 export default function FormsPrivacyPage() {
     return (
-        <article className="mx-auto max-w-3xl space-y-6 px-4 py-10 text-sm leading-relaxed">
+        // Light and standalone (owner, 2026-12-01): a visitor of a site lands here, not an Andy user.
+        <div className="min-h-screen bg-[#f7f7fb] text-[#1f2330] [color-scheme:light]">
+        <article className="mx-auto max-w-3xl space-y-6 px-5 py-12 text-base leading-relaxed [&_a]:text-[#3730a3] [&_a]:underline">
             <header className="space-y-2">
                 <h1 className="text-2xl font-bold">Informativa sul trattamento dei dati inviati tramite i moduli</h1>
-                <p className="text-muted-foreground">
+                <p className="text-[#5d6275]">
                     Vale per i moduli (contatto, ordine, prenotazione, richiesta di informazioni e simili) presenti nei siti e
                     nelle applicazioni realizzati e pubblicati con la piattaforma Andy Code Cat. Versione {VERSION}.
                 </p>
@@ -22,7 +24,7 @@ export default function FormsPrivacyPage() {
                 <h2 className="text-lg font-semibold">1. Chi è il titolare del trattamento</h2>
                 <p>
                     Titolare del trattamento è la persona o l&apos;organizzazione che ha creato, modificato e pubblicato il sito su
-                    cui hai compilato il modulo: il suo nome compare accanto al modulo («I dati saranno trattati da …»). È il
+                    cui hai compilato il modulo (indicato accanto al modulo come «il gestore di questo sito»). È il
                     titolare a decidere quali dati chiedere, per quali scopi usarli, per quanto tempo conservarli e a chi
                     comunicarli, ed è responsabile dei contenuti del sito e del modulo.
                 </p>
@@ -120,7 +122,7 @@ export default function FormsPrivacyPage() {
 
             <hr />
 
-            <section className="space-y-2 text-muted-foreground">
+            <section className="space-y-2 text-[#5d6275]">
                 <h2 className="text-base font-semibold text-foreground">English summary</h2>
                 <p>
                     The controller of the data you send through a form is the person or organisation that created and
@@ -138,5 +140,6 @@ export default function FormsPrivacyPage() {
                 </p>
             </section>
         </article>
+        </div>
     );
 }

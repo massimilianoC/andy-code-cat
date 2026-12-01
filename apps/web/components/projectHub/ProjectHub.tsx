@@ -16,6 +16,7 @@ import { HubMediaTab } from "./HubMediaTab";
 import { HubDataTab } from "./HubDataTab";
 import { HubAnalyticsTab } from "./HubAnalyticsTab";
 import { HubBriefTab } from "./HubBriefTab";
+import { LiveRefreshControl, useLiveRefresh } from "@/components/ui/live-refresh";
 import { HUB_TABS, resolveSubtab, type HubLocation, type HubTab } from "./projectHubNav";
 
 export interface ProjectHubProps {
@@ -68,9 +69,14 @@ export function ProjectHub({
     const items = HUB_TABS.map((id) => ({ id, label: <>{icons[id]}{t(`hub.tabs.${id}`)}</> }));
     const ready = active && Boolean(token);
 
+    // Refresh and live mode, shared by DATI and ANALYTICS (owner, 2026-12-01). Live is off by
+    // default and only ticks while one of those tabs is shown.
+    const refreshable = tab === "dati" || tab === "analytics";
+    const { refreshKey, live, setLive, refresh, updatedAt } = useLiveRefresh(ready && refreshable);
+
     return (
         <div className={cn("flex flex-col min-h-0 h-full bg-background text-foreground", className)}>
-            <div className="shrink-0 pl-5 pr-14 py-2.5 border-b border-border bg-gradient-to-r from-primary/15 via-card/40 to-card/40 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="shrink-0 pl-5 pr-20 py-2.5 border-b border-border bg-gradient-to-r from-primary/15 via-card/40 to-card/40 flex flex-wrap items-center gap-x-5 gap-y-2">
                 {title ? <h2 className="text-base font-semibold text-foreground truncate max-w-[18rem]" title={title}>{title}</h2> : null}
                 <HubTabList
                     items={items}
@@ -80,6 +86,7 @@ export function ProjectHub({
                     idPrefix="hub"
                     variant="segmented"
                 />
+                {refreshable && ready ? <LiveRefreshControl className="ml-auto" live={live} onLiveChange={setLive} onRefresh={refresh} updatedAt={updatedAt} /> : null}
             </div>
             <div id="hub-panel" role="tabpanel" aria-labelledby={`hub-tab-${tab}`} className="flex-1 min-h-0 overflow-auto p-4 sm:p-5 flex flex-col">
                 {!token ? (
@@ -89,9 +96,9 @@ export function ProjectHub({
                 ) : tab === "media" ? (
                     <HubMediaTab projectId={projectId} token={token} active={ready} onAssetsChanged={onAssetsChanged} />
                 ) : tab === "dati" ? (
-                    <HubDataTab projectId={projectId} token={token} active={ready} sub={sub ?? "moduli"} onSubChange={(next) => go("dati", next)} onExportZip={onExportZip} />
+                    <HubDataTab projectId={projectId} token={token} active={ready} sub={sub ?? "moduli"} onSubChange={(next) => go("dati", next)} onExportZip={onExportZip} refreshKey={refreshKey} />
                 ) : tab === "analytics" ? (
-                    <HubAnalyticsTab projectId={projectId} token={token} active={ready} />
+                    <HubAnalyticsTab projectId={projectId} token={token} active={ready} refreshKey={refreshKey} />
                 ) : (
                     <HubBriefTab projectId={projectId} token={token} active={ready} briefGuideQuestions={briefGuideQuestions} />
                 )}

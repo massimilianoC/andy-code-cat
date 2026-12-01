@@ -65,6 +65,9 @@ A responsive, vertically scrollable page.
 - Use semantic landmarks (header, nav, main, section, article, footer) where appropriate to the content.
 - Lazy-load below-the-fold images (loading="lazy").
 
+## LEGAL LINKS (platform contract)
+LEGAL: the platform writes and hosts this site's privacy, cookie, statistics and AI policy. Where the design has a footer (a game: its menu or credits screen), link it with <a data-andy-legal='privacy'>Privacy</a>, <a data-andy-legal='cookie'>Cookie</a> and <a data-andy-legal='ai'>Contenuti AI</a> (labels in the site's language), no href: the platform fills the address. Write no policy page or text, no cookie banner and no consent popup; never name the site owner as data controller.
+
 FORMATO OUTPUT - LANDING PAGE:
 Genera una singola pagina orientata a una conversione primaria. Non trasformarla in un sito istituzionale.
 STRUTTURA OBBLIGATORIA:
@@ -523,14 +526,14 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     ],
   },
   {
-    "chars": 1429,
+    "chars": 1953,
     "id": "B",
     "key": "preset-format",
     "label": "Layer B — Preset output format",
     "source": "preset-catalog",
     "span": [
       7241,
-      8735,
+      9259,
     ],
   },
   {
@@ -540,8 +543,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer V — Service contract",
     "source": "platform-default",
     "span": [
-      8742,
-      10841,
+      9266,
+      11365,
     ],
   },
   {
@@ -551,8 +554,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer S — Template skills",
     "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
     "span": [
-      10848,
-      18475,
+      11372,
+      18999,
     ],
   },
   {
@@ -562,8 +565,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer T — Template resolution",
     "source": "empty",
     "span": [
-      18475,
-      18475,
+      18999,
+      18999,
     ],
   },
   {
@@ -573,8 +576,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer C — Style context",
     "source": "empty",
     "span": [
-      18475,
-      18475,
+      18999,
+      18999,
     ],
   },
   {
@@ -584,8 +587,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer G — Global brand identity",
     "source": "empty",
     "span": [
-      18475,
-      18475,
+      18999,
+      18999,
     ],
   },
   {
@@ -595,8 +598,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer D — Document context",
     "source": "empty",
     "span": [
-      18475,
-      18475,
+      18999,
+      18999,
     ],
   },
   {
@@ -606,8 +609,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer X — Grounded data context",
     "source": "empty",
     "span": [
-      18475,
-      18475,
+      18999,
+      18999,
     ],
   },
   {
@@ -617,8 +620,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer E — Pre-prompt template",
     "source": "project-config+model-template",
     "span": [
-      18482,
-      27598,
+      19006,
+      28122,
     ],
   },
   {
@@ -628,8 +631,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer F — Governance system prompt",
     "source": "empty",
     "span": [
-      27598,
-      27598,
+      28122,
+      28122,
     ],
   },
   {
@@ -639,8 +642,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Output budget policy",
     "source": "code-default",
     "span": [
-      27605,
-      31481,
+      28129,
+      32005,
     ],
   },
   {
@@ -650,8 +653,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Request-level system prompt override",
     "source": "empty",
     "span": [
-      31481,
-      31481,
+      32005,
+      32005,
     ],
   },
   {
@@ -661,8 +664,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer Q — Focused edit protocol",
     "source": "empty",
     "span": [
-      31481,
-      31481,
+      32005,
+      32005,
     ],
   },
 ]

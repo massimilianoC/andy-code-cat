@@ -1,4 +1,5 @@
 import { FORM_HONEYPOT_FIELD, stripAndyRuntime } from "@andy-code-cat/contracts";
+import { usesPlatformPrivacyNotice } from "./defaultFormSettings";
 import type { AndyFormsRuntimeConfig, FormDefinitionV1, FormFieldV1, ProjectFormSettingsInput, ServiceManifestV1 } from "@andy-code-cat/contracts";
 import type {
     FormRuntimeAdapter,
@@ -100,6 +101,18 @@ function renderField(field: FormFieldV1, formId: string): string {
     return `<div class='pf-form__field'>${label}${description}<input type='${field.type}' ${attributes}></div>`;
 }
 
+/**
+ * The platform's policy (default): "the operator of the site", linked with the legal marker the
+ * delivery turns into the site's policy address. A policy of the owner's own: their name and URL.
+ */
+function privacyLine(settings: ProjectFormSettingsInput): string {
+    const notice = settings.privacyNotice;
+    if (usesPlatformPrivacyNotice(notice)) {
+        return "<p class='pf-form__privacy'>I dati inviati sono trattati dal gestore di questo sito secondo l'<a data-andy-legal='privacy'>informativa privacy</a>.</p>";
+    }
+    return `<p class='pf-form__privacy'>I dati saranno trattati da ${escapeHtml(notice.controllerName)} secondo la <a href='${escapeHtml(notice.url)}' target='_blank' rel='noopener noreferrer'>privacy policy</a>.</p>`;
+}
+
 function renderForm(form: FormDefinitionV1, settings: ProjectFormSettingsInput): string {
     const steps = form.steps.map((step, index) => {
         const fields = step.fields.map((field) => renderField(field, form.id)).join("");
@@ -121,7 +134,7 @@ function renderForm(form: FormDefinitionV1, settings: ProjectFormSettingsInput):
   ${form.steps.length > 1 ? `<p class='pf-form__progress' aria-live='polite'>Passaggio <span data-pf-step-current>1</span> di ${form.steps.length}</p>` : ""}
   ${steps}
   ${settings.mode === "capture" ? HONEYPOT_MARKUP : ""}
-  <p class='pf-form__privacy'>I dati saranno trattati da ${escapeHtml(settings.privacyNotice.controllerName)} secondo la <a href='${escapeHtml(settings.privacyNotice.url)}' target='_blank' rel='noopener noreferrer'>privacy policy</a>.</p>
+  ${privacyLine(settings)}
   <p class='pf-form__status' aria-live='polite' role='status'></p>
 </form>`;
 }

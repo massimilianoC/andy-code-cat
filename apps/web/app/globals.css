@@ -1192,3 +1192,14 @@ a.link:hover {
         opacity: 1;
     }
 }
+/* Live refresh (components/ui/live-refresh.tsx): a changed number glows once; the refresh icon turns once. */
+@keyframes andy-flash {
+    0% { color: #6ee7b7; text-shadow: 0 0 14px rgba(52, 211, 153, 0.85); transform: scale(1.08); }
+    100% { text-shadow: none; transform: scale(1); }
+}
+.andy-flash { animation: andy-flash 1.4s ease-out; }
+@keyframes andy-spin-once { to { transform: rotate(360deg); } }
+.andy-spin-once { animation: andy-spin-once 0.6s ease-in-out; }
+@media (prefers-reduced-motion: reduce) {
+    .andy-flash, .andy-spin-once { animation: none; }
+}
