@@ -7,7 +7,7 @@ See [Evidence](#evidence-why-this-is-deferred) before scheduling the work: the m
 made building it before the September 2026 demo a worse trade than the truncation it prevents.
 
 Related: [PROMPT_LAYER_SSOT_SPEC.md](PROMPT_LAYER_SSOT_SPEC.md) (layer registry, markers, trace
-parity), [SSOT_REFACTOR_PROGRESS.md](../archive/ssot/SSOT_REFACTOR_PROGRESS.md).
+parity), SSOT_REFACTOR_PROGRESS.md (retired).
 
 ---
 

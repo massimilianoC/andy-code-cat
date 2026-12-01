@@ -1,7 +1,7 @@
 # Data import engine — tabular knowledge digest and the dataset SDK
 
 **Status:** phase 1–2 implemented (2026-12-01); phases 3–5 planned.
-**Supersedes:** `PUBLISHED_DATASET_BINDINGS_SPEC.md` (publish-time dataset bindings, never wired
+**Supersedes:** `PUBLISHED_DATASET_BINDINGS_SPEC.md` (retired) (publish-time dataset bindings, never wired
 end to end, removed) and the superadmin "experimental data dashboard" (removed).
 
 ## 1. What it is

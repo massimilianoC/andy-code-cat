@@ -31,13 +31,13 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | `project_moodboards` | `MongoProjectMoodboardRepository` | per-project style and brief | `docs/specs/ONBOARDING_AND_STYLE_PROFILING_SPEC.md` |
 | `conversations` | `MongoConversationRepository` | workspace chat and its messages | `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md` |
 | `preview_snapshots` | `MongoPreviewSnapshotRepository` | artifact versions, their lineage and profile | `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md`, `docs/specs/ARTIFACT_SCANNER.md` |
-| `pipeline_runs` | `MongoPipelineRunRepository` | generation pipeline runs, model lock, canonical brief | `docs/SSOT_STATUS.md` |
+| `pipeline_runs` | `MongoPipelineRunRepository` | generation pipeline runs, model lock, canonical brief | `docs/specs/PROMPT_LAYER_SSOT_SPEC.md` |
 | `work_sessions` | `MongoWorkSessionRepository` | work sessions that group model calls | `docs/specs/WORK_SESSION_TRACING_SPEC.md` |
 | `vibe_intakes` | `MongoVibeIntakeRepository` | Vibe entries and their classification | `docs/specs/GUIDED_MODE_PREFILL_SPEC.md` |
 | `zero_effort_form_proposals` | `MongoZeroEffortFormProposalRepository` | Zero Effort guided forms | `docs/specs/GUIDED_MODE_PREFILL_SPEC.md` |
 | `background_runs` | `MongoBackgroundRunRepository` | the worker's queue: Vibe runs and workspace turns | `docs/specs/BACKGROUND_RUNS.md` |
 | `wysiwyg_edit_sessions` | `MongoWysiwygEditSessionRepository` | visual edit sessions | `docs/specs/WYSIWYG_EDIT_MODE_SPEC.md` |
-| `llm_providers` | `MongoLlmCatalogRepository` | dispatchable providers and models | `docs/specs/LLM_PROVIDER_CATALOG_ALIGNMENT_SPEC.md` |
+| `llm_providers` | `MongoLlmCatalogRepository` | dispatchable providers and models | `docs/specs/SUPER_ADMIN_SPEC.md` |
 | `llm_prompt_configs` | `MongoLlmPromptConfigRepository` | per-project prompt template overrides | `docs/specs/PROMPT_LAYER_SSOT_SPEC.md` |
 | `didactic_artifact_knowledge` | `MongoDidacticArtifactKnowledgeRepository` | Didactic Mode analysis per version | `docs/specs/DIDACTIC_MODE_SPEC.md` |
 | `didactic_qna` | `MongoDidacticQnaRepository` | Didactic Mode questions and answers | `docs/specs/DIDACTIC_MODE_SPEC.md` |

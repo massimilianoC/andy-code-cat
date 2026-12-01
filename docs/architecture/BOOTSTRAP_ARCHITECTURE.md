@@ -3,8 +3,8 @@
 Last aligned review: 2026-06-03
 
 This document describes the current platform shape as implemented in code.
-It is not a historical roadmap. For milestone status, use `docs/archive/plans/DEVELOPMENT_PLAN.md`
-and `docs/project/ROADMAP.md`.
+It is not a historical roadmap. For what is being built and what is pending, use
+`docs/project/ROADMAP.md`; for what shipped, `docs/releases/RELEASE_NOTES.md`.
 
 ---
 
@@ -379,10 +379,7 @@ Additional implemented behaviors:
   `resolutionRoute`, and `fallbackUsed`
 - persistent notifications exist for media fallback/failure and publish/export blocking events
 
-Primary implementation references:
-
-- `docs/reports/ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md`
-- `docs/reports/MINIMAX_M3_PARITY_IMPLEMENTATION_2026-06-02.md`
+Primary implementation reference: `docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md`.
 
 ---
 
@@ -441,7 +438,7 @@ Important nuance:
 - wildcard subdomain/custom-domain/SSL completion
 - unified `/settings` and user-owned API keys
 
-Use `docs/archive/plans/DEVELOPMENT_PLAN.md` for milestone priority and `docs/specs/*` for implementation detail.
+Use `docs/project/ROADMAP.md` for priorities and `docs/specs/*` for implementation detail.
 
 ---
 
@@ -451,7 +448,7 @@ Use `docs/archive/plans/DEVELOPMENT_PLAN.md` for milestone priority and `docs/sp
 - runtime env contract: `apps/api/src/config.ts`
 - runtime topology: `docker-compose.yml`
 - docs index: `docs/INDEX.md`
-- development state summary: `docs/archive/plans/DEVELOPMENT_PLAN.md`
+- development state: `docs/project/ROADMAP.md`, `docs/releases/RELEASE_NOTES.md`
 - agent navigation: `docs/agents/CODE_AGENT_INDEX.md`
 
 ---

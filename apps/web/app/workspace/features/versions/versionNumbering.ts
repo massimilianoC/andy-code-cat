@@ -11,7 +11,7 @@ export interface VersionChainNode {
  * deleted (AL-015). This computes, for each snapshot, its depth along the
  * `parentSnapshotId` chain — the seed's number + 1 — which is stable under both.
  *
- * Legacy fallback (decided, display-only — see ARTIFACT_LIFECYCLE_EXECUTION_PLAN.md B2): 158
+ * Legacy fallback (decided, display-only — see ARTIFACT_LIFECYCLE_EXECUTION_PLAN.md (retired) B2): 158
  * of 195 stored snapshots predate server-side seed enforcement (commit 227609f) and were
  * written as parent-less roots. Numbering all of them "v1" would be a worse regression than
  * the position-based bug this replaces, so a root that is not the project's earliest snapshot

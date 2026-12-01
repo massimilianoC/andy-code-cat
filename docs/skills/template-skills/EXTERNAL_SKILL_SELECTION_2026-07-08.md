@@ -6,11 +6,10 @@
 
 This document records the intentionally small external research pass used to enrich the local
 template-skill catalog. The downloaded raw Markdown files were used as source material, distilled
-into compact local manuals under `seed-catalog/`, and then removed from `ingestion/` to keep the
+into compact local manuals (now under `by-template/`), and then deleted to keep the
 repository lean.
 
-Runtime Layer S must inject only local `seed-catalog/` manuals selected by
-`template-skill-map.json`. It must never inject raw files from external repositories.
+Runtime Layer S injects only the local manuals under `by-template/<presetId>/`. It must never inject raw files from external repositories.
 
 ## Source Repositories
 
@@ -47,8 +46,6 @@ not retained:
 
 For the active local mapping, use:
 
-- `docs/skills/template-skills/template-skill-map.json`
-- `docs/skills/template-skills/external-skill-routing.json`
 - `docs/skills/template-skills/by-template/`
 
 `landing` and `website` are intentionally style-forward:

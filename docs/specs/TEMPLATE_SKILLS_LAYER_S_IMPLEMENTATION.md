@@ -37,10 +37,10 @@ by-template/data-dashboard/
 
 To customize a template:
 
-1. Create or edit a skill manual in `docs/skills/template-skills/seed-catalog/<skill-id>.md`.
-2. Copy it into `docs/skills/template-skills/by-template/<presetId>/<skill-id>.md`.
-3. Keep `template-skill-map.json` updated for validation/documentation.
-4. Run prompt-preview for a project with that preset and verify Layer S.
+1. Create or edit `docs/skills/template-skills/by-template/<presetId>/<skill-id>.md` (and its
+   copies in other preset folders, if shared).
+2. Update `by-template/README.md`.
+3. Run prompt-preview for a project with that preset and verify Layer S.
 
 ## Environment Contract
 
@@ -67,7 +67,7 @@ For each prompt composition:
 9. Pass the block to `composeSystemPromptWithLayers({ skillsLayer })`.
 10. Mark the prompt-layer trace source as `filesystem-template-skills:<presetId>:<skillIds>`.
 
-The resolver never reads `ingestion/` and never injects raw external files.
+The resolver reads only `by-template/<presetId>/`; raw external files are never stored or injected.
 
 ## Persistence And Traceability
 

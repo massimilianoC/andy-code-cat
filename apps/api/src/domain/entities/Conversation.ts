@@ -57,7 +57,7 @@ export interface MessageMetadata {
     snapshotId?: string;
     promptingTrace?: LlmPromptingTrace;
     /**
-     * WP1 step 4 (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md) — `generatedArtifacts` used to
+     * WP1 step 4 (SESSION_TRACING_EXECUTION_PLAN.md (retired)) — `generatedArtifacts` used to
      * live here: a second, independently-written copy of the artifact alongside the
      * authoritative one in `preview_snapshots.artifacts`. Measured on a real session, the two
      * copies disagreed by 2,181 characters, and the web client read this one as a live fallback

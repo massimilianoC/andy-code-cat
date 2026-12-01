@@ -500,12 +500,12 @@ Analysis, engine research, documented proposal. No implementation.
 
 ---
 
-## 11. Updates to INDEX.md and DEVELOPMENT_PLAN.md
+## 11. Updates to INDEX.md and DEVELOPMENT_PLAN.md (retired)
 
 Once this proposal is approved, update:
 
 - `docs/INDEX.md`: add this spec to the "Technical Specifications" table
-- `docs/archive/plans/DEVELOPMENT_PLAN.md`: add milestones M-WYSIWYG-0..4 after the existing M4a milestones
+- `DEVELOPMENT_PLAN.md` (retired): add milestones M-WYSIWYG-0..4 after the existing M4a milestones
 
 ---
 

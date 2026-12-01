@@ -564,7 +564,7 @@ const templateContext = {
 
 ### 4.7 Integration with Layer 2 (OpenCode Pipeline)
 
-In the PrepromptEngine flow (spec PREPROMPT_ENGINE_SPEC.md):
+In the PrepromptEngine flow (spec PREPROMPT_ENGINE_SPEC.md (retired)):
 
 ```
 ContextBuilder.buildContext()
@@ -1072,9 +1072,9 @@ LAYER0_REFERENCE_IMAGE_DESCRIBE=true   # Use LLM vision to describe reference im
 | `docs/agents/CODE_AGENT_INDEX.md` | Add entities/routes/use-cases to the "To be built" section |
 | `docs/architecture/BOOTSTRAP_ARCHITECTURE.md` | Add a Layer 0 section |
 | `docs/runbooks/TESTABLE_STEPS.md` | Add testable steps for onboarding and moodboard |
-| `DB_PLATFORM_SPEC.md` | Add 3 new collections + extensions to users/projects |
-| `PREPROMPT_ENGINE_SPEC.md` | Add Layer 0 integration in ContextBuilder |
-| `UX_SPEC.md` | Rewrite the wizard from a 3-step wizard to an onboarding + project moodboard wizard |
+| `DB_PLATFORM_SPEC.md` (retired) | Add 3 new collections + extensions to users/projects |
+| `PREPROMPT_ENGINE_SPEC.md` (retired) | Add Layer 0 integration in ContextBuilder |
+| `UX_SPEC.md` (retired) | Rewrite the wizard from a 3-step wizard to an onboarding + project moodboard wizard |
 | `docs/vision/IMPLEMENTATION_CROSSMAP.md` | Add new Req IDs for `R-ONB-*` and `R-STY-*` |
 
 ---

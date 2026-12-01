@@ -17,7 +17,7 @@ async function loadIsAllowedMime() {
 
 // Anti-drift guard: a document mime type must be recognized consistently across all three
 // server-side maps (parser factory, kind detector, upload allowlist).
-// See docs/specs/DOCUMENT_FORMAT_COVERAGE_EXTENSION_PLAN.md §2.4.
+// See DOCUMENT_FORMAT_COVERAGE_EXTENSION_PLAN.md (retired) §2.4.
 const DOCUMENT_MIMES = [
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

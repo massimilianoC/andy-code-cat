@@ -87,7 +87,7 @@ const privateInfraRules = [
 const italianStopwords = ['che', 'per', 'della', 'sono', 'questo', 'quindi', 'viene', 'essere', 'nella', 'anche'];
 
 // Calibrated against the 29 known pre-existing Italian documents (checklist §6): the worst of
-// them (heavily-Italian prose, docs/archive/vision/TARGET-VISION_2026-05-14.md) scores ~5.0% on
+// them (heavily-Italian prose, TARGET-VISION_2026-05-14.md (retired)) scores ~5.0% on
 // this word list; clean English documentation scores ~0-0.2%; freshly-written Italian prose
 // scores 10%+. 0.06 sits in the gap so pre-existing debt never trips it, while a genuinely new
 // Italian document does.

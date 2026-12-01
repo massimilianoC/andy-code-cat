@@ -1,6 +1,6 @@
 /**
  * The Zero Effort chain must leave a readable trace
- * (docs/specs/WORK_SESSION_TRACING_SPEC.md §2, §6; docs/specs/SESSION_TRACING_EXECUTION_PLAN.md WP4b).
+ * (docs/specs/WORK_SESSION_TRACING_SPEC.md §2, §6; SESSION_TRACING_EXECUTION_PLAN.md (retired) WP4b).
  *
  * Before this, `AskDidacticQuestion` recorded nothing at all and `GenerateDidacticKnowledge`
  * recorded only a cost transaction: we knew what the didactic calls cost and nothing about what

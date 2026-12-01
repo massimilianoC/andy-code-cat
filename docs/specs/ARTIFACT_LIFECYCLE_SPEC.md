@@ -6,7 +6,7 @@
 >
 > **Authority:** product owner, 2026-08-27. Supersedes nothing; it writes down rules that were
 > previously implicit or scattered across `FOCUSED_EDIT_SPEC.md`, `EXECUTION_LOG_SPEC.md`,
-> `WYSIWYG_EDIT_MODE_SPEC.md` and `PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md`.
+> `WYSIWYG_EDIT_MODE_SPEC.md` and `PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` (retired).
 >
 > **Rule IDs** (`AL-NNN`) are stable. Cite them in commit messages and PR descriptions, the same
 > way `PP-NNN` rules are cited for the prompting pipeline. Example:
@@ -189,7 +189,7 @@ user and the edit kind instead. There is no version whose origin is unknown.
 
 **AL-027** — A version, its assistant message, its prompt execution record and its cost record all
 reference the same execution id. This requirement is already stated as P1 in
-`PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` §"Snapshot and prompt trace are not
+`PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` (retired) §"Snapshot and prompt trace are not
 first-class peers"; this document makes it a lifecycle rule.
 
 **AL-028** — Selecting a version resolves the prompt view to **that version's** execution. Falling
@@ -369,5 +369,5 @@ this section.
 - `docs/specs/FOCUSED_EDIT_SPEC.md` — focused-edit mechanics; its `isActive` invariant is restated here as AL-018
 - `docs/specs/WYSIWYG_EDIT_MODE_SPEC.md` — WYSIWYG mechanics; its single-exit-point rule is AL-007
 - `docs/specs/EXECUTION_LOG_SPEC.md` — event record shapes; `parentSnapshotId` is defined there as "the previous active snapshot"
-- `docs/archive/ssot/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` — P1 execution-id linkage, formalised here as AL-026/027/028
+- `PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` (retired) — P1 execution-id linkage, formalised here as AL-026/027/028
 - `docs/specs/EXPORT_AND_PUBLISH_SPEC.md` — export and publish mechanics

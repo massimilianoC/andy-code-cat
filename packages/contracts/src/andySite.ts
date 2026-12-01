@@ -1,6 +1,6 @@
 /**
  * `Andy.site` — pages in one document (docs/specs/ANDY_RUNTIME.md §7, contract (a) of
- * docs/research/PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md §7).
+ * PROMPT_PIPELINE_AND_CONTRACTS_REVIEW_2026-11-30.md (retired) §7).
  *
  * The model writes sections and links; the platform shows one page at a time:
  *

@@ -15,11 +15,11 @@ _Last review: 2026-08-18_
 >   [BRAND_REUSABLE_CONTEXT_IMPLEMENTATION.md](../specs/BRAND_REUSABLE_CONTEXT_IMPLEMENTATION.md).
 > - **Didactic Mode** — ✅ live (read-only artifact interrogation: knowledge, Q&A, quizzes).
 >   Spec: [DIDACTIC_MODE_SPEC.md](../specs/DIDACTIC_MODE_SPEC.md); progress:
->   [DIDACTIC_MODE_PROGRESS.md](../archive/plans/DIDACTIC_MODE_PROGRESS.md).
+>   DIDACTIC_MODE_PROGRESS.md (retired).
 > - **Template Skills / Layer S** — filesystem resolver is implemented and injects selected
 >   manuals into the canonical prompt pipeline. Selection/content-governance hardening remains
 >   deferred until the R2/R3 verification gate.
->   Research: [AGENT_SKILLS_TREND_REPORT_2026-07-08.md](../research/template-skills/AGENT_SKILLS_TREND_REPORT_2026-07-08.md);
+>   Research: AGENT_SKILLS_TREND_REPORT_2026-07-08.md (retired);
 >   seed catalog: [docs/skills/template-skills/](../skills/template-skills/README.md).
 
 ---
@@ -127,7 +127,7 @@ See [docs/specs/FIRST_INSTALL_SETUP_SPEC.md](../specs/FIRST_INSTALL_SETUP_SPEC.m
 ### Immediate implementation program — SSOT prompting and model routing
 
 **Status: 🔴 P0 first implementation/review gate.** Before expanding prompting, guided entry, or
-Template Skills, implement the unified [SSOT Prompting and Model Routing Program](../archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md): user model lock, canonical
+Template Skills, implement the unified SSOT Prompting and Model Routing Program (retired): user model lock, canonical
 brief, no silent fallback, no implicit optimizer for skip runs, immutable prompt execution, and
 explicit model feedback in Workshop.
 
@@ -139,7 +139,7 @@ explicit model feedback in Workshop.
 **Resume point:** implementation is not yet started. Next session begins with U0 → U1/U2:
 define PipelineRun/PipelineExecution boundaries and contracts, then implement the single
 server-side resolver with user override precedence and fail-closed tests. See
-[SSOT_REFACTOR_PROGRESS.md](../archive/ssot/SSOT_REFACTOR_PROGRESS.md).
+SSOT_REFACTOR_PROGRESS.md (retired).
 
 - [x] execution_logs collection (MongoDB TTL 90d)
 - [x] Admin/owner log query endpoint
@@ -151,13 +151,13 @@ server-side resolver with user override precedence and fail-closed tests. See
 - [ ] Verification gate: VibeCore and Guided Mode flows expose prompt/model/cost lineage consistently with Workspace generation
 - [x] Prompt Execution SSOT remediation: server-owned immutable trace of the complete provider
   payload; snapshot/execution linkage; Workshop projection of the selected execution. I0-I15
-  landed (see [SSOT_REFACTOR_PROGRESS.md](../archive/ssot/SSOT_REFACTOR_PROGRESS.md)); I16-I20 remain. See
-  [PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md](../archive/ssot/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md).
+  landed (see SSOT_REFACTOR_PROGRESS.md (retired)); I16-I20 remain. See
+  PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md (retired).
 - [x] **P0 regression gate — Vibe → Guided Mode → Workspace model SSOT:** a user-selected
   provider/model is a server-owned strict lock for every text stage; the canonical server brief
   reaches Workspace without implicit optimization or browser-owned fallback. Live end-to-end on
   the sole server-owned PipelineRun path; the temporary runtime flags were removed on 2026-08-28. See
-  [VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md](../archive/ssot/VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md).
+  VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md (retired).
 
 **Notes**
 
@@ -197,8 +197,8 @@ expanding into full backend services.
 Already in place:
 
 - [x] `Layer S` implemented through a filesystem resolver and injected via the canonical prompt composer
-- [x] implementation plan: [TEMPLATE_SKILLS_INJECTION_PLAN.md](../specs/TEMPLATE_SKILLS_INJECTION_PLAN.md)
-- [x] online research report: [AGENT_SKILLS_TREND_REPORT_2026-07-08.md](../research/template-skills/AGENT_SKILLS_TREND_REPORT_2026-07-08.md)
+- [x] implementation plan: TEMPLATE_SKILLS_INJECTION_PLAN.md (retired)
+- [x] online research report: AGENT_SKILLS_TREND_REPORT_2026-07-08.md (retired)
 - [x] first seed manuals under [docs/skills/template-skills/](../skills/template-skills/README.md)
 
 Deferred hardening:

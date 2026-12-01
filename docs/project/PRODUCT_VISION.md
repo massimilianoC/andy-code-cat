@@ -2,7 +2,7 @@
 
 > Status: current product vision  
 > Last aligned: 2026-07-15
-> Supersedes: historical vision archived at `docs/archive/vision/TARGET-VISION_2026-05-14.md`
+> Supersedes: historical vision archived at `TARGET-VISION_2026-05-14.md` (retired)
 
 Andy Code Cat is evolving from an AI website builder into a no-code / low-code artifact
 generation platform for interactive digital communication.

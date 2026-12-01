@@ -198,7 +198,7 @@ function getStringDetail(details: unknown, key: string): string | undefined {
 }
 
 /**
- * WP1 step 1 (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md) — the single place that decides
+ * WP1 step 1 (SESSION_TRACING_EXECUTION_PLAN.md (retired)) — the single place that decides
  * what an assistant message looks like at the moment it is allowed to enter `activeConv` state.
  * Exported as a pure function (no closures over component state) so the ordering guarantee this
  * step establishes — a message never reaches state ahead of the PreviewSnapshot it produced —
@@ -2011,7 +2011,7 @@ function WorkspacePageContent() {
     // Site data (D3b): the records the previewed version's lists read.
     const siteDataPreview = useSiteDataPreview(token, projectId, selectedBackendSnapshot);
 
-    // WP1 step 2 (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md) — the PreviewSnapshot is the
+    // WP1 step 2 (SESSION_TRACING_EXECUTION_PLAN.md (retired)) — the PreviewSnapshot is the
     // only source the preview panel reads from. Step 1 guarantees a snapshot already exists (or
     // that this turn produced none, in which case there is nothing to display anyway) by the
     // time a message can appear in activeConv, so there is no longer a render window where
@@ -2341,7 +2341,7 @@ function WorkspacePageContent() {
                 })
                 .filter((m) => m.content.length > 0);
 
-            // WP1 step 2 (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md) — activeBaselineSnapshot
+            // WP1 step 2 (SESSION_TRACING_EXECUTION_PLAN.md (retired)) — activeBaselineSnapshot
             // is the sole source of the artifact sent as the base of the next generation. See
             // the comment on `artifacts` above: step 1 already guarantees a snapshot exists (or
             // that none does, and there is nothing to send) before a message can enter state, so
@@ -2506,7 +2506,7 @@ function WorkspacePageContent() {
                 runs: prev.runs + 1,
             }));
 
-            // WP1 step 1 (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md) — the assistant message
+            // WP1 step 1 (SESSION_TRACING_EXECUTION_PLAN.md (retired)) — the assistant message
             // must not reach `activeConv` state until the PreviewSnapshot it produced (if any)
             // already exists. Before this reorder, the message was pushed into state right here,
             // and the snapshot commit + list refresh ran afterwards; any render in that gap —

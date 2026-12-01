@@ -1,11 +1,11 @@
 # Artifact Media Orchestrator Spec
 
-> Status: target architecture, with current MVP certification in `docs/reports/ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md`  
+> Status: target architecture, with current MVP certification in `ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md` (retired)  
 > Date: 2026-05-29  
 > Scope: structured media output from LLM, deterministic backend media resolution, provider policy, asset persistence, artifact versioning, preview/publication safety, Edit-mode media controls  
-> Supersedes as implementation target: `docs/specs/IMAGE_FETCH_PERSISTENCE_REFACTOR_PROPOSAL.md`  
+> Supersedes as implementation target: `IMAGE_FETCH_PERSISTENCE_REFACTOR_PROPOSAL.md` (retired)  
 > Related specs: `docs/specs/IMAGE_PROMPTING_PIPELINE_SPEC.md`, `docs/specs/WYSIWYG_EDIT_MODE_SPEC.md`, `docs/specs/EXPORT_AND_PUBLISH_SPEC.md`, `docs/specs/PROMPTING_SERVICE_PLATFORM_SPEC.md`
-> Current status report: `docs/reports/ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md`
+> Current status report: `ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md` (retired)
 
 ---
 
@@ -958,7 +958,7 @@ Forbidden:
 
 - Mark this spec as active target.
 - Update `CODE_AGENT_INDEX.md` once implementation begins.
-- Keep `IMAGE_FETCH_PERSISTENCE_REFACTOR_PROPOSAL.md` as historical Wave 1 analysis.
+- Keep `IMAGE_FETCH_PERSISTENCE_REFACTOR_PROPOSAL.md` (retired) as historical Wave 1 analysis.
 
 ### Wave 1 - Contracts And Prompt Contract
 

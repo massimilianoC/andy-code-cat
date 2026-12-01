@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it, expect, beforeAll } from "vitest";
 
-// WP1 step 1 regression test (docs/specs/SESSION_TRACING_EXECUTION_PLAN.md).
+// WP1 step 1 regression test (SESSION_TRACING_EXECUTION_PLAN.md (retired)).
 //
 // The defect: `conversations[].metadata.generatedArtifacts` was read as a live fallback at
 // page.tsx:1901 and :2146 because there was a window — most visibly a conversation's very

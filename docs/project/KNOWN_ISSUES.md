@@ -116,12 +116,12 @@ Reported by the account owner during production use, 2026-08-28.
 
 ## Model routing — three call sites still bypass the operator's catalog choice
 
-Found during the 2026-08-31 SSOT consolidation review (`docs/SSOT_STATUS.md`), not yet fixed.
+Found during the 2026-08-31 SSOT consolidation review (`SSOT_STATUS.md` (retired)), not yet fixed.
 `OptimizeImagePrompt.ts`, `SuggestProjectImageIdea.ts`, and `DraftProjectTemplate.ts` each pick
 their own model independently, with a hardcoded `MiniMaxAI/MiniMax-M3` fallback, instead of going
 through the shared cascade/lock the rest of the programme now enforces. An operator switching a
 model off in `/admin/models` does not govern these three paths. Same bug class the SSOT programme
-existed to eliminate — see `docs/SSOT_STATUS.md` §"Top open items" for the full citation trail.
+existed to eliminate — see `SSOT_STATUS.md` (retired) §"Top open items" for the full citation trail.
 
 ## Publishing — media resolution on the published site
 

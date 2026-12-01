@@ -7,22 +7,21 @@
 3. `docs/releases/RELEASE_NOTES.md` — what shipped, newest first
 4. `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md` — **binding** `AL-NNN` rules for versions, activation, publication and traceability; read before adding any save, publish or export path (AL-031)
 5. `docs/agents/PROMPTING_PIPELINE_AGENT_GUARDRAILS.md` — layer ownership, frozen zones, `PP-NNN` rules for anyone touching the prompting pipeline
-6. `docs/SSOT_STATUS.md` — live status of the prompt and model-routing single sources of truth
-7. `docs/architecture/BOOTSTRAP_ARCHITECTURE.md` — codebase structure and runtime overview
-8. `docs/specs/ANDY_RUNTIME.md` — the platform runtime `window.Andy` in generated artifacts: modules, markers (`data-andy-*`), delivery (preview, publish, ZIP kit)
-9. `docs/specs/BACKGROUND_RUNS.md` — the worker and its MongoDB queue: Vibe auto-mode runs and workspace turns
-10. `docs/specs/PROJECT_DATA_STORE.md`, `docs/specs/PROJECT_DATA_PANEL.md`, `docs/specs/PROJECT_HUB_SPEC.md` — project data (forms, Arcade, records), the owner's data panel, the project hub
-11. `docs/specs/FORMS_CAPTURE.md` — forms stored for the owner, owner e-mail, GDPR requests
-12. `docs/specs/EXPORT_AND_PUBLISH_SPEC.md` and `docs/guides/PUBLISHED_SITE_ADDRESSES.md` — ZIP export kit, publishing, site addresses (path and subdomain modes)
-13. `docs/specs/FOCUSED_EDIT_SPEC.md` — focused edits and the whole-version context of follow-ups
-14. `docs/specs/ARTIFACT_SCANNER.md` — deterministic profile and diagnostics of every version
-15. `docs/security/SECURITY_BASELINE.md` — auth and isolation baseline
-16. `docs/guides/GITFLOW_RELEASE_POLICY.md`, `docs/guides/AGENT_RELEASE_CHECKLIST.md`, `docs/guides/PUBLIC_REPO_CHECKLIST.md` — branches, releases, what never goes into this public repository
-17. `docs/runbooks/TESTABLE_STEPS.md` — testable steps per milestone
-18. `docs/specs/PRESET_TYPED_SPECS.md`, `docs/specs/PROMPTING_SERVICE_PLATFORM_SPEC.md`, `docs/specs/TEMPLATE_SKILLS_LAYER_S_POLICY.md` — presets, prompt tasks, template skills
-19. `docs/project/PRODUCT_VISION.md` — product direction
+6. `docs/architecture/BOOTSTRAP_ARCHITECTURE.md` — codebase structure and runtime overview
+7. `docs/specs/ANDY_RUNTIME.md` — the platform runtime `window.Andy` in generated artifacts: modules, markers (`data-andy-*`), delivery (preview, publish, ZIP kit)
+8. `docs/specs/BACKGROUND_RUNS.md` — the worker and its MongoDB queue: Vibe auto-mode runs and workspace turns
+9. `docs/specs/PROJECT_DATA_STORE.md`, `docs/specs/PROJECT_DATA_PANEL.md`, `docs/specs/PROJECT_HUB_SPEC.md` — project data (forms, Arcade, records), the owner's data panel, the project hub
+10. `docs/specs/FORMS_CAPTURE.md` — forms stored for the owner, owner e-mail, GDPR requests
+11. `docs/specs/EXPORT_AND_PUBLISH_SPEC.md` and `docs/guides/PUBLISHED_SITE_ADDRESSES.md` — ZIP export kit, publishing, site addresses (path and subdomain modes)
+12. `docs/specs/FOCUSED_EDIT_SPEC.md` — focused edits and the whole-version context of follow-ups
+13. `docs/specs/ARTIFACT_SCANNER.md` — deterministic profile and diagnostics of every version
+14. `docs/security/SECURITY_BASELINE.md` — auth and isolation baseline
+15. `docs/guides/GITFLOW_RELEASE_POLICY.md`, `docs/guides/AGENT_RELEASE_CHECKLIST.md`, `docs/guides/PUBLIC_REPO_CHECKLIST.md` — branches, releases, what never goes into this public repository
+16. `docs/runbooks/TESTABLE_STEPS.md` — testable steps per milestone
+17. `docs/specs/PRESET_TYPED_SPECS.md`, `docs/specs/PROMPTING_SERVICE_PLATFORM_SPEC.md`, `docs/specs/TEMPLATE_SKILLS_LAYER_S_POLICY.md` — presets, prompt tasks, template skills
+18. `docs/project/PRODUCT_VISION.md` — product direction
 
-Documents under `docs/archive/` are historical and never authoritative.
+A document marked "(retired)" is no longer in the repository and is never authoritative.
 
 ---
 
@@ -177,7 +176,6 @@ apps/web/lib/
 
 Primary handoff: `docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md`, especially Section 18.
 Next-strategy roadmap: `docs/specs/MEDIA_STRATEGY_RESOLVER_PIPELINE_SPEC.md`.
-Current-state certification: `docs/reports/ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md`.
 
 Current implemented baseline:
 
@@ -236,7 +234,7 @@ There are TWO compose stacks with DIFFERENT MongoDB storage:
    - Dev stack: `docker compose up -d --no-deps api`
 3. NEVER use `docker compose up -d api` without `--no-deps` — it recreates all dependencies.
 4. NEVER mix the dev compose file with the deploy stack, or vice versa.
-5. `npm run docker:test` / `docker:test:nocache` rebuild the deploy stack — DO NOT run them without explicit user confirmation.
+19. `npm run docker:test` / `docker:test:nocache` rebuild the deploy stack — DO NOT run them without explicit user confirmation.
 
 ## LLM Provider Config - Runtime Only, No Seed Required
 

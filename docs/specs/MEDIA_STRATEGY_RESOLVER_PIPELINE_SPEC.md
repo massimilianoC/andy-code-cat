@@ -4,7 +4,7 @@
 > Date: 2026-05-29
 > Scope: frontend-selectable media strategies, LLM strategy planning, structured JSON outputs, media resolver expansion, admin observability, and browser E2E coverage
 > Related specs: `ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md`, `IMAGE_PROMPTING_PIPELINE_SPEC.md`, `DOCUMENT_CONTEXT_LAYER_SPEC.md`, `ASSET_AWARE_CONTEXT_ENRICHMENT_SPEC.md`
-> Current baseline before this roadmap: `docs/reports/ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md`
+> Current baseline before this roadmap: `ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md` (retired)
 
 ---
 

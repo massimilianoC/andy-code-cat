@@ -5,7 +5,7 @@
 > Scope: extension of the Vibe/Guided Mode/Workspace pipeline to support non-code Gen AI outputs (podcast, video, music) via external engine REST APIs, while preserving the existing HTML artifact container model  
 > Audience: maintainers, implementation agents, operators  
 > Related specs: `docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_SPEC.md`, `docs/specs/PRESET_TYPED_SPECS.md`, `docs/specs/EXPORT_AND_PUBLISH_SPEC.md`, `docs/specs/COST_TRANSACTION_LEDGER_SPEC.md`, `docs/specs/ZERO_EFFORT_MEDIA_ASYNC_EVOLUTION_SPEC.md`, `docs/specs/GEN_AI_MEDIA_MODE_INTERFACE_STANDARDS.md`  
-> Current media baseline report: `docs/reports/ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md`
+> Current media baseline report: `ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md` (retired)
 
 ---
 

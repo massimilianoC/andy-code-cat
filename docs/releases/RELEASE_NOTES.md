@@ -652,7 +652,7 @@ database.
 - **Arcade quality pass:** the game playability block now asks for levels or escalating tiers,
   fair and solvable levels, a fixed-timestep loop, game feel, accessibility, combo scoring and
   procedural audio, with pinned libraries; five new genres, three styles and four twists on the
-  wheels. Research: [ARCADE_GAMES_RESEARCH_2026-11-25.md](../research/ARCADE_GAMES_RESEARCH_2026-11-25.md).
+  wheels. Research: `ARCADE_GAMES_RESEARCH_2026-11-25.md` (retired).
 - Recovered work: RTF/ODT/legacy DOC parsing, shared model cascade for image prompts, `;` repair in
   model JSON, CI workflow (already in 2026.11.25.3).
 

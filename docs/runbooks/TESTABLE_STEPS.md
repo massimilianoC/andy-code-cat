@@ -251,23 +251,17 @@ Passing this gate means R2/R3 are sufficiently stable to begin the Layer S imple
 
 This gate verifies the filesystem-backed Layer S resolver.
 
-- Open `docs/specs/TEMPLATE_SKILLS_INJECTION_PLAN.md`
-- Expected: filesystem-first strategy is documented
 - Open `docs/specs/TEMPLATE_SKILLS_LAYER_S_POLICY.md`
 - Expected: ownership, forbidden content, validation workflow, impact rubric, and rollback are documented
 - Open `docs/specs/TEMPLATE_SKILLS_LAYER_S_IMPLEMENTATION.md`
 - Expected: resolver, env contract, trace persistence, Docker packaging, and validation are documented
-- Open `docs/research/template-skills/AGENT_SKILLS_TREND_REPORT_2026-07-08.md`
-- Expected: the report cites external agent-skill and domain-craft sources
 - Open `docs/skills/template-skills/README.md`
 - Expected: README describes `by-template/<presetId>/*.md` as the runtime source for Layer S
-- Parse `docs/skills/template-skills/template-skill-map.json`
-- Expected: valid JSON; every skill id resolves to `docs/skills/template-skills/seed-catalog/<skill-id>.md`
 - Open `docs/skills/template-skills/by-template/landing/`
 - Expected: landing has strong style-forward skills including `premium-landing-art-direction`, `modern-impact-visual-direction`, `brand-led-identity-system`, and `anti-ai-slop-ui-review`
 - Open `docs/skills/template-skills/by-template/website/`
 - Expected: website has product/interface craft plus strong style-forward skills including `product-interface-craft`, `modern-impact-visual-direction`, `brand-led-identity-system`, and `anti-ai-slop-ui-review`
-- Open every file under `docs/skills/template-skills/seed-catalog/`
+- Open every file under `docs/skills/template-skills/by-template/`
 - Expected: each manual contains a focused directive, practical rules, and output checks
 - `GET /v1/projects/:projectId/llm/prompt-preview`
 - Expected with `LLM_TEMPLATE_SKILLS_ENABLED=true`: prompt trace contains Layer S with source `filesystem-template-skills:<presetId>:<skillIds>`, `chars > 0`, and `effectiveSystemPrompt` contains `## LAYER S — TEMPLATE SKILLS`
@@ -516,13 +510,6 @@ This gate verifies the filesystem-backed Layer S resolver.
 - Expected: publish/export fails explicitly and `GET /v1/notifications?status=unread` includes the matching blocked event
 
 Current automation coverage for this flow is backend-focused. Add Playwright coverage for the browser path before considering the end-to-end UX fully regression protected.
-
-### Step 16f - Artifact Media Implementation Status Handoff
-
-- Read `docs/reports/ARTIFACT_MEDIA_IMPLEMENTATION_STATUS_2026-05-29.md` before starting any new media-orchestrator work.
-- Expected: the report identifies the verified default provider policy, Docker-local smoke status, current implementation files, manual E2E path, and open P0/P1/P2 gaps.
-- Expected: future work starts from `docs/specs/ARTIFACT_MEDIA_ORCHESTRATOR_GAPS.md` for short-term fixes or `docs/specs/MEDIA_STRATEGY_RESOLVER_PIPELINE_SPEC.md` for strategy/resolver expansion.
-- Expected: if the implementation state changes, update the status report or create a new dated report and link it from `docs/INDEX.md` and `docs/agents/CODE_AGENT_INDEX.md`.
 
 ---
 
