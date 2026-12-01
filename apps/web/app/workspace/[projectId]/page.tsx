@@ -423,8 +423,13 @@ function WorkspacePageContent() {
         // Only the address the page was opened with selects the tab.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+    // Leaving the PROGETTO tab drops `?hub=`; only a real change of tab does, not the first render
+    // (which still shows the default tab while the address asks for the hub).
+    const previousPreviewTabRef = useRef(previewTab);
     useEffect(() => {
-        if (previewTab !== "project") writeHubParam(null);
+        const previous = previousPreviewTabRef.current;
+        previousPreviewTabRef.current = previewTab;
+        if (previous === "project" && previewTab !== "project") writeHubParam(null);
     }, [previewTab, writeHubParam]);
     const [promptTemplate, setPromptTemplate] = useState("");
     const [promptEnabled, setPromptEnabled] = useState(true);
