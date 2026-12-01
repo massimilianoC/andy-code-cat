@@ -137,7 +137,9 @@
       "projectDetail_other": "{{count}} generations · {{cost}} on average",
       "tickHint_one": "Each tick of the bar is one generation",
       "tickHint_other": "Each tick of the bar groups {{count}} generations",
-      "tickHintOne": "Each tick of the bar is one generation"
+      "tickHintOne": "Each tick of the bar is one generation",
+      "last30Short": "Spend 30 d",
+      "generationsShort": "30 d · {{tokens}} tokens"
     }
   },
   "onboarding": {
