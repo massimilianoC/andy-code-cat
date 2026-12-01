@@ -110,6 +110,7 @@ TOP-LEVEL RESPONSE FIELD:
 - successMessage may say the request was received; never claim that an e-mail was sent or that someone has already read it.
 
 Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, steps: [{ id, title, description, fields }], submitLabel, successMessage, privacyNoticeRef: 'project-default' }] }.
+- kind is one of: contact, commercial_lead, quote_request, booking_request, newsletter_request, feedback, survey, onboarding, custom. dataCategory is one of: identity, contact, request, preference, consent, context.
 <!-- /PF_LAYER id=V -->
 
 ---
@@ -537,14 +538,14 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     ],
   },
   {
-    "chars": 2031,
+    "chars": 2247,
     "id": "V",
     "key": "service-contract",
     "label": "Layer V — Service contract",
     "source": "platform-default",
     "span": [
       9266,
-      11365,
+      11581,
     ],
   },
   {
@@ -554,8 +555,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer S — Template skills",
     "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
     "span": [
-      11372,
-      18999,
+      11588,
+      19215,
     ],
   },
   {
@@ -565,8 +566,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer T — Template resolution",
     "source": "empty",
     "span": [
-      18999,
-      18999,
+      19215,
+      19215,
     ],
   },
   {
@@ -576,8 +577,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer C — Style context",
     "source": "empty",
     "span": [
-      18999,
-      18999,
+      19215,
+      19215,
     ],
   },
   {
@@ -587,8 +588,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer G — Global brand identity",
     "source": "empty",
     "span": [
-      18999,
-      18999,
+      19215,
+      19215,
     ],
   },
   {
@@ -598,8 +599,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer D — Document context",
     "source": "empty",
     "span": [
-      18999,
-      18999,
+      19215,
+      19215,
     ],
   },
   {
@@ -609,8 +610,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer X — Grounded data context",
     "source": "empty",
     "span": [
-      18999,
-      18999,
+      19215,
+      19215,
     ],
   },
   {
@@ -620,8 +621,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer E — Pre-prompt template",
     "source": "project-config+model-template",
     "span": [
-      19006,
-      28122,
+      19222,
+      28338,
     ],
   },
   {
@@ -631,8 +632,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer F — Governance system prompt",
     "source": "empty",
     "span": [
-      28122,
-      28122,
+      28338,
+      28338,
     ],
   },
   {
@@ -642,8 +643,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Output budget policy",
     "source": "code-default",
     "span": [
-      28129,
-      32005,
+      28345,
+      32221,
     ],
   },
   {
@@ -653,8 +654,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Request-level system prompt override",
     "source": "empty",
     "span": [
-      32005,
-      32005,
+      32221,
+      32221,
     ],
   },
   {
@@ -664,8 +665,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer Q — Focused edit protocol",
     "source": "empty",
     "span": [
-      32005,
-      32005,
+      32221,
+      32221,
     ],
   },
 ]

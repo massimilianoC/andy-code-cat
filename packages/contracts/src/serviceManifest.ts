@@ -296,7 +296,7 @@ export type ServiceManifestParseResult =
 export function parseServiceManifest(candidate: unknown): ServiceManifestParseResult | null {
     if (candidate === undefined || candidate === null) return null;
     if (typeof candidate !== "object" || Array.isArray(candidate)) return { success: false, issues: [": not an object"] };
-    const repaired = { ...(splitOversizedFormSteps(candidate) as Record<string, unknown>) };
+    const repaired = { ...(normalizeFormEnums(splitOversizedFormSteps(candidate)) as Record<string, unknown>) };
     if (Array.isArray(repaired.forms) && repaired.forms.length === 0) delete repaired.forms;
     if (repaired.collections === null || (Array.isArray(repaired.collections) && repaired.collections.length === 0)) delete repaired.collections;
     if (repaired.forms === null) delete repaired.forms;
@@ -314,6 +314,74 @@ export function parseServiceManifest(candidate: unknown): ServiceManifestParseRe
 export type FormDefinitionV1 = z.infer<typeof formDefinitionSchema>;
 export type FormFieldV1 = z.infer<typeof formFieldSchema>;
 
+
+const FORM_KIND_SYNONYMS: Record<string, z.infer<typeof formKindSchema>> = {
+    lead: "commercial_lead", leads: "commercial_lead", lead_generation: "commercial_lead", sales: "commercial_lead", commercial: "commercial_lead", consultation: "commercial_lead",
+    quote: "quote_request", estimate: "quote_request", preventivo: "quote_request",
+    booking: "booking_request", reservation: "booking_request", appointment: "booking_request", prenotazione: "booking_request",
+    newsletter: "newsletter_request", subscribe: "newsletter_request", signup: "newsletter_request",
+    contact_us: "contact", contatti: "contact", info: "contact", information: "contact", support: "contact",
+    review: "feedback", questionnaire: "survey", poll: "survey", registration: "onboarding",
+};
+const FIELD_TYPE_SYNONYMS: Record<string, z.infer<typeof formFieldTypeSchema>> = {
+    phone: "tel", telephone: "tel", mobile: "tel", multiline: "textarea", text_area: "textarea", longtext: "textarea",
+    message: "textarea", dropdown: "select", choice: "select", boolean: "checkbox", toggle: "checkbox", integer: "number",
+    website: "url", link: "url", datetime: "date", hidden: "hidden_context",
+};
+const DATA_CATEGORY_SYNONYMS: Record<string, z.infer<typeof formDataCategorySchema>> = {
+    personal: "identity", name: "identity", contact_info: "contact", contacts: "contact", message: "request", content: "request",
+    details: "request", project: "request", choice: "preference", preferences: "preference", privacy: "consent",
+    marketing: "consent", metadata: "context", organization: "context", company: "context",
+};
+
+function normalizedKey(value: unknown): string {
+    return typeof value === "string" ? value.trim().toLowerCase().replace(/[\s-]+/g, "_") : "";
+}
+
+/**
+ * Lossless repair of closed lists the model gets wrong (2026-12-01: `kind: "lead"` dropped a whole
+ * contact form). A form's `kind` is a label: an unknown one becomes its nearest kind or `custom`.
+ * A field `type` or `dataCategory` is mapped only through known synonyms (an unknown type stays
+ * for validation to refuse: rendering it as something else would change the form). An unknown
+ * `patternKey` is removed (it only adds a check).
+ */
+export function normalizeFormEnums(candidate: unknown): unknown {
+    if (!candidate || typeof candidate !== "object") return candidate;
+    const manifest = candidate as { forms?: unknown };
+    if (!Array.isArray(manifest.forms)) return candidate;
+    const kinds = formKindSchema.options as readonly string[];
+    const types = formFieldTypeSchema.options as readonly string[];
+    const categories = formDataCategorySchema.options as readonly string[];
+    const forms = manifest.forms.map((form) => {
+        if (!form || typeof form !== "object") return form;
+        const next = { ...(form as Record<string, unknown>) };
+        const kind = normalizedKey(next.kind);
+        if (!kinds.includes(kind)) next.kind = FORM_KIND_SYNONYMS[kind] ?? "custom";
+        else next.kind = kind;
+        if (Array.isArray(next.steps)) {
+            next.steps = next.steps.map((step) => {
+                if (!step || typeof step !== "object" || !Array.isArray((step as { fields?: unknown }).fields)) return step;
+                return {
+                    ...(step as Record<string, unknown>),
+                    fields: ((step as { fields: unknown[] }).fields).map((field) => {
+                        if (!field || typeof field !== "object") return field;
+                        const f = { ...(field as Record<string, unknown>) };
+                        const type = normalizedKey(f.type);
+                        if (types.includes(type)) f.type = type;
+                        else if (FIELD_TYPE_SYNONYMS[type]) f.type = FIELD_TYPE_SYNONYMS[type];
+                        const category = normalizedKey(f.dataCategory);
+                        if (categories.includes(category)) f.dataCategory = category;
+                        else if (DATA_CATEGORY_SYNONYMS[category]) f.dataCategory = DATA_CATEGORY_SYNONYMS[category];
+                        if (f.patternKey !== undefined && f.patternKey !== null && !["postal_code", "vat_id", "fiscal_code", "custom_safe"].includes(String(f.patternKey))) delete f.patternKey;
+                        return f;
+                    }),
+                };
+            });
+        }
+        return next;
+    });
+    return { ...(candidate as Record<string, unknown>), forms };
+}
 
 /** Visible fields per step accepted by the form runtime (formStepSchema). */
 export const SERVICE_MANIFEST_MAX_FIELDS_PER_STEP = 5;
