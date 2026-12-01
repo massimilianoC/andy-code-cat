@@ -10,6 +10,16 @@ database.
 
 ---
 
+## 2026.12.01.21 — Forms survive a wrong form type
+
+### Fixes
+
+- A generated form whose type was not one of the platform's (e.g. "lead") was dropped and the
+  site showed an empty contact form; such values are now repaired to the nearest type, and the
+  instructions list the allowed values.
+
+---
+
 ## 2026.12.01.20 — Attachments in auto-mode
 
 ### Features
