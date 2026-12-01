@@ -24,10 +24,12 @@ interface HubDataTabProps {
     onSubChange: (sub: string) => void;
     /** The project ZIP (site + data) — offered only where the workspace can build it. */
     onExportZip?: () => void;
+    /** The hub's shared Refresh / live mode. */
+    refreshKey?: number;
 }
 
 /** DATI tab of the Project Hub: forms, Arcade, records and exports, one sub-tab each. */
-export function HubDataTab({ projectId, token, active, sub, onSubChange, onExportZip }: HubDataTabProps) {
+export function HubDataTab({ projectId, token, active, sub, onSubChange, onExportZip, refreshKey = 0 }: HubDataTabProps) {
     const { t } = useTranslation();
     // Bumped after a data-subject erasure so the table reloads.
     const [formsVersion, setFormsVersion] = useState(0);
@@ -39,7 +41,7 @@ export function HubDataTab({ projectId, token, active, sub, onSubChange, onExpor
         let live = true;
         getProjectDataSummary(token, projectId).then((next) => { if (live) setSummary(next); }).catch(() => {});
         return () => { live = false; };
-    }, [active, token, projectId, summaryVersion, formsVersion]);
+    }, [active, token, projectId, summaryVersion, formsVersion, refreshKey]);
     const countOf = (sub: string): number | undefined => {
         if (!summary || !(sub in DATA_SUBTAB_CAPABILITIES)) return undefined;
         const ids = DATA_SUBTAB_CAPABILITIES[sub as keyof typeof DATA_SUBTAB_CAPABILITIES];
@@ -83,7 +85,7 @@ export function HubDataTab({ projectId, token, active, sub, onSubChange, onExpor
                 {sub === "moduli" ? (
                     <>
                         {/* The data first; everything else in one closed panel below it. */}
-                        <ProjectDataPanel key={`moduli-${formsVersion}`} projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.moduli} onChanged={refreshCounts} />
+                        <ProjectDataPanel key={`moduli-${formsVersion}`} projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.moduli} onChanged={refreshCounts} refreshKey={refreshKey} />
                         <DisclosurePanel title={t("hub.data.formsMoreTitle")} subtitle={t("hub.data.formsMoreSubtitle")}>
                             <div className="space-y-5">
                                 <DataNotificationSettings projectId={projectId} token={token} active={active} compact />
@@ -99,7 +101,7 @@ export function HubDataTab({ projectId, token, active, sub, onSubChange, onExpor
                         </DisclosurePanel>
                     </>
                 ) : sub === "arcade" ? (
-                    <ProjectDataPanel key="arcade" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.arcade} onChanged={refreshCounts} />
+                    <ProjectDataPanel key="arcade" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.arcade} onChanged={refreshCounts} refreshKey={refreshKey} />
                 ) : sub === "record" ? (
                     <ProjectDataPanel key="record" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.record} onChanged={refreshCounts} />
                 ) : (

@@ -1,3 +1,4 @@
+import { FlashValue } from "@/components/ui/live-refresh";
 import React from "react";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +39,7 @@ export function HubStat({ label, value, hint, tone = "default" }: { label: strin
     return (
         <div className="rounded-xl border border-border bg-card/80 px-4 py-3 shadow-sm min-w-0">
             <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</dt>
-            <dd className={cn("mt-1 text-lg font-semibold tabular-nums truncate", tone === "good" ? "text-emerald-400" : tone === "muted" ? "text-muted-foreground" : "text-foreground")}>{value}</dd>
+            <dd className={cn("mt-1 text-lg font-semibold tabular-nums truncate", tone === "good" ? "text-emerald-400" : tone === "muted" ? "text-muted-foreground" : "text-foreground")}>{typeof value === "string" || typeof value === "number" ? <FlashValue value={value}>{value}</FlashValue> : value}</dd>
             {hint ? <dd className="mt-0.5 text-xs text-muted-foreground truncate">{hint}</dd> : null}
         </div>
     );

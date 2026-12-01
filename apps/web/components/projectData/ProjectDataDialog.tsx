@@ -55,6 +55,8 @@ interface ProjectDataPanelProps {
     capabilityIds?: readonly string[];
     /** Called after a delete or clear, so a parent can refresh its own counters. */
     onChanged?: () => void;
+    /** Bumped by the hub's Refresh / live mode: reload counts and the current page in place. */
+    refreshKey?: number;
 }
 
 function errorText(error: unknown, fallback: string): string {
@@ -90,7 +92,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
  * The data browser itself, without a dialog around it: the Project Hub (docs/specs/PROJECT_HUB_SPEC.md)
  * embeds it in its DATI tab, one sub-tab per group of capabilities.
  */
-export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds, onChanged }: ProjectDataPanelProps) {
+export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds, onChanged, refreshKey = 0 }: ProjectDataPanelProps) {
     const { t, i18n } = useTranslation();
     const open = panelActive;
     const token = useMemo(() => (open ? getToken() ?? "" : ""), [open]);
@@ -208,6 +210,14 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
     useEffect(() => {
         if (open) void loadRecords();
     }, [open, loadRecords]);
+
+    // Refresh / live mode: same filters and page, new rows. The first value is the initial load above.
+    const seenRefreshKey = useRef(refreshKey);
+    useEffect(() => {
+        if (seenRefreshKey.current === refreshKey) return;
+        seenRefreshKey.current = refreshKey;
+        if (open) { void loadSummary(); void loadRecords(); }
+    }, [refreshKey, open, loadSummary, loadRecords]);
 
     useEffect(() => {
         const handle = setTimeout(() => {
@@ -479,7 +489,8 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                                                                 const email = column.key === "ownerEmail" ? ownerEmailCell(record.data) : null;
                                                                 if (email) return <td key={column.key} className={cn("px-3 py-2 whitespace-nowrap border-r border-border/40", email.tone)} title={email.title}>{email.text}</td>;
                                                                 const text = cellText(record.row?.[column.key]);
-                                                                return <td key={column.key} className={cn("px-3 py-2 max-w-[18rem] truncate border-r border-border/40", text === "—" ? "text-muted-foreground/60" : "text-foreground")} title={text}>{text}</td>;
+                                                                // Long values wrap on two lines (the whole text is in the tooltip and the detail panel).
+                                                                return <td key={column.key} className={cn("px-3 py-2 min-w-[8rem] max-w-[22rem] align-top border-r border-border/40", text === "—" ? "text-muted-foreground/60" : "text-foreground")} title={text}><span className="line-clamp-2 break-words">{text}</span></td>;
                                                             })
                                                             : <td className="px-3 py-2 max-w-0 truncate text-foreground border-r border-border/40" title={previewOfData(record.data, 1000)}>{previewOfData(record.data)}</td>}
                                                         <td className="px-3 py-1 whitespace-nowrap text-right" onClick={(event) => event.stopPropagation()}>

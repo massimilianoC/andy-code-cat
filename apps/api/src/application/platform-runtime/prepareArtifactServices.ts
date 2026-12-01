@@ -1,4 +1,4 @@
-import {
+import { applySiteLegalLinks, sitePolicyPath, SITE_POLICY_EXPORT_FILE,
     applyAndyRuntime,
     siteEventsPath,
     collectionsOf,
@@ -73,8 +73,10 @@ export function prepareArtifactServices(input: {
         exportedAt: input.exportedAt,
         data: siteDataRuntimeConfig(input.serviceManifest, input.publishId),
     });
+    // Legal links (siteLegal.ts): the published site's policy, the ZIP's bundled copy, or inert.
+    const legalBase = published ? sitePolicyPath(input.publishId!) : exported ? SITE_POLICY_EXPORT_FILE : null;
     return {
-        artifacts: { ...compiled.artifacts, html: runtime.html },
+        artifacts: { ...compiled.artifacts, html: applySiteLegalLinks(runtime.html, legalBase) },
         compiledFormIds: compiled.compiledFormIds,
         ...(runtime.plan ? { runtimePlan: runtime.plan } : {}),
         runtimeFiles: runtime.files,

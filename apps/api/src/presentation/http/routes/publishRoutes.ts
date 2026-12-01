@@ -31,6 +31,8 @@ import { publishProjectSchema, customSlugSchema, classifySlugFormat, isPublicSit
 import { appHostnames, decideSiteRequest, resolveBetaSiteUrl, resolvePublicSitesConfig, resolvePublicSiteUrl, subdomainSiteLabel } from "../../../application/publish/publicSiteAddress";
 import { env } from "../../../config";
 import { formSubmissionLimits } from "../../../composition/formSubmissionLimits";
+import { siteLegalFactsOf } from "../../../application/legal/siteLegalFacts";
+import { renderSiteLegalPage } from "../../../application/legal/siteLegalPage";
 import type { PublicSitesConfig } from "../../../domain/entities/PlatformConfig";
 import type { SlugCheckResponse } from "@andy-code-cat/contracts";
 import type { RequestWithContext } from "../types";
@@ -40,8 +42,8 @@ import type { SiteDeployment } from "../../../domain/entities/SiteDeployment";
 import type { PublishHistoryEntry } from "../../../domain/entities/PublishHistory";
 
 /** How often counted site visits are written as daily aggregates (A1). */
-/** Counts reach the database within 15 s (the ANALYTICS tab can follow them live). */
-const SITE_VISIT_FLUSH_MS = 15_000;
+/** Counts reach the database within 5 s (the live mode polls every 5 s). One upsert per site and day. */
+const SITE_VISIT_FLUSH_MS = 5_000;
 
 // MIME map for static files served from /p/:publishId
 const MIME_MAP: Record<string, string> = {
@@ -734,6 +736,43 @@ export function createPublishRoutes() {
             // malformed beacon: nothing to record
         }
     });
+    // The site's own policy page (siteLegal.ts): one page, built from what the deployed version
+    // does, naming nobody. Same origin as the site; HTML with no script.
+    const sitePolicySnapshots = new MongoPreviewSnapshotRepository();
+    siteEventsRouter.get("/:publishId/_pf/legal", siteEventsLimiter, async (req, res, next) => {
+        try {
+            const publishId = String(req.params.publishId);
+            const notFound = () => { res.status(404).setHeader("Cache-Control", "no-store").type("text/plain").send("Not found"); };
+            if (!/^[a-z0-9]{6,12}$/.test(publishId)) return notFound();
+            const deployment = await deploymentRepository.findByPublishId(publishId);
+            if (!deployment || deployment.status !== "live" || deployment.isAdminBlocked) return notFound();
+            if (!(await isSiteHost(req, publishId))) return notFound();
+            const [project, snapshot] = await Promise.all([
+                projectRepository.findById(deployment.projectId),
+                sitePolicySnapshots.findById(deployment.projectId, deployment.snapshotId),
+            ]);
+            if (!project || project.ownerUserId !== deployment.userId || !snapshot) return notFound();
+            const facts = siteLegalFactsOf({
+                siteName: project.name,
+                updatedAt: deployment.deployedAt ?? deployment.updatedAt,
+                artifacts: snapshot.artifacts,
+                serviceManifest: snapshot.serviceManifest,
+                formSettings: project.serviceConfig?.forms,
+                retentionDays: formSubmissionLimits().retentionDays,
+                ownHosts: [(req.hostname ?? "").toLowerCase()],
+                requestedLanguage: typeof req.query.lang === "string" ? req.query.lang : undefined,
+            });
+            res.status(200)
+                .setHeader("Cache-Control", "public, max-age=300")
+                .setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+                .setHeader("X-Content-Type-Options", "nosniff")
+                .type("html")
+                .send(renderSiteLegalPage(facts));
+        } catch (error) {
+            next(error);
+        }
+    });
+
     // A deploy stops the API with SIGTERM: write the last minute of counts before exiting
     // (Docker waits up to 10 s). Not in tests, where many routers are built and no signal comes.
     if (process.env.NODE_ENV !== "test" && !shutdownFlushRegistered) {
@@ -779,6 +818,8 @@ export function createPublishRoutes() {
         { method: "POST", pattern: /^\/p\/[a-z0-9]{6,12}\/_pf\/forms\/[^/]+\/submit$/ },
         // Runtime statistics beacons of the site (A1b/A2): bounded events, totals only.
         { method: "POST", pattern: /^\/p\/[a-z0-9]{6,12}\/_pf\/events$/ },
+        // The site's policy page (siteLegal.ts).
+        { method: "GET", pattern: /^\/p\/[a-z0-9]{6,12}\/_pf\/legal$/ },
         // Site data (D3b): the site's own records, read-only. ReadPublishedSiteData refuses any other site's.
         { method: "GET", pattern: /^\/p\/[a-z0-9]{6,12}\/_pf\/data\/[a-z][a-z0-9-]{0,31}(?:\/[a-z0-9-]{1,48})?$/ },
         { method: "GET", pattern: /^\/(?:data\/)?[^/]*$/ },
