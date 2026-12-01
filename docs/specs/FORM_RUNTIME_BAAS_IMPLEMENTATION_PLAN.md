@@ -1,6 +1,7 @@
 # Form Runtime + BaaS Delivery — Agent-executable Implementation Plan
 
-> Status: **proposal ready for planning; implementation not automatically authorized**
+> Status: **partly delivered** — form capture, the owner e-mail outbox and the data panel are
+> live ([FORMS_CAPTURE.md](FORMS_CAPTURE.md)); the remaining BaaS items are proposals, not authorized.
 > Date: 2026-07-13; architectural alignment: 2026-07-15
 > Parent spec: [BAAS_SERVICES_SPEC.md](BAAS_SERVICES_SPEC.md)
 > Current decision: [PLATFORM_CAPABILITY_RUNTIME.md](../architecture/PLATFORM_CAPABILITY_RUNTIME.md)

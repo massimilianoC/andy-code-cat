@@ -1,7 +1,7 @@
 # Super Admin — Workspace Platform Management
 
-**Status:** Planned → Implementation  
-**Branch:** `feat/superadmin-dashboard`  
+**Status:** implemented in large part (users, projects, analytics, e-mail log, model catalogue);
+open items are tracked in [ROADMAP.md](../project/ROADMAP.md) ("Superadmin backend fixes").  
 **Author:** Architecture team  
 **Date:** 2026-04-12
 

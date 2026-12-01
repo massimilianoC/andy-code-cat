@@ -3,54 +3,50 @@
 ## What To Read Before Coding
 
 1. `AGENTS.md` — non-negotiable rules, layer boundaries, isolation model
-2. `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md` — **binding** `AL-NNN` rules for artifact versioning, seed/branching, activation, publication and traceability; read before changing anything that creates, activates, publishes, exports or deletes a snapshot, and before adding any save path (AL-031)
-3. `docs/agents/PROMPTING_PIPELINE_AGENT_GUARDRAILS.md` — layer ownership map, frozen zones, PP-NNN rule IDs, and collision-prevention checklist for all agents touching the prompting pipeline
-4. `docs/specs/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` — active prompt-execution traceability remediation; read before changing prompting, Workshop prompt transparency, snapshots, or provider dispatch
-5. `docs/specs/VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md` — active P0/P1 authority for model selection locks, canonical briefs, optimization policy, and Vibe/Zero Effort/GodMode handoffs
-6. `docs/specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md` — current implementation order for the two SSOT refactors; read before adding an LLM resolver, fallback, optimizer, handoff, prompt storage, model UI, or notification
-7. `docs/DEVELOPMENT_PLAN.md` — current development plan with milestones and status (`R1` delivered, `R2`/`R3` active)
-8. `docs/architecture/BOOTSTRAP_ARCHITECTURE.md` — current codebase structure
-9. `docs/architecture/PIPELINE_LAYERS.md` — 2-layer architecture and transition mechanism
-10. `docs/security/SECURITY_BASELINE.md` — auth and isolation baseline
-11. `docs/guides/GITFLOW_RELEASE_POLICY.md` — branch governance, release flow, `RELEASE_VERSION`
-12. `docs/guides/AGENT_RELEASE_CHECKLIST.md` — operational checklist for branch, commit, merge, release, hotfix
-13. `docs/runbooks/TESTABLE_STEPS.md` — testable steps for each milestone
-14. `docs/specs/PRESET_TYPED_SPECS.md` — catalog of 16 presets (14 active, 2 hidden: `freerunner`, `data-dashboard`) with `outputSpec` and `systemPromptModule`
-15. `docs/specs/PROMPTING_SERVICE_PLATFORM_SPEC.md` — reusable prompt-task infrastructure, task routing, audit logging, and admin governance for prompt-driven helpers
-16. `docs/specs/EXPORT_AND_PUBLISH_SPEC.md` — ZIP export + web publishing specification
-17. `docs/project/PRODUCT_VISION.md` — current product vision and July 2026 direction lock
-18. `docs/specs/TEMPLATE_SKILLS_INJECTION_PLAN.md` — filesystem-first Layer S template-skills architecture and runtime strategy
-19. `docs/specs/TEMPLATE_SKILLS_LAYER_S_POLICY.md` — Layer S ownership, filesystem source of truth, validation workflow, and impact rubric
-20. `docs/specs/TEMPLATE_SKILLS_LAYER_S_IMPLEMENTATION.md` — implemented Layer S resolver, env flags, prompt trace, DB logging, and Docker packaging
-21. `docs/architecture/PLATFORM_CAPABILITY_RUNTIME.md` — current deferred-R4 decision for declarative service manifests, runtime ownership, multi-tenant data scope, Forms Inbox and secure capability rollout
+2. `docs/project/ROADMAP.md` — **Active Backlog**: what is being built now and what is pending
+3. `docs/releases/RELEASE_NOTES.md` — what shipped, newest first
+4. `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md` — **binding** `AL-NNN` rules for versions, activation, publication and traceability; read before adding any save, publish or export path (AL-031)
+5. `docs/agents/PROMPTING_PIPELINE_AGENT_GUARDRAILS.md` — layer ownership, frozen zones, `PP-NNN` rules for anyone touching the prompting pipeline
+6. `docs/SSOT_STATUS.md` — live status of the prompt and model-routing single sources of truth
+7. `docs/architecture/BOOTSTRAP_ARCHITECTURE.md` — codebase structure and runtime overview
+8. `docs/specs/ANDY_RUNTIME.md` — the platform runtime `window.Andy` in generated artifacts: modules, markers (`data-andy-*`), delivery (preview, publish, ZIP kit)
+9. `docs/specs/BACKGROUND_RUNS.md` — the worker and its MongoDB queue: Vibe auto-mode runs and workspace turns
+10. `docs/specs/PROJECT_DATA_STORE.md`, `docs/specs/PROJECT_DATA_PANEL.md`, `docs/specs/PROJECT_HUB_SPEC.md` — project data (forms, Arcade, records), the owner's data panel, the project hub
+11. `docs/specs/FORMS_CAPTURE.md` — forms stored for the owner, owner e-mail, GDPR requests
+12. `docs/specs/EXPORT_AND_PUBLISH_SPEC.md` and `docs/guides/PUBLISHED_SITE_ADDRESSES.md` — ZIP export kit, publishing, site addresses (path and subdomain modes)
+13. `docs/specs/FOCUSED_EDIT_SPEC.md` — focused edits and the whole-version context of follow-ups
+14. `docs/specs/ARTIFACT_SCANNER.md` — deterministic profile and diagnostics of every version
+15. `docs/security/SECURITY_BASELINE.md` — auth and isolation baseline
+16. `docs/guides/GITFLOW_RELEASE_POLICY.md`, `docs/guides/AGENT_RELEASE_CHECKLIST.md`, `docs/guides/PUBLIC_REPO_CHECKLIST.md` — branches, releases, what never goes into this public repository
+17. `docs/runbooks/TESTABLE_STEPS.md` — testable steps per milestone
+18. `docs/specs/PRESET_TYPED_SPECS.md`, `docs/specs/PROMPTING_SERVICE_PLATFORM_SPEC.md`, `docs/specs/TEMPLATE_SKILLS_LAYER_S_POLICY.md` — presets, prompt tasks, template skills
+19. `docs/project/PRODUCT_VISION.md` — product direction
+
+Documents under `docs/archive/` are historical and never authoritative.
 
 ---
 
 ## Active Development Focus
 
-The current focus is no longer first-time R1 delivery.
-Use `docs/DEVELOPMENT_PLAN.md` and `docs/project/ROADMAP.md` as the source of truth for milestone status.
+Beta, deployed and in daily use (see `RELEASE_VERSION`). Shipped from 2026.11.30 to 2026.12.01:
 
-Current active platform tracks:
+- **One platform runtime, `window.Andy`**, injected deterministically at every delivery: forms
+  (capture and mailto), multi-page sites (`Andy.site`), data lists from project records
+  (`Andy.data`), Arcade games, anonymous runtime statistics, legal links (`data-andy-legal`).
+- **Project data**: form submissions, Arcade scores and saves, owner-edited records; the project
+  hub (INFO, BRIEF, DATI, ANALYTICS, MEDIA) with filters, exports, export register, GDPR requests.
+- **Owner e-mail** for each form submission through a persistent outbox; in-app notifications.
+- **Anonymous site analytics** (visits, sources, pages, form outcomes, JavaScript errors).
+- **Background runs**: Vibe auto-mode (with attachments) and workspace chat turns on the worker.
+- **Publishing** on one origin per site (subdomain mode), the export kit, the site policy page.
+- **Data files** (CSV, Excel, JSON, XML, SQL) digested as attachment context.
 
-- **R2 - Observability and cost visibility**: execution logs, usage summaries, dashboard surfaces, operational auditability
-- **R3 - Publish hardening and domain management**: path publish stabilization, slug/domain controls, nginx/SSL completion
-- **R2/R3 verification gate**: VibeCore -> enrichment -> workspace -> export/publish traceability before widening runtime scope
-- **Template Skills / Layer S**: filesystem resolver is implemented; runtime reads Markdown files from `docs/skills/template-skills/by-template/<presetId>/`, seed manuals live under `seed-catalog/`, and `template-skill-map.json` remains a validation/documentation map
-- **Artifact Media Orchestrator continuation**: media resolution reliability, trace completeness, resolver expansion, browser E2E
-- **Guided entry / Guided Mode / VibeCore evolution**: additive intake flows that reuse the same backend orchestration and project model
+Now: an extensive testing round of the above. Next, in the roadmap's pending list: the
+"Trova e modifica" assistant (prerequisite: focused edits on the whole version), the read-only
+dataset SDK, web references as generation context, platform terms and the GDPR register.
 
-BaaS remains a deferred R4 direction beyond the explicitly activated mailto v1 form foundation.
-`docs/architecture/PLATFORM_CAPABILITY_RUNTIME.md` records the target architecture and supersedes
-older generated-SDK mechanics. For the bounded capability, follow
-`docs/specs/FORM_RUNTIME_MAILTO_FOUNDATION.md`; do not add a public router, capture, SMTP,
-arbitrary external endpoints or further BaaS services without a newer roadmap update.
-
-The mailto foundation uses `prepareArtifactServices()` plus an allowlisted `runtime-plan-v1`.
-Platform core/config/forms/mailto scripts stay separate from generated `artifacts.js`; invalid
-generated JS is blocked before activation, publish, and ZIP export.
-
-When touching prompting code, treat the prompt architecture as an implemented foundation to extend carefully, not as an unbuilt milestone.
+When touching prompting code, treat the prompt architecture as an implemented foundation to extend
+carefully, not as an unbuilt milestone.
 
 ---
 
@@ -203,35 +199,6 @@ When resuming work, check these likely gap areas first:
 - Admin notification dashboard/filter UI.
 - Media inspector trace/media-key picker when the selected DOM node no longer has `data-media-key`.
 
-### To build (in priority order)
-
-| Milestone | Component | Dependencies |
-| --- | --- | --- |
-| M0.5 | Focused Asset Control (`focusContext`, inspect preview, code selection) | ✅ DONE |
-| M1 | `contextStats` in the LLM response | none |
-| M1 | `Job` entity + `MongoJobRepository` | none |
-| M1 | `POST /generate` stub + `GET /jobs/:id` | Job entity |
-| M2 | `PrepromptProfile` entity + CRUD | none |
-| M2 | `LayerComposer` (Nunjucks + JSONata) | PrepromptProfile |
-| M2 | `PrepromptEngine.process()` | LayerComposer |
-| M3 | BullMQ setup + `QueueService` | Redis in docker-compose |
-| M3 | `GenerationWorker` | BullMQ + PrepromptEngine |
-| M3 | `GET /jobs/:id/logs` SSE | GenerationWorker |
-| M4a | `ExportRecord` schema + `ExportProjectZip` use-case | M3 (dist/) |
-| M4a | `POST /export/zip` + `GET /download/:token` (signed JWT) | ExportProjectZip |
-| M4a | Post-processor: separate inline CSS/JS, identify asset placeholders | ExportProjectZip |
-| M4b | nginx service in `docker-compose.yml` + `nginx/nginx.conf` + template vhost | none |
-| M4b | `NginxController` (dockerode, reload via socket) | nginx in Docker |
-| M4b | `SubdomainAllocation` schema + `SiteDeployment` schema | none |
-| M4b | `SubdomainGenerator` (wordlist adj×nouns×N, uniqueness) | SubdomainAllocation |
-| M4b | `PublishProject` use-case (type: random) + `DeployWorker` | NginxController + schemas |
-| M4b | `SubdomainCleanupWorker` (BullMQ repeat every 1h, removes expired items) | DeployWorker |
-| M4b | `POST /projects/:id/publish` + `GET /deployments/:id` | PublishProject |
-| M4c | `GET /subdomains/check` (uniqueness + blacklist + format) | SubdomainAllocation |
-| M4c | extended `PublishProject` use-case (type: reserved, quota check) | M4b |
-| M4c | `DELETE /deployments/:id` (release subdomain + nginx cleanup) | M4b |
-| M5 | `CreditService` + `CreditTransaction` | Job entity |
-
 ---
 
 ## Implementation Boundaries
@@ -253,7 +220,6 @@ When resuming work, check these likely gap areas first:
 - Do not mix domain logic into infra adapters
 - Do not create global state for tenant context
 - Do not hardcode secrets in source code
-- Do not start jobs without checking available credits (from M5 onward)
 
 ## CRITICAL: Docker Stack Safety (read before any Docker command)
 
@@ -287,34 +253,29 @@ To change token limits or API keys: edit `.env.docker` + run `docker compose -f 
 ```text
 domain/entities/Job.ts                    ← pure TypeScript interface
 domain/repositories/JobRepository.ts     ← repository interface
-infra/repositories/MongoJobRepository.ts ← Mongoose implementation
+infra/repositories/MongoJobRepository.ts ← MongoDB driver implementation
 application/use-cases/CreateJob.ts       ← use case
 presentation/http/routes/jobRoutes.ts    ← HTTP route
 packages/contracts/src/job.ts            ← Zod schema
 ```
 
-### New BullMQ worker
+### New background work
+
+There is no separate queue service: background work is a `BackgroundRun` of a new kind, carried by
+the worker (`apps/api/src/worker.ts`) through the MongoDB queue (`docs/specs/BACKGROUND_RUNS.md`).
 
 ```text
-application/workers/GenerationWorker.ts  ← worker logic (uses domain + infra)
-application/services/QueueService.ts     ← BullMQ initialization
+application/background/<Kind>RunSteps.ts   ← the steps of the kind (one use case per step)
+application/background/BackgroundRunStepsByKind.ts ← registers the kind
+background/composeBackgroundRunSteps.ts    ← wires repositories and use cases
 ```
 
-Workers must:
-
-1. Update `Job.status` at each state change
-2. Emit SSE events via `JobEventEmitter`
-3. Charge credits before each stage
-4. Handle timeouts with SIGTERM + SIGKILL
-5. Write structured logs (pino)
+Steps must be resumable (a step can run again after a lease is lost), act only inside the run's
+project (`run.userId`, `run.projectId`), honour the abort signal, and record failures with a code.
 
 ---
 
 ## Seed Requirements
 
-The seed script (`npm run seed`) must remain idempotent and create:
-
-- A default owner user
-- A default project for that user
-- From M2 onward: at least 2 default preprompt profiles (`landing-page-standard`, `mini-site-portfolio`)
-- From M5 onward: initial credit balance for the seed user (for example, 50 credits)
+The seed script (`npm run seed`) is for development stacks only and must remain idempotent: a
+default owner user and a default project for that user. Never run it on a deploy stack.

@@ -7,7 +7,7 @@ import type { PipelineStage } from "./pipelineRun";
 
 /**
  * Canonical prompt-execution vocabulary (I4/I5 of the SSOT program — see
- * docs/specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md).
+ * docs/archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md).
  *
  * `LlmPromptingTrace` (./llm.ts) remains the canonical shape for "what prompt was actually
  * sent" — this file does not redefine it, it extends/reuses it so there is exactly one place

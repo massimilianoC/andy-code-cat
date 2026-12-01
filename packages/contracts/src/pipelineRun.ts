@@ -10,8 +10,8 @@ import {
 
 /**
  * `PipelineRun` aggregate contracts (I5 of the SSOT program — see
- * docs/specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md, section 3,
- * and docs/SSOT_REFACTOR_PROGRESS.md's U1/U3 sequencing).
+ * docs/archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md, section 3,
+ * and docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md's U1/U3 sequencing).
  *
  * Additive and unconsumed in this batch: nothing in apps/api or apps/web imports these types
  * yet. They exist so later increments (U2 onward) have a single vocabulary to build against.

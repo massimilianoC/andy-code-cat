@@ -186,12 +186,12 @@ call, not an agent's):**
 
 | Document | Why |
 |---|---|
-| `docs/SSOT_REFACTOR_PROGRESS.md` | The "resume here" tracker. Its remaining work (`I18`–`I20`) is defined nowhere; §4 above replaces it. |
-| `docs/specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md` | The `U0`–`U5` programme. `U0`–`U5` are executed except the journal linkage in §4.2. Still labelled "priorità immediata". |
-| `docs/specs/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` | Diagnosis of a problem that has since been fixed. Still labelled "active remediation plan". |
-| `docs/specs/VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md` | Same, for the Kimi→MiniMax→DeepSeek substitution regression. That regression cannot recur on the locked path. |
-| `docs/specs/ARTIFACT_LIFECYCLE_EXECUTION_PLAN.md` | Batch plan whose batches all landed. Its conformance table is duplicated, and better maintained, in the spec itself. |
-| `docs/specs/PROMPT_LAYER_SSOT_EXECUTION_PLAN.md` | Already self-labelled historical; kept pointing at a document this one now replaces. |
+| `docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md` | The "resume here" tracker. Its remaining work (`I18`–`I20`) is defined nowhere; §4 above replaces it. |
+| `docs/archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md` | The `U0`–`U5` programme. `U0`–`U5` are executed except the journal linkage in §4.2. Still labelled "priorità immediata". |
+| `docs/archive/ssot/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` | Diagnosis of a problem that has since been fixed. Still labelled "active remediation plan". |
+| `docs/archive/ssot/VIBE_TO_GODMODE_MODEL_SSOT_REGRESSION_ANALYSIS_2026-08-18.md` | Same, for the Kimi→MiniMax→DeepSeek substitution regression. That regression cannot recur on the locked path. |
+| `docs/archive/plans/ARTIFACT_LIFECYCLE_EXECUTION_PLAN.md` | Batch plan whose batches all landed. Its conformance table is duplicated, and better maintained, in the spec itself. |
+| `docs/archive/ssot/PROMPT_LAYER_SSOT_EXECUTION_PLAN.md` | Already self-labelled historical; kept pointing at a document this one now replaces. |
 
 **Keep — still authoritative:**
 
@@ -211,7 +211,7 @@ call, not an agent's):**
 **Stale status lines a human should correct in place (not edited by this pass):**
 
 - `docs/project/ROADMAP.md:154` — says "I0-I15 landed … I16-I20 remain". `I16`/`I17` landed in PR #75.
-- `docs/DEVELOPMENT_PLAN.md:81`, `:227`–`:229` — names the three retired documents as current authority.
+- `docs/archive/plans/DEVELOPMENT_PLAN.md:81`, `:227`–`:229` — names the three retired documents as current authority.
 - `docs/agents/CODE_AGENT_INDEX.md:8`–`:10` — same, in the agent reading order. This is the one that
   matters most, because it is what every agent reads first.
 
@@ -294,7 +294,7 @@ All paths relative to the repository root. Line numbers as of `dec8f42`.
 - Journal not joined to the run: `apps/api/src/domain/entities/PromptExecutionLog.ts:20`–`:59` — no
   `pipelineRunId`, `snapshotId` or cost-record id. `grep -r pipelineRunId apps/api/src` matches no
   entity, repository or infra file. Contrast with the requirement in
-  `docs/specs/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md` §3, last line.
+  `docs/archive/ssot/SSOT_PROMPTING_AND_MODEL_ROUTING_IMPLEMENTATION_PROGRAM_2026-08-18.md` §3, last line.
 - Dead legacy handoff: read at `apps/web/app/workspace/[projectId]/page.tsx:283` and `:645`–`:670`;
   `grep -r "pipeline_handoff_" apps/web` returns only those two read sites — nothing writes it.
 - `I8` shadow instrumentation still wired: `VibeClassify.ts:15`, `VibePrefill.ts:15`,
@@ -304,7 +304,7 @@ All paths relative to the repository root. Line numbers as of `dec8f42`.
 - `AL-027`: `grep` for `promptExecutionId` under `apps/api/src/application/cost` and
   `domain/entities/CostTransaction.ts` returns nothing.
 - `I18`–`I20` undefined: `grep -rn "I18\|I19\|I20" docs` returns only i18n filenames plus
-  `docs/SSOT_REFACTOR_PROGRESS.md:57`–`:64` and `docs/project/ROADMAP.md:154`. No document defines
+  `docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md:57`–`:64` and `docs/project/ROADMAP.md:154`. No document defines
   them.
 
 ### Tests run on 2026-08-31 (all passing)

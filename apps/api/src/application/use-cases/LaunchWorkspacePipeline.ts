@@ -7,7 +7,7 @@ import { buildCanonicalGenerationBrief } from "../prompting/buildCanonicalGenera
 import { tracePipeline } from "../services/PipelineTrace";
 
 /**
- * I12 of the SSOT program (see docs/SSOT_REFACTOR_PROGRESS.md). This is the first use case in
+ * I12 of the SSOT program (see docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md). This is the first use case in
  * the whole program that actually calls `PipelineRunRepository.attachCanonicalBrief()` — the
  * `PipelineRun` aggregate has existed since I7 but nothing wrote a real run+brief pair until now.
  *

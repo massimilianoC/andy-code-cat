@@ -369,5 +369,5 @@ this section.
 - `docs/specs/FOCUSED_EDIT_SPEC.md` — focused-edit mechanics; its `isActive` invariant is restated here as AL-018
 - `docs/specs/WYSIWYG_EDIT_MODE_SPEC.md` — WYSIWYG mechanics; its single-exit-point rule is AL-007
 - `docs/specs/EXECUTION_LOG_SPEC.md` — event record shapes; `parentSnapshotId` is defined there as "the previous active snapshot"
-- `docs/specs/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` — P1 execution-id linkage, formalised here as AL-026/027/028
+- `docs/archive/ssot/PROMPT_EXECUTION_SSOT_REFACTOR_ANALYSIS_2026-08-18.md` — P1 execution-id linkage, formalised here as AL-026/027/028
 - `docs/specs/EXPORT_AND_PUBLISH_SPEC.md` — export and publish mechanics

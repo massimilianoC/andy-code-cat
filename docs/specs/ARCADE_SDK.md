@@ -1,6 +1,6 @@
 # Arcade SDK (`window.AndyArcade` v4)
 
-**Status:** implemented, branch `feat/arcade-mobile-sdk`
+**Status:** implemented, in production since release 2026.11.28.3 (v4 in 2026.11.30.9); delivered as the `arcade` module of the platform runtime ([ANDY_RUNTIME.md](ANDY_RUNTIME.md))
 **Source:** `packages/contracts/src/arcade.ts` (runtime, message contract, helpers)
 **Related:** [ARCADE_MODE_MVP.md](ARCADE_MODE_MVP.md), [PLATFORM_CAPABILITY_RUNTIME.md](../architecture/PLATFORM_CAPABILITY_RUNTIME.md)
 

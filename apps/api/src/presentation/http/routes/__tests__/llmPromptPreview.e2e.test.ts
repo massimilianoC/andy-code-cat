@@ -1,6 +1,6 @@
 /**
  * E2E "golden" characterization test for GET /projects/:projectId/llm/prompt-preview
- * (I10 of the SSOT program — see docs/SSOT_REFACTOR_PROGRESS.md).
+ * (I10 of the SSOT program — see docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md).
  *
  * prompt-preview is a dry-run of the EXACT same resolver/composer
  * (`ResolvePromptExecution`, extracted from `llmRoutes.ts`'s former `resolveContext()`) that

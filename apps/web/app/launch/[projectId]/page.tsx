@@ -512,7 +512,7 @@ function Step3Content({ form, onChange, onSubmit, onBack, submitting, error, tog
 
 // ─── Step config ──────────────────────────────────────────────────────────────
 // Structured brief text is no longer built client-side (see I9 of the SSOT program,
-// docs/SSOT_REFACTOR_PROGRESS.md): the server's buildCanonicalGenerationBrief is now the single
+// docs/archive/ssot/SSOT_REFACTOR_PROGRESS.md): the server's buildCanonicalGenerationBrief is now the single
 // source of truth, and this page uses `briefResult.normalizedBrief` verbatim instead of
 // reconstructing a second, differently-formatted copy from raw form state.
 

@@ -3,7 +3,7 @@
 > **Date:** 2026-11-30
 > **Base:** `develop@a741cfa` (release 2026.11.30.11) for the code; the beta server database for
 > the outputs (read-only, Appendix A).
-> **Builds on:** [ARTIFACT_PATTERNS_SDK_ANALYSIS_2026-11-30.md](ARTIFACT_PATTERNS_SDK_ANALYSIS_2026-11-30.md)
+> **Builds on:** [ARTIFACT_PATTERNS_SDK_ANALYSIS_2026-11-30.md](../archive/research/ARTIFACT_PATTERNS_SDK_ANALYSIS_2026-11-30.md)
 > ("the analysis") and [SDK_PLAN_REVIEW_2026-11-30.md](SDK_PLAN_REVIEW_2026-11-30.md) ("the plan
 > review"). Their phase names (P0, M1, P1, L1, E1, R0, P2, M2, S1, P4a, D3a, D3b) are used unchanged.
 > **Scope:** Part 1 measures what the system prompt costs and what the models do with it, and
@@ -15,39 +15,40 @@
 
 ---
 
-## Stato al 2026-12-01 (branch `feat/prompt-slimming`)
+## Status on 2026-12-01 (branch `feat/prompt-slimming`)
 
-Applicato, per decisione del proprietario (2026-11-30) e dalle voci sicure del §4:
+Applied, by owner decision (2026-11-30) and from the safe items of §4:
 
-- Alpine, GSAP e Chart.js tolti dal catalogo (Layer E), dalla guida alla scelta e dal Layer A; i
-  grafici dei preset infographic e data-dashboard usano la skill `dataviz-svg` (SVG inline).
-- CSS vanilla di default; Tailwind solo quando la richiesta lo chiede esplicitamente (K-1).
-- M-1: regole di codifica JSON in quattro righe, con gli escape corretti nel testo composto e un
-  test che lo verifica; il blocco "MANDATORY SPLIT" è unito a queste righe.
-- D-1 tabella di accoppiamento sostituita da una riga; K-2 Google Fonts ammesso; K-4 eccezione
-  onclick tolta; K-9 "prefer leveraging approved CDN libraries" tolto.
-- D-3, D-4: dal Layer P tolte le righe ripetute (formato, wrapper, escape, 30 KB) e gli obiettivi
-  di token; resta il tetto massimo.
-- D-5: tolte le righe su commenti HTML (già rimossi al salvataggio) e indentazione.
-- D-8: `creative-canvas-p5` tolto dalla cartella videogame.
+- Alpine, GSAP and Chart.js removed from the catalogue (Layer E), from the selection guide and from
+  Layer A; the charts of the infographic and data-dashboard presets use the `dataviz-svg` skill
+  (inline SVG).
+- Vanilla CSS by default; Tailwind only when the request asks for it explicitly (K-1).
+- M-1: JSON encoding rules in four lines, with the correct escapes in the composed text and a test
+  that checks them; the "MANDATORY SPLIT" block is merged into these lines.
+- D-1 pairing table replaced by one line; K-2 Google Fonts allowed; K-4 onclick exception removed;
+  K-9 "prefer leveraging approved CDN libraries" removed.
+- D-3, D-4: repeated lines removed from Layer P (format, wrapper, escapes, 30 KB) and the token
+  targets; the hard cap stays.
+- D-5: lines about HTML comments (already removed on save) and indentation removed.
+- D-8: `creative-canvas-p5` removed from the videogame folder.
 
-Il gate `promptContradictions.test.ts` vieta ora Alpine, GSAP e Chart.js in tutti i testi composti.
-Prompt composto del preset di test: da 36.875 a 31.481 caratteri. Non toccati: Layer C (M-8),
-skill visive (M-5), media contract (D-2), composizione per famiglia (F-1, F-2), da fare in seguito.
-I progetti con un template di prompt salvato in `llm_prompt_configs` mantengono il loro testo.
+The `promptContradictions.test.ts` gate now forbids Alpine, GSAP and Chart.js in every composed
+text. Composed prompt of the test preset: from 36,875 to 31,481 characters. Not touched: Layer C
+(M-8), visual skills (M-5), media contract (D-2), per-family composition (F-1, F-2), for later.
+Projects with a prompt template saved in `llm_prompt_configs` keep their text.
 
-## 0. Sintesi per il proprietario (italiano)
+## 0. Summary for the owner
 
-1. **Il prompt di sistema pesa 28–42 mila caratteri (7–10,6 mila token) prima del brief**, e in produzione arriva a 42–49 mila. Il 60–89% è identico per tutti i preset (Layer A, E e la policy di budget): un sito riceve le istruzioni per Phaser e A-Frame, un gioco quelle per AOS e Swiper.
-2. **La stessa regola è scritta più volte.** Il contratto delle immagini compare tre volte, il formato della risposta in tre layer, la navigazione ad ancore in tre. Il brief guidato viene inviato due volte nello stesso turno (nel Layer C e come messaggio utente) in 20 primi turni su 27.
-3. **C'è un errore nel testo che arriva al modello:** gli esempi sulle sequenze di escape JSON del Layer E perdono le barre rovesciate durante la composizione, così l'esempio marcato "sbagliato" è JSON valido e quello marcato "giusto" non lo è. I modelli producono comunque JSON valido (38 su 38), quindi quel blocco si può ridurre a tre righe corrette.
-4. **Le regole precise e a forma di API vengono rispettate, quelle generiche no.** Rispettate: un solo `script.js`, apici singoli, segnaposto delle immagini, niente `localStorage`, chiamate `AndyArcade` (3 giochi su 3 dopo il nuovo prompt, contro 0 su 19 prima). Ignorate: HTML sotto 30 KB (13 su 38 lo superano), niente commenti HTML (19 su 38 li hanno), immagini lazy (7 su 16), link che portano davvero da qualche parte (12 siti su 24 hanno `href="#"`).
-5. **Il Layer V dei form non ha ancora consegnato un form funzionante:** tre generazioni lo avevano nel prompt, zero hanno prodotto slot e manifest validi. In un caso il manifest è stato scartato per un campo di troppo e il sito è andato online con lo slot vuoto (corretto il giorno stesso con la riparazione automatica). Conferma la direzione: ciò che si può controllare o riparare in modo deterministico non va chiesto al modello.
-6. **Il costo maggiore non è nel prompt ma nelle modifiche successive:** ogni modifica non focalizzata riscrive l'intero artifact (mediana 21,7 mila token di output, come una prima generazione) partendo da un contesto troncato a 16.000 caratteri, in 21 casi su 21. Nei giochi il JavaScript non rientra mai nel contesto. Va trattato come difetto, non come ottimizzazione.
-7. **Risparmio proponibile sul prompt: tra il 50 e il 57%** (sito da 9,2 a circa 4,0 mila token, gioco da 10,6 a circa 5,3 mila), più circa 1.500 token al primo turno togliendo il brief doppio. Sull'output: una lista di 12 schede occupava il 43% dell'HTML di un sito; con le liste dati dell'SDK scende a un solo modello di scheda (stima: 4.700 token in meno su quel sito).
-8. **Scanner M1:** 65 controlli deterministici con criterio di esito, più cinque prove dinamiche per il batch di stress. Ogni artifact riceve un profilo e un punteggio; il batch è superato solo se form, pagine e giochi usano l'SDK senza codice doppio.
-9. **Contratti:** le pagine usano `data-andy-page` e link `#/id`, senza una riga di routing scritta dal modello (circa 100 token di prompt). I dati del sito si dichiarano nel manifest v2, il proprietario li approva al publish, il sito legge solo i record pubblicati e i campi pubblici. Il kit di export ha tre cartelle (`site/`, `data/`, `server/`): il sito si apre anche con doppio clic, il server incluso (Node, zero dipendenze) salva form e salvataggi nei file del dump.
-10. **Ordine:** M1 e il batch di riferimento subito; kit di export con form e Arcade appena P2 è pronto, prima delle pagine; poi pagine, poi dati del sito, che si agganciano allo stesso adattatore senza toccare il kit.
+1. **The system prompt weighs 28–42 thousand characters (7–10.6 thousand tokens) before the brief**, and reaches 42–49 thousand in production. 60–89% of it is identical for every preset (Layers A, E and the budget policy): a site receives the instructions for Phaser and A-Frame, a game those for AOS and Swiper.
+2. **The same rule is written several times.** The image contract appears three times, the response format in three layers, anchor navigation in three. The guided brief is sent twice in the same turn (in Layer C and as the user message) in 20 first turns out of 27.
+3. **There is an error in the text the model receives:** the JSON escape examples of Layer E lose their backslashes during composition, so the example marked "wrong" is valid JSON and the one marked "right" is not. The models produce valid JSON anyway (38 of 38), so that block can shrink to three correct lines.
+4. **Precise, API-shaped rules are followed; generic ones are not.** Followed: one `script.js`, single quotes, image placeholders, no `localStorage`, `AndyArcade` calls (3 games of 3 after the new prompt, against 0 of 19 before). Ignored: HTML under 30 KB (13 of 38 exceed it), no HTML comments (19 of 38 have them), lazy images (7 of 16), links that actually lead somewhere (12 sites of 24 have `href="#"`).
+5. **The forms Layer V has not delivered a working form yet:** three generations had it in the prompt, none produced a valid slot and manifest. In one case the manifest was dropped for one field too many and the site went live with an empty slot (fixed the same day by the automatic repair). This confirms the direction: what can be checked or repaired deterministically should not be asked of the model.
+6. **The largest cost is not the prompt but the follow-up edits:** every non-focused edit rewrites the whole artifact (median 21.7 thousand output tokens, like a first generation) starting from a context cut at 16,000 characters, in 21 cases of 21. In games the JavaScript never fits in the context. It must be treated as a defect, not an optimisation.
+7. **Saving that can be proposed on the prompt: 50–57%** (site from 9.2 to about 4.0 thousand tokens, game from 10.6 to about 5.3 thousand), plus about 1,500 tokens on the first turn by removing the duplicated brief. On the output: a list of 12 cards took 43% of a site's HTML; with the SDK data lists it becomes a single card template (estimate: 4,700 fewer tokens on that site).
+8. **M1 scanner:** 65 deterministic checks with pass criteria, plus five dynamic probes for the stress batch. Every artifact gets a profile and a score; the batch passes only if forms, pages and games use the SDK without duplicated code.
+9. **Contracts:** pages use `data-andy-page` and `#/id` links, with no routing line written by the model (about 100 prompt tokens). Site data is declared in manifest v2, the owner approves it at publish, the site reads only published records and public fields. The export kit has three folders (`site/`, `data/`, `server/`): the site opens with a double click, the included server (Node, zero dependencies) saves forms and saves to the dump files.
+10. **Order:** M1 and the reference batch now; export kit with forms and Arcade as soon as P2 is ready, before pages; then pages, then site data, which plug into the same adapter without touching the kit.
 
 ---
 
