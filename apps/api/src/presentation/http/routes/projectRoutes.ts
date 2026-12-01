@@ -36,6 +36,8 @@ import { signRefreshToken, verifyRefreshToken } from "../../../infra/security/jw
 import type { RequestWithContext } from "../types";
 import { countProjectDataByOwner } from "../../../application/projectData/countProjectDataByOwner";
 import { SetProjectCover } from "../../../application/projects/SetProjectCover";
+import { SnapshotThumbnailJob } from "../../../application/services/SnapshotThumbnailJob";
+import { withConfiguredFormRuntime } from "../../../application/use-cases/CommitArtifactVersion";
 import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
 import { MongoLeaderboardRepository } from "../../../infra/repositories/MongoLeaderboardRepository";
 import { MongoArcadeStateRepository } from "../../../infra/repositories/MongoArcadeStateRepository";
@@ -150,6 +152,25 @@ export function createProjectRoutes(): Router {
             });
 
             res.json({ projects: enriched });
+
+            // Self-healing previews: an active version whose screenshot failed (a transient capture
+            // error) gets a new attempt when its owner opens the library — two per request, after
+            // the answer, never twice at once nor sooner than 30 min after a failure.
+            const missing = projects
+                .filter((p) => { const snap = activeSnapshotMap.get(p.id); return snap && !snap.thumbnailPath; })
+                .slice(0, 2);
+            for (const project of missing) {
+                const snapshotId = activeSnapshotMap.get(project.id)!.id;
+                void previewSnapshotRepository.findById(project.id, snapshotId).then((snapshot) => {
+                    if (!snapshot?.artifacts.html || snapshot.thumbnailPath) return;
+                    SnapshotThumbnailJob.schedule(
+                        project.id,
+                        snapshot.id,
+                        withConfiguredFormRuntime(snapshot, project.serviceConfig?.forms, "inline-preview").artifacts,
+                        previewSnapshotRepository,
+                    );
+                }).catch(() => { /* the next library visit tries again */ });
+            }
         } catch (error) {
             next(error);
         }

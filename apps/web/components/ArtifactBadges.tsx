@@ -13,11 +13,12 @@ export function ArtifactBadges({ status }: { status?: ProjectArtifactStatus }) {
     const { t } = useTranslation();
     if (!status) return null;
     const { artifact, forms } = status;
-    if (!artifact) {
-        return <Badge variant="outline" className="h-auto px-1.5 py-0.5 text-xs" title={t("card.badge.legacyHint")}>{t("card.badge.legacy")}</Badge>;
-    }
+    // A version without a profile (not analysed yet) shows no badge: the owner decided that
+    // everything existing is alpha, so no "legacy" label (profiles are backfilled).
+    if (!artifact) return null;
     const chips: Array<{ key: string; label: string }> = [];
-    if (artifact.pages > 0) chips.push({ key: "pages", label: t("card.badge.pages", { count: artifact.pages }) });
+    if (artifact.capabilities.includes("arcade")) chips.push({ key: "arcade", label: t("card.badge.arcade") });
+    if (artifact.pages > 1) chips.push({ key: "pages", label: t("card.badge.multipage", { count: artifact.pages }) });
     if (artifact.capabilities.includes("data-lists")) chips.push({ key: "data", label: t("card.badge.data") });
     if (artifact.capabilities.includes("sound")) chips.push({ key: "sound", label: t("card.badge.sound") });
     return (

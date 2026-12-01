@@ -576,6 +576,10 @@ export default function DashboardPage() {
                                     onDelete={handleDelete}
                                     onCopyPrompt={handleCopyPrompt}
                                     onOpenSettings={(project) => setHubProject({ project, location: { tab: "info" } })}
+                                    template={(() => {
+                                        const preset = presetCatalog.find((item) => item.id === p.presetId);
+                                        return preset ? { label: preset.labelIt || preset.label, category: preset.categoryLabel } : undefined;
+                                    })()}
                                     onOpenData={(project) => setHubProject({ project, location: { tab: "dati" } })}
                                 />
                             ))}
