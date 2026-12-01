@@ -43,7 +43,17 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
     const number = (n: number) => n.toLocaleString(i18n.language || undefined);
     const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(i18n.language || undefined, { day: "numeric", month: "short" });
     const max = useMemo(() => Math.max(1, ...(report?.days ?? []).map((d) => d.views)), [report]);
-    const mobileShare = report && report.totals.views > 0 ? Math.round((report.totals.mobile / report.totals.views) * 100) : 0;
+    // Everything but "views" and "internal" is about external visitors: the owner's own views
+    // (from the network they use the app from) are counted apart and kept out of the rest.
+    const externalViews = report ? Math.max(0, report.totals.views - report.totals.internalViews) : 0;
+    const mobileShare = externalViews > 0 ? Math.round(((report?.totals.mobile ?? 0) / externalViews) * 100) : 0;
+    const repeatViews = report ? Math.max(0, externalViews - report.totals.uniques) : 0;
+    const sourceLabel = (domain: string) =>
+        domain === "direct" ? t("hub.visits.direct")
+            : domain === "site" ? t("hub.visits.sourceSite")
+                : domain === "app" ? t("hub.visits.sourceApp")
+                    : domain === "other" ? t("hub.visits.other")
+                        : domain;
 
     // Chart geometry (viewBox units; the SVG scales to its container).
     const days = report?.days ?? [];
@@ -76,12 +86,16 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
                 <>
                     <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         {[
-                            { label: t("hub.visits.views"), value: number(report.totals.views) },
-                            { label: t("hub.visits.uniques"), value: number(report.totals.uniques) },
-                            { label: t("hub.visits.mobile"), value: `${mobileShare}%` },
-                            { label: t("hub.visits.days"), value: number(report.days.length) },
+                            { label: t("hub.visits.externalViews"), value: number(externalViews), hint: t("hub.visits.externalViewsHint") },
+                            { label: t("hub.visits.uniques"), value: number(report.totals.uniques), hint: t("hub.visits.uniquesHint") },
+                            { label: t("hub.visits.ips"), value: number(report.totals.ips), hint: t("hub.visits.ipsHint") },
+                            { label: t("hub.visits.repeatViews"), value: number(repeatViews), hint: t("hub.visits.repeatViewsHint") },
+                            { label: t("hub.visits.returning"), value: number(report.totals.returning), hint: t("hub.visits.returningHint") },
+                            { label: t("hub.visits.internal"), value: number(report.totals.internalViews), hint: t("hub.visits.internalHint") },
+                            { label: t("hub.visits.mobile"), value: `${mobileShare}%`, hint: t("hub.visits.mobileHint") },
+                            { label: t("hub.visits.days"), value: number(report.days.length), hint: undefined },
                         ].map((tile) => (
-                            <div key={tile.label} className="rounded-md border border-border bg-card px-3 py-2">
+                            <div key={tile.label} className="rounded-md border border-border bg-card px-3 py-2" title={tile.hint}>
                                 <dt className="text-xs text-muted-foreground">{tile.label}</dt>
                                 <dd className="text-xl font-semibold tabular-nums text-foreground">{tile.value}</dd>
                             </div>
@@ -89,7 +103,11 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
                     </dl>
 
                     <figure className="space-y-2">
-                        <figcaption className="text-sm font-semibold text-foreground">{t("hub.visits.chartTitle")}</figcaption>
+                        <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <span className="text-sm font-semibold text-foreground">{t("hub.visits.chartTitle")}</span>
+                            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-primary" aria-hidden="true" />{t("hub.visits.legendExternal")}</span>
+                            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span className="inline-block w-2.5 h-2.5 rounded-sm bg-muted-foreground/50" aria-hidden="true" />{t("hub.visits.legendInternal")}</span>
+                        </figcaption>
                         <div className="relative rounded-md border border-border bg-card p-3">
                             <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-48" role="img" aria-label={t("hub.visits.chartAria", { from: dayLabel(report.from), to: dayLabel(report.to), views: number(report.totals.views) })} onMouseLeave={() => setHover(null)}>
                                 {/* Recessive baseline and mid grid line */}
@@ -98,18 +116,31 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
                                 <text x={2} y={top + plot / 2 - 3} fontSize={10} className="fill-muted-foreground">{number(Math.round(max / 2))}</text>
                                 <text x={2} y={top + 8} fontSize={10} className="fill-muted-foreground">{number(max)}</text>
                                 {days.map((day, index) => {
+                                    // Stacked: external views (primary) at the base, internal ones (muted) on top.
+                                    const external = Math.max(0, day.views - day.internalViews);
                                     const h = (day.views / max) * plot;
+                                    const hExternal = (external / max) * plot;
                                     const x = index * slot + (slot - bar) / 2;
                                     const y = top + plot - h;
                                     const r = Math.min(4, bar / 2, h);
+                                    const faded = hover === null || hover === index ? 1 : 0.45;
                                     return (
                                         <g key={day.day}>
                                             {h > 0 ? (
-                                                // 4px rounded data-end, square at the baseline
+                                                // 4px rounded data-end, square at the baseline; the whole column, internal colour
                                                 <path
                                                     d={`M${x},${top + plot} V${y + r} Q${x},${y} ${x + r},${y} H${x + bar - r} Q${x + bar},${y} ${x + bar},${y + r} V${top + plot} Z`}
+                                                    className="fill-muted-foreground/50"
+                                                    opacity={faded}
+                                                />
+                                            ) : null}
+                                            {hExternal > 0 ? (
+                                                <path
+                                                    d={hExternal >= h - 0.5
+                                                        ? `M${x},${top + plot} V${y + r} Q${x},${y} ${x + r},${y} H${x + bar - r} Q${x + bar},${y} ${x + bar},${y + r} V${top + plot} Z`
+                                                        : `M${x},${top + plot} V${top + plot - hExternal + 1} H${x + bar} V${top + plot} Z`}
                                                     className="fill-primary"
-                                                    opacity={hover === null || hover === index ? 1 : 0.45}
+                                                    opacity={faded}
                                                 />
                                             ) : null}
                                             {/* Hit target: the whole column, larger than the mark */}
@@ -130,7 +161,8 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
                                     style={{ left: `clamp(0.5rem, ${((hover! + 0.5) / days.length) * 100}%, calc(100% - 9rem))` }}
                                 >
                                     <div className="font-medium">{dayLabel(hovered.day)}</div>
-                                    <div className="tabular-nums">{t("hub.visits.tooltip", { views: number(hovered.views), uniques: number(hovered.uniques) })}</div>
+                                    <div className="tabular-nums">{t("hub.visits.tooltipExternal", { views: number(Math.max(0, hovered.views - hovered.internalViews)), uniques: number(hovered.uniques) })}</div>
+                                    {hovered.internalViews > 0 ? <div className="tabular-nums text-muted-foreground">{t("hub.visits.tooltipInternal", { views: number(hovered.internalViews) })}</div> : null}
                                 </div>
                             ) : null}
                         </div>
@@ -145,7 +177,7 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
                                 <ul className="list-none p-0 m-0 divide-y divide-border rounded-md border border-border">
                                     {report.referrers.map((entry) => (
                                         <li key={entry.domain} className="flex justify-between gap-2 px-3 py-1.5 text-sm">
-                                            <span className="truncate text-foreground">{entry.domain === "direct" ? t("hub.visits.direct") : entry.domain === "other" ? t("hub.visits.other") : entry.domain}</span>
+                                            <span className="truncate text-foreground">{sourceLabel(entry.domain)}</span>
                                             <span className="tabular-nums text-muted-foreground">{number(entry.views)}</span>
                                         </li>
                                     ))}
@@ -162,14 +194,16 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
                                             <th scope="col" className="text-left font-medium px-3 py-1.5">{t("hub.visits.day")}</th>
                                             <th scope="col" className="text-right font-medium px-3 py-1.5">{t("hub.visits.views")}</th>
                                             <th scope="col" className="text-right font-medium px-3 py-1.5">{t("hub.visits.uniques")}</th>
+                                            <th scope="col" className="text-right font-medium px-3 py-1.5">{t("hub.visits.internal")}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {report.days.map((day) => (
                                             <tr key={day.day} className="border-t border-border">
                                                 <td className="px-3 py-1 text-foreground">{dayLabel(day.day)}</td>
-                                                <td className="px-3 py-1 text-right tabular-nums">{number(day.views)}</td>
+                                                <td className="px-3 py-1 text-right tabular-nums">{number(Math.max(0, day.views - day.internalViews))}</td>
                                                 <td className="px-3 py-1 text-right tabular-nums">{number(day.uniques)}</td>
+                                                <td className="px-3 py-1 text-right tabular-nums text-muted-foreground">{number(day.internalViews)}</td>
                                             </tr>
                                         ))}
                                     </tbody>

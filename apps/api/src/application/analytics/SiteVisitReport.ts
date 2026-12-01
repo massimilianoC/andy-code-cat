@@ -27,17 +27,21 @@ export class SiteVisitReport {
         if (span >= MAX_DAYS) throw rangeError(`A report covers at most ${MAX_DAYS} days.`);
 
         const docs = await this.deps.repository.listForProject(scope, from, to);
-        const byDay = new Map<string, { views: number; uniques: number }>();
+        const byDay = new Map<string, { views: number; internalViews: number; uniques: number }>();
         const referrers = new Map<string, number>();
         const paths = new Map<string, number>();
-        const totals = { views: 0, uniques: 0, mobile: 0, desktop: 0 };
+        const totals = { views: 0, internalViews: 0, uniques: 0, ips: 0, returning: 0, mobile: 0, desktop: 0 };
         for (const doc of docs) {
-            const day = byDay.get(doc.day) ?? { views: 0, uniques: 0 };
+            const day = byDay.get(doc.day) ?? { views: 0, internalViews: 0, uniques: 0 };
             day.views += doc.views;
+            day.internalViews += doc.internalViews;
             day.uniques += doc.uniques;
             byDay.set(doc.day, day);
             totals.views += doc.views;
+            totals.internalViews += doc.internalViews;
             totals.uniques += doc.uniques;
+            totals.ips += doc.ips;
+            totals.returning += doc.returning;
             totals.mobile += doc.devices.mobile;
             totals.desktop += doc.devices.desktop;
             paths.set(doc.path, (paths.get(doc.path) ?? 0) + doc.views);
@@ -47,7 +51,7 @@ export class SiteVisitReport {
         const days: SiteVisitsReportDto["days"] = [];
         for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += DAY_MS) {
             const day = dayOf(new Date(t));
-            days.push({ day, ...(byDay.get(day) ?? { views: 0, uniques: 0 }) });
+            days.push({ day, ...(byDay.get(day) ?? { views: 0, internalViews: 0, uniques: 0 }) });
         }
         const top = (map: Map<string, number>, limit: number) => [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit);
         return {

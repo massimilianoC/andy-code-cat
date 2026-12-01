@@ -1676,7 +1676,7 @@
       "error": "The operation failed."
     },
     "visits": {
-      "hint": "Anonymous server-side counting: no cookies, no stored identifiers. Unique visitors are counted day by day and cannot be linked across days.",
+      "hint": "Anonymous server-side counting: no cookies, no stored identifiers. Visitors and addresses are counted day by day and cannot be linked across days. Views from the network you use Andy from that day are “internal” and stay out of the other numbers.",
       "views": "Views",
       "uniques": "Unique visitors",
       "mobile": "From mobile",
@@ -1688,7 +1688,25 @@
       "direct": "Direct or from the site itself",
       "other": "Other sites",
       "table": "Table of values",
-      "day": "Day"
+      "day": "Day",
+      "externalViews": "Views",
+      "externalViewsHint": "Pages viewed by external visitors (yours excluded).",
+      "uniquesHint": "Distinct address + browser pairs in a day, summed over the days.",
+      "ips": "Distinct IPs",
+      "ipsHint": "Distinct network addresses in a day (anonymous), summed over the days. People behind one router count as one.",
+      "repeatViews": "Repeat views",
+      "repeatViewsHint": "Views beyond a visitor's first on the same day.",
+      "returning": "Returning visitors",
+      "returningHint": "Visitors who came back at least a second time the same day.",
+      "internal": "Internal views",
+      "internalHint": "From the network you (the owner) used Andy from that day: your own checks, or colleagues on the same network.",
+      "mobileHint": "Share of external views from phones or tablets.",
+      "sourceSite": "From the site itself",
+      "sourceApp": "From Andy (links opened from the app)",
+      "tooltipExternal": "{{views}} external views · {{uniques}} visitors",
+      "tooltipInternal": "{{views}} internal views",
+      "legendExternal": "External",
+      "legendInternal": "Internal"
     }
   }
 }

@@ -1676,7 +1676,7 @@
       "error": "Operazione non riuscita."
     },
     "visits": {
-      "hint": "Conteggio anonimo lato server: nessun cookie, nessun identificativo salvato. I visitatori unici sono contati giorno per giorno e non sono collegabili tra giorni diversi.",
+      "hint": "Conteggio anonimo lato server: nessun cookie, nessun identificativo salvato. Visitatori e IP sono contati giorno per giorno e non sono collegabili tra giorni diversi. Le visite dalla rete da cui usi Andy quel giorno sono «interne» e restano fuori dagli altri numeri.",
       "views": "Visualizzazioni",
       "uniques": "Visitatori unici",
       "mobile": "Da mobile",
@@ -1688,7 +1688,25 @@
       "direct": "Diretto o dal sito stesso",
       "other": "Altri siti",
       "table": "Tabella dei valori",
-      "day": "Giorno"
+      "day": "Giorno",
+      "externalViews": "Visite",
+      "externalViewsHint": "Pagine viste da visitatori esterni (escluse le tue).",
+      "uniquesHint": "Combinazioni diverse di indirizzo e browser in un giorno, sommate sui giorni.",
+      "ips": "IP diversi",
+      "ipsHint": "Indirizzi di rete diversi in un giorno (anonimi), sommati sui giorni. Più persone dietro lo stesso router contano come uno.",
+      "repeatViews": "Visite ripetute",
+      "repeatViewsHint": "Visite oltre la prima dello stesso visitatore nello stesso giorno.",
+      "returning": "Visitatori di ritorno",
+      "returningHint": "Visitatori tornati almeno una seconda volta nello stesso giorno.",
+      "internal": "Visite interne",
+      "internalHint": "Dalla rete da cui tu (proprietario) hai usato Andy quel giorno: le tue prove, o colleghi sulla stessa rete.",
+      "mobileHint": "Quota di visite esterne da smartphone o tablet.",
+      "sourceSite": "Dal sito stesso",
+      "sourceApp": "Da Andy (link aperti dall'app)",
+      "tooltipExternal": "{{views}} visite esterne · {{uniques}} visitatori",
+      "tooltipInternal": "{{views}} visite interne",
+      "legendExternal": "Esterne",
+      "legendInternal": "Interne"
     }
   }
 }
