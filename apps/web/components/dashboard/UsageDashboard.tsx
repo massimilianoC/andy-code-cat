@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { Activity, Coins, Eye, Globe, ImageIcon, Inbox, Sparkles } from "lucide-react";
 import { getMyUsage, type MyUsageDto } from "@/lib/api/admin";
+import { FlashValue, LiveRefreshControl, useLiveRefresh } from "@/components/ui/live-refresh";
 
 /** 12_400 → "12k", 1_250_000 → "1.3M". */
 function compactTokens(value: number): string {
@@ -85,7 +86,7 @@ function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.R
                             <span className="truncate text-foreground" title={row.title}>
                                 <span className="mr-1.5 tabular-nums text-muted-foreground">{index + 1}</span>{row.name}
                             </span>
-                            <span className="tabular-nums font-medium text-foreground shrink-0">{row.amount}</span>
+                            <span className="tabular-nums font-medium text-foreground shrink-0"><FlashValue value={row.amount}>{row.amount}</FlashValue></span>
                         </span>
                         {row.detail ? <span className="block text-xs text-muted-foreground tabular-nums truncate">{row.detail}</span> : null}
                         <span className="mt-1 block h-2 rounded-full bg-muted/70 overflow-hidden" aria-hidden="true">
@@ -125,7 +126,7 @@ function TrendRow({ title, icon, amount, sub, children }: { title: string; icon:
                 <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground truncate">
                     <span className="text-primary shrink-0" aria-hidden="true">{icon}</span>{title}
                 </div>
-                <div className="mt-1 text-2xl font-semibold tabular-nums text-foreground leading-none">{amount}</div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums text-foreground leading-none"><FlashValue value={amount}>{amount}</FlashValue></div>
                 {sub ? <div className="mt-1 text-xs text-muted-foreground truncate" title={sub}>{sub}</div> : null}
             </div>
             <div className="min-w-0">{children}</div>
@@ -141,7 +142,7 @@ function Card({ title, icon, amount, sub, children }: { title: string; icon: Rea
             </div>
             {amount !== undefined ? (
                 <div>
-                    <div className="text-3xl font-semibold tabular-nums text-foreground leading-none">{amount}</div>
+                    <div className="text-3xl font-semibold tabular-nums text-foreground leading-none"><FlashValue value={amount}>{amount}</FlashValue></div>
                     {sub ? <div className="mt-1 text-sm text-muted-foreground">{sub}</div> : null}
                 </div>
             ) : null}
@@ -155,12 +156,14 @@ export function UsageDashboard({ token }: { token: string }) {
     const { t, i18n } = useTranslation();
     const [usage, setUsage] = useState<MyUsageDto | null>(null);
     const [failed, setFailed] = useState(false);
+    const { refreshKey, live: following, setLive: setFollowing, refresh, updatedAt } = useLiveRefresh();
 
     useEffect(() => {
         let live = true;
-        getMyUsage(token).then((data) => { if (live) setUsage(data); }).catch(() => { if (live) setFailed(true); });
+        // A failed refresh keeps the numbers already shown; only a failed first load hides the block.
+        getMyUsage(token).then((data) => { if (live) setUsage(data); }).catch(() => { if (live && refreshKey === 0) setFailed(true); });
         return () => { live = false; };
-    }, [token]);
+    }, [token, refreshKey]);
 
     const days = usage?.activity.byDay ?? [];
     const topProjects = useMemo(
@@ -184,9 +187,12 @@ export function UsageDashboard({ token }: { token: string }) {
                     {t("dashboard.usage.title")}
                     <span className="ml-3 text-sm font-normal text-muted-foreground">{t("dashboard.usage.subtitle")}</span>
                 </h2>
-                {usage?.activity.lastAt ? (
-                    <p className="text-sm text-muted-foreground">{t("dashboard.usage.lastActivity", { date: new Date(usage.activity.lastAt).toLocaleString(i18n.language || undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}</p>
-                ) : null}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    {usage?.activity.lastAt ? (
+                        <p className="text-sm text-muted-foreground">{t("dashboard.usage.lastActivity", { date: new Date(usage.activity.lastAt).toLocaleString(i18n.language || undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}</p>
+                    ) : null}
+                    <LiveRefreshControl live={following} onLiveChange={setFollowing} onRefresh={refresh} updatedAt={updatedAt} />
+                </div>
             </div>
 
             {!usage ? (
@@ -253,7 +259,7 @@ export function UsageDashboard({ token }: { token: string }) {
                                         <dt className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
                                             <span className="text-primary shrink-0" aria-hidden="true">{item.icon}</span>{item.label}
                                         </dt>
-                                        <dd className="text-xl font-semibold tabular-nums text-foreground truncate">{item.value}</dd>
+                                        <dd className="text-xl font-semibold tabular-nums text-foreground truncate"><FlashValue value={item.value}>{item.value}</FlashValue></dd>
                                         {item.hint ? <dd className="text-xs text-muted-foreground truncate">{item.hint}</dd> : null}
                                     </div>
                                 ))}

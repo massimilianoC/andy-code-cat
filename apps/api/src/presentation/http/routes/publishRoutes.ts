@@ -40,8 +40,8 @@ import type { SiteDeployment } from "../../../domain/entities/SiteDeployment";
 import type { PublishHistoryEntry } from "../../../domain/entities/PublishHistory";
 
 /** How often counted site visits are written as daily aggregates (A1). */
-/** Counts reach the database within 15 s (the ANALYTICS tab can follow them live). */
-const SITE_VISIT_FLUSH_MS = 15_000;
+/** Counts reach the database within 5 s (the live mode polls every 5 s). One upsert per site and day. */
+const SITE_VISIT_FLUSH_MS = 5_000;
 
 // MIME map for static files served from /p/:publishId
 const MIME_MAP: Record<string, string> = {
