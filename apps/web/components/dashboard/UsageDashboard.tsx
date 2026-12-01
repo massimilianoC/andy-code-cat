@@ -117,6 +117,22 @@ function Leaderboard({ rows, empty }: { rows: Array<{ key: string; name: React.R
     );
 }
 
+/** A 30-day trend laid out horizontally: the figure on the left, its daily bars on the right. */
+function TrendRow({ title, icon, amount, sub, children }: { title: string; icon: React.ReactNode; amount: string; sub?: string; children: React.ReactNode }) {
+    return (
+        <div className="rounded-2xl border border-border bg-card/80 p-3 shadow-sm min-w-0 grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)] items-center gap-3">
+            <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground truncate">
+                    <span className="text-primary shrink-0" aria-hidden="true">{icon}</span>{title}
+                </div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums text-foreground leading-none">{amount}</div>
+                {sub ? <div className="mt-1 text-xs text-muted-foreground truncate" title={sub}>{sub}</div> : null}
+            </div>
+            <div className="min-w-0">{children}</div>
+        </div>
+    );
+}
+
 function Card({ title, icon, amount, sub, children }: { title: string; icon: React.ReactNode; amount?: string; sub?: string; children: React.ReactNode }) {
     return (
         <div className="rounded-2xl border border-border bg-card/80 p-4 shadow-sm min-w-0 flex flex-col gap-2">
@@ -177,16 +193,36 @@ export function UsageDashboard({ token }: { token: string }) {
                 <div className="h-40 rounded-2xl bg-card/40 animate-pulse" aria-busy="true" aria-label={t("dashboard.usage.loading")} />
             ) : (
                 <div>
-                    {/* Desktop: one row of five blocks — two charts, the key figures in the centre, two rankings. */}
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-                        <Card title={t("dashboard.usage.last30")} icon={<Coins className="w-3.5 h-3.5" />} amount={eur(usage.activity.window.totalCost)} sub={t("dashboard.usage.last30Hint")}>
-                            <MiniBars
-                                values={days.map((day) => day.totalCost)}
-                                labels={days.map((day) => dayLabel(day.day))}
-                                format={eur}
-                                ariaLabel={t("dashboard.usage.chartAria", { total: eur(usage.activity.window.totalCost) })}
-                            />
-                            <details className="mt-2">
+                    {/* Desktop: four blocks — the two 30-day trends stacked, the key figures, two rankings. */}
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                        <div className="flex flex-col gap-3 min-w-0">
+                            <TrendRow
+                                title={t("dashboard.usage.last30Short")}
+                                icon={<Coins className="w-3.5 h-3.5" />}
+                                amount={eur(usage.activity.window.totalCost)}
+                                sub={t("dashboard.usage.last30Hint")}
+                            >
+                                <MiniBars
+                                    values={days.map((day) => day.totalCost)}
+                                    labels={days.map((day) => dayLabel(day.day))}
+                                    format={eur}
+                                    ariaLabel={t("dashboard.usage.chartAria", { total: eur(usage.activity.window.totalCost) })}
+                                />
+                            </TrendRow>
+                            <TrendRow
+                                title={t("dashboard.usage.generations")}
+                                icon={<Sparkles className="w-3.5 h-3.5" />}
+                                amount={number(usage.activity.window.runs)}
+                                sub={t("dashboard.usage.generationsShort", { tokens: compactTokens(usage.activity.window.totalTokens) })}
+                            >
+                                <MiniBars
+                                    values={days.map((day) => day.runs)}
+                                    labels={days.map((day) => dayLabel(day.day))}
+                                    format={(n) => t("dashboard.usage.runs", { count: n })}
+                                    ariaLabel={t("dashboard.usage.runsAria", { count: usage.activity.window.runs })}
+                                />
+                            </TrendRow>
+                            <details>
                                 <summary className="cursor-pointer text-[11px] text-muted-foreground">{t("dashboard.usage.table")}</summary>
                                 <div className="mt-1 max-h-40 overflow-auto rounded-md border border-border">
                                     <table className="w-full text-[11px]">
@@ -210,18 +246,9 @@ export function UsageDashboard({ token }: { token: string }) {
                                     </table>
                                 </div>
                             </details>
-                        </Card>
+                        </div>
 
-                        <Card title={t("dashboard.usage.generations")} icon={<Sparkles className="w-3.5 h-3.5" />} amount={number(usage.activity.window.runs)} sub={t("dashboard.usage.generationsHint", { tokens: number(usage.activity.window.totalTokens) })}>
-                            <MiniBars
-                                values={days.map((day) => day.runs)}
-                                labels={days.map((day) => dayLabel(day.day))}
-                                format={(n) => t("dashboard.usage.runs", { count: n })}
-                                ariaLabel={t("dashboard.usage.runsAria", { count: usage.activity.window.runs })}
-                            />
-                        </Card>
-
-                        <div className="rounded-2xl border border-primary/40 bg-primary/10 p-3 shadow-sm min-w-0 md:col-span-2 xl:col-span-1">
+                        <div className="rounded-2xl border border-primary/40 bg-primary/10 p-3 shadow-sm min-w-0">
                             <dl className="grid grid-cols-2 gap-2 h-full">
                                 {[
                                     { icon: <Coins className="w-4 h-4" />, label: t("dashboard.usage.totalLabel"), value: eur(usage.totals.totalCost) },

@@ -137,7 +137,9 @@
       "projectDetail_other": "{{count}} generazioni · {{cost}} in media",
       "tickHint_one": "Ogni tacca della barra è una generazione",
       "tickHint_other": "Ogni tacca della barra raggruppa {{count}} generazioni",
-      "tickHintOne": "Ogni tacca della barra è una generazione"
+      "tickHintOne": "Ogni tacca della barra è una generazione",
+      "last30Short": "Spesa 30 gg",
+      "generationsShort": "30 gg · {{tokens}} token"
     }
   },
   "onboarding": {
