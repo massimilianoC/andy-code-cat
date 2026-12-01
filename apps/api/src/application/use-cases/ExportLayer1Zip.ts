@@ -1,3 +1,4 @@
+import type { ProjectDataExportRegister } from "../projectData/exportRegister";
 import archiver from "archiver";
 import crypto from "crypto";
 import fs from "fs";
@@ -27,6 +28,8 @@ import { buildKitServerSource, buildKitSiteConfig, KIT_FORMS_FILE, KIT_STATE_FIL
 export interface ExportDataDependencies {
     registry: ProjectDataRegistry;
     projects: Pick<ProjectRepository, "recordDataExportResponsibility">;
+    /** Export register: a ZIP that carries project data is recorded like any other data export. */
+    register?: Pick<ProjectDataExportRegister, "record">;
 }
 
 // ---------------------------------------------------------------------------
@@ -623,6 +626,20 @@ export class ExportLayer1Zip {
 
             const fileSize = await this.storage.fileSize(zipPath);
             const fileSha256 = await sha256OfFile(zipPath);
+
+            if (dataSummary && this.dataExport?.register) {
+                await this.dataExport.register.record({
+                    ownerUserId: input.userId,
+                    projectId: input.projectId,
+                    userId: input.userId,
+                    capability: "zip",
+                    filter: {},
+                    format: "zip",
+                    rows: dataSummary.capabilities.reduce((sum, entry) => sum + entry.exported, 0),
+                    sha256: fileSha256,
+                    at: exportedAt,
+                });
+            }
 
             const updated = await this.exportRepository.updateReady(record.id, { fileSize, fileSha256, ...(dataSummary ? { data: dataSummary } : {}) });
 

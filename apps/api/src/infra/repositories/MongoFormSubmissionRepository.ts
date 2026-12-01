@@ -1,8 +1,10 @@
+import { dateRangeCondition } from "./dateRangeFilter";
 import { randomUUID } from "crypto";
 import type { Collection, Filter } from "mongodb";
 import { getDb } from "../db/mongo";
 import type {
     FormSubmission,
+    FormSubmissionExportQuery,
     FormSubmissionGroup,
     FormSubmissionListQuery,
     FormSubmissionProjectScope,
@@ -30,6 +32,35 @@ function projectFilter(scope: FormSubmissionProjectScope, formId?: string): Filt
     const filter: Filter<FormSubmissionDocument> = { ownerUserId: scope.ownerUserId, projectId: scope.projectId };
     if (formId !== undefined) filter.formId = formId;
     return filter;
+}
+
+/** The owner's view: project (and form), plus optional text search and date range. */
+function viewFilter(scope: FormSubmissionProjectScope, query: FormSubmissionExportQuery): Filter<FormSubmissionDocument> {
+    const search = query.search?.trim();
+    const created = dateRangeCondition(query);
+    return {
+        ...projectFilter(scope, query.formId),
+        ...(search ? searchClause(search) : {}),
+        ...(created ? { createdAt: created } : {}),
+    } as Filter<FormSubmissionDocument>;
+}
+
+/** A string field whose value equals `value`, case-insensitively — an exact match, never a pattern. */
+function fieldValueClause(value: string) {
+    return {
+        $expr: {
+            $in: [
+                value.trim().toLowerCase(),
+                {
+                    $map: {
+                        input: { $objectToArray: "$fields" },
+                        as: "field",
+                        in: { $cond: [{ $eq: [{ $type: "$$field.v" }, "string"] }, { $toLower: { $trim: { input: "$$field.v" } } }, null] },
+                    },
+                },
+            ],
+        },
+    };
 }
 
 function escapeRegex(value: string): string {
@@ -131,10 +162,7 @@ export class MongoFormSubmissionRepository implements FormSubmissionRepository {
 
     async list(scope: FormSubmissionProjectScope, query: FormSubmissionListQuery): Promise<{ items: FormSubmission[]; total: number }> {
         const col = await this.col();
-        const search = query.search?.trim();
-        const filter: Filter<FormSubmissionDocument> = search
-            ? { ...projectFilter(scope, query.formId), ...searchClause(search) }
-            : projectFilter(scope, query.formId);
+        const filter = viewFilter(scope, query);
         const [docs, total] = await Promise.all([
             col.find(filter).sort({ createdAt: -1, _id: -1 }).skip((query.page - 1) * query.limit).limit(query.limit).toArray(),
             col.countDocuments(filter),
@@ -142,10 +170,23 @@ export class MongoFormSubmissionRepository implements FormSubmissionRepository {
         return { items: docs.map(toEntity), total };
     }
 
-    async listNewest(scope: FormSubmissionProjectScope, formId: string | undefined, max: number): Promise<FormSubmission[]> {
+    async listNewest(scope: FormSubmissionProjectScope, query: FormSubmissionExportQuery, max: number): Promise<FormSubmission[]> {
         const col = await this.col();
-        const docs = await col.find(projectFilter(scope, formId)).sort({ createdAt: -1, _id: -1 }).limit(max).toArray();
+        const docs = await col.find(viewFilter(scope, query)).sort({ createdAt: -1, _id: -1 }).limit(max).toArray();
         return docs.map(toEntity);
+    }
+
+    async findByFieldValue(scope: FormSubmissionProjectScope, value: string, max: number): Promise<FormSubmission[]> {
+        const col = await this.col();
+        const docs = await col.find({ ...projectFilter(scope), ...fieldValueClause(value) } as Filter<FormSubmissionDocument>)
+            .sort({ createdAt: -1, _id: -1 }).limit(max).toArray();
+        return docs.map(toEntity);
+    }
+
+    async deleteByFieldValue(scope: FormSubmissionProjectScope, value: string): Promise<number> {
+        const col = await this.col();
+        const result = await col.deleteMany({ ...projectFilter(scope), ...fieldValueClause(value) } as Filter<FormSubmissionDocument>);
+        return result.deletedCount;
     }
 
     async deleteById(scope: FormSubmissionProjectScope, submissionId: string): Promise<boolean> {

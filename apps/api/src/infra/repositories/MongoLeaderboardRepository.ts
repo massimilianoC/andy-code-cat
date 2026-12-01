@@ -1,3 +1,4 @@
+import { dateRangeCondition } from "./dateRangeFilter";
 import { randomUUID } from "crypto";
 import type { Collection, Filter } from "mongodb";
 import { getDb } from "../db/mongo";
@@ -117,6 +118,7 @@ export class MongoLeaderboardRepository implements LeaderboardRepository {
             ...projectFilter(scope),
             ...(query.boardId !== undefined ? { boardId: query.boardId } : {}),
             ...(query.playerContains ? { player: { $regex: literalCaseInsensitivePattern(query.playerContains) } } : {}),
+            ...(dateRangeCondition(query) ? { createdAt: dateRangeCondition(query) } : {}),
         };
         const [docs, total] = await Promise.all([
             col.find(filter).sort({ createdAt: -1, _id: -1 }).skip(query.skip).limit(query.limit).toArray(),

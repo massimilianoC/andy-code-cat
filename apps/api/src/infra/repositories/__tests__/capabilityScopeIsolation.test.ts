@@ -127,13 +127,23 @@ const formSuite: IsolationSuite<MongoFormSubmissionRepository> = {
             expect(await repo.countByProjectForOwner(TENANT.ownerUserId)).toEqual({ "project-1": 2, "project-2": 2 });
             return {};
         },
+        findByFieldValue: async (repo) => {
+            // Every scope stored "ada@example.test": only the tenant's two may come back.
+            const items = await repo.findByFieldValue(TENANT, "ADA@example.test", 50);
+            expect(items).toHaveLength(2);
+            return { returned: items };
+        },
+        deleteByFieldValue: async (repo) => {
+            expect(await repo.deleteByFieldValue(TENANT, "ada@example.test")).toBe(2);
+            return {};
+        },
         list: async (repo) => {
             const page = await repo.list(TENANT, { page: 1, limit: 50, search: "ada" });
             expect(page.total).toBe(2);
             return { returned: page.items };
         },
         listNewest: async (repo) => {
-            const items = await repo.listNewest(TENANT, undefined, 50);
+            const items = await repo.listNewest(TENANT, {}, 50);
             expect(items).toHaveLength(2);
             return { returned: items };
         },
