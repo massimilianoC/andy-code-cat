@@ -10,6 +10,24 @@ database.
 
 ---
 
+## 2026.12.01.13 — Runtime statistics of published sites
+
+### Features
+
+- Published sites report, anonymously, page changes (multi-page sites), form outcomes and
+  JavaScript errors through a platform runtime module added at publish (never written by the
+  model, inert in the ZIP, absent from previews). **ANALYTICS → Pagine, moduli ed errori** shows
+  them for the last 30 days.
+
+### Upgrade notes
+
+- Sites get the module at their next publication.
+- A reverse proxy with a path allow-list on site hosts must let `POST /p/{publishId}/_pf/events`
+  through.
+- New collection `site_events_daily` (TTL index created on first use).
+
+---
+
 ## 2026.12.01.12 — One-page analytics
 
 ### Features
