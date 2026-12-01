@@ -1487,7 +1487,8 @@
     "from": "From",
     "to": "To",
     "rowsInView_one": "row",
-    "rowsInView_other": "rows"
+    "rowsInView_other": "rows",
+    "export": "Export"
   },
   "projectRecords": {
     "collections": "Collections",
@@ -1684,7 +1685,9 @@
         "all": "all data",
         "more": "Load more"
       },
-      "emptyHere": "No data here. You have some in:"
+      "emptyHere": "No data here. You have some in:",
+      "formsMoreTitle": "Form settings",
+      "formsMoreSubtitle": "Notifications, delivery and privacy, GDPR requests"
     },
     "analytics": {
       "subLabel": "Statistics types",
@@ -1786,7 +1789,8 @@
       "tooltipExternal": "{{views}} external views · {{uniques}} visitors",
       "tooltipInternal": "{{views}} internal views",
       "legendExternal": "External",
-      "legendInternal": "Internal"
+      "legendInternal": "Internal",
+      "anonymous": "Anonymous count, no cookies"
     },
     "capability": {
       "forms": "Form submissions",
