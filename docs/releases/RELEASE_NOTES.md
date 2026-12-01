@@ -10,6 +10,19 @@ database.
 
 ---
 
+## 2026.12.01.15 — Internal visits by link, live analytics
+
+### Fixes
+
+- A visit is internal only when the site was opened from a link inside Andy (`?from=andy`); a
+  visitor on the same network as the owner is external.
+
+### Features
+
+- ANALYTICS: Refresh button and an opt-in live mode (every 15 s); counts are written every 15 s.
+
+---
+
 ## 2026.12.01.14 — Project Hub as a popup everywhere, simpler
 
 ### Features

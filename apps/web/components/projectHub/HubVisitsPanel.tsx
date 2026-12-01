@@ -12,6 +12,8 @@ interface HubVisitsPanelProps {
     projectId: string;
     token: string;
     active: boolean;
+    /** Bumped by the ANALYTICS refresh button and live mode. */
+    refreshKey?: number;
 }
 
 function isoDay(date: Date): string {
@@ -23,7 +25,7 @@ function isoDay(date: Date): string {
  * day (single series: the title names it, no legend), a hover tooltip, and the same numbers as a
  * table for screen readers and copying.
  */
-export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps) {
+export function HubVisitsPanel({ projectId, token, active, refreshKey = 0 }: HubVisitsPanelProps) {
     const { t, i18n } = useTranslation();
     const [to, setTo] = useState(() => isoDay(new Date()));
     const [from, setFrom] = useState(() => isoDay(new Date(Date.now() - 29 * 86_400_000)));
@@ -39,7 +41,7 @@ export function HubVisitsPanel({ projectId, token, active }: HubVisitsPanelProps
             .then((next) => { if (live) setReport(next); })
             .catch(() => { if (live) setError(t("hub.loadError")); });
         return () => { live = false; };
-    }, [active, token, projectId, from, to, t]);
+    }, [active, token, projectId, from, to, t, refreshKey]);
 
     const number = (n: number) => n.toLocaleString(i18n.language || undefined);
     const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString(i18n.language || undefined, { day: "numeric", month: "short" });

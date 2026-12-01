@@ -32,31 +32,18 @@ describe("SiteVisitCounter", () => {
         expect(await instance.flush()).toBe(0);
     });
 
-    it("counts views from the owner's own network as internal, outside visitors, sources and devices", async () => {
+    it("counts a view opened from Andy as internal, whatever the network; everything else as external", async () => {
         const { instance, flushed } = counter(() => new Date("2026-12-01T10:00:00Z"));
-        instance.rememberOwnerNetwork("o", "9.9.9.9");
-        instance.rememberOwnerNetwork("someone-else", "1.1.1.1");
-        instance.count({ ...site, ip: "9.9.9.9", userAgent: CHROME, referrer: "https://app.example.test/workspace/p" });
+        // The owner opens their site from the app, then a colleague behind the same router types the address.
+        instance.count({ ...site, ip: "9.9.9.9", userAgent: CHROME, fromApp: true });
         instance.count({ ...site, ip: "9.9.9.9", userAgent: IPHONE });
-        // Another owner's network is not this owner's: an external visitor.
-        instance.count({ ...site, ip: "1.1.1.1", userAgent: CHROME, referrer: "https://app.example.test/" });
-        instance.count({ ...site, ip: "1.1.1.1", userAgent: IPHONE });
+        instance.count({ ...site, ip: "1.1.1.1", userAgent: CHROME, referrer: "https://www.google.com/" });
         await instance.flush();
         expect(flushed[0]![0]).toMatchObject({
-            views: 4, internalViews: 2, uniques: 2, ips: 1, returning: 0,
-            referrers: { app: 1, direct: 1 }, devices: { mobile: 1, desktop: 1 },
+            views: 3, internalViews: 1, uniques: 2, ips: 2,
+            referrers: { direct: 1, "www.google.com": 1 }, devices: { mobile: 1, desktop: 1 },
         });
         expect(JSON.stringify(flushed)).not.toMatch(/9\.9\.9\.9|1\.1\.1\.1/);
-    });
-
-    it("forgets owner networks at the day change, like visitors", async () => {
-        let now = new Date("2026-12-01T23:59:00Z");
-        const { instance, flushed } = counter(() => now);
-        instance.rememberOwnerNetwork("o", "9.9.9.9");
-        now = new Date("2026-12-02T00:01:00Z");
-        instance.count({ ...site, ip: "9.9.9.9", userAgent: CHROME });
-        await instance.flush();
-        expect(flushed[0]![0]).toMatchObject({ views: 1, internalViews: 0, uniques: 1 });
     });
 
     it("forgets every visitor at the day change: the same person counts again the next day", async () => {

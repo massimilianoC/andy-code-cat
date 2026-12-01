@@ -1,5 +1,7 @@
 "use client";
 
+import { ownerSiteLink } from "@/app/workspace/features/header/publishUrl";
+
 /**
  * A background run in the notification manager (docs/specs/BACKGROUND_RUNS.md §3.5): while it
  * runs, the step in flight, a progress bar and the estimated time to go; once done, the deep links
@@ -141,7 +143,7 @@ export function BackgroundRunNotificationBody({ run }: { run: BackgroundRunDto }
     if (run.status === "done") {
         const siteUrl = slugState.url ?? run.site?.publicUrl;
         const links: NotificationLink[] = [{ kind: "workspace", href: workspaceHref(run) }];
-        if (siteUrl) links.push({ kind: "site", href: siteUrl });
+        if (siteUrl) links.push({ kind: "site", href: ownerSiteLink(siteUrl) });
         const slug = run.site?.proposedSlug;
         return (
             <div className="mt-1">

@@ -173,8 +173,8 @@ Practice reviewed with the SinergyMES session (2026-12-01).
   `POST /p/{publishId}/_pf/events` (text, 2 KB, 120/min per address, always 204): page changes of
   multi-page sites, form outcomes, refused runtime calls, JavaScript errors (message ≤160 chars,
   file name without query, line; at most 5 errors and 60 events per page view). The API keeps
-  daily totals only in `site_events_daily` (TTL 400 days): pages and forms of visitors (owner's
-  network excluded), errors and refusals of everyone. Owner report:
+  daily totals only in `site_events_daily` (TTL 400 days): pages and forms of visitors (pages opened
+  from Andy excluded), errors and refusals of everyone. Owner report:
   `GET /v1/projects/:id/analytics/events`; shown in ANALYTICS → "Pagine, moduli ed errori".
   Sites published before this release get the module at their next publication.
 
@@ -197,3 +197,11 @@ are owner-written today); H3 and A2 not started.
 
 Out of scope here: per-site origins for visitor/member credentials (D4/D5 in PROJECT_DATA_STORE),
 site-mirror to Hostinger.
+
+### Internal visits (owner decision, 2026-12-01)
+
+A view is **internal** when the page was opened from a link inside Andy: every "open the site"
+link of the app carries `?from=andy` (`ownerSiteLink`). Typing the address, a shared link or another
+site is external, whatever the network. (The first rule — the address the owner used the app from
+that day — made every visit from a shared office router internal and was dropped.) The ANALYTICS
+tab has a Refresh button and an opt-in live mode (every 15 s, the server's flush period).
