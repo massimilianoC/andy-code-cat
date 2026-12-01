@@ -10,6 +10,31 @@ database.
 
 ---
 
+## 2026.12.01.22 — Clean public documentation
+
+### Fixes
+
+- The artifact scanner knows the legal-link marker (`data-andy-legal`) and no longer reports
+  legal links as dead links.
+- The context labels the model receives with the current code ("the complete version, not cut",
+  "focus context", "truncated") are in English like the rest of the prompt.
+
+### Documentation
+
+- One current set of documents: superseded plans and specs, progress logs, hand-off notes, dated
+  reports and research are removed from the repository (git history keeps them; tag
+  `2026.12.01.21` is the last that contains them). The agent index, `AGENTS.md`, the README and
+  the testing runbook describe the platform as it is; `docs/architecture/DATA_MODEL.md` maps every
+  MongoDB collection, kept in sync by a test.
+- Skills: only the Layer S manuals the generation uses (`docs/skills/template-skills/by-template/`)
+  remain; the portable porting kits, the seed catalogue and the documentation-only maps are gone.
+
+### Upgrade notes
+
+- No configuration or data change. Rebuild `api`, `worker` and `web`.
+
+---
+
 ## 2026.12.01.21 — Forms survive a wrong form type
 
 ### Fixes
