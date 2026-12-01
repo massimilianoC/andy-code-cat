@@ -48,6 +48,7 @@ function capability() {
 describe("form submissions as a table", () => {
     it("declares the form's fields as columns, in form order", async () => {
         const [group] = await capability().groups(scope);
+        if (!group) throw new Error("no group");
         expect(group.label).toBe("Contatti");
         expect(group.columns).toEqual([
             { key: "nome", label: "Nome" },
@@ -59,8 +60,8 @@ describe("form submissions as a table", () => {
     it("lists each submission with a flat row next to the stored shape", async () => {
         const manage = new ManageProjectData(new ProjectDataRegistry([capability()]));
         const page = await manage.list(scope, "forms", { page: 1, limit: 50 });
-        expect(page.items[0].row).toEqual({ nome: "Ada", email: "ada@example.com", messaggio: "Torta; sabato", privacyNoticeVersion: "2" });
-        expect(page.items[0].data.fields).toEqual({ nome: "Ada", email: "ada@example.com", messaggio: "Torta; sabato" });
+        expect(page.items[0]!.row).toEqual({ nome: "Ada", email: "ada@example.com", messaggio: "Torta; sabato", privacyNoticeVersion: "2" });
+        expect(page.items[0]!.data.fields).toEqual({ nome: "Ada", email: "ada@example.com", messaggio: "Torta; sabato" });
     });
 
     it("exports CSV with one column per field, in form order, separated by ';' when asked", async () => {
@@ -78,7 +79,7 @@ describe("form submissions as a table", () => {
         const manage = new ManageProjectData(new ProjectDataRegistry([capability()]));
         const file = await manage.exportFile(scope, "forms", { format: "json" }, at);
         const document = JSON.parse(file.body) as { records: Array<{ data: { fields: unknown }; row?: unknown }> };
-        expect(document.records[0].data.fields).toEqual({ nome: "Ada", email: "ada@example.com", messaggio: "Torta; sabato" });
-        expect(document.records[0].row).toBeUndefined();
+        expect(document.records[0]!.data.fields).toEqual({ nome: "Ada", email: "ada@example.com", messaggio: "Torta; sabato" });
+        expect(document.records[0]!.row).toBeUndefined();
     });
 });

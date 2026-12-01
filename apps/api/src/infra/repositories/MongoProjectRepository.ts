@@ -1,5 +1,5 @@
 import { ObjectId, type Collection, type Filter } from "mongodb";
-import type { Project, ProjectFormSettings, ProjectTemplateResolution } from "../../domain/entities/Project";
+import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectTemplateResolution } from "../../domain/entities/Project";
 import type { ProjectRepository, AdminProjectFilters, AdminProjectListResult } from "../../domain/repositories/ProjectRepository";
 import { getDb } from "../db/mongo";
 
@@ -125,6 +125,16 @@ export class MongoProjectRepository implements ProjectRepository {
         const result = await collection.findOneAndUpdate(
             { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) },
             { $set: { "serviceConfig.forms": settings } },
+            { returnDocument: "after" },
+        );
+        return result ? mapDocument(result) : null;
+    }
+
+    async updateNotificationSettings(projectId: string, userId: string, settings: ProjectNotificationSettings): Promise<Project | null> {
+        const collection = await this.collection();
+        const result = await collection.findOneAndUpdate(
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) },
+            { $set: { "serviceConfig.notifications": settings } },
             { returnDocument: "after" },
         );
         return result ? mapDocument(result) : null;

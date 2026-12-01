@@ -1593,6 +1593,13 @@
     "mediaPicker": {
       "title": "Scegli un media",
       "description": "Seleziona un elemento della libreria del progetto da applicare all'elemento selezionato."
+    },
+    "notify": {
+      "title": "Notifiche dei moduli",
+      "formsHint": "Quando un visitatore invia un modulo del sito pubblicato. Le notifiche non contengono i dati inviati: li trovi in Dati → Moduli.",
+      "formsShort": "Avvisami dei nuovi invii:",
+      "inApp": "Nell'app",
+      "email": "Per email"
     }
   }
 }

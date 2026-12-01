@@ -11,6 +11,7 @@ import { ProjectDataPanel } from "@/components/projectData/ProjectDataDialog";
 import { FormSettingsPanel } from "@/components/forms/FormSettingsDialog";
 import { downloadProjectDataExport, getProjectDataSummary, type ProjectDataExportFormat } from "@/lib/api/projectData";
 import { HubTabList } from "./HubTabList";
+import { DataNotificationSettings } from "./DataNotificationSettings";
 import { DATA_SUBTAB_CAPABILITIES, HUB_SUBTABS } from "./projectHubNav";
 
 interface HubDataTabProps {
@@ -37,6 +38,7 @@ export function HubDataTab({ projectId, token, active, sub, onSubChange, onExpor
                         <DisclosurePanel title={t("config.forms.title")} subtitle={t("hub.data.formSettingsSubtitle")}>
                             <FormSettingsPanel active={active} token={token} projectId={projectId} />
                         </DisclosurePanel>
+                        <DataNotificationSettings projectId={projectId} token={token} active={active} compact />
                         <ProjectDataPanel key="moduli" projectId={projectId} active={active} capabilityIds={DATA_SUBTAB_CAPABILITIES.moduli} />
                     </>
                 ) : sub === "arcade" ? (

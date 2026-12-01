@@ -13,6 +13,7 @@ import { getProjectDataSummary } from "@/lib/api/projectData";
 import { fetchThumbnailBlobUrl } from "@/components/ProjectCard";
 import { resolvePublicSiteAddress } from "@/app/workspace/features/header/publishUrl";
 import type { HubLocation } from "./projectHubNav";
+import { DataNotificationSettings } from "./DataNotificationSettings";
 
 export interface HubProjectFacts {
     presetLabel?: string;
@@ -138,6 +139,8 @@ export function HubInfoTab({ projectId, token, active, projectName, onRename, fa
                         </dd>
                     </dl>
                 </section>
+
+                <DataNotificationSettings projectId={projectId} token={token} active={active} />
 
                 <section className="space-y-3" aria-labelledby="hub-info-data">
                     <h3 id="hub-info-data" className="text-sm font-semibold text-foreground flex items-center gap-2">

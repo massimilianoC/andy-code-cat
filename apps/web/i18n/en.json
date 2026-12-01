@@ -1593,6 +1593,13 @@
     "mediaPicker": {
       "title": "Pick a media item",
       "description": "Select an item from the project library to apply to the selected element."
+    },
+    "notify": {
+      "title": "Form notifications",
+      "formsHint": "When a visitor sends a form of the published site. Notifications never contain the submitted data: read it in Data → Forms.",
+      "formsShort": "Tell me about new submissions:",
+      "inApp": "In the app",
+      "email": "By e-mail"
     }
   }
 }

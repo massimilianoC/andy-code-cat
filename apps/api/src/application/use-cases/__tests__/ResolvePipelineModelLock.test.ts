@@ -20,6 +20,7 @@ class FakeSystemNotificationRepository implements SystemNotificationRepository {
     async listForAdmin(): Promise<SystemNotification[]> { return []; }
     async markRead(): Promise<SystemNotification | null> { return null; }
     async deleteByUser(): Promise<number> { return 0; }
+    async coalesce(): Promise<SystemNotification> { throw new Error("not used"); }
 }
 
 function fakeCatalog(overrides?: Partial<LlmProviderCatalog>): LlmProviderCatalog {
@@ -363,6 +364,7 @@ describe("ResolvePipelineModelLock — dispatch", () => {
                 async listForUser() { return []; },
                 async listForAdmin() { return []; },
                 async markRead() { return null; },
+                async coalesce(): Promise<never> { throw new Error("unconfigured in test teardown"); },
                 async deleteByUser() { return 0; },
             });
         });
