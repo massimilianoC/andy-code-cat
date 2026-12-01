@@ -27,12 +27,13 @@ import {
 } from "./andyRuntimeModules";
 import { ANDY_SITE_ACTIVATION, ANDY_SITE_SOURCE, addSitePageAnchors, stripSitePageAnchors } from "./andySite";
 import { ANDY_DATA_ACTIVATION, ANDY_DATA_SOURCE, type AndyDataRuntimeConfig } from "./siteData";
+import { ANDY_ANALYTICS_SOURCE } from "./andyAnalytics";
 import { ANDY_RUNTIME_PLAN_VERSION, type AndyTransportName, type RuntimeCapability, type RuntimePlan } from "./runtimePlan";
 import { sha256Hex } from "./sha256";
 
 export { ANDY_SDK_VERSION } from "./andyRuntimeModules";
 
-export const ANDY_MODULE_IDS = ["core", "forms-ui", "forms-mailto", "forms-capture", "arcade", "site", "kit-transport", "data"] as const;
+export const ANDY_MODULE_IDS = ["core", "forms-ui", "forms-mailto", "forms-capture", "arcade", "site", "kit-transport", "data", "analytics"] as const;
 export type AndyModuleId = (typeof ANDY_MODULE_IDS)[number];
 
 export type AndyRuntimeDelivery = "inline-preview" | "external-files" | "reference";
@@ -56,6 +57,8 @@ export interface AndyRuntimeConfig {
     forms?: AndyFormsRuntimeConfig;
     /** Site data (D3b): the declared collections and where records are read from. */
     data?: AndyDataRuntimeConfig;
+    /** Published sites only: where the statistics beacons go (andyAnalytics.ts). */
+    analytics?: { endpoint: string };
 }
 
 /** When the plan includes a module. One rule per module; no module is ever added by guess. */
@@ -109,6 +112,8 @@ export const ANDY_RUNTIME_MODULES: readonly AndyModuleDefinition[] = [
         budgetBytes: 6_144,
     },
     { id: "data", version: 1, dependencies: ["core"], activation: { kind: "marker", pattern: ANDY_DATA_ACTIVATION }, source: ANDY_DATA_SOURCE, budgetBytes: 20_480 },
+    // Never picked from the document: publish forces it (prepareArtifactServices), with its endpoint.
+    { id: "analytics", version: 1, dependencies: ["core"], activation: { kind: "reference", pattern: /(?!)/ }, source: ANDY_ANALYTICS_SOURCE, budgetBytes: 3_072 },
 ];
 
 const MODULE_BY_ID = new Map(ANDY_RUNTIME_MODULES.map((module) => [module.id, module]));
@@ -323,6 +328,8 @@ export interface AndyRuntimeDeliveryInput {
      * the plan has the `data` module.
      */
     data?: AndyDataRuntimeConfig | null;
+    /** Published sites only: the statistics endpoint; written when the plan has `analytics`. */
+    analytics?: { endpoint: string } | null;
 }
 
 export interface AndyRuntimeDeliveryResult {
@@ -346,13 +353,15 @@ export function applyAndyRuntime(html: string, input: AndyRuntimeDeliveryInput):
     const dataConfig = plan.modules.some((module) => module.id === "data")
         ? (input.data === undefined ? carried?.data ?? null : input.data)
         : null;
-    const config: AndyRuntimeConfig | null = enabledForms || transport || dataConfig
+    const analyticsConfig = plan.modules.some((module) => module.id === "analytics") && input.analytics ? input.analytics : null;
+    const config: AndyRuntimeConfig | null = enabledForms || transport || dataConfig || analyticsConfig
         ? {
             version: "andy-config-v1",
             ...(transport ? { transport } : {}),
             ...(transport && input.exportedAt ? { exportedAt: input.exportedAt } : {}),
             ...(enabledForms ? { forms: enabledForms } : {}),
             ...(dataConfig ? { data: dataConfig } : {}),
+            ...(analyticsConfig ? { analytics: { endpoint: analyticsConfig.endpoint } } : {}),
         }
         : null;
     const attributes = [

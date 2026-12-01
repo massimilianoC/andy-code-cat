@@ -2,11 +2,12 @@
 
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Coins, Eye } from "lucide-react";
+import { Activity, Coins, Eye } from "lucide-react";
 import AiUsageSummaryPanel from "@/components/AiUsageSummaryPanel";
 import { getProjectAiAnalytics, type AiUsageAnalyticsDto } from "@/lib/api/assets";
 import { HubVisitsPanel } from "./HubVisitsPanel";
 import { HubCard } from "./HubCard";
+import { HubSiteEventsPanel } from "./HubSiteEventsPanel";
 
 interface HubAnalyticsTabProps {
     projectId: string;
@@ -38,6 +39,9 @@ export function HubAnalyticsTab({ projectId, token, active }: HubAnalyticsTabPro
         <div className="space-y-5">
             <HubCard id="hub-analytics-visits" title={t("hub.analytics.visitsTitle")} icon={<Eye className="w-4 h-4" />}>
                 <HubVisitsPanel projectId={projectId} token={token} active={active} />
+            </HubCard>
+            <HubCard id="hub-analytics-events" title={t("hub.events.title")} description={t("hub.events.hint")} icon={<Activity className="w-4 h-4" />}>
+                <HubSiteEventsPanel projectId={projectId} token={token} active={active} />
             </HubCard>
             <HubCard id="hub-analytics-costs" title={t("hub.analytics.costsTitle")} icon={<Coins className="w-4 h-4" />}>
                 <AiUsageSummaryPanel analytics={analytics} loading={loading} projectId={projectId} />

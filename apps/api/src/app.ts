@@ -74,7 +74,7 @@ export function createApp() {
     // Publish routes are created up-front so the PUBLIC check-slug router can be
     // mounted before any router that applies a global authMiddleware. The auth-protected
     // apiRouter and the static /p router are mounted later, at their normal positions.
-    const { apiRouter: publishApi, staticRouter: publishStatic, publicRouter: publishPublic, siteRouter: publishSites, formSubmitRouter: publishFormSubmit, siteDataRouter: publishSiteData, siteHostGate } = createPublishRoutes();
+    const { apiRouter: publishApi, staticRouter: publishStatic, publicRouter: publishPublic, siteRouter: publishSites, formSubmitRouter: publishFormSubmit, siteDataRouter: publishSiteData, siteEventsRouter: publishSiteEvents, siteHostGate } = createPublishRoutes();
 
     // A site's own subdomain reaches only that site's pages, /health, public media and its form
     // submit — never /v1 (createPublishRoutes, "A site's own subdomain").
@@ -85,6 +85,9 @@ export function createApp() {
     app.use("/p", publishFormSubmit);
     // Public read of a published site's records (GET /p/:publishId/_pf/data/:collectionId[/:key], D3b).
     app.use("/p", publishSiteData);
+    // Runtime statistics beacons of published sites (POST /p/:publishId/_pf/events, A1b/A2);
+    // before the JSON parser: a beacon is text/plain, 2 KB at most.
+    app.use("/p", publishSiteEvents);
 
     app.use(express.json({ limit: "8mb" }));
 

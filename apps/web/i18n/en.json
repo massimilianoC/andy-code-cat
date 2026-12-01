@@ -1793,6 +1793,19 @@
       "leaderboard": "Leaderboards",
       "arcade_saves": "Arcade saves",
       "records": "Content (records)"
+    },
+    "events": {
+      "title": "Pages, forms and errors",
+      "hint": "Reported by the published site (anonymously), last 30 days. Comes from sites published or republished from today.",
+      "empty": "No data yet: it arrives after the site's next publication.",
+      "pages": "Pages viewed",
+      "noPages": "Single-page site or no page changes.",
+      "forms": "Form submissions",
+      "stored": "Succeeded",
+      "failed": "Failed",
+      "errors": "JavaScript errors",
+      "noErrors": "No errors.",
+      "lastSeen": "last {{day}}"
     }
   }
 }
