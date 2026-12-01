@@ -1,10 +1,13 @@
 import { createPublishedSiteDataRouter } from "./publishedSiteDataRoutes";
 import { composeReadPublishedSiteData } from "../../../composition/composeSiteData";
 import { SiteVisitCounter } from "../../../application/analytics/SiteVisitCounter";
+import { SiteEventCounter } from "../../../application/analytics/SiteEventCounter";
+import { MongoSiteEventRepository } from "../../../infra/repositories/MongoSiteEventRepository";
 import { onAuthenticatedRequest } from "../../../application/analytics/authenticatedRequests";
 import { MongoSiteVisitRepository } from "../../../infra/repositories/MongoSiteVisitRepository";
 
-import { Router, type NextFunction, type Request, type Response } from "express";
+import express, { Router, type NextFunction, type Request, type Response } from "express";
+import rateLimit from "express-rate-limit";
 import path from "path";
 import fs from "fs";
 import { authMiddleware } from "../middlewares/authMiddleware";
@@ -25,7 +28,7 @@ import { localFileStorage } from "../../../infra/storage/LocalFileStorage";
 import { composePublishProject } from "../../../composition/composeVibeEntryStages";
 import { UnpublishProject } from "../../../application/use-cases/UnpublishProject";
 import { GetSiteDeployment } from "../../../application/use-cases/GetSiteDeployment";
-import { publishProjectSchema, customSlugSchema, classifySlugFormat, isPublicSiteSlug } from "@andy-code-cat/contracts";
+import { publishProjectSchema, customSlugSchema, classifySlugFormat, isPublicSiteSlug, siteEventSchema } from "@andy-code-cat/contracts";
 import { appHostnames, decideSiteRequest, resolveBetaSiteUrl, resolvePublicSitesConfig, resolvePublicSiteUrl, subdomainSiteLabel } from "../../../application/publish/publicSiteAddress";
 import { env } from "../../../config";
 import { formSubmissionLimits } from "../../../composition/formSubmissionLimits";
@@ -700,13 +703,45 @@ export function createPublishRoutes() {
         });
     }, SITE_VISIT_FLUSH_MS);
     siteVisitFlush.unref();
+
+    // A1b/A2 runtime statistics: beacons from the analytics runtime module of published sites.
+    const siteEventCounter = new SiteEventCounter({ repository: new MongoSiteEventRepository() });
+    const siteEventFlush = setInterval(() => {
+        siteEventCounter.flush().catch((error: unknown) => {
+            console.warn("[site-events] flush failed; kept for the next one", { error: error instanceof Error ? error.name : "unknown" });
+        });
+    }, SITE_VISIT_FLUSH_MS);
+    siteEventFlush.unref();
+    const siteEventsRouter = Router();
+    const siteEventsLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
+    siteEventsRouter.post("/:publishId/_pf/events", siteEventsLimiter, express.text({ type: "*/*", limit: "2kb" }), async (req, res) => {
+        // Always 204: a beacon has nobody to tell; invalid or unknown input is dropped.
+        res.status(204).end();
+        try {
+            const publishId = String(req.params.publishId);
+            if (!/^[a-z0-9]{6,12}$/.test(publishId) || typeof req.body !== "string") return;
+            const parsed = siteEventSchema.safeParse(JSON.parse(req.body));
+            if (!parsed.success) return;
+            const deployment = await deploymentRepository.findByPublishId(publishId);
+            if (!deployment || deployment.status !== "live" || deployment.isAdminBlocked) return;
+            siteEventCounter.count(parsed.data, {
+                ownerUserId: deployment.userId,
+                projectId: deployment.projectId,
+                publishId: deployment.publishId,
+                internal: siteVisitCounter.isOwnerNetwork(deployment.userId, req.ip ?? ""),
+            });
+        } catch {
+            // malformed beacon: nothing to record
+        }
+    });
     // A deploy stops the API with SIGTERM: write the last minute of counts before exiting
     // (Docker waits up to 10 s). Not in tests, where many routers are built and no signal comes.
     if (process.env.NODE_ENV !== "test" && !shutdownFlushRegistered) {
         shutdownFlushRegistered = true;
         process.once("SIGTERM", () => {
             clearInterval(siteVisitFlush);
-            siteVisitCounter.flush()
+            clearInterval(siteEventFlush);
+            Promise.all([siteVisitCounter.flush(), siteEventCounter.flush()])
                 .catch(() => { /* nothing more to do on the way out */ })
                 .finally(() => process.exit(0));
         });
@@ -742,6 +777,8 @@ export function createPublishRoutes() {
         { method: "GET", pattern: /^\/health$/ },
         { method: "GET", pattern: /^\/p\/media\/[^/]+$/ },
         { method: "POST", pattern: /^\/p\/[a-z0-9]{6,12}\/_pf\/forms\/[^/]+\/submit$/ },
+        // Runtime statistics beacons of the site (A1b/A2): bounded events, totals only.
+        { method: "POST", pattern: /^\/p\/[a-z0-9]{6,12}\/_pf\/events$/ },
         // Site data (D3b): the site's own records, read-only. ReadPublishedSiteData refuses any other site's.
         { method: "GET", pattern: /^\/p\/[a-z0-9]{6,12}\/_pf\/data\/[a-z][a-z0-9-]{0,31}(?:\/[a-z0-9-]{1,48})?$/ },
         { method: "GET", pattern: /^\/(?:data\/)?[^/]*$/ },
@@ -765,5 +802,5 @@ export function createPublishRoutes() {
 
     const siteDataRouter = createPublishedSiteDataRouter({ read: composeReadPublishedSiteData(), isSiteHost });
 
-    return { apiRouter, staticRouter, publicRouter, siteRouter, formSubmitRouter, siteDataRouter, siteHostGate };
+    return { apiRouter, staticRouter, publicRouter, siteRouter, formSubmitRouter, siteDataRouter, siteEventsRouter, siteHostGate };
 }

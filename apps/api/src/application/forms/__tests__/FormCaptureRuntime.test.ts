@@ -85,7 +85,7 @@ describe("capture form runtime selection", () => {
         const result = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: capture, delivery: "external-files", publishId: "ab12cd34" });
 
         expect(Object.keys(result.runtimeFiles)).toEqual([result.runtimePlan!.bundle.fileName]);
-        expect(result.runtimePlan!.modules.map((module) => module.id)).toEqual(["core", "forms-ui", "forms-capture", "kit-transport"]);
+        expect(result.runtimePlan!.modules.map((module) => module.id)).toEqual(["core", "forms-ui", "forms-capture", "kit-transport", "analytics"]);
         expect(runtimePlanSchema.parse(result.runtimePlan).capabilities).toEqual([{ id: "forms", mode: "capture", manifestVersion: "service-manifest-v1" }]);
         const forms = configOf(result.artifacts.html).forms as Record<string, unknown>;
         expect(forms.mode).toBe("capture");
@@ -110,15 +110,23 @@ describe("capture form runtime selection", () => {
 
     it("keeps mailto settings on the mailto module, without a honeypot", () => {
         const result = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: mailto, delivery: "external-files", publishId: "ab12cd34" });
-        expect(result.runtimePlan!.modules.map((module) => module.id)).toEqual(["core", "forms-ui", "forms-mailto"]);
+        expect(result.runtimePlan!.modules.map((module) => module.id)).toEqual(["core", "forms-ui", "forms-mailto", "analytics"]);
         expect(result.runtimePlan?.capabilities[0]).toMatchObject({ id: "forms", mode: "mailto" });
         expect(result.artifacts.html).not.toContain(FORM_HONEYPOT_FIELD);
     });
 
-    it("compiles nothing for disabled capture settings", () => {
+    it("compiles no form for disabled capture settings; a published site still gets the statistics module", () => {
         const result = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: { ...capture, enabled: false }, delivery: "external-files", publishId: "ab12cd34" });
-        expect(result.artifacts).toEqual(artifacts);
-        expect(result.runtimeFiles).toEqual({});
+        expect(result.artifacts.css).toBe(artifacts.css);
+        expect(result.artifacts.js).toBe(artifacts.js);
+        expect(result.artifacts.html).not.toContain("forms");
+        expect(result.runtimePlan!.modules.map((module) => module.id)).toEqual(["core", "analytics"]);
+        expect(configOf(result.artifacts.html).analytics).toEqual({ endpoint: "/p/ab12cd34/_pf/events" });
+        expect(Object.keys(result.runtimeFiles)).toHaveLength(1);
+        // Without a publishId (preview, server capture) nothing is added.
+        const preview = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: { ...capture, enabled: false }, delivery: "inline-preview" });
+        expect(preview.artifacts).toEqual(artifacts);
+        expect(preview.runtimeFiles).toEqual({});
     });
 
     it("ships syntactically valid platform modules", () => {

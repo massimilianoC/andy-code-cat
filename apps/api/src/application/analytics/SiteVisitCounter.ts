@@ -128,6 +128,12 @@ export class SiteVisitCounter {
         if (networks.size < 50) networks.add(this.hash(`|net|${ip}`));
     }
 
+    /** Whether the address is one the owner used the app from today (their own network). */
+    isOwnerNetwork(ownerUserId: string, ip: string): boolean {
+        this.rollDay(this.deps.now?.() ?? new Date());
+        return Boolean(ip && this.ownerNetworks.get(ownerUserId)?.has(this.hash(`|net|${ip}`)));
+    }
+
     count(visit: SiteVisit): void {
         if (!visit.userAgent || BOT_UA.test(visit.userAgent)) return;
         const day = this.rollDay(this.deps.now?.() ?? new Date());

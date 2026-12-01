@@ -3,7 +3,7 @@
  * capability stored for a project. Every call carries x-project-id; the API also requires the
  * path to name the same project.
  */
-import type { FormSubjectMatchesDto, ProjectDataExportPageDto, ProjectDataRecordPageDto, ProjectDataSummaryDto, SiteVisitsReportDto } from "@andy-code-cat/contracts";
+import type { FormSubjectMatchesDto, ProjectDataExportPageDto, ProjectDataRecordPageDto, ProjectDataSummaryDto, SiteVisitsReportDto, SiteEventsReportDto } from "@andy-code-cat/contracts";
 import { ApiError, call, getValidAccessToken, refreshAccessToken } from "./call";
 
 export type ProjectDataExportFormat = "json" | "csv";
@@ -174,6 +174,16 @@ export function getSiteVisits(token: string, projectId: string, range: { from?: 
     return call<SiteVisitsReportDto>(
         "GET",
         `/v1/projects/${encodeURIComponent(projectId)}/analytics/visits${queryString({ ...range })}`,
+        undefined,
+        headers(token, projectId),
+    );
+}
+
+/** Runtime statistics of the published site (pages, forms, refusals, errors), UTC days inclusive. */
+export function getSiteEvents(token: string, projectId: string, range: { from?: string; to?: string } = {}) {
+    return call<SiteEventsReportDto>(
+        "GET",
+        `/v1/projects/${encodeURIComponent(projectId)}/analytics/events${queryString({ ...range })}`,
         undefined,
         headers(token, projectId),
     );

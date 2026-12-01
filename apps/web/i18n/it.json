@@ -1793,6 +1793,19 @@
       "leaderboard": "Classifiche",
       "arcade_saves": "Salvataggi Arcade",
       "records": "Contenuti (record)"
+    },
+    "events": {
+      "title": "Pagine, moduli ed errori",
+      "hint": "Riportati dal sito pubblicato (in forma anonima), ultimi 30 giorni. Arrivano dai siti pubblicati o ripubblicati da oggi.",
+      "empty": "Ancora nessun dato: arriva dopo la prossima pubblicazione del sito.",
+      "pages": "Pagine viste",
+      "noPages": "Sito a pagina singola o nessun cambio pagina.",
+      "forms": "Invii dei moduli",
+      "stored": "Riusciti",
+      "failed": "Falliti",
+      "errors": "Errori JavaScript",
+      "noErrors": "Nessun errore.",
+      "lastSeen": "ultimo {{day}}"
     }
   }
 }
