@@ -46,13 +46,52 @@ interface ProjectDataDialogProps {
     onClose: () => void;
 }
 
+interface ProjectDataPanelProps {
+    projectId: string;
+    /** False while the panel is hidden: nothing is fetched and the state is reset. */
+    active: boolean;
+    /** Only these capabilities, in this order; all of them when omitted. */
+    capabilityIds?: readonly string[];
+    /** Called after a delete or clear, so a parent can refresh its own counters. */
+    onChanged?: () => void;
+}
+
 function errorText(error: unknown, fallback: string): string {
     if (error instanceof ApiError) return error.userMessage ?? error.message ?? fallback;
     return fallback;
 }
 
+/** Kept for callers that still want the data browser as a dialog of its own. */
 export default function ProjectDataDialog({ projectId, open, onClose }: ProjectDataDialogProps) {
+    const { t } = useTranslation();
+    return (
+        <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
+            <DialogContent className="max-w-5xl w-[calc(100vw-2rem)] p-0 overflow-hidden">
+                <div className="flex flex-col h-[85vh]">
+                    <DialogHeader className="px-6 py-4 border-b border-border shrink-0">
+                        <DialogTitle className="flex items-center gap-2">
+                            <Database className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+                            {t("projectData.title")}
+                        </DialogTitle>
+                        <DialogDescription>{t("projectData.description")}</DialogDescription>
+                    </DialogHeader>
+                    <ProjectDataPanel projectId={projectId} active={open} />
+                    <DialogFooter className="px-6 py-3 border-t border-border shrink-0">
+                        <Button variant="ghost" onClick={onClose}>{t("projectData.close")}</Button>
+                    </DialogFooter>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/**
+ * The data browser itself, without a dialog around it: the Project Hub (docs/specs/PROJECT_HUB_SPEC.md)
+ * embeds it in its DATI tab, one sub-tab per group of capabilities.
+ */
+export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds, onChanged }: ProjectDataPanelProps) {
     const { t, i18n } = useTranslation();
+    const open = panelActive;
     const token = useMemo(() => (open ? getToken() ?? "" : ""), [open]);
 
     const [summary, setSummary] = useState<ProjectDataSummaryDto | null>(null);
@@ -97,7 +136,13 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
         return parts.length ? parts.join(" · ") : t("projectData.policy.none");
     }, [t, formatCount]);
 
-    const capabilities = summary?.capabilities ?? [];
+    const capabilityKey = capabilityIds?.join(",") ?? "";
+    const capabilities = useMemo(() => {
+        const all = summary?.capabilities ?? [];
+        if (!capabilityKey) return all;
+        const wanted = capabilityKey.split(",");
+        return wanted.map((id) => all.find((c) => c.id === id)).filter((c): c is ProjectDataCapabilitySummaryDto => Boolean(c));
+    }, [summary, capabilityKey]);
     const active: ProjectDataCapabilitySummaryDto | undefined = capabilities.find((c) => c.id === activeId) ?? capabilities[0];
     const activeGroup = active?.groups.find((g) => g.id === groupId);
     const activeCapabilityId = active?.id;
@@ -109,14 +154,16 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
             setSummaryError(null);
             const next = await getProjectDataSummary(token, projectId);
             setSummary(next);
+            const wanted = capabilityKey ? capabilityKey.split(",") : null;
+            const visible = wanted ? next.capabilities.filter((c) => wanted.includes(c.id)) : next.capabilities;
             setActiveId((current) => {
-                if (current && next.capabilities.some((c) => c.id === current)) return current;
-                return (next.capabilities.find((c) => c.records > 0) ?? next.capabilities[0])?.id ?? null;
+                if (current && visible.some((c) => c.id === current)) return current;
+                return (visible.find((c) => c.records > 0) ?? visible[0])?.id ?? null;
             });
         } catch (error) {
             setSummaryError(errorText(error, t("projectData.loadError")));
         }
-    }, [projectId, t, token]);
+    }, [capabilityKey, projectId, t, token]);
 
     const loadRecords = useCallback(async () => {
         if (!token || !activeCapabilityId || activeCapabilityId === RECORDS_CAPABILITY_ID) return;
@@ -185,6 +232,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
 
     async function refreshAfterChange(message: string) {
         setNotice(message);
+        onChanged?.();
         await Promise.all([loadSummary(), loadRecords()]);
     }
 
@@ -236,17 +284,8 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
     const hasAnyRecord = (active?.records ?? 0) > 0;
 
     return (
-        <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-            <DialogContent className="max-w-5xl w-[calc(100vw-2rem)] p-0 overflow-hidden">
-                <div className="flex flex-col h-[85vh]">
-                    <DialogHeader className="px-6 py-4 border-b border-border shrink-0">
-                        <DialogTitle className="flex items-center gap-2">
-                            <Database className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-                            {t("projectData.title")}
-                        </DialogTitle>
-                        <DialogDescription>{t("projectData.description")}</DialogDescription>
-                    </DialogHeader>
-
+        <>
+                <div className="flex-1 flex flex-col min-h-0">
                     {summaryError ? (
                         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
                             <p role="alert" className="text-sm text-destructive">{summaryError}</p>
@@ -302,7 +341,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                                 className="flex-1 flex flex-col min-h-0 px-6 pb-4 pt-3 gap-3"
                             >
                                 {active.id === RECORDS_CAPABILITY_ID ? (
-                                    <RecordsPanel projectId={projectId} token={token} onChanged={() => void loadSummary()} />
+                                    <RecordsPanel projectId={projectId} token={token} onChanged={() => { onChanged?.(); void loadSummary(); }} />
                                 ) : (<>
                                 {/* Toolbar */}
                                 <div className="flex flex-wrap items-end gap-2 shrink-0">
@@ -428,12 +467,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                             </div>
                         </div>
                     )}
-
-                    <DialogFooter className="px-6 py-3 border-t border-border shrink-0">
-                        <Button variant="ghost" onClick={onClose}>{t("projectData.close")}</Button>
-                    </DialogFooter>
                 </div>
-            </DialogContent>
 
             <RecordDialog record={viewing} onClose={() => setViewing(null)} formatDate={formatDate} />
 
@@ -459,7 +493,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                     onConfirm={(confirm) => void confirmClear(confirm)}
                 />
             ) : null}
-        </Dialog>
+        </>
     );
 }
 

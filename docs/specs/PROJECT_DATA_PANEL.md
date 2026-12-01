@@ -21,7 +21,8 @@ language, no database vocabulary, plain words and confirmations.
 | The one composition | `apps/api/src/composition/composeProjectData.ts` |
 | HTTP routes | `apps/api/src/presentation/http/routes/projectDataRoutes.ts` |
 | Web client | `apps/web/lib/api/projectData.ts` |
-| Web modal | `apps/web/components/projectData/ProjectDataDialog.tsx`, opened by the **Data** button on the left of the project configuration footer (`ProjectConfigPopup.tsx`) |
+| Web panel | `ProjectDataPanel` in `apps/web/components/projectData/ProjectDataDialog.tsx`, embedded in the Project Hub's **DATI** tab (`apps/web/components/projectHub/HubDataTab.tsx`, one sub-tab per group of capabilities — [PROJECT_HUB_SPEC.md](PROJECT_HUB_SPEC.md)) |
+| Library badge | `GET /v1/projects` returns `dataRecords` per project (`application/projectData/countProjectDataByOwner.ts`, one owner-wide aggregate per store) |
 
 ## 2. What the owner can do
 
