@@ -10,6 +10,24 @@ database.
 
 ---
 
+## 2026.12.01.19 — Data files: one engine, a sharper digest
+
+### Changes
+
+- Removed the unused publish-time dataset bindings, the dataset query routes and the superadmin
+  experimental data dashboard (superseded by record collections; see DATA_IMPORT_ENGINE.md).
+- Data files in MEDIA (CSV, Excel, JSON, XML, SQL) show what the platform extracted; the model
+  reads a per-column digest (ranges, medians, frequent values, categories, identifiers) instead
+  of rows, once per file; the extra analytical LLM call runs only from 200 rows.
+
+### Fixes
+
+- Excel parsing library updated (known security advisories); large files are read within bounds;
+  very large numeric columns no longer break the profile; numeric ids are not taken for dates;
+  spreadsheet dates no longer shift to the previous day; SQL dumps are analysed.
+
+---
+
 ## 2026.12.01.18 — Hotfix: the platform is not a third party
 
 ### Fixes
