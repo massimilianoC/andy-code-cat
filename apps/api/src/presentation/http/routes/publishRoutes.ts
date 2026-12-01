@@ -739,6 +739,12 @@ export function createPublishRoutes() {
     // The site's own policy page (siteLegal.ts): one page, built from what the deployed version
     // does, naming nobody. Same origin as the site; HTML with no script.
     const sitePolicySnapshots = new MongoPreviewSnapshotRepository();
+    const platformHostsOf = (config: Awaited<ReturnType<typeof publicSites>>): string[] => {
+        const hosts: string[] = [];
+        const origin = (config as { sitesOrigin?: string }).sitesOrigin;
+        if (origin) { try { hosts.push(new URL(origin).hostname.toLowerCase()); } catch { /* not a URL */ } }
+        return hosts;
+    };
     siteEventsRouter.get("/:publishId/_pf/legal", siteEventsLimiter, async (req, res, next) => {
         try {
             const publishId = String(req.params.publishId);
@@ -759,7 +765,9 @@ export function createPublishRoutes() {
                 serviceManifest: snapshot.serviceManifest,
                 formSettings: project.serviceConfig?.forms,
                 retentionDays: formSubmissionLimits().retentionDays,
-                ownHosts: [(req.hostname ?? "").toLowerCase()],
+                // The platform's own hosts (app, sites origin) are not third parties: media and the
+                // runtime come from them.
+                ownHosts: [(req.hostname ?? "").toLowerCase(), ...APP_HOSTS, ...platformHostsOf(await publicSites())],
                 requestedLanguage: typeof req.query.lang === "string" ? req.query.lang : undefined,
             });
             res.status(200)
