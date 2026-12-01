@@ -1,5 +1,5 @@
 export type SystemNotificationAudience = "user" | "superadmin" | "both";
-export type SystemNotificationDomain = "media" | "llm" | "publish" | "export" | "system";
+export type SystemNotificationDomain = "media" | "llm" | "publish" | "export" | "system" | "data";
 export type SystemNotificationSeverity = "info" | "warning" | "error";
 export type SystemNotificationStatus = "unread" | "read";
 
@@ -14,7 +14,8 @@ export type SystemNotificationSourceEventType =
     | "export_blocked_unresolved_media"
     | "pipeline_run_blocked"
     | "background_run_done"
-    | "background_run_failed";
+    | "background_run_failed"
+    | "form_submission_received";
 
 export interface SystemNotification {
     id: string;

@@ -12,6 +12,10 @@
  *   tryBuildSectionContextOpts()   — extract section-aware focused-edit context
  *   resolveUsageWithFallback()     — normalise token usage from provider or estimate
  *   buildMessagesWithHistory()     — assemble final message array for the provider
+ *   artifactViewOf()               — the version as the model sees it (no platform ids)
+ *   buildWholeArtifactBlock()      — the whole version, one labelled block per file
+ *   dedupeHistory()                — drop repeated history entries
+ *   assertArtifactContextFits()    — refuse a turn whose whole version would not fit the model
  *
  * Types:
  *   HistoryMessage                 — { role, content } pair from chat history
@@ -27,6 +31,7 @@ import {
     type PageSection,
 } from "./sectionContextExtractor";
 import { env } from "../../config";
+import { HttpError } from "../../presentation/http/errors/httpError";
 
 // ── Public types ──────────────────────────────────────────────────────────────
 
@@ -193,6 +198,98 @@ export function resolveUsageWithFallback(input: {
     };
 }
 
+export type ArtifactView = { html: string; css: string; js: string };
+
+/**
+ * The version as the model sees it: `data-pf-id` annotations are platform attributes on stored
+ * HTML (htmlIdInjector), which the model must not echo back.
+ */
+export function artifactViewOf(artifacts: { html?: string; css?: string; js?: string }): ArtifactView {
+    return {
+        html: (artifacts.html ?? "").replace(/ data-pf-id="[^"]*"/g, ""),
+        css: artifacts.css ?? "",
+        js: artifacts.js ?? "",
+    };
+}
+
+/**
+ * The whole current version for a follow-up (FOCUSED_EDIT_SPEC.md "Whole-version context"): every
+ * file in full, plain text, one labelled block each. Never cut — a version too large for the
+ * model is refused by assertArtifactContextFits instead.
+ */
+export function buildWholeArtifactBlock(view: ArtifactView): string {
+    const parts = ["[Codice attuale — versione COMPLETA, non troncata: evolvila e restituisci l'artifact intero aggiornato]"];
+    for (const file of ["html", "css", "js"] as const) {
+        if (!view[file]) continue;
+        parts.push(`=== ${file} ===\n${view[file]}\n=== end ${file} ===`);
+    }
+    return parts.join("\n\n");
+}
+
+/**
+ * Drops history entries that repeat the one before them, and a last entry that repeats the message
+ * being sent: the same text twice costs tokens and tells the model nothing (13 of 24 stored
+ * follow-ups carried such a pair, PROMPT_PIPELINE_AND_CONTRACTS_REVIEW §3.5).
+ */
+export function dedupeHistory(history: HistoryMessage[], userMessage: string): HistoryMessage[] {
+    const out: HistoryMessage[] = [];
+    for (const msg of history) {
+        const previous = out[out.length - 1];
+        if (previous && previous.content.trim() === msg.content.trim()) continue;
+        out.push(msg);
+    }
+    const last = out[out.length - 1];
+    if (last?.role === "user" && last.content.trim() === userMessage.trim()) out.pop();
+    return out;
+}
+
+/** Characters per token assumed when checking that a prompt fits: code tokenizes densely. */
+export const CONTEXT_CHARS_PER_TOKEN = 3;
+
+export interface ArtifactContextBudget {
+    /** Estimated prompt tokens plus the output reserve requested from the provider. */
+    requiredTokens: number;
+    estimatedPromptTokens: number;
+    maxCompletionTokens: number;
+    /** The selected model's context window. */
+    availableTokens: number;
+    /** Where availableTokens comes from: the catalog, or the platform default for an unknown model. */
+    availableSource: "catalog" | "platform-default";
+}
+
+/**
+ * A follow-up sends the whole version. When prompt + output reserve exceeds the selected model's
+ * context window, the turn is refused here, before anything is spent, with the numbers the
+ * workspace needs to offer a model that fits — the version is never cut to make it fit (Rule Zero).
+ */
+export function assertArtifactContextFits(input: {
+    messages: LlmMessage[];
+    maxCompletionTokens: number;
+    provider: string;
+    model: string;
+    contextWindowTokens?: number;
+}): ArtifactContextBudget {
+    const availableTokens = input.contextWindowTokens ?? env.LLM_MODEL_CONTEXT_TOKENS;
+    const chars = input.messages.reduce((sum, message) => sum + message.content.length, 0);
+    const estimatedPromptTokens = Math.ceil(chars / CONTEXT_CHARS_PER_TOKEN);
+    const budget: ArtifactContextBudget = {
+        requiredTokens: estimatedPromptTokens + input.maxCompletionTokens,
+        estimatedPromptTokens,
+        maxCompletionTokens: input.maxCompletionTokens,
+        availableTokens,
+        availableSource: input.contextWindowTokens ? "catalog" : "platform-default",
+    };
+    if (budget.requiredTokens > availableTokens) {
+        throw new HttpError("Artifact too large for the model context", {
+            statusCode: 413,
+            code: "ARTIFACT_CONTEXT_TOO_LARGE",
+            userMessage: `Il progetto è troppo grande per il contesto del modello selezionato: servono circa ${budget.requiredTokens.toLocaleString("it-IT")} token, il modello ne accetta ${availableTokens.toLocaleString("it-IT")}. Scegli un modello con un contesto più ampio e invia di nuovo.`,
+            details: { ...budget, provider: input.provider, model: input.model },
+        });
+    }
+    return budget;
+}
+
 export function buildMessagesWithHistory(
     systemPrompt: string,
     userMessage: string,
@@ -200,9 +297,14 @@ export function buildMessagesWithHistory(
     currentArtifacts?: { html?: string; css?: string; js?: string } | null,
     focusContext?: LlmFocusContext,
     sectionContextOpts?: SectionContextOpts,
+    /**
+     * A follow-up on an existing version: that version, whole, as the model sees it. When set it is
+     * sent in full at the head of the last user message and `currentArtifacts` is ignored.
+     */
+    wholeArtifact?: ArtifactView,
 ): { messages: LlmMessage[]; historyIncluded: number } {
     // ── History normalisation ────────────────────────────────────────────────
-    let normalizedHistory = history
+    let normalizedHistory = dedupeHistory(history, userMessage)
         .slice(-MAX_HISTORY_MESSAGES)
         .map((msg) => ({
             ...msg,
@@ -249,7 +351,10 @@ export function buildMessagesWithHistory(
     // ── Artifact / section context block ────────────────────────────────────
     let artifactBlock = "";
 
-    if (sectionContextOpts) {
+    if (wholeArtifact) {
+        // WHOLE-VERSION path (follow-ups): every file in full, never truncated.
+        artifactBlock = buildWholeArtifactBlock(wholeArtifact);
+    } else if (sectionContextOpts) {
         // SECTION-AWARE path: send only the containing section + page map + filtered CSS.
         const jsRaw = currentArtifacts?.js ?? "";
         const MAX_JS_CHARS = 4000;
@@ -295,7 +400,12 @@ export function buildMessagesWithHistory(
 
     // ── History budget selection ─────────────────────────────────────────────
     const fixedChars = systemPrompt.length + finalUserContent.length + 100;
-    const budgetForHistory = Math.min(MAX_HISTORY_CHARS, MAX_CONTEXT_CHARS - fixedChars);
+    // With the whole version the size check is assertArtifactContextFits (tokens against the
+    // model's context); the version must not squeeze the history to nothing, so history keeps
+    // its own cap.
+    const budgetForHistory = wholeArtifact
+        ? MAX_HISTORY_CHARS
+        : Math.min(MAX_HISTORY_CHARS, MAX_CONTEXT_CHARS - fixedChars);
 
     const selected: HistoryMessage[] = [];
     let usedChars = 0;

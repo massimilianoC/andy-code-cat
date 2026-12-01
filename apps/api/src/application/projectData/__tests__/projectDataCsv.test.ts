@@ -70,4 +70,22 @@ describe("project data CSV", () => {
     it("writes only the header when there is nothing to export", () => {
         expect(lines(encodeProjectDataCsv([]))).toEqual(["id,group,createdAt"]);
     });
+
+    it("uses ';' as separator when asked, quoting cells that contain it but not commas", () => {
+        expect(csvTextCell("a;b", ";")).toBe('"a;b"');
+        expect(csvTextCell("a,b", ";")).toBe("a,b");
+        const csv = encodeProjectDataCsv([record("r1", { nome: "Ada; Rossi", prezzo: "1,50" })], { separator: ";" });
+        expect(lines(csv)).toEqual([
+            "id;group;createdAt;nome;prezzo",
+            'r1;default;2026-11-25T10:00:00.000Z;"Ada; Rossi";1,50',
+        ]);
+    });
+
+    it("puts the declared columns first, in their order, even when a record lacks them", () => {
+        const csv = encodeProjectDataCsv([record("r1", { extra: "x", email: "a@b.it" })], { columns: ["nome", "email"] });
+        expect(lines(csv)).toEqual([
+            "id,group,createdAt,nome,email,extra",
+            "r1,default,2026-11-25T10:00:00.000Z,,a@b.it,x",
+        ]);
+    });
 });

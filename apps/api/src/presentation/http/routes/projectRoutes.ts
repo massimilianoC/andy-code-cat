@@ -29,9 +29,16 @@ import { composeDeleteProject } from "../../../composition/composeDeletion";
 import { DuplicateProject } from "../../../application/use-cases/DuplicateProject";
 import { GetProjectMoodboard } from "../../../application/use-cases/GetProjectMoodboard";
 import { UpdateProjectMoodboard } from "../../../application/use-cases/UpdateProjectMoodboard";
+import { GetArtifactProfile } from "../../../application/use-cases/GetArtifactProfile";
+import { describeProjectArtifactStatus } from "../../../application/artifacts/scanner/artifactStatus";
 import { hashPassword } from "../../../infra/security/password";
 import { signRefreshToken, verifyRefreshToken } from "../../../infra/security/jwt";
 import type { RequestWithContext } from "../types";
+import { countProjectDataByOwner } from "../../../application/projectData/countProjectDataByOwner";
+import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
+import { MongoLeaderboardRepository } from "../../../infra/repositories/MongoLeaderboardRepository";
+import { MongoArcadeStateRepository } from "../../../infra/repositories/MongoArcadeStateRepository";
+import { MongoProjectRecordRepository } from "../../../infra/repositories/MongoProjectRecordRepository";
 
 const createProjectSchema = z.object({
     name: z.string().trim().min(3).max(80),
@@ -82,12 +89,20 @@ export function createProjectRoutes(): Router {
     const previewSnapshotRepository = new MongoPreviewSnapshotRepository();
     const costTransactionRepository = new MongoCostTransactionRepository();
     const sandboxMiddleware = createSandboxMiddleware(projectRepository);
+    // Stores counted for the library's data badge (PROJECT_HUB_SPEC.md §4).
+    const projectDataCountSources = [
+        new MongoFormSubmissionRepository(),
+        new MongoLeaderboardRepository(),
+        new MongoArcadeStateRepository(),
+        new MongoProjectRecordRepository(),
+    ];
 
     // The one project deletion (composition/composeDeleteProject.ts).
     const deleteProject = composeDeleteProject();
     const duplicateProject = new DuplicateProject(projectRepository, promptConfigRepository);
     const getProjectMoodboard = new GetProjectMoodboard(moodboardRepository, projectRepository);
     const updateProjectMoodboard = new UpdateProjectMoodboard(moodboardRepository, projectRepository);
+    const getArtifactProfile = new GetArtifactProfile(previewSnapshotRepository);
 
     router.use(authMiddleware);
 
@@ -98,11 +113,12 @@ export function createProjectRoutes(): Router {
 
             const projectIds = projects.map((p) => p.id);
 
-            const [costMap, liveDeployments, activeSnapshotMap, platformConfig] = await Promise.all([
+            const [costMap, liveDeployments, activeSnapshotMap, platformConfig, dataCounts] = await Promise.all([
                 costTransactionRepository.summarizeProjectsByUser(userId),
                 siteDeploymentRepository.findActivesByUserId(userId),
                 previewSnapshotRepository.getActiveForProjects(projectIds),
                 platformConfigRepository.get(),
+                countProjectDataByOwner(projectDataCountSources, userId),
             ]);
 
             // publishedUrl is the site's public address (resolvePublicSiteUrl), not the stored
@@ -121,9 +137,13 @@ export function createProjectRoutes(): Router {
                     ...p,
                     totalCostEur: costMap[p.id] ?? 0,
                     publishedUrl: deploymentByProject.get(p.id) ?? null,
+                    // Records collected by the project's services (forms, scores, saves, records).
+                    dataRecords: dataCounts[p.id] ?? 0,
                     activeThumbnailSnapshotId: activeSnap?.thumbnailPath ? activeSnap.id : undefined,
                     // The version a player gets (Arcade): the active one, thumbnail or not.
                     activeSnapshotId: activeSnap?.id,
+                    // M1 — shelf badges: the active version's profile plus facts computed now.
+                    artifactStatus: describeProjectArtifactStatus(activeSnap?.metadata?.artifactProfile, Boolean(p.serviceConfig?.forms)),
                 };
             });
 
@@ -153,6 +173,17 @@ export function createProjectRoutes(): Router {
                 return;
             }
             res.json({ project });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // GET /v1/projects/:projectId/artifact-profile[?snapshotId=] — the scanner's profile of a
+    // version (the active one by default). Read-only; null for versions written before M1.
+    router.get("/projects/:projectId/artifact-profile", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            const snapshotId = typeof req.query.snapshotId === "string" && req.query.snapshotId ? req.query.snapshotId : undefined;
+            res.json(await getArtifactProfile.execute(req.sandbox!.projectId, snapshotId));
         } catch (error) {
             next(error);
         }

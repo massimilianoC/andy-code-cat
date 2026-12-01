@@ -377,8 +377,11 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
     const rawServiceManifest =
         coerceManifestCandidate(parsed.serviceManifest)
         ?? coerceManifestCandidate((parsed.artifacts as unknown as Record<string, unknown>)?.serviceManifest);
+    const splitServiceManifest = rawServiceManifest ? splitOversizedFormSteps(rawServiceManifest) : null;
+    const serviceManifestRepaired = Boolean(rawServiceManifest)
+        && JSON.stringify(splitServiceManifest) !== JSON.stringify(rawServiceManifest);
     const serviceManifest = rawServiceManifest
-        ? serviceManifestSchema.safeParse(splitOversizedFormSteps(rawServiceManifest))
+        ? serviceManifestSchema.safeParse(splitServiceManifest)
         : null;
     const serviceManifestIssues = serviceManifest && !serviceManifest.success
         ? serviceManifest.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.message}`)
@@ -394,6 +397,7 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
         mediaManifest: manifest?.success ? manifest.data : undefined,
         serviceManifest: serviceManifest?.success ? serviceManifest.data : undefined,
         ...(serviceManifestIssues ? { serviceManifestIssues } : {}),
+        ...(serviceManifestRepaired && serviceManifest?.success ? { serviceManifestRepaired: true } : {}),
         focusPatch: extractFocusPatch(parsed),
     };
 }

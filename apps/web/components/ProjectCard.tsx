@@ -16,11 +16,15 @@ import { Badge } from "@/components/ui/badge";
 import { getThumbnail, getPromptExcerpt, getSnapCount } from "@/lib/thumbnail";
 import { getValidAccessToken, refreshAccessToken } from "@/lib/api/call";
 import CostBadge from "@/components/cost/CostBadge";
+import { ArtifactBadges } from "@/components/ArtifactBadges";
+import { Database, Settings } from "lucide-react";
 
 interface ProjectCardProps {
     project: Project;
     onOpen: (project: Project) => void;
     onOpenData?: (project: Project) => void;
+    /** Opens the Project Hub (settings, media, data, analytics) in a dialog. */
+    onOpenSettings?: (project: Project) => void;
     onDuplicate: (project: Project) => void;
     onDelete: (project: Project) => void;
     onCopyPrompt?: (project: Project, what: "userPrompt" | "brief") => void;
@@ -75,7 +79,7 @@ export async function fetchThumbnailBlobUrl(projectId: string, snapshotId: strin
     }
 }
 
-export default function ProjectCard({ project, onOpen, onOpenData, onDuplicate, onDelete, onCopyPrompt }: ProjectCardProps) {
+export default function ProjectCard({ project, onOpen, onOpenData, onOpenSettings, onDuplicate, onDelete, onCopyPrompt }: ProjectCardProps) {
     const { t } = useTranslation();
     const gradientIndex = project.id.charCodeAt(0) % GRADIENT_PALETTES.length;
     const gradient = GRADIENT_PALETTES[gradientIndex];
@@ -221,6 +225,12 @@ export default function ProjectCard({ project, onOpen, onOpenData, onDuplicate, 
                                 </svg>
                                 {t("card.menu.duplicate")}
                             </DropdownMenuItem>
+                            {onOpenSettings && (
+                                <DropdownMenuItem onClick={() => onOpenSettings(project)} className="gap-2 cursor-pointer">
+                                    <Settings className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+                                    {t("card.menu.settings")}
+                                </DropdownMenuItem>
+                            )}
                             {onOpenData && (
                                 <DropdownMenuItem onClick={() => onOpenData(project)} className="gap-2 cursor-pointer">
                                     <svg className="w-4 h-4 text-muted-foreground" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -273,6 +283,7 @@ export default function ProjectCard({ project, onOpen, onOpenData, onDuplicate, 
                             {t("card.version", { count: snapCount })}
                         </Badge>
                     )}
+                    <ArtifactBadges status={project.artifactStatus} />
                 </div>
 
                 {/* Prompt excerpt */}
@@ -282,9 +293,32 @@ export default function ProjectCard({ project, onOpen, onOpenData, onDuplicate, 
                     </p>
                 )}
 
-                {/* Cost + publish row */}
-                {(project.totalCostEur != null || project.publishedUrl) && (
+                {/* Cost + publish row, with the project settings and data shortcuts */}
+                {(project.totalCostEur != null || project.publishedUrl || onOpenSettings) && (
                     <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                        {onOpenSettings && (
+                            <button
+                                type="button"
+                                onClick={() => onOpenSettings(project)}
+                                className="inline-flex items-center justify-center h-6 w-6 p-0 rounded bg-transparent text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label={t("card.settings", { name: project.name })}
+                                title={t("card.menu.settings")}
+                            >
+                                <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                        )}
+                        {onOpenData && (project.dataRecords ?? 0) > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => onOpenData(project)}
+                                className="inline-flex items-center gap-1 h-6 rounded px-1.5 py-0 text-xs font-medium text-foreground bg-secondary/60 hover:bg-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label={t("card.data", { count: project.dataRecords ?? 0, name: project.name })}
+                                title={t("card.data", { count: project.dataRecords ?? 0, name: project.name })}
+                            >
+                                <Database className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span className="tabular-nums">{project.dataRecords}</span>
+                            </button>
+                        )}
                         {project.totalCostEur != null && project.totalCostEur > 0 && (
                             <CostBadge
                                 amount={project.totalCostEur}

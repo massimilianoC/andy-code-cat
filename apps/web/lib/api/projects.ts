@@ -1,4 +1,12 @@
+import type { ArtifactProfileSummaryDto } from "@andy-code-cat/contracts";
 import { call } from "./call";
+
+/** Shelf facts of the active version (M1): the stored profile summary plus the forms status computed on read. */
+export interface ProjectArtifactStatus {
+    /** null = the version predates the scanner (legacy, not analysed) or there is no version. */
+    artifact: ArtifactProfileSummaryDto | null;
+    forms: "none" | "active" | "not_configured" | "unmanaged" | null;
+}
 
 export interface Project {
     id: string;
@@ -17,6 +25,9 @@ export interface Project {
     activeThumbnailSnapshotId?: string;
     /** Snapshot ID of the active version, with or without a thumbnail. */
     activeSnapshotId?: string;
+    artifactStatus?: ProjectArtifactStatus;
+    /** Records collected by the project's services (form submissions, scores, saves, records). */
+    dataRecords?: number;
 }
 
 export interface PresetOutputSpec {

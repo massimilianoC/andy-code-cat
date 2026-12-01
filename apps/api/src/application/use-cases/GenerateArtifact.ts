@@ -43,8 +43,11 @@ import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { estimateCost } from "../llm/costPolicy";
 import { emitLlmFailureLog } from "../llm/llmFailureLog";
 import {
+    artifactViewOf,
+    assertArtifactContextFits,
     buildMessagesWithHistory,
     buildParseFailureStructured,
+    type ArtifactView,
     isGenerationParseFailure,
     resolveUsageWithFallback,
     type LlmMessage,
@@ -293,6 +296,39 @@ export class GenerateArtifact {
         return opened?.id;
     }
 
+    /**
+     * The version a follow-up evolves, read whole. The declared base (`artifactBase`, AL-040) comes
+     * from storage: the request's `currentArtifacts` are capped by the schema (80/20/20 K) and the
+     * workspace used to cut them further, so they are not the version. Without a declared base,
+     * the artifacts the request carries are used. Null on a first generation (nothing to evolve).
+     */
+    private async resolveFollowUpBase(projectId: string, body: LlmChatPreviewInput): Promise<{
+        view: ArtifactView;
+        source: "stored-base" | "request";
+        snapshotId?: string;
+    } | null> {
+        const baseId = body.artifactBase?.parentSnapshotId;
+        if (baseId) {
+            const snapshot = await this.snapshotRepository.findById(projectId, baseId);
+            if (!snapshot) {
+                throw new HttpError("Artifact base not found", {
+                    statusCode: 409,
+                    code: "ARTIFACT_BASE_NOT_FOUND",
+                    userMessage: "La versione su cui basare la modifica non esiste più. Ricarica il progetto e riprova.",
+                    details: { parentSnapshotId: baseId },
+                });
+            }
+            const { html, css, js } = snapshot.artifacts;
+            return html || css || js
+                ? { view: artifactViewOf(snapshot.artifacts), source: "stored-base", snapshotId: snapshot.id }
+                : null;
+        }
+        const current = body.currentArtifacts;
+        return current && (current.html || current.css || current.js)
+            ? { view: artifactViewOf(current), source: "request" }
+            : null;
+    }
+
     private async run(
         input: GenerateArtifactInput,
         startedAt: number,
@@ -319,6 +355,8 @@ export class GenerateArtifact {
             && (body.currentArtifacts.html || body.currentArtifacts.css || body.currentArtifacts.js)
         );
         const sectionOpts = tryBuildSectionContextOpts(isFocusedMode, body);
+        // A follow-up on an existing version sends that version whole (FOCUSED_EDIT_SPEC.md).
+        const followUpBase = isFocusedMode ? null : await this.resolveFollowUpBase(input.projectId, body);
         const context = await this.resolvePromptExecution.execute({
             projectId: input.projectId,
             userId: input.userId,
@@ -344,7 +382,33 @@ export class GenerateArtifact {
             body.currentArtifacts,
             body.focusContext,
             sectionOpts,
+            followUpBase?.view,
         );
+        // Refused before anything is spent: the whole version must fit the selected model, it is
+        // never cut. The numbers let the workspace offer a model with a larger context.
+        const maxCompletionTokens = resolveChatPreviewMaxTokens(body.max_tokens);
+        const budget = followUpBase
+            ? assertArtifactContextFits({
+                messages,
+                maxCompletionTokens,
+                provider: context.providerCatalog.provider,
+                model: context.modelId,
+                contextWindowTokens: context.providerCatalog.models.find((model) => model.id === context.modelId)?.contextWindowTokens,
+            })
+            : undefined;
+        const artifactContext = followUpBase && budget
+            ? {
+                htmlChars: followUpBase.view.html.length,
+                cssChars: followUpBase.view.css.length,
+                jsChars: followUpBase.view.js.length,
+                source: followUpBase.source,
+                ...(followUpBase.snapshotId ? { baseSnapshotId: followUpBase.snapshotId } : {}),
+                estimatedPromptTokens: budget.estimatedPromptTokens,
+                maxCompletionTokens: budget.maxCompletionTokens,
+                availableTokens: budget.availableTokens,
+                availableSource: budget.availableSource,
+            }
+            : undefined;
         assertPromptTraceParity({
             effectiveSystemPrompt,
             layers: context.promptLayers,
@@ -403,6 +467,7 @@ export class GenerateArtifact {
             // Interrupted-run recovery (docs/specs/INTERRUPTED_RUN_RECOVERY.md §3bis) — the
             // only new field a resumed generation adds. Absent on every ordinary turn.
             resumedFromPromptExecutionId: body.resumedFromPromptExecutionId,
+            ...(artifactContext ? { artifactContext } : {}),
         });
         const promptExecutionLogId = pendingLog.id;
         journal.pendingWritten(promptExecutionLogId);
@@ -412,7 +477,7 @@ export class GenerateArtifact {
             provider: context.providerCatalog.provider,
             model: context.modelId,
             ...(streaming ? { stream: true } : {}),
-            maxTokens: resolveChatPreviewMaxTokens(body.max_tokens),
+            maxTokens: maxCompletionTokens,
             temperature: body.temperature ?? 0.4,
             messages,
             thinkingBudget: body.thinking_budget,
@@ -873,6 +938,7 @@ export class GenerateArtifact {
                 projectId: input.projectId,
                 userId: input.userId,
                 request,
+                manifestRepaired: Boolean(result.structured?.serviceManifest && result.structured.serviceManifestRepaired),
             });
             persisted.snapshot = committed.snapshot as unknown as PreviewSnapshotDto;
             persisted.snapshotCreated = committed.created;

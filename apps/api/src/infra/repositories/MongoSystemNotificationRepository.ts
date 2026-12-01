@@ -4,6 +4,7 @@ import { getDb } from "../db/mongo";
 import type { SystemNotification } from "../../domain/entities/SystemNotification";
 import type {
     CreateSystemNotificationInput,
+    SystemNotificationCoalesceKey,
     SystemNotificationQuery,
     SystemNotificationRepository,
 } from "../../domain/repositories/SystemNotificationRepository";
@@ -80,6 +81,48 @@ export class MongoSystemNotificationRepository implements SystemNotificationRepo
         );
         const doc = await col.findOne({ _id: id, userId } as Filter<SystemNotificationDocument>);
         return doc ? toEntity(doc) : null;
+    }
+
+    async coalesce(
+        key: SystemNotificationCoalesceKey,
+        since: Date,
+        input: CreateSystemNotificationInput,
+        text: (count: number) => { title: string; message: string },
+    ): Promise<SystemNotification> {
+        const col = await this.col();
+        const now = new Date();
+        const bumped = await col.findOneAndUpdate(
+            {
+                userId: key.userId,
+                projectId: key.projectId,
+                sourceEventType: key.sourceEventType,
+                "metadata.coalesceKey": key.key,
+                status: "unread",
+                createdAt: { $gte: since },
+            } as Filter<SystemNotificationDocument>,
+            { $inc: { "metadata.count": 1 }, $set: { createdAt: now } },
+            { returnDocument: "after" },
+        );
+        if (bumped) {
+            const count = Number((bumped.metadata as Record<string, unknown>).count ?? 1);
+            const words = text(count);
+            await col.updateOne({ _id: bumped._id } as Filter<SystemNotificationDocument>, { $set: { title: words.title, message: words.message } });
+            return toEntity({ ...bumped, ...words });
+        }
+        const words = text(1);
+        const doc: SystemNotificationDocument = {
+            _id: randomUUID(),
+            ...input,
+            ...words,
+            userId: key.userId,
+            projectId: key.projectId,
+            sourceEventType: key.sourceEventType,
+            metadata: { ...input.metadata, coalesceKey: key.key, count: 1 },
+            status: "unread",
+            createdAt: now,
+        };
+        await col.insertOne(doc);
+        return toEntity(doc);
     }
 
     /** Remove every notification addressed to an account (account deletion). */

@@ -32,7 +32,7 @@ import {
     listProjectDataRecords,
     type ProjectDataExportFormat,
 } from "@/lib/api/projectData";
-import { pageCount, previewOfData, prettyJson, visibleRange } from "./projectDataView";
+import { cellText, pageCount, previewOfData, prettyJson, tableColumns, visibleRange } from "./projectDataView";
 import RecordsPanel from "./RecordsPanel";
 
 const PAGE_SIZE = 25;
@@ -46,13 +46,52 @@ interface ProjectDataDialogProps {
     onClose: () => void;
 }
 
+interface ProjectDataPanelProps {
+    projectId: string;
+    /** False while the panel is hidden: nothing is fetched and the state is reset. */
+    active: boolean;
+    /** Only these capabilities, in this order; all of them when omitted. */
+    capabilityIds?: readonly string[];
+    /** Called after a delete or clear, so a parent can refresh its own counters. */
+    onChanged?: () => void;
+}
+
 function errorText(error: unknown, fallback: string): string {
     if (error instanceof ApiError) return error.userMessage ?? error.message ?? fallback;
     return fallback;
 }
 
+/** Kept for callers that still want the data browser as a dialog of its own. */
 export default function ProjectDataDialog({ projectId, open, onClose }: ProjectDataDialogProps) {
+    const { t } = useTranslation();
+    return (
+        <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
+            <DialogContent className="max-w-5xl w-[calc(100vw-2rem)] p-0 overflow-hidden">
+                <div className="flex flex-col h-[85vh]">
+                    <DialogHeader className="px-6 py-4 border-b border-border shrink-0">
+                        <DialogTitle className="flex items-center gap-2">
+                            <Database className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
+                            {t("projectData.title")}
+                        </DialogTitle>
+                        <DialogDescription>{t("projectData.description")}</DialogDescription>
+                    </DialogHeader>
+                    <ProjectDataPanel projectId={projectId} active={open} />
+                    <DialogFooter className="px-6 py-3 border-t border-border shrink-0">
+                        <Button variant="ghost" onClick={onClose}>{t("projectData.close")}</Button>
+                    </DialogFooter>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/**
+ * The data browser itself, without a dialog around it: the Project Hub (docs/specs/PROJECT_HUB_SPEC.md)
+ * embeds it in its DATI tab, one sub-tab per group of capabilities.
+ */
+export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds, onChanged }: ProjectDataPanelProps) {
     const { t, i18n } = useTranslation();
+    const open = panelActive;
     const token = useMemo(() => (open ? getToken() ?? "" : ""), [open]);
 
     const [summary, setSummary] = useState<ProjectDataSummaryDto | null>(null);
@@ -70,6 +109,8 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
     const [deleting, setDeleting] = useState<ProjectDataRecordDto | null>(null);
     const [clearing, setClearing] = useState<{ groupId?: string } | null>(null);
     const [exporting, setExporting] = useState<ProjectDataExportFormat | null>(null);
+    // `;` by default: what Excel expects in Italian (PROJECT_HUB_SPEC.md §3).
+    const [csvSeparator, setCsvSeparator] = useState<"semicolon" | "comma">("semicolon");
     const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
     const formatDate = useCallback(
@@ -97,7 +138,13 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
         return parts.length ? parts.join(" · ") : t("projectData.policy.none");
     }, [t, formatCount]);
 
-    const capabilities = summary?.capabilities ?? [];
+    const capabilityKey = capabilityIds?.join(",") ?? "";
+    const capabilities = useMemo(() => {
+        const all = summary?.capabilities ?? [];
+        if (!capabilityKey) return all;
+        const wanted = capabilityKey.split(",");
+        return wanted.map((id) => all.find((c) => c.id === id)).filter((c): c is ProjectDataCapabilitySummaryDto => Boolean(c));
+    }, [summary, capabilityKey]);
     const active: ProjectDataCapabilitySummaryDto | undefined = capabilities.find((c) => c.id === activeId) ?? capabilities[0];
     const activeGroup = active?.groups.find((g) => g.id === groupId);
     const activeCapabilityId = active?.id;
@@ -109,14 +156,16 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
             setSummaryError(null);
             const next = await getProjectDataSummary(token, projectId);
             setSummary(next);
+            const wanted = capabilityKey ? capabilityKey.split(",") : null;
+            const visible = wanted ? next.capabilities.filter((c) => wanted.includes(c.id)) : next.capabilities;
             setActiveId((current) => {
-                if (current && next.capabilities.some((c) => c.id === current)) return current;
-                return (next.capabilities.find((c) => c.records > 0) ?? next.capabilities[0])?.id ?? null;
+                if (current && visible.some((c) => c.id === current)) return current;
+                return (visible.find((c) => c.records > 0) ?? visible[0])?.id ?? null;
             });
         } catch (error) {
             setSummaryError(errorText(error, t("projectData.loadError")));
         }
-    }, [projectId, t, token]);
+    }, [capabilityKey, projectId, t, token]);
 
     const loadRecords = useCallback(async () => {
         if (!token || !activeCapabilityId || activeCapabilityId === RECORDS_CAPABILITY_ID) return;
@@ -164,6 +213,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
 
     // ── Actions ────────────────────────────────────────────────────────────────────────────────
     function selectCapability(id: string) {
+        setViewing(null);
         setActiveId(id);
         setGroupId("");
         setPage(1);
@@ -185,6 +235,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
 
     async function refreshAfterChange(message: string) {
         setNotice(message);
+        onChanged?.();
         await Promise.all([loadSummary(), loadRecords()]);
     }
 
@@ -220,7 +271,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
         setExporting(format);
         setNotice(null);
         try {
-            await downloadProjectDataExport(projectId, active.id, { format, groupId: groupId || undefined });
+            await downloadProjectDataExport(projectId, active.id, { format, groupId: groupId || undefined, separator: csvSeparator });
         } catch (error) {
             setNotice(errorText(error, t("projectData.exportError")));
         } finally {
@@ -234,19 +285,14 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
     const range = visibleRange(page, PAGE_SIZE, total);
     const selectionCount = activeGroup ? activeGroup.records : active?.records ?? 0;
     const hasAnyRecord = (active?.records ?? 0) > 0;
+    // Flat rows (forms): one column per field. Otherwise one "data" column with a preview.
+    const columns = tableColumns(active?.groups ?? [], groupId, (records?.items ?? []).map((item) => item.row));
+    const showGroupColumn = (!groupId && (active?.groups.length ?? 0) > 1) || columns.length === 0;
+    const groupLabel = (id: string) => active?.groups.find((group) => group.id === id)?.label ?? id;
 
     return (
-        <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-            <DialogContent className="max-w-5xl w-[calc(100vw-2rem)] p-0 overflow-hidden">
-                <div className="flex flex-col h-[85vh]">
-                    <DialogHeader className="px-6 py-4 border-b border-border shrink-0">
-                        <DialogTitle className="flex items-center gap-2">
-                            <Database className="w-5 h-5 text-muted-foreground" aria-hidden="true" />
-                            {t("projectData.title")}
-                        </DialogTitle>
-                        <DialogDescription>{t("projectData.description")}</DialogDescription>
-                    </DialogHeader>
-
+        <>
+                <div className="flex-1 flex flex-col min-h-0">
                     {summaryError ? (
                         <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
                             <p role="alert" className="text-sm text-destructive">{summaryError}</p>
@@ -302,7 +348,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                                 className="flex-1 flex flex-col min-h-0 px-6 pb-4 pt-3 gap-3"
                             >
                                 {active.id === RECORDS_CAPABILITY_ID ? (
-                                    <RecordsPanel projectId={projectId} token={token} onChanged={() => void loadSummary()} />
+                                    <RecordsPanel projectId={projectId} token={token} onChanged={() => { onChanged?.(); void loadSummary(); }} />
                                 ) : (<>
                                 {/* Toolbar */}
                                 <div className="flex flex-wrap items-end gap-2 shrink-0">
@@ -338,6 +384,16 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                                         </div>
                                     </div>
                                     <div className="flex flex-wrap gap-2">
+                                        <select
+                                            aria-label={t("projectData.csvSeparator")}
+                                            title={t("projectData.csvSeparator")}
+                                            value={csvSeparator}
+                                            onChange={(event) => setCsvSeparator(event.target.value as "semicolon" | "comma")}
+                                            className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            <option value="semicolon">{t("projectData.csvSemicolon")}</option>
+                                            <option value="comma">{t("projectData.csvComma")}</option>
+                                        </select>
                                         <Button variant="outline" size="sm" className="h-9 gap-1.5" disabled={!hasAnyRecord || exporting !== null} onClick={() => void runExport("csv")}>
                                             <Download className="w-4 h-4" aria-hidden="true" />
                                             {exporting === "csv" ? t("projectData.exporting") : t("projectData.exportCsv")}
@@ -369,8 +425,9 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                                         : null)}
                                 </div>
 
-                                {/* Records */}
-                                <div className="flex-1 min-h-0 overflow-auto rounded-md border border-border" aria-busy={recordsLoading}>
+                                {/* Records, with the selected one's detail beside the table (no popup) */}
+                                <div className="flex-1 min-h-0 flex gap-3">
+                                <div className="flex-1 min-w-0 min-h-0 overflow-auto rounded-md border border-border" aria-busy={recordsLoading}>
                                     {recordsError ? (
                                         <p role="alert" className="p-6 text-sm text-destructive text-center">{recordsError}</p>
                                     ) : !hasAnyRecord ? (
@@ -383,8 +440,12 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                                             <thead className="sticky top-0 bg-muted text-muted-foreground text-xs">
                                                 <tr>
                                                     <th scope="col" className="text-left font-medium px-3 py-2 whitespace-nowrap">{t("projectData.columns.createdAt")}</th>
-                                                    <th scope="col" className="text-left font-medium px-3 py-2">{t("projectData.columns.group")}</th>
-                                                    <th scope="col" className="text-left font-medium px-3 py-2 w-full">{t("projectData.columns.data")}</th>
+                                                    {showGroupColumn ? <th scope="col" className="text-left font-medium px-3 py-2">{t("projectData.columns.group")}</th> : null}
+                                                    {columns.length > 0
+                                                        ? columns.map((column) => (
+                                                            <th key={column.key} scope="col" className="text-left font-medium px-3 py-2 whitespace-nowrap" title={column.key}>{column.label}</th>
+                                                        ))
+                                                        : <th scope="col" className="text-left font-medium px-3 py-2 w-full">{t("projectData.columns.data")}</th>}
                                                     <th scope="col" className="text-right font-medium px-3 py-2"><span className="sr-only">{t("projectData.columns.actions")}</span></th>
                                                 </tr>
                                             </thead>
@@ -392,12 +453,18 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                                                 {(records?.items ?? []).map((record) => (
                                                     <tr
                                                         key={record.id}
-                                                        className="border-t border-border hover:bg-secondary/60 cursor-pointer"
+                                                        aria-selected={viewing?.id === record.id}
+                                                        className={cn("border-t border-border hover:bg-secondary/60 cursor-pointer", viewing?.id === record.id && "bg-primary/10")}
                                                         onClick={() => setViewing(record)}
                                                     >
                                                         <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{formatDate(record.createdAt)}</td>
-                                                        <td className="px-3 py-2 whitespace-nowrap"><Badge variant="outline">{record.groupId}</Badge></td>
-                                                        <td className="px-3 py-2 max-w-0 truncate text-foreground" title={previewOfData(record.data, 1000)}>{previewOfData(record.data)}</td>
+                                                        {showGroupColumn ? <td className="px-3 py-2 whitespace-nowrap"><Badge variant="outline">{groupLabel(record.groupId)}</Badge></td> : null}
+                                                        {columns.length > 0
+                                                            ? columns.map((column) => {
+                                                                const text = cellText(record.row?.[column.key]);
+                                                                return <td key={column.key} className="px-3 py-2 max-w-[18rem] truncate text-foreground" title={text}>{text}</td>;
+                                                            })
+                                                            : <td className="px-3 py-2 max-w-0 truncate text-foreground" title={previewOfData(record.data, 1000)}>{previewOfData(record.data)}</td>}
                                                         <td className="px-3 py-1 whitespace-nowrap text-right" onClick={(event) => event.stopPropagation()}>
                                                             <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("projectData.view")} title={t("projectData.view")} onClick={() => setViewing(record)}>
                                                                 <Eye className="w-4 h-4" aria-hidden="true" />
@@ -411,6 +478,17 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                                             </tbody>
                                         </table>
                                     )}
+                                </div>
+
+                                {viewing ? (
+                                    <RecordDetail
+                                        record={viewing}
+                                        columns={columns}
+                                        groupLabel={groupLabel(viewing.groupId)}
+                                        formatDate={formatDate}
+                                        onClose={() => setViewing(null)}
+                                    />
+                                ) : null}
                                 </div>
 
                                 {/* Pagination */}
@@ -428,14 +506,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                             </div>
                         </div>
                     )}
-
-                    <DialogFooter className="px-6 py-3 border-t border-border shrink-0">
-                        <Button variant="ghost" onClick={onClose}>{t("projectData.close")}</Button>
-                    </DialogFooter>
                 </div>
-            </DialogContent>
-
-            <RecordDialog record={viewing} onClose={() => setViewing(null)} formatDate={formatDate} />
 
             <Dialog open={deleting !== null} onOpenChange={(value) => !value && setDeleting(null)}>
                 <DialogContent className="max-w-md">
@@ -459,7 +530,7 @@ export default function ProjectDataDialog({ projectId, open, onClose }: ProjectD
                     onConfirm={(confirm) => void confirmClear(confirm)}
                 />
             ) : null}
-        </Dialog>
+        </>
     );
 }
 
@@ -472,49 +543,67 @@ function EmptyState({ title }: { title: string }) {
     );
 }
 
-function RecordDialog({ record, onClose, formatDate }: { record: ProjectDataRecordDto | null; onClose: () => void; formatDate: (iso?: string) => string }) {
+function CopyButton({ text, label }: { text: string; label: string }) {
     const { t } = useTranslation();
     const [copied, setCopied] = useState(false);
-    const json = record ? prettyJson(record) : "";
-
-    useEffect(() => setCopied(false), [record]);
-
     async function copy() {
         try {
-            await navigator.clipboard.writeText(json);
+            await navigator.clipboard.writeText(text);
             setCopied(true);
             setTimeout(() => setCopied(false), 2_000);
         } catch {
             setCopied(false);
         }
     }
-
     return (
-        <Dialog open={record !== null} onOpenChange={(value) => !value && onClose()}>
-            <DialogContent className="max-w-2xl w-[calc(100vw-2rem)]">
-                <DialogHeader>
-                    <DialogTitle>{t("projectData.recordTitle")}</DialogTitle>
-                    <DialogDescription>
-                        {record ? t("projectData.recordMeta", { group: record.groupId, date: formatDate(record.createdAt) }) : null}
-                    </DialogDescription>
-                </DialogHeader>
-                <pre
-                    tabIndex={0}
-                    aria-label={t("projectData.recordJson")}
-                    className="max-h-[55vh] overflow-auto rounded-md border border-border bg-muted p-3 text-xs leading-relaxed text-foreground whitespace-pre-wrap break-words font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                    {json}
-                </pre>
-                <DialogFooter>
-                    <span aria-live="polite" className="sr-only">{copied ? t("projectData.copied") : ""}</span>
-                    <Button variant="outline" className="gap-1.5" onClick={() => void copy()}>
-                        {copied ? <Check className="w-4 h-4" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
-                        {copied ? t("projectData.copied") : t("projectData.copy")}
-                    </Button>
-                    <Button onClick={onClose}>{t("projectData.close")}</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={copied ? t("projectData.copied") : label} title={copied ? t("projectData.copied") : label} onClick={() => void copy()}>
+            {copied ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+        </Button>
+    );
+}
+
+/** The selected record beside the table: one line per value with a copy button, then the raw JSON. */
+function RecordDetail({ record, columns, groupLabel, formatDate, onClose }: {
+    record: ProjectDataRecordDto;
+    columns: ReadonlyArray<{ key: string; label: string }>;
+    groupLabel: string;
+    formatDate: (iso?: string) => string;
+    onClose: () => void;
+}) {
+    const { t } = useTranslation();
+    const entries = record.row
+        ? columns.map((column) => ({ key: column.key, label: column.label, value: record.row?.[column.key] }))
+        : Object.entries(record.data).map(([key, value]) => ({ key, label: key, value }));
+    const json = prettyJson(record);
+    return (
+        <aside aria-label={t("projectData.recordTitle")} className="w-[22rem] shrink-0 min-h-0 overflow-auto rounded-md border border-border bg-card p-3 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+                <div>
+                    <p className="text-sm font-semibold text-foreground">{t("projectData.recordTitle")}</p>
+                    <p className="text-xs text-muted-foreground">{t("projectData.recordMeta", { group: groupLabel, date: formatDate(record.createdAt) })}</p>
+                </div>
+                <Button variant="ghost" size="sm" onClick={onClose}>{t("projectData.close")}</Button>
+            </div>
+            <dl className="space-y-2">
+                {entries.map((entry) => {
+                    const text = entry.value === undefined || entry.value === null ? "" : typeof entry.value === "string" ? entry.value : JSON.stringify(entry.value);
+                    return (
+                        <div key={entry.key} className="rounded border border-border px-2 py-1.5">
+                            <dt className="text-[11px] uppercase tracking-wide text-muted-foreground" title={entry.key}>{entry.label}</dt>
+                            <dd className="flex items-start gap-1">
+                                <span className="flex-1 min-w-0 text-sm text-foreground whitespace-pre-wrap break-words">{text || "—"}</span>
+                                {text ? <CopyButton text={text} label={t("projectData.copyValue", { label: entry.label })} /> : null}
+                            </dd>
+                        </div>
+                    );
+                })}
+            </dl>
+            <details>
+                <summary className="cursor-pointer text-xs text-muted-foreground">{t("projectData.recordJson")}</summary>
+                <div className="mt-2 flex justify-end"><CopyButton text={json} label={t("projectData.copy")} /></div>
+                <pre tabIndex={0} className="max-h-64 overflow-auto rounded-md border border-border bg-muted p-2 text-xs text-foreground whitespace-pre-wrap break-words font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{json}</pre>
+            </details>
+        </aside>
     );
 }
 

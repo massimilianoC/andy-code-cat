@@ -80,6 +80,7 @@ Read in this order before making changes:
 | [docs/specs/ARCADE_MODE_MVP.md](specs/ARCADE_MODE_MVP.md) | Andy Arcade: game-console mode over the shared core — shelf, gamepad runtime, playability prompt block, leaderboard capability, and how to build another mode |
 | [docs/specs/ARCADE_SDK.md](specs/ARCADE_SDK.md) | Arcade SDK (`window.AndyArcade` v4, the `arcade` module of the platform runtime): touch controls, gestures, page lock, canvas fit, pause, haptics, audio unlock, saves, exit and error reporting, delivered in the Arcade, the preview, published sites and ZIP exports |
 | [docs/specs/ANDY_RUNTIME.md](specs/ANDY_RUNTIME.md) | Platform runtime `window.Andy`: module registry, plan resolver, one hashed bundle and one injection point for preview, Arcade, publish and ZIP; transports (seam for the export kit); error model and `andy:refused` |
+| [docs/specs/ARTIFACT_SCANNER.md](specs/ARTIFACT_SCANNER.md) | M1 deterministic artifact scanner: `artifactProfile` stored with every new version, diagnostic codes and score, read API, shelf badges, the stress-batch harness and its cost gate |
 | [docs/specs/ANDY_RUNTIME_DELIVERY_PROPOSAL.md](specs/ANDY_RUNTIME_DELIVERY_PROPOSAL.md) | AL-032 proposal "AL-P": one platform runtime bundle delivered the same way in preview, Arcade, publish and ZIP; what changes for published copies (nothing until republish) |
 | [docs/guides/PUBLISHED_SITE_ADDRESSES.md](guides/PUBLISHED_SITE_ADDRESSES.md) | Published site addresses: `/p/{id}/` and `/{slug}/`, the superadmin publish URL mode (path or subdomain), server and domain moves |
 | [docs/guides/AGENT_RELEASE_CHECKLIST.md](guides/AGENT_RELEASE_CHECKLIST.md) | Release and branch checklist for agents |
@@ -123,6 +124,7 @@ Read in this order before making changes:
 | Document | Description |
 | --- | --- |
 | [docs/specs/EXPORT_AND_PUBLISH_SPEC.md](specs/EXPORT_AND_PUBLISH_SPEC.md) | ZIP export and web publishing model |
+| [docs/specs/PROJECT_HUB_SPEC.md](specs/PROJECT_HUB_SPEC.md) | Project Hub: PROGETTO tab in the workspace and large dialog from the library (INFO, MEDIA, DATI, ANALYTICS, BRIEF), form tables with CSV `;`, export register, per-project notifications, form e-mail via noreply, anonymous server-side analytics; phases H1–A2 |
 | [docs/specs/PROJECT_DATA_PANEL.md](specs/PROJECT_DATA_PANEL.md) | Owner's project data panel: every record a platform capability stored (leaderboards, …) — browse, JSON view, delete, typed-confirmation clear, JSON/CSV export; the capability contract and how to add one |
 | [docs/specs/GENERATION_PROGRESS_INSPECTOR_PLAN.md](specs/GENERATION_PROGRESS_INSPECTOR_PLAN.md) | **Proposed, not implemented** — why the first generation feels silent, and an incremental plan for real progress events and an inspector panel |
 | [docs/specs/SESSION_INSPECTOR_SPEC.md](specs/SESSION_INSPECTOR_SPEC.md) | **Feature B, ready to implement** — the Prompt view becomes three collapsible blocks (Vibe / Zero Effort / Generation) reading only what the database already owns |

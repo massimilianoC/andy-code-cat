@@ -139,12 +139,30 @@
     "version_other": "{{count}} versioni",
     "menu": {
       "open": "Apri",
-      "openData": "Data dashboard",
+      "openData": "Dati raccolti",
       "duplicate": "Duplica",
       "copyPrompt": "Copia prompt",
       "copyBrief": "Copia brief",
-      "delete": "Elimina"
-    }
+      "delete": "Elimina",
+      "settings": "Impostazioni progetto"
+    },
+    "badge": {
+      "sdk": "SDK {{major}}",
+      "legacy": "Legacy",
+      "legacyHint": "Versione precedente all'analisi automatica: non analizzata",
+      "formsActive": "Moduli attivi",
+      "formsNotConfigured": "Moduli non configurati",
+      "formNotDelivering": "Modulo che non invia",
+      "pages_one": "{{count}} pagina",
+      "pages_other": "{{count}} pagine",
+      "data": "Dati",
+      "sound": "Suoni",
+      "issues_one": "{{count}} problema",
+      "issues_other": "{{count}} problemi"
+    },
+    "settings": "Impostazioni di {{name}}",
+    "data_one": "{{count}} dato raccolto in {{name}}",
+    "data_other": "{{count}} dati raccolti in {{name}}"
   },
   "admin": {
     "experimental": {
@@ -1158,6 +1176,25 @@
       "cancel": "Annulla",
       "exportSite": "Esporta il sito",
       "exportWithData": "Esporta sito e dati"
+    },
+    "contextTooLarge": {
+      "title": "Il progetto non entra nel contesto del modello",
+      "description": "Per modificarlo il modello deve leggere tutto il codice attuale: servono circa {{required}} token, {{model}} ne accetta {{available}}. Scegli un modello con un contesto più ampio: il messaggio verrà inviato di nuovo con quel modello.",
+      "none": "Nessun modello attivo ha un contesto abbastanza ampio. Chiedi all'amministratore di attivarne uno, oppure usa l'ispettore per modificare un singolo elemento.",
+      "listLabel": "Modelli con contesto sufficiente",
+      "window": "contesto {{tokens}} token",
+      "resend": "Usa e invia di nuovo",
+      "cancel": "Annulla"
+    },
+    "unsavedEditor": {
+      "title": "Modifiche al codice non salvate",
+      "description": "L'editor contiene modifiche che non sono ancora una versione. La chat lavora sulla versione salvata, quindi senza salvarle il modello non le vedrà e la nuova versione le sostituirà.",
+      "saveAndSend": "Salva e invia",
+      "sendWithout": "Invia senza le modifiche",
+      "cancel": "Annulla",
+      "saving": "Salvataggio…",
+      "saveFailedLabel": "Messaggio non inviato",
+      "saveFailed": "Non è stato possibile salvare le modifiche del codice, quindi il messaggio non è stato inviato. Il testo è ancora nel campo della chat."
     }
   },
   "aiUsagePanel": {
@@ -1283,7 +1320,13 @@
     "hungBody": "Da qualche secondo il gioco non dà segni di vita. Puoi riavviarlo, uscire o aspettare ancora.",
     "hungRestart": "Riavvia",
     "hungWait": "Aspetta",
-    "hungControls": "START / Invio riavvia · SELECT / Esc esce"
+    "hungControls": "START / Invio riavvia · SELECT / Esc esce",
+    "chip": {
+      "sdk": "SDK v{{major}}",
+      "classic": "Classico",
+      "saves": "Salva i progressi",
+      "sound": "Suoni di piattaforma"
+    }
   },
   "projectData": {
     "title": "Dati del progetto",
@@ -1352,7 +1395,11 @@
       "none": "Nessun limite: i dati restano finché non li elimini",
       "perSubject": "fino a {{n}} per giocatore",
       "recordBytes": "fino a {{size}} per record"
-    }
+    },
+    "csvSeparator": "Separatore CSV",
+    "csvSemicolon": "CSV con ; (Excel)",
+    "csvComma": "CSV con ,",
+    "copyValue": "Copia {{label}}"
   },
   "projectRecords": {
     "collections": "Collezioni",
@@ -1468,6 +1515,91 @@
       "PROJECT_RECORD_TOO_LARGE": "Questo record è troppo grande.",
       "PROJECT_DATA_QUOTA_EXCEEDED": "Il progetto ha raggiunto un limite.",
       "PROJECT_DATA_CONFIRMATION_MISMATCH": "La conferma non corrisponde."
+    }
+  },
+  "hub": {
+    "workspaceTab": "PROGETTO",
+    "workspaceTabTitle": "Impostazioni, media, dati e statistiche del progetto",
+    "dialogDescription": "Impostazioni, media, dati raccolti e statistiche del progetto.",
+    "tabsLabel": "Sezioni del progetto",
+    "tabs": {
+      "info": "Info",
+      "media": "Media",
+      "dati": "Dati",
+      "analytics": "Analytics",
+      "brief": "Brief"
+    },
+    "loadError": "Impossibile caricare i dati.",
+    "saved": "Salvato.",
+    "saveError": "Salvataggio non riuscito.",
+    "unsaved": "Modifiche non salvate.",
+    "info": {
+      "identity": "Progetto",
+      "preset": "Tipo",
+      "model": "Modello",
+      "created": "Creato il",
+      "cost": "Costo AI",
+      "address": "Indirizzo",
+      "notPublished": "Non pubblicato",
+      "data_one": "Dati raccolti: {{count}} elemento",
+      "data_other": "Dati raccolti: {{count}} elementi",
+      "cover": "Immagine in evidenza",
+      "coverAlt": "Anteprima di {{name}}",
+      "coverAuto": "Calcolata dallo screenshot della versione attiva. Sostituzione e generazione arriveranno in una fase successiva."
+    },
+    "media": {
+      "filter": "Filtra per origine",
+      "source": {
+        "all": "Tutti",
+        "user_upload": "Caricati",
+        "url_reference": "Da web",
+        "platform_generated": "Generati"
+      }
+    },
+    "data": {
+      "subLabel": "Tipi di dati",
+      "sub": {
+        "moduli": "Moduli",
+        "arcade": "Arcade",
+        "record": "Record",
+        "export": "Export"
+      },
+      "formSettingsSubtitle": "Attivazione, modalità di invio e informativa privacy",
+      "zipTitle": "Pacchetto completo",
+      "zipHint": "ZIP con il sito e, se lo scegli, tutti i dati del progetto in JSON importabile in MongoDB.",
+      "zipButton": "Esporta ZIP",
+      "zipFromWorkspace": "Disponibile dal workspace quando il progetto ha una versione.",
+      "capsTitle": "Esporta per tipo di dato"
+    },
+    "analytics": {
+      "subLabel": "Tipi di statistiche",
+      "sub": {
+        "visite": "Visite",
+        "errori": "Errori",
+        "costi": "Costi AI"
+      },
+      "visite": {
+        "title": "Visite al sito pubblicato",
+        "planned": "In arrivo: visite e visitatori unici per giorno e per pagina, siti di provenienza, mobile o desktop. Conteggio anonimo lato server, senza cookie e senza identificativi salvati."
+      },
+      "errori": {
+        "title": "Errori del sito pubblicato",
+        "planned": "In arrivo: errori JavaScript del sito pubblicato, raccolti in forma tecnica (tipo, messaggio, riga), mai testo dei moduli o parametri degli indirizzi."
+      }
+    },
+    "brief": {
+      "brandSubtitle": "Elementi del brand del progetto usati nei prompt"
+    },
+    "mediaPicker": {
+      "title": "Scegli un media",
+      "description": "Seleziona un elemento della libreria del progetto da applicare all'elemento selezionato."
+    },
+    "notify": {
+      "title": "Notifiche dei moduli",
+      "formsHint": "Quando un visitatore invia un modulo del sito pubblicato. Le notifiche non contengono i dati inviati: li trovi in Dati → Moduli.",
+      "formsShort": "Avvisami dei nuovi invii:",
+      "inApp": "Nell'app",
+      "email": "Per email"
     }
   }
 }

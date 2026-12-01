@@ -31,6 +31,11 @@ const envSchema = z.object({
     LLM_DEFAULT_PROVIDER: z.string().default("siliconflow"),
     LLM_CONTEXT_MAX_CHARS: z.coerce.number().int().positive().default(64000),
     LLM_ARTIFACT_CONTEXT_MAX_CHARS: z.coerce.number().int().positive().default(16000),
+    // Whole-version context (FOCUSED_EDIT_SPEC.md): a follow-up sends the whole current version and
+    // is refused (ARTIFACT_CONTEXT_TOO_LARGE) when prompt + output reserve exceeds the model's
+    // context window. This is the window assumed for a model whose provider does not report one
+    // (catalog `contextWindowTokens` unknown): the floor of the models in use (MiniMax M2 ~200k).
+    LLM_MODEL_CONTEXT_TOKENS: z.coerce.number().int().positive().default(200000),
     LLM_MAX_HISTORY_MESSAGES: z.coerce.number().int().positive().default(12),
     LLM_HISTORY_MESSAGE_MAX_CHARS: z.coerce.number().int().positive().default(2000),
     LLM_HISTORY_MAX_CHARS: z.coerce.number().int().positive().default(7000),
@@ -135,6 +140,27 @@ const envSchema = z.object({
     BACKGROUND_RUN_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
     /** Ceiling on one background generation call (the worker's own, there is no client to close). */
     BACKGROUND_RUN_GENERATION_TIMEOUT_MS: z.coerce.number().int().positive().default(25 * 60_000),
+
+    // ── Outgoing e-mail (PROJECT_HUB_SPEC.md §6). Loaded from .env.mail by the api and the worker
+    // only. `disabled` (the default) queues nothing and sends nothing; there is no "log" transport.
+    MAIL_TRANSPORT: z.enum(["smtp", "disabled"]).default("disabled"),
+    SMTP_HOST: z.string().optional(),
+    SMTP_PORT: z.coerce.number().int().positive().default(465),
+    /** Implicit TLS (port 465); some networks block 587. */
+    SMTP_SECURE: z.string().default("true").transform((value) => value !== "false"),
+    SMTP_USER: z.string().optional(),
+    SMTP_PASS: z.string().optional(),
+    /** Must be the authenticated mailbox (providers refuse another From), e.g. "Name <noreply@…>". */
+    SMTP_FROM: z.string().optional(),
+    /** Used when a message has no Reply-To of its own (a form without an e-mail field). */
+    SMTP_REPLY_TO: z.string().optional(),
+    /** Owner e-mails per project per hour; past it, submissions still notify in the app. */
+    MAIL_OWNER_NOTICES_PER_PROJECT_HOUR: z.coerce.number().int().min(0).default(30),
+}).superRefine((data, context) => {
+    if (data.MAIL_TRANSPORT !== "smtp") return;
+    for (const key of ["SMTP_HOST", "SMTP_USER", "SMTP_PASS", "SMTP_FROM"] as const) {
+        if (!data[key]) context.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: "Required when MAIL_TRANSPORT=smtp" });
+    }
 });
 
 const parsed = envSchema.safeParse(process.env);

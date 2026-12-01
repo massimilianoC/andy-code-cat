@@ -333,6 +333,25 @@ Targeted robustness pass on existing implementations (no new features):
 
 ---
 
+## Active Backlog — 2026-12-01
+
+Order agreed with the owner on 2026-12-01: first the Project Hub track, then a review of the pending list.
+
+**Now — Project Hub track** ([PROJECT_HUB_SPEC.md](../specs/PROJECT_HUB_SPEC.md)):
+H1 hub shell (workspace tab PROGETTO + library dialog) → H2 form tables and CSV → N1 in-app data
+notifications → E1 form e-mail via noreply (waits for the mail credentials file on the server) →
+H3 featured image → A1 visit analytics → A2 runtime errors.
+
+**Pending — to review after the hub track:**
+- Release gate: the owner tests multipage (2026.12.01.1) before anything newer ships.
+- D3b site data (`feat/site-data-d3b`): pushed and green, plus uncommitted, unreviewed work in an agent worktree.
+- Prompt slimming: drop Alpine/GSAP/Chart.js, Tailwind only on request, top-10 items from the prompt review.
+- Export kit step 2 (`andy-data.js`); browser checks of the model-fit and unsaved-editor dialogs.
+- Legal pages (privacy/cookie/terms), GDPR art. 30 register, terms acceptance at registration.
+- Superadmin backend fixes ([SUPER_ADMIN_SPEC.md](../specs/SUPER_ADMIN_SPEC.md) TODO list); real-cost ledger.
+- Container hardening (non-root, `cap_drop`, `no-new-privileges`).
+- Artifact scanner stress batch (not a priority); site-mirror to Hostinger (last).
+
 ## Future Candidate Backlog
 
 ### Async Project Orchestration & Resumable Generation
