@@ -340,4 +340,65 @@ describe("background run — the Vibe flow carried by the worker", () => {
         expect(pending.status).toBe(200);
         expect(pending.body.pending.collections.map((c: { id: string }) => c.id)).toEqual(["events"]);
     });
+
+    describe("auto-mode with attachments", () => {
+        let filer: string;
+        let filerProject: string;
+        let assetId: string;
+
+        beforeAll(async () => {
+            const db = await getDb();
+            const oid = new ObjectId();
+            await db.collection("users").insertOne({ _id: oid, email: "filer@example.com", passwordHash: "x", emailVerified: true, isBlocked: false, roles: ["user"], createdAt: new Date() });
+            filer = oid.toHexString();
+            const created = await request(app).post("/v1/projects").set("Authorization", `Bearer ${token(filer)}`).send({ name: "Con allegati" });
+            filerProject = created.body.project.id;
+            const { MongoProjectAssetRepository } = await import("../../../infra/repositories/MongoProjectAssetRepository");
+            const asset = await new MongoProjectAssetRepository().create({
+                projectId: filerProject, userId: filer, originalName: "listino.csv", storedFilename: "listino.csv",
+                mimeType: "text/csv", fileSize: 120, source: "user_upload", scope: "project", useInProject: true,
+            } as never);
+            assetId = asset.id;
+            // Its analysis is done (the upload pipeline wrote the context): the run does not wait.
+            await db.collection("project_assets").updateOne({ _id: assetId as never }, { $set: { enrichmentTrace: {
+                provenance: { enrichmentStatus: "ready", processingMs: 1, enrichmentModel: "test", enrichedAt: new Date().toISOString() },
+                renderedFragment: "Listino del forno: 3 prodotti (pane, torta, crostata).",
+            } } });
+        });
+
+        it("refuses another user's project, a file outside it, and files without a project", async () => {
+            const start = (userId: string, body: object) => request(app).post("/v1/background-runs").set("Authorization", `Bearer ${token(userId)}`)
+                .send({ prompt: "Un sito per il listino del forno", ...body });
+            expect((await start(stranger, { projectId: filerProject, attachmentAssetIds: [assetId] })).status).toBe(404);
+            const foreign = await start(filer, { projectId: filerProject, attachmentAssetIds: ["not-in-this-project"] });
+            expect(foreign.status).toBe(400);
+            expect(foreign.body.code).toBe("ATTACHMENT_NOT_FOUND");
+            expect((await start(filer, { attachmentAssetIds: [assetId] })).status).toBe(400);
+        });
+
+        it("runs in the project the files were uploaded to and names them to classify and brief", async () => {
+            const res = await request(app).post("/v1/background-runs").set("Authorization", `Bearer ${token(filer)}`)
+                .send({ prompt: "Un sito per il listino del forno", projectId: filerProject, attachmentAssetIds: [assetId] });
+            expect(res.status).toBe(201);
+            expect(res.body.run.projectId).toBe(filerProject);
+            const bodies: string[] = [];
+            const spy = stubProvider();
+            const stubbed = spy.getMockImplementation()!;
+            spy.mockImplementation(async (input: unknown, init?: unknown) => {
+                bodies.push(String((init as RequestInit | undefined)?.body ?? ""));
+                return stubbed(input as never, init as never);
+            });
+            // Runs left queued by earlier tests come first (the test pool takes two at a time).
+            let run = (await getRun(res.body.run.id, filer)).body.run as BackgroundRunDto;
+            for (let round = 0; round < 6 && run.status !== "done" && run.status !== "failed"; round += 1) {
+                await runWorkerOnce();
+                run = (await getRun(res.body.run.id, filer)).body.run as BackgroundRunDto;
+            }
+            expect(run.error).toBeUndefined();
+            expect(run.status).toBe("done");
+            const vibeCalls = bodies.filter((body) => body.includes("listino.csv"));
+            expect(vibeCalls.length).toBeGreaterThanOrEqual(2); // classify + prefill both see the file
+        }, 120_000);
+    });
 });
+

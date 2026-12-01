@@ -249,7 +249,7 @@ export class VibePrefillStage {
 
 type ProjectAssets = Awaited<ReturnType<ProjectAssetRepository["listByProject"]>>;
 
-function assetHasResolvedContext(asset: ProjectAssets[number], inlineDocumentNames: Set<string>): boolean {
+export function assetHasResolvedContext(asset: ProjectAssets[number], inlineDocumentNames: Set<string> = new Set()): boolean {
     if (inlineDocumentNames.has(asset.originalName)) return true;
     const trace = asset.enrichmentTrace;
     if (!trace) return false;

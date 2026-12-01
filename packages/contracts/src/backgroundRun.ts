@@ -46,6 +46,9 @@ export type BackgroundRunStatus = z.infer<typeof backgroundRunStatusSchema>;
 /** Same ceiling as the Vibe prompt (vibecoreRoutes VIBE_PROMPT_MAX_CHARS). */
 export const BACKGROUND_RUN_PROMPT_MAX_CHARS = 12000;
 
+/** Attachments one auto-mode run carries (the Vibe attachment policy allows at most this). */
+export const BACKGROUND_RUN_MAX_ATTACHMENTS = 10;
+
 export const createBackgroundRunSchema = z.object({
     prompt: z.string().trim().min(10).max(BACKGROUND_RUN_PROMPT_MAX_CHARS),
     /** BCP-47 UI language, as Vibe sends it. */
@@ -55,7 +58,17 @@ export const createBackgroundRunSchema = z.object({
     model: z.string().min(1).max(200).optional(),
     /** The Vibe generation mode selector, as Vibe sends it to classify and prefill. */
     generationMode: z.enum(["auto", "website", "data_dashboard"]).optional(),
-}).strict();
+    /**
+     * Auto-mode with attachments: the project the home created and uploaded the files to (owned
+     * by the caller). Without it the run creates its own project, as before.
+     */
+    projectId: z.string().trim().min(1).max(64).optional(),
+    /** The uploaded attachments, in that project: the run waits for their analysis before the brief. */
+    attachmentAssetIds: z.array(z.string().trim().min(1).max(64)).max(BACKGROUND_RUN_MAX_ATTACHMENTS).optional(),
+}).strict().refine((input) => !input.attachmentAssetIds?.length || Boolean(input.projectId), {
+    message: "attachmentAssetIds need the projectId they were uploaded to",
+    path: ["attachmentAssetIds"],
+});
 
 export type CreateBackgroundRunInput = z.infer<typeof createBackgroundRunSchema>;
 

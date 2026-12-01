@@ -328,28 +328,51 @@ export function VibeCoreEntry({ token, mode, onModeChange }: VibeCoreEntryProps)
     /** Auto-mode submit: queue the run and give the home back at once. */
     async function handleBackgroundSubmit() {
         const trimmed = prompt.trim();
-        if (files.length > 0) {
-            setError(t("vibecore.autoMode.noAttachments"));
-            return;
-        }
         setError(null);
         setErrorDetails(null);
         setServerWarnings([]);
         setBackgroundStarted(null);
         setEntryPhase("queuing");
+        // With files: the project is created here and the files uploaded to it (their analysis
+        // starts at once, on the server); the run waits for it before writing the brief.
+        let attachmentProjectId: string | null = null;
         try {
+            let attachmentAssetIds: string[] | undefined;
+            if (files.length > 0) {
+                const projectResult = await createProject(token, trimmed.slice(0, 64) || t("vibecore.newProject", "New project"));
+                attachmentProjectId = projectResult.project.id;
+                setEntryPhase("uploading");
+                const uploads = await Promise.allSettled(files.map((pill) =>
+                    uploadProjectAsset(token, attachmentProjectId!, pill.file, { scope: "project", useInProject: true })));
+                attachmentAssetIds = uploads.flatMap((result) => (result.status === "fulfilled" ? [result.value.asset.id] : []));
+                const failed = files.filter((_, index) => uploads[index]?.status !== "fulfilled").map((pill) => pill.file.name);
+                if (failed.length === files.length) {
+                    throw new Error(t("vibecore.uploadAllFailed", {
+                        files: failed.join(", "),
+                        defaultValue: "Unable to upload attached files: {{files}}. Check the session and try again.",
+                    }));
+                }
+                if (failed.length > 0) {
+                    setServerWarnings([t("vibecore.uploadPartialFailed", { files: failed.join(", "), defaultValue: "Some files were not uploaded: {{files}}" })]);
+                }
+            }
             const { run } = await startBackgroundRun(token, {
                 prompt: trimmed,
                 uiLanguage: i18n.language?.split("-")[0] ?? "en",
                 provider: pipelineOverride?.provider,
                 model: pipelineOverride?.model,
                 generationMode,
+                ...(attachmentProjectId ? { projectId: attachmentProjectId, attachmentAssetIds } : {}),
             });
+            attachmentProjectId = null;
             trackBackgroundRun(run);
             setPanelOpen(true);
             setPrompt("");
+            setFiles([]);
             setBackgroundStarted(trimmed.slice(0, 80));
         } catch (err) {
+            // A project made only to hold the files of a run that did not start is removed.
+            await cleanupPrematureProject(attachmentProjectId);
             setError(err instanceof ApiError && err.userMessage
                 ? err.userMessage
                 : err instanceof Error ? err.message : t("vibecore.autoMode.startFailed"));
@@ -1019,7 +1042,7 @@ export function VibeCoreEntry({ token, mode, onModeChange }: VibeCoreEntryProps)
                             className={cn(
                                 "flex items-center gap-1.5 cursor-pointer text-xs px-2.5 py-1.5 rounded-lg",
                                 "transition-all duration-150 border border-dashed select-none",
-                                (isLoading || autoMode || files.length >= attachmentPolicy.maxAttachmentsPerPrompt) &&
+                                (isLoading || files.length >= attachmentPolicy.maxAttachmentsPerPrompt) &&
                                     "opacity-40 pointer-events-none",
                             )}
                             style={{
@@ -1057,7 +1080,7 @@ export function VibeCoreEntry({ token, mode, onModeChange }: VibeCoreEntryProps)
                                 accept=".pdf,.docx,.doc,.rtf,.odt,.txt,.md,.html,.csv,.xlsx,.xls,.pptx,.ppt,image/*"
                                 className="sr-only"
                                 onChange={handleFileInput}
-                                disabled={isLoading || autoMode || files.length >= attachmentPolicy.maxAttachmentsPerPrompt}
+                                disabled={isLoading || files.length >= attachmentPolicy.maxAttachmentsPerPrompt}
                             />
                         </label>
 
