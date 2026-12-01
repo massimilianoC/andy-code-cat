@@ -393,6 +393,8 @@ export interface AdminUserAnalyticsDto extends AiUsageAnalyticsDto {
         windowDays: number;
         window: AdminUserGenerationBucketDto;
         byMonth: Array<AdminUserGenerationBucketDto & { month: string }>;
+        /** Every day of the window (last 30 days), zeros included; text generations only. */
+        byDay?: Array<AdminUserGenerationBucketDto & { day: string }>;
         byProject: Array<AdminUserGenerationBucketDto & {
             projectId: string;
             /** Absent when the project was deleted. */
@@ -821,4 +823,9 @@ export interface SeedFromEnvResultDto {
 
 export function seedServiceKeysFromEnv(token: string): Promise<SeedFromEnvResultDto> {
     return call<SeedFromEnvResultDto>("POST", "/v1/admin/service-keys/seed-from-env", undefined, auth(token));
+}
+
+/** The signed-in user's own consumption (home dashboard): same shape, scoped to the caller. */
+export function getMyUsage(token: string): Promise<AdminUserAnalyticsDto> {
+    return call<AdminUserAnalyticsDto>("GET", "/v1/users/me/usage", undefined, auth(token));
 }

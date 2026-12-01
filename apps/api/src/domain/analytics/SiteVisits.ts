@@ -12,10 +12,17 @@ export interface SiteVisitIncrement {
     day: string;
     /** Path inside the site, without query string ("/" for the single-document sites of today). */
     path: string;
+    /** Every counted view, internal ones included. */
     views: number;
+    /** Views from the owner's own network (an address the owner used the app from that day). */
+    internalViews: number;
+    /** External visitors (address + browser), external distinct addresses, external visitors with 2+ views. */
     uniques: number;
-    /** Referring domain → views ("direct" when none or same site). */
+    ips: number;
+    returning: number;
+    /** External views by source: "direct" (no referrer), "site" (the site itself), "app" (the Andy app), else the domain. */
     referrers: Record<string, number>;
+    /** External views by device. */
     devices: { mobile: number; desktop: number };
 }
 
@@ -25,7 +32,11 @@ export interface SiteVisitDay {
     day: string;
     path: string;
     views: number;
+    /** 0 on days counted before internal views existed. */
+    internalViews: number;
     uniques: number;
+    ips: number;
+    returning: number;
     referrers: Record<string, number>;
     devices: { mobile: number; desktop: number };
 }

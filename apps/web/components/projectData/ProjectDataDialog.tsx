@@ -333,7 +333,7 @@ export function ProjectDataPanel({ projectId, active: panelActive, capabilityIds
                                             )}
                                         >
                                             <span className="flex items-center justify-between gap-2">
-                                                <span className="text-sm font-medium text-foreground">{capability.label}</span>
+                                                <span className="text-sm font-medium text-foreground">{t(`hub.capability.${capability.id}`, { defaultValue: capability.label })}</span>
                                                 <Badge variant={capability.records > 0 ? "accent" : "outline"}>{capability.records}</Badge>
                                             </span>
                                             <span className="block text-xs text-muted-foreground mt-0.5">

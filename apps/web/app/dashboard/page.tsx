@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { VibeCoreEntry } from "@/components/dashboard/VibeCoreEntry";
+import { UsageDashboard } from "@/components/dashboard/UsageDashboard";
 import { PROJECTS_CHANGED_EVENT } from "@/lib/notifications";
 import type { EntryMode } from "@/components/dashboard/ModeSelector";
 import {
@@ -441,6 +442,13 @@ export default function DashboardPage() {
                             : t("dashboard.hero.count_other", { count: projects.length })}
                     </p>
                 </section>
+
+                {/* The user's own consumption: before the templates, below the full-screen Vibe entry */}
+                {token ? (
+                    <section className="mb-12">
+                        <UsageDashboard token={token} />
+                    </section>
+                ) : null}
 
                 {/* Guide banner */}
                 <section className="mb-12">

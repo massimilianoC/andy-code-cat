@@ -12,7 +12,7 @@ let mongod: MongoMemoryServer;
 let RepositoryClass: typeof Repository;
 
 const increment = (ownerUserId: string, projectId: string, day: string, views: number) => ({
-    ownerUserId, projectId, publishId: "abc123", day, path: "/", views, uniques: 1,
+    ownerUserId, projectId, publishId: "abc123", day, path: "/", views, internalViews: 1, uniques: 1, ips: 1, returning: 0,
     referrers: { "www.example.com": views, direct: 1 }, devices: { mobile: 0, desktop: views },
 });
 
@@ -35,7 +35,7 @@ describe("MongoSiteVisitRepository", () => {
         await repo.apply([increment("owner-a", "project-1", "2026-12-01", 3), increment("owner-b", "project-1", "2026-12-01", 9), increment("owner-a", "project-2", "2026-12-01", 7)]);
         const days = await repo.listForProject({ ownerUserId: "owner-a", projectId: "project-1" }, "2026-11-01", "2026-12-31");
         expect(days).toHaveLength(1);
-        expect(days[0]).toMatchObject({ day: "2026-12-01", views: 5, uniques: 2, referrers: { "www.example.com": 5, direct: 2 }, devices: { desktop: 5 } });
+        expect(days[0]).toMatchObject({ day: "2026-12-01", views: 5, internalViews: 2, uniques: 2, ips: 2, returning: 0, referrers: { "www.example.com": 5, direct: 2 }, devices: { desktop: 5 } });
         expect(await repo.listForProject({ ownerUserId: "owner-a", projectId: "project-1" }, "2026-12-02", "2026-12-31")).toEqual([]);
     });
 });

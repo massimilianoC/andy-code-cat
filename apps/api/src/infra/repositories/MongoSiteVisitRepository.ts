@@ -16,7 +16,10 @@ interface SiteVisitDocument {
     date: Date;
     path: string;
     views: number;
+    internalViews?: number;
     uniques: number;
+    ips?: number;
+    returning?: number;
     referrers: Record<string, number>;
     devices: { mobile: number; desktop: number };
 }
@@ -58,7 +61,10 @@ export class MongoSiteVisitRepository implements SiteVisitRepository {
         const operations: AnyBulkWriteOperation<SiteVisitDocument>[] = increments.map((entry) => {
             const inc: Record<string, number> = {
                 views: entry.views,
+                internalViews: entry.internalViews,
                 uniques: entry.uniques,
+                ips: entry.ips,
+                returning: entry.returning,
                 "devices.mobile": entry.devices.mobile,
                 "devices.desktop": entry.devices.desktop,
             };
@@ -98,7 +104,10 @@ export class MongoSiteVisitRepository implements SiteVisitRepository {
             day: doc.day,
             path: doc.path,
             views: doc.views ?? 0,
+            internalViews: doc.internalViews ?? 0,
             uniques: doc.uniques ?? 0,
+            ips: doc.ips ?? 0,
+            returning: doc.returning ?? 0,
             referrers: Object.fromEntries(Object.entries(doc.referrers ?? {}).map(([key, value]) => [decodeKey(key), value])),
             devices: { mobile: doc.devices?.mobile ?? 0, desktop: doc.devices?.desktop ?? 0 },
         }));

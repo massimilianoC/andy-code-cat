@@ -7,6 +7,7 @@
  */
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { BarChart3, Database, FileText, Images, Info } from "lucide-react";
 import { getToken } from "@/lib/token-store";
 import { cn } from "@/lib/utils";
 import { HubTabList } from "./HubTabList";
@@ -54,20 +55,29 @@ export function ProjectHub({
     const tab = location.tab;
     const sub = resolveSubtab(tab, location.sub);
     const go = (nextTab: HubTab, nextSub?: string) => onNavigate({ tab: nextTab, sub: nextSub });
-    const items = HUB_TABS.map((id) => ({ id, label: t(`hub.tabs.${id}`) }));
+    const icons: Record<HubTab, React.ReactNode> = {
+        info: <Info className="w-4 h-4" aria-hidden="true" />,
+        brief: <FileText className="w-4 h-4" aria-hidden="true" />,
+        dati: <Database className="w-4 h-4" aria-hidden="true" />,
+        analytics: <BarChart3 className="w-4 h-4" aria-hidden="true" />,
+        media: <Images className="w-4 h-4" aria-hidden="true" />,
+    };
+    const items = HUB_TABS.map((id) => ({ id, label: <>{icons[id]}{t(`hub.tabs.${id}`)}</> }));
     const ready = active && Boolean(token);
 
     return (
         <div className={cn("flex flex-col min-h-0 h-full bg-background text-foreground", className)}>
-            <HubTabList
-                items={items}
-                selected={tab}
-                onSelect={(id) => go(id as HubTab)}
-                label={t("hub.tabsLabel")}
-                idPrefix="hub"
-                className="px-4 shrink-0"
-            />
-            <div id="hub-panel" role="tabpanel" aria-labelledby={`hub-tab-${tab}`} className="flex-1 min-h-0 overflow-auto p-4 flex flex-col">
+            <div className="shrink-0 px-4 py-3 border-b border-border bg-card/40">
+                <HubTabList
+                    items={items}
+                    selected={tab}
+                    onSelect={(id) => go(id as HubTab)}
+                    label={t("hub.tabsLabel")}
+                    idPrefix="hub"
+                    variant="segmented"
+                />
+            </div>
+            <div id="hub-panel" role="tabpanel" aria-labelledby={`hub-tab-${tab}`} className="flex-1 min-h-0 overflow-auto p-4 sm:p-5 flex flex-col">
                 {!token ? (
                     <p className="text-sm text-muted-foreground py-8 text-center">{t("config.loading")}</p>
                 ) : tab === "info" ? (

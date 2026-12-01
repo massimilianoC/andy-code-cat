@@ -2,6 +2,7 @@ import type { NextFunction, Response } from "express";
 import { verifyAccessToken } from "../../../infra/security/jwt";
 import { MongoUserRepository } from "../../../infra/repositories/MongoUserRepository";
 import type { RequestWithContext } from "../types";
+import { reportAuthenticatedRequest } from "../../../application/analytics/authenticatedRequests";
 
 const userRepo = new MongoUserRepository();
 
@@ -37,6 +38,8 @@ export function authMiddleware(req: RequestWithContext, res: Response, next: Nex
                 return;
             }
             req.auth = { userId: payload.sub, roles: [...user.roles] };
+            // The owner's own network, for telling their visits to their sites apart (A1).
+            reportAuthenticatedRequest(payload.sub, req.ip);
             next();
         }).catch(() => {
             res.status(500).json({ error: "Internal error" });

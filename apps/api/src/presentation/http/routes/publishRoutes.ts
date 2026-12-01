@@ -1,6 +1,7 @@
 import { createPublishedSiteDataRouter } from "./publishedSiteDataRoutes";
 import { composeReadPublishedSiteData } from "../../../composition/composeSiteData";
 import { SiteVisitCounter } from "../../../application/analytics/SiteVisitCounter";
+import { onAuthenticatedRequest } from "../../../application/analytics/authenticatedRequests";
 import { MongoSiteVisitRepository } from "../../../infra/repositories/MongoSiteVisitRepository";
 
 import { Router, type NextFunction, type Request, type Response } from "express";
@@ -687,7 +688,9 @@ export function createPublishRoutes() {
     }
 
     // A1 anonymous visit statistics: counted in memory, daily aggregates flushed every 60 s.
-    const siteVisitCounter = new SiteVisitCounter({ repository: new MongoSiteVisitRepository() });
+    const siteVisitCounter = new SiteVisitCounter({ repository: new MongoSiteVisitRepository(), appHosts: [...APP_HOSTS] });
+    // Views from an address the owner used the app from today are counted as internal.
+    onAuthenticatedRequest((userId, ip) => siteVisitCounter.rememberOwnerNetwork(userId, ip));
     const siteVisitFlush = setInterval(() => {
         siteVisitCounter.flush().catch((error: unknown) => {
             console.warn("[site-visits] flush failed; kept for the next one", { error: error instanceof Error ? error.name : "unknown" });
