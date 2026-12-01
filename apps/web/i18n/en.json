@@ -1395,7 +1395,11 @@
       "none": "No limit: records stay until you delete them",
       "perSubject": "up to {{n}} per player",
       "recordBytes": "up to {{size}} per record"
-    }
+    },
+    "csvSeparator": "CSV separator",
+    "csvSemicolon": "CSV with ; (Excel, EU)",
+    "csvComma": "CSV with ,",
+    "copyValue": "Copy {{label}}"
   },
   "projectRecords": {
     "collections": "Collections",

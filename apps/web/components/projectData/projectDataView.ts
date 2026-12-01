@@ -34,3 +34,44 @@ export function visibleRange(page: number, limit: number, total: number): { from
 export function prettyJson(value: unknown): string {
     return JSON.stringify(value, null, 2);
 }
+
+export interface TableColumn {
+    key: string;
+    label: string;
+}
+
+/**
+ * Columns of the owner's table for records that carry a flat `row` (form submissions): the declared
+ * columns of the selected group (all groups when none is selected), then any other key the rows
+ * hold, in first-seen order. Empty when no record has a row: the table then shows one data column.
+ */
+export function tableColumns(
+    groups: ReadonlyArray<{ id: string; columns?: ReadonlyArray<TableColumn> }>,
+    groupId: string,
+    rows: ReadonlyArray<Record<string, unknown> | undefined>,
+): TableColumn[] {
+    if (!rows.some(Boolean)) return [];
+    const columns: TableColumn[] = [];
+    const seen = new Set<string>();
+    const add = (column: TableColumn) => {
+        if (seen.has(column.key)) return;
+        seen.add(column.key);
+        columns.push(column);
+    };
+    for (const group of groups) {
+        if (groupId && group.id !== groupId) continue;
+        for (const column of group.columns ?? []) add(column);
+    }
+    for (const row of rows) {
+        for (const key of Object.keys(row ?? {})) add({ key, label: key });
+    }
+    return columns;
+}
+
+/** One table cell: text on one line, nested values as JSON, empty values as a dash. */
+export function cellText(value: unknown): string {
+    if (value === null || value === undefined || value === "") return "—";
+    if (typeof value === "string") return value.replace(/\s+/g, " ").trim();
+    if (typeof value === "number" || typeof value === "boolean") return String(value);
+    return JSON.stringify(value) ?? "";
+}

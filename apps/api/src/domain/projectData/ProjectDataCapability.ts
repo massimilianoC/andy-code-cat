@@ -11,11 +11,19 @@ export interface ProjectDataScope {
     projectId: string;
 }
 
+/** A column the owner's table shows for a group, in order (e.g. a form's declared fields). */
+export interface ProjectDataColumn {
+    key: string;
+    label: string;
+}
+
 export interface ProjectDataGroupSummary {
     id: string;
     label: string;
     records: number;
     lastWriteAt?: Date;
+    /** Declared columns of the group, when the capability knows them. */
+    columns?: ProjectDataColumn[];
 }
 
 export interface ProjectDataRecord {
@@ -60,6 +68,12 @@ export interface ProjectDataCapability {
     list(scope: ProjectDataScope, query: ProjectDataListQuery): Promise<{ items: ProjectDataRecord[]; total: number }>;
     /** Newest first, at most `max` records. */
     exportRecords(scope: ProjectDataScope, groupId: string | undefined, max: number): Promise<ProjectDataRecord[]>;
+    /**
+     * The record as one flat table row (column key → value), for capabilities whose stored shape is
+     * nested (form submissions keep their values under `fields`). Used by the owner's table and the
+     * CSV export; JSON exports keep the stored shape.
+     */
+    toRow?(record: ProjectDataRecord): Record<string, unknown>;
     deleteRecord(scope: ProjectDataScope, recordId: string): Promise<boolean>;
     /** One group, or every group of the capability when groupId is undefined. Returns records removed. */
     clear(scope: ProjectDataScope, groupId?: string): Promise<number>;

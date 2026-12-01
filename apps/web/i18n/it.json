@@ -1395,7 +1395,11 @@
       "none": "Nessun limite: i dati restano finché non li elimini",
       "perSubject": "fino a {{n}} per giocatore",
       "recordBytes": "fino a {{size}} per record"
-    }
+    },
+    "csvSeparator": "Separatore CSV",
+    "csvSemicolon": "CSV con ; (Excel)",
+    "csvComma": "CSV con ,",
+    "copyValue": "Copia {{label}}"
   },
   "projectRecords": {
     "collections": "Collezioni",
