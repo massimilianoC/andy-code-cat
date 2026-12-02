@@ -28,7 +28,7 @@ export interface ProjectRepository {
     /** null goes back to the automatic featured image (the active version's screenshot). */
     setCover(projectId: string, userId: string, assetId: string | null): Promise<Project | null>;
     /** Owner's accessibility switches (ACCESSIBILITY_LAYER_SPEC.md); fields left undefined are kept. */
-    setAccessibility(projectId: string, userId: string, settings: { layer?: boolean; companion?: boolean }): Promise<Project | null>;
+    setAccessibility(projectId: string, userId: string, settings: { layer?: boolean; companion?: boolean; byDefault?: boolean }): Promise<Project | null>;
     /** Records the owner's acceptance of the data export declaration; false when the project is not theirs. */
     recordDataExportResponsibility(projectId: string, userId: string, acceptance: { noticeVersion: string; acceptedAt: Date }): Promise<boolean>;
     // ── Admin ops ─────────────────────────────────────────────────────────────

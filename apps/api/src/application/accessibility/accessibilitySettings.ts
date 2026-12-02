@@ -12,6 +12,8 @@ import {
 } from "@andy-code-cat/contracts";
 import type { PlatformConfig } from "../../domain/entities/PlatformConfig";
 import type { Project } from "../../domain/entities/Project";
+import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
+import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
 import { PRESET_MAP, type ProjectPreset } from "../../domain/entities/ProjectPreset";
 
 export function resolveAccessibilityPlatform(config: Pick<PlatformConfig, "accessibility"> | null | undefined): AccessibilityPlatformSettings {
@@ -36,11 +38,36 @@ export function projectAccessibilityView(
 ): ProjectAccessibilityDto {
     const platform = resolveAccessibilityPlatform(config);
     const companionSupported = companionSupportedFor(project.presetId);
+    const byDefault = project.accessibility?.byDefault === true;
+    // A default that does not reach this format shows as off, as it acts.
+    const shown = byDefault && !companionSupported
+        ? { layer: false, companion: false }
+        : { layer: project.accessibility?.layer === true, companion: project.accessibility?.companion === true };
     return {
         available: { layer: platform.layerAvailable, companion: platform.companionAvailable },
-        project: { layer: project.accessibility?.layer === true, companion: project.accessibility?.companion === true },
+        project: shown,
+        byDefault,
         companionSupported,
         effective: resolveAccessibilitySwitches({ platform, project: project.accessibility, companionSupported }),
         contrastTarget: platform.contrastTarget,
     };
+}
+
+/**
+ * "On by default for new projects": a project just created (Vibe draft, Auto run, manual) gets
+ * both switches on, marked `byDefault`. Never fails the creation: a read or write error leaves
+ * the project with the features off, as without the default.
+ */
+export async function applyAccessibilityDefaults(
+    deps: { platformConfig?: Pick<PlatformConfigRepository, "get">; projects: Pick<ProjectRepository, "setAccessibility"> },
+    project: Pick<Project, "id" | "ownerUserId">,
+): Promise<void> {
+    if (!deps.platformConfig) return;
+    try {
+        const platform = resolveAccessibilityPlatform(await deps.platformConfig.get());
+        if (!platform.defaultOnNewProjects) return;
+        await deps.projects.setAccessibility(project.id, project.ownerUserId, { layer: true, companion: true, byDefault: true });
+    } catch {
+        // The default is a convenience: the project exists either way.
+    }
 }

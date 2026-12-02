@@ -319,7 +319,7 @@ export interface PlatformConfig {
     /** Background-run limits; read through resolveBackgroundRunLimits (absent fields: environment defaults). */
     backgroundRuns?: Partial<{ maxPerUser: number; poolSize: number; maxCostEur: number }>;
     /** Optional accessibility layer and companion; read through resolveAccessibilityPlatform (absent: off). */
-    accessibility?: Partial<{ layerAvailable: boolean; companionAvailable: boolean; contrastTarget: "AA" | "AAA" }>;
+    accessibility?: Partial<{ layerAvailable: boolean; companionAvailable: boolean; contrastTarget: "AA" | "AAA"; defaultOnNewProjects: boolean }>;
     /** When false, the public POST /v1/auth/register endpoint returns 403. */
     registrationOpen: boolean;
     /** When true, newly registered users must verify their email before accessing the platform. */

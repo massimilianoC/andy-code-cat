@@ -5,6 +5,8 @@
  * (BACKGROUND_RUNS.md §1). A preset is resolved against the registry before it is applied
  * (AGENTS.md Rule Zero's second corollary) and seeds the moodboard where it is still empty.
  */
+import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
+import { applyAccessibilityDefaults } from "../accessibility/accessibilitySettings";
 import { PRESET_MAP, type ProjectPreset } from "../../domain/entities/ProjectPreset";
 import type { Project } from "../../domain/entities/Project";
 import type { ProjectMoodboardRepository } from "../../domain/repositories/ProjectMoodboardRepository";
@@ -36,6 +38,8 @@ export class ManageProject {
         private readonly projectRepository: ProjectRepository,
         private readonly presetRepository: ProjectPresetRepository,
         private readonly moodboardRepository: ProjectMoodboardRepository,
+        /** Reads "accessibility on by default for new projects"; absent: never applied. */
+        private readonly platformConfigRepository?: Pick<PlatformConfigRepository, "get">,
     ) { }
 
     private async resolvePreset(presetId: string | undefined): Promise<ProjectPreset | null> {
@@ -53,6 +57,7 @@ export class ManageProject {
         if (preset) {
             await this.moodboardRepository.upsert(project.id, input.userId, buildPresetMoodboardSeed(input.name, preset));
         }
+        await applyAccessibilityDefaults({ platformConfig: this.platformConfigRepository, projects: this.projectRepository }, project);
         return project;
     }
 

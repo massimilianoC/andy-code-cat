@@ -15,13 +15,24 @@ the companion lets visitors adapt the page. A conformance claim still needs an a
 | Platform | Superadmin → Config → Accessibility | `platform_config.accessibility.{layerAvailable, companionAvailable, contrastTarget}` | off, off, `AA` |
 | Project | Project hub → INFO → Accessibility (shown only when something is available) | `projects.accessibility.{layer, companion}` | off |
 
+| Platform default | Superadmin → Config → Accessibility → "On by default for new projects" | `platform_config.accessibility.defaultOnNewProjects` | off |
+
+**On by default for new projects.** When the superadmin turns it on, every project created from
+then on — Vibe draft (`ensureVibeProject`), Auto/background run and manual creation
+(`ManageProject.create`) — starts with `{ layer: true, companion: true, byDefault: true }`
+(`applyAccessibilityDefaults`; an error never fails the creation). A `byDefault` project gets
+both features only on the formats the companion supports (sites, landing pages, forms, manifesto,
+no preset yet), so a game created by Vibe gets neither, and the hub shows its switches off. When
+the owner changes a switch, both become the owner's choice (`byDefault: false`) and the layer then
+applies on any format. Projects created before the default was on do not change.
+
 Effective value = available AND chosen; for the companion also AND supported by the format
 (`resolveAccessibilitySwitches` in `packages/contracts/src/accessibility.ts`). Withdrawing
 availability turns the feature off everywhere without erasing the owner's choice.
 
 API:
 
-- `PATCH /v1/admin/config` `{ accessibility: { layerAvailable?, companionAvailable?, contrastTarget? } }`
+- `PATCH /v1/admin/config` `{ accessibility: { layerAvailable?, companionAvailable?, contrastTarget?, defaultOnNewProjects? } }`
   (superadmin; partial updates merge).
 - `GET /v1/projects/:projectId/accessibility` → `{ accessibility: ProjectAccessibilityDto }`.
 - `PUT /v1/projects/:projectId/accessibility` `{ layer?, companion? }`; `409 ACCESSIBILITY_NOT_AVAILABLE`

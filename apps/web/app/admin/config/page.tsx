@@ -1,5 +1,6 @@
 "use client";
 
+import type { AccessibilityPlatformSettings } from "@andy-code-cat/contracts";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/token-store";
@@ -120,7 +121,7 @@ export default function AdminConfigPage() {
     }
 
     // Form state — accessibility (ACCESSIBILITY_LAYER_SPEC.md), saved on its own
-    const [a11y, setA11y] = useState<{ layerAvailable: boolean; companionAvailable: boolean; contrastTarget: "AA" | "AAA" }>({ layerAvailable: false, companionAvailable: false, contrastTarget: "AA" });
+    const [a11y, setA11y] = useState<AccessibilityPlatformSettings>({ layerAvailable: false, companionAvailable: false, contrastTarget: "AA", defaultOnNewProjects: false });
     const [savingA11y, setSavingA11y] = useState(false);
     const [savedA11y, setSavedA11y] = useState(false);
     const [a11yError, setA11yError] = useState<string | null>(null);
@@ -554,6 +555,12 @@ export default function AdminConfigPage() {
                             description="Andy's own accessibility panel (the a11y module of the platform runtime, about 12 KB, no third-party code, no network) added to published sites and ZIPs of sites, landing pages and forms whose owner turns it on: text size, dark or light contrast, text spacing, readable font, stop animations, highlight links. Not for games, slides or posters."
                             checked={a11y.companionAvailable}
                             onToggle={() => setA11y((v) => ({ ...v, companionAvailable: !v.companionAvailable }))}
+                        />
+                        <ToggleField
+                            label="On by default for new projects (Vibe and Auto included)"
+                            description="Projects created from now on start with the layer and the visitor panel turned on, for sites, landing pages and forms only (a game created by Vibe gets neither). Existing projects do not change; owners can still turn them off in the project hub."
+                            checked={a11y.defaultOnNewProjects}
+                            onToggle={() => setA11y((v) => ({ ...v, defaultOnNewProjects: !v.defaultOnNewProjects }))}
                         />
                         <div className="flex items-center gap-3">
                             <Button size="sm" onClick={handleSaveAccessibility} disabled={savingA11y}>

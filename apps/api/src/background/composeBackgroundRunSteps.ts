@@ -48,7 +48,7 @@ export function composeBackgroundRunSteps(runs: BackgroundRunRepository): Backgr
         users,
         projects,
         assets: new MongoProjectAssetRepository(),
-        manageProject: new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository()),
+        manageProject: new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository()),
         documentContextPolicy: async (presetId) =>
             resolveDocumentContextPolicyFromConfig(await platformConfig.get().catch(() => null), presetId ?? "default"),
         classify: composeVibeClassifyStage(getLlmCatalog),
