@@ -28,12 +28,13 @@ import {
 import { ANDY_SITE_ACTIVATION, ANDY_SITE_SOURCE, addSitePageAnchors, stripSitePageAnchors } from "./andySite";
 import { ANDY_DATA_ACTIVATION, ANDY_DATA_SOURCE, type AndyDataRuntimeConfig } from "./siteData";
 import { ANDY_ANALYTICS_SOURCE } from "./andyAnalytics";
+import { ANDY_A11Y_SOURCE } from "./andyA11y";
 import { ANDY_RUNTIME_PLAN_VERSION, type AndyTransportName, type RuntimeCapability, type RuntimePlan } from "./runtimePlan";
 import { sha256Hex } from "./sha256";
 
 export { ANDY_SDK_VERSION } from "./andyRuntimeModules";
 
-export const ANDY_MODULE_IDS = ["core", "forms-ui", "forms-mailto", "forms-capture", "arcade", "site", "kit-transport", "data", "analytics"] as const;
+export const ANDY_MODULE_IDS = ["core", "forms-ui", "forms-mailto", "forms-capture", "arcade", "site", "kit-transport", "data", "analytics", "a11y"] as const;
 export type AndyModuleId = (typeof ANDY_MODULE_IDS)[number];
 
 export type AndyRuntimeDelivery = "inline-preview" | "external-files" | "reference";
@@ -114,6 +115,9 @@ export const ANDY_RUNTIME_MODULES: readonly AndyModuleDefinition[] = [
     { id: "data", version: 1, dependencies: ["core"], activation: { kind: "marker", pattern: ANDY_DATA_ACTIVATION }, source: ANDY_DATA_SOURCE, budgetBytes: 20_480 },
     // Never picked from the document: publish forces it (prepareArtifactServices), with its endpoint.
     { id: "analytics", version: 1, dependencies: ["core"], activation: { kind: "reference", pattern: /(?!)/ }, source: ANDY_ANALYTICS_SOURCE, budgetBytes: 3_072 },
+    // Never picked from the document: publish and ZIP force it when the visitor companion applies
+    // (ACCESSIBILITY_LAYER_SPEC.md §3).
+    { id: "a11y", version: 1, dependencies: ["core"], activation: { kind: "reference", pattern: /(?!)/ }, source: ANDY_A11Y_SOURCE, budgetBytes: 12_288 },
 ];
 
 const MODULE_BY_ID = new Map(ANDY_RUNTIME_MODULES.map((module) => [module.id, module]));

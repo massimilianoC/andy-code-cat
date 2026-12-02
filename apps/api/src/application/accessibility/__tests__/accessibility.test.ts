@@ -3,7 +3,6 @@
  * the composed prompt, and the visitor companion in publish/ZIP deliveries only.
  */
 import { describe, expect, it, vi } from "vitest";
-import { createHash } from "node:crypto";
 import { resolveAccessibilitySwitches, DEFAULT_ACCESSIBILITY_PLATFORM } from "@andy-code-cat/contracts";
 import type { PreviewSnapshot } from "../../../domain/entities/PreviewSnapshot";
 import type { SiteDeployment } from "../../../domain/entities/SiteDeployment";
@@ -65,52 +64,41 @@ describe("Layer W", () => {
     });
 });
 
-describe("visitor companion", () => {
-    it("the vendored file is MIT, offline and content-addressed", async () => {
-        const companion = await import("../../platform-runtime/a11yCompanion.generated");
-        expect(companion.A11Y_COMPANION_UPSTREAM).toBe("sienna-accessibility@2.1.0");
-        expect(companion.A11Y_COMPANION_SOURCE).toContain("Permission is hereby granted, free of charge");
-        expect(createHash("sha256").update(companion.A11Y_COMPANION_SOURCE).digest("hex")).toBe(companion.A11Y_COMPANION_SHA256);
-        expect(companion.A11Y_COMPANION_FILE).toBe(`andy-a11y.${companion.A11Y_COMPANION_SHA256.slice(0, 12)}.js`);
-        const code = companion.A11Y_COMPANION_SOURCE.slice(companion.A11Y_COMPANION_SOURCE.indexOf("*/") + 2);
-        expect(code.match(/https?:\/\/[^\s"'`)]+/g)?.filter((url) => !url.startsWith("http://www.w3.org/2000/svg")) ?? []).toEqual([]);
+describe("visitor companion (a11y runtime module)", () => {
+    const moduleIds = (plan: { modules: { id: string }[] } | undefined) => plan?.modules.map((m) => m.id) ?? [];
+
+    it("is our own small module: valid, offline, within budget", async () => {
+        const { ANDY_A11Y_SOURCE, ANDY_RUNTIME_MODULES } = await import("@andy-code-cat/contracts");
+        expect(() => new Function("core", "Andy", ANDY_A11Y_SOURCE)).not.toThrow();
+        expect(ANDY_A11Y_SOURCE).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon|import\(|eval\(/);
+        expect(ANDY_A11Y_SOURCE.match(/https?:\/\/[^\s"'`)]+/g) ?? []).toEqual([]);
+        const definition = ANDY_RUNTIME_MODULES.find((m) => m.id === "a11y")!;
+        expect(Buffer.byteLength(definition.source)).toBeLessThanOrEqual(definition.budgetBytes);
     });
 
-    it("is linked once before </body>, and removed when off", async () => {
-        const { applyAccessibilityCompanion } = await import("../../platform-runtime/prepareArtifactServices");
-        const { A11Y_COMPANION_FILE } = await import("../../platform-runtime/a11yCompanion.generated");
-        const once = applyAccessibilityCompanion(PAGE, true);
-        const twice = applyAccessibilityCompanion(once.html, true);
-        expect(twice.html).toBe(once.html);
-        expect(once.html.split(A11Y_COMPANION_FILE).length - 1).toBe(1);
-        expect(once.html.indexOf(A11Y_COMPANION_FILE)).toBeLessThan(once.html.indexOf("</body>"));
-        expect(Object.keys(once.files)).toEqual([A11Y_COMPANION_FILE]);
-
-        const off = applyAccessibilityCompanion(once.html, false);
-        expect(off.html).toBe(PAGE);
-        expect(off.files).toEqual({});
+    it("is never picked from the document", async () => {
+        const { applyAndyRuntime } = await import("@andy-code-cat/contracts");
+        const page = PAGE.replace("Ciao", "a11y andy-a11y Andy.a11y");
+        expect(applyAndyRuntime(page, { delivery: "inline-preview", forms: null }).plan).toBeNull();
     });
 
     it("goes into file deliveries only, never into a preview", async () => {
         const { prepareArtifactServices } = await import("../../platform-runtime/prepareArtifactServices");
-        const { A11Y_COMPANION_FILE } = await import("../../platform-runtime/a11yCompanion.generated");
         const artifacts = { html: PAGE, css: "", js: "" };
 
         const preview = prepareArtifactServices({ artifacts, delivery: "inline-preview", accessibilityCompanion: true });
-        expect(preview.artifacts.html).not.toContain("andy-a11y");
-        expect(preview.runtimeFiles[A11Y_COMPANION_FILE]).toBeUndefined();
+        expect(moduleIds(preview.runtimePlan)).not.toContain("a11y");
 
         const zip = prepareArtifactServices({ artifacts, delivery: "external-files", transport: "kit", accessibilityCompanion: true });
-        expect(zip.artifacts.html).toContain(`src="${A11Y_COMPANION_FILE}"`);
-        expect(zip.runtimeFiles[A11Y_COMPANION_FILE]).toBeTruthy();
+        expect(moduleIds(zip.runtimePlan)).toContain("a11y");
+        expect(zip.runtimeFiles[zip.runtimePlan!.bundle.fileName]).toContain("andy-a11y-v1");
 
         const plain = prepareArtifactServices({ artifacts, delivery: "external-files", transport: "kit" });
-        expect(plain.artifacts.html).not.toContain("andy-a11y");
+        expect(moduleIds(plain.runtimePlan)).not.toContain("a11y");
     });
 
     it("publish adds it only when the platform offers it, the owner wants it and the preset supports it", async () => {
         const { PublishProject } = await import("../../use-cases/PublishProject");
-        const { A11Y_COMPANION_FILE } = await import("../../platform-runtime/a11yCompanion.generated");
         const snapshot: PreviewSnapshot = {
             id: "snapshot-1", projectId: "project-1", conversationId: "c-1", isActive: true,
             artifacts: { html: PAGE, css: "", js: "" }, createdAt: new Date(),
@@ -134,21 +122,13 @@ describe("visitor companion", () => {
                 { get: vi.fn(async () => ({ accessibility: { companionAvailable: opts.available } })) } as any,
             );
             await useCase.execute({ projectId: "project-1", userId: "user-1", snapshotId: snapshot.id, presetId: opts.presetId, accessibility: { companion: opts.wanted } });
-            return written.mock.calls[0]![1] as Record<string, string>;
+            const files = written.mock.calls[0]![1] as Record<string, string>;
+            return Object.entries(files).some(([name, source]) => name.startsWith("pf-runtime.") && source.includes("andy-a11y-v1"));
         };
 
-        const withCompanion = await publish({ available: true, wanted: true, presetId: "landing" });
-        expect(withCompanion[A11Y_COMPANION_FILE]).toBeTruthy();
-        expect(withCompanion["index.html"]).toContain(`src="${A11Y_COMPANION_FILE}"`);
-
-        for (const opts of [
-            { available: false, wanted: true, presetId: "landing" },
-            { available: true, wanted: false, presetId: "landing" },
-            { available: true, wanted: true, presetId: "videogame" },
-        ]) {
-            const files = await publish(opts);
-            expect(files[A11Y_COMPANION_FILE]).toBeUndefined();
-            expect(files["index.html"]).not.toContain("andy-a11y");
-        }
+        expect(await publish({ available: true, wanted: true, presetId: "landing" })).toBe(true);
+        expect(await publish({ available: false, wanted: true, presetId: "landing" })).toBe(false);
+        expect(await publish({ available: true, wanted: false, presetId: "landing" })).toBe(false);
+        expect(await publish({ available: true, wanted: true, presetId: "videogame" })).toBe(false);
     });
 });

@@ -48,39 +48,64 @@ Content, written as checkable rules:
 The layer applies from the next generation. Whether it pays for its tokens is part of the layer
 ablation TODO in `docs/ROADMAP.md`.
 
-## 3. Visitor companion
+## 3. Visitor companion — the `a11y` runtime module
 
-A floating accessibility panel (contrast modes, text size and spacing, readable font, hide images,
-stop animations, reading guide, highlight links and titles), as offered by WordPress accessibility
-plugins.
+A floating accessibility panel for visitors, kept deliberately small and written in this
+repository: `packages/contracts/src/andyA11y.ts`, the `a11y` module of the platform runtime
+(`docs/specs/ANDY_RUNTIME.md`). About 12 KB, no dependencies, no network, maintained and tested
+with the platform.
 
-- Upstream: **Sienna Accessibility Widget 2.1.0**, MIT. From 2.2.0 (April 2026) the npm package
-  ships a proprietary LICENSE file (paid per-domain key, no modification) even though its npm
-  metadata still says MIT. Never upgrade past 2.1.x without a new licence review.
-- Vendored by `scripts/vendor-a11y-companion.mjs` into
-  `apps/api/src/application/platform-runtime/a11yCompanion.generated.ts` (committed): pinned
-  SHA-256 of the bundle and of the LICENSE, patches that must match exactly once, minified with
-  esbuild, the MIT notice kept at the top of the served file. Patches: no OpenDyslexic font from a
-  third-party host (the readable-font option falls back to the rest of its font stack), no vendor
-  link on the menu button, no "Web Accessibility By Sienna" footer, no source map. The script fails
-  if any external URL is left in the code.
-- Size: about 296 KB raw, 63 KB gzip (about 50 built-in languages). Loaded with `defer` at the end
-  of `<body>`; the language follows `<html lang>`.
-- Delivery: `prepareArtifactServices({ accessibilityCompanion })` adds
-  `<script src="andy-a11y.<hash12>.js" defer data-andy-a11y="sienna-accessibility@2.1.0">` before
-  `</body>` and returns the file in `runtimeFiles`, for the `external-files` delivery only — publish
-  (new and republish, also from background runs) and the ZIP (`site/`). Never in previews,
-  screenshots or the Arcade. Preparing twice never adds two tags; turning it off removes it.
-- Supported formats (`companionSupportedFor`): scrollable documents (sites, multipage sites,
-  landing pages, forms, manifesto, no preset). Not Arcade games, full-screen apps, VR, slide decks
-  or print canvases.
-- A switch change takes effect at the next publish or export; live sites are not rewritten.
+Why our own module. The open-source widgets reviewed in 2026-12 were either unmaintained or
+risky to depend on: Sienna Accessibility Widget moved to a proprietary licence from 2.2.0 (its
+last MIT release, 2.1.0, gets no fixes); `ranbuch/accessibility` has had no commit since 2025-05;
+`accessible-web-widget` is active but has a single maintainer, weighs about 127 KB gzip and loads
+fonts and axe-core from third-party hosts. An unmaintained third-party script on every published
+site is a security risk, so the platform ships only code it maintains.
+
+References (feature set only, no code taken): Sienna Accessibility Widget 2.1.0 by Benny Luk
+(MIT) and accessible-web-widget by Frederico (MIT).
+
+Features:
+
+| Control | Effect |
+|---|---|
+| Text size A− / A+ | 100, 115, 130, 150% of each text element's own size (inline `font-size`, restored on reset) |
+| Dark contrast / Light contrast | white on black with yellow links, or black on white with blue links; background images removed, media untouched; mutually exclusive |
+| Text spacing | WCAG 1.4.12 values: line height 1.8, letter spacing 0.12em, word spacing 0.16em, paragraph spacing 2em |
+| Readable font | Verdana/Tahoma/Segoe UI/Arial system stack; icon fonts left alone |
+| Stop animations | CSS animations and transitions cut to ~0, smooth scroll off, playing video and audio paused |
+| Highlight links | underline and outline on every link |
+| Reset | everything back to the page as published |
+
+Behaviour:
+
+- Button bottom-left, 52 px, `aria-expanded`/`aria-controls`; the panel is a labelled non-modal
+  dialog, toggles are `aria-pressed` buttons, the size level is announced (`aria-live`). Escape and
+  the close button return focus to the button; a click outside closes it. Hidden when printing.
+- The panel lives in an open shadow root: page styles do not reach it and the adjustments
+  (`body *:not(#andy-a11y)`) do not touch it.
+- Language: Italian when `<html lang>` starts with `it`, English otherwise.
+- The visitor's choices are kept in `localStorage` (`andy-a11y-v1`): no identifier, nothing sent,
+  a functional preference the visitor sets. In path mode sites share one origin, so the choice
+  follows the visitor across `/p/` sites.
+- Limits: JavaScript-driven animations (GSAP, carousels' own autoplay) are not stopped; text added
+  later by scripts is resized at the next size change or `andy:site-page` event.
+
+Delivery: never picked from the document (activation pattern that never matches).
+`prepareArtifactServices({ accessibilityCompanion: true })` forces it for the `external-files`
+delivery of a publish (new and republish, also from background runs) and of the ZIP; it travels in
+the hashed `pf-runtime.<hash12>.js` bundle like every module. Never in previews, screenshots or the
+Arcade. Supported formats (`companionSupportedFor`): scrollable documents (sites, multipage sites,
+landing pages, forms, manifesto, no preset); not Arcade games, full-screen apps, VR, slide decks or
+print canvases. A switch change takes effect at the next publish or export.
 
 ## 4. Tests
 
 - `apps/api/src/application/accessibility/__tests__/accessibility.test.ts`: switch matrix,
-  supported formats, Layer W text and position, vendored file (licence, hash, no external URL),
-  idempotent injection, delivery limits, publish wiring.
+  supported formats, Layer W text and position, the `a11y` module (valid, no network, budget,
+  never from the document), delivery limits, publish wiring.
+- Browser behaviour was checked in Chrome (each control, keyboard, persistence, no requests); there
+  is no DOM test environment in the unit suites.
 - `apps/api/src/presentation/http/routes/__tests__/accessibilityRoutes.e2e.test.ts`: superadmin
   config, project switches and 409s, Layer W in prompt-preview only when both levels agree.
 - `projectPathScope.e2e.test.ts` covers the new project routes for the double sandbox.
@@ -88,5 +113,5 @@ plugins.
 ## 5. Later
 
 - Optional automatic contrast check of the generated palette (scanner diagnostic) to verify Layer W.
-- Self-hosted OpenDyslexic (SIL OFL) if owners ask for the readable font.
-- Companion position/offset from the project settings.
+- More languages for the panel (it, en today).
+- Companion position (left/right) from the project settings.
