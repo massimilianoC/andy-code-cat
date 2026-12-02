@@ -154,11 +154,12 @@ export class MongoProjectRepository implements ProjectRepository {
         return result ? mapDocument(result) : null;
     }
 
-    async setAccessibility(projectId: string, userId: string, settings: { layer?: boolean; companion?: boolean }): Promise<Project | null> {
+    async setAccessibility(projectId: string, userId: string, settings: { layer?: boolean; companion?: boolean; byDefault?: boolean }): Promise<Project | null> {
         const collection = await this.collection();
         const set: Record<string, boolean> = {};
         if (settings.layer !== undefined) set["accessibility.layer"] = settings.layer;
         if (settings.companion !== undefined) set["accessibility.companion"] = settings.companion;
+        if (settings.byDefault !== undefined) set["accessibility.byDefault"] = settings.byDefault;
         const filter = { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) };
         if (Object.keys(set).length === 0) {
             const doc = await collection.findOne(filter);

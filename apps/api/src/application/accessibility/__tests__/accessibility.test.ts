@@ -14,7 +14,7 @@ process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret";
 const PAGE = "<!DOCTYPE html><html lang=\"it\"><head><title>T</title></head><body><main>Ciao</main></body></html>";
 
 describe("accessibility switches", () => {
-    const on = { layerAvailable: true, companionAvailable: true, contrastTarget: "AA" as const };
+    const on = { layerAvailable: true, companionAvailable: true, contrastTarget: "AA" as const, defaultOnNewProjects: false };
 
     it("a feature applies only when available, chosen and (companion) supported", () => {
         expect(resolveAccessibilitySwitches({ platform: on, project: { layer: true, companion: true }, companionSupported: true })).toEqual({ layer: true, companion: true });
@@ -23,10 +23,28 @@ describe("accessibility switches", () => {
         expect(resolveAccessibilitySwitches({ platform: on, project: { companion: true }, companionSupported: false }).companion).toBe(false);
     });
 
+    it("a platform default reaches only supported formats; an owner's choice reaches any", () => {
+        const game = { platform: on, companionSupported: false };
+        expect(resolveAccessibilitySwitches({ ...game, project: { layer: true, companion: true, byDefault: true } })).toEqual({ layer: false, companion: false });
+        expect(resolveAccessibilitySwitches({ ...game, project: { layer: true, byDefault: false } }).layer).toBe(true);
+        expect(resolveAccessibilitySwitches({ platform: on, companionSupported: true, project: { layer: true, companion: true, byDefault: true } })).toEqual({ layer: true, companion: true });
+    });
+
+    it("applies the default to a new project only when the superadmin turned it on, and never fails creation", async () => {
+        const { applyAccessibilityDefaults } = await import("../accessibilitySettings");
+        const project = { id: "p1", ownerUserId: "u1" };
+        const setAccessibility = vi.fn(async () => null);
+        await applyAccessibilityDefaults({ platformConfig: { get: async () => ({ accessibility: { defaultOnNewProjects: false } }) as any }, projects: { setAccessibility } }, project);
+        expect(setAccessibility).not.toHaveBeenCalled();
+        await applyAccessibilityDefaults({ platformConfig: { get: async () => ({ accessibility: { defaultOnNewProjects: true } }) as any }, projects: { setAccessibility } }, project);
+        expect(setAccessibility).toHaveBeenCalledWith("p1", "u1", { layer: true, companion: true, byDefault: true });
+        await expect(applyAccessibilityDefaults({ platformConfig: { get: async () => { throw new Error("db down"); } }, projects: { setAccessibility } }, project)).resolves.toBeUndefined();
+    });
+
     it("platform defaults are off, partial settings merge over them", async () => {
         const { resolveAccessibilityPlatform } = await import("../accessibilitySettings");
         expect(resolveAccessibilityPlatform(null)).toEqual(DEFAULT_ACCESSIBILITY_PLATFORM);
-        expect(resolveAccessibilityPlatform({ accessibility: { layerAvailable: true } })).toEqual({ layerAvailable: true, companionAvailable: false, contrastTarget: "AA" });
+        expect(resolveAccessibilityPlatform({ accessibility: { layerAvailable: true } })).toEqual({ layerAvailable: true, companionAvailable: false, contrastTarget: "AA", defaultOnNewProjects: false });
     });
 
     it("the companion is supported on sites, landing pages and forms only", async () => {

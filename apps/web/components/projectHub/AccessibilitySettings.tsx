@@ -85,6 +85,9 @@ export function AccessibilitySettings({ projectId, token, active }: Accessibilit
                     </div>
                 );
             })}
+            {state.byDefault ? (
+                <p className="text-xs text-muted-foreground">{t("hub.a11y.byDefault")}</p>
+            ) : null}
             {state.available.companion && !state.companionSupported ? (
                 <p className="text-xs text-muted-foreground">{t("hub.a11y.companionUnsupported")}</p>
             ) : null}

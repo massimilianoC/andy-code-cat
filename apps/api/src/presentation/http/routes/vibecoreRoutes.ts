@@ -6,6 +6,7 @@
  *   POST /v1/vibecore/prefill   → LLM-powered Guided Mode form prefill, returns VibePrefillResponse
  */
 
+import { applyAccessibilityDefaults } from "../../../application/accessibility/accessibilitySettings";
 import { Router, type RequestHandler } from "express";
 import type { Response, NextFunction } from "express";
 import { z } from "zod";
@@ -165,6 +166,7 @@ export function createVibecoreRoutes(): Router {
         const seed = prompt.replace(/\s+/g, " ").trim().slice(0, 60) || "Untitled";
         const draftName = `Vibe draft — ${seed}`;
         const created = await projectRepository.create(userId, draftName);
+        await applyAccessibilityDefaults({ platformConfig: platformConfigRepository, projects: projectRepository }, created);
         return created.id;
     }
 

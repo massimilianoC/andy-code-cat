@@ -1833,7 +1833,8 @@
       "layerHint": "From the next generation: contrast, headings and landmarks, labels and ARIA, keyboard, reduced motion. Helps towards an accessible site; it is not a certification.",
       "companion": "Accessibility panel for visitors",
       "companionHint": "On the published site and in the ZIP: visitors adjust contrast, text size, spacing, readable font and animations. Applies from the next publish.",
-      "companionUnsupported": "The visitor panel is available for sites, landing pages and forms only."
+      "companionUnsupported": "The visitor panel is available for sites, landing pages and forms only.",
+      "byDefault": "Turned on automatically by the platform settings. You can change them here."
     }
   }
 }

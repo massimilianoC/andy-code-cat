@@ -88,7 +88,7 @@ export function createBackgroundRunRoutes(): Router {
     const runs = new MongoBackgroundRunRepository();
     const projects = new MongoProjectRepository();
     const assets = new MongoProjectAssetRepository();
-    const manageProject = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository());
+    const manageProject = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
     const estimate = new EstimateBackgroundRunDuration(new MongoBackgroundRunDurationStats());
     const limits = backgroundRunLimitsReader(new MongoPlatformConfigRepository());
 
