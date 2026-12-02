@@ -36,6 +36,8 @@ import { signRefreshToken, verifyRefreshToken } from "../../../infra/security/jw
 import type { RequestWithContext } from "../types";
 import { countProjectDataByOwner } from "../../../application/projectData/countProjectDataByOwner";
 import { SetProjectCover } from "../../../application/projects/SetProjectCover";
+import { projectAccessibilityView } from "../../../application/accessibility/accessibilitySettings";
+import { projectAccessibilitySchema } from "@andy-code-cat/contracts";
 import { SnapshotThumbnailJob } from "../../../application/services/SnapshotThumbnailJob";
 import { withConfiguredFormRuntime } from "../../../application/use-cases/CommitArtifactVersion";
 import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
@@ -224,6 +226,49 @@ export function createProjectRoutes(): Router {
             }
             const project = await setProjectCover.execute(req.sandbox!.projectId, req.auth!.userId, assetId);
             res.json({ project });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // GET /v1/projects/:projectId/accessibility — what the superadmin made available, what the owner
+    // chose, and what applies (ACCESSIBILITY_LAYER_SPEC.md).
+    router.get("/projects/:projectId/accessibility", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            const project = await projectRepository.findById(req.sandbox!.projectId);
+            if (!project) {
+                res.status(404).json({ error: "Project not found", code: "PROJECT_NOT_FOUND" });
+                return;
+            }
+            res.json({ accessibility: projectAccessibilityView(await platformConfigRepository.get(), project) });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // PUT /v1/projects/:projectId/accessibility — { layer?, companion? }. A switch the superadmin has
+    // not made available is refused, so the owner never saves a choice that silently does nothing.
+    router.put("/projects/:projectId/accessibility", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            const parsed = projectAccessibilitySchema.safeParse(req.body ?? {});
+            if (!parsed.success) {
+                res.status(400).json({ error: "Invalid accessibility settings", code: "VALIDATION_ERROR" });
+                return;
+            }
+            const config = await platformConfigRepository.get();
+            const current = await projectRepository.findById(req.sandbox!.projectId);
+            if (!current) {
+                res.status(404).json({ error: "Project not found", code: "PROJECT_NOT_FOUND" });
+                return;
+            }
+            const view = projectAccessibilityView(config, current);
+            if ((parsed.data.layer === true && !view.available.layer)
+                || (parsed.data.companion === true && (!view.available.companion || !view.companionSupported))) {
+                res.status(409).json({ error: "Accessibility feature not available", code: "ACCESSIBILITY_NOT_AVAILABLE" });
+                return;
+            }
+            const project = await projectRepository.setAccessibility(req.sandbox!.projectId, req.auth!.userId, parsed.data);
+            res.json({ accessibility: projectAccessibilityView(config, project ?? current) });
         } catch (error) {
             next(error);
         }

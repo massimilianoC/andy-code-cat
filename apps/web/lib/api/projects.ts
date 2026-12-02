@@ -1,4 +1,4 @@
-import type { ArtifactProfileSummaryDto } from "@andy-code-cat/contracts";
+import type { ArtifactProfileSummaryDto, ProjectAccessibilityDto } from "@andy-code-cat/contracts";
 import { call } from "./call";
 
 /** Shelf facts of the active version (M1): the stored profile summary plus the forms status computed on read. */
@@ -184,4 +184,23 @@ export function getProjectSessionSummary(token: string, projectId: string): Prom
         Authorization: `Bearer ${token}`,
         "x-project-id": projectId,
     });
+}
+
+/** Accessibility switches of a project (ACCESSIBILITY_LAYER_SPEC.md). */
+export function getProjectAccessibility(token: string, projectId: string) {
+    return call<{ accessibility: ProjectAccessibilityDto }>(
+        "GET",
+        `/v1/projects/${projectId}/accessibility`,
+        undefined,
+        { Authorization: `Bearer ${token}`, "x-project-id": projectId }
+    );
+}
+
+export function setProjectAccessibility(token: string, projectId: string, settings: { layer?: boolean; companion?: boolean }) {
+    return call<{ accessibility: ProjectAccessibilityDto }>(
+        "PUT",
+        `/v1/projects/${projectId}/accessibility`,
+        settings,
+        { Authorization: `Bearer ${token}`, "x-project-id": projectId }
+    );
 }

@@ -56,6 +56,8 @@ export function prepareArtifactServices(input: {
      */
     transport?: AndyTransportName;
     exportedAt?: string;
+    /** Adds the visitor accessibility companion; honoured by the `external-files` delivery only. */
+    accessibilityCompanion?: boolean;
 }): FormRuntimeCompileResult {
     const compiled = compileConfiguredForms(input.artifacts, formsManifestOf(input.serviceManifest), input.formSettings, { publishId: input.publishId });
     // A published site (platform transport) always carries the statistics module, with its
@@ -63,10 +65,14 @@ export function prepareArtifactServices(input: {
     // nothing), so its bundle stays the publish bundle byte for byte. Previews never do.
     const published = Boolean(input.publishId) && !input.transport;
     const exported = input.transport === "kit";
+    // The visitor accessibility companion (`a11y` module): publish and ZIP only, when it applies.
+    const companion = input.delivery === "external-files" && input.accessibilityCompanion === true;
     const runtime = applyAndyRuntime(compiled.artifacts.html, {
         js: compiled.artifacts.js,
         forms: compiled.formsConfig,
-        force: published || exported ? [...(input.force ?? []), "analytics"] : input.force,
+        force: published || exported
+            ? [...(input.force ?? []), "analytics", ...(companion ? ["a11y" as const] : [])]
+            : input.force,
         analytics: published ? { endpoint: siteEventsPath(input.publishId!) } : null,
         delivery: input.delivery,
         transport: input.transport,

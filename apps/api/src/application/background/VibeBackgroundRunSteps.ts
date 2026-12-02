@@ -481,6 +481,7 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
                     snapshotId,
                     presetId: project?.presetId,
                     formSettings: project?.serviceConfig?.forms,
+                    accessibility: project?.accessibility,
                 });
         } catch (error) {
             // The generation succeeded; only the owner can let its data go public (D3b). The run

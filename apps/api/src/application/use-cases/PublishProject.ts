@@ -1,3 +1,5 @@
+import { resolveAccessibilitySwitches } from "@andy-code-cat/contracts";
+import { companionSupportedFor, resolveAccessibilityPlatform } from "../accessibility/accessibilitySettings";
 import { createHash, randomUUID } from "crypto";
 import type { SiteDeployment } from "../../domain/entities/SiteDeployment";
 import type { SiteDeploymentRepository } from "../../domain/repositories/SiteDeploymentRepository";
@@ -270,6 +272,8 @@ export interface PublishProjectInput {
     /** Preset ID of the project — used to resolve governance injections at publish time. */
     presetId?: string | null;
     formSettings?: ProjectFormSettings;
+    /** The owner's accessibility switches; the companion is added when the platform offers it. */
+    accessibility?: { layer?: boolean; companion?: boolean };
 }
 
 /** The publish gate of site data (D3b): approved collections, or a 409 the owner acts on. */
@@ -290,6 +294,13 @@ export class PublishProject {
         private platformConfigRepo?: PlatformConfigRepository,
         private siteData?: SiteDataPublishGate,
     ) { }
+
+    /** Companion on this site: the superadmin offers it, the owner wants it, the format supports it. */
+    private async accessibilityCompanion(presetId: string | null | undefined, accessibility: PublishProjectInput["accessibility"]): Promise<boolean> {
+        if (accessibility?.companion !== true || !this.platformConfigRepo) return false;
+        const platform = resolveAccessibilityPlatform(await this.platformConfigRepo.get().catch(() => null));
+        return resolveAccessibilitySwitches({ platform, project: accessibility, companionSupported: companionSupportedFor(presetId) }).companion;
+    }
 
     async execute(input: PublishProjectInput): Promise<PublishedSite> {
         // 1. Resolve snapshot
@@ -325,7 +336,7 @@ export class PublishProject {
         const existing = await this.deploymentRepo.findActiveByProjectId(input.projectId);
 
         if (existing) {
-            return withNotices(await this.republish(existing, snapshot.id, snapshot.artifacts, snapshot.serviceManifest, snapshot.metadata, input.userId, input.projectId, input.customSlug, input.presetId, input.formSettings));
+            return withNotices(await this.republish(existing, snapshot.id, snapshot.artifacts, snapshot.serviceManifest, snapshot.metadata, input.userId, input.projectId, input.customSlug, input.presetId, input.formSettings, input.accessibility));
         }
 
         // 4. Generate publish ID
@@ -340,6 +351,7 @@ export class PublishProject {
             formSettings: input.formSettings,
             delivery: "external-files",
             publishId,
+            accessibilityCompanion: await this.accessibilityCompanion(input.presetId, input.accessibility),
         });
         const rawProcessed = postProcess(formRuntime.artifacts);
         const processed = {
@@ -416,6 +428,7 @@ export class PublishProject {
         newCustomSlug?: string,
         presetId?: string | null,
         formSettings?: ProjectFormSettings,
+        accessibility?: PublishProjectInput["accessibility"],
     ): Promise<SiteDeployment> {
         this.assertPublishableMedia(artifacts, { projectId, userId, snapshotId });
 
@@ -426,6 +439,7 @@ export class PublishProject {
             formSettings,
             delivery: "external-files",
             publishId: existing.publishId,
+            accessibilityCompanion: await this.accessibilityCompanion(presetId, accessibility),
         });
         const rawProcessed = postProcess(formRuntime.artifacts);
         const processed = {
