@@ -406,6 +406,7 @@ export class GenerateArtifact {
         const context = await this.resolvePromptExecution.execute({
             projectId: input.projectId,
             userId: input.userId,
+            userMessage: body.message,
             pipelineRole: body.pipelineRole,
             provider: body.provider,
             model: body.model,

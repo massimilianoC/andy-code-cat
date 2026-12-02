@@ -90,6 +90,8 @@ export type LlmRuntimeContext = {
 };
 
 export interface ResolvePromptExecutionInput {
+    /** The user message of this turn: Layer C does not repeat a brief that is this message (M-8). */
+    userMessage?: string;
     projectId: string;
     userId: string;
     pipelineRole: string;
@@ -153,7 +155,7 @@ export class ResolvePromptExecution {
         const attachmentPolicy = resolveAttachmentPolicyFromConfig(platformConfig, productKey);
         const documentContextPolicy = resolveDocumentContextPolicyFromConfig(platformConfig, productKey);
 
-        const styleBlock = buildStyleContextBlock(userProfile, moodboard);
+        const styleBlock = buildStyleContextBlock(userProfile, moodboard, { userMessage: input.userMessage });
         const presetLayer = buildPresetLayerFromPreset(preset ?? undefined);
         const selectedAssetIds = new Set(input.assetIds ?? []);
         const contextAssets = selectedAssetIds.size > 0

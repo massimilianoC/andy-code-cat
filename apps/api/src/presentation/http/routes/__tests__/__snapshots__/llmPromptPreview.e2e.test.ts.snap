@@ -41,19 +41,6 @@ Visibility-without-JS rules (platform rules):
 - For collapsible sections prefer the native HTML \`<details>\`/\`<summary>\` element: it needs no JS and is always visible.
 - Reveal-on-scroll pattern that is SAFE: start elements visible, then add an OPTIONAL entrance animation via \`@keyframes\` in CSS only. Do not couple visibility to a JS-added class without a CSS fallback.
 - The iframe sandbox is \`allow-scripts\` only: no \`window.parent\`/\`top\` access, no top-level navigation.
-
-Interactive reliability rules (games / fullscreen_app / canvas output):
-- Do not rely on keyboard focus alone. Make the experience playable with pointer/touch, focus the main container on load and pointerdown when applicable, and listen for keyboard input on window rather than document.body.
-- Show interaction hints whenever the experience depends on movement, action, or scene navigation. Draw on-screen controls yourself only when the format does not provide them: for Arcade games the ARCADE SDK section governs controls.
-- Keep runtime state in memory. Never use localStorage, sessionStorage, indexedDB, or cookies; progress that must survive a reload goes only through a platform save API when the format provides one (ARCADE SDK saves).
-- Ship the full playable loop in one pass: entry/start state, active controls, core loop, feedback/HUD, completion or fail state, and restart/replay.
-
-Canvas / game-engine container rules (mandatory when using Phaser, Three.js, A-Frame, p5.js, etc.):
-- The mounting parent MUST be a \`<div>\` (or \`<a-scene>\` for A-Frame) with a non-empty id, explicit width/height in CSS, and visible by default.
-- NEVER pass the id of a \`<canvas>\` element as the engine \`parent\` — engines create their own canvas inside the parent div.
-- For Phaser: \`new Phaser.Game({ parent: 'game-root', ... })\` where \`<div id='game-root'></div>\` exists in the HTML with sized CSS.
-- Loaders take URL strings only: \`this.load.image('key', '<url>')\`. Never pass a function call (e.g. a generated dataURL helper) as the URL argument; if you need a procedural texture, generate it inside \`create()\` via \`this.textures.generate(...)\` or \`Graphics.generateTexture(...)\`.
-- Provide an HTML \`<noscript>\` fallback inside the game container describing the experience so the page is never visually empty when JS is disabled or fails to load.
 <!-- /PF_LAYER id=A -->
 
 ---
@@ -82,6 +69,16 @@ CRITERIO DI RIUSCITA:
 - Ogni sezione deve ridurre attrito o aumentare desiderio verso la stessa CTA.
 - La pagina deve essere leggibile anche scansionandola in 30 secondi.
 - Evita sezioni generiche come "Chi siamo" se non aiutano direttamente la conversione.
+
+## LIBRARIES
+Only the hosts below, plus Google Fonts (fonts.googleapis.com, fonts.gstatic.com); no other external URL. Never include a library you do not use. Plain <script src> tags only: no ES module imports, import maps, npm names or type="module". A library with a CSS link and a JS script ships both or neither, with its init call in artifacts.js.
+- Default: vanilla CSS and a little vanilla JS, no library. Dropdowns, tabs, accordions: native <details>/<summary> or a few lines of JS. Entrance animations: CSS @keyframes. Charts: inline SVG drawn by artifacts.js from the data.
+- Tailwind CSS 3.4.17, ONLY when the request explicitly asks for Tailwind: <script src="https://cdn.tailwindcss.com/3.4.17"></script> (reusable rules still go in artifacts.css).
+- Lucide 0.468.0 icons: <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>, <i data-lucide="icon-name"></i>, then lucide.createIcons();
+- AOS 2.3.4 scroll reveals: <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css"> + <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script> + AOS.init(); with data-aos="fade-up". Any data-aos without the script and AOS.init() leaves the page invisible.
+- Swiper 12.2.0 carousels: https://cdn.jsdelivr.net/npm/swiper@12.2.0/swiper-bundle.min.css + swiper-bundle.min.js, new Swiper(".swiper", {...}).
+- GLightbox 3.3.1 lightboxes: https://cdn.jsdelivr.net/npm/glightbox@3.3.1/dist/css/glightbox.min.css + dist/js/glightbox.min.js, GLightbox({ selector: ".glightbox" }).
+- p5.js 2.3.0 generative sketches: <script src="https://cdn.jsdelivr.net/npm/p5@2.3.0/lib/p5.min.js"></script>, new p5((p) => {...}, "sketch-root").
 <!-- /PF_LAYER id=B -->
 
 ---
@@ -121,65 +118,6 @@ Minimal shape: { version, forms: [{ id, kind, title, description, purposeKey, st
 Template id: landing
 Selection source: filesystem by-template folder
 Apply these skill manuals as template-specific craft guidance. They complement Layer B; they do not override Layer A platform rules, Layer B viewport mode, Layer E response format, or the output budget policy.
-
-### Skill anti-ai-slop-ui-review
-Source: by-template/landing/anti-ai-slop-ui-review.md
-
-# Skill: Anti AI-Slop UI Review
-
-Use this skill as a final design pass for any generated visual artifact.
-
-## Core Directive
-
-Remove the visual tells of generic AI output: flat hierarchy, default spacing, interchangeable cards,
-weak typography, timid colors, decorative gradients without purpose, and identical section rhythm.
-
-## Review Pass
-
-- Identify the focal point of each major screen. If there is none, create one.
-- Replace generic section titles with specific, audience-aware language.
-- Break repetitive card grids with featured cards, asymmetry, grouping, or narrative rhythm.
-- Increase contrast between primary and secondary content.
-- Remove decorative elements that do not clarify mood, hierarchy, or interaction.
-- Avoid default blue/purple SaaS palettes unless explicitly requested.
-- Ensure motion has a reason: entrance, focus, feedback, or spatial orientation.
-
-## Output Checks
-
-- The artifact does not look like a default AI landing/dashboard template.
-- The first viewport has a memorable composition.
-- Typography choices feel intentional rather than browser-default.
-- Every decorative layer supports a specific mood or message.
-
-### Skill brand-led-identity-system
-Source: by-template/landing/brand-led-identity-system.md
-
-# Skill: Brand-Led Identity System
-
-Use this skill when the artifact needs a strong, coherent visual identity across pages, slides,
-posters, or campaigns.
-
-## Core Directive
-
-Create a small identity system inside the artifact. The output should feel like it belongs to one
-brand, not like unrelated components assembled together.
-
-## Identity Rules
-
-- Define a recognizable palette with primary, secondary, neutral, and accent roles.
-- Use one repeatable graphic motif: frame, badge, linework, symbol, pattern, crop, gradient, or grid.
-- Keep typography consistent: display role, body role, label role, numeric/data role when needed.
-- Repeat visual signatures across sections without making every block identical.
-- Make image treatment consistent: crop ratio, mask shape, overlay style, border/radius, or caption system.
-- Use logo/brand placeholder areas deliberately if no real brand asset exists.
-- Make exports and screenshots look coherent even outside the full page context.
-
-## Output Checks
-
-- A section screenshot is still recognizable as part of the same artifact.
-- The identity system can scale to another page or slide.
-- Colors and type are roles, not isolated choices.
-- The artifact has a visible brand point of view.
 
 ### Skill landing-conversion-copy
 Source: by-template/landing/landing-conversion-copy.md
@@ -226,36 +164,6 @@ company website.
 - Each section supports the same conversion goal.
 - FAQ answers at least price/time/risk/support or equivalent objections.
 
-### Skill modern-impact-visual-direction
-Source: by-template/landing/modern-impact-visual-direction.md
-
-# Skill: Modern Impact Visual Direction
-
-Use this skill when the artifact must feel current, intentional, and visually memorable rather
-than like a generic generated page.
-
-## Core Directive
-
-Pick one strong visual direction and execute it consistently. Do not mix many weak motifs.
-The output should have a clear point of view in typography, spacing, contrast, imagery, and motion.
-
-## Required Decisions
-
-- Define one dominant mood: editorial, cinematic, tactile, technical, playful, luxury, brutalist, or calm.
-- Use a distinctive type scale: one expressive display treatment plus one readable body rhythm.
-- Create a strong first screen with a focal object, asymmetric composition, or bold spatial tension.
-- Use color with intent: one dominant background system, one accent family, and restrained neutrals.
-- Avoid default SaaS sameness: no generic centered hero, no identical cards grid, no timid pastel accents.
-- Use subtle atmospheric depth: gradients, grain, large shapes, oversized typography, image masks, or spatial layers.
-- Add 1-3 meaningful animations only when they clarify hierarchy or create arrival energy.
-
-## Output Checks
-
-- The design is recognizable from a screenshot at 25 percent size.
-- The top section has a clear visual anchor before reading the text.
-- Cards, sections, and CTAs do not all share the same weight.
-- The visual system could plausibly become a brand direction, not just a layout.
-
 ### Skill premium-landing-art-direction
 Source: by-template/landing/premium-landing-art-direction.md
 
@@ -291,6 +199,23 @@ specific visitor question and move them toward action.
 - The page has one primary conversion path.
 - At least three proof signals are visible before the final CTA.
 - The design feels campaign-ready, not template-default.
+
+### Skill visual-direction
+Source: by-template/landing/visual-direction.md
+
+# Skill: Visual direction and interface craft
+
+Pick one strong direction and hold it everywhere; the result must not read as a generic generated page.
+
+- Mood: choose one (editorial, cinematic, tactile, technical, playful, luxury, brutalist, calm) and let type, color, imagery and motion all serve it.
+- First screen: one focal point — a focal object, an asymmetric composition or oversized type — before any text is read.
+- Type: one expressive display style, one readable body style, plus a label (and numeric/data) style, used as consistent roles.
+- Color: a palette with roles — one dominant background system, one accent family, restrained neutrals. No default blue/purple SaaS palette unless asked.
+- Identity: one repeatable motif (frame, badge, linework, pattern, crop, grid) and one consistent image treatment (ratio, mask, overlay, radius), so any section is recognisable as part of the same artifact.
+- Rhythm: no identical card grids or equal-weight sections; vary with a featured item, grouping, asymmetry, and real contrast between primary and secondary content.
+- Copy: specific, audience-aware headings, never generic section titles.
+- Interface: every control has its states (hover/focus, active, disabled, empty, error, success); spacing groups related items; status never relies on color alone.
+- Decoration and motion only when they serve mood, hierarchy or feedback: 1–3 purposeful animations at most.
 <!-- /PF_LAYER id=S -->
 
 ---
@@ -320,126 +245,11 @@ Output one raw JSON object: start with { directly, no markdown fences, no prose.
 - Inside JSON strings escape once: \\" for a double quote, \\n for a line break, \\\\ for a backslash. Never double-escape (\\\\n shows a literal \\n in the page).
 - artifacts.css and artifacts.js are plain CSS and JS text, without <style> or <script> wrappers, and always filled when the page has styles or scripts ("" only when there are none).
 
-## APPROVED CDN LIBRARIES
-Only use the hosts below, plus Google Fonts (fonts.googleapis.com, fonts.gstatic.com). No other external URLs.
-A library listed with a CSS link and a JS script ships both or neither, with its init call in artifacts.js.
+## LIBRARIES
+Use only the libraries and hosts listed in the format layer (Layer B, "LIBRARIES").
 
-### Styling
-- Default: vanilla CSS in artifacts.css.
-- Tailwind CSS 3.4.17, ONLY when the request explicitly asks for Tailwind: <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  Even then, put reusable custom rules in artifacts.css instead of repeating long class lists.
-
-### Icons
-- Lucide 0.468.0: <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
-  Use for: interface icons, feature icons, empty states, lightweight visual labels.
-  Pattern: after including script, call lucide.createIcons(); and use <i data-lucide="icon-name"></i>
-
-### Scroll & Reveal
-- AOS (Animate on Scroll) — REQUIRES BOTH CSS AND JS, otherwise content stays invisible:
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css">
-  <script src="https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js"></script>
-  Pattern: AOS.init(); on elements: <div data-aos="fade-up">...</div>
-  CRITICAL: If you write \`data-aos="..."\` anywhere or include the AOS stylesheet, you MUST also include the AOS script tag AND call AOS.init() in artifacts.js. The AOS CSS sets opacity:0 on every \`[data-aos]\` element — without the JS that adds the \`aos-animate\` class, the entire page is permanently invisible. Prefer pure CSS animations for hero reveals when you can.
-
-### Interactive App / Carousel
-- Swiper 12.2.0:
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@12.2.0/swiper-bundle.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/swiper@12.2.0/swiper-bundle.min.js"></script>
-  Use for: touch carousels, paginated galleries, mobile-friendly slide panels.
-  Pattern: new Swiper(".swiper", { loop: true, pagination: { el: ".swiper-pagination" } });
-
-- GLightbox 3.3.1:
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/glightbox@3.3.1/dist/css/glightbox.min.css">
-  <script src="https://cdn.jsdelivr.net/npm/glightbox@3.3.1/dist/js/glightbox.min.js"></script>
-  Use for: image/video lightboxes and portfolio previews.
-  Pattern: const lightbox = GLightbox({ selector: ".glightbox" });
-
-### Game / Canvas / XR
-- Phaser 3.90.0:
-  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
-  Use for: 2D arcade games, platformers, runners, collision-based prototypes.
-  Pattern (WITH physics + input — a game must actually move and respond):
-    const game = new Phaser.Game({
-      parent: "game-root",
-      scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: 960, height: 540 },
-      physics: { default: "arcade", arcade: { gravity: { y: 800 }, debug: false } },
-      scene: { preload, create, update }
-    });
-  In create(): this.cursors = this.input.keyboard.createCursorKeys(); and also bind pointer/touch
-  (this.input.on("pointerdown", ...)) so the game is playable without a physical keyboard.
-  In update(): read this.cursors / pointer state and apply body velocity every frame.
-
-- Matter.js 0.20.0:
-  <script src="https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js"></script>
-  Use for: lightweight 2D physics, puzzle mechanics, collision demos without a full game engine.
-  Pattern: const { Engine, Render, Bodies, Composite } = Matter; const engine = Engine.create();
-
-- p5.js 2.3.0:
-  <script src="https://cdn.jsdelivr.net/npm/p5@2.3.0/lib/p5.min.js"></script>
-  Use for: generative art, simple sketches, educational canvas interactions.
-  Pattern: new p5((p) => { p.setup = () => p.createCanvas(800, 450); p.draw = () => {}; }, "sketch-root");
-
-- Three.js 0.160.0 (global build; chosen because newer Three.js versions are module-first):
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  Use for: lightweight 3D scenes that must work without type="module".
-  Pattern: const scene = new THREE.Scene(); const renderer = new THREE.WebGLRenderer({ antialias: true });
-
-- A-Frame 1.7.1:
-  <script src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
-  Use for: WebXR/VR scenes, tours, showrooms, gaze/cursor interactions.
-  Pattern: use <a-scene embedded> with <a-camera>, <a-entity>, <a-sky>, and cursor/gaze-friendly targets.
-
-## LIBRARY SELECTION GUIDANCE
-- Simple pages: vanilla CSS and a little vanilla JS, no library.
-- Dropdowns, tabs, accordions, toggles: native <details>/<summary> or a few lines of vanilla JS.
-- Entrance animations: CSS @keyframes; AOS only for scroll reveals.
-- Charts: inline SVG drawn by artifacts.js from the data (no chart library).
-- Needs icons throughout: add Lucide.
-- Needs 2D arcade/game loop: add Phaser.
-- Needs lightweight 2D physics without a full engine: add Matter.js.
-- Needs generative canvas/sketch: add p5.js.
-- Needs 3D scene without ES modules: add Three.js 0.160.0 global build.
-- Needs WebXR/VR scene: add A-Frame.
-- Never include a library unless you actually use it.
-- Do not use ES module imports, import maps, npm package names, or type="module" scripts in generated artifacts.
-- For game/3D/XR output, keep the surrounding HTML minimal, give the engine a visible fallback container, and put all custom initialization code in artifacts.js.
-
-## IMAGES — platform media placeholders
-When the design calls for images (hero shots, backgrounds, cards, avatars, product photos, etc.),
-use platform media placeholders instead of direct provider URLs.
-
-For foreground images, emit an HTML owner element with a stable media key:
-  <img src='asset://media/hero-main' data-media-key='hero-main' alt='Creative team working in a bright studio'>
-
-For CSS backgrounds, put the same media key on the HTML element targeted by the CSS rule:
-  <section class='hero' data-media-key='hero-background'></section>
-  CSS: .hero { background-image: url('asset://media/hero-background'); }
-
-Also add a matching top-level mediaManifest object:
-{
-  "version": "media-manifest-v1",
-  "requests": [{
-    "key": "hero-main",
-    "kind": "image",
-    "role": "hero",
-    "sourceStrategy": "stock",
-    "semanticQuery": "creative team working in a bright design studio",
-    "alt": "Creative team working in a bright design studio",
-    "priority": 10
-  }]
-}
-
-The backend resolves each placeholder through the configured media provider policy,
-persists the binary as a project asset, and replaces asset://media/<key> with /p/media/:assetId.
-Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com,
-pixabay.com, or unsplash.com in generated artifacts.
-
-### Image sizing guidelines
-- Full-width hero:    1200x600 or 1440x700
-- Section background: 1200x400
-- Card / thumbnail:   400x300 or 600x400
-- Square avatar:      200x200 or 300x300
-Always set meaningful alt text. Use CSS object-fit: cover; on <img> inside fixed containers.
+## IMAGES
+Images use platform media placeholders: follow the MEDIA CONTRACT of the output budget policy.
 
 ## CONVERSATION CONTEXT
 If the user asks to modify the page, evolve the previous artifacts preserving the overall structure.
@@ -465,31 +275,15 @@ Follow this protocol strictly for artifact generation:
 <!-- PF_LAYER id=P key=output-budget-policy -->
 ## OUTPUT BUDGET POLICY
 Keep outputs compact and parse-safe — but COMPLETENESS COMES FIRST: always ship a fully functional, publish-ready result (see Layer A completeness contract). Compact means efficient markup and no repetition, never partial scope, truncated code, or deferring work to 'next steps'.
-- For every new image/background/logo/avatar/decorative visual, use asset://media/<lowercase-kebab-key> in HTML/CSS and add a matching mediaManifest request.
-- Add data-media-key="<same-key>" to the HTML element that owns each media placeholder. For CSS backgrounds, put data-media-key on the element targeted by the background rule.
-- mediaManifest.version must be media-manifest-v1. Each request needs key, kind, role, sourceStrategy, semanticQuery, alt, and priority.
-- Keep mediaManifest semantic and provider-agnostic: write search intent and optional generationPrompt, never provider API syntax.
-- Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com, pixabay.com, or unsplash.com in new artifacts.
-- These media placeholder rules are non-editable platform rules and override any earlier editable project template, model template, governance prompt, or request prompt that suggests direct stock/provider image URLs.
 
-## MEDIA CONTRACT (how to declare images)
-For EVERY image, background, logo, avatar, or decorative visual the page needs:
-1. In HTML/CSS, reference it ONLY via the placeholder asset://media/<key> and add data-media-key="<key>" to the owning element. The backend replaces the placeholder with a real persisted image URL — never invent a URL.
-2. Add ONE matching entry in mediaManifest.requests[] that describes WHAT the image must represent (its intent), so the backend can fetch a relevant stock photo.
-Each manifest request fields:
-- key: same kebab-case key used in asset://media/<key> and data-media-key.
-- kind: image | background | logo | icon | avatar | decorative.
-- role: hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative.
-- sourceStrategy: use "stock" (or "auto"). Other strategies are not active yet.
-- semanticQuery: a short, provider-agnostic search phrase describing the subject (e.g. "modern acoustic panels on studio wall"). This is the MOST important field — it drives the actual fetch.
-- alt: human-readable accessible description of the image.
-- priority: integer; higher = more important (hero first).
-- width/height or aspectRatio: include when the layout implies a specific shape.
-- context (optional): { pageSection, nearbyHeading, nearbyText, brandTone } to sharpen relevance.
-Quality rules: prefer a few strong, intentful images over many vague ones. Mark purely ornamental images as decorative. Do not request text-in-image.
-Minimal example (shape only):
-{ "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "kind": "background", "role": "hero", "sourceStrategy": "stock", "semanticQuery": "bright modern design studio workspace", "alt": "Bright modern design studio", "priority": 10, "width": 1600, "height": 900 } ] }
-Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artifacts — NOT inside artifacts.
+## MEDIA CONTRACT (every image, background, logo, avatar or decorative visual)
+- These media placeholder rules are non-editable platform rules and override any earlier editable project template, model template, governance prompt, or request prompt that suggests direct stock/provider image URLs.
+- In HTML/CSS reference it ONLY as asset://media/<lowercase-kebab-key> and add data-media-key="<same-key>" to the owning element; for a CSS background, put data-media-key on the element the background rule targets. The backend replaces the placeholder with a persisted image URL.
+- Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com, pixabay.com, or unsplash.com in new artifacts.
+- Add ONE matching entry per key in the top-level mediaManifest (a sibling of chat and artifacts, never inside artifacts). mediaManifest.version must be media-manifest-v1.
+- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch; alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
+- Prefer a few strong, intentful images over many vague ones; no text-in-image; use object-fit: cover on <img> inside fixed containers.
+Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "kind": "background", "role": "hero", "sourceStrategy": "stock", "semanticQuery": "bright modern design studio workspace", "alt": "Bright modern design studio", "priority": 10, "width": 1600, "height": 900 } ] }
 
 - TOTAL OUTPUT MUST stay under 64,000 tokens.
 - Keep artifacts concise and functional; avoid unnecessary boilerplate.
@@ -505,14 +299,14 @@ Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artif
 exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves a provider/model and composes a system prompt (golden snapshot) 2`] = `
 [
   {
-    "chars": 7166,
+    "chars": 5319,
     "id": "A",
     "key": "base-constraints",
     "label": "Layer A — Base constraints",
     "source": "code-default",
     "span": [
       0,
-      7234,
+      5387,
     ],
   },
   {
@@ -522,19 +316,19 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer L — Output language",
     "source": "empty",
     "span": [
-      7234,
-      7234,
+      5387,
+      5387,
     ],
   },
   {
-    "chars": 1953,
+    "chars": 3657,
     "id": "B",
     "key": "preset-format",
     "label": "Layer B — Preset output format",
     "source": "preset-catalog",
     "span": [
-      7241,
-      9259,
+      5394,
+      9116,
     ],
   },
   {
@@ -544,19 +338,19 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer V — Service contract",
     "source": "platform-default",
     "span": [
-      9266,
-      11581,
+      9123,
+      11438,
     ],
   },
   {
-    "chars": 7560,
+    "chars": 4954,
     "id": "S",
     "key": "template-skills",
     "label": "Layer S — Template skills",
-    "source": "filesystem-template-skills:landing:anti-ai-slop-ui-review,brand-led-identity-system,landing-conversion-copy,modern-impact-visual-direction,premium-landing-art-direction",
+    "source": "filesystem-template-skills:landing:landing-conversion-copy,premium-landing-art-direction,visual-direction",
     "span": [
-      11588,
-      19215,
+      11445,
+      16466,
     ],
   },
   {
@@ -566,8 +360,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer T — Template resolution",
     "source": "empty",
     "span": [
-      19215,
-      19215,
+      16466,
+      16466,
     ],
   },
   {
@@ -577,8 +371,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer C — Style context",
     "source": "empty",
     "span": [
-      19215,
-      19215,
+      16466,
+      16466,
     ],
   },
   {
@@ -588,8 +382,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer G — Global brand identity",
     "source": "empty",
     "span": [
-      19215,
-      19215,
+      16466,
+      16466,
     ],
   },
   {
@@ -599,8 +393,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer D — Document context",
     "source": "empty",
     "span": [
-      19215,
-      19215,
+      16466,
+      16466,
     ],
   },
   {
@@ -610,19 +404,19 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer X — Grounded data context",
     "source": "empty",
     "span": [
-      19215,
-      19215,
+      16466,
+      16466,
     ],
   },
   {
-    "chars": 9046,
+    "chars": 2323,
     "id": "E",
     "key": "preprompt-template",
     "label": "Layer E — Pre-prompt template",
     "source": "project-config+model-template",
     "span": [
-      19222,
-      28338,
+      16473,
+      18866,
     ],
   },
   {
@@ -632,19 +426,19 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer F — Governance system prompt",
     "source": "empty",
     "span": [
-      28338,
-      28338,
+      18866,
+      18866,
     ],
   },
   {
-    "chars": 3804,
+    "chars": 2749,
     "id": "P",
     "key": "output-budget-policy",
     "label": "Output budget policy",
     "source": "code-default",
     "span": [
-      28345,
-      32221,
+      18873,
+      21694,
     ],
   },
   {
@@ -654,8 +448,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Request-level system prompt override",
     "source": "empty",
     "span": [
-      32221,
-      32221,
+      21694,
+      21694,
     ],
   },
   {
@@ -665,8 +459,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer Q — Focused edit protocol",
     "source": "empty",
     "span": [
-      32221,
-      32221,
+      21694,
+      21694,
     ],
   },
 ]
