@@ -1,3 +1,4 @@
+import { accessibilityPlatformSchema, type AccessibilityPlatformSettings } from "./accessibility";
 import { z } from "zod";
 import { PUBLISH_URL_MODES, type PublishUrlMode } from "./publish";
 
@@ -147,6 +148,8 @@ export interface BackgroundRunLimitsDto extends BackgroundRunLimits {
 export const setPlatformConfigSchema = z.object({
     publicSites: publicSitesConfigSchema.optional(),
     backgroundRuns: backgroundRunLimitsSchema.partial().strict().optional(),
+    /** Optional accessibility layer and visitor companion (ACCESSIBILITY_LAYER_SPEC.md); merged field by field. */
+    accessibility: accessibilityPlatformSchema.partial().strict().optional(),
     registrationOpen: z.boolean().optional(),
     emailVerificationRequired: z.boolean().optional(),
     defaultUserLimits: setUserLimitsSchema.optional(),
@@ -505,6 +508,7 @@ export interface PlatformConfigDto {
     updatedAt: string;
     updatedByUserId?: string;
     backgroundRuns: BackgroundRunLimitsDto;
+    accessibility: AccessibilityPlatformSettings;
     mediaProviderPolicy?: {
         stockImage: {
             primaryProvider: "pexels" | "pixabay" | "unsplash" | "loremflickr" | "picsum";

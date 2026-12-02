@@ -12,6 +12,7 @@ import { getProjectDataSummary } from "@/lib/api/projectData";
 import { ownerSiteLink } from "@/app/workspace/features/header/publishUrl";
 import type { HubLocation } from "./projectHubNav";
 import { HubCover } from "./HubCover";
+import { AccessibilitySettings } from "./AccessibilitySettings";
 import { HubCard, HubStat } from "./HubCard";
 
 export interface HubProjectFacts {
@@ -180,6 +181,7 @@ export function HubInfoTab({ projectId, token, active, projectName, onRename, fa
                             }}
                         />
                     </HubCard>
+                    <AccessibilitySettings projectId={projectId} token={token} active={active} />
                 </aside>
             </div>
         </div>

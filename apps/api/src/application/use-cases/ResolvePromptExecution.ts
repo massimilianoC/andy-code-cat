@@ -21,6 +21,8 @@ import type { ResolvePipelineModelLock } from "./ResolvePipelineModelLock";
 import type { ResolveBrandContext } from "./ResolveBrandContext";
 import { ResolveBrandDocumentContext, BRAND_DOC_WAIT_FOR_PENDING_MS } from "./ResolveBrandDocumentContext";
 import { buildStyleContextBlock } from "../llm/styleContextBuilder";
+import { buildAccessibilityLayer } from "../llm/accessibilityLayer";
+import { resolveAccessibilityPlatform } from "../accessibility/accessibilitySettings";
 import { composeSystemPromptWithLayers, type PromptLayerTraceEntry, type TemplateResolution } from "../llm/systemPromptComposer";
 import {
     buildGroundedDataContextLayer,
@@ -382,12 +384,18 @@ export class ResolvePromptExecution {
             ].filter(Boolean).join("\n\n")
             : "";
 
+        // Layer W: platform availability AND the project's choice (ACCESSIBILITY_LAYER_SPEC.md).
+        const accessibilityPlatform = resolveAccessibilityPlatform(platformConfig);
+        const accessibilityLayer = accessibilityPlatform.layerAvailable && project?.accessibility?.layer === true
+            ? buildAccessibilityLayer(accessibilityPlatform.contrastTarget)
+            : "";
         const layerSources: Partial<Record<import("../llm/systemPromptComposer").PromptLayerId, string>> = {
             L: outputLanguageSource,
             B: project?.presetId ? "preset-catalog" : "code-default",
             V: project?.serviceConfig?.forms?.enabled
                 ? "project-service-config"
                 : project?.presetId && (ARCADE_GAME_PRESET_IDS as readonly string[]).includes(project.presetId) ? "empty" : "platform-default",
+            W: accessibilityLayer ? `platform-accessibility:${accessibilityPlatform.contrastTarget}` : "empty",
             S: templateSkills
                 ? `filesystem-template-skills:${templateSkills.presetId}:${templateSkills.documents.map((doc) => doc.id).join(",")}`
                 : "empty",
@@ -405,6 +413,7 @@ export class ResolvePromptExecution {
         const composedLayers = composeSystemPromptWithLayers({
             presetId: project?.presetId,
             presetLayer,
+            accessibilityLayer: accessibilityLayer || undefined,
             enabledServiceCapabilities: project?.serviceConfig?.forms?.enabled ? ["forms"] : [],
             skillsLayer: templateSkills?.layer,
             templateResolution,

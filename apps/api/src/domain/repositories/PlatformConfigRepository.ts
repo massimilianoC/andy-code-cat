@@ -10,6 +10,8 @@ export interface UpdatePlatformConfigInput {
     publicSites?: PublicSitesConfig;
     /** Merged field by field into the stored limits. */
     backgroundRuns?: Partial<{ maxPerUser: number; poolSize: number; maxCostEur: number }>;
+    /** Merged field by field into the stored accessibility settings. */
+    accessibility?: PlatformConfig["accessibility"];
     registrationOpen?: boolean;
     emailVerificationRequired?: boolean;
     defaultUserLimits?: Partial<UserLimits>;

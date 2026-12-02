@@ -1,3 +1,5 @@
+import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
+import { projectAccessibilityView } from "../../../application/accessibility/accessibilitySettings";
 import { ProjectDataExportRegister } from "../../../application/projectData/exportRegister";
 import { MongoProjectDataExportLogRepository } from "../../../infra/repositories/MongoProjectDataExportLogRepository";
 import { Router } from "express";
@@ -50,6 +52,7 @@ export function createExportRoutes(): Router {
     const router = Router();
 
     const projectRepository = new MongoProjectRepository();
+    const platformConfigRepository = new MongoPlatformConfigRepository();
     const snapshotRepository = new MongoPreviewSnapshotRepository();
     const exportRepository = new MongoExportRepository();
     const conversationRepository = new MongoConversationRepository();
@@ -87,6 +90,9 @@ export function createExportRoutes(): Router {
                     snapshotId: body.snapshotId,
                     conversationId: body.conversationId,
                     formSettings: project?.serviceConfig?.forms,
+                    accessibilityCompanion: project
+                        ? projectAccessibilityView(await platformConfigRepository.get().catch(() => null), project).effective.companion
+                        : false,
                     includeData: body.includeData,
                     dataResponsibility: body.dataResponsibility,
                 });

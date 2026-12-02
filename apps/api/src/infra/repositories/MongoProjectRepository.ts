@@ -12,6 +12,7 @@ interface ProjectDocument {
     outputLanguage?: string;
     serviceConfig?: Project["serviceConfig"];
     coverAssetId?: string;
+    accessibility?: Project["accessibility"];
     dataExportResponsibility?: { noticeVersion: string; acceptedAt: Date; userId: ObjectId };
     createdAt: Date;
 }
@@ -26,6 +27,7 @@ function mapDocument(doc: ProjectDocument): Project {
         outputLanguage: doc.outputLanguage,
         serviceConfig: doc.serviceConfig,
         ...(doc.coverAssetId ? { coverAssetId: doc.coverAssetId } : {}),
+        ...(doc.accessibility ? { accessibility: doc.accessibility } : {}),
         ...(doc.dataExportResponsibility ? {
             dataExportResponsibility: { ...doc.dataExportResponsibility, userId: doc.dataExportResponsibility.userId.toHexString() },
         } : {}),
@@ -149,6 +151,20 @@ export class MongoProjectRepository implements ProjectRepository {
             assetId ? { $set: { coverAssetId: assetId } } : { $unset: { coverAssetId: "" } },
             { returnDocument: "after" },
         );
+        return result ? mapDocument(result) : null;
+    }
+
+    async setAccessibility(projectId: string, userId: string, settings: { layer?: boolean; companion?: boolean }): Promise<Project | null> {
+        const collection = await this.collection();
+        const set: Record<string, boolean> = {};
+        if (settings.layer !== undefined) set["accessibility.layer"] = settings.layer;
+        if (settings.companion !== undefined) set["accessibility.companion"] = settings.companion;
+        const filter = { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) };
+        if (Object.keys(set).length === 0) {
+            const doc = await collection.findOne(filter);
+            return doc ? mapDocument(doc) : null;
+        }
+        const result = await collection.findOneAndUpdate(filter, { $set: set }, { returnDocument: "after" });
         return result ? mapDocument(result) : null;
     }
 

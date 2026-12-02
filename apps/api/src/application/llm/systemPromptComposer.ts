@@ -11,7 +11,7 @@ const LAYER_SEPARATOR = "\n\n---\n\n";
  *
  * See docs/specs/PROMPT_LAYER_SSOT_SPEC.md for the full rationale.
  */
-export type PromptLayerId = "A" | "L" | "B" | "V" | "S" | "T" | "C" | "G" | "D" | "X" | "E" | "F" | "P" | "R" | "Q";
+export type PromptLayerId = "A" | "L" | "B" | "V" | "W" | "S" | "T" | "C" | "G" | "D" | "X" | "E" | "F" | "P" | "R" | "Q";
 
 export interface PromptLayerDescriptor {
     id: PromptLayerId;
@@ -33,6 +33,7 @@ export const PROMPT_LAYER_DESCRIPTORS: readonly PromptLayerDescriptor[] = [
     { id: "L", field: "layerL", key: "output-language", label: "Layer L — Output language", editableBy: "none" },
     { id: "B", field: "layerB", key: "preset-format", label: "Layer B — Preset output format", editableBy: "superadmin" },
     { id: "V", field: "layerV", key: "service-contract", label: "Layer V — Service contract", editableBy: "none" },
+    { id: "W", field: "layerW", key: "accessibility", label: "Layer W — Accessibility (optional)", editableBy: "none" },
     { id: "S", field: "layerS", key: "template-skills", label: "Layer S — Template skills", editableBy: "superadmin" },
     { id: "T", field: "layerT", key: "template-resolution", label: "Layer T — Template resolution", editableBy: "user-template" },
     { id: "C", field: "layerC", key: "style-context", label: "Layer C — Style context", editableBy: "none" },
@@ -52,6 +53,8 @@ export interface ResolvedPromptLayers {
     layerB: string;
     /** Deterministic JSON/slot protocol for enabled artifact services. */
     layerV: string;
+    /** Optional accessibility rules (ACCESSIBILITY_LAYER_SPEC.md), empty unless turned on. */
+    layerW: string;
     /** Filesystem-selected template skills, empty when no preset skill folder is resolved. */
     layerS: string;
     layerT: string;
@@ -97,6 +100,8 @@ interface ComposeOpts {
     /** Layer S content resolved from docs/skills/template-skills/by-template/<presetId>/*.md. */
     skillsLayer?: string;
     enabledServiceCapabilities?: readonly "forms"[];
+    /** Layer W content, set only when the accessibility layer applies to the project. */
+    accessibilityLayer?: string;
     styleBlock?: string;
     brandContextLayer?: string;
     documentContextLayer?: string;
@@ -134,6 +139,7 @@ export function composeSystemPromptWithLayers(opts: ComposeOpts): ResolvedPrompt
     const layerL = opts.outputLanguage ? buildLanguageLayer(opts.outputLanguage) : "";
     const layerB = opts.presetLayer ?? buildPresetLayer(opts.presetId);
     const layerV = buildServiceContractLayer({ presetId: opts.presetId, enabledCapabilities: opts.enabledServiceCapabilities });
+    const layerW = opts.accessibilityLayer ?? "";
     const layerS = opts.skillsLayer ?? "";
     const layerT = buildLayerT(opts.templateResolution, { userTemplatePreprompt: opts.userTemplatePreprompt });
     const layerC = opts.styleBlock ?? "";
@@ -147,7 +153,7 @@ export function composeSystemPromptWithLayers(opts: ComposeOpts): ResolvedPrompt
     const layerQ = opts.focusedModeLayer ?? "";
 
     const raw: Record<string, string> = {
-        layerA, layerL, layerB, layerV, layerS, layerT, layerC, layerG, layerD, layerX, layerE, layerF, budgetPolicy, layerR, layerQ,
+        layerA, layerL, layerB, layerV, layerW, layerS, layerT, layerC, layerG, layerD, layerX, layerE, layerF, budgetPolicy, layerR, layerQ,
     };
 
     const defaultSource = (id: PromptLayerId): string => {
@@ -186,5 +192,5 @@ export function composeSystemPromptWithLayers(opts: ComposeOpts): ResolvedPrompt
     // leading/trailing whitespace, so spans stay byte-exact against `composed`.
     const composed = segments.join(LAYER_SEPARATOR);
 
-    return { layerA, layerL, layerB, layerV, layerS, layerT, layerC, layerG, layerD, layerX, layerE, layerF, budgetPolicy, layerR, layerQ, composed, layers };
+    return { layerA, layerL, layerB, layerV, layerW, layerS, layerT, layerC, layerG, layerD, layerX, layerE, layerF, budgetPolicy, layerR, layerQ, composed, layers };
 }
