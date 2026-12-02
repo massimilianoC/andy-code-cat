@@ -99,10 +99,15 @@ export const llmChatPreviewSchema = z.object({
     thinking_budget: z.number().int().min(0).max(100000).optional(),
     systemPrompt: z.string().max(4000).optional(),
     history: z.array(llmHistoryMessageSchema).max(100).optional(),
+    /**
+     * Focused edits: the workspace's unsaved files only, whole (the server reads the rest from
+     * `artifactBase`). The caps bound the request, not the model's view: a version that does not
+     * fit the model is refused with ARTIFACT_CONTEXT_TOO_LARGE, never cut.
+     */
     currentArtifacts: z.object({
-        html: z.string().max(80000).optional(),
-        css: z.string().max(20000).optional(),
-        js: z.string().max(20000).optional(),
+        html: z.string().max(1_000_000).optional(),
+        css: z.string().max(500_000).optional(),
+        js: z.string().max(500_000).optional(),
     }).optional(),
     focusContext: llmFocusContextSchema.optional(),
     conversationId: z.string().min(1).max(120).optional(),

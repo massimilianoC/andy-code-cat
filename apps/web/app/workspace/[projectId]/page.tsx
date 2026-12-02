@@ -2350,26 +2350,39 @@ function WorkspacePageContent() {
                 editorHtml || editorCss || editorJs
                     ? { html: editorHtml, css: editorCss, js: editorJs }
                     : activeBaselineSnapshot?.artifacts;
-            // In focused edit mode the server needs the full HTML for section extraction
-            // and patch merging (data-pf-id lookup). Use Zod schema max (80K/20K/20K)
-            // for focus; server-side buildMessagesWithHistory truncates for the LLM prompt.
-            // 80K accommodates base HTML + data-pf-id overhead + GrapesJS inflation.
-            const isFocusedRequest = inspectMode && !!selectedElement;
-            const htmlLimit = isFocusedRequest ? 80000 : 20000;
-            const cssLimit = isFocusedRequest ? 20000 : 10000;
-            const jsLimit = isFocusedRequest ? 20000 : 10000;
             // A follow-up on a saved version is evolved from that version as stored, read whole by
-            // the server from `artifactBase`; only focused edits need the artifacts in the request
-            // (element lookup and patch merge).
+            // the server from `artifactBase`. A focused edit is too (LOCATE_AND_EDIT_ASSISTANT_SPEC.md
+            // §6, P0): the request carries only the files the editor changed and has not saved,
+            // whole — the server puts them in place of the stored ones. Nothing is cut here: a
+            // version too large for the model is refused with ARTIFACT_CONTEXT_TOO_LARGE.
+            const isFocusedRequest = inspectMode && !!selectedElement;
             const focusRequested = isFocusedRequest || Boolean(codeEditorSelection && previewTab !== "preview");
-            const sendsBaseOnly = !focusRequested && Boolean(selectedBackendSnapshotIdRef.current);
-            const currentArtifacts = currentArtifactsSource && !sendsBaseOnly
-                ? {
-                    html: (currentArtifactsSource.html ?? "").slice(0, htmlLimit),
-                    css: (currentArtifactsSource.css ?? "").slice(0, cssLimit),
-                    js: (currentArtifactsSource.js ?? "").slice(0, jsLimit),
-                }
+            const baseSnapshotId = selectedBackendSnapshotIdRef.current;
+            const storedBase = baseSnapshotId
+                ? previewSnapshotsRef.current.find((snapshot) => snapshot.id === baseSnapshotId)?.artifacts
                 : undefined;
+            const currentArtifacts = (() => {
+                if (!currentArtifactsSource) return undefined;
+                if (!focusRequested) {
+                    if (baseSnapshotId) return undefined;
+                    return {
+                        html: (currentArtifactsSource.html ?? "").slice(0, 20000),
+                        css: (currentArtifactsSource.css ?? "").slice(0, 10000),
+                        js: (currentArtifactsSource.js ?? "").slice(0, 10000),
+                    };
+                }
+                const files = {
+                    html: currentArtifactsSource.html ?? "",
+                    css: currentArtifactsSource.css ?? "",
+                    js: currentArtifactsSource.js ?? "",
+                };
+                if (!baseSnapshotId || !storedBase) return files;
+                const unsaved: { html?: string; css?: string; js?: string } = {};
+                for (const file of ["html", "css", "js"] as const) {
+                    if (files[file] !== (storedBase[file] ?? "")) unsaved[file] = files[file];
+                }
+                return unsaved;
+            })();
 
             // Build focusContext from active inspect selection or code editor selection
             const focusContext: LlmFocusContext | undefined = (() => {
