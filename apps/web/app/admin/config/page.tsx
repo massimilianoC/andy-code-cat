@@ -551,7 +551,7 @@ export default function AdminConfigPage() {
                         </div>
                         <ToggleField
                             label="Visitor accessibility companion"
-                            description="A self-hosted accessibility panel (Sienna 2.1.0, MIT) added to published sites and ZIPs of sites, landing pages and forms whose owner turns it on: contrast, text size, spacing, readable font, stop animations. Not for games, slides or posters."
+                            description="Andy's own accessibility panel (the a11y module of the platform runtime, about 12 KB, no third-party code, no network) added to published sites and ZIPs of sites, landing pages and forms whose owner turns it on: text size, dark or light contrast, text spacing, readable font, stop animations, highlight links. Not for games, slides or posters."
                             checked={a11y.companionAvailable}
                             onToggle={() => setA11y((v) => ({ ...v, companionAvailable: !v.companionAvailable }))}
                         />
