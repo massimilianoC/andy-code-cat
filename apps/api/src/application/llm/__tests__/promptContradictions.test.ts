@@ -112,7 +112,10 @@ describe("prompt layers do not contradict each other", () => {
         const { buildBaseConstraintsLayer } = await import("../systemPromptLayers");
         const { DEFAULT_PRE_PROMPT } = await import("../../use-cases/GetLlmPromptConfig");
         expect(buildBaseConstraintsLayer()).toContain("vanilla CSS in artifacts.css by default. Use the Tailwind CDN only when the request explicitly asks for Tailwind.");
-        expect(DEFAULT_PRE_PROMPT).toContain("Tailwind CSS 3.4.17, ONLY when the request explicitly asks for Tailwind");
+        // F-1: the library catalogue moved from the pre-prompt to the format layer (by family).
+        const { buildFormatFamilyBlock } = await import("../systemPromptLayers");
+        expect(buildFormatFamilyBlock("document")).toContain("Tailwind CSS 3.4.17, ONLY when the request explicitly asks for Tailwind");
+        expect(DEFAULT_PRE_PROMPT).not.toContain("cdn.tailwindcss.com");
         // The old either/or rule forbade the CSS file that factors repeated class lists (K-1).
         expect(buildBaseConstraintsLayer()).not.toMatch(/Tailwind CDN OR vanilla/);
     });

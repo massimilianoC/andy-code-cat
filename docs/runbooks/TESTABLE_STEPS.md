@@ -258,9 +258,9 @@ This gate verifies the filesystem-backed Layer S resolver.
 - Open `docs/skills/template-skills/README.md`
 - Expected: README describes `by-template/<presetId>/*.md` as the runtime source for Layer S
 - Open `docs/skills/template-skills/by-template/landing/`
-- Expected: landing has strong style-forward skills including `premium-landing-art-direction`, `modern-impact-visual-direction`, `brand-led-identity-system`, and `anti-ai-slop-ui-review`
+- Expected: landing has strong style-forward skills including `premium-landing-art-direction` and `visual-direction`
 - Open `docs/skills/template-skills/by-template/website/`
-- Expected: website has product/interface craft plus strong style-forward skills including `product-interface-craft`, `modern-impact-visual-direction`, `brand-led-identity-system`, and `anti-ai-slop-ui-review`
+- Expected: website has product/interface craft plus strong style-forward skills including `visual-direction` (merged from the four generic visual skills, 2026-12-02)
 - Open every file under `docs/skills/template-skills/by-template/`
 - Expected: each manual contains a focused directive, practical rules, and output checks
 - `GET /v1/projects/:projectId/llm/prompt-preview`
