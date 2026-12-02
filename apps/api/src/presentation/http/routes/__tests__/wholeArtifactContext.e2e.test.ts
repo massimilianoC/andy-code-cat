@@ -192,6 +192,81 @@ describe("whole-version context for follow-ups", () => {
         expect(calls).toHaveLength(0);
     });
 
+    // LOCATE_AND_EDIT_ASSISTANT_SPEC.md §6, P0: a focused edit reads the same whole version.
+    const focusPatchReply = (anchor: string, replacement: string) => JSON.stringify({
+        chat: { summary: "Fatto.", bullets: [], nextActions: [] },
+        artifacts: { html: "", css: "", js: "" },
+        focusPatch: { targetType: "js", anchor, replacement },
+    });
+    const jsSelection = {
+        mode: "code-selection",
+        targetType: "js",
+        codeSelection: { language: "js", startLine: 601, endLine: 601, selectedText: "const SPEED = 5;" },
+    };
+
+    it("focused edit: patches the stored version whole, beyond the old 16K cut", async () => {
+        const before = await activeSnapshot();
+        expect(before!.artifacts.js).toContain("const SPEED = 5;");
+        const calls = stubProvider(focusPatchReply("const SPEED = 5;", "const SPEED = 9;"));
+        const { done } = await streamTurn({
+            message: "Più veloce",
+            conversationId,
+            focusContext: jsSelection,
+            currentArtifacts: {},
+            artifactBase: { parentSnapshotId: before!._id, baseContentHash: before!.metadata.contentHash },
+        });
+
+        const userContent = calls[0]!.messages.at(-1)!.content;
+        expect(userContent).toContain("change only the focus target and answer with focusPatch");
+        expect(userContent).toContain("const SPEED = 5;");
+        expect(userContent).not.toContain("[truncated]");
+
+        expect(done!.focusPatchApplied).toBe(true);
+        const persisted = done!.persisted;
+        expect(persisted.snapshotCreated).toBe(true);
+        expect(persisted.snapshot.artifacts.js).toContain("const SPEED = 9;");
+        expect(persisted.snapshot.artifacts.js).toContain("function loop()");
+        expect(persisted.snapshot.artifacts.js.length).toBe(before!.artifacts.js.length);
+
+        const db = await getDb();
+        const row = await db.collection("prompt_execution_logs").findOne({ _id: done!.promptExecutionId });
+        expect(row?.artifactContext).toMatchObject({ source: "stored-base", baseSnapshotId: before!._id });
+    });
+
+    it("focused edit: unsaved workspace files replace the stored ones", async () => {
+        const before = await activeSnapshot();
+        const calls = stubProvider(focusPatchReply("const SPEED = 9;", "const SPEED = 4;"));
+        const { done } = await streamTurn({
+            message: "Più lento",
+            conversationId,
+            focusContext: jsSelection,
+            currentArtifacts: { css: "h1{color:#0a0}" },
+            artifactBase: { parentSnapshotId: before!._id, baseContentHash: before!.metadata.contentHash },
+        });
+
+        const userContent = calls[0]!.messages.at(-1)!.content;
+        expect(userContent).toContain("h1{color:#0a0}");
+        expect(userContent).toContain("const SPEED = 9;");
+        expect(done!.persisted.snapshot.artifacts.css).toBe("h1{color:#0a0}");
+        expect(done!.persisted.snapshot.artifacts.js).toContain("const SPEED = 4;");
+
+        const db = await getDb();
+        const row = await db.collection("prompt_execution_logs").findOne({ _id: done!.promptExecutionId });
+        expect(row?.artifactContext).toMatchObject({ source: "stored-base+unsaved" });
+    });
+
+    it("focused edit: a version too large for the model is refused, not cut", async () => {
+        const calls = stubProvider(focusPatchReply("x", "y"));
+        const res = await request(app)
+            .post(`/v1/projects/${projectId}/llm/chat-preview`)
+            .set("Authorization", `Bearer ${token(userId)}`)
+            .set("x-project-id", projectId)
+            .send({ message: "Cambia qualcosa", conversationId, focusContext: jsSelection, artifactBase: { parentSnapshotId: "huge-snapshot" } });
+        expect(res.status).toBe(413);
+        expect(res.body.code).toBe("ARTIFACT_CONTEXT_TOO_LARGE");
+        expect(calls).toHaveLength(0);
+    });
+
     it("refuses an unknown declared base instead of generating from nothing", async () => {
         const calls = stubProvider(reply("x"));
         const res = await request(app)

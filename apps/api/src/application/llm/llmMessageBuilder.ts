@@ -211,8 +211,10 @@ export function artifactViewOf(artifacts: { html?: string; css?: string; js?: st
  * file in full, plain text, one labelled block each. Never cut — a version too large for the
  * model is refused by assertArtifactContextFits instead.
  */
-export function buildWholeArtifactBlock(view: ArtifactView): string {
-    const parts = ["[Current code — the COMPLETE version, not cut: evolve it and return the whole updated artifact]"];
+export function buildWholeArtifactBlock(view: ArtifactView, purpose: "evolve" | "focused" = "evolve"): string {
+    const parts = [purpose === "focused"
+        ? "[Current code — the COMPLETE version, not cut, for reference: change only the focus target and answer with focusPatch]"
+        : "[Current code — the COMPLETE version, not cut: evolve it and return the whole updated artifact]"];
     for (const file of ["html", "css", "js"] as const) {
         if (!view[file]) continue;
         parts.push(`=== ${file} ===\n${view[file]}\n=== end ${file} ===`);
@@ -292,8 +294,9 @@ export function buildMessagesWithHistory(
     focusContext?: LlmFocusContext,
     sectionContextOpts?: SectionContextOpts,
     /**
-     * A follow-up on an existing version: that version, whole, as the model sees it. When set it is
-     * sent in full at the head of the last user message and `currentArtifacts` is ignored.
+     * A follow-up or a focused edit on an existing version: that version, whole, as the model sees
+     * it. When set it is sent in full at the head of the last user message and `currentArtifacts`
+     * is ignored (it still drives the section map of a focused edit).
      */
     wholeArtifact?: ArtifactView,
 ): { messages: LlmMessage[]; historyIncluded: number } {
@@ -347,7 +350,10 @@ export function buildMessagesWithHistory(
 
     if (wholeArtifact) {
         // WHOLE-VERSION path (follow-ups): every file in full, never truncated.
-        artifactBlock = buildWholeArtifactBlock(wholeArtifact);
+        artifactBlock = buildWholeArtifactBlock(
+            wholeArtifact,
+            focusContext && focusContext.mode !== "project" ? "focused" : "evolve",
+        );
     } else if (sectionContextOpts) {
         // SECTION-AWARE path: send only the containing section + page map + filtered CSS.
         const jsRaw = currentArtifacts?.js ?? "";
