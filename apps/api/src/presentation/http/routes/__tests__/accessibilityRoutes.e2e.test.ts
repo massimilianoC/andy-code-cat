@@ -62,7 +62,7 @@ describe("accessibility features", () => {
     it("everything is off by default, and switches cannot be turned on", async () => {
         const config = await request(app).get("/v1/admin/config").set(adminHeaders());
         expect(config.status).toBe(200);
-        expect(config.body.accessibility).toEqual({ layerAvailable: false, companionAvailable: false, contrastTarget: "AA" });
+        expect(config.body.accessibility).toEqual({ layerAvailable: false, companionAvailable: false, contrastTarget: "AA", defaultOnNewProjects: false });
 
         const view = await request(app).get(`/v1/projects/${site}/accessibility`).set(ownerHeaders(site));
         expect(view.status).toBe(200);
@@ -82,11 +82,11 @@ describe("accessibility features", () => {
         const saved = await request(app).patch("/v1/admin/config").set(adminHeaders())
             .send({ accessibility: { layerAvailable: true, companionAvailable: true, contrastTarget: "AAA" } });
         expect(saved.status).toBe(200);
-        expect(saved.body.accessibility).toEqual({ layerAvailable: true, companionAvailable: true, contrastTarget: "AAA" });
+        expect(saved.body.accessibility).toEqual({ layerAvailable: true, companionAvailable: true, contrastTarget: "AAA", defaultOnNewProjects: false });
 
         // A partial update keeps the other settings.
         const partial = await request(app).patch("/v1/admin/config").set(adminHeaders()).send({ accessibility: { contrastTarget: "AA" } });
-        expect(partial.body.accessibility).toEqual({ layerAvailable: true, companionAvailable: true, contrastTarget: "AA" });
+        expect(partial.body.accessibility).toEqual({ layerAvailable: true, companionAvailable: true, contrastTarget: "AA", defaultOnNewProjects: false });
     });
 
     it("the owner turns the layer on: Layer W reaches the prompt of that project only", async () => {
@@ -110,6 +110,40 @@ describe("accessibility features", () => {
         expect(view.body.accessibility.companionSupported).toBe(false);
         expect((await request(app).put(`/v1/projects/${game}/accessibility`).set(ownerHeaders(game)).send({ companion: true })).status).toBe(409);
         expect((await request(app).put(`/v1/projects/${game}/accessibility`).set(ownerHeaders(game)).send({ layer: true })).status).toBe(200);
+    });
+
+    it("on by default: new projects start on for sites, never for games; existing ones do not change", async () => {
+        const saved = await request(app).patch("/v1/admin/config").set(adminHeaders()).send({ accessibility: { defaultOnNewProjects: true } });
+        expect(saved.body.accessibility.defaultOnNewProjects).toBe(true);
+        const create = async (presetId?: string) => {
+            const res = await request(app).post("/v1/projects").set({ Authorization: `Bearer ${token(owner, ["user"])}` }).send({ name: "New", ...(presetId ? { presetId } : {}) });
+            expect(res.status).toBe(201);
+            return res.body.project.id as string;
+        };
+
+        const landing = await create("landing");
+        const view = await request(app).get(`/v1/projects/${landing}/accessibility`).set(ownerHeaders(landing));
+        expect(view.body.accessibility).toMatchObject({ byDefault: true, project: { layer: true, companion: true }, effective: { layer: true, companion: true } });
+        expect((await layerW(landing)).entry.chars).toBeGreaterThan(0);
+
+        // A Vibe draft has no preset yet: on; it stays on only if the format turns out supported.
+        const draft = await create();
+        expect((await request(app).get(`/v1/projects/${draft}/accessibility`).set(ownerHeaders(draft))).body.accessibility.effective).toEqual({ layer: true, companion: true });
+
+        const newGame = await create("videogame");
+        const gameView = await request(app).get(`/v1/projects/${newGame}/accessibility`).set(ownerHeaders(newGame));
+        expect(gameView.body.accessibility).toMatchObject({ byDefault: true, project: { layer: false, companion: false }, effective: { layer: false, companion: false } });
+        expect((await layerW(newGame)).entry.chars).toBe(0);
+
+        // The owner's own choice replaces the default, on any format.
+        const chosen = await request(app).put(`/v1/projects/${newGame}/accessibility`).set(ownerHeaders(newGame)).send({ layer: true });
+        expect(chosen.body.accessibility).toMatchObject({ byDefault: false, project: { layer: true, companion: false } });
+        expect((await layerW(newGame)).entry.chars).toBeGreaterThan(0);
+
+        // Projects created before the default keep their own (absent) choice.
+        const before = await request(app).get(`/v1/projects/${site}/accessibility`).set(ownerHeaders(site));
+        expect(before.body.accessibility.byDefault).toBe(false);
+        await request(app).patch("/v1/admin/config").set(adminHeaders()).send({ accessibility: { defaultOnNewProjects: false } });
     });
 
     it("withdrawing availability turns the feature off everywhere without touching the owner's choice", async () => {

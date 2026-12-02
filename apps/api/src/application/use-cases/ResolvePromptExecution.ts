@@ -22,7 +22,8 @@ import type { ResolveBrandContext } from "./ResolveBrandContext";
 import { ResolveBrandDocumentContext, BRAND_DOC_WAIT_FOR_PENDING_MS } from "./ResolveBrandDocumentContext";
 import { buildStyleContextBlock } from "../llm/styleContextBuilder";
 import { buildAccessibilityLayer } from "../llm/accessibilityLayer";
-import { resolveAccessibilityPlatform } from "../accessibility/accessibilitySettings";
+import { companionSupportedFor, resolveAccessibilityPlatform } from "../accessibility/accessibilitySettings";
+import { resolveAccessibilitySwitches } from "@andy-code-cat/contracts";
 import { composeSystemPromptWithLayers, type PromptLayerTraceEntry, type TemplateResolution } from "../llm/systemPromptComposer";
 import {
     buildGroundedDataContextLayer,
@@ -386,7 +387,11 @@ export class ResolvePromptExecution {
 
         // Layer W: platform availability AND the project's choice (ACCESSIBILITY_LAYER_SPEC.md).
         const accessibilityPlatform = resolveAccessibilityPlatform(platformConfig);
-        const accessibilityLayer = accessibilityPlatform.layerAvailable && project?.accessibility?.layer === true
+        const accessibilityLayer = resolveAccessibilitySwitches({
+            platform: accessibilityPlatform,
+            project: project?.accessibility,
+            companionSupported: companionSupportedFor(project?.presetId),
+        }).layer
             ? buildAccessibilityLayer(accessibilityPlatform.contrastTarget)
             : "";
         const layerSources: Partial<Record<import("../llm/systemPromptComposer").PromptLayerId, string>> = {

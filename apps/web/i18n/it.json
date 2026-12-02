@@ -1833,7 +1833,8 @@
       "layerHint": "Dalla prossima generazione: contrasto, titoli e punti di riferimento, etichette e ARIA, tastiera, animazioni ridotte. Aiuta a ottenere un sito accessibile, non è una certificazione.",
       "companion": "Pannello di accessibilità per i visitatori",
       "companionHint": "Sul sito pubblicato e nello ZIP: i visitatori regolano contrasto, dimensione del testo, spaziatura, font leggibile e animazioni. Si applica alla prossima pubblicazione.",
-      "companionUnsupported": "Il pannello per i visitatori è disponibile solo per siti, landing page e moduli."
+      "companionUnsupported": "Il pannello per i visitatori è disponibile solo per siti, landing page e moduli.",
+      "byDefault": "Attivate automaticamente dalle impostazioni della piattaforma. Puoi cambiarle qui."
     }
   }
 }

@@ -88,9 +88,9 @@ export function createProjectRoutes(): Router {
     const moodboardRepository = new MongoProjectMoodboardRepository();
     const promptConfigRepository = new MongoLlmPromptConfigRepository();
     const presetRepository = new MongoProjectPresetRepository();
-    const manageProject = new ManageProject(projectRepository, presetRepository, moodboardRepository);
-    const siteDeploymentRepository = new MongoSiteDeploymentRepository();
     const platformConfigRepository = new MongoPlatformConfigRepository();
+    const manageProject = new ManageProject(projectRepository, presetRepository, moodboardRepository, platformConfigRepository);
+    const siteDeploymentRepository = new MongoSiteDeploymentRepository();
     const previewSnapshotRepository = new MongoPreviewSnapshotRepository();
     const costTransactionRepository = new MongoCostTransactionRepository();
     const sandboxMiddleware = createSandboxMiddleware(projectRepository);
@@ -267,7 +267,8 @@ export function createProjectRoutes(): Router {
                 res.status(409).json({ error: "Accessibility feature not available", code: "ACCESSIBILITY_NOT_AVAILABLE" });
                 return;
             }
-            const project = await projectRepository.setAccessibility(req.sandbox!.projectId, req.auth!.userId, parsed.data);
+            // The owner's choice replaces a platform default: both switches as shown, then the change.
+            const project = await projectRepository.setAccessibility(req.sandbox!.projectId, req.auth!.userId, { ...view.project, ...parsed.data, byDefault: false });
             res.json({ accessibility: projectAccessibilityView(config, project ?? current) });
         } catch (error) {
             next(error);
