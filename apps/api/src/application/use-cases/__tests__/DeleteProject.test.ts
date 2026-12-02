@@ -65,6 +65,7 @@ function projectRepo(over: Partial<ProjectRepository> = {}): ProjectRepository {
         updateFormSettings: vi.fn(),
         updateNotificationSettings: vi.fn(),
         setCover: vi.fn(),
+        setAccessibility: vi.fn(),
         listAllPaginated: vi.fn(),
         countAll: vi.fn(),
         adminDeleteById: vi.fn(),

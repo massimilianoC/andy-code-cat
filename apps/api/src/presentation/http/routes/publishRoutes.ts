@@ -164,6 +164,7 @@ export function createPublishRoutes() {
                     customSlug: body.customSlug,
                     presetId: project?.presetId,
                     formSettings: project?.serviceConfig?.forms,
+                    accessibility: project?.accessibility,
                 });
 
                 res.status(201).json({

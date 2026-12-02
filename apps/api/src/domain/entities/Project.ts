@@ -79,6 +79,8 @@ export interface Project {
     dataExportResponsibility?: DataExportResponsibility;
     /** Image asset chosen as featured image; absent = the active version's screenshot. */
     coverAssetId?: string;
+    /** The owner's accessibility switches; effective only where the superadmin made them available. */
+    accessibility?: { layer?: boolean; companion?: boolean };
     createdAt: Date;
 }
 

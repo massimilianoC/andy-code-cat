@@ -11,6 +11,25 @@ import { applySiteLegalLinks, sitePolicyPath, SITE_POLICY_EXPORT_FILE,
 } from "@andy-code-cat/contracts";
 import type { FormRuntimeArtifacts, FormRuntimeCompileResult, PlatformRuntimeDelivery } from "../forms/FormRuntimeAdapter";
 import { compileConfiguredForms } from "../forms/FormRuntimeCompiler";
+import { A11Y_COMPANION_FILE, A11Y_COMPANION_SOURCE, A11Y_COMPANION_UPSTREAM } from "./a11yCompanion.generated";
+
+/** The tag as inserted (followed by one newline), so removing it restores the page byte for byte. */
+const A11Y_COMPANION_TAG = /<script\b[^>]*\bdata-andy-a11y\b[^>]*>\s*<\/script>\n?/gi;
+
+/**
+ * The visitor accessibility companion (ACCESSIBILITY_LAYER_SPEC.md §4): a self-hosted copy of
+ * Sienna 2.1.0 (MIT), linked before </body> and returned as a file of the delivery. Only files
+ * deliveries (publish, ZIP) carry it — never a preview or a screenshot. Any earlier tag is removed
+ * first, so preparing twice never adds two.
+ */
+export function applyAccessibilityCompanion(html: string, enabled: boolean): { html: string; files: Record<string, string> } {
+    const clean = html.replace(A11Y_COMPANION_TAG, "");
+    if (!enabled) return { html: clean, files: {} };
+    const tag = `<script src="${A11Y_COMPANION_FILE}" defer data-andy-a11y="${A11Y_COMPANION_UPSTREAM}"></script>`;
+    const closeBody = clean.search(/<\/body\s*>(?![\s\S]*<\/body\s*>)/i);
+    const next = closeBody >= 0 ? `${clean.slice(0, closeBody)}${tag}\n${clean.slice(closeBody)}` : `${clean}\n${tag}`;
+    return { html: next, files: { [A11Y_COMPANION_FILE]: A11Y_COMPANION_SOURCE } };
+}
 
 /** Same-origin base of a published site's data reads (`GET /p/{publishId}/_pf/data/{collection}`). */
 export function siteDataBase(publishId: string): string {
@@ -56,6 +75,8 @@ export function prepareArtifactServices(input: {
      */
     transport?: AndyTransportName;
     exportedAt?: string;
+    /** Adds the visitor accessibility companion; honoured by the `external-files` delivery only. */
+    accessibilityCompanion?: boolean;
 }): FormRuntimeCompileResult {
     const compiled = compileConfiguredForms(input.artifacts, formsManifestOf(input.serviceManifest), input.formSettings, { publishId: input.publishId });
     // A published site (platform transport) always carries the statistics module, with its
@@ -75,10 +96,14 @@ export function prepareArtifactServices(input: {
     });
     // Legal links (siteLegal.ts): the published site's policy, the ZIP's bundled copy, or inert.
     const legalBase = published ? sitePolicyPath(input.publishId!) : exported ? SITE_POLICY_EXPORT_FILE : null;
+    const companion = applyAccessibilityCompanion(
+        applySiteLegalLinks(runtime.html, legalBase),
+        input.delivery === "external-files" && input.accessibilityCompanion === true,
+    );
     return {
-        artifacts: { ...compiled.artifacts, html: applySiteLegalLinks(runtime.html, legalBase) },
+        artifacts: { ...compiled.artifacts, html: companion.html },
         compiledFormIds: compiled.compiledFormIds,
         ...(runtime.plan ? { runtimePlan: runtime.plan } : {}),
-        runtimeFiles: runtime.files,
+        runtimeFiles: { ...runtime.files, ...companion.files },
     };
 }

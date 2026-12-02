@@ -3,6 +3,7 @@ import type { PlatformConfigRepository } from "../../../domain/repositories/Plat
 import { resolveMediaProviderPolicy } from "../../media/mediaProviderPolicy";
 import { resolvePublicSitesConfig } from "../../publish/publicSiteAddress";
 import { resolveBackgroundRunLimits } from "../../background/backgroundRunLimits";
+import { resolveAccessibilityPlatform } from "../../accessibility/accessibilitySettings";
 
 export class SetPlatformConfig {
     constructor(private readonly configRepository: PlatformConfigRepository) { }
@@ -24,6 +25,7 @@ export class SetPlatformConfig {
             governanceByProduct: updated.governanceByProduct ?? {},
             mediaProviderPolicy: resolveMediaProviderPolicy(updated),
             backgroundRuns: resolveBackgroundRunLimits(updated),
+            accessibility: resolveAccessibilityPlatform(updated),
             updatedAt: updated.updatedAt.toISOString(),
             updatedByUserId: updated.updatedByUserId,
         };

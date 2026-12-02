@@ -119,6 +119,12 @@ export default function AdminConfigPage() {
         setRunLimitsSource(c.backgroundRuns.source);
     }
 
+    // Form state — accessibility (ACCESSIBILITY_LAYER_SPEC.md), saved on its own
+    const [a11y, setA11y] = useState<{ layerAvailable: boolean; companionAvailable: boolean; contrastTarget: "AA" | "AAA" }>({ layerAvailable: false, companionAvailable: false, contrastTarget: "AA" });
+    const [savingA11y, setSavingA11y] = useState(false);
+    const [savedA11y, setSavedA11y] = useState(false);
+    const [a11yError, setA11yError] = useState<string | null>(null);
+
     // Form state — access control
     const [registrationOpen, setRegistrationOpen] = useState(true);
     const [emailVerificationRequired, setEmailVerificationRequired] = useState(false);
@@ -151,6 +157,7 @@ export default function AdminConfigPage() {
                 setReservedLabels((c.publicSites?.reservedLabels ?? []).join(", "));
                 setSitesOrigin(c.publicSites?.sitesOrigin ?? "");
                 applyRunLimits(c);
+                if (c.accessibility) setA11y(c.accessibility);
                 setRegistrationOpen(c.registrationOpen);
                 setEmailVerificationRequired(c.emailVerificationRequired);
                 setDefaultLimits(c.defaultUserLimits ?? {});
@@ -228,6 +235,25 @@ export default function AdminConfigPage() {
             setSitesError(e instanceof Error ? e.message : "Failed to save");
         } finally {
             setSavingSites(false);
+        }
+    }
+
+    async function handleSaveAccessibility() {
+        const token = getToken();
+        if (!token) return;
+        setSavingA11y(true);
+        setSavedA11y(false);
+        setA11yError(null);
+        try {
+            const updated = await updateAdminConfig(token, { accessibility: a11y });
+            setConfig(updated);
+            if (updated.accessibility) setA11y(updated.accessibility);
+            setSavedA11y(true);
+            setTimeout(() => setSavedA11y(false), 3000);
+        } catch (e: unknown) {
+            setA11yError(e instanceof Error ? e.message : "Failed to save");
+        } finally {
+            setSavingA11y(false);
         }
     }
 
@@ -490,6 +516,52 @@ export default function AdminConfigPage() {
                             checked={emailVerificationRequired}
                             onToggle={() => setEmailVerificationRequired((v) => !v)}
                         />
+                    </CardContent>
+                </Card>
+
+                {/* Accessibility (ACCESSIBILITY_LAYER_SPEC.md) */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-base">Accessibility</CardTitle>
+                        <CardDescription className="text-xs">
+                            Optional features. Available here = each project owner can turn them on in the project hub (INFO). Off by default.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <ToggleField
+                            label="Accessibility layer (WCAG 2.1 AA rules in the prompt)"
+                            description="Adds Layer W to generations of projects that turn it on: contrast pairs, landmarks, labels and ARIA, keyboard and focus, reduced motion. Applies from the next generation; it is guidance to the model, not a conformance certificate."
+                            checked={a11y.layerAvailable}
+                            onToggle={() => setA11y((v) => ({ ...v, layerAvailable: !v.layerAvailable }))}
+                        />
+                        <div className="flex items-center justify-between gap-4">
+                            <div>
+                                <Label htmlFor="a11y-contrast" className="text-sm">Contrast target</Label>
+                                <p className="text-xs text-muted-foreground">AA: 4.5:1 text, 3:1 large text. AAA: 7:1 and 4.5:1.</p>
+                            </div>
+                            <select
+                                id="a11y-contrast"
+                                className="h-9 rounded-md border bg-background px-2 text-sm"
+                                value={a11y.contrastTarget}
+                                onChange={(e) => setA11y((v) => ({ ...v, contrastTarget: e.target.value === "AAA" ? "AAA" : "AA" }))}
+                            >
+                                <option value="AA">AA</option>
+                                <option value="AAA">AAA contrast</option>
+                            </select>
+                        </div>
+                        <ToggleField
+                            label="Visitor accessibility companion"
+                            description="A self-hosted accessibility panel (Sienna 2.1.0, MIT) added to published sites and ZIPs of sites, landing pages and forms whose owner turns it on: contrast, text size, spacing, readable font, stop animations. Not for games, slides or posters."
+                            checked={a11y.companionAvailable}
+                            onToggle={() => setA11y((v) => ({ ...v, companionAvailable: !v.companionAvailable }))}
+                        />
+                        <div className="flex items-center gap-3">
+                            <Button size="sm" onClick={handleSaveAccessibility} disabled={savingA11y}>
+                                {savingA11y ? "Saving…" : "Save accessibility"}
+                            </Button>
+                            {savedA11y && <span className="text-xs text-muted-foreground">Saved</span>}
+                            {a11yError && <span className="text-xs text-destructive">{a11yError}</span>}
+                        </div>
                     </CardContent>
                 </Card>
 

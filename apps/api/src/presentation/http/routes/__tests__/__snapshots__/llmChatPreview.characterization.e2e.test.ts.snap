@@ -360,6 +360,17 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         ],
       },
       {
+        "chars": 0,
+        "id": "W",
+        "key": "accessibility",
+        "label": "Layer W — Accessibility (optional)",
+        "source": "empty",
+        "span": [
+          11438,
+          11438,
+        ],
+      },
+      {
         "chars": 4954,
         "id": "S",
         "key": "template-skills",
@@ -1226,6 +1237,17 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "source": "platform-default",
         "span": [
           9123,
+          11438,
+        ],
+      },
+      {
+        "chars": 0,
+        "id": "W",
+        "key": "accessibility",
+        "label": "Layer W — Accessibility (optional)",
+        "source": "empty",
+        "span": [
+          11438,
           11438,
         ],
       },
@@ -2103,6 +2125,17 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "source": "platform-default",
         "span": [
           9123,
+          11438,
+        ],
+      },
+      {
+        "chars": 0,
+        "id": "W",
+        "key": "accessibility",
+        "label": "Layer W — Accessibility (optional)",
+        "source": "empty",
+        "span": [
+          11438,
           11438,
         ],
       },

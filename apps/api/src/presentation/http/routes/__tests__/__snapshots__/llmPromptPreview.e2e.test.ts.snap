@@ -343,6 +343,17 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     ],
   },
   {
+    "chars": 0,
+    "id": "W",
+    "key": "accessibility",
+    "label": "Layer W — Accessibility (optional)",
+    "source": "empty",
+    "span": [
+      11438,
+      11438,
+    ],
+  },
+  {
     "chars": 4954,
     "id": "S",
     "key": "template-skills",

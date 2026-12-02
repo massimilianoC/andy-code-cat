@@ -411,6 +411,8 @@ export class ExportLayer1Zip {
         snapshotId?: string;
         conversationId?: string;
         formSettings?: ProjectFormSettings;
+        /** The visitor accessibility companion goes into site/ (resolved by the caller). */
+        accessibilityCompanion?: boolean;
         /** Include data/: requires the accepted declaration version (checked by the contract). */
         includeData?: boolean;
         dataResponsibility?: { noticeVersion: string };
@@ -490,6 +492,7 @@ export class ExportLayer1Zip {
             formSettings: input.formSettings,
             delivery: "external-files",
             transport: "kit",
+            accessibilityCompanion: input.accessibilityCompanion,
             exportedAt: exportedAt.toISOString(),
         });
         const processed = postProcess(formRuntime.artifacts);
