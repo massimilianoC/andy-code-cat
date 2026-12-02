@@ -329,6 +329,43 @@ export class GenerateArtifact {
             : null;
     }
 
+    /**
+     * The version a focused edit patches, whole (LOCATE_AND_EDIT_ASSISTANT_SPEC.md §6, P0). The
+     * declared base is read from storage; the files the request carries are the workspace's
+     * unsaved edits and replace the stored file of the same name, one file at a time. Without a
+     * declared base the request's artifacts are the base. Null when there is nothing to patch.
+     */
+    private async resolveFocusedBase(projectId: string, body: LlmChatPreviewInput): Promise<{
+        artifacts: { html: string; css: string; js: string };
+        source: "stored-base" | "stored-base+unsaved" | "request";
+        snapshotId?: string;
+    } | null> {
+        const request = body.currentArtifacts;
+        const baseId = body.artifactBase?.parentSnapshotId;
+        const stored = baseId ? await this.snapshotRepository.findById(projectId, baseId) : null;
+        if (baseId && !stored) {
+            throw new HttpError("Artifact base not found", {
+                statusCode: 409,
+                code: "ARTIFACT_BASE_NOT_FOUND",
+                userMessage: "La versione su cui basare la modifica non esiste più. Ricarica il progetto e riprova.",
+                details: { parentSnapshotId: baseId },
+            });
+        }
+        const unsaved = (["html", "css", "js"] as const).filter((file) => typeof request?.[file] === "string");
+        const artifacts = {
+            html: request?.html ?? stored?.artifacts.html ?? "",
+            css: request?.css ?? stored?.artifacts.css ?? "",
+            js: request?.js ?? stored?.artifacts.js ?? "",
+        };
+        if (!artifacts.html && !artifacts.css && !artifacts.js) return null;
+        if (!stored) return { artifacts, source: "request" };
+        return {
+            artifacts,
+            source: unsaved.length > 0 ? "stored-base+unsaved" : "stored-base",
+            snapshotId: stored.id,
+        };
+    }
+
     private async run(
         input: GenerateArtifactInput,
         startedAt: number,
@@ -348,18 +385,28 @@ export class GenerateArtifact {
                 });
             }
         }
-        const isFocusedMode = Boolean(
-            body.focusContext
-            && body.focusContext.mode !== "project"
-            && body.currentArtifacts
-            && (body.currentArtifacts.html || body.currentArtifacts.css || body.currentArtifacts.js)
-        );
-        const sectionOpts = tryBuildSectionContextOpts(isFocusedMode, body);
+        // A focused edit patches the whole version too: stored base plus the workspace's unsaved
+        // files, never the copy the browser used to cut (LOCATE_AND_EDIT_ASSISTANT_SPEC.md §6, P0).
+        const focusRequested = Boolean(body.focusContext && body.focusContext.mode !== "project");
+        const focusedBase = focusRequested ? await this.resolveFocusedBase(input.projectId, body) : null;
+        const isFocusedMode = Boolean(focusedBase);
+        const focusBody: LlmChatPreviewInput = focusedBase
+            ? { ...body, currentArtifacts: focusedBase.artifacts }
+            : body;
+        const sectionOpts = tryBuildSectionContextOpts(isFocusedMode, focusBody);
         // A follow-up on an existing version sends that version whole (FOCUSED_EDIT_SPEC.md).
         const followUpBase = isFocusedMode ? null : await this.resolveFollowUpBase(input.projectId, body);
+        const wholeBase = followUpBase ?? (focusedBase
+            ? {
+                view: artifactViewOf(focusedBase.artifacts),
+                source: focusedBase.source,
+                snapshotId: focusedBase.snapshotId,
+            }
+            : null);
         const context = await this.resolvePromptExecution.execute({
             projectId: input.projectId,
             userId: input.userId,
+            userMessage: body.message,
             pipelineRole: body.pipelineRole,
             provider: body.provider,
             model: body.model,
@@ -379,15 +426,15 @@ export class GenerateArtifact {
             effectiveSystemPrompt,
             body.message,
             body.history,
-            body.currentArtifacts,
+            focusBody.currentArtifacts,
             body.focusContext,
             sectionOpts,
-            followUpBase?.view,
+            wholeBase?.view,
         );
         // Refused before anything is spent: the whole version must fit the selected model, it is
         // never cut. The numbers let the workspace offer a model with a larger context.
         const maxCompletionTokens = resolveChatPreviewMaxTokens(body.max_tokens);
-        const budget = followUpBase
+        const budget = wholeBase
             ? assertArtifactContextFits({
                 messages,
                 maxCompletionTokens,
@@ -396,13 +443,13 @@ export class GenerateArtifact {
                 contextWindowTokens: context.providerCatalog.models.find((model) => model.id === context.modelId)?.contextWindowTokens,
             })
             : undefined;
-        const artifactContext = followUpBase && budget
+        const artifactContext = wholeBase && budget
             ? {
-                htmlChars: followUpBase.view.html.length,
-                cssChars: followUpBase.view.css.length,
-                jsChars: followUpBase.view.js.length,
-                source: followUpBase.source,
-                ...(followUpBase.snapshotId ? { baseSnapshotId: followUpBase.snapshotId } : {}),
+                htmlChars: wholeBase.view.html.length,
+                cssChars: wholeBase.view.css.length,
+                jsChars: wholeBase.view.js.length,
+                source: wholeBase.source,
+                ...(wholeBase.snapshotId ? { baseSnapshotId: wholeBase.snapshotId } : {}),
                 estimatedPromptTokens: budget.estimatedPromptTokens,
                 maxCompletionTokens: budget.maxCompletionTokens,
                 availableTokens: budget.availableTokens,
@@ -500,7 +547,7 @@ export class GenerateArtifact {
         }
 
         const result = await this.finalize({
-            input, startedAt, body, context, messages, isFocusedMode, reply, promptExecutionLogId,
+            input, startedAt, body: focusBody, context, messages, isFocusedMode, reply, promptExecutionLogId,
         });
         journal.journalClosed();
         if (body.conversationId) {
@@ -1036,9 +1083,9 @@ export class GenerateArtifact {
                     },
                 };
                 focusPatchApplied = patchResult.patchApplied;
-                // Fallback: client HTML may have been truncated (htmlLimit) so the target element
-                // was cut off. Retry the merge against the server's stored active snapshot, which
-                // always contains the full artifact HTML.
+                // Fallback: the base is whole since P0, but an unsaved editor copy may have lost
+                // the element's data-pf-id. Retry the merge against the server's stored active
+                // snapshot.
                 if (!focusPatchApplied) {
                     const activeSnap = await this.snapshotRepository.getActiveForProject(input.projectId).catch(() => null);
                     if (activeSnap?.artifacts.html) {

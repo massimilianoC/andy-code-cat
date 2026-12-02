@@ -124,8 +124,12 @@ export interface PromptExecutionArtifactContext {
     htmlChars: number;
     cssChars: number;
     jsChars: number;
-    /** "stored-base": read from the declared base version; "request": the artifacts the request carried. */
-    source: "stored-base" | "request";
+    /**
+     * "stored-base": read from the declared base version; "stored-base+unsaved": that version with
+     * the workspace's unsaved files in place of the stored ones (focused edits); "request": the
+     * artifacts the request carried.
+     */
+    source: "stored-base" | "stored-base+unsaved" | "request";
     baseSnapshotId?: string;
     estimatedPromptTokens: number;
     maxCompletionTokens: number;

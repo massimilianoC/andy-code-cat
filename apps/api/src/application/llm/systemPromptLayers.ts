@@ -332,19 +332,7 @@ export function buildBaseConstraintsLayer(): string {
         "- For collapsible sections prefer the native HTML `<details>`/`<summary>` element: it needs no JS and is always visible.",
         "- Reveal-on-scroll pattern that is SAFE: start elements visible, then add an OPTIONAL entrance animation via `@keyframes` in CSS only. Do not couple visibility to a JS-added class without a CSS fallback.",
         "- The iframe sandbox is `allow-scripts` only: no `window.parent`/`top` access, no top-level navigation.",
-        "",
-        "Interactive reliability rules (games / fullscreen_app / canvas output):",
-        "- Do not rely on keyboard focus alone. Make the experience playable with pointer/touch, focus the main container on load and pointerdown when applicable, and listen for keyboard input on window rather than document.body.",
-        "- Show interaction hints whenever the experience depends on movement, action, or scene navigation. Draw on-screen controls yourself only when the format does not provide them: for Arcade games the ARCADE SDK section governs controls.",
-        "- Keep runtime state in memory. Never use localStorage, sessionStorage, indexedDB, or cookies; progress that must survive a reload goes only through a platform save API when the format provides one (ARCADE SDK saves).",
-        "- Ship the full playable loop in one pass: entry/start state, active controls, core loop, feedback/HUD, completion or fail state, and restart/replay.",
-        "",
-        "Canvas / game-engine container rules (mandatory when using Phaser, Three.js, A-Frame, p5.js, etc.):",
-        "- The mounting parent MUST be a `<div>` (or `<a-scene>` for A-Frame) with a non-empty id, explicit width/height in CSS, and visible by default.",
-        "- NEVER pass the id of a `<canvas>` element as the engine `parent` — engines create their own canvas inside the parent div.",
-        "- For Phaser: `new Phaser.Game({ parent: 'game-root', ... })` where `<div id='game-root'></div>` exists in the HTML with sized CSS.",
-        "- Loaders take URL strings only: `this.load.image('key', '<url>')`. Never pass a function call (e.g. a generated dataURL helper) as the URL argument; if you need a procedural texture, generate it inside `create()` via `this.textures.generate(...)` or `Graphics.generateTexture(...)`.",
-        "- Provide an HTML `<noscript>` fallback inside the game container describing the experience so the page is never visually empty when JS is disabled or fails to load.",
+
     ].join("\n");
 }
 
@@ -402,11 +390,81 @@ export function buildViewportModeBlock(viewportModel?: ViewportModel): string {
     }
 }
 
-export function buildPresetLayerFromPreset(preset?: Pick<ProjectPreset, "outputSpec"> | null): string {
+/**
+ * Format family of a preset (PROMPT_PIPELINE_AND_CONTRACTS_REVIEW §4.3, F-1/F-2): which libraries
+ * and which canvas rules the format receives. Deterministic from the preset, like VIEWPORT MODE.
+ * "full" is the safe fallback for no preset, the neutral preset and any other fullscreen format.
+ */
+export type FormatFamily = "document" | "game" | "xr" | "full";
+
+export function formatFamilyOf(preset?: (Pick<ProjectPreset, "outputSpec"> & { id?: string }) | null): FormatFamily {
+    if (!preset || preset.id === "neutral") return "full";
+    if (preset.id && (ARCADE_GAME_PRESET_IDS as readonly string[]).includes(preset.id)) return "game";
+    if (preset.id === "vr-aframe") return "xr";
+    return preset.outputSpec.viewportModel === "fullscreen_app" ? "full" : "document";
+}
+
+const LIBRARY_RULES = [
+    "## LIBRARIES",
+    "Only the hosts below, plus Google Fonts (fonts.googleapis.com, fonts.gstatic.com); no other external URL. Never include a library you do not use. Plain <script src> tags only: no ES module imports, import maps, npm names or type=\"module\". A library with a CSS link and a JS script ships both or neither, with its init call in artifacts.js.",
+].join("\n");
+
+const DOCUMENT_LIBRARIES = [
+    "- Default: vanilla CSS and a little vanilla JS, no library. Dropdowns, tabs, accordions: native <details>/<summary> or a few lines of JS. Entrance animations: CSS @keyframes. Charts: inline SVG drawn by artifacts.js from the data.",
+    "- Tailwind CSS 3.4.17, ONLY when the request explicitly asks for Tailwind: <script src=\"https://cdn.tailwindcss.com/3.4.17\"></script> (reusable rules still go in artifacts.css).",
+    "- Lucide 0.468.0 icons: <script src=\"https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js\"></script>, <i data-lucide=\"icon-name\"></i>, then lucide.createIcons();",
+    "- AOS 2.3.4 scroll reveals: <link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.css\"> + <script src=\"https://cdn.jsdelivr.net/npm/aos@2.3.4/dist/aos.js\"></script> + AOS.init(); with data-aos=\"fade-up\". Any data-aos without the script and AOS.init() leaves the page invisible.",
+    "- Swiper 12.2.0 carousels: https://cdn.jsdelivr.net/npm/swiper@12.2.0/swiper-bundle.min.css + swiper-bundle.min.js, new Swiper(\".swiper\", {...}).",
+    "- GLightbox 3.3.1 lightboxes: https://cdn.jsdelivr.net/npm/glightbox@3.3.1/dist/css/glightbox.min.css + dist/js/glightbox.min.js, GLightbox({ selector: \".glightbox\" }).",
+    "- p5.js 2.3.0 generative sketches: <script src=\"https://cdn.jsdelivr.net/npm/p5@2.3.0/lib/p5.min.js\"></script>, new p5((p) => {...}, \"sketch-root\").",
+];
+
+const ENGINE_LIBRARIES = {
+    phaser: "- Phaser 3.90.0 (2D engine): <script src=\"https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js\"></script>",
+    matter: "- Matter.js 0.20.0 (2D physics): <script src=\"https://cdn.jsdelivr.net/npm/matter-js@0.20.0/build/matter.min.js\"></script>",
+    three: "- Three.js 0.160.0 global build (3D without modules; no addons): <script src=\"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js\"></script>",
+    aframe: "- A-Frame 1.7.1 (WebXR/VR): <script src=\"https://aframe.io/releases/1.7.1/aframe.min.js\"></script>, <a-scene embedded> with <a-camera>, <a-entity>, cursor/gaze-friendly targets.",
+};
+
+const ENGINE_CONTAINER_RULES = [
+    "ENGINE CONTAINER:",
+    "- Mount an engine in a <div> (or <a-scene> for A-Frame) with an id, explicit CSS size, visible by default; never pass a <canvas> id as the engine parent. Put a <noscript> description inside it so the page is never empty.",
+    "- Engine loaders take URL strings only; build procedural textures inside the engine (e.g. this.textures.generate in Phaser create()).",
+    "- Keep runtime state in memory: never localStorage, sessionStorage, indexedDB or cookies.",
+];
+
+const INTERACTIVE_RULES = [
+    "INTERACTIVE RELIABILITY:",
+    "- Playable with pointer/touch as well as keyboard: focus the main container on load and on pointerdown, listen for keys on window, and show interaction hints.",
+    "- Ship the full loop in one pass: start state, controls, core loop, feedback/HUD, completion or fail state, restart.",
+];
+
+/** Libraries and canvas rules for one format family — F-1 and F-2 of the prompt review. */
+export function buildFormatFamilyBlock(family: FormatFamily): string {
+    switch (family) {
+        case "document":
+            return [LIBRARY_RULES, ...DOCUMENT_LIBRARIES].join("\n");
+        case "game":
+            // The Arcade module already owns controls, loop, layout and audio: engines and the
+            // container rules it does not state.
+            return [LIBRARY_RULES, ENGINE_LIBRARIES.phaser, ENGINE_LIBRARIES.matter, ENGINE_LIBRARIES.three, "", ...ENGINE_CONTAINER_RULES].join("\n");
+        case "xr":
+            return [LIBRARY_RULES, ENGINE_LIBRARIES.aframe, ENGINE_LIBRARIES.three, "", ...ENGINE_CONTAINER_RULES, "", ...INTERACTIVE_RULES].join("\n");
+        case "full":
+        default:
+            return [
+                LIBRARY_RULES, ...DOCUMENT_LIBRARIES,
+                ENGINE_LIBRARIES.phaser, ENGINE_LIBRARIES.matter, ENGINE_LIBRARIES.three, ENGINE_LIBRARIES.aframe,
+                "", "When the output is a game, canvas, 3D or XR experience:", ...ENGINE_CONTAINER_RULES, "", ...INTERACTIVE_RULES,
+            ].join("\n");
+    }
+}
+
+export function buildPresetLayerFromPreset(preset?: (Pick<ProjectPreset, "outputSpec"> & { id?: string }) | null): string {
     // No preset: still emit the default document_scroll viewport framing. Layer A no longer
     // carries responsive/document directives (PP-018), so without this a preset-less project
     // would receive no layout guidance at all.
-    if (!preset) return buildViewportModeBlock(undefined);
+    if (!preset) return [buildViewportModeBlock(undefined), buildFormatFamilyBlock("full")].join("\n\n");
 
     // Pages in one document: the platform routes (Andy.site), the model only writes the markers.
     // Derived from pageModel like VIEWPORT MODE from viewportModel, so it cannot drift from text.
@@ -416,6 +474,7 @@ export function buildPresetLayerFromPreset(preset?: Pick<ProjectPreset, "outputS
         // Policy links: the platform writes and hosts the site's policy (siteLegal.ts).
         ANDY_LEGAL_PROMPT_BLOCK,
         preset.outputSpec.systemPromptModule,
+        buildFormatFamilyBlock(formatFamilyOf(preset)),
     ].filter((p) => p && p.trim().length > 0);
 
     if (preset.outputSpec.cssConstraints) {

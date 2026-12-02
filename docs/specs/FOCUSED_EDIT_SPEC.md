@@ -525,8 +525,15 @@ context), and it was recorded nowhere. The model rewrote parts it had not seen.
   an unknown base is refused with `409 ARTIFACT_BASE_NOT_FOUND`;
 - without a declared base, the request's `currentArtifacts` are used.
 
-The workspace no longer sends `currentArtifacts` on a non-focused follow-up that declares a base
-(focused edits, inspector or code selection, still send them).
+The workspace no longer sends `currentArtifacts` on a non-focused follow-up that declares a base.
+
+**Focused edits (since 2026-12-02, LOCATE_AND_EDIT_ASSISTANT_SPEC.md §6 P0).** Inspector and
+code-selection turns read the same whole stored base. The workspace sends, uncut, only the files
+the editor changed and has not saved; each replaces the stored file of the same name
+(`artifactContext.source: "stored-base+unsaved"`). The model gets the whole version with a
+focused header ("change only the focus target and answer with focusPatch"), the fit check below
+applies, and the patch is merged into that whole base. No generation turn reaches the old
+16,000-character cut any more.
 
 **Unsaved code-editor changes.** Because the turn is evolved from the saved version, changes the
 code editor holds that are not a version would be left out silently. The workspace holds such a

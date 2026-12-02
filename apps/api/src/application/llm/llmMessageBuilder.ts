@@ -62,31 +62,17 @@ export function buildOutputBudgetPolicy(): string {
     return [
         "## OUTPUT BUDGET POLICY",
         "Keep outputs compact and parse-safe — but COMPLETENESS COMES FIRST: always ship a fully functional, publish-ready result (see Layer A completeness contract). Compact means efficient markup and no repetition, never partial scope, truncated code, or deferring work to 'next steps'.",
-        "- For every new image/background/logo/avatar/decorative visual, use asset://media/<lowercase-kebab-key> in HTML/CSS and add a matching mediaManifest request.",
-        "- Add data-media-key=\"<same-key>\" to the HTML element that owns each media placeholder. For CSS backgrounds, put data-media-key on the element targeted by the background rule.",
-        "- mediaManifest.version must be media-manifest-v1. Each request needs key, kind, role, sourceStrategy, semanticQuery, alt, and priority.",
-        "- Keep mediaManifest semantic and provider-agnostic: write search intent and optional generationPrompt, never provider API syntax.",
-        "- Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com, pixabay.com, or unsplash.com in new artifacts.",
-        "- These media placeholder rules are non-editable platform rules and override any earlier editable project template, model template, governance prompt, or request prompt that suggests direct stock/provider image URLs.",
         "",
-        "## MEDIA CONTRACT (how to declare images)",
-        "For EVERY image, background, logo, avatar, or decorative visual the page needs:",
-        "1. In HTML/CSS, reference it ONLY via the placeholder asset://media/<key> and add data-media-key=\"<key>\" to the owning element. The backend replaces the placeholder with a real persisted image URL — never invent a URL.",
-        "2. Add ONE matching entry in mediaManifest.requests[] that describes WHAT the image must represent (its intent), so the backend can fetch a relevant stock photo.",
-        "Each manifest request fields:",
-        "- key: same kebab-case key used in asset://media/<key> and data-media-key.",
-        "- kind: image | background | logo | icon | avatar | decorative.",
-        "- role: hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative.",
-        "- sourceStrategy: use \"stock\" (or \"auto\"). Other strategies are not active yet.",
-        "- semanticQuery: a short, provider-agnostic search phrase describing the subject (e.g. \"modern acoustic panels on studio wall\"). This is the MOST important field — it drives the actual fetch.",
-        "- alt: human-readable accessible description of the image.",
-        "- priority: integer; higher = more important (hero first).",
-        "- width/height or aspectRatio: include when the layout implies a specific shape.",
-        "- context (optional): { pageSection, nearbyHeading, nearbyText, brandTone } to sharpen relevance.",
-        "Quality rules: prefer a few strong, intentful images over many vague ones. Mark purely ornamental images as decorative. Do not request text-in-image.",
-        "Minimal example (shape only):",
-        '{ "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "kind": "background", "role": "hero", "sourceStrategy": "stock", "semanticQuery": "bright modern design studio workspace", "alt": "Bright modern design studio", "priority": 10, "width": 1600, "height": 900 } ] }',
-        "Place mediaManifest at the TOP LEVEL of the JSON, as a sibling of chat and artifacts — NOT inside artifacts.",
+        // D-2 (PROMPT_PIPELINE_AND_CONTRACTS_REVIEW §4.1): the only statement of the media
+        // contract; the default pre-prompt no longer repeats it.
+        "## MEDIA CONTRACT (every image, background, logo, avatar or decorative visual)",
+        "- These media placeholder rules are non-editable platform rules and override any earlier editable project template, model template, governance prompt, or request prompt that suggests direct stock/provider image URLs.",
+        "- In HTML/CSS reference it ONLY as asset://media/<lowercase-kebab-key> and add data-media-key=\"<same-key>\" to the owning element; for a CSS background, put data-media-key on the element the background rule targets. The backend replaces the placeholder with a persisted image URL.",
+        "- Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com, pixabay.com, or unsplash.com in new artifacts.",
+        "- Add ONE matching entry per key in the top-level mediaManifest (a sibling of chat and artifacts, never inside artifacts). mediaManifest.version must be media-manifest-v1.",
+        "- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy \"stock\"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch; alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.",
+        "- Prefer a few strong, intentful images over many vague ones; no text-in-image; use object-fit: cover on <img> inside fixed containers.",
+        'Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "kind": "background", "role": "hero", "sourceStrategy": "stock", "semanticQuery": "bright modern design studio workspace", "alt": "Bright modern design studio", "priority": 10, "width": 1600, "height": 900 } ] }',
         "",
         `- TOTAL OUTPUT MUST stay under ${maxTok.toLocaleString("en-US")} tokens.`,
         "- Keep artifacts concise and functional; avoid unnecessary boilerplate.",
@@ -211,8 +197,10 @@ export function artifactViewOf(artifacts: { html?: string; css?: string; js?: st
  * file in full, plain text, one labelled block each. Never cut — a version too large for the
  * model is refused by assertArtifactContextFits instead.
  */
-export function buildWholeArtifactBlock(view: ArtifactView): string {
-    const parts = ["[Current code — the COMPLETE version, not cut: evolve it and return the whole updated artifact]"];
+export function buildWholeArtifactBlock(view: ArtifactView, purpose: "evolve" | "focused" = "evolve"): string {
+    const parts = [purpose === "focused"
+        ? "[Current code — the COMPLETE version, not cut, for reference: change only the focus target and answer with focusPatch]"
+        : "[Current code — the COMPLETE version, not cut: evolve it and return the whole updated artifact]"];
     for (const file of ["html", "css", "js"] as const) {
         if (!view[file]) continue;
         parts.push(`=== ${file} ===\n${view[file]}\n=== end ${file} ===`);
@@ -292,8 +280,9 @@ export function buildMessagesWithHistory(
     focusContext?: LlmFocusContext,
     sectionContextOpts?: SectionContextOpts,
     /**
-     * A follow-up on an existing version: that version, whole, as the model sees it. When set it is
-     * sent in full at the head of the last user message and `currentArtifacts` is ignored.
+     * A follow-up or a focused edit on an existing version: that version, whole, as the model sees
+     * it. When set it is sent in full at the head of the last user message and `currentArtifacts`
+     * is ignored (it still drives the section map of a focused edit).
      */
     wholeArtifact?: ArtifactView,
 ): { messages: LlmMessage[]; historyIncluded: number } {
@@ -347,7 +336,10 @@ export function buildMessagesWithHistory(
 
     if (wholeArtifact) {
         // WHOLE-VERSION path (follow-ups): every file in full, never truncated.
-        artifactBlock = buildWholeArtifactBlock(wholeArtifact);
+        artifactBlock = buildWholeArtifactBlock(
+            wholeArtifact,
+            focusContext && focusContext.mode !== "project" ? "focused" : "evolve",
+        );
     } else if (sectionContextOpts) {
         // SECTION-AWARE path: send only the containing section + page map + filtered CSS.
         const jsRaw = currentArtifacts?.js ?? "";

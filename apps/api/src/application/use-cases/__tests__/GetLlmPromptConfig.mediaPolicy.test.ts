@@ -10,11 +10,11 @@ describe("GetLlmPromptConfig media placeholder defaults", () => {
 
         const config = await useCase.execute("project-1");
 
-        expect(config.prePromptTemplate).toContain("## IMAGES — platform media placeholders");
-        expect(config.prePromptTemplate).toContain("asset://media/hero-main");
-        expect(config.prePromptTemplate).toContain("data-media-key='hero-main'");
-        expect(config.prePromptTemplate).toContain("media-manifest-v1");
-        expect(config.prePromptTemplate).toContain("Never emit random/provider image URLs");
+        // D-2: the media contract is stated once, in the non-editable budget policy; the editable
+        // default only points to it and carries no provider URL pattern.
+        expect(config.prePromptTemplate).toContain("## IMAGES");
+        expect(config.prePromptTemplate).toContain("follow the MEDIA CONTRACT of the output budget policy");
+        expect(config.prePromptTemplate).not.toContain("asset://media/hero-main");
         expect(config.prePromptTemplate).not.toContain("LoremFlickr — semantic keyword images");
         expect(config.prePromptTemplate).not.toContain("https://loremflickr.com/<width>/<height>/<keyword>");
         expect(config.prePromptTemplate).not.toContain("https://picsum.photos/seed/<keyword>/<width>/<height>");

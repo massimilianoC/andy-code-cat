@@ -21,7 +21,7 @@ place agreed with the owner.
 |---|---|---|
 | Didactic Mode (DIDACTIC_MODE_SPEC.md) | in production | instrumented HTML (`data-pf-id` on significant elements), numbered CSS/JS, anchors validated server-side, dual view with highlight, per-snapshot cache, SSE Q&A |
 | Focused edit, code-selection mode (FOCUSED_EDIT_SPEC.md) | in production | `focusPatch { targetType, anchor, replacement }` applied by `llmPatchMerger.applyFocusPatch`; the rest of the version is untouched |
-| Whole-version context | ordinary follow-ups only | **focused mode still sends a copy cut at 16K and has no fit check** ("Not changed") |
+| Whole-version context | follow-ups and, since P0 (2026-12-02), focused edits | focused edits read the stored base whole, overlay the workspace's unsaved files, and get the same fit check |
 | Search/replace edits chosen by the model | **rejected** by the owner (2026-12-01): not convinced the model targets the right place reliably | — |
 | Artifact scanner (M1) | in production | diagnostics per version (e.g. `FORM_SLOT_ORPHAN`, `LINK_DEAD`, `ANDY_MARKER_UNKNOWN`) |
 | Runtime error capture | published sites only (analytics module) | not in the workspace preview |
@@ -81,13 +81,21 @@ The patch step then uses the workspace model on the whole version, as today's fo
 - Journal task keys `assist_locate`, `assist_patch`; cost category "assist" (accordion like
   "didactic"); everything scoped by the project sandbox, read-only until accept.
 
-## 6. Prerequisite P0 — focused mode on the whole version
+## 6. Prerequisite P0 — focused mode on the whole version (done 2026-12-02)
 
 Focused requests take their artifacts from the browser (unsaved editor and inspector edits included)
 and are cut at 16K. P0 makes the server read the base version from storage (as follow-ups do),
 merge the browser's unsaved edits explicitly, and apply the same fit check and "pick a larger model"
 dialog. This also fixes today's focused edits on large games. Without P0 the assistant would
 reproduce the 2026-11-30 failure.
+
+**Implemented:** `GenerateArtifact.resolveFocusedBase` reads `artifactBase.parentSnapshotId` from
+storage; the request's `currentArtifacts` now carries only the files the editor changed and has not
+saved, whole (contract caps 1 MB / 500 K / 500 K), and each replaces the stored file of the same
+name. The model sees the version through `buildWholeArtifactBlock(view, "focused")`, the fit check
+(`assertArtifactContextFits`, 413 `ARTIFACT_CONTEXT_TOO_LARGE` → model dialog) applies, the focus
+patch is merged into that whole base, and `artifactContext.source` records `stored-base`,
+`stored-base+unsaved` or `request`. Tests: `wholeArtifactContext.e2e.test.ts` (focused cases).
 
 ## 7. Phases and effort
 

@@ -30,7 +30,7 @@ The Layer 1 (chat-preview) pipeline composes the system prompt in the following 
 | **S** | `resolveFilesystemTemplateSkills()` in `templateSkillsLayer.ts`, passed as `skillsLayer` to `composeSystemPromptWithLayers()` | **Template skills agent** | Curated Markdown manuals selected by current `ProjectPreset.id` from `docs/skills/template-skills/by-template/<presetId>/*.md`. Owns template-specific craft, UX, style, interaction, and review guidance. Must stay budget-capped and file-backed. |
 | **C** | `buildStyleContextBlock()` in `styleContextBuilder.ts` | **Style / moodboard agent** | Visual tags, palette, typography, layout, tone — no technical rules |
 | **D** | `buildProjectKnowledgeLayer()` in `systemPromptLayers.ts`, supplied by `buildProjectLayerDContext()` | **Context / embed agent** | Asset enrichment traces, document briefs, fetched resource snippets — pure content, no technical rules |
-| **E** | `prePromptTemplate` via `GetLlmPromptConfig.ts` | **CDN / images / encoding agent** | RESPONSE FORMAT, JSON ENCODING RULES, HTML ATTRIBUTE QUOTING, APPROVED CDN LIBRARIES, LIBRARY SELECTION GUIDANCE, IMAGES, CONVERSATION CONTEXT |
+| **E** | `prePromptTemplate` via `GetLlmPromptConfig.ts` | **Encoding agent** | RESPONSE FORMAT, JSON ENCODING, a pointer to the LIBRARIES of Layer B, a pointer to the MEDIA CONTRACT of the budget policy, CONVERSATION CONTEXT (2026-12-02: catalogue and media rules moved out, prompt review F-1/D-2) |
 | **F** | `governanceSystemPrompt` from `PlatformConfig` | **Superadmin operator** (parametric UI) | Product governance, operator policies, per-presetId overrides |
 | **G** | `buildGlobalBrandLayer()` supplied as `brandContextLayer` | **Brand identity agent** | Hierarchical platform/user/project brand identity. Model-specific `roleModel.promptTemplate` is currently a sourced segment of Layer E, not Layer G. |
 | **Budget** | `buildOutputBudgetPolicy()` in `llmMessageBuilder.ts` | **Infra / env agent** | OUTPUT BUDGET POLICY + REASONING BUDGET — dynamic from env, no duplication |
@@ -104,10 +104,9 @@ Layer E (`prePromptTemplate` default) contains **exclusively**:
 - JSON response schema (`## RESPONSE FORMAT`)
 - JSON encoding rules with examples (`## JSON ENCODING RULES`)
 - HTML single-quote rule (`## HTML ATTRIBUTE QUOTING`)
-- Approved CDN catalogue (`## APPROVED CDN LIBRARIES`)
-- Library selection guidance (`## LIBRARY SELECTION GUIDANCE`)
+- A pointer to the library list (`## LIBRARIES`); the catalogue itself is platform-owned, per format family, in Layer B (`buildFormatFamilyBlock()` in `systemPromptLayers.ts`, since 2026-12-02)
 - artifacts.css / artifacts.js split rule (`## artifacts.css and artifacts.js`)
-- Stock image sources (`## IMAGES`)
+- A pointer to the media contract (`## IMAGES`); the contract itself is stated once, in `buildOutputBudgetPolicy()` (since 2026-12-02)
 - Conversation context rule (`## CONVERSATION CONTEXT`)
 
 - **`PP-004` MUST NOT** belong in Layer E: architectural rules about output files → Layer A; token/reasoning budget → `buildOutputBudgetPolicy()`; JS placement directives → Layer A; preset-specific sections → Layer B; project content (brief, links, assets) → Layer D.
@@ -193,11 +192,11 @@ than emitting the JSON artifact.
 **Files in scope:**
 
 - `apps/api/src/application/use-cases/GetLlmPromptConfig.ts` — edit `DEFAULT_PRE_PROMPT`
-- Optional: superadmin configuration UI for `## APPROVED CDN LIBRARIES` and `## IMAGES`
+- `apps/api/src/application/llm/systemPromptLayers.ts` — `buildFormatFamilyBlock()` (library catalogue by format family)
 
 **Operational rules:**
 
-1. **(PP-011)** Every new CDN entry in `## APPROVED CDN LIBRARIES` MUST include: exact URL with version (semver or `@latest` with frozen-version note), one-line use-case, and a 1–2 line usage pattern.
+1. **(PP-011)** Every new CDN entry in `buildFormatFamilyBlock()` (`## LIBRARIES`, Layer B) MUST include: exact URL with version (semver or `@latest` with frozen-version note), one-line use-case, and a 1–2 line usage pattern.
 2. **(PP-012)** API keys MUST NEVER be injected into the system prompt. They belong in `env` and are consumed by service-layer adapters — not in prompt text.
 3. **(PP-013)** New image sources in `## IMAGES` MUST be: free to use without authentication (no API key in the URL), HTTPS, and stable (no experimental or personal CDNs).
 4. **(PP-014)** Do NOT add a new CDN not on the existing whitelist without a separate PR that also updates `docs/INDEX.md`.
