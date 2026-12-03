@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Andy Code Cat — workspace, proposta alternativa</title>
+<link rel="stylesheet" href="mockup.css">
+<style>
+/* ── global bar (copiata da index.html) ── */
+.dh .search.wide{flex:1 1 560px;max-width:600px;height:34px;font-size:13.5px;border-radius:9px;padding:0 12px;gap:9px;margin:0 24px}
+.dh .dright{display:flex;align-items:center;gap:6px;margin-left:auto}
+.nrow{display:flex;gap:10px;align-items:flex-start;padding:8px 6px;border-radius:7px;font-size:13px}
+.nrow:hover{background:var(--surface-3)}
+.nrow>div{flex:1;min-width:0}.nrow b{font-weight:500;display:block}.nrow small{color:var(--faint);font-size:12px}
+.nrow .ib{height:22px;min-width:22px}
+.nrow .bar{height:3px;background:var(--border-2);border-radius:2px;margin-top:5px;overflow:hidden}.nrow .bar i{display:block;height:100%;background:var(--primary)}
+.spin{width:13px;height:13px;border-radius:50%;border:2px solid var(--primary-bg);border-top-color:var(--primary);animation:sp 1s linear infinite;flex-shrink:0;margin-top:2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ── mockup chrome extra ── */
+.mk a{color:#f5d97a;opacity:.75;padding:3px 9px;text-decoration:none}
+.mk .wrap .menu{color:var(--text);top:24px}
+#v-ws.on{display:flex;flex-direction:column;overflow:hidden}
+
+/* ── workspace bar (sotto la barra globale) ── */
+.xb{height:40px;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 10px 0 8px;border-bottom:1px solid var(--border);background:var(--bg);font-size:13px}
+.crumb{display:flex;align-items:center;gap:2px;color:var(--faint);font-size:13px}
+.crumb a{color:var(--muted);text-decoration:none;padding:3px 6px;border-radius:5px}
+.crumb a:hover{background:var(--surface-3);color:var(--text)}
+.pn{height:28px;display:inline-flex;align-items:center;gap:5px;padding:0 7px;border-radius:6px;font-weight:600;font-size:13.5px}
+.pn:hover,.pn.on{background:var(--surface-3)}
+.xb .xr{margin-left:auto;display:flex;align-items:center;gap:4px}
+.costc{height:26px;display:inline-flex;align-items:center;gap:5px;padding:0 8px;border-radius:6px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.costc:hover{background:var(--surface-3);color:var(--text)}
+.pubb{position:relative}
+.pubb .wd{position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 2px var(--bg)}
+.livechip{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);height:22px;padding:0 7px;border-radius:99px;border:1px solid var(--border)}
+.livechip .dot{color:var(--ok)}
+.livechip.stale .dot{color:var(--warn)}
+
+/* ── body: rail | pannello | tela ── */
+.xbody{flex:1;display:flex;min-height:0;position:relative}
+.rail{width:44px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;background:var(--bg)}
+.rail .ib{width:32px;height:32px;position:relative}
+.rail .ib.on{background:var(--primary-bg);color:var(--primary-2)}
+.rail .cnt{position:absolute;bottom:1px;right:0;font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums}
+.rail .sp{flex:1}
+.rail .tt[data-tip]:hover::after{left:calc(100% + 8px);top:50%;transform:translateY(-50%)}
+.side{width:350px;flex-shrink:0;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--border);background:var(--bg);position:relative}
+.sidep{display:none;flex-direction:column;flex:1;min-height:0}
+.sidep.on{display:flex}
+.shd{height:34px;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 10px 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+.shd .r{margin-left:auto;display:flex;gap:2px;text-transform:none;letter-spacing:0}
+.hres{width:5px;margin-left:-3px;cursor:col-resize;z-index:5;flex-shrink:0}
+.hres:hover{background:var(--primary-bg)}
+
+/* chat */
+.cmsgs{flex:1;overflow:auto;padding:6px 14px 14px;display:flex;flex-direction:column;gap:14px;position:relative}
+.um{align-self:flex-end;max-width:86%;background:var(--surface-2);border:1px solid var(--border);padding:7px 10px;border-radius:11px 11px 3px 11px;font-size:13.5px}
+.am{font-size:13.5px;color:#d5d8e6;line-height:1.55}
+.am .ns{margin-top:6px;font-size:12.5px;color:var(--muted)}
+.am .ns b{font-weight:500;color:var(--faint);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:2px}
+.am .ns button{display:block;color:var(--primary-2);text-align:left;padding:1px 0}
+.am .ns button:hover{text-decoration:underline}
+.mrow{display:flex;align-items:center;gap:1px;margin-top:5px;color:var(--faint);font-size:12px;opacity:.55;transition:opacity .12s}
+.am:hover .mrow,.mrow:has(.menu.open){opacity:1}
+.mrow .ib{height:22px;min-width:22px;padding:0 5px;font-size:12px;color:var(--faint)}
+.mrow .ib:hover{color:var(--text)}
+.opb{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--primary-2);background:var(--primary-bg);border-radius:4px;padding:1px 6px;margin-bottom:4px}
+.vcard{display:flex;align-items:center;gap:8px;margin-top:7px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:12.5px;color:var(--muted);width:100%;text-align:left}
+.vcard:hover{border-color:var(--border-2);color:var(--text)}
+.vcard .thumbm{width:34px;height:22px;border-radius:4px;background:linear-gradient(135deg,#fef3c7,#fca5a5)}
+.errm{border-left:2px solid var(--bad);padding-left:9px}
+.errm .pill{margin-bottom:3px}
+.stream{border:1px solid var(--border-2);border-radius:10px;background:var(--surface);padding:9px 10px;font-size:12.5px;display:none}
+.stream.on{display:block}
+.stream .st{display:flex;align-items:center;gap:7px;color:var(--primary-2);font-weight:500}
+.stream .th{margin-top:6px;color:var(--faint);font-style:italic;max-height:48px;overflow:hidden}
+.stream .dr{margin-top:6px;background:var(--bg);border-radius:6px;padding:6px 8px;font:11px/1.5 ui-monospace,monospace;color:var(--muted);max-height:70px;overflow:hidden}
+.stream .ft{display:flex;justify-content:space-between;margin-top:6px;color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums}
+.stream .fl{display:flex;gap:4px;margin-top:5px}
+.tobottom{position:absolute;right:14px;bottom:8px;width:26px;height:26px;border-radius:50%;background:var(--surface-3);border:1px solid var(--border-2);display:none;place-items:center;color:var(--muted)}
+.tobottom.on{display:grid}
+.notice{margin:0 12px 6px;padding:6px 9px;border-radius:8px;font-size:12.5px;display:none;gap:7px;align-items:flex-start;line-height:1.4}
+.notice.on{display:flex}
+.notice.warn{background:var(--warn-bg);color:var(--warn)}
+.notice.bad{background:var(--bad-bg);color:var(--bad)}
+.notice.pri{background:var(--primary-bg);color:var(--primary-2)}
+.notice button{margin-left:auto;text-decoration:underline;white-space:nowrap;font-size:12.5px}
+
+/* composer */
+.cmp{margin:0 10px 10px;background:var(--surface);border:1px solid var(--border-2);border-radius:12px;padding:7px 7px 5px;position:relative}
+.cmp:focus-within{border-color:#4b4f6b}
+.cmp .grip{position:absolute;top:-6px;left:50%;transform:translateX(-50%);width:34px;height:10px;cursor:row-resize;display:grid;place-items:center}
+.cmp .grip i{display:block;width:26px;height:3px;border-radius:2px;background:var(--border-2)}
+.cmp textarea{width:100%;background:none;border:0;outline:0;resize:none;font-size:13.5px;min-height:50px;padding:2px 4px;color:var(--text)}
+.cmp textarea::placeholder{color:var(--faint)}
+.ctxr{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}
+.ctxr:empty{display:none}
+.cx{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 3px 0 7px;border-radius:6px;background:var(--surface-3);font-size:12px;color:var(--muted);max-width:100%}
+.cx code{font-size:11.5px;color:var(--text);font-family:ui-monospace,monospace}
+.cx .xx{display:grid;place-items:center;width:16px;height:16px;border-radius:4px;color:var(--faint)}
+.cx .xx:hover{background:var(--border-2);color:var(--text)}
+.cx .lk{color:var(--primary-2);font-size:11.5px;padding:0 3px}
+.cx.pk{background:var(--primary-bg);color:var(--primary-2)}
+.cx.sug{background:var(--warn-bg);color:var(--warn)}
+.cx .cnt{font-size:11px;color:var(--faint)}
+.cbar{display:flex;align-items:center;gap:2px}
+.cbar .ib{height:26px;min-width:26px;padding:0 5px}
+.mchip{height:24px;display:inline-flex;align-items:center;gap:5px;padding:0 7px;border-radius:6px;font-size:12.5px;color:var(--muted);max-width:170px}
+.mchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mchip:hover,.mchip.on{background:var(--surface-3);color:var(--text)}
+.mchip .tier{font-size:11px;color:var(--faint)}
+.pipe{font-size:11px;color:var(--primary-2);background:var(--primary-bg);border-radius:4px;padding:1px 5px;display:none}
+.pipe.on{display:inline}
+.autot{height:24px;display:inline-flex;align-items:center;gap:4px;padding:0 7px;border-radius:6px;font-size:12.5px;color:var(--faint)}
+.autot.on{color:var(--primary-2);background:var(--primary-bg)}
+.optb,.restb{height:24px;font-size:12px;padding:0 7px;border-radius:6px;color:var(--muted);display:none;align-items:center;gap:4px;border:1px solid var(--border-2)}
+.optb.on,.restb.on{display:inline-flex}
+.optb:hover,.restb:hover{color:var(--text);background:var(--surface-3)}
+.clr{display:none}.clr.on{display:inline-flex}
+.sendb{width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;margin-left:auto;flex-shrink:0}
+.sendb.stop{background:var(--bad)}
+.vstat{display:none;align-items:center;gap:6px;font-size:12px;color:var(--bad);padding:2px 4px 4px}
+.vstat.on{display:flex}
+.vstat .rec{width:7px;height:7px;border-radius:50%;background:var(--bad);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.mic.on{color:var(--bad);background:var(--bad-bg)}
+.dropov{display:none;position:absolute;inset:0;border:2px dashed var(--primary);border-radius:12px;background:rgba(124,116,255,.12);place-items:center;z-index:5;font-size:13px;color:var(--primary-2)}
+.dropov.on{display:grid}
+.cmeta{display:flex;align-items:center;gap:6px;padding:0 14px 8px;font-size:11.5px;color:var(--faint)}
+
+/* versioni */
+.vlist2{flex:1;overflow:auto;padding:0 8px 10px}
+.liveline{margin:0 8px 8px;padding:6px 9px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.vr{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:13px;position:relative}
+.vr:hover{background:var(--surface-2)}
+.vr.chosen{background:var(--surface-3)}
+.vr .n{font-weight:600;width:28px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.vr.act .n{color:var(--ok)}
+.vr .m{flex:1;min-width:0}
+.vr .m small{display:block;font-size:11.5px;color:var(--faint)}
+.vr .tm{width:44px;height:28px;border-radius:4px;flex-shrink:0}
+.vr .del{opacity:0}
+.vr:hover .del{opacity:1}
+.vr .cf{display:none;position:absolute;inset:2px;background:var(--surface-2);border:1px solid var(--bad);border-radius:7px;align-items:center;gap:6px;padding:0 8px;font-size:12.5px;z-index:2}
+.vr .cf.on{display:flex}
+.vr .cf .btn{height:22px;font-size:12px;padding:0 7px}
+
+/* didattica */
+.dtabs{display:flex;gap:2px;padding:0 10px 8px;align-items:center}
+.dpane{display:none;flex:1;overflow:auto;padding:4px 14px 14px;font-size:13.5px;line-height:1.55;color:#d5d8e6}
+.dpane.on{display:block}
+.topic{border:1px solid var(--border);border-radius:9px;padding:9px 10px;margin-bottom:8px;background:var(--surface)}
+.topic b{display:block;font-size:13.5px;margin-bottom:2px}
+.topic small{color:var(--faint);font-size:12px}
+.qz{border:1px solid var(--border);border-radius:9px;padding:9px 10px;margin-bottom:8px}
+.qz label{display:flex;gap:7px;align-items:center;font-size:13px;padding:3px 0;color:var(--muted)}
+
+/* tela */
+.stage{flex:1;min-width:0;display:flex;flex-direction:column;background:radial-gradient(circle at 1px 1px,#1d2130 1px,transparent 0) 0 0/16px 16px,var(--surface);position:relative}
+.stagemain{flex:1;min-height:0;display:flex;position:relative}
+.stagemain.side-by-side .canvasw{flex:1 1 50%}
+.canvasw{flex:1;min-width:0;overflow:auto;display:flex;justify-content:center;padding:18px 18px 74px;position:relative}
+.bframe{width:100%;max-width:100%;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--border-2),0 16px 50px rgba(0,0,0,.45);transition:max-width .25s;background:#fff;align-self:flex-start;position:relative}
+.bframe.tab{max-width:820px}.bframe.mob{max-width:390px}
+.bbar{height:32px;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--surface-2);border-bottom:1px solid var(--border-2);color:var(--muted);font-size:12px}
+.bbar .dots{display:flex;gap:4px}.bbar .dots i{width:8px;height:8px;border-radius:50%;background:var(--border-2)}
+.bbar .url{flex:1;height:21px;display:flex;align-items:center;gap:5px;padding:0 8px;border-radius:5px;background:var(--bg);color:var(--faint);min-width:0;overflow:hidden;white-space:nowrap}
+.bbar .url b{color:var(--muted);font-weight:500}
+.bbar .pg{height:21px;display:inline-flex;align-items:center;gap:3px;padding:0 6px;border-radius:5px;color:var(--muted)}
+.bbar .pg:hover{background:var(--surface-3)}
+.bbar .ib{height:22px;min-width:22px;padding:0 4px}
+.site2{color:#1a1410;position:relative}
+.refresh{position:absolute;inset:32px 0 0 0;background:rgba(255,255,255,.55);display:none;place-items:center;z-index:4}
+.refresh.on{display:grid}
+.refresh span{display:inline-flex;align-items:center;gap:7px;background:#111;color:#fff;border-radius:99px;padding:6px 12px;font-size:12.5px}
+.oldbar{display:none;align-items:center;gap:8px;padding:6px 10px;background:var(--warn-bg);color:var(--warn);font-size:12.5px;border-bottom:1px solid rgba(251,191,36,.25)}
+.oldbar.on{display:flex}
+.oldbar .btn{height:22px;font-size:12px;margin-left:auto}
+/* finto sito */
+.a-nav{display:flex;align-items:center;justify-content:space-between;padding:14px 26px;font-size:13.5px}
+.a-nav b{font-size:15px;font-family:Georgia,serif;letter-spacing:.02em}
+.a-nav span{margin-left:16px;color:#6b5a4a}
+.a-hero{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;padding:34px 26px 40px;background:linear-gradient(180deg,#fff7ed,#ffedd5)}
+.bframe.mob .a-hero{grid-template-columns:1fr}
+.a-hero h2{font-family:Georgia,serif;font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:700}
+.a-hero p{margin-top:10px;color:#6b5a4a;font-size:14.5px;max-width:380px}
+.a-hero a{display:inline-block;margin-top:16px;background:#7c2d12;color:#fff;padding:9px 16px;border-radius:99px;font-size:13.5px;text-decoration:none}
+.a-img{border-radius:14px;min-height:170px;background:linear-gradient(135deg,#fdba74,#f472b6 70%,#a855f7);position:relative;display:flex;align-items:flex-end;padding:10px;color:#fff;font-size:12px}
+.a-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:24px 26px}
+.bframe.mob .a-cols{grid-template-columns:1fr}
+.a-cols div{background:#fafaf9;border:1px solid #f0ebe5;border-radius:10px;padding:14px;font-size:13px;color:#6b5a4a}
+.a-cols b{display:block;color:#1a1410;margin-bottom:3px;font-size:14px}
+.a-form{margin:0 26px 26px;padding:16px;border-radius:12px;background:#1a1410;color:#fde68a;display:flex;gap:10px;align-items:center;font-size:13.5px;flex-wrap:wrap}
+.a-form i{flex:1;min-width:120px;height:30px;border-radius:7px;background:#ffffff1a;display:block}
+.bframe.m-sel .site2 [data-el]:hover{outline:2px solid #7c74ff;outline-offset:-2px;cursor:crosshair}
+.bframe.m-sel .site2 [data-el].picked{outline:2px solid #7c74ff;outline-offset:-2px;box-shadow:0 0 0 4px rgba(124,116,255,.25)}
+.bframe.m-edit .site2 [data-ed]{outline:1px dashed #7c74ffaa;outline-offset:2px;cursor:text}
+.bframe.m-edit .site2 .a-img{outline:1px dashed #7c74ffaa;cursor:pointer}
+.ihint{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:7px;background:rgba(15,17,23,.9);border:1px solid var(--border-2);color:var(--muted);font-size:12.5px;border-radius:99px;padding:5px 12px;white-space:nowrap}
+.ihint.on{display:flex}
+/* popover immagine (edit) */
+.imgpop{position:absolute;z-index:20;display:none;width:250px;background:var(--surface-2);border:1px solid var(--border-2);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:8px;font-size:13px;color:var(--text)}
+.imgpop.on{display:block}
+.imgpop .h{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--faint);margin-bottom:6px}
+.imgpop .h .ib{margin-left:auto;height:20px;min-width:20px}
+.imgpop .it{display:flex;align-items:center;gap:8px;width:100%;padding:6px 7px;border-radius:6px;text-align:left}
+.imgpop .it:hover{background:var(--surface-3)}
+.imgpop .it svg{color:var(--muted)}
+.imgpop p{font-size:11.5px;color:var(--faint);padding:4px 6px 0;line-height:1.35}
+
+/* dock fluttuante */
+.dock{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:4px;padding:4px;border-radius:12px;background:rgba(22,25,34,.92);backdrop-filter:blur(10px);border:1px solid var(--border-2);box-shadow:0 10px 30px rgba(0,0,0,.5);white-space:nowrap}
+.dock .seg{background:transparent;border:0;padding:0}
+.dock .seg button{height:28px;padding:0 8px;font-size:12.5px}
+.dock .seg button.on{background:var(--surface-3);color:var(--text)}
+.dock .seg button.on[data-m=sel],.dock .seg button.on[data-m=edit]{background:var(--primary-bg);color:var(--primary-2)}
+.dock .sep{height:20px}
+.dock .ib{height:28px}
+.dock .btn{height:28px;font-size:12.5px}
+.editonly{display:none!important}
+.dock.editing .editonly{display:inline-flex!important}
+.pdot{width:7px;height:7px;border-radius:50%;background:#7dd3fc;box-shadow:0 0 5px #7dd3fc;animation:pulse 1.2s infinite;display:none}
+.pdot.on{display:inline-block}
+
+/* cassetto codice */
+.drawer{display:none;flex-direction:column;min-height:0;background:#0b0d12;border-top:1px solid var(--border-2)}
+.drawer.on{display:flex}
+.drawer.below{height:46%;flex-shrink:0}
+.stage.d-side .drawer{border-top:0;border-left:1px solid var(--border-2)}
+.stage.d-full .canvasw{display:none}
+.dtop{height:34px;flex-shrink:0;display:flex;align-items:center;gap:4px;padding:0 6px;border-bottom:1px solid var(--border);background:var(--bg)}
+.dtop .tabsx{display:flex;gap:1px}
+.dtop .tabsx button{height:26px;padding:0 9px;border-radius:5px;font-size:12px;color:var(--faint);font-family:ui-monospace,monospace;display:inline-flex;align-items:center;gap:4px}
+.dtop .tabsx button.on{color:var(--text);background:var(--surface-3)}
+.dtop .r{margin-left:auto;display:flex;align-items:center;gap:2px}
+.dtop .ib{height:24px;min-width:24px;padding:0 5px;font-size:12px}
+.fsz{display:inline-flex;align-items:center;font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:6px;height:24px}
+.fsz button{padding:0 6px;height:22px;color:var(--muted)}.fsz button:hover{color:var(--text)}
+.fsz span{min-width:18px;text-align:center;font-variant-numeric:tabular-nums}
+.codepre{flex:1;margin:0;overflow:auto;padding:10px 14px;font:12px/1.6 ui-monospace,Menlo,monospace;color:#b8c0e0;white-space:pre;outline:0}
+.codepre .k{color:#c792ea}.codepre .s{color:#c3e88d}.codepre .a{color:#ffcb6b}.codepre .c{color:#5d6380}
+.dstatus{height:22px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 10px;font-size:11.5px;color:var(--faint);border-top:1px solid var(--border);background:var(--bg)}
+.dstatus .dirty{color:var(--warn);display:none}.dstatus .dirty.on{display:inline}
+.promptv{flex:1;overflow:auto;padding:10px 12px;display:none;font-size:13px}
+.promptv.on{display:block}
+.pblk{border:1px solid var(--border);border-radius:8px;margin-bottom:7px;background:var(--surface)}
+.pblk summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:7px;padding:7px 9px;font-size:13px}
+.pblk summary::-webkit-details-marker{display:none}
+.pblk summary small{margin-left:auto;color:var(--faint);font-size:11.5px}
+.pblk .bd{padding:2px 10px 9px 28px;color:var(--muted);font-size:12.5px}
+.pblk .ly{display:flex;justify-content:space-between;padding:3px 0;border-top:1px solid var(--border);font-family:ui-monospace,monospace;font-size:11.5px}
+
+/* popover publish / cost */
+.pubpop{min-width:360px;padding:12px}
+.pubpop .stale{margin-bottom:9px}
+.slugrow{display:none;margin-top:6px;padding:8px;border-radius:8px;background:var(--bg);border:1px solid var(--border-2)}
+.slugrow.on{display:block}
+.slugrow .row{display:flex;align-items:center;gap:6px}
+.slugrow input{flex:1;height:26px;border-radius:6px;background:var(--surface);border:1px solid var(--border-2);padding:0 8px;outline:0;font-size:13px}
+.slugrow .chk{font-size:12px;margin-top:5px;display:block}
+.chk.ok{color:var(--ok)}.chk.bad{color:var(--bad)}.chk.warn{color:var(--warn)}
+.sec{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin:10px 0 5px}
+.mini{height:24px!important;font-size:12.5px!important;padding:0 8px!important}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12.5px}
+.kv dt{color:var(--faint)} .kv dd{text-align:right;font-variant-numeric:tabular-nums}
+
+/* modali */
+.xm{position:fixed;inset:0;z-index:500;background:rgba(5,6,10,.6);backdrop-filter:blur(3px);display:none;place-items:center}
+.xm.on{display:grid}
+.xd{width:min(640px,94vw);max-height:86vh;display:flex;flex-direction:column;background:var(--surface-2);border:1px solid var(--border-2);border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden}
+.xd.wide{width:min(1080px,96vw);height:82vh}
+.xd.sm{width:min(440px,94vw)}
+.xdh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border-2)}
+.xdh b{font-size:14.5px}
+.xdh .ib{margin-left:auto}
+.xdb{padding:12px 14px;overflow:auto;flex:1;font-size:13.5px}
+.xdf{display:flex;align-items:center;gap:6px;padding:10px 14px;border-top:1px solid var(--border-2)}
+.xdf .r{margin-left:auto;display:flex;gap:6px}
+.xdb p.muted{font-size:13px;margin-bottom:10px}
+/* model picker */
+.mpf{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.mpf .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.inp{height:30px;border-radius:7px;background:var(--bg);border:1px solid var(--border-2);padding:0 9px;outline:0;font-size:13px;display:flex;align-items:center;gap:6px;color:var(--faint)}
+.inp input{background:none;border:0;outline:0;flex:1;color:var(--text);font-size:13px}
+.selx{height:30px;border-radius:7px;background:var(--bg);border:1px solid var(--border-2);padding:0 8px;font-size:13px;color:var(--text)}
+.flb{font-size:11.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;width:72px}
+.cc{height:22px;padding:0 8px;border-radius:5px;font-size:11.5px;font-weight:600;letter-spacing:.03em;border:1px solid var(--border-2);color:var(--faint)}
+.cc.on{color:var(--text);background:var(--surface-3)}
+.cc.c-chat.on{border-color:rgba(124,116,255,.6);color:var(--primary-2)}
+.cc.c-vision.on{border-color:rgba(167,139,250,.6);color:#c4b5fd}
+.cc.c-image.on{border-color:rgba(52,211,153,.6);color:#6ee7b7}
+.cc.c-video.on{border-color:rgba(251,191,36,.6);color:#fcd34d}
+.mlist{border:1px solid var(--border-2);border-radius:9px;overflow:hidden}
+.mgrp{padding:6px 10px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);background:var(--surface)}
+.mi{display:flex;align-items:center;gap:8px;padding:7px 10px;border-top:1px solid var(--border);cursor:pointer;font-size:13px}
+.mi:hover{background:var(--surface-3)}
+.mi.chosen{background:var(--primary-bg)}
+.mi .nm{flex:1;min-width:0}
+.mi .nm small{display:block;color:var(--faint);font-size:11.5px;font-family:ui-monospace,monospace}
+.tg{font-size:10.5px;font-weight:600;letter-spacing:.03em;border:1px solid var(--border-2);border-radius:4px;padding:0 4px;color:var(--faint)}
+.tg.chat{border-color:rgba(124,116,255,.5);color:var(--primary-2)}
+.tg.vision{border-color:rgba(167,139,250,.5);color:#c4b5fd}
+.tg.image{border-color:rgba(52,211,153,.5);color:#6ee7b7}
+.tg.video{border-color:rgba(251,191,36,.5);color:#fcd34d}
+.tg.tier{color:var(--muted)}
+.mmenu{min-width:290px}
+.mmenu .it small{color:var(--faint);font-size:11.5px}
+.mmenu .it .tier{margin-left:auto;font-size:11.5px;color:var(--faint)}
+/* hub */
+.hubtabs{display:flex;gap:2px;margin-left:12px}
+.hubtabs button{height:28px;padding:0 10px;border-radius:6px;font-size:13px;color:var(--muted)}
+.hubtabs button.on{background:var(--surface-3);color:var(--text)}
+.hubp{display:none}.hubp.on{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hcard{border:1px solid var(--border-2);border-radius:10px;padding:12px;background:var(--surface)}
+.hcard h4{font-size:13px;font-weight:600;margin-bottom:8px}
+.field{display:flex;flex-direction:column;gap:3px;margin-bottom:8px;font-size:12.5px;color:var(--faint)}
+.field .v{height:28px;border-radius:6px;background:var(--bg);border:1px solid var(--border-2);padding:0 8px;display:flex;align-items:center;color:var(--text);font-size:13px}
+.field textarea{border-radius:6px;background:var(--bg);border:1px solid var(--border-2);padding:7px 8px;color:var(--text);font-size:13px;min-height:80px;resize:none;outline:0}
+.tagc{display:flex;flex-wrap:wrap;gap:4px}
+/* tooltip-like meta */
+.metam{min-width:250px;padding:8px 10px}
+.metam .kv{font-size:12px}
+.toast{position:fixed;top:96px;left:50%;transform:translateX(-50%);background:#000;color:#fff;font-size:13px;padding:7px 12px;border-radius:8px;z-index:900;display:none}
+.toast.on{display:block}
+.hdrag{display:none}
+/* map */
+.map td.flag{color:var(--warn);font-weight:600}
+.map .cnt{color:var(--faint);font-size:13px}
+.map td:nth-child(2){width:42%}
+.map .da{display:inline-block;font-size:11px;font-weight:700;color:#1a1410;background:var(--warn);border-radius:4px;padding:0 5px;margin-right:5px}
+</style>
+</head>
+<body>
+
+<!-- ═══ Mockup chrome ═══ -->
+<div class="mk">
+  <b>MOCKUP · ALTERNATIVA</b>
+  <button data-view="ws" class="on">Workspace (alternativa)</button>
+  <button data-view="map">Dove è finito cosa</button>
+  <a href="index.html">← Torna a index.html</a>
+  <div class="wrap">
+    <button data-menu="m-sim">▶ Simula stato ▾</button>
+    <div class="menu l" id="m-sim" style="min-width:280px">
+      <div class="lbl">Stati che oggi compaiono solo in certi momenti</div>
+      <button class="it" data-act="sim-gen"><svg class="i s" data-i="sparkles"></svg>Generazione in corso (streaming + Stop)</button>
+      <button class="it" data-act="sim-key"><svg class="i s" data-i="alert"></svg>Chiave del provider mancante</button>
+      <button class="it" data-act="sim-pipe"><svg class="i s" data-i="zap"></svg>Modello preconfigurato dalla pipeline</button>
+      <button class="it" data-act="sim-old"><svg class="i s" data-i="branch"></svg>Sto guardando una versione vecchia</button>
+      <button class="it" data-act="sim-recovery"><svg class="i s" data-i="undo"></svg>Ripresa di una generazione interrotta</button>
+      <button class="it" data-act="sim-drop"><svg class="i s" data-i="clip"></svg>Trascinamento file sul composer</button>
+      <hr>
+      <button class="it" data-open="md-unsaved"><svg class="i s" data-i="save"></svg>Dialog: codice non salvato</button>
+      <button class="it" data-open="md-ctx"><svg class="i s" data-i="cpu"></svg>Dialog: contesto troppo grande</button>
+      <button class="it" data-open="md-llmerr"><svg class="i s" data-i="alert"></svg>Dialog: errore del provider</button>
+      <button class="it" data-open="md-approval"><svg class="i s" data-i="db"></svg>Dialog: approvazione dati prima di pubblicare</button>
+    </div>
+  </div>
+  <label><input type="checkbox" id="notesToggle"> Mostra note</label>
+</div>
+
+<!-- ═══════════════════════════ WORKSPACE ═══════════════════════════ -->
+<section class="view on" id="v-ws">
+  <!-- barra globale: stesso componente della dashboard -->
+  <header class="dh">
+    <div class="brand">🐱 Andy Code Cat <span class="v">2026.12.03.2</span></div>
+    <div class="search wide"><svg class="i" data-i="search"></svg><span>Cerca progetti, template, impostazioni…</span><span class="kbd">⌘K</span></div>
+    <div class="dright">
+      <button class="btn ghost"><svg class="i s" data-i="gamepad"></svg>Arcade</button>
+      <div class="wrap">
+        <button class="btn" data-menu="m-exp2"><svg class="i s" data-i="code"></svg>Esperto<svg class="i xs muted" data-i="chev"></svg></button>
+        <div class="menu r" id="m-exp2" style="min-width:290px">
+          <button class="it" data-leave="Nuovo progetto vuoto"><svg class="i s" data-i="plus"></svg><span><b style="font-weight:500">Nuovo progetto vuoto</b><br><small class="faint">Esci da questo progetto e ne apri uno nuovo</small></span></button>
+          <hr>
+          <div class="lbl">Template più usati di recente</div>
+          <div id="top10"></div>
+          <hr>
+          <button class="it"><svg class="i s" data-i="grid"></svg>Tutti i template…</button>
+        </div>
+      </div>
+      <span class="sep"></span>
+      <div class="wrap">
+        <button class="ib bell tt" data-tip="Notifiche" data-menu="m-notif"><svg class="i" data-i="bell"></svg><span class="b">1</span></button>
+        <div class="menu r pop" id="m-notif" style="min-width:340px;padding:6px">
+          <div style="display:flex;align-items:center;padding:4px 6px 8px"><b style="font-size:13.5px">Attività</b><span class="pill pri" style="margin-left:8px">1 in corso</span><button class="btn ghost" style="margin-left:auto;height:24px;font-size:12.5px">Pulisci completate</button></div>
+          <div class="nrow"><span class="spin"></span><div><b>Immagine AI · Pasticceria Aurora</b><small>Sfondo hero · 20 s</small><div class="bar"><i style="width:60%"></i></div></div><button class="ib"><svg class="i xs" data-i="x"></svg></button></div>
+          <div class="nrow"><svg class="i s" data-i="check" style="color:var(--ok)"></svg><div><b>Versione v12 attivata</b><small>Pasticceria Aurora · 3 min fa</small></div><button class="ib"><svg class="i xs" data-i="x"></svg></button></div>
+          <div class="nrow"><svg class="i s" data-i="alert" style="color:var(--bad)"></svg><div><b>Salvataggio dell'editor non riuscito</b><small>Pasticceria Aurora · ieri</small></div><button class="ib"><svg class="i xs" data-i="x"></svg></button></div>
+        </div>
+      </div>
+      <div class="wrap">
+        <button class="avatar" data-menu="m-acc">M</button>
+        <div class="menu r" id="m-acc">
+          <div class="lbl">Account</div>
+          <button class="it"><svg class="i s" data-i="palette"></svg>Brand identity</button>
+          <button class="it"><svg class="i s" data-i="sliders"></svg>Preferenze di stile</button>
+          <button class="it"><svg class="i s" data-i="globe"></svg>Lingua<span class="k">IT ▸</span></button>
+          <button class="it"><svg class="i s" data-i="chart"></svg>Consumi</button>
+          <button class="it"><svg class="i s" data-i="play"></svg>Guida video</button>
+          <hr>
+          <button class="it"><svg class="i s" data-i="shield"></svg>Superadmin</button>
+          <hr>
+          <button class="it"><svg class="i s" data-i="logout"></svg>Esci</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- barra del workspace -->
+  <div class="xb">
+    <div class="crumb">
+      <a href="#" class="tt" data-tip="Torna alla dashboard">Progetti</a><svg class="i xs" data-i="chevr"></svg>
+    </div>
+    <div class="wrap">
+      <button class="pn" data-menu="m-proj">Pasticceria Aurora<svg class="i xs muted" data-i="chev"></svg></button>
+      <div class="menu l" id="m-proj" style="min-width:250px">
+        <div class="lbl">Progetto</div>
+        <button class="it" data-hub="info"><svg class="i s" data-i="info"></svg>Info e impostazioni<span class="k">nome, tipo, copertina</span></button>
+        <button class="it" data-hub="brief"><svg class="i s" data-i="file"></svg>Brief e stile</button>
+        <button class="it" data-hub="dati"><svg class="i s" data-i="db"></svg>Dati raccolti<span class="k">3 nuovi</span></button>
+        <button class="it" data-hub="analytics"><svg class="i s" data-i="chart"></svg>Analytics</button>
+        <button class="it" data-hub="media"><svg class="i s" data-i="image"></svg>Media</button>
+        <hr>
+        <button class="it" data-hub="impost"><svg class="i s" data-i="eye"></svg>Accessibilità e impostazioni</button>
+      </div>
+    </div>
+    <button class="livechip stale tt" id="liveChip" data-tip="Il sito online è alla v10, stai lavorando sulla v12" data-menu="m-pub"><span class="dot"></span>Online v10 · da aggiornare</button>
+
+    <div class="xr">
+      <div class="wrap">
+        <button class="costc tt" data-tip="Costi e richieste del progetto · apre il Project Hub" data-hub="costi"><svg class="i xs" data-i="euro"></svg>1,24</button>
+      </div>
+      <span class="sep"></span>
+      <div class="wrap">
+        <button class="ib tt" data-tip="Esporta e cattura" data-menu="m-exp"><svg class="i s" data-i="download"></svg></button>
+        <div class="menu r" id="m-exp" style="min-width:220px">
+          <button class="it" data-open="md-zip"><svg class="i s" data-i="download"></svg>Esporta ZIP…<span class="k">sito e dati</span></button>
+          <hr>
+          <div class="lbl">Cattura l'anteprima</div>
+          <button class="it" data-toast="Screenshot JPG salvato"><svg class="i s" data-i="image"></svg>Immagine JPG</button>
+          <button class="it" data-toast="PDF salvato"><svg class="i s" data-i="file"></svg>Documento PDF</button>
+        </div>
+      </div>
+      <div class="wrap">
+        <button class="btn pri pubb" data-menu="m-pub" id="pubBtn"><svg class="i s" data-i="globe"></svg>Aggiorna sito<span class="wd" id="pubDot"></span></button>
+        <div class="menu r pubpop" id="m-pub">
+          <div class="pubh"><b>Pubblicazione</b><span class="pill ok"><span class="dot"></span>Online · v10</span></div>
+          <div class="stale" id="staleRow"><svg class="i s" data-i="alert"></svg>Online la v10, attiva la v12<button class="btn" data-act="publish">Aggiorna</button></div>
+          <div class="urlrow"><svg class="i xs muted" data-i="globe"></svg><span id="pubUrl">aurora.andy.site</span><button class="ib tt" data-tip="Copia link" data-act="copylink"><svg class="i xs" data-i="copy"></svg></button><button class="ib tt" data-tip="Apri il sito"><svg class="i xs" data-i="ext"></svg></button></div>
+          <div class="urlrow" style="background:transparent"><span class="faint">beta: sites.andy.cloud/p/8f2c1a</span><button class="ib tt" data-tip="Apri indirizzo permanente"><svg class="i xs" data-i="ext"></svg></button></div>
+          <button class="btn ghost mini" data-act="slug"><svg class="i xs" data-i="pencil"></svg>Modifica indirizzo (slug)</button>
+          <div class="slugrow" id="slugRow">
+            <div class="row"><span class="faint" style="font-size:12.5px">andy.site/</span><input id="slugIn" value="aurora" maxlength="30" placeholder="es. mia-pizzeria"></div>
+            <span class="chk ok" id="slugChk">✓ Disponibile</span>
+            <div class="row" style="margin-top:7px"><button class="btn mini pri" data-act="slugsave">Salva</button><button class="btn mini ghost" data-act="slugrm">Rimuovi slug</button><button class="btn mini ghost" data-act="slug" style="margin-left:auto">Annulla</button></div>
+          </div>
+          <div class="pubf" style="margin-top:10px">
+            <button class="btn ghost mini" style="color:var(--bad)" data-act="unpublish"><svg class="i xs" data-i="trash"></svg>Rimuovi dal web</button>
+            <button class="btn pri mini" data-act="publish"><svg class="i xs" data-i="rocket"></svg>Pubblica la v12</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="xbody">
+    <!-- rail -->
+    <nav class="rail">
+      <button class="ib on tt" data-tip="Chat" data-panel="chat"><svg class="i" data-i="msg"></svg><small>Chat</small></button>
+      <button class="ib tt" data-tip="Versioni" data-panel="ver"><svg class="i" data-i="history"></svg><span class="cnt">12</span><small>Versioni</small></button>
+      <button class="ib tt" data-tip="Impara (modalità didattica)" data-panel="learn"><svg class="i" data-i="grad"></svg><small>Impara</small></button>
+      <span class="rsep"></span>
+      <button class="ib tt rproj" data-tip="Progetto: info, dati, analytics, media, impostazioni (Project Hub)" data-hub="info"><svg class="i" data-i="settings"></svg><small>Progetto</small></button>
+      <span class="sp"></span>
+      <button class="ib tt" data-tip="Comprimi pannello" data-act="collapse"><svg class="i" data-i="panelLeft"></svg></button>
+    </nav>
+
+    <!-- pannello laterale -->
+    <aside class="side" id="side">
+      <!-- CHAT -->
+      <div class="sidep on" id="sp-chat">
+        <div class="shd">Chat<span class="pill" style="text-transform:none;letter-spacing:0;height:18px;font-size:11.5px">Costruisci</span>
+          <div class="r"><button class="ib tt" data-tip="Copia conversazione" style="height:24px;min-width:24px"><svg class="i xs" data-i="copy"></svg></button></div>
+        </div>
+        <div class="cmsgs" id="msgs">
+          <div class="um">Landing per la Pasticceria Aurora a Bologna: toni caldi, foto della vetrina, prenotazione torte.</div>
+          <div class="am">Ho creato la landing con hero, tre sezioni (lievitati, torte su misura, colazioni) e il modulo di prenotazione collegato ai Dati.
+            <button class="vcard" data-act="gover" data-v="11"><span class="thumbm"></span><span>v11 · versione creata</span><svg class="i xs" data-i="chevr" style="margin-left:auto"></svg></button>
+            <div class="mrow">
+              <button class="ib tt" data-tip="Copia messaggio" data-act="copymsg"><svg class="i xs" data-i="copy"></svg></button>
+              <div class="wrap"><button class="ib" data-menu="mm1"><svg class="i xs" data-i="info"></svg>3/3 media</button>
+                <div class="menu l up metam" id="mm1"><div class="lbl" style="padding:0 0 5px">Dettagli richiesta</div><dl class="kv"><dt>Flusso</dt><dd>Generazione</dd><dt>Provider</dt><dd>OpenRouter</dd><dt>Modello</dt><dd>deepseek-v3.2</dd><dt>Motivo fine</dt><dd>stop</dd><dt>Token</dt><dd>21.540</dd><dt>Tempo</dt><dd>52 s</dd><dt>Costo</dt><dd>€ 0,044</dd><dt>Parse strutturato</dt><dd>✓ valido</dd></dl></div></div>
+              <button class="ib tt" data-hub="costi" data-tip="Esito, traccia e costi della richiesta (Project Hub → Costi e richieste)">Dettagli</button>
+            </div>
+          </div>
+          <div class="um">Il titolo dell'hero più corto e caldo.</div>
+          <div class="am"><span class="opb"><svg class="i xs" data-i="pointer"></svg>Modifica mirata · h2.hero-title</span><br>Fatto: «Dolci fatti all'alba, ogni giorno.»
+            <div class="ns"><b>Prossimi passi</b><button>Aggiungi gli orari di apertura nel footer</button><button>Metti una galleria delle torte</button></div>
+            <button class="vcard" data-act="gover" data-v="12"><span class="thumbm"></span><span>v12 · attiva</span><svg class="i xs" data-i="chevr" style="margin-left:auto"></svg></button>
+            <div class="mrow">
+              <button class="ib tt" data-tip="Copia messaggio" data-act="copymsg"><svg class="i xs" data-i="copy"></svg></button>
+              <div class="wrap"><button class="ib" data-menu="mm2"><svg class="i xs" data-i="info"></svg>info</button>
+                <div class="menu l up metam" id="mm2"><div class="lbl" style="padding:0 0 5px">Dettagli richiesta</div><dl class="kv"><dt>Flusso</dt><dd>Focus patch</dd><dt>Target</dt><dd>h2.hero-title</dd><dt>Modello</dt><dd>deepseek-v3.2</dd><dt>Token</dt><dd>14.210</dd><dt>Costo</dt><dd>€ 0,031</dd></dl></div></div>
+              <button class="ib tt" data-hub="costi" data-tip="Esito, traccia e costi della richiesta (Project Hub → Costi e richieste)">Dettagli</button>
+            </div>
+          </div>
+          <div class="um">Genera una foto della vetrina al tramonto.</div>
+          <div class="am errm"><span class="pill bad">Errore</span><br>Il provider immagini ha rifiutato la richiesta (quota esaurita).<div style="font-size:12px;color:var(--faint);margin-top:3px">Nessuna versione salvata — il progetto non è stato modificato.</div>
+            <div class="mrow"><button class="ib tt" data-tip="Copia messaggio" data-act="copymsg"><svg class="i xs" data-i="copy"></svg></button></div>
+          </div>
+          <div class="stream" id="stream">
+            <div class="st"><span class="spin" style="margin:0"></span><span id="streamSt">Ragionamento…</span></div>
+            <div class="fl"><span class="cx"><svg class="i xs" data-i="file"></svg>listino-2026.pdf</span></div>
+            <div class="th">Il cliente vuole gli orari nel footer: aggiungo una griglia a due colonne con giorni e fasce orarie…</div>
+            <div class="dr">&lt;footer class="hours"&gt;&lt;h3&gt;Orari&lt;/h3&gt;…</div>
+            <div class="ft"><span>sto pensando…</span><span>~1.284 tok gen · ~13.090 tok</span></div>
+          </div>
+          <button class="tobottom tt" id="toBottom" data-tip="Torna in fondo"><svg class="i s" data-i="chev"></svg></button>
+        </div>
+        <div class="notice warn" id="nBranch"><svg class="i s" data-i="branch"></svg><span>Stai lavorando sulla v9, non sull'ultima (v12): la prossima modifica crea un nuovo ramo.</span></div>
+        <div class="notice pri" id="nRecovery"><svg class="i s" data-i="undo"></svg><span>Contesto recuperato dalla generazione interrotta: brief, risposta parziale e ragionamento. Invia per continuare da lì.</span></div>
+        <div class="notice bad" id="nKey"><svg class="i s" data-i="alert"></svg><span>Il provider SiliconFlow richiede una API key non configurata. Configura SILICONFLOW_API_KEY e riprova.</span><button data-act="openmodels">Cambia modello</button></div>
+        <div class="cmp" id="cmp">
+          <div class="grip tt" data-tip="Trascina per ridimensionare"><i></i></div>
+          <div class="dropov" id="dropov"><span><svg class="i s" data-i="clip"></svg> Trascina qui per allegare</span></div>
+          <div class="ctxr" id="ctxr">
+            <span class="cx"><svg class="i xs" data-i="file"></svg>listino-2026.pdf<button class="xx tt" data-tip="Rimuovi allegato" data-act="rm"><svg class="i xs" data-i="x"></svg></button></span>
+            <span class="cx"><svg class="i xs" data-i="image"></svg>logo-aurora.png<button class="xx tt" data-tip="Rimuovi allegato" data-act="rm"><svg class="i xs" data-i="x"></svg></button></span>
+            <span class="cx sug" id="sugChip">logo-aurora.png · <button class="lk" style="color:inherit;text-decoration:underline">Usa come logo</button><button class="xx tt" data-tip="Ignora" data-act="rm"><svg class="i xs" data-i="x"></svg></button></span>
+          </div>
+          <textarea id="ta" placeholder="Scrivi cosa vuoi realizzare… (puoi trascinare qui file e immagini)"></textarea>
+          <div class="vstat" id="vstat"><span class="rec"></span>Ascolto in corso… parla pure</div>
+          <div class="cbar">
+            <label class="ib tt" data-tip="Allega documento o immagine (PDF, DOCX, TXT, MD, immagini…)" data-act="attach"><svg class="i s" data-i="clip"></svg></label>
+            <button class="ib mic tt" id="micBtn" data-tip="Detta il prompt con il microfono"><svg class="i s" data-i="mic"></svg></button>
+            <div class="wrap">
+              <button class="mchip" data-menu="m-model" id="mchip"><svg class="i xs" data-i="cpu"></svg><span id="mchipL">DeepSeek V3.2</span><span class="tier" id="mchipT">€</span><svg class="i xs" data-i="chev"></svg></button>
+              <div class="menu l up mmenu" id="m-model"></div>
+            </div>
+            
+            <button class="autot on tt" id="autoBtn" data-tip="Auto-ottimizzazione attiva: il prompt viene migliorato prima dell'invio (usa OpenRouter · deepseek-v3.2)"><svg class="i xs" data-i="sparkles"></svg>Auto</button>
+            <button class="optb tt" id="optBtn" data-tip="Ottimizza ora con OpenRouter · deepseek-v3.2"><svg class="i xs" data-i="wand"></svg>Ottimizza</button>
+            <button class="restb" id="restBtn"><svg class="i xs" data-i="undo"></svg>Originale</button>
+            <button class="ib clr tt" id="clrBtn" data-tip="Cancella il testo" style="margin-left:auto"><svg class="i xs" data-i="eraser"></svg></button>
+            <button class="sendb tt" id="sendBtn" data-tip="Invia (Invio) · a capo con Maiusc+Invio"><svg class="i s" data-i="up"></svg></button>
+          </div>
+        </div>
+        
+      </div>
+
+      <!-- VERSIONI -->
+      <div class="sidep" id="sp-ver">
+        <div class="shd">Versioni · 12<div class="r"><button class="btn ghost mini" data-act="recover" id="recoverBtn" style="display:none"><svg class="i xs" data-i="undo"></svg>Torna all'attiva</button></div></div>
+        <div class="liveline"><svg class="i xs" data-i="globe" style="color:var(--ok)"></svg>Online: v10 · stai lavorando sulla <b id="liveCur">v12</b></div>
+        <div class="vlist2" id="vlist"></div>
+      </div>
+
+      <!-- IMPARA (didattica) -->
+      <div class="sidep" id="sp-learn">
+        <div class="shd">Impara<span class="pill warn" style="text-transform:none;letter-spacing:0;height:18px;font-size:11.5px"><svg class="i xs" data-i="alert"></svg>Da rigenerare</span>
+          <div class="r"><button class="btn ghost mini"><svg class="i xs" data-i="refresh"></svg>Rigenera analisi</button></div>
+        </div>
+        <div class="dtabs seg" id="dtabs" style="margin:0 10px 8px;width:calc(100% - 20px)">
+          <button class="on" data-d="an" style="flex:1"><svg class="i xs" data-i="book"></svg>Analisi</button>
+          <button data-d="qz" style="flex:1"><svg class="i xs" data-i="help"></svg>Quiz <span class="pill" style="height:16px;font-size:11px">8</span></button>
+          <button data-d="ask" style="flex:1"><svg class="i xs" data-i="msg"></svg>Chiedi</button>
+        </div>
+        <div class="dpane on" id="d-an">
+          <p class="muted" style="font-size:12.5px;margin-bottom:8px">Analisi della v12. Clicca un argomento per evidenziare il punto nel codice.</p>
+          <div class="topic"><b>Struttura semantica</b>Header, main e footer: perché aiutano i lettori di schermo. <small>HTML · righe 1–40</small></div>
+          <div class="topic"><b>Griglia CSS a 3 colonne</b>Come le sezioni diventano una colonna sotto i 640px. <small>CSS · righe 88–112</small></div>
+          <div class="topic"><b>Modulo collegato ai Dati</b>Cosa succede quando un cliente prenota una torta. <small>JS · righe 5–31</small></div>
+        </div>
+        <div class="dpane" id="d-qz">
+          <div class="qz"><b style="font-size:13.5px">1. Quale proprietà crea la griglia a 3 colonne?</b><label><input type="radio" name="q1"> display:flex</label><label><input type="radio" name="q1"> grid-template-columns</label><label><input type="radio" name="q1"> float:left</label></div>
+          <div class="qz"><b style="font-size:13.5px">2. Dove finiscono le prenotazioni?</b><label><input type="radio" name="q2"> Nei Dati del progetto</label><label><input type="radio" name="q2"> In un file sul tuo computer</label></div>
+        </div>
+        <div class="dpane" id="d-ask" style="display:none;flex-direction:column">
+          <div class="am" style="margin-bottom:10px">Chiedimi qualcosa sul codice di questa versione.</div>
+        </div>
+        <div class="cmp" style="margin-top:auto">
+          <textarea placeholder="Chiedi qualcosa su questo progetto…" style="min-height:36px"></textarea>
+          <div class="cbar">
+            <div class="wrap"><button class="mchip" data-menu="m-model2"><svg class="i xs" data-i="cpu"></svg><span class="mchipL2">DeepSeek V3.2</span><svg class="i xs" data-i="chev"></svg></button>
+            <div class="menu l up mmenu" id="m-model2"></div></div>
+            <button class="sendb"><svg class="i s" data-i="up"></svg></button>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <div class="hres tt" data-tip="Ridimensiona pannelli"></div>
+
+    <!-- tela -->
+    <main class="stage" id="stage">
+      <div class="stagemain" id="stagemain">
+        <div class="canvasw">
+          <div class="ihint" id="ihint"><svg class="i xs" data-i="pointer"></svg>Clicca un elemento per una modifica mirata. Per le immagini clicca la foto; con Maiusc selezioni il contenitore.</div>
+          <div class="bframe" id="frame">
+            <div class="bbar">
+              <span class="dots"><i></i><i></i><i></i></span>
+              <div class="wrap"><button class="pg" data-menu="m-page">Home<svg class="i xs" data-i="chev"></svg></button>
+                <div class="menu l" id="m-page" style="min-width:160px"><div class="lbl">Pagine</div><button class="it">Home</button><button class="it">Laboratorio</button><button class="it">Contatti</button></div></div>
+              <div class="url"><svg class="i xs" data-i="eye"></svg><b>Anteprima</b> · <span id="urlV">v12</span> · aurora.andy.site</div>
+              <span class="pill warn tt" data-tip="I dati mostrati sono di esempio: quelli veri arrivano dopo la pubblicazione" style="height:18px;font-size:11.5px">Dati di esempio</span>
+              <div class="wrap"><button class="ib tt" data-tip="Da dove viene questa versione" data-menu="m-vinfo"><svg class="i xs" data-i="info"></svg></button>
+                <div class="menu r det" id="m-vinfo"><dl><dt>Provider</dt><dd>OpenRouter</dd><dt>Modello</dt><dd>deepseek-v3.2</dd><dt>Qualità</dt><dd><span class="pill ok">alta</span></dd><dt>Dati</dt><dd><span class="pill warn">di esempio</span></dd><dt>Anteprima dati</dt><dd>disponibile</dd></dl><p>Se l'anteprima dei dati non è disponibile qui compare «Anteprima dati non disponibile».</p></div></div>
+              <button class="ib tt" data-tip="Ricarica anteprima" data-act="reload"><svg class="i xs" data-i="refresh"></svg></button>
+            </div>
+            <div class="oldbar" id="oldbar"><svg class="i s" data-i="history"></svg>Stai guardando la v9, non l'ultima versione<button class="btn" data-act="recover">Torna alla v12</button></div>
+            <div class="site2" id="site">
+              <div class="refresh" id="refresh"><span><span class="spin" style="margin:0;border-color:#444;border-top-color:#fff"></span>Aggiornamento anteprima…</span></div>
+              <div class="a-nav" data-el="nav.top"><b data-ed>Aurora</b><div><span>Dolci</span><span>Laboratorio</span><span>Contatti</span></div></div>
+              <div class="a-hero" data-el="section.hero">
+                <div>
+                  <h2 data-el="h2.hero-title" data-ed>Dolci fatti all'alba, ogni giorno.</h2>
+                  <p data-el="p.hero-sub" data-ed>Pasticceria artigianale in via Saragozza dal 1987: lievitati, torte su misura e colazioni con farine del territorio.</p>
+                  <a href="#" data-el="a.cta" data-ed>Prenota una torta</a>
+                </div>
+                <div class="a-img" id="heroImg" data-el="div.hero-media">vetrina-tramonto.jpg</div>
+              </div>
+              <div class="a-cols" data-el="section.offer">
+                <div data-el="article.card"><b data-ed>Lievitati</b>Brioche e cornetti sfornati alle 6.</div>
+                <div data-el="article.card"><b data-ed>Torte su misura</b>Per compleanni, matrimoni e lauree.</div>
+                <div data-el="article.card"><b data-ed>Colazioni</b>Caffè e dolce al banco o in dehors.</div>
+              </div>
+              <div class="a-form" data-el="form.booking"><b data-ed>Prenota una torta</b><i></i><i></i><span style="background:#fde68a;color:#1a1410;padding:6px 12px;border-radius:99px">Invia</span></div>
+            </div>
+          </div>
+          <!-- popover immagine in modalità Modifica -->
+          <div class="imgpop" id="imgpop">
+            <div class="h"><svg class="i xs" data-i="image"></svg>Immagine · div.hero-media<button class="ib" data-act="closeimg"><svg class="i xs" data-i="x"></svg></button></div>
+            <button class="it" data-toast="Generazione immagine avviata: la trovi nelle notifiche"><svg class="i s" data-i="sparkles"></svg>Genera con AI</button>
+            <button class="it" data-toast="Nuova foto stock applicata"><svg class="i s" data-i="refresh"></svg>Sostituisci con foto stock</button>
+            <button class="it" data-open="md-picker"><svg class="i s" data-i="grid"></svg>Galleria del progetto</button>
+            <button class="it" data-open="md-imgai"><svg class="i s" data-i="sliders"></svg>Strumenti avanzati…</button>
+            <p>In Modifica il testo ha la precedenza: clicca direttamente sull'immagine per selezionarla.</p>
+          </div>
+        </div>
+        <!-- cassetto codice/prompt -->
+        <section class="drawer below" id="drawer">
+          <div class="dtop">
+            <div class="tabsx" id="dtabsx">
+              <button data-c="html" class="on">HTML</button><button data-c="css">CSS</button><button data-c="js">JS</button>
+              <span class="sep"></span>
+              <button data-c="prompt" class="tt" data-tip="Il prompt composto inviato al modello (sola lettura)"><svg class="i xs" data-i="layers"></svg>Prompt</button>
+            </div>
+            <div class="r">
+              <span class="codeonly" style="display:inline-flex;gap:2px;align-items:center">
+                <button class="ib tt" data-tip="Formatta (Alt+Maiusc+F)"><svg class="i xs" data-i="braces"></svg></button>
+                <span class="fsz"><button class="tt" data-tip="Riduci carattere" data-act="fs-">A−</button><span id="fsv">13</span><button class="tt" data-tip="Aumenta carattere" data-act="fs+">A+</button></span>
+                <button class="ib tt" data-tip="Ctrl+rotella = zoom · Alt+Maiusc+F = formatta"><svg class="i xs" data-i="keyboard"></svg></button>
+                <button class="btn mini pri" data-act="savecode" style="margin:0 4px"><svg class="i xs" data-i="save"></svg>Salva versione</button>
+              </span>
+              <span class="sep"></span>
+              <span class="faint" style="font-size:12px;margin-right:2px">Posizione</span>
+              <div class="seg icons" id="dlayout">
+                <button class="on tt" data-l="below" data-tip="Sotto l'anteprima"><svg class="i xs" data-i="panelBottom"></svg></button>
+                <button class="tt" data-l="side" data-tip="A destra, come “Ispeziona” di Chrome"><svg class="i xs" data-i="cols"></svg></button>
+                <button class="tt" data-l="full" data-tip="Solo codice, a tutto schermo"><svg class="i xs" data-i="maximize"></svg></button>
+              </div>
+              <button class="ib tt" data-tip="Apri in una finestra separata (secondo schermo)" id="undockBtn"><svg class="i xs" data-i="ext"></svg></button>
+              <button class="ib tt" data-tip="Chiudi il codice" data-act="closedrawer"><svg class="i xs" data-i="x"></svg></button>
+            </div>
+          </div>
+          <pre class="codepre" id="codepre" contenteditable="true" spellcheck="false"></pre>
+          <div class="promptv" id="promptv">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="muted" style="font-size:12.5px">Prompt composto passato al modello — sola lettura</span><button class="btn ghost mini" style="margin-left:auto"><svg class="i xs" data-i="refresh"></svg>Ricarica</button></div>
+            <details class="pblk"><summary><svg class="i xs" data-i="sparkles"></svg>Vibe · brief iniziale<small>3 ott · 2 passaggi</small></summary><div class="bd">«Landing per una pasticceria artigianale a Bologna, toni caldi…» → struttura in 5 sezioni.</div></details>
+            <details class="pblk"><summary><svg class="i xs" data-i="zap"></svg>Zero Effort<small>non usato</small></summary><div class="bd">Nessuna sessione.</div></details>
+            <details class="pblk" open><summary><svg class="i xs" data-i="layers"></svg>Generazione v11<small>~11.900 token · preset: landing</small></summary><div class="bd">
+              <div class="ly"><span>LAYER A — Vincoli base</span><span>sempre attivo</span></div>
+              <div class="ly"><span>LAYER B — Modulo preset</span><span>preset: landing</span></div>
+              <div class="ly"><span>LAYER C — Contesto stile</span><span>moodboard + profilo</span></div>
+              <div class="ly"><span>LAYER D — Contesto documenti</span><span>asset arricchiti</span></div>
+              <div class="ly"><span>LAYER W — Accessibilità</span><span>attivo</span></div>
+              <div class="ly"><span>POLICY — Budget output</span><span>sistema</span></div>
+            </div></details>
+            <details class="pblk"><summary><svg class="i xs" data-i="msg"></svg>Conversazione · turno corrente<small>6 messaggi inviati</small></summary><div class="bd">Messaggio utente · Messaggio assistant (cronologia) · system prompt del turno.</div></details>
+          </div>
+          <div class="dstatus"><span id="curpos">Riga 12, col 4</span><span class="dirty" id="dirty">● modifiche non salvate</span><span style="margin-left:auto">HTML · UTF-8</span></div>
+        </section>
+      </div>
+
+      <!-- pannello immagini (solo in Modifica) -->
+      <aside class="imgpanel" id="imgPanel">
+        <div class="iph"><b>Immagini</b><span class="faint">6</span>
+          <div class="seg" style="margin-left:auto"><button class="on">Tutte</button><button>Immagini</button><button>Sfondi</button></div>
+          <button class="ib tt" data-tip="Rileggi le immagini dall'anteprima"><svg class="i xs" data-i="refresh"></svg></button>
+          <button class="ib tt" data-tip="Chiudi" id="ipClose"><svg class="i xs" data-i="x"></svg></button></div>
+        <div class="ipgrid" id="ipGrid"></div>
+        <div class="ipq" id="ipQueue"></div>
+        <p class="faint" style="font-size:12px;padding:6px 2px 0">Clic su un'immagine (qui o nella pagina) per vederla, cambiarla o rigenerarla. Le generazioni continuano anche se chiudi: le ritrovi qui e nelle notifiche.</p>
+      </aside>
+      <!-- conferma cambio strumento con modifiche in sospeso -->
+      <div class="pendpop" id="pendPop">
+        <div class="pph"><svg class="i s" data-i="alert"></svg><b>Hai modifiche non salvate</b></div>
+        <p id="pendTxt">Hai cambiato 2 testi in Modifica. Cosa vuoi fare prima di passare a <b>Naviga</b>?</p>
+        <div class="ppa">
+          <button class="btn pri" id="ppSave"><svg class="i xs" data-i="save"></svg>Salva come versione</button>
+          <button class="btn" id="ppDiscard" style="color:var(--bad)"><svg class="i xs" data-i="undo"></svg>Annulla le modifiche</button>
+          <button class="btn ghost" id="ppStay">Resta in Modifica</button>
+        </div>
+      </div>
+      <!-- dock fluttuante -->
+      <div class="dock" id="dock">
+        <span class="grip tt" data-tip="Trascina per spostare"><svg viewBox="0 0 8 16" width="8" height="16" fill="currentColor"><circle cx="2" cy="3" r="1.3"/><circle cx="6" cy="3" r="1.3"/><circle cx="2" cy="8" r="1.3"/><circle cx="6" cy="8" r="1.3"/><circle cx="2" cy="13" r="1.3"/><circle cx="6" cy="13" r="1.3"/></svg></span>
+        <div class="seg" id="modes">
+          <button class="on tt" data-m="nav" data-tip="Naviga il sito come un visitatore"><svg class="i xs" data-i="hand"></svg>Naviga</button>
+          <button class="tt" data-m="sel" data-tip="Seleziona un elemento e chiedi una modifica mirata in chat"><svg class="i xs" data-i="pointer"></svg>Seleziona</button>
+          <button class="tt" data-m="edit" data-tip="Modifica testi e immagini direttamente"><svg class="i xs" data-i="type"></svg>Modifica</button>
+        </div>
+        <button class="btn ghost imgsbtn tt" id="imgsBtn" data-tip="Immagini della pagina · disponibile in Modifica: clic per entrare"><svg class="i xs" data-i="image"></svg>Immagini<span class="ic">6</span></button>
+        <button class="btn pri editonly" data-act="saveedit"><svg class="i xs" data-i="save"></svg>Salva come versione</button>
+        <span class="sep"></span>
+        <div class="seg icons" id="vp">
+          <button class="on tt" data-vp="" data-tip="Desktop · tutta la larghezza"><svg class="i xs" data-i="monitor"></svg></button>
+          <button class="tt" data-vp="tab" data-tip="Tablet · 820×1180"><svg class="i xs" data-i="tablet"></svg></button>
+          <button class="tt" data-vp="mob" data-tip="Mobile · 390×844"><svg class="i xs" data-i="phone"></svg></button>
+        </div>
+        <span class="sep"></span>
+        <button class="ib tt" id="codeBtn" data-tip="Codice HTML/CSS/JS" data-act="code"><svg class="i s" data-i="code"></svg></button>
+        <button class="ib tt" data-tip="Prompt inviato al modello" data-act="prompt"><svg class="i s" data-i="layers"></svg></button>
+        <span class="sep"></span>
+        <button class="ib tt lockb on" id="lockBtn" data-tip="Bloccata in posizione · clic per sbloccare e spostarla"><svg class="i s" data-i="lock"></svg></button>
+        <button class="btn ghost" id="backPrev" style="display:none" data-act="backprev"><svg class="i xs" data-i="eye"></svg>Anteprima<span class="pdot" id="pdot"></span></button>
+      </div>
+    </main>
+  </div>
+
+  <!-- note -->
+  <span class="note" style="top:90px;left:96px;max-width:240px">Barra del workspace sotto quella globale. Il nome è un menu che apre il Project Hub alla sezione giusta: sparisce la doppia rotella (header + chat).</span>
+  <span class="note" style="top:90px;left:350px;max-width:220px">Pallino giallo = il sito online è indietro. Cliccandolo si apre lo stesso pannello di «Pubblica».</span>
+  <span class="note" style="top:90px;right:178px;max-width:200px">Il costo raccoglie anche «ultima richiesta», le esecuzioni dell'ottimizzatore e il registro costi, che oggi sono sparsi sotto il composer.</span>
+  <span class="note" style="top:90px;right:8px;max-width:165px">La banda azzurra «pubblicato» diventa un popover: URL, slug, rimozione, aggiornamento.</span>
+  <span class="note" style="top:250px;left:48px;max-width:230px">Rail: il pannello laterale cambia contenuto. Build/Didattica diventa Chat/Impara, la cronologia versioni diventa un pannello vero.</span>
+  <span class="note" style="bottom:122px;left:56px;max-width:300px">Chip del modello dentro il composer, sopra c'è solo ciò che serve: allegati, suggerimenti, elemento selezionato. «Auto» sostituisce l'interruttore; «Ottimizza» e «Originale» compaiono solo quando servono.</span>
+  <span class="note" style="bottom:12px;right:12px;max-width:230px">Gli strumenti dell'anteprima fluttuano sulla tela (stile Framer): Naviga / Seleziona / Modifica, dispositivi, codice, prompt. In Modifica compaiono Immagini e Salva.</span>
+  <span class="note" style="top:200px;left:560px;max-width:250px">La cornice del browser porta il contesto: pagina, versione, dati di esempio. Provider, modello e qualità sono nell'icona (i).</span>
+  <span class="note" style="top:380px;left:56px;max-width:240px">Sotto ogni risposta: copia, info e dettagli, piccoli e grigi, pieni solo al passaggio del mouse.</span>
+  <span class="note" style="bottom:64px;left:410px;max-width:260px">HTML / CSS / JS / Prompt non sono più schede accanto all'anteprima: aprono un cassetto dal basso. «Affiancato» è la split view di oggi, «Solo codice» la vista a tutto schermo.</span>
+  <span class="note" style="top:300px;right:12px;max-width:230px">La cronologia versioni non è più un menu a tendina: è un pannello della rail con miniatura, badge attiva/online/vuota ed eliminazione con conferma.</span>
+</section>
+
+<!-- ═══════════════════════════ MAPPA ═══════════════════════════ -->
+<section class="view" id="v-map">
+  <div class="map">
+    <h2>Dove è finito cosa</h2>
+    <p class="muted">Ogni riga è un controllo o uno stato del workspace di oggi (letto da <code>page.tsx</code> e <code>components/workspace/*</code>) e il punto in cui si trova nella proposta alternativa. Nessuna funzione è stata tolta. <span class="cnt" id="mapCount"></span></p>
+    <div id="mapBody"></div>
+  </div>
+</section>
+
+<!-- ═══ MODALI ═══ -->
+<div class="xm" id="md-models"><div class="xd" style="width:min(720px,94vw)">
+  <div class="xdh"><svg class="i s" data-i="cpu"></svg><b>Tutti i modelli</b><span class="faint" style="font-size:12.5px">vale per Chat e Impara</span><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb">
+    <div class="mpf">
+      <div class="row"><label class="inp" style="flex:1"><svg class="i xs" data-i="search"></svg><input id="mpQ" placeholder="Cerca un modello o un provider…"></label>
+        <select class="selx" id="mpProv"><option value="">Tutti i provider</option><option>OpenRouter</option><option>SiliconFlow</option></select></div>
+      <div class="row"><span class="flb">Capacità</span><span id="mpCaps"><button class="cc c-chat on" data-cap="chat">CHAT</button> <button class="cc c-vision" data-cap="vision">VISION</button> <button class="cc c-image" data-cap="image">IMAGE</button> <button class="cc c-video" data-cap="video">VIDEO</button> <button class="cc" data-cap="embed">EMBED</button></span></div>
+      <div class="row"><span class="flb">Prezzo</span><span id="mpTiers"><button class="cc" data-t="free">free</button> <button class="cc" data-t="€">€</button> <button class="cc" data-t="€€">€€</button> <button class="cc" data-t="€€€">€€€</button> <button class="cc" data-t="€€€€">€€€€</button></span>
+        <div class="seg" id="mpPaid" style="margin-left:auto"><button data-p="all">Tutti</button><button data-p="free">Gratuiti</button><button class="on" data-p="paid">A pagamento</button></div></div>
+    </div>
+    <div class="mlist" id="mpList"></div>
+  </div>
+  <div class="xdf"><span class="faint" style="font-size:12.5px" id="mpSel">Selezionato: DeepSeek V3.2</span><div class="r"><button class="btn" data-close>Annulla</button><button class="btn pri" data-act="mpuse">Usa questo modello</button></div></div>
+</div></div>
+
+
+<div class="xm" id="md-img"><div class="xd" style="width:min(880px,95vw)">
+  <div class="xdh"><svg class="i s" data-i="image"></svg><b id="imgT">vetrina-tramonto.jpg</b><span class="pill" id="imgK">sfondo · div.hero-media</span><span class="faint" style="font-size:12.5px;margin-left:6px">Modifica o sostituisci</span><button class="ib" style="margin-left:auto" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb imggrid">
+    <div class="imgbig" id="imgBig"><span>Anteprima grande</span></div>
+    <div>
+      <div class="seg" id="imgTabs" style="margin-bottom:10px"><button class="on" data-it="rep">Sostituisci</button><button data-it="style">Modifica</button></div>
+      <div class="itp on" data-it="rep">
+        <div class="srcs" id="srcs">
+          <button class="on" data-src="lib"><b>Libreria</b><small>progetto, mie, globali</small></button>
+          <button data-src="free"><b>Foto libere</b><small>licenza libera</small></button>
+          <button data-src="ai"><b>Genera con AI</b><small>scegli il motore</small></button>
+          <button data-src="up"><b>Carica</b><small>dal computer</small></button>
+        </div>
+        <div class="src" data-src="lib">
+          <div class="seg" style="margin-bottom:8px"><button class="on">Recenti</button><button>Progetto</button><button>Le mie</button><button>Globali</button><button>Altri progetti</button></div>
+          <div class="galg"><i style="background:linear-gradient(135deg,#fdba74,#a855f7)"></i><i style="background:#fde68a"></i><i style="background:linear-gradient(135deg,#fca5a5,#fde68a)"></i><i style="background:#e7e5e4"></i><i style="background:linear-gradient(135deg,#a7f3d0,#60a5fa)"></i><i style="background:#f5d0fe"></i></div>
+        </div>
+        <div class="src" data-src="free" style="display:none">
+          <label class="flb2">Fonte</label>
+          <div class="seg" style="margin-bottom:8px"><button class="on">Pexels</button><button>Pixabay</button><button>Unsplash</button><button>LoremFlickr</button><button>Picsum</button></div>
+          <label class="flb2">Cerca</label><textarea class="ta2" style="min-height:44px">pasticceria vetrina tramonto</textarea>
+          <button class="btn pri" style="margin-top:8px" id="genStock"><svg class="i xs" data-i="refresh"></svg>Trova un'altra foto</button>
+          <p class="faint" style="font-size:12px;margin-top:6px">Foto con licenza che ne consente l'uso; autore e licenza vengono salvati con l'immagine.</p>
+        </div>
+        <div class="src" data-src="ai" style="display:none">
+          <label class="flb2">Motore</label>
+          <div class="seg" style="margin-bottom:8px;flex-wrap:wrap"><button class="on">SiliconFlow</button><button>OpenRouter</button><button>ComfyUI cloud<span class="new">nuovo</span></button><button>Locale<span class="new">nuovo</span></button></div>
+          <label class="flb2">Descrizione (suggerita dall'AI, modificabile)</label>
+          <textarea class="ta2">Vetrina di pasticceria al tramonto, luce calda, dolci in primo piano, stile fotografico naturale</textarea>
+          <div class="row3"><label>Modello<select class="selx"><option>FLUX.1 schnell · gratis</option><option>Qwen-Image · €</option></select></label><label>Dimensione<select class="selx"><option>1280 × 720</option><option>1024 × 1024</option><option>720 × 1280</option><option>768 × 768</option><option>512 × 512</option></select></label><label>Passi<select class="selx"><option>4 · veloce</option><option selected>8 · bilanciato</option><option>12 · dettaglio</option></select></label></div>
+          <div class="row3" style="grid-template-columns:1fr"><label>Salva in<select class="selx"><option>Progetto</option><option>Le mie immagini</option><option>Globale (admin)</option></select></label></div>
+          <div style="display:flex;gap:6px;margin-top:10px"><button class="btn ghost" data-toast="Nuovo suggerimento AI"><svg class="i xs" data-i="sparkles"></svg>Altra descrizione</button><button class="btn pri" id="genImg" style="margin-left:auto"><svg class="i xs" data-i="sparkles"></svg>Genera</button></div>
+        </div>
+        <div class="src" data-src="up" style="display:none"><div class="ph" style="padding:30px">Trascina qui un'immagine o <u>scegli un file</u></div></div>
+      </div>
+      <div class="itp" data-it="style">
+        <div class="row3"><label>Adattamento<select class="selx"><option>cover</option><option>contain</option><option>auto</option></select></label><label>Ripetizione<select class="selx"><option>no-repeat</option><option>repeat</option><option>repeat-x</option><option>repeat-y</option></select></label><label>Filtro<select class="selx"><option>nessuno</option><option>bianco e nero</option><option>seppia</option><option>contrasto</option><option>sfocatura leggera</option></select></label></div>
+        <label class="flb2" style="margin-top:8px">Opacità</label><input type="range" min="0" max="100" value="100" style="width:100%">
+        <button class="btn" style="margin-top:10px" data-toast="Stili correnti applicati">Applica gli stili attuali</button>
+      </div>
+      <div class="genres" id="genRes"></div>
+    </div>
+  </div>
+</div></div>
+<div class="xm" id="md-leave"><div class="xd" style="width:min(460px,94vw)">
+  <div class="xdh"><svg class="i s" data-i="alert" style="color:var(--warn)"></svg><b>Stai uscendo dal progetto</b></div>
+  <div class="xdb"><p id="leaveTxt">Hai modifiche non salvate in Modifica e nel codice.</p><p class="faint" style="margin-top:8px;font-size:12.5px" id="leaveBg">La generazione in corso continua in background: la ritrovi nelle notifiche 🔔.</p></div>
+  <div class="xdf"><button class="btn ghost" data-close>Resta qui</button><div class="r" style="margin-left:auto;display:flex;gap:6px"><button class="btn" id="leaveNo" style="color:var(--bad)">Esci senza salvare</button><button class="btn pri" id="leaveSave">Salva ed esci</button></div></div>
+</div></div>
+<div class="xm" id="md-hub"><iframe id="hubFrame" title="Project Hub" style="width:100vw;height:100vh;border:0;background:transparent"></iframe></div>
+<div class="xm" id="md-zip"><div class="xd sm">
+  <div class="xdh"><svg class="i s" data-i="download"></svg><b>Esporta ZIP</b><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb"><p class="muted">Il pacchetto viene ricalcolato a ogni export: il sito in <code>site/</code> si apre con un doppio clic.</p>
+    <label style="display:flex;gap:7px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="zipData"><span><b style="font-weight:500">Includi i dati del progetto</b><br><small class="faint">Moduli inviati, classifiche e altri dati del sito, in JSON.</small></span></label>
+    <div id="zipDecl" style="display:none;margin-top:10px;padding:9px;border-radius:8px;background:var(--warn-bg);color:var(--warn);font-size:12.5px"><b>Dichiarazione di responsabilità</b><br>Esportandoli, i dati diventano una copia sotto il tuo controllo, fuori dalla piattaforma.<label style="display:flex;gap:6px;margin-top:6px;color:var(--text)"><input type="checkbox" id="zipAcc"> Ho letto e accetto</label><small class="faint">Versione del testo: 2026-11</small></div>
+  </div>
+  <div class="xdf"><div class="r"><button class="btn" data-close>Annulla</button><button class="btn pri" id="zipGo" data-close>Esporta il sito</button></div></div>
+</div></div>
+
+<div class="xm" id="md-insight"><div class="xd">
+  <div class="xdh"><b>Esito generazione</b><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb"><p class="muted">Prima il riepilogo rapido, poi la traccia tecnica solo quando serve.</p>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">
+      <div class="hcard"><small class="faint">Snapshot</small><br><b>v12</b></div><div class="hcard"><small class="faint">Durata</small><br><b>38 s</b></div><div class="hcard"><small class="faint">Token</small><br><b>14.210</b></div><div class="hcard"><small class="faint">Costo</small><br><b>€ 0,031</b></div></div>
+    <details class="pblk" open><summary>Esito media<small>3 chiavi tracciate</small></summary><div class="bd">hero-bg · risolto · logo · risolto · torta-1 · risolto via fallback</div></details>
+    <details class="pblk"><summary>Riepilogo artifact<small>byte e parse</small></summary><div class="bd">HTML 18,2 kB · CSS 6,1 kB · JS 1,4 kB · Parse strutturato: valido</div></details>
+    <details class="pblk"><summary>Traccia tecnica<small>ID e lineage del prompt</small></summary><div class="bd">ID snapshot · Config prompt · Messaggi LLM inviati · Stima prompt system · ID trace · ID asset</div></details>
+  </div>
+</div></div>
+
+<div class="xm" id="md-ledger"><div class="xd">
+  <div class="xdh"><svg class="i s" data-i="euro"></svg><b>Registro costi · Pasticceria Aurora</b><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb"><table style="width:100%;font-size:13px;border-collapse:collapse"><tr class="faint"><td>Quando</td><td>Operazione</td><td>Modello</td><td style="text-align:right">€</td></tr>
+  <tr><td>oggi 10:41</td><td>Modifica mirata</td><td>deepseek-v3.2</td><td style="text-align:right">0,031</td></tr><tr><td>oggi 10:39</td><td>Ottimizzatore</td><td>deepseek-v3.2</td><td style="text-align:right">0,004</td></tr><tr><td>oggi 10:20</td><td>Immagine AI</td><td>flux-schnell</td><td style="text-align:right">0,020</td></tr></table></div>
+</div></div>
+
+<div class="xm" id="md-imgai"><div class="xd">
+  <div class="xdh"><svg class="i s" data-i="sparkles"></svg><b>Strumenti AI per immagini</b><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb"><p class="muted">Generazione manuale e impostazioni avanzate, separate dalla chat.</p>
+    <details class="pblk" open><summary><svg class="i xs" data-i="sparkles"></svg>Genera immagine</summary><div class="bd"><div class="field"><textarea placeholder="Prompt manuale opzionale o chiedi un suggerimento per questa immagine…"></textarea></div><button class="btn mini">Suggerisci</button> <button class="btn mini pri">Genera</button></div></details>
+    <details class="pblk"><summary><svg class="i xs" data-i="grid"></svg>Galleria e stock<small>applica un asset</small></summary><div class="bd">Asset del progetto o di tutti i progetti · Rigenera stock · Apri galleria</div></details>
+    <details class="pblk"><summary><svg class="i xs" data-i="sliders"></svg>Avanzate</summary><div class="bd">Salva in · Modello · Dimensione · Passi · Modalità immagine/sfondo · Adattamento · Ripetizione · Filtro · Opacità · Applica stili correnti</div></details>
+  </div>
+</div></div>
+
+<div class="xm" id="md-picker"><div class="xd">
+  <div class="xdh"><svg class="i s" data-i="grid"></svg><b>Galleria del progetto</b><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"><div style="aspect-ratio:1;border-radius:8px;background:linear-gradient(135deg,#fdba74,#a855f7)"></div><div style="aspect-ratio:1;border-radius:8px;background:#fde68a"></div><div style="aspect-ratio:1;border-radius:8px;background:#fca5a5"></div><div style="aspect-ratio:1;border-radius:8px;background:#e7e5e4"></div></div></div>
+</div></div>
+
+<div class="xm" id="md-unsaved"><div class="xd sm">
+  <div class="xdh"><b>Hai modifiche al codice non salvate</b><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb"><p class="muted">Il messaggio partirebbe dalla versione salvata, senza le tue modifiche. Cosa vuoi fare?</p></div>
+  <div class="xdf"><div class="r"><button class="btn" data-close>Annulla</button><button class="btn" data-close>Invia senza</button><button class="btn pri" data-close>Salva e invia</button></div></div>
+</div></div>
+
+<div class="xm" id="md-ctx"><div class="xd sm">
+  <div class="xdh"><b>Contesto troppo grande per questo modello</b><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb"><p class="muted">Scegli un modello con una finestra più ampia e reinvia lo stesso messaggio.</p><div class="mlist"><div class="mi">Gemini 2.5 Pro<span class="tg tier">€€€</span><small class="faint">1M token</small></div><div class="mi">Claude Sonnet 4.5<span class="tg tier">€€€</span><small class="faint">200k</small></div></div></div>
+  <div class="xdf"><div class="r"><button class="btn" data-close>Annulla</button><button class="btn pri" data-close>Reinvia</button></div></div>
+</div></div>
+
+<div class="xm" id="md-llmerr"><div class="xd sm">
+  <div class="xdh"><svg class="i s" data-i="alert" style="color:var(--bad)"></svg><b>Il provider ha risposto con un errore</b><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb"><p class="muted">OpenRouter · 429 limite di richieste. Riprova tra qualche secondo o cambia modello.</p></div>
+  <div class="xdf"><div class="r"><button class="btn" data-close>Chiudi</button></div></div>
+</div></div>
+
+<div class="xm" id="md-approval"><div class="xd sm">
+  <div class="xdh"><svg class="i s" data-i="db"></svg><b>Approva i dati prima di pubblicare</b><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb"><p class="muted">Il sito mostra queste raccolte: scegli quali campi sono pubblici.</p><label style="display:flex;gap:6px;font-size:13px"><input type="checkbox" checked> Prenotazioni · nome, data (pubblici)</label><label style="display:flex;gap:6px;font-size:13px;margin-top:4px"><input type="checkbox"> Importa i dati di esempio</label></div>
+  <div class="xdf"><div class="r"><button class="btn" data-close>Annulla</button><button class="btn pri" data-close>Approva e pubblica</button></div></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="icons.js"></script>
+<script>
+// icone aggiuntive (solo per questo file)
+Object.assign(I,{
+msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+panelBottom:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/>',
+panelLeft:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+maximize:'<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+refresh:'<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+wand:'<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>',
+type:'<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/>',
+zap:'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+branch:'<line x1="6" x2="6" y1="3" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+cpu:'<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+help:'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+chevr:'<path d="m9 18 6-6-6-6"/>',
+braces:'<path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"/><path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"/>',
+layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+grad:'<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+keyboard:'<path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/>',
+hand:'<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+});
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)};
+
+// Esperto: template recenti (come in index.html)
+const TOP=[['globe','Landing page',14],['grid','Sito aziendale',9],['gamepad','Gioco arcade',7],['file','Portfolio',6],['chart','Evento',5],['db','Catalogo con dati',4],['book','Lezione interattiva',3],['image','Galleria fotografica',3],['sparkles','Pagina prodotto',2],['play','Quiz interattivo',2]];
+$('#top10').innerHTML=TOP.map(t=>`<button class="it"><svg class="i s" data-i="${t[0]}"></svg>${t[1]}<span class="k">${t[2]}×</span></button>`).join('');
+
+// ── modelli ──
+const MODELS=[
+ {id:'deepseek/deepseek-v3.2',n:'DeepSeek V3.2',p:'OpenRouter',c:['chat'],t:'€'},
+ {id:'anthropic/claude-sonnet-4.5',n:'Claude Sonnet 4.5',p:'OpenRouter',c:['chat','vision'],t:'€€€'},
+ {id:'openai/gpt-5-mini',n:'GPT-5 mini',p:'OpenRouter',c:['chat','vision'],t:'€€'},
+ {id:'Qwen/Qwen3-Coder-480B',n:'Qwen3 Coder 480B',p:'SiliconFlow',c:['chat'],t:'€'},
+ {id:'google/gemini-2.5-flash',n:'Gemini 2.5 Flash',p:'OpenRouter',c:['chat','vision'],t:'free'},
+ {id:'google/gemini-2.5-pro',n:'Gemini 2.5 Pro',p:'OpenRouter',c:['chat','vision'],t:'€€€'},
+ {id:'openai/gpt-5',n:'GPT-5',p:'OpenRouter',c:['chat','vision'],t:'€€€€'},
+ {id:'anthropic/claude-opus-4.1',n:'Claude Opus 4.1',p:'OpenRouter',c:['chat','vision'],t:'€€€€'},
+ {id:'moonshotai/Kimi-K2',n:'Kimi K2',p:'SiliconFlow',c:['chat'],t:'€€'},
+ {id:'zai-org/GLM-4.6',n:'GLM 4.6',p:'SiliconFlow',c:['chat'],t:'€'},
+ {id:'Qwen/Qwen2.5-VL-72B',n:'Qwen2.5 VL 72B',p:'SiliconFlow',c:['chat','vision'],t:'€'},
+ {id:'meta-llama/llama-3.3-70b:free',n:'Llama 3.3 70B',p:'OpenRouter',c:['chat'],t:'free'},
+ {id:'black-forest-labs/FLUX.1-schnell',n:'FLUX.1 schnell',p:'SiliconFlow',c:['image'],t:'€'},
+ {id:'Kwai-Kolors/Kolors',n:'Kolors',p:'SiliconFlow',c:['image'],t:'free'},
+ {id:'Wan-AI/Wan2.2-T2V',n:'Wan 2.2 video',p:'SiliconFlow',c:['video'],t:'€€€'},
+ {id:'BAAI/bge-m3',n:'BGE M3',p:'SiliconFlow',c:['embed'],t:'free'},
+];
+let current='deepseek/deepseek-v3.2', recent=['deepseek/deepseek-v3.2','anthropic/claude-sonnet-4.5','openai/gpt-5-mini','Qwen/Qwen3-Coder-480B','google/gemini-2.5-flash'], auto=false;
+function renderModelMenus(){
+ const html=`<div class="lbl">Modello della sessione</div>
+  <button class="it" data-pick="auto"><svg class="i s" data-i="sparkles"></svg><span>Automatico (consigliato)<br><small>sceglie il modello in base alla richiesta</small></span>${auto?'<svg class="i xs" data-i="check" style="margin-left:auto;color:var(--primary-2)"></svg>':''}</button>
+  <hr><div class="lbl">Usati di recente</div>
+  ${recent.map(id=>{const m=MODELS.find(x=>x.id===id);return `<button class="it" data-pick="${id}"><svg class="i s" data-i="cpu"></svg><span>${m.n}<br><small>${m.p}</small></span><span class="tier">${m.t}</span>${!auto&&id===current?'<svg class="i xs" data-i="check" style="color:var(--primary-2)"></svg>':''}</button>`}).join('')}
+  <hr><button class="it" data-act="openmodels"><svg class="i s" data-i="list"></svg>Tutti i modelli…<span class="k">${MODELS.length}</span></button>`;
+ $('#m-model').innerHTML=html;$('#m-model2').innerHTML=html;paintIcons();
+ const m=MODELS.find(x=>x.id===current);
+ const label=auto?'Automatico':m.n, tier=auto?'':m.t;
+ $('#mchipL').textContent=label;$('#mchipT').textContent=tier;$$('.mchipL2').forEach(e=>e.textContent=label);
+}
+function pickModel(id){ if(id==='auto'){auto=true}else{auto=false;current=id;recent=[id,...recent.filter(x=>x!==id)].slice(0,5)} $('#pipeChip').classList.remove('on'); renderModelMenus(); closeMenus(); }
+// picker completo
+const mp={q:'',prov:'',caps:new Set(['chat']),tiers:new Set(),paid:'paid',sel:current};
+function renderPicker(){
+ const list=MODELS.filter(m=>(!mp.q||(m.n+m.id+m.p).toLowerCase().includes(mp.q))&&(!mp.prov||m.p===mp.prov)&&(!mp.caps.size||[...mp.caps].some(c=>m.c.includes(c)))&&(!mp.tiers.size||mp.tiers.has(m.t))&&(mp.paid==='all'||(mp.paid==='free'?m.t==='free':m.t!=='free')));
+ const byP={};list.forEach(m=>(byP[m.p]=byP[m.p]||[]).push(m));
+ $('#mpList').innerHTML=Object.keys(byP).length?Object.entries(byP).map(([p,ms])=>`<div class="mgrp">${p} · ${ms.length}</div>`+ms.map(m=>`<div class="mi ${m.id===mp.sel?'chosen':''}" data-mi="${m.id}"><div class="nm">${m.n}<small>${m.id}</small></div>${m.c.map(c=>`<span class="tg ${c}">${c.toUpperCase()}</span>`).join('')}<span class="tg tier">${m.t==='free'?'FREE':m.t}</span></div>`).join('')).join(''):'<div class="mi faint">Nessun modello con questi filtri</div>';
+ $('#mpSel').textContent='Selezionato: '+MODELS.find(x=>x.id===mp.sel).n;
+}
+$('#mpQ').oninput=e=>{mp.q=e.target.value.toLowerCase();renderPicker()};
+$('#mpProv').onchange=e=>{mp.prov=e.target.value;renderPicker()};
+$$('#mpCaps .cc').forEach(b=>b.onclick=()=>{const c=b.dataset.cap;mp.caps.has(c)?mp.caps.delete(c):mp.caps.add(c);b.classList.toggle('on');renderPicker()});
+$$('#mpTiers .cc').forEach(b=>b.onclick=()=>{const t=b.dataset.t;mp.tiers.has(t)?mp.tiers.delete(t):mp.tiers.add(t);b.classList.toggle('on');renderPicker()});
+$$('#mpPaid button').forEach(b=>b.onclick=()=>{$$('#mpPaid button').forEach(x=>x.classList.toggle('on',x===b));mp.paid=b.dataset.p;renderPicker()});
+$('#mpList').onclick=e=>{const r=e.target.closest('[data-mi]');if(r){mp.sel=r.dataset.mi;renderPicker()}};
+
+// ── versioni ──
+const V=[];for(let n=12;n>=1;n--)V.push({n,act:n===12,live:n===10,empty:n===2,model:n>6?'deepseek-v3.2':'qwen3-coder',t:`${8+Math.floor(n/2)}:${(n*7%60+'').padStart(2,'0')}`,tok:(9000+n*430).toLocaleString('it-IT'),what:['Prima bozza','Struttura','Colori caldi','Font serif','Hero con foto','Sezione colazioni','Modulo prenotazione','Footer','Mobile','Galleria','Logo nuovo','Titolo hero più corto'][n-1]});
+let viewing=12, activeV=12;
+function renderVersions(){
+ $('#vlist').innerHTML=V.map(v=>`<div class="vr ${v.n===viewing?'chosen':''} ${v.n===activeV?'act':''}" data-v="${v.n}">
+  <span class="tm" style="background:${v.empty?'repeating-linear-gradient(45deg,var(--surface-3) 0 4px,var(--surface) 4px 8px)':'linear-gradient(135deg,#fef3c7,'+(v.n>8?'#fca5a5':'#fde68a')+')'}"></span>
+  <span class="n">v${v.n}</span><span class="m">${v.what}<small>${v.t} · ${v.model} · ${v.tok} tok</small></span>
+  ${v.n===activeV?'<span class="pill ok">attiva</span>':''}${v.live?'<span class="pill pri"><svg class="i xs" data-i="globe"></svg>online</span>':''}${v.empty?'<span class="pill bad">vuota</span>':''}
+  <button class="ib del tt" data-tip="Elimina questa versione" data-del="${v.n}"><svg class="i xs" data-i="trash"></svg></button>
+  <div class="cf" data-cf="${v.n}">Eliminare la v${v.n}?<button class="btn mini" data-nodel style="margin-left:auto">Annulla</button><button class="btn mini" style="background:var(--bad);border-color:var(--bad);color:#fff" data-yesdel="${v.n}">Elimina</button></div>
+ </div>`).join('');paintIcons($('#vlist'));
+}
+function goVersion(n,activate=true){viewing=n;if(activate)activeV=n;$('#urlV').textContent='v'+n;$('#liveCur').textContent='v'+n;
+ const old=n!==12;$('#nBranch').classList.toggle('on',old);$('#nBranch span').textContent=`Stai lavorando sulla v${n}, non sull'ultima (v12): la prossima modifica crea un nuovo ramo.`;
+ renderVersions();refreshPrev();}
+$('#vlist').onclick=e=>{
+ const d=e.target.closest('[data-del]');if(d){e.stopPropagation();$(`[data-cf="${d.dataset.del}"]`).classList.add('on');return}
+ if(e.target.closest('[data-nodel]')){e.stopPropagation();e.target.closest('.cf').classList.remove('on');return}
+ const y=e.target.closest('[data-yesdel]');if(y){e.stopPropagation();const i=V.findIndex(v=>v.n==y.dataset.yesdel);V.splice(i,1);renderVersions();toast('Versione eliminata');return}
+ if(e.target.closest('.cf'))return;
+ const r=e.target.closest('[data-v]');if(r){goVersion(+r.dataset.v);toast(`v${r.dataset.v} aperta e resa attiva`)}
+};
+
+// ── codice ──
+const CODE={
+ html:`<span class="c">&lt;!-- index.html · v12 --&gt;</span>
+&lt;<span class="k">header</span> <span class="a">class</span>=<span class="s">"top"</span>&gt;
+  &lt;<span class="k">b</span>&gt;Aurora&lt;/<span class="k">b</span>&gt;
+  &lt;<span class="k">nav</span>&gt;…&lt;/<span class="k">nav</span>&gt;
+&lt;/<span class="k">header</span>&gt;
+&lt;<span class="k">section</span> <span class="a">class</span>=<span class="s">"hero"</span>&gt;
+  &lt;<span class="k">h2</span> <span class="a">class</span>=<span class="s">"hero-title"</span>&gt;Dolci fatti all'alba, ogni giorno.&lt;/<span class="k">h2</span>&gt;
+  &lt;<span class="k">p</span> <span class="a">class</span>=<span class="s">"hero-sub"</span>&gt;Pasticceria artigianale in via Saragozza…&lt;/<span class="k">p</span>&gt;
+  &lt;<span class="k">a</span> <span class="a">class</span>=<span class="s">"cta"</span> <span class="a">href</span>=<span class="s">"#prenota"</span>&gt;Prenota una torta&lt;/<span class="k">a</span>&gt;
+&lt;/<span class="k">section</span>&gt;`,
+ css:`<span class="k">.hero</span>{display:grid;grid-template-columns:1.1fr 1fr;gap:22px}
+<span class="k">.hero-title</span>{font-family:Georgia,serif;font-size:<span class="s">clamp(28px,5vw,44px)</span>}
+<span class="k">@media</span> (max-width:640px){ <span class="k">.hero</span>{grid-template-columns:1fr} }`,
+ js:`<span class="k">const</span> form = document.querySelector(<span class="s">'#prenota'</span>);
+form.addEventListener(<span class="s">'submit'</span>, <span class="k">async</span> e => {
+  e.preventDefault();
+  <span class="k">await</span> Andy.data.add(<span class="s">'prenotazioni'</span>, Object.fromEntries(<span class="k">new</span> FormData(form)));
+});`};
+let fs=13, dtab='html';
+function openDrawer(tab){$('#drawer').classList.add('on');setDTab(tab);setLayout(curLayout);$('#codeBtn').classList.toggle('on',tab!=='prompt')}
+function setDTab(t){dtab=t;$$('#dtabsx button').forEach(b=>b.classList.toggle('on',b.dataset.c===t));
+ const isP=t==='prompt';$('#codepre').style.display=isP?'none':'';$('#promptv').classList.toggle('on',isP);$('.codeonly').style.display=isP?'none':'inline-flex';
+ if(!isP)$('#codepre').innerHTML=CODE[t];$('.dstatus span:last-child').textContent=isP?'Sola lettura':t.toUpperCase()+' · UTF-8';}
+let curLayout='below';
+function setLayout(l){curLayout=l;$$('#dlayout button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
+ const st=$('#stage'),sm=$('#stagemain'),dr=$('#drawer');
+ st.classList.toggle('d-side',l==='side');st.classList.toggle('d-full',l==='full');
+ sm.style.flexDirection=l==='below'?'column':'row';sm.classList.toggle('side-by-side',l==='side');
+ dr.classList.toggle('below',l==='below');dr.style.flex=l==='side'?'1 1 50%':l==='full'?'1':'';
+ $('#backPrev').style.display=l==='full'&&dr.classList.contains('on')?'inline-flex':'none';placeDock();}
+function placeDock(){const d=$('#dock'),open=$('#drawer').classList.contains('on');d.style.left=open&&curLayout==='side'?'25%':'50%';d.style.bottom=open&&curLayout==='below'?'calc(46% + 12px)':open&&curLayout==='full'?'34px':'16px'}
+function closeDrawer(){$('#drawer').classList.remove('on');$('#stage').classList.remove('d-side','d-full');$('#stagemain').style.flexDirection='column';$('#backPrev').style.display='none';$('#codeBtn').classList.remove('on');placeDock()}
+$$('#dtabsx button').forEach(b=>b.onclick=()=>setDTab(b.dataset.c));
+$$('#dlayout button').forEach(b=>b.onclick=()=>setLayout(b.dataset.l));
+$('#codepre').oninput=()=>{$('#dirty').classList.add('on');$('#pdot').classList.add('on')};
+$('#codepre').onmouseup=()=>{const s=getSelection().toString();if(s.length>3){$('#curpos').textContent='Selezione righe 6-8';setCtx('code')}else $('#curpos').textContent='Riga 7, col 12'};
+
+// ── modalità tela ──
+let mode='nav';
+function applyMode(b){mode=b.dataset.m;$$('#modes button').forEach(x=>x.classList.toggle('on',x===b));
+ const f=$('#frame');f.classList.toggle('m-sel',mode==='sel');f.classList.toggle('m-edit',mode==='edit');
+ $$('#site [data-ed]').forEach(el=>el.contentEditable=mode==='edit');
+ $('#dock').classList.toggle('editing',mode==='edit');$('#ihint').classList.toggle('on',mode==='sel'&&!picked);
+ $('#imgpop').classList.remove('on');if(mode!=='sel')clearSel();if(window.afterMode)afterMode();}
+$$('#modes button').forEach(b=>b.onclick=()=>requestMode(b));
+let picked=null;
+$('#site').addEventListener('click',e=>{
+ if(mode==='sel'){const el=e.target.closest('[data-el]');if(!el)return;e.preventDefault();$$('#site .picked').forEach(x=>x.classList.remove('picked'));el.classList.add('picked');picked=el.dataset.el;$('#ihint').classList.remove('on');setCtx('el');$('#ta').focus()}
+ else if(mode==='edit'){const img=e.target.closest('#heroImg');if(img){const r=img.getBoundingClientRect(),w=$('.canvasw').getBoundingClientRect();const p=$('#imgpop');p.style.left=(r.left-w.left+$('.canvasw').scrollLeft+10)+'px';p.style.top=(r.top-w.top+$('.canvasw').scrollTop+10)+'px';p.classList.add('on')}else e.preventDefault()}
+ else{if(e.target.closest('a'))e.preventDefault()}
+});
+$('#site').addEventListener('input',()=>$('#pdot').classList.add('on'));
+function setCtx(kind){
+ $$('#ctxr .cx.pk').forEach(x=>x.remove());
+ const html=kind==='el'?`<span class="cx pk"><svg class="i xs" data-i="pointer"></svg>Elemento: <code>${picked}</code><button class="lk" data-act="copyjson" title="Copia JSON metadati elemento selezionato">Copia JSON</button><button class="xx" data-act="clearsel" title="Rimuovi selezione elemento"><svg class="i xs" data-i="x"></svg></button></span>`
+  :`<span class="cx pk"><svg class="i xs" data-i="code"></svg>${dtab.toUpperCase()} righe 6–8<button class="xx" data-act="clearsel" title="Rimuovi selezione codice"><svg class="i xs" data-i="x"></svg></button></span>`;
+ $('#ctxr').insertAdjacentHTML('afterbegin',html);paintIcons($('#ctxr'));
+ $('#ta').placeholder=kind==='el'?`Descrivi la modifica per ${picked}…`:'Descrivi la modifica per le righe selezionate…';
+}
+function clearSel(){picked=null;$$('#site .picked').forEach(x=>x.classList.remove('picked'));$$('#ctxr .cx.pk').forEach(x=>x.remove());$('#ta').placeholder='Scrivi cosa vuoi realizzare… (puoi trascinare qui file e immagini)';if(mode==='sel')$('#ihint').classList.add('on')}
+$$('#vp button').forEach(b=>b.onclick=()=>{$$('#vp button').forEach(x=>x.classList.toggle('on',x===b));$('#frame').className='bframe '+b.dataset.vp+(mode==='sel'?' m-sel':mode==='edit'?' m-edit':'')});
+function refreshPrev(){$('#refresh').classList.add('on');setTimeout(()=>$('#refresh').classList.remove('on'),900)}
+
+// ── composer ──
+const ta=$('#ta');let origText=null;
+ta.oninput=()=>{$('#clrBtn').classList.toggle('on',!!ta.value.trim())};
+ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+$('#clrBtn').onclick=()=>{ta.value='';origText=null;$('#restBtn').classList.remove('on');ta.oninput()};
+$('#autoBtn').onclick=()=>{const on=$('#autoBtn').classList.toggle('on');$('#optBtn').classList.toggle('on',!on);if(on)$('#restBtn').classList.remove('on');$('#autoBtn').dataset.tip=on?"Auto-ottimizzazione attiva: il prompt viene migliorato prima dell'invio":"Auto-ottimizzazione disattiva: il prompt parte così com'è"};
+$('#optBtn').onclick=()=>{if(!ta.value.trim()){ta.value='orari nel footer';}origText=ta.value;ta.value='Aggiungi nel footer una sezione «Orari» a due colonne (giorni / fasce orarie), coerente con palette calda e font serif esistenti. Mantieni il resto invariato.';$('#restBtn').classList.add('on');ta.oninput()};
+$('#restBtn').onclick=()=>{if(origText!=null)ta.value=origText;origText=null;$('#restBtn').classList.remove('on')};
+$('#micBtn').onclick=()=>{const on=$('#micBtn').classList.toggle('on');$('#vstat').classList.toggle('on',on);$('#micBtn').innerHTML=`<svg class="i s" data-i="${on?'stop':'mic'}"></svg>`;$('#micBtn').dataset.tip=on?'Ferma la dettatura':'Detta il prompt con il microfono';paintIcons($('#micBtn'))};
+let sending=false,genT;
+function send(force){if(sending){stopGen();return}if(!ta.value.trim()&&!force){ta.focus();return}
+ sending=true;$('#stream').classList.add('on');const sb=$('#sendBtn');sb.classList.add('stop');sb.innerHTML='<svg class="i s" data-i="stop"></svg>';sb.dataset.tip='Interrompi la generazione in corso';paintIcons(sb);
+ ta.value='';ta.oninput();$('#msgs').scrollTop=1e5;$('#streamSt').textContent='Connessione al provider…';
+ setTimeout(()=>$('#streamSt').textContent='Ragionamento…',900);setTimeout(()=>$('#streamSt').textContent='Risposta in corso…',2400);
+ genT=setTimeout(()=>{stopGen();refreshPrev();toast('v13 creata')},6000)}
+function stopGen(){sending=false;clearTimeout(genT);$('#stream').classList.remove('on');const sb=$('#sendBtn');sb.classList.remove('stop');sb.innerHTML='<svg class="i s" data-i="up"></svg>';sb.dataset.tip='Invia (Invio)';paintIcons(sb)}
+$('#sendBtn').onclick=()=>send();
+const msgs=$('#msgs');msgs.onscroll=()=>$('#toBottom').classList.toggle('on',msgs.scrollHeight-msgs.scrollTop-msgs.clientHeight>60);
+$('#toBottom').onclick=()=>msgs.scrollTo({top:1e5,behavior:'smooth'});
+const cmp=$('#cmp');let dragT;
+cmp.ondragover=e=>{e.preventDefault();$('#dropov').classList.add('on')};cmp.ondragleave=()=>$('#dropov').classList.remove('on');cmp.ondrop=e=>{e.preventDefault();$('#dropov').classList.remove('on');addAttach('foto-vetrina.jpg')};
+function addAttach(n){$('#ctxr').insertAdjacentHTML('beforeend',`<span class="cx"><svg class="i xs" data-i="${/jpg|png/.test(n)?'image':'file'}"></svg>${n}<button class="xx" data-act="rm" title="Rimuovi allegato"><svg class="i xs" data-i="x"></svg></button></span>`);paintIcons($('#ctxr'));const c=$$('#ctxr .cx:not(.pk):not(.sug)').length;$('.cmeta span').textContent=c+'/10 allegati nel progetto'}
+
+// ── panel rail ──
+$$('.rail [data-panel]').forEach(b=>b.onclick=()=>{$$('.rail [data-panel]').forEach(x=>x.classList.toggle('on',x===b));$$('.sidep').forEach(p=>p.classList.toggle('on',p.id==='sp-'+b.dataset.panel));$('#side').style.display='';});
+$$('#dtabs button').forEach(b=>b.onclick=()=>{$$('#dtabs button').forEach(x=>x.classList.toggle('on',x===b));$$('#sp-learn .dpane').forEach(p=>{const on=p.id==='d-'+b.dataset.d;p.classList.toggle('on',on);if(p.id==='d-ask')p.style.display=on?'flex':'none'})});
+
+// ── hub ──
+function openHub(tab){const map={info:'info',brief:'brief',dati:'dati.moduli',analytics:'analytics',media:'media',impost:'impost',costi:'costi'};$('#hubFrame').src='hub.html?embed=1#'+(map[tab]||'info');$('#md-hub').classList.add('on')}
+window.addEventListener('message',e=>{if(e.data==='closeHub')$('#md-hub').classList.remove('on')});
+$('#md-hub').addEventListener('click',e=>{if(e.target.id==='md-hub')e.currentTarget.classList.remove('on')});
+
+// ── slug ──
+$('#slugIn').oninput=e=>{const v=e.target.value.trim(),c=$('#slugChk');c.className='chk';
+ if(!v){c.textContent='';return}if(!/^[a-z0-9-]{3,30}$/.test(v)){c.classList.add('warn');c.textContent='⚠ Formato non valido'}else if(['admin','api','www'].includes(v)){c.classList.add('warn');c.textContent='⚠ Nome riservato'}else if(v==='pizzeria'){c.classList.add('bad');c.textContent='✗ Già in uso'}else{c.classList.add('ok');c.textContent='✓ Disponibile'}};
+$('#zipData').onchange=e=>{$('#zipDecl').style.display=e.target.checked?'block':'none';$('#zipGo').textContent=e.target.checked?'Esporta sito e dati':'Esporta il sito';$('#zipGo').disabled=e.target.checked&&!$('#zipAcc').checked};
+$('#zipAcc').onchange=e=>{$('#zipGo').disabled=!e.target.checked};
+
+// ── azioni delegate ──
+document.addEventListener('click',e=>{
+ const o=e.target.closest('[data-open]');if(o){closeMenus();if(o.dataset.open==='md-models'){mp.sel=current;renderPicker()}$('#'+o.dataset.open).classList.add('on');return}
+ if(e.target.closest('[data-close]')||e.target.classList.contains('xm')){const m=e.target.closest('.xm');m&&m.classList.remove('on');return}
+ const h=e.target.closest('[data-hub]');if(h){closeMenus();openHub(h.dataset.hub);return}
+ const t=e.target.closest('[data-toast]');if(t){closeMenus();toast(t.dataset.toast);return}
+ const p=e.target.closest('[data-pick]');if(p){pickModel(p.dataset.pick);return}
+ const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act;
+ ({
+  openmodels(){closeMenus();mp.sel=current;renderPicker();$('#md-models').classList.add('on')},
+  mpuse(){pickModel(mp.sel);$('#md-models').classList.remove('on')},
+  code(){$('#drawer').classList.contains('on')&&dtab!=='prompt'?closeDrawer():openDrawer(dtab==='prompt'?'html':dtab)},
+  prompt(){openDrawer('prompt')},
+  closedrawer:closeDrawer,
+  backprev(){setLayout('below');$('#pdot').classList.remove('on');refreshPrev()},
+  'fs-'(){fs=Math.max(10,fs-1);$('#fsv').textContent=fs;$('#codepre').style.fontSize=fs+'px'},
+  'fs+'(){fs=Math.min(28,fs+1);$('#fsv').textContent=fs;$('#codepre').style.fontSize=fs+'px'},
+  savecode(){$('#dirty').classList.remove('on');toast('Salvata come v13 (attiva)');refreshPrev()},
+  saveedit(){toast('Modifiche salvate come nuova versione');refreshPrev()},
+  closeimg(){$('#imgpop').classList.remove('on')},
+  copyjson(){toast('JSON dell\'elemento copiato')},
+  clearsel:clearSel,
+  rm(){a.closest('.cx').remove()},
+  attach(){addAttach('menu-natale.docx')},
+  copymsg(){toast('Messaggio copiato')},
+  copylink(){toast('✓ Link copiato')},
+  slug(){$('#slugRow').classList.toggle('on')},
+  slugsave(){$('#slugRow').classList.remove('on');$('#pubUrl').textContent=$('#slugIn').value+'.andy.site';toast('Indirizzo salvato')},
+  slugrm(){$('#slugIn').value='';$('#slugRow').classList.remove('on');$('#pubUrl').textContent='aurora-8f2c1a.andy.site';toast('Slug rimosso')},
+  publish(){closeMenus();$('#staleRow').style.display='none';$('#pubDot').style.display='none';$('#liveChip').classList.remove('stale');$('#liveChip').innerHTML='<span class="dot"></span>Online v12';$('#pubBtn').firstChild.nextSibling.textContent='Aggiorna sito';toast('Sito aggiornato alla v12')},
+  unpublish(){closeMenus();$('#liveChip').innerHTML='<span class="dot" style="color:var(--faint)"></span>Non pubblicato';$('#pubDot').style.display='none';toast('Sito rimosso dal web')},
+  reload:refreshPrev,
+  recover(){goVersion(activeV);$('#oldbar').classList.remove('on');$('#recoverBtn').style.display='none'},
+  gover(){viewOld(+a.dataset.v)},
+  collapse(){const s=$('#side');s.style.display=s.style.display==='none'?'':'none'},
+  'sim-gen'(){closeMenus();ta.value='Aggiungi gli orari nel footer';send()},
+  'sim-key'(){closeMenus();$('#nKey').classList.toggle('on')},
+  'sim-pipe'(){closeMenus();$('#pipeChip').classList.toggle('on')},
+  'sim-old'(){closeMenus();goVersion(9);viewOld(8);toast('Attiva la v9, stai guardando la v8')},
+  'sim-recovery'(){closeMenus();$('#nRecovery').classList.toggle('on');ta.value='[Ripresa] Continua la generazione della galleria torte da dove si era interrotta.';ta.oninput()},
+  'sim-drop'(){closeMenus();$('#dropov').classList.add('on');setTimeout(()=>{$('#dropov').classList.remove('on');addAttach('foto-vetrina.jpg')},1400)},
+ }[act]||(()=>{}))();
+});
+function viewOld(n){viewing=n;$('#oldbar .btn').textContent='Torna alla v'+activeV;$('#urlV').textContent='v'+n;$('#oldbar').classList.toggle('on',n!==activeV);$('#oldbar').firstChild.nextSibling.textContent=`Stai guardando la v${n}, non l'ultima versione`;$('#recoverBtn').style.display=n!==activeV?'inline-flex':'none';renderVersions();refreshPrev()}
+
+// ── mockup chrome ──
+$$('.mk [data-view]').forEach(b=>b.onclick=()=>{$$('.mk [data-view]').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.view))});
+$('#notesToggle').onchange=e=>document.body.classList.toggle('notes',e.target.checked);
+
+// ── mappa "Dove è finito cosa" ──
+const X='DA DECIDERE';
+const MAP=[
+['Intestazione del workspace (WorkspaceHeader)',[
+ ['← Dashboard','Barra globale: logo Andy, e nella barra del workspace il link «Progetti ›»'],
+ ['Nome progetto (header)','Barra del workspace: nome del progetto, che è anche il menu del Project Hub'],
+ ['Rotella «Configura progetto» (header)','Rail → «Progetto» (in alto, dopo Impara) e menu del nome: aprono lo stesso Project Hub'],
+ ['Interruttore Build / Didact','Rail: «Chat» (Build) e «Impara» (Didattica). Il modello resta quello della sessione in entrambi'],
+ ['Badge costo progetto (CostBadge)','Barra del workspace: chip «€ 1,24» con popover di riepilogo'],
+ ['Clic sul costo → registro costi','Popover del costo → «Registro costi ›»'],
+ ['Pulsante notifiche del workspace (spinner + contatore)','Solo la campanella della barra globale, stesso pannello'],
+]],
+['Intestazione della chat',[
+ ['Titolo «Chat di Progetto»','Titolo corto «Chat» nel pannello + etichetta «Costruisci»',X+': serve ancora un titolo, ora che la rail dice dove sei?'],
+ ['Selettore provider/modello (ProviderModelPicker) largo 18rem','Chip del modello nel composer: Automatico + 5 recenti con fascia di prezzo; «Tutti i modelli…» apre la modale completa'],
+ ['Picker: ricerca','Modale «Tutti i modelli» → campo di ricerca'],
+ ['Picker: raggruppamento per provider','Modale → filtro provider + elenco raggruppato per provider'],
+ ['Picker: chip CHAT / VISION / IMAGE / VIDEO / EMBED','Modale → filtri di capacità (chip) e tag su ogni modello'],
+ ['Picker: fascia di prezzo free / € … €€€€','Modale → filtri di prezzo + tag su ogni modello; prezzo anche nel menu rapido'],
+ ['Picker: «Hide free»','Modale → segmento Tutti / Gratuiti / A pagamento'],
+ ['Nome progetto + rotella (duplicato nella chat)','Rimosso il doppione: resta il nome nella barra del workspace (stesse funzioni)'],
+ ['Avviso chiave API del provider mancante','Banner rosso sopra il composer con «Cambia modello»'],
+ ['Etichetta «Optimize prompt usa provider · modello»','Tooltip del pulsante «Auto» / «Ottimizza»'],
+ ['Avviso «Pipeline attiva · preconfigurata per i prossimi messaggi»','Etichetta «Pipeline» accanto al chip del modello (tooltip con i dettagli)'],
+]],
+['Messaggi',[
+ ['Caricamento conversazione','Invariato, nel pannello Chat'],
+ ['Copia messaggio','Icona copia sotto la risposta (riga grigia che si accende al passaggio)'],
+ ['Badge errore + «Nessuna versione salvata…»','Invariato: risposta con bordo rosso, pill «Errore» e testo esplicativo'],
+ ['Badge operazione (⚙ focus patch, ecc.)','Etichetta viola in testa alla risposta («Modifica mirata · selettore»)'],
+ ['«Prossimi passi»','Invariato, ora cliccabili come suggerimenti'],
+ ['Badge ℹ dettagli richiesta (tooltip: flusso, target, provider, modello, token, tempo, costi, parse…)','Riga sotto la risposta: «ℹ 3/3 media» apre lo stesso riepilogo in un popover'],
+ ['Pulsante «Dettagli» → dialog Esito generazione (media, artifact, traccia tecnica)','Riga sotto la risposta: «Dettagli» apre la stessa modale; anche dal popover del costo'],
+ ['(nuovo) Scheda versione nella risposta','Ogni risposta che crea codice mostra «vN»: un clic apre quella versione',''],
+ ['Riquadro streaming: stato, file in contesto, ragionamento, bozza, spinner, contatore token','Invariato nella chat; l\'invio diventa Stop'],
+ ['Conversazione vuota («Apri una conversazione…»)','Invariato'],
+ ['Errore generico','Invariato, in fondo ai messaggi'],
+ ['Torna in fondo alla chat','Pulsante tondo in basso a destra nei messaggi'],
+ ['Divisore verticale messaggi / composer','Maniglia sul bordo alto del composer (oltre all\'altezza automatica)'],
+ ['Avviso ramo («Stai lavorando su vX, non l\'ultima…»)','Banner giallo sopra il composer + barra gialla nella cornice dell\'anteprima'],
+ ['Avviso contesto recuperato da generazione interrotta','Banner viola sopra il composer (invariato)'],
+]],
+['Composer',[
+ ['Overlay «Trascina qui per allegare»','Invariato sul composer'],
+ ['Area di testo (Invio invia, Maiusc+Invio a capo)','Invariata; il placeholder cambia per l\'elemento selezionato'],
+ ['Graffetta allega (PDF, DOCX, TXT, MD, immagini…)','Icona graffetta, prima della barra del composer'],
+ ['Microfono / ferma dettatura','Icona microfono accanto alla graffetta; diventa Stop rosso'],
+ ['Striscia fissa «Trascina file qui o usa la graffetta…»','Nel placeholder del testo e nel tooltip della graffetta'],
+ ['Allegati chat n/max + rimuovi','Chip sopra il testo con ×; contatore «2/10 allegati» sotto il composer'],
+ ['Suggerimenti immagine: Usa come logo / sfondo / icona + Ignora','Chip gialli sopra il testo'],
+ ['Barra stato voce / errori microfono','Riga rossa «Ascolto in corso…» sotto il testo'],
+ ['Elemento selezionato + «Copia JSON» + ×','Chip viola sopra il testo con «Copia JSON» e ×'],
+ ['Selezione di codice (LANG righe a–b) + ×','Chip viola sopra il testo'],
+ ['Suggerimento Inspect («Clicca un elemento…»)','Pillola in cima alla tela in modalità «Seleziona»'],
+ ['Pannello «Strumenti immagine in EDIT» + Chiudi','Modifica → clic su un\'immagine (nella pagina o nel pannello Immagini) → scheda immagine grande; Chiudi = ×'],
+ ['Gen image AI','Scheda immagine → «Genera con AI» (descrizione suggerita modificabile, modello, dimensione, passi, salva in); generazione in background, risultato da approvare / scartare / rigenerare'],
+ ['Regenerate stock','Scheda immagine → «Foto stock» → Nuova foto stock (da approvare)'],
+ ['Image Gallery','Scheda immagine → «Galleria» (recenti, progetto, le mie, globali, altri progetti, carica)'],
+ ['Dialog Strumenti AI immagini (genera, galleria, avanzate: salva in, modello, size, steps, fit, repeat, filtro, opacità, applica stili)','Scheda immagine: schede Genera con AI · Galleria · Foto stock · Stile (adattamento, ripetizione, filtro, opacità, applica stili attuali)'],
+ ['ℹ ultima richiesta (sotto il composer)','Popover del costo → «Ultima richiesta» + «Dettagli richiesta»'],
+ ['«optimizer: n run · €»','Popover del costo → riga «Ottimizzatore prompt · n esecuzioni»'],
+ ['Cancella prompt','Icona gomma, compare solo con testo'],
+ ['Interruttore Auto-ottimizza ON/OFF','Chip «✦ Auto» (acceso = viola)'],
+ ['Optimize prompt (manuale)','Pulsante «Ottimizza», solo con Auto spento'],
+ ['Ripristina originale','Pulsante «Originale», solo dopo un\'ottimizzazione'],
+ ['⏹ Stop','Il pulsante Invia diventa Stop rosso durante la generazione'],
+ ['Invia','Pulsante tondo viola'],
+]],
+['Dialog che si aprono da soli',[
+ ['Codice non salvato (Annulla / Invia senza / Salva e invia)','Invariato (Simula stato → dialog)'],
+ ['Contesto troppo grande → scegli modello e reinvia','Invariato'],
+ ['Errore del provider LLM','Invariato'],
+ ['Approvazione dati prima di pubblicare (SiteDataApprovalDialog)','Invariato, parte da «Pubblica»'],
+ ['Galleria media (MediaPickerDialog)','Scheda immagine → «Galleria»'],
+]],
+['Modalità didattica (DidacticPanel)',[
+ ['Scheda Analisi','Rail → Impara → «Analisi»'],
+ ['Scheda Quiz (con contatore, disattiva senza analisi)','Impara → «Quiz 8»'],
+ ['Scheda Chiedi','Impara → «Chiedi», con il chip del modello della sessione'],
+ ['Badge «Da rigenerare»','Intestazione di Impara'],
+ ['Genera / rigenera analisi + fasi di avanzamento + avviso «argomenti insufficienti»','Intestazione di Impara → «Rigenera analisi»'],
+ ['Clic su un argomento → evidenzia il codice','Invariato: apre il cassetto codice sulla scheda giusta'],
+]],
+['Layout',[
+ ['Divisore orizzontale chat / anteprima','Bordo destro del pannello laterale (trascinabile)'],
+ ['(nuovo) Comprimi il pannello laterale','Icona in fondo alla rail: la tela a tutto schermo',''],
+]],
+['Intestazione dell\'anteprima',[
+ ['Badge provider','Cornice del browser → (i) → Provider'],
+ ['Badge modello','Cornice → (i) → Modello'],
+ ['Badge qualità','Cornice → (i) → Qualità',X+': mostrarla ai non esperti o solo in (i)?'],
+ ['Badge «Dati di esempio»','Pill gialla visibile nella cornice'],
+ ['Badge «Anteprima dati non disponibile»','Stessa posizione della pill «Dati di esempio», in rosso'],
+ ['⬇ ZIP → Esporta ZIP (includi dati, dichiarazione, accetta)','Icona download nella barra del workspace → «Esporta ZIP…»; anche da Hub → Dati'],
+ ['📷 Cattura → JPG / PDF','Icona download → «Immagine JPG» / «Documento PDF»'],
+ ['🌐 Pubblica / 🔄 Aggiorna / ⚠ Errore','Pulsante primario «Pubblica» / «Aggiorna sito» con pallino giallo; l\'errore va nella pill'],
+ ['Cronologia versioni (vN + modello) ▾','Rail → «Versioni» (pannello intero) + versione nella barra URL della cornice'],
+ ['Recupera (torna alla versione attiva)','«Torna all\'attiva» nel pannello Versioni e «Torna alla v12» nella cornice'],
+]],
+['Cronologia versioni (SnapshotHistoryPanel)',[
+ ['Intestazione «Cronologia · N versioni»','Titolo «Versioni · 12» + contatore sulla rail'],
+ ['Riga «🌐 live vX · stai lavorando su vY»','Riga in cima al pannello Versioni'],
+ ['Clic su una versione = apri e rendi attiva','Invariato (clic sulla riga)'],
+ ['Badge «attiva», «🌐 live», «vuota»','Pill accanto a ogni riga + miniatura'],
+ ['Ora, modello, token di ogni versione','Seconda riga piccola'],
+ ['Elimina versione + conferma','Cestino al passaggio + conferma dentro la riga'],
+]],
+['Riga delle schede dell\'anteprima',[
+ ['PREVIEW (+ pallino «anteprima da aggiornare»)','È la tela, sempre visibile; in «Solo codice» compare «Anteprima» con pallino nel dock'],
+ ['HTML / CSS / JS','Dock → icona codice: cassetto con schede HTML / CSS / JS'],
+ ['🔍 PROMPT','Dock → icona livelli, o scheda «Prompt» nel cassetto'],
+ ['Split view','Cassetto → Posizione: Sotto · A destra (come Ispeziona di Chrome) · Solo codice · Finestra separata'],
+ ['◎ Inspect','Dock → «Seleziona»'],
+ ['✎ EDIT Light','Dock → «Modifica»'],
+ ['💾 Salva EDIT','Dock → «Salva come versione» (solo in Modifica)'],
+ ['Etichetta cursore / selezione dell\'editor','Barra di stato in fondo al cassetto'],
+ ['PROGETTO (Project Hub)','Rail → «Progetto» e menu del nome: lo stesso Project Hub della dashboard (nessuna copia)'],
+]],
+['Banda «pubblicato»',[
+ ['Badge live (vN)','Pill «Online · v10» nella barra del workspace e nel popover'],
+ ['URL pubblico','Popover Pubblica → riga URL'],
+ ['URL beta / /p/id permanente','Popover → seconda riga'],
+ ['📋 Copia link','Popover → icona copia'],
+ ['Imposta / modifica slug','Popover → «Modifica indirizzo (slug)»'],
+ ['Rimuovi (ritira la pubblicazione)','Popover → «Rimuovi dal web» (rosso, in basso a sinistra)'],
+ ['⚠ online vX, attiva vY + Aggiorna','Pallino giallo sul pulsante, chip «da aggiornare» e riga gialla nel popover'],
+ ['Editor slug: campo, verifica (disponibile, in uso, non valido, riservato, errore), Salva, Rimuovi slug, Annulla','Popover → riquadro slug, stessi stati'],
+]],
+['Area dell\'anteprima',[
+ ['Selettore dispositivo Desktop / Tablet 820×1180 / Mobile 390×844','Dock → tre icone (dimensioni nel tooltip)'],
+ ['Messaggio «Nessun codice generato»','Invariato sulla tela vuota'],
+ ['Overlay «Aggiornamento preview…»','Invariato dentro la cornice'],
+ ['Elenco media in EDIT (filtri Immagini / Sfondi, ↻ rileggi, selezione)','Dock → «Immagini 6» sempre visibile (bloccato fuori da Modifica; un clic entra in Modifica) → pannello con miniature grandi, filtri, rileggi, coda delle generazioni'],
+ ['(nuovo) Pagina corrente nei siti multipagina','Menu «Home ▾» nella cornice del browser',X+': esiste già un selettore pagine? Se no, è una funzione nuova'],
+]],
+['Editor di codice',[
+ ['✦ Beautify','Cassetto → icona graffe'],
+ ['Suggerimento scorciatoie (Ctrl+rotella, Alt+Maiusc+F)','Cassetto → icona tastiera (tooltip)'],
+ ['💾 Salva versione','Cassetto → «Salva versione»'],
+ ['A− / dimensione / A+','Cassetto → controllo dimensione carattere'],
+ ['Monaco (minimappa, formattazione automatica all\'apertura)','Invariato'],
+]],
+['Prompt (SessionInspectorPanel)',[
+ ['Blocchi Vibe, Zero Effort, Generazione, Conversazione','Cassetto → scheda «Prompt», blocchi richiudibili'],
+ ['Livelli A–E, W e policy','Dentro il blocco Generazione'],
+ ['↻ Ricarica','In cima alla scheda Prompt'],
+]],
+['Novità della revisione del 3 dicembre',[
+ ['Cambio modalità con modifiche non salvate','(nuovo) Popover sulla barra strumenti: Salva come versione · Annulla le modifiche (ricarica l\'anteprima) · Resta in Modifica'],
+ ['Uscita dal progetto con modifiche non salvate (UnsavedEditorDialog)','Finestra «Stai uscendo dal progetto»: Salva ed esci · Esci senza salvare · Resta qui; avvisa che le generazioni in corso continuano nelle notifiche. Vale per ← Progetti, menu Esperto, logo'],
+ ['Esperto → Progetto vuoto','Rinominato «Nuovo progetto vuoto · Esci da questo progetto e ne apri uno nuovo»'],
+ ['Barra strumenti dell\'anteprima','Barra fluttuante più grande, con lucchetto: bloccata di default; sbloccata si trascina dai puntini; ribloccata torna al suo posto. Si compatta se l\'anteprima è stretta'],
+]],
+['Project Hub (dialog)',[
+ ['Info (nome, tipo, modello, creato, costo, indirizzo, copertina, accessibilità)','Menu del nome → «Info e impostazioni» / «Accessibilità del sito»'],
+ ['Brief (brief, tag di stile, brand)','Menu del nome → «Brief e stile»'],
+ ['Dati (moduli, notifiche, registro export, Esporta ZIP)','Menu del nome → «Dati raccolti» (con contatore nuovi)'],
+ ['Analytics (visite, costi, eventi, aggiorna, tempo reale)','Menu del nome → «Analytics»'],
+ ['Media (filtro per origine, caricamento)','Menu del nome → «Media»'],
+]],
+];
+let rows=0,flags=[];
+$('#mapBody').innerHTML=MAP.map(([sec,list])=>`<h3>${sec}</h3><table><tr><th>Oggi</th><th>Proposta alternativa</th></tr>${list.map(([a,b,c])=>{rows++;if(c&&c.startsWith(X))flags.push(a);return `<tr><td>${a}</td><td>${c&&c.startsWith(X)?`<span class="da">DA DECIDERE</span>`:''}${b}${c&&c.startsWith(X)?`<br><small class="chg">${c.slice(X.length+2)}</small>`:''}</td></tr>`}).join('')}</table>`).join('');
+$('#mapCount').textContent=`${rows} righe · ${flags.length} da decidere.`;
+
+renderModelMenus();renderVersions();paintIcons();
+</script>
+<style>/* v2-owner-review */
+/* contrast: boxes must read */
+.side,.rail{background:#12141c}
+.cmp{border-color:#4a5170;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.xb{background:#12141c}
+/* chat: who wrote what */
+.cmsgs{gap:18px;padding:12px 14px 16px}
+.um{position:relative;background:rgba(124,116,255,.16);border:1px solid rgba(124,116,255,.38);color:#f1f0ff;font-size:13.5px;line-height:1.5;padding:9px 12px;border-radius:14px 14px 4px 14px;margin-top:16px}
+.um::before{content:"Tu";position:absolute;top:-18px;right:2px;font-size:11.5px;font-weight:600;color:var(--primary-2)}
+.am{position:relative;font-size:13.5px;line-height:1.6;color:#e3e6f0;background:var(--surface);border:1px solid var(--border);border-radius:4px 14px 14px 14px;padding:10px 12px;margin:16px 24px 0 26px}
+.am::before{content:"Andy";position:absolute;top:-18px;left:0;font-size:11.5px;font-weight:600;color:#f39a2e}
+.am::after{content:"";position:absolute;left:-28px;top:-2px;width:22px;height:22px;border-radius:50%;background:#f39a2e url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text x='12' y='17' font-size='14' text-anchor='middle'>🐱</text></svg>") center/18px no-repeat;box-shadow:0 0 0 2px #12141c}
+.mrow{opacity:.75}
+/* preview: full space, no box; fixed sizes centred on the neutral platform background */
+.stage{background:var(--bg)!important}
+.canvasw{padding:0!important}
+.canvasw:not(.fixed) .bframe{border-radius:0!important;box-shadow:none!important}
+.bbar{height:36px;background:#1b1e2b;border-bottom:1px solid var(--border-2);font-size:13px;color:#dfe2ee}
+.canvasw.fixed{padding:24px 24px 96px!important;align-items:flex-start}
+.canvasw.fixed .bframe{border-radius:12px!important;box-shadow:0 0 0 1px var(--border-2),0 20px 60px rgba(0,0,0,.5)!important}
+/* dock: bigger, lockable, draggable */
+.dock{bottom:18px;padding:6px;gap:6px;border-radius:14px;background:rgba(27,30,43,.96);border:1px solid #4a5170;box-shadow:0 14px 40px rgba(0,0,0,.55)}
+.dock .seg button{height:32px;font-size:13px;padding:0 11px}
+.dock .seg.icons button{padding:0 9px}
+.dock .ib{height:34px;min-width:34px}
+.dock .btn{height:34px;font-size:13px}
+.dock .grip{display:none;width:16px;height:34px;cursor:grab;align-items:center;justify-content:center;color:var(--muted)}
+.dock.unlocked .grip{display:flex}
+.dock.unlocked{outline:1px dashed var(--primary);outline-offset:3px}
+.dock.dragging{cursor:grabbing;transition:none}
+.dock .lockb.on{color:var(--primary-2)}
+</style>
+<script>/* v2-owner-review: dock lock/drag, fixed viewport centring */
+I.lock=I.lock||'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>';
+I.unlock='<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>';
+(function(){const d=document.getElementById('dock'),lb=document.getElementById('lockBtn');let locked=true,drag=null;
+ function paint(){lb.innerHTML='<svg class="i s" data-i="'+(locked?'lock':'unlock')+'"></svg>';paintIcons(lb);lb.classList.toggle('on',locked);lb.dataset.tip=locked?'Bloccata in posizione · clic per sbloccare e spostarla':'Sbloccata · trascina dai puntini; clic per bloccarla e riportarla al suo posto'}
+ lb.addEventListener('click',e=>{e.stopPropagation();locked=!locked;d.classList.toggle('unlocked',!locked);if(locked){d.style.left='';d.style.top='';d.style.bottom='';d.style.transform=''}paint()});
+ d.querySelector('.grip').addEventListener('mousedown',e=>{if(locked)return;const r=d.getBoundingClientRect(),pr=d.offsetParent.getBoundingClientRect();drag={dx:e.clientX-r.left,dy:e.clientY-r.top,pr};d.classList.add('dragging');e.preventDefault()});
+ document.addEventListener('mousemove',e=>{if(!drag)return;d.style.transform='none';d.style.bottom='auto';d.style.left=(e.clientX-drag.pr.left-drag.dx)+'px';d.style.top=(e.clientY-drag.pr.top-drag.dy)+'px'});
+ document.addEventListener('mouseup',()=>{if(drag){drag=null;d.classList.remove('dragging')}});
+ paint();
+ const cw=document.querySelector('.canvasw');document.querySelectorAll('#vp [data-vp]').forEach(b=>b.addEventListener('click',()=>cw.classList.toggle('fixed',!!b.dataset.vp)));
+})();</script>
+<style>/* v3-owner-review */
+/* rail */
+.rail{width:64px;gap:4px;padding:10px 0}
+.rail .ib{width:52px;height:50px;flex-direction:column;gap:3px;border-radius:9px;color:#b9bed4}
+.rail .ib svg.i{width:20px;height:20px}
+.rail .ib small{font-size:10.5px;line-height:1;color:inherit}
+.rail .ib{position:relative}.rail .ib .cnt{position:absolute;top:4px;right:7px;left:auto;bottom:auto;width:auto;height:15px;min-width:0;font-size:10px;background:var(--primary);color:#fff;border-radius:99px;padding:0 5px;line-height:15px}
+.rail .ib.on{background:var(--primary-bg);color:#fff}
+.rail .rsep{width:30px;height:1px;background:var(--border-2);margin:4px 0}
+.rail .rproj svg.i{width:26px;height:26px;padding:4px;border-radius:7px;background:var(--surface-3);color:#7dd3fc}
+.rail .rproj:hover svg.i{background:var(--primary);color:#fff}
+/* chat: lighter base, stronger messages */
+.side{background:#191c27!important}
+.cmsgs{background:#191c27}
+.am{background:#262a3b!important;border-color:#3d4460!important;color:#eef0f6!important}
+.um{background:rgba(124,116,255,.26)!important;border-color:rgba(154,148,255,.6)!important;color:#fff!important}
+.cmp{background:#222636!important}
+/* responsive previews: full-bleed only on desktop */
+.canvasw:not(.fixed) .bframe{max-width:none!important}
+.canvasw.fixed .bframe{width:100%}
+/* dock: more presence; larger on big screens */
+.dock{background:rgba(30,33,48,.98)!important;border-color:#5a6283!important}
+.dock .seg{background:#141722}
+@media (min-width:1600px){.dock{padding:8px;gap:8px}.dock .seg button{height:38px;font-size:14px;padding:0 14px}.dock .ib{height:40px;min-width:40px}.dock .btn{height:40px;font-size:14px}.dock svg.i.xs{width:15px;height:15px}}
+.dock.compact .seg button,.dock.compact .imgsbtn{font-size:0;gap:0}.dock.compact .seg button svg,.dock.compact .imgsbtn svg{margin:0}.dock.compact .imgsbtn .ic,.dock.compact .imgsbtn::after{display:none}
+.imgsbtn{position:relative}
+.imgsbtn .ic{font-size:11px;background:var(--surface-3);border-radius:99px;padding:0 6px;margin-left:2px}
+.imgsbtn.locked{opacity:.5}
+.imgsbtn.locked::after{content:"🔒";font-size:10px;margin-left:3px}
+/* images panel */
+.imgpanel{position:absolute;right:12px;top:48px;bottom:84px;width:340px;z-index:25;display:none;flex-direction:column;background:#1e2130;border:1px solid #4a5170;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:10px}
+.imgpanel.on{display:flex}
+.iph{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:13px}
+.ipgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:auto}
+.ipt{border-radius:9px;overflow:hidden;border:1px solid var(--border-2);background:var(--bg);text-align:left;cursor:pointer}
+.ipt:hover{border-color:var(--primary)}
+.ipt i{display:block;aspect-ratio:4/3}
+.ipt span{display:block;padding:5px 7px;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ipq{margin-top:8px}
+.ipq .q{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;background:var(--primary-bg);font-size:12.5px;margin-top:6px}
+/* pending-changes popover above the dock */
+.pendpop{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:40;width:420px;display:none;background:#252a3d;border:1px solid var(--warn);border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.6);padding:12px 14px}
+.pendpop.on{display:block}
+.pendpop::after{content:"";position:absolute;left:calc(50% - 7px);bottom:-7px;width:12px;height:12px;background:#252a3d;border-right:1px solid var(--warn);border-bottom:1px solid var(--warn);transform:rotate(45deg)}
+.pph{display:flex;align-items:center;gap:7px;color:var(--warn);font-size:14px;margin-bottom:4px}
+.pendpop p{font-size:13px;color:var(--muted);margin-bottom:10px}
+.ppa{display:flex;gap:6px;flex-wrap:wrap}
+/* image modal */
+.imggrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.imgbig{border-radius:10px;min-height:300px;background:linear-gradient(135deg,#fdba74,#f472b6 70%,#a855f7);display:flex;align-items:flex-end;padding:10px;color:#fff;font-size:12px}
+.itp{display:none}.itp.on{display:block}
+.flb2{display:block;font-size:12px;color:var(--faint);margin-bottom:4px}
+.ta2{width:100%;min-height:80px;background:var(--bg);border:1px solid var(--border-2);border-radius:8px;padding:8px;font-size:13px;color:var(--text);resize:vertical;outline:0}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.row3 label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--faint)}
+.galg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.galg i{aspect-ratio:4/3;border-radius:7px;border:1px solid var(--border-2);cursor:pointer}.galg i:hover{border-color:var(--primary)}
+.genres{margin-top:12px}
+.genres .gr{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-radius:10px;border:1px solid var(--border-2);background:var(--bg)}
+.genres .gr i{aspect-ratio:16/9;border-radius:7px}
+.genres .gr small{font-size:11.5px;color:var(--faint)}
+.genres .ga{display:flex;gap:6px;grid-column:1/-1}
+.undocked{display:flex;align-items:center;gap:8px;position:absolute;left:12px;bottom:84px;z-index:26;padding:6px 10px;border-radius:8px;background:#1e2130;border:1px solid #4a5170;font-size:12.5px}
+</style>
+<script>/* v3-owner-review behaviour */
+(function(){
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let editDirty=0,snapshot=null,pending=null;
+const site=$('#site');
+// snapshot on entering Modifica, count edits
+window.afterMode=function(){const ib=$('#imgsBtn');ib.classList.toggle('locked',mode!=='edit');if(mode==='edit'&&!snapshot){snapshot=site.innerHTML}if(mode!=='edit')$('#imgPanel').classList.remove('on')};
+site.addEventListener('input',()=>{if(mode==='edit')editDirty++});
+window.requestMode=function(b){
+ if(mode==='edit'&&b.dataset.m!=='edit'&&editDirty>0){pending=b;$('#pendTxt').innerHTML=`Hai cambiato ${editDirty} ${editDirty===1?'testo':'testi'} in Modifica. Cosa vuoi fare prima di passare a <b>${b.textContent.trim()}</b>?`;$('#pendPop').classList.add('on');return}
+ applyMode(b);if(b.dataset.m!=='edit'){snapshot=null;editDirty=0}};
+$('#ppStay').onclick=()=>{$('#pendPop').classList.remove('on');pending=null};
+$('#ppSave').onclick=()=>{$('#pendPop').classList.remove('on');editDirty=0;snapshot=null;toastX('Salvata come v13');if(pending)applyMode(pending);pending=null};
+$('#ppDiscard').onclick=()=>{$('#pendPop').classList.remove('on');if(snapshot)site.innerHTML=snapshot;snapshot=null;editDirty=0;const r=$('.refresh');if(r){r.style.display='grid';setTimeout(()=>r.style.display='',500)}toastX('Modifiche annullate: anteprima ricaricata');if(pending)applyMode(pending);pending=null};
+document.addEventListener('click',e=>{if(e.target.closest('[data-act=saveedit]')){editDirty=0;snapshot=site.innerHTML}},true);
+function toastX(t){const d=document.createElement('div');d.className='toast';d.style.display='block';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
+// Immagini: always visible, locked outside Modifica
+$('#imgsBtn').classList.add('locked');
+$('#imgsBtn').onclick=e=>{e.stopPropagation();if(mode!=='edit'){const eb=$('#modes [data-m=edit]');requestMode(eb)}$('#imgPanel').classList.toggle('on',mode==='edit'?!$('#imgPanel').classList.contains('on')||true:false)};
+$('#ipClose').onclick=()=>$('#imgPanel').classList.remove('on');
+const IM=[['vetrina-tramonto.jpg','sfondo','linear-gradient(135deg,#fdba74,#f472b6 70%,#a855f7)'],['logo-aurora.png','logo','#f5f5f4'],['torta-nuziale.jpg','immagine','linear-gradient(135deg,#fde68a,#fca5a5)'],['lievitati.jpg','immagine','linear-gradient(135deg,#fcd34d,#b45309)'],['colazioni.jpg','immagine','linear-gradient(135deg,#fed7aa,#f97316)'],['texture-carta.png','sfondo','#e7e5e4']];
+$('#ipGrid').innerHTML=IM.map((m,i)=>`<button class="ipt" data-img="${i}"><i style="background:${m[2]}"></i><span>${m[0]} · ${m[1]}</span></button>`).join('');
+function openImg(i){const m=IM[i];$('#imgT').textContent=m[0];$('#imgK').textContent=m[1];$('#imgBig').style.background=m[2];$('#md-img').classList.add('on')}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-img]');if(t)openImg(+t.dataset.img)});
+// clicking the hero image in Modifica opens the same detail (one place, one container)
+site.addEventListener('click',e=>{if(mode==='edit'&&e.target.closest('#heroImg')){e.stopPropagation();$('#imgpop').classList.remove('on');openImg(0)}},true);
+$$('#imgTabs button').forEach(b=>b.onclick=()=>{$$('#imgTabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.itp').forEach(p=>p.classList.toggle('on',p.dataset.it===b.dataset.it))});
+$('#genImg').onclick=()=>{const q=$('#ipQueue');q.innerHTML='<div class="q"><span class="spin"></span>Generazione: vetrina-tramonto · continua anche se chiudi</div>';$('#genRes').innerHTML='<div class="q" style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)"><span class="spin"></span>Generazione in corso… puoi chiudere: ti avvisiamo nelle notifiche.</div>';
+ setTimeout(()=>{q.innerHTML='<div class="q">✓ Nuova immagine pronta: da approvare <button class="btn mini pri" data-img="0" style="margin-left:auto">Rivedi</button></div>';$('#genRes').innerHTML='<div class="gr"><div><small>Prima</small><i style="display:block;background:linear-gradient(135deg,#fdba74,#f472b6 70%,#a855f7)"></i></div><div><small>Nuova</small><i style="display:block;background:linear-gradient(135deg,#fb923c,#facc15 60%,#fef3c7)"></i></div><div class="ga"><button class="btn pri" data-toast="Immagine approvata e applicata">Approva e applica</button><button class="btn" id="regen">Rigenera</button><button class="btn ghost" style="color:var(--bad)" data-toast="Scartata: resta quella di prima">Scarta</button></div></div>'},2200)};
+// drawer: separate window
+$('#undockBtn').onclick=()=>{const w=window.open('','andy-code','width=900,height=700');if(w){w.document.write('<title>Codice · Pasticceria Aurora · v12</title><body style="margin:0;background:#0b0d12;color:#b8c0e0;font:13px/1.6 ui-monospace,monospace"><div style="padding:8px 12px;background:#0f1117;border-bottom:1px solid #2f3448;font-family:Inter,sans-serif">HTML · CSS · JS · Prompt — finestra separata (sincronizzata con il workspace)</div><pre style="padding:12px 16px">'+$('#codepre').textContent.replace(/</g,'&lt;')+'</pre></body>')}
+ $('#drawer').style.display='none';const u=document.createElement('div');u.className='undocked';u.innerHTML='<svg class="i xs" data-i="ext"></svg>Codice in una finestra separata <button class="btn mini">Riporta qui</button>';u.querySelector('button').onclick=()=>{u.remove();$('#drawer').style.display='';w&&w.close()};$('.stagemain').appendChild(u);paintIcons(u)};
+// leaving the project: guard
+function anyDirty(){return editDirty>0||$('#dirty')?.classList.contains('on')}
+document.addEventListener('click',e=>{const l=e.target.closest('[data-leave],.crumb a,.crumb button,[data-act=back]');if(!l)return;if(!anyDirty())return;e.preventDefault();e.stopPropagation();
+ const parts=[];if(editDirty)parts.push(`${editDirty} ${editDirty===1?'testo modificato':'testi modificati'} in Modifica`);if($('#dirty')?.classList.contains('on'))parts.push('modifiche al codice');
+ $('#leaveTxt').textContent='Non hai salvato: '+parts.join(' e ')+'.';$('#md-leave').classList.add('on');closeMenus&&closeMenus()},true);
+$('#leaveNo').onclick=()=>{$('#md-leave').classList.remove('on');toastX('Uscito senza salvare (mockup)')};
+$('#leaveSave').onclick=()=>{$('#md-leave').classList.remove('on');editDirty=0;toastX('Salvato come v13, uscita (mockup)')};
+paintIcons();
+})();
+</script>
+<script>/* keep the locked dock centred on the visible preview */
+(function(){const d=document.getElementById('dock');function place(){if(d.classList.contains('unlocked'))return;const c=document.querySelector('.canvasw').getBoundingClientRect(),p=d.offsetParent.getBoundingClientRect();d.classList.remove('compact');d.style.left=(c.left-p.left+c.width/2)+'px';if(d.offsetWidth+24>c.width)d.classList.add('compact')}
+window.addEventListener('resize',place);document.addEventListener('click',()=>setTimeout(place,60));setTimeout(place,50);
+document.getElementById('lockBtn').addEventListener('click',()=>setTimeout(place,10))})();</script>
+<style>/* v4 */
+.xb{align-items:center}
+.xb .livechip{align-self:center;margin:0 0 0 6px;height:24px;line-height:1}
+.xb .pn{align-self:center}
+/* image sheet: fixed size, no jumping between tabs */
+#md-img .xd{height:min(640px,90vh)}
+#md-img .xdb{overflow:hidden}
+#md-img .imggrid{height:100%;grid-template-rows:100%}
+#md-img .imggrid>div:last-child{display:flex;flex-direction:column;min-height:0}
+#md-img .itp.on{flex:1;min-height:0;overflow:auto;padding-right:4px}
+.srcs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.srcs button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px;border-radius:8px;border:1px solid var(--border-2);background:var(--bg);font-size:12.5px;text-align:left}
+.srcs button small{font-size:11px;color:var(--faint)}
+.srcs button.on{border-color:var(--primary);background:var(--primary-bg)}
+.new{font-size:10px;color:#1b1500;background:var(--warn);border-radius:4px;padding:0 4px;margin-left:4px}
+/* hover button on images in Modifica */
+.imgedit{position:absolute;z-index:7;display:none;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;background:rgba(15,17,23,.92);color:#fff;border:1px solid #5a6283;font-size:13px;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.imgedit.on{display:inline-flex}
+</style>
+<script>/* v4: sources, stock, hover "Modifica o sostituisci" */
+(function(){const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+$$('#srcs button').forEach(b=>b.onclick=()=>{$$('#srcs button').forEach(x=>x.classList.toggle('on',x===b));$$('.src').forEach(s=>s.style.display=s.dataset.src===b.dataset.src?'':'none')});
+$$('.src .seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)))));
+const gs=$('#genStock');if(gs)gs.onclick=()=>{$('#genRes').innerHTML='<div class="gr"><div><small>Prima</small><i style="display:block;background:linear-gradient(135deg,#fdba74,#f472b6 70%,#a855f7)"></i></div><div><small>Pexels · licenza Pexels · foto di A. Rossi</small><i style="display:block;background:linear-gradient(135deg,#78350f,#f59e0b)"></i></div><div class="ga"><button class="btn pri">Approva e applica</button><button class="btn">Un\'altra</button><button class="btn ghost" style="color:var(--bad)">Scarta</button></div></div>'};
+const btn=document.createElement('button');btn.className='imgedit';btn.innerHTML='<svg class="i xs" data-i="image"></svg>Modifica o sostituisci';document.querySelector('.canvasw').appendChild(btn);paintIcons(btn);
+const hero=document.getElementById('heroImg');
+hero.addEventListener('mouseenter',()=>{if(mode!=='edit')return;const r=hero.getBoundingClientRect(),w=$('.canvasw').getBoundingClientRect();btn.style.left=(r.left-w.left+$('.canvasw').scrollLeft+12)+'px';btn.style.top=(r.top-w.top+$('.canvasw').scrollTop+12)+'px';btn.classList.add('on')});
+$('.canvasw').addEventListener('mouseleave',()=>btn.classList.remove('on'));
+btn.onclick=e=>{e.stopPropagation();btn.classList.remove('on');document.querySelector('[data-img="0"]').click()};
+// click outside closes modals only when nothing is pending
+$$('.xm').forEach(m=>m.addEventListener('mousedown',e=>{if(e.target===m&&m.id!=='md-leave')m.classList.remove('on')}));
+})();</script>
+</body>
+</html>
