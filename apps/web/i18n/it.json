@@ -1963,5 +1963,17 @@
         "compute_task": "Elaborazioni"
       }
     }
+  },
+  "workspaceV2": {
+    "leave": {
+      "title": "Stai uscendo dal progetto",
+      "body": "Nell'editor ci sono modifiche non salvate come versione. Se esci senza salvare, le perdi.",
+      "running_one": "Una generazione è in corso: continua in background e la ritrovi nelle notifiche.",
+      "running_other": "{{count}} generazioni sono in corso: continuano in background e le ritrovi nelle notifiche.",
+      "stay": "Resta qui",
+      "discard": "Esci senza salvare",
+      "save": "Salva ed esci",
+      "saving": "Salvataggio…"
+    }
   }
 }

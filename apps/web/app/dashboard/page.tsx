@@ -171,6 +171,38 @@ export default function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token]);
 
+    // Requests from the workspace's global bar (new interface): `?create=blank|<presetId>` opens the
+    // create dialog, `?tab=templates|usage` opens that tab. One-shot: the query is removed.
+    useEffect(() => {
+        if (checkingAuth || !token) return;
+        const params = new URLSearchParams(window.location.search);
+        const create = params.get("create");
+        const tab = params.get("tab");
+        if (!create && !tab) return;
+        if (create && create !== "blank" && presetCatalog.length === 0) return; // wait for the catalogue
+        if (tab === "templates" || tab === "usage" || tab === "guide" || tab === "projects") {
+            setDashTab(tab);
+            setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+        }
+        if (create === "blank") {
+            setSelectedPresetId(undefined);
+            setNewProjectName("");
+            setCreateDestination("workspace");
+            setCreateOpen(true);
+        } else if (create) {
+            const preset = presetCatalog.find((item) => item.id === create);
+            if (preset) {
+                setSelectedPresetId(preset.id);
+                setNewProjectName(preset.labelIt || preset.label);
+                setCreateOpen(true);
+            }
+        }
+        params.delete("create");
+        params.delete("tab");
+        const query = params.toString();
+        window.history.replaceState(window.history.state, "", `/dashboard${query ? `?${query}` : ""}`);
+    }, [checkingAuth, token, presetCatalog]);
+
     useEffect(() => {
         if (createOpen) {
             setTimeout(() => createInputRef.current?.focus(), 50);

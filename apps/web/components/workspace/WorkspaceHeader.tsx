@@ -21,6 +21,8 @@ interface WorkspaceHeaderProps {
      * request log) instead of the cost drawer.
      */
     onCostOpen?: () => void;
+    /** New interface: the bell lives in the global bar above. */
+    hideNotifications?: boolean;
 }
 
 export function WorkspaceHeader({
@@ -32,6 +34,7 @@ export function WorkspaceHeader({
     workMode = "build",
     onWorkModeChange,
     onCostOpen,
+    hideNotifications = false,
 }: WorkspaceHeaderProps) {
     const { notifications, panelOpen, setPanelOpen } = useNotifications();
 
@@ -119,7 +122,7 @@ export function WorkspaceHeader({
 
             {/* RIGHT — notifications */}
             <div className="workspace-header-right">
-                {hasAny && (
+                {hasAny && !hideNotifications && (
                     <Button
                         type="button"
                         variant="ghost"

@@ -397,6 +397,10 @@ optimiser is called *Ottimizzatore*). Counters and hints live in tooltips, not u
 - **Rules are tested.** `apps/web/lib/__tests__/uiDesignRules.test.ts` fails on raw `<button>`,
   `<input>`, `<label>`, `<select>`, inline `style={{}}` and hex colours in every governed folder.
   Add a folder to `GOVERNED_DIRS` when it is created or migrated.
-- **Status.** Phase 1 (shell) is on the dashboard behind the switch. Next: dashboard content
-  (`KpiStrip`, tabs, `ProjectCard`), then the workspace (§10).
+- **Status (2026-12-04).** Behind the switch: the shell (phase 1), the dashboard content
+  (`KpiStrip`, tabs, `ProjectCard`, quiet mode selector under the Vibe prompt) and the Project Hub
+  sidebar layout with the Costi section (phase 4, from both dashboard and workspace). In the
+  workspace so far: the global bar above the project bar, cost → Costi, and the leave guard
+  ("Stai uscendo dal progetto") on every exit. Next: the rest of the workspace (§10). Parity
+  tables: `docs/design/ui-review-2026-12/VERIFY_*.md`.
 

@@ -27,6 +27,8 @@ import {
     ApiError,
     getProject,
     getPresets,
+    listProjects,
+    type Project,
     type ConversationDetail,
     type ProjectPreset,
     type MessageDto,
@@ -134,6 +136,11 @@ import {
 } from "../features/preview/resolvePreviewAssetUrls";
 import { buildVersionIndex } from "../features/versions/versionNumbering";
 import { useUiBeta } from "@/lib/uiBeta";
+import { AppBar } from "@/components/shell/AppBar";
+import { topTemplates } from "@/components/shell/topTemplates";
+import type { SearchEntry } from "@/components/shell/searchEntries";
+import { LeaveGuardDialog } from "@/components/workspace-v2/LeaveGuardDialog";
+import { clearSession, getRoles } from "@/lib/token-store";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
     ssr: false,
@@ -241,7 +248,7 @@ function WorkspacePageContent() {
     const searchParams = useSearchParams();
     const projectId = Array.isArray(params.projectId) ? params.projectId[0] : params.projectId;
 
-    const { add: addNotification, update: updateNotification } = useNotifications();
+    const { add: addNotification, update: updateNotification, notifications: allNotifications } = useNotifications();
 
     const [token, setToken] = useState<string | null>(null);
     const [checkingAuth, setCheckingAuth] = useState(true);
@@ -409,6 +416,19 @@ function WorkspacePageContent() {
     const [hubOpen, setHubOpen] = useState(() => Boolean(searchParams?.get("hub")));
     // New interface (UI beta): the hub opens with the sidebar layout; costs live in its Costi section.
     const [uiBeta] = useUiBeta();
+    // New interface: the global bar needs the user's projects (search, top templates), and every
+    // exit asks first when the editor holds changes not saved as a version.
+    const [barProjects, setBarProjects] = useState<Project[]>([]);
+    const [leaveTo, setLeaveTo] = useState<(() => void) | null>(null);
+    const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
+    useEffect(() => {
+        if (!uiBeta) return;
+        const tok = getToken();
+        if (!tok) return;
+        let live = true;
+        listProjects(tok).then((res) => { if (live) setBarProjects(res.projects); }).catch(() => undefined);
+        return () => { live = false; };
+    }, [uiBeta]);
     const writeHubParam = useCallback((location: HubLocation | null) => {
         if (typeof window === "undefined") return;
         const params = new URLSearchParams(window.location.search);
@@ -3392,17 +3412,73 @@ function WorkspacePageContent() {
         return <div style={{ padding: "2rem", color: "var(--text-muted)" }}>{t("workspace.ui.checkingSession")}</div>;
     }
 
+    const editorHasUnsavedChanges = () => {
+        const baseId = selectedBackendSnapshotIdRef.current;
+        return hasUnsavedEditorChanges({
+            editor: { html: editorHtml, css: editorCss, js: editorJs },
+            base: baseId ? previewSnapshotsRef.current.find((snapshot) => snapshot.id === baseId)?.artifacts : null,
+            focused: false,
+        });
+    };
+    /** Leaves the project through the guard (new interface only; the classic workspace never asked). */
+    const leaveProject = (go: () => void) => {
+        if (uiBeta && editorHasUnsavedChanges()) setLeaveTo(() => go);
+        else go();
+    };
+    const presetLabelOf = (preset: ProjectPreset) => preset.labelIt || preset.label;
+    const barSearch: SearchEntry[] = uiBeta
+        ? [
+            ...barProjects.filter((p) => p.id !== projectId).map((p) => ({ kind: "project" as const, id: p.id, label: p.name })),
+            ...presetCatalog.filter((p) => p.id !== "neutral" && p.isActive !== false).map((p) => ({ kind: "template" as const, id: p.id, label: presetLabelOf(p) })),
+        ]
+        : [];
+
     return (
-        <div className="workspace-outer">
+        <div className={uiBeta ? "workspace-outer pt-14" : "workspace-outer"}>
+        {uiBeta ? (
+            <AppBar
+                canAccessSuperadmin={getRoles().includes("superadmin")}
+                searchEntries={barSearch}
+                templates={topTemplates(presetCatalog.map((p) => ({ ...p, label: presetLabelOf(p) })), barProjects)}
+                insideProject
+                onSearchPick={(entry) => leaveProject(() => router.push(entry.kind === "project" ? `/workspace/${entry.id}` : `/dashboard?create=${entry.id}`))}
+                onNewBlankProject={() => leaveProject(() => router.push("/dashboard?create=blank"))}
+                onCreateFromTemplate={(template) => leaveProject(() => router.push(`/dashboard?create=${template.id}`))}
+                onShowAllTemplates={() => leaveProject(() => router.push("/dashboard?tab=templates"))}
+                onOpenUsage={() => leaveProject(() => router.push("/dashboard?tab=usage"))}
+                onLogout={() => leaveProject(() => { clearSession(); router.replace("/login"); })}
+            />
+        ) : null}
+        <LeaveGuardDialog
+            open={leaveTo !== null}
+            saving={savingBeforeLeave}
+            running={allNotifications.filter((n) => n.status === "running").length}
+            onStay={() => setLeaveTo(null)}
+            onLeave={() => { const go = leaveTo; setLeaveTo(null); go?.(); }}
+            onSaveAndLeave={() => void (async () => {
+                setSavingBeforeLeave(true);
+                const savedId = await handleSaveEditorSnapshot();
+                setSavingBeforeLeave(false);
+                if (!savedId) {
+                    setLeaveTo(null);
+                    addNotification({ label: t("workspace.unsavedEditor.saveFailedLabel"), status: "error", message: t("workspace.unsavedEditor.saveFailed") });
+                    return;
+                }
+                const go = leaveTo;
+                setLeaveTo(null);
+                go?.();
+            })()}
+        />
         <WorkspaceHeader
             projectName={projectName}
             totalCostEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
             projectId={projectId}
             onConfigOpen={() => openProjectHub({ tab: "info" })}
-            onDashboard={() => router.push("/dashboard")}
+            onDashboard={() => leaveProject(() => router.push("/dashboard"))}
             workMode={workMode}
             onWorkModeChange={setWorkMode}
             onCostOpen={uiBeta ? () => openProjectHub({ tab: "costi" }) : undefined}
+            hideNotifications={uiBeta}
         />
         <div
             className="workspace-shell workspace-shell-resizable"

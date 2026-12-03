@@ -1963,5 +1963,17 @@
         "compute_task": "Processing"
       }
     }
+  },
+  "workspaceV2": {
+    "leave": {
+      "title": "You are leaving the project",
+      "body": "The editor has changes not saved as a version. If you leave without saving, they are lost.",
+      "running_one": "A generation is running: it goes on in the background, you will find it in the notifications.",
+      "running_other": "{{count}} generations are running: they go on in the background, you will find them in the notifications.",
+      "stay": "Stay here",
+      "discard": "Leave without saving",
+      "save": "Save and leave",
+      "saving": "Saving…"
+    }
   }
 }
