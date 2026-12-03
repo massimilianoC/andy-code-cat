@@ -266,9 +266,11 @@ interface VibeCoreEntryProps {
      */
     heroSlot?: (busy: boolean) => ReactNode;
     staticBackground?: boolean;
+    /** Cmd/Ctrl+K focuses the prompt (classic). The new interface gives the shortcut to its search. */
+    cmdKFocus?: boolean;
 }
 
-export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, staticBackground }: VibeCoreEntryProps) {
+export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, staticBackground, cmdKFocus = true }: VibeCoreEntryProps) {
     const router = useRouter();
     const { t, i18n } = useTranslation();
     const { add: addNotification, trackBackgroundRun, setPanelOpen, backgroundRunLimits } = useNotifications();
@@ -440,6 +442,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, staticBackg
 
     // Cmd/Ctrl + K focuses input from anywhere on the page
     useEffect(() => {
+        if (!cmdKFocus) return;
         function onKeyDown(e: KeyboardEvent) {
             if ((e.metaKey || e.ctrlKey) && e.key === "k") {
                 e.preventDefault();
@@ -448,7 +451,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, staticBackg
         }
         window.addEventListener("keydown", onKeyDown);
         return () => window.removeEventListener("keydown", onKeyDown);
-    }, []);
+    }, [cmdKFocus]);
 
     function handleEntryModeChange(next: EntryMode) {
         if (next === "project") {

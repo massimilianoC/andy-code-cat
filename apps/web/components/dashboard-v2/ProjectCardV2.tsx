@@ -21,6 +21,13 @@ const GRADIENTS = [
     "from-amber-400 to-orange-500", "from-violet-400 to-indigo-600", "from-cyan-400 to-sky-600", "from-fuchsia-400 to-purple-600",
 ];
 
+/** Spreads the gradients over the whole id: Mongo ids share their first characters. */
+function gradientIndex(id: string): number {
+    let hash = 0;
+    for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+    return hash % GRADIENTS.length;
+}
+
 export interface ProjectCardV2Props {
     project: Project;
     template?: { label: string; category?: string };
@@ -41,7 +48,7 @@ export interface ProjectCardV2Props {
 export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpenData, onDuplicate, onDelete, onCopyPrompt }: ProjectCardV2Props) {
     const { t, i18n } = useTranslation();
     const { imageUrl, legacyHtml, promptExcerpt, snapCount } = useProjectPreview(project);
-    const gradient = GRADIENTS[project.id.charCodeAt(0) % GRADIENTS.length];
+    const gradient = GRADIENTS[gradientIndex(project.id)];
     const forms = project.artifactStatus?.forms;
     const formsWarning = forms === "not_configured" || forms === "unmanaged";
     const records = project.dataRecords ?? 0;

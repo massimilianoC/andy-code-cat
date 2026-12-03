@@ -59,7 +59,7 @@ export function AppSearch({ entries, onPick }: AppSearchProps) {
                 value={query}
                 placeholder={t("shell.search.placeholder")}
                 aria-label={t("shell.search.placeholder")}
-                className="h-8 border-border-strong bg-background pl-9 pr-14 text-label"
+                className="h-8 border-border-strong bg-background pl-9 pr-14 text-label text-foreground"
                 onFocus={() => setOpen(true)}
                 onChange={(event) => {
                     setQuery(event.target.value);

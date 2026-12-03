@@ -15,6 +15,7 @@ switched on (`?ui=beta`) and API answers simulated in the browser.
 | Modalità Guidata | Home mode bar → Guidata (same create dialog, guided destination) | ✓ |
 | Nuovo progetto | Esperto → Nuovo progetto vuoto; home mode bar → Esperto | ✓ |
 | Logout | Account menu → Logout | ✓ |
+| ⌘K / Ctrl+K focuses the Vibe prompt | ⌘K focuses the global search (projects, templates); the Vibe prompt is the first field of the page | ✓ (changed on purpose) |
 | Floating notifications trigger | AppBar bell → same panel (empty state added) | ✓ |
 | Vibe entry (prompt, attach, voice, Auto, model override, Crea con AI) | Unchanged, Andy + mode bar above; still background instead of animated blobs (owner) | ✓ |
 | Hero "I tuoi progetti (n)" | Tab "I tuoi progetti" with count | ✓ |
@@ -33,4 +34,7 @@ switched on (`?ui=beta`) and API answers simulated in the browser.
 | Footer project count | Tab count | ✓ |
 | Tips FAB, toasts, password-change, welcome-preferences, create and Project Hub dialogs | Shared, unchanged | ✓ |
 
-Not verified yet: the same pass against the real API (local stack) — next step.
+Real-API pass (local stack, 2026-12-04): login, legacy-password dialog, home with Andy and mode bar,
+search, Esperto (templates counted from the user's projects), KPI strip, all four tabs, card hover
+→ Project Hub, card → workspace, back to classic with `?ui=classic`. Fixed during the pass: ⌘K
+taken by the Vibe prompt; identical gradients for projects without a picture.

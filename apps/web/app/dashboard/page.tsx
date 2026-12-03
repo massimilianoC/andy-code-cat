@@ -582,6 +582,7 @@ export default function DashboardPage() {
                             mode={entryMode}
                             onModeChange={handleEntryModeChange}
                             staticBackground={uiBeta}
+                            cmdKFocus={!uiBeta}
                             heroSlot={uiBeta ? (busy) => (
                                 <>
                                     <div className="mb-3 flex justify-center">
