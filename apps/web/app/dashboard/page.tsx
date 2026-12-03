@@ -722,6 +722,7 @@ export default function DashboardPage() {
             {hubProject ? (
                 <ProjectHubDialog
                     open
+                    layout={uiBeta ? "sidebar" : "tabs"}
                     projectId={hubProject.project.id}
                     projectName={hubProject.project.name}
                     location={hubProject.location}

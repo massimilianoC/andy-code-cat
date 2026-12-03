@@ -1904,5 +1904,63 @@
       "cost": "AI cost",
       "created": "Created"
     }
+  },
+  "hubV2": {
+    "nav": {
+      "data": "Collected data",
+      "results": "Results",
+      "info": "Info",
+      "brief": "Brief and style",
+      "analytics": "Analytics",
+      "media": "Media",
+      "costi": "Costs"
+    },
+    "openSite": "Open site ↗",
+    "openSiteTitle": "Opens the published site in a new tab",
+    "find": {
+      "placeholder": "Find a function…",
+      "none": "none"
+    },
+    "costs": {
+      "total": "Project total",
+      "requests_one": "{{count}} request",
+      "requests_other": "{{count}} requests",
+      "all": "All",
+      "empty": "No costs recorded for this project.",
+      "more": "Show {{count}} more",
+      "images_one": "{{count}} image",
+      "images_other": "{{count}} images",
+      "col": {
+        "when": "When",
+        "kind": "Kind",
+        "model": "Model",
+        "tokens": "Tokens",
+        "cost": "Cost"
+      },
+      "detail": {
+        "provider": "Provider cost",
+        "infra": "Infrastructure",
+        "markup": "Platform markup",
+        "status": "Status",
+        "prompt": "Prompt tokens",
+        "completion": "Completion tokens",
+        "time": "Time"
+      },
+      "kind": {
+        "llm_chat": "Chat and generations",
+        "llm_preprompt": "Prompt preparation",
+        "llm_prompt_opt": "Optimizer",
+        "llm_template_draft": "Template draft",
+        "llm_embedding": "Embeddings",
+        "llm_background": "Background generations",
+        "llm_didactic_knowledge": "Learn · knowledge",
+        "llm_didactic_ask": "Learn · questions",
+        "image_gen": "AI images",
+        "image_prompt_opt": "Image optimizer",
+        "image_suggest": "Image suggestions",
+        "video_gen": "AI video",
+        "compute_task": "Processing"
+      }
+    }
   }
 }

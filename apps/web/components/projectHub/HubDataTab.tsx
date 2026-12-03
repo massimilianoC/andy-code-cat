@@ -22,6 +22,8 @@ interface HubDataTabProps {
     active: boolean;
     sub: string;
     onSubChange: (sub: string) => void;
+    /** The new interface lists the sub-sections in its sidebar: no pills here. */
+    hideSubNav?: boolean;
     /** The project ZIP (site + data) — offered only where the workspace can build it. */
     onExportZip?: () => void;
     /** The hub's shared Refresh / live mode. */
@@ -29,7 +31,7 @@ interface HubDataTabProps {
 }
 
 /** DATI tab of the Project Hub: forms, Arcade, records and exports, one sub-tab each. */
-export function HubDataTab({ projectId, token, active, sub, onSubChange, onExportZip, refreshKey = 0 }: HubDataTabProps) {
+export function HubDataTab({ projectId, token, active, sub, onSubChange, onExportZip, refreshKey = 0, hideSubNav = false }: HubDataTabProps) {
     const { t } = useTranslation();
     // Bumped after a data-subject erasure so the table reloads.
     const [formsVersion, setFormsVersion] = useState(0);
@@ -70,7 +72,7 @@ export function HubDataTab({ projectId, token, active, sub, onSubChange, onExpor
 
     return (
         <div className="flex flex-col gap-3">
-            <HubTabList items={items} selected={sub} onSelect={onSubChange} label={t("hub.data.subLabel")} idPrefix="hub-data" variant="pills" />
+            {hideSubNav ? null : <HubTabList items={items} selected={sub} onSelect={onSubChange} label={t("hub.data.subLabel")} idPrefix="hub-data" variant="pills" />}
             {here === 0 && elsewhere.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/40 bg-primary/10 px-3 py-2 text-sm">
                     <span className="text-foreground">{t("hub.data.emptyHere")}</span>

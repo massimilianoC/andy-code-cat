@@ -6,7 +6,13 @@
 // Order chosen by the owner (2026-12-01): what the project is, how it is briefed, what it collects,
 // how it is used, and its media last.
 export const HUB_TABS = ["info", "brief", "dati", "analytics", "media"] as const;
-export type HubTab = (typeof HUB_TABS)[number];
+/**
+ * Sections only the new interface shows (UI_DESIGN_SYSTEM.md §7.1): "costi" is the one home of the
+ * project's costs and request log. The classic tab bar keeps HUB_TABS.
+ */
+export const HUB_V2_ONLY_TABS = ["costi"] as const;
+export const ALL_HUB_TABS = [...HUB_TABS, ...HUB_V2_ONLY_TABS] as const;
+export type HubTab = (typeof ALL_HUB_TABS)[number];
 
 export const HUB_SUBTABS = {
     dati: ["moduli", "arcade", "record", "export"],
@@ -34,7 +40,7 @@ export function resolveSubtab(tab: HubTab, sub?: string | null): string | undefi
 export function parseHubParam(value: string | null | undefined): HubLocation {
     if (!value) return DEFAULT_HUB_LOCATION;
     const [rawTab, rawSub] = value.split(".", 2);
-    const tab = (HUB_TABS as readonly string[]).includes(rawTab) ? (rawTab as HubTab) : DEFAULT_HUB_LOCATION.tab;
+    const tab = (ALL_HUB_TABS as readonly string[]).includes(rawTab) ? (rawTab as HubTab) : DEFAULT_HUB_LOCATION.tab;
     const sub = resolveSubtab(tab, rawSub);
     return sub ? { tab, sub } : { tab };
 }

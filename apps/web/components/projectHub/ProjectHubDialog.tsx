@@ -18,19 +18,21 @@ interface ProjectHubDialogProps {
     briefGuideQuestions?: string[];
     onExportZip?: () => void;
     onAssetsChanged?: () => void;
+    /** "sidebar" in the new interface. */
+    layout?: "tabs" | "sidebar";
 }
 
 /**
  * The Project Hub as a large dialog — from the library and, since 2026-12-01, from the workspace
  * too (owner: the inline tab complicated the workspace). Title and tabs share one bar.
  */
-export function ProjectHubDialog({ open, projectId, projectName, location, onNavigate, onClose, ...rest }: ProjectHubDialogProps) {
+export function ProjectHubDialog({ open, projectId, projectName, location, onNavigate, onClose, layout = "tabs", ...rest }: ProjectHubDialogProps) {
     return (
         <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
-            <DialogContent className="max-w-[min(96vw,90rem)] w-[calc(100vw-2rem)] p-0 overflow-hidden rounded-2xl border border-primary/50 bg-background shadow-[0_0_0_1px_rgba(99,102,241,0.35),0_0_60px_-10px_rgba(99,102,241,0.65),0_24px_80px_-20px_rgba(0,0,0,0.8)]">
+            <DialogContent className={layout === "sidebar" ? "w-[min(1260px,calc(100vw-2rem))] max-w-none gap-0 overflow-hidden rounded-xl border border-solid border-border-strong bg-background p-0 shadow-2xl" : "max-w-[min(96vw,90rem)] w-[calc(100vw-2rem)] p-0 overflow-hidden rounded-2xl border border-primary/50 bg-background shadow-[0_0_0_1px_rgba(99,102,241,0.35),0_0_60px_-10px_rgba(99,102,241,0.65),0_24px_80px_-20px_rgba(0,0,0,0.8)]"}>
                 <DialogTitle className="sr-only">{projectName}</DialogTitle>
                 {open ? (
-                    <div className="flex flex-col h-[88vh]">
+                    <div className={layout === "sidebar" ? "flex h-[min(860px,calc(100dvh-3rem))] flex-col" : "flex flex-col h-[88vh]"}>
                         <ProjectHub
                             projectId={projectId}
                             active
@@ -39,6 +41,7 @@ export function ProjectHubDialog({ open, projectId, projectName, location, onNav
                             onNavigate={onNavigate}
                             projectName={projectName}
                             className="flex-1"
+                            layout={layout}
                             {...rest}
                         />
                     </div>
