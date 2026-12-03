@@ -14,34 +14,35 @@ const MODES: Array<{ id: HomeMode; icon: typeof Sparkles }> = [
 ];
 
 /**
- * The home's mode bar (UI_DESIGN_SYSTEM.md §5 ModeBar). Vibe is the recommended way in; Guided
- * opens the guided start; Expert opens a blank project in the workspace. New modes join here.
+ * The home's mode selector (UI_DESIGN_SYSTEM.md §5 ModeBar): a quiet control under the prompt
+ * box, Vibe preselected as the recommended way in. Guided opens the guided start; Expert opens a
+ * blank project in the workspace. New modes join here. The hint of each mode is its tooltip.
  */
 export function ModeBar({ value, onChange }: { value: HomeMode; onChange: (mode: HomeMode) => void }) {
     const { t } = useTranslation();
     return (
-        <div className="mb-5 flex flex-col items-center gap-2">
-            <div role="group" aria-label={t("dashboardV2.modes.label")} className="flex items-center gap-1 rounded-full border border-border-strong bg-card/80 p-1 border-solid">
+        <div className="mt-3 flex justify-center">
+            <div role="group" aria-label={t("dashboardV2.modes.label")} className="flex items-center gap-0.5 rounded-full border border-solid border-border bg-transparent p-0.5">
                 {MODES.map(({ id, icon: Icon }) => (
                     <Button
                         key={id}
                         type="button"
-                        size="bar"
+                        size="xs"
                         variant="ghost"
                         aria-pressed={value === id}
+                        title={t(`dashboardV2.modes.${id}Hint`)}
                         className={cn(
-                            "rounded-full",
-                            value === id ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground" : "bg-transparent text-muted-strong",
+                            "rounded-full px-2.5",
+                            value === id ? "bg-surface-3 text-foreground hover:bg-surface-3" : "bg-transparent text-faint hover:text-foreground",
                         )}
                         onClick={() => onChange(id)}
                     >
-                        <Icon className="h-4 w-4" />
+                        <Icon className="h-3.5 w-3.5" />
                         {t(`dashboardV2.modes.${id}`)}
-                        {id === "vibe" ? <span className="text-caption opacity-80">· {t("dashboardV2.modes.recommended")}</span> : null}
+                        {id === "vibe" ? <span className="text-faint">· {t("dashboardV2.modes.recommended")}</span> : null}
                     </Button>
                 ))}
             </div>
-            <p className="text-label text-muted-strong">{t(`dashboardV2.modes.${value}Hint`)}</p>
         </div>
     );
 }

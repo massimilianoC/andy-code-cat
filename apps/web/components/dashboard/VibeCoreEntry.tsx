@@ -266,11 +266,13 @@ interface VibeCoreEntryProps {
      */
     heroSlot?: (busy: boolean) => ReactNode;
     staticBackground?: boolean;
+    /** New interface: content between the composer and the auto-mode note (the mode selector). */
+    belowComposerSlot?: ReactNode;
     /** Cmd/Ctrl+K focuses the prompt (classic). The new interface gives the shortcut to its search. */
     cmdKFocus?: boolean;
 }
 
-export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, staticBackground, cmdKFocus = true }: VibeCoreEntryProps) {
+export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowComposerSlot, staticBackground, cmdKFocus = true }: VibeCoreEntryProps) {
     const router = useRouter();
     const { t, i18n } = useTranslation();
     const { add: addNotification, trackBackgroundRun, setPanelOpen, backgroundRunLimits } = useNotifications();
@@ -881,7 +883,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, staticBackg
 
     return (
         <section
-            className="relative flex flex-col items-center justify-center w-full h-full"
+            className={`relative flex flex-col items-center justify-center w-full h-full${staticBackground ? " pb-[12vh]" : ""}`}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
@@ -1288,6 +1290,8 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, staticBackg
                         </div>
                     );
                 })()}
+
+                {belowComposerSlot}
 
                 {autoModeAtLimit && (
                     <p role="status" className="mt-3 text-center text-xs font-medium text-muted-foreground">

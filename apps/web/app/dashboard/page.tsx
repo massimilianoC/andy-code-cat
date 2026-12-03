@@ -584,19 +584,19 @@ export default function DashboardPage() {
                             staticBackground={uiBeta}
                             cmdKFocus={!uiBeta}
                             heroSlot={uiBeta ? (busy) => (
-                                <>
-                                    <div className="mb-3 flex justify-center">
-                                        <AndySprite state={busy ? "typing" : "idle"} />
-                                    </div>
-                                    <ModeBar
-                                        value={entryMode === "guided" ? "guided" : "vibe"}
-                                        onChange={(next) => {
-                                            if (next === "guided") handleEntryModeChange("guided");
-                                            else if (next === "expert") openBlankProject();
-                                            else handleEntryModeChange("vibe");
-                                        }}
-                                    />
-                                </>
+                                <div className="mb-3 flex justify-center">
+                                    <AndySprite state={busy ? "typing" : "idle"} />
+                                </div>
+                            ) : undefined}
+                            belowComposerSlot={uiBeta ? (
+                                <ModeBar
+                                    value={entryMode === "guided" ? "guided" : "vibe"}
+                                    onChange={(next) => {
+                                        if (next === "guided") handleEntryModeChange("guided");
+                                        else if (next === "expert") openBlankProject();
+                                        else handleEntryModeChange("vibe");
+                                    }}
+                                />
                             ) : undefined}
                         />
                     </div>
