@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Andy Code Cat — mockup Project Hub</title>
+<link rel="stylesheet" href="mockup.css">
+<style>
+.mk a{color:#f5d97a;text-decoration:none;padding:3px 9px;border-radius:5px;opacity:.75;margin-left:8px}
+.mk a:hover{opacity:1;background:#5c4d12}
+
+/* backdrop: the dashboard, dimmed */
+.bdk{position:absolute;inset:0;overflow:hidden}
+.bdk .fake{padding:70px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;filter:blur(2px);opacity:.55}
+.bdk .fake div{aspect-ratio:16/10;border-radius:10px;background:var(--surface);border:1px solid var(--border)}
+.bdk::after{content:"";position:absolute;inset:0;background:rgba(4,5,9,.66)}
+
+/* dialog */
+.hub{position:absolute;z-index:5;left:50%;top:22px;transform:translateX(-50%);width:min(1260px,calc(100vw - 40px));height:calc(100vh - 30px - 44px);background:var(--bg);border:1px solid var(--border-2);border-radius:12px;box-shadow:0 30px 90px rgba(0,0,0,.6);display:grid;grid-template-columns:204px 1fr;overflow:hidden}
+.hside{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:10px 8px;gap:2px;min-height:0}
+.proj{display:flex;gap:8px;align-items:center;padding:4px 6px 10px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.proj .cv{width:34px;height:24px;border-radius:5px;background:linear-gradient(135deg,#fde68a,#fca5a5);flex-shrink:0;border:1px solid var(--border-2)}
+.proj b{font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proj small{font-size:12px;color:var(--ok);display:flex;align-items:center;gap:4px}
+.nlbl{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);padding:10px 8px 4px}
+.nav{height:28px;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:6px;font-size:13.5px;color:var(--muted);width:100%;text-align:left}
+.nav:hover{background:var(--surface-2);color:var(--text)}
+.nav.on{background:var(--surface-3);color:var(--text)}
+.nav .c{margin-left:auto;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.nav .c.new{color:var(--primary-2)}
+.nav.sub{padding-left:29px;height:26px;font-size:13px}
+.sfoot{margin-top:auto;padding:8px;font-size:12px;color:var(--faint);display:flex;gap:6px;align-items:center}
+
+.hmain{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.hhead{height:46px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 10px 0 18px;border-bottom:1px solid var(--border)}
+.hhead h2{font-size:14.5px;font-weight:600}
+.hhead .r{margin-left:auto;display:flex;align-items:center;gap:6px}
+.live{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:99px;border:1px solid var(--border-2);font-size:12.5px;color:var(--muted)}
+.live.on{border-color:rgba(52,211,153,.5);background:var(--ok-bg);color:var(--ok)}
+.live .dot{background:var(--faint)} .live.on .dot{background:var(--ok)}
+.upd{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.hbody{flex:1;overflow:auto;min-height:0;position:relative}
+.pane2{display:none;padding:18px 22px 40px;position:relative}
+.pane2.on{display:block}
+.narrow{max-width:820px}
+
+/* settings rows */
+.sh{display:flex;align-items:baseline;gap:8px;margin:22px 0 8px}
+.sh:first-child{margin-top:0}
+.sh h4{font-size:13.5px;font-weight:600}
+.sh span{font-size:12.5px;color:var(--faint)}
+.sh .a{margin-left:auto}
+.rows{border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.row{display:grid;grid-template-columns:minmax(180px,36%) 1fr;gap:14px;align-items:center;padding:10px 12px;border-top:1px solid var(--border)}
+.row:first-child{border-top:0}
+.row .lb{font-size:13.5px}
+.row .lb small{display:block;font-size:12.5px;color:var(--faint);line-height:1.35;margin-top:1px}
+.row .ct{display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap}
+.row.top{align-items:start}
+.row.full{grid-template-columns:1fr}
+.inp{height:28px;border-radius:6px;background:var(--bg);border:1px solid var(--border-2);padding:0 8px;font-size:13.5px;outline:0;min-width:0}
+.inp:focus{border-color:var(--primary)}
+textarea.inp{height:auto;padding:7px 9px;line-height:1.5;resize:vertical;width:100%}
+select.inp{padding:0 6px}
+.tog{width:30px;height:17px;border-radius:99px;background:var(--surface-3);border:1px solid var(--border-2);position:relative;flex-shrink:0}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:var(--muted);transition:left .12s}
+.tog.on{background:var(--primary);border-color:var(--primary)}
+.tog.on::after{left:15px;background:#fff}
+.btn.sm{height:24px;font-size:12.5px;padding:0 8px;gap:5px}
+.btn.bad{color:var(--bad);border-color:rgba(248,113,113,.35);background:var(--bad-bg)}
+.ib.sm{height:24px;min-width:24px;padding:0 4px}
+.ib.bad:hover{color:var(--bad)}
+.hint{font-size:12.5px;color:var(--faint)}
+.inl{margin-top:8px;padding:10px;border:1px solid var(--border-2);border-radius:8px;background:var(--bg)}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:18px}
+.kpi{border:1px solid var(--border);border-radius:9px;padding:9px 11px;background:var(--surface);min-width:0}
+.kpi .l{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.kpi .v{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:1px}
+.kpi .v.ok{color:var(--ok)}
+.kpi .h{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .h a{color:var(--primary-2);text-decoration:none}
+.kpis.k3{grid-template-columns:repeat(3,1fr)}
+
+/* cover */
+.cover{display:flex;gap:12px;align-items:center}
+.cover .img{width:150px;aspect-ratio:16/9;border-radius:7px;border:1px solid var(--border-2);background:linear-gradient(135deg,#fef3c7,#fde68a 40%,#fca5a5);position:relative;overflow:hidden;flex-shrink:0}
+.cover .img i{position:absolute;left:10px;top:12px;width:70px;height:7px;border-radius:3px;background:rgba(0,0,0,.55)}
+.cover .img i+i{top:24px;width:50px;opacity:.5}
+.pickg{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:8px}
+.pickg button{aspect-ratio:1;border-radius:5px;border:1px solid var(--border-2)}
+.pickg button.on{outline:2px solid var(--primary);outline-offset:1px}
+
+/* toolbar, table */
+.tbar{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tbar .grow{flex:1}
+.sinp{height:28px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:var(--faint);min-width:200px;flex:0 1 260px}
+.sinp input{background:none;border:0;outline:0;flex:1;font-size:13px;color:var(--text);min-width:0}
+.cnt{font-size:12.5px;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.cnt b{color:var(--text);font-variant-numeric:tabular-nums}
+.tw{border:1px solid var(--border);border-radius:9px;overflow:auto;background:var(--surface)}
+table.dt{width:100%;border-collapse:collapse;font-size:13px}
+.dt th{height:30px;padding:0 10px;text-align:left;font-weight:500;font-size:12px;color:var(--faint);border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface)}
+.dt td{height:32px;padding:0 10px;border-bottom:1px solid var(--border);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.dt tr:last-child td{border-bottom:0}
+.dt tbody tr{cursor:pointer}
+.dt tbody tr:hover td{background:var(--surface-2)}
+.dt tr.act td{background:var(--primary-bg)}
+.dt tr.act td:first-child{box-shadow:inset 2px 0 0 var(--primary)}
+.dt .num{text-align:right;font-variant-numeric:tabular-nums}
+.dt .ra{opacity:0;text-align:right;width:60px}
+.dt tr:hover .ra,.dt tr.act .ra{opacity:1}
+.dt .t{color:var(--muted);font-variant-numeric:tabular-nums}
+.pg{display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:12.5px;color:var(--faint)}
+.pg span{display:flex;align-items:center;gap:4px}
+.split2{display:grid;grid-template-columns:1fr;gap:12px;align-items:start}
+.split2.open{grid-template-columns:minmax(0,1fr) 300px}
+.split2>div{min-width:0}
+
+.drawer{display:none;border:1px solid var(--border-2);border-radius:9px;background:var(--surface);padding:12px}
+.split2.open .drawer{display:block}
+.drawer .dh2{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}
+.drawer .dh2 b{font-size:13.5px;display:block}
+.drawer .dh2 small{font-size:12px;color:var(--faint)}
+.drawer .dh2 .ib{margin-left:auto}
+.kv{border:1px solid var(--border);border-radius:6px;padding:5px 7px;margin-bottom:5px;display:flex;gap:6px;align-items:flex-start}
+.kv div{flex:1;min-width:0}
+.kv small{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint)}
+.kv span{font-size:13px;word-break:break-word}
+details.js{margin-top:8px;font-size:12.5px;color:var(--muted)}
+details.js summary{cursor:pointer}
+details.js pre{margin-top:6px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px;font:11px/1.45 ui-monospace,Menlo,monospace;color:#b8c0e0;white-space:pre-wrap;max-height:180px;overflow:auto}
+.banner{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;background:var(--primary-bg);color:var(--primary-2);font-size:12.5px;margin-bottom:10px}
+.subpane{display:none}.subpane.on{display:block}
+
+/* records */
+.rec{display:grid;grid-template-columns:190px 1fr;gap:14px;align-items:start}
+.coll{display:flex;flex-direction:column;gap:2px}
+.coll .nav{height:28px}
+.usage{margin-top:12px;font-size:12px;color:var(--faint);display:flex;flex-direction:column;gap:6px}
+.meter{height:4px;border-radius:2px;background:var(--surface-3);overflow:hidden;margin-top:2px}
+.meter i{display:block;height:100%;background:var(--primary)}
+
+/* chart + analytics */
+.chart{border:1px solid var(--border);border-radius:9px;background:var(--surface);padding:10px 12px;position:relative}
+.chart .cap{display:flex;gap:12px;align-items:center;font-size:13px;margin-bottom:6px}
+.chart .cap span{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.sw{width:9px;height:9px;border-radius:2px;display:inline-block}
+.chart svg rect.e{fill:var(--primary)} .chart svg rect.n{fill:#4a4f68}
+.chart svg g:hover rect{opacity:1!important}
+.chart svg:hover g rect{opacity:.45}
+.tip{position:absolute;top:30px;pointer-events:none;background:#000;border:1px solid var(--border-2);border-radius:6px;padding:4px 7px;font-size:12px;display:none;white-space:nowrap}
+.g3{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.box{border:1px solid var(--border);border-radius:9px;background:var(--surface);padding:9px 11px;min-width:0}
+.box h5{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:500;margin-bottom:6px}
+.li{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0}
+.li span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+.bar{height:3px;border-radius:2px;background:var(--surface-3);margin:1px 0 4px}
+.bar i{display:block;height:100%;border-radius:2px;background:var(--primary)}
+.err{border:1px solid rgba(248,113,113,.3);background:var(--bad-bg);border-radius:6px;padding:4px 7px;margin-bottom:4px;font-size:12.5px}
+.err small{display:block;color:var(--faint);font-size:11.5px}
+.mchips{display:flex;flex-wrap:wrap;gap:4px}
+
+/* media */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+.mt{position:relative;border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:4px}
+.mt:hover{border-color:var(--border-2)}
+.mt .th{aspect-ratio:1;border-radius:5px;display:grid;place-items:center;color:var(--faint);overflow:hidden}
+.mt .nm{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 2px 0}
+.mt .ft{display:flex;align-items:center;gap:2px;padding:2px 0 0}
+.mt .use{white-space:nowrap;font-size:11.5px;display:inline-flex;align-items:center;gap:3px;padding:1px 5px;border-radius:4px;color:var(--faint)}
+.mt .use.on{background:var(--primary-bg);color:var(--primary-2)}
+.mt .ft .ib{height:20px;min-width:20px;margin-left:auto}
+.mt .gear{position:absolute;top:7px;right:7px;opacity:0;background:rgba(0,0,0,.6);color:#fff;height:22px;min-width:22px}
+.mt:hover .gear,.mt .gear:has(+.menu.open){opacity:1}
+.mt .bdg{position:absolute;top:7px;left:7px;display:flex;gap:3px}
+.mt .bdg .pill{height:16px;font-size:10.5px;padding:0 5px;background:rgba(0,0,0,.62)}
+.mt .menu{width:240px;top:30px;left:0}
+.mt .menu p{font-size:12px;color:var(--muted);line-height:1.4}
+.mt .menu .lbl{padding-left:2px}
+
+/* brief */
+.tagrow{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:7px 12px;border-top:1px solid var(--border);align-items:start}
+.tagrow:first-child{border-top:0}
+.tagrow .tl{font-size:13px;color:var(--muted);padding-top:3px}
+.tagrow .tl small{color:var(--faint)}
+.tg{display:flex;flex-wrap:wrap;gap:4px}
+.tg button{height:22px;padding:0 8px;border-radius:99px;font-size:12.5px;color:var(--muted);border:1px solid var(--border-2)}
+.tg button:hover{color:var(--text)}
+.tg button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.savebar{position:sticky;bottom:0;margin:16px -22px -40px;padding:10px 22px;background:rgba(15,17,23,.92);backdrop-filter:blur(6px);border-top:1px solid var(--border);display:none;align-items:center;gap:8px;font-size:13px}
+.savebar.on{display:flex}
+.savebar .btn{margin-left:auto}
+.guide{border:1px dashed var(--border-2);border-radius:7px;padding:7px 10px;margin-top:6px;font-size:12.5px;color:var(--muted)}
+.guide ol{margin:3px 0 0 16px}
+
+/* side sheet (record editor, GDPR, request detail) */
+.sheet{position:absolute;top:46px;right:0;bottom:0;width:380px;background:var(--surface);border-left:1px solid var(--border-2);box-shadow:-20px 0 40px rgba(0,0,0,.35);z-index:20;display:none;flex-direction:column}
+.sheet.on{display:flex}
+.sheet .shh{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--border)}
+.sheet .shh b{font-size:14px}
+.sheet .shh small{display:block;font-size:12px;color:var(--faint);font-weight:400}
+.sheet .shh .ib{margin-left:auto}
+.sheet .shb{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.sheet .shf{padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:6px;justify-content:flex-end}
+.fld label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:3px}
+.fld .inp{width:100%}
+.sheet.wide{width:620px}
+table.ft2{width:100%;border-collapse:collapse;font-size:12.5px}
+.ft2 th{font-weight:500;color:var(--faint);text-align:left;padding:3px 4px;font-size:11.5px}
+.ft2 td{padding:3px 4px}
+.ft2 .inp{width:100%;height:26px;font-size:12.5px}
+.radio{display:flex;gap:8px;padding:9px;border:1px solid var(--border-2);border-radius:7px;cursor:pointer}
+.radio.on{border-color:var(--primary);background:var(--primary-bg)}
+.radio.off{opacity:.45;cursor:not-allowed}
+.radio b{font-size:13px;display:block} .radio small{font-size:12px;color:var(--faint)}
+
+/* confirm */
+.cfm{position:absolute;inset:0;background:rgba(0,0,0,.5);z-index:40;display:none;place-items:center}
+.cfm.on{display:grid}
+.cfm .bx{width:380px;background:var(--surface-2);border:1px solid var(--border-2);border-radius:10px;padding:14px}
+.cfm .bx b{font-size:14px}
+.cfm .bx p{font-size:13px;color:var(--muted);margin:6px 0 10px}
+.cfm .bx .f{display:flex;gap:6px;justify-content:flex-end;margin-top:12px}
+
+.narrow .note{width:200px}
+/* map */
+.map tr.dd td{background:var(--warn-bg);color:var(--warn)}
+.map tr.dd td:first-child{color:var(--warn)}
+.map td:first-child{width:46%}
+.map .k{font-size:11.5px;color:var(--faint);font-family:ui-monospace,monospace}
+.sum{display:flex;gap:8px;margin:10px 0 0}
+</style>
+</head>
+<body>
+
+<div class="mk">
+  <b>MOCKUP</b>
+  <button data-view="hub" class="on">Project Hub (proposta)</button>
+  <button data-view="map">Dove è finito cosa</button>
+  <a href="index.html">← Dashboard/Workspace</a>
+  <label><input type="checkbox" id="notesToggle"> Mostra note</label>
+</div>
+
+<!-- ═══════════════════════════ HUB ═══════════════════════════ -->
+<section class="view on" id="v-hub">
+ <div class="bdk"><div class="fake"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div></div>
+
+ <div class="hub" role="dialog" aria-label="Pasticceria Aurora">
+  <!-- sidebar -->
+  <aside class="hside">
+    <div class="proj">
+      <span class="cv"></span>
+      <div style="min-width:0"><b>Pasticceria Aurora</b><small><span class="dot"></span>Online · v12</small></div>
+    </div>
+    <label class="fbox" style="margin:0 0 2px"><svg class="i s" data-i="search"></svg><input id="fIn" placeholder="Cerca una funzione…"></label>
+    <div class="fcount" id="fCount"></div>
+    <button class="nav on" data-sec="info"><svg class="i s" data-i="info"></svg>Info</button>
+    <button class="nav" data-sec="brief"><svg class="i s" data-i="file"></svg>Brief e stile</button>
+    <div class="nlbl">Dati raccolti</div>
+    <button class="nav" data-sec="dati" data-sub="moduli"><svg class="i s" data-i="inbox"></svg>Moduli<span class="c new">96</span></button>
+    <button class="nav" data-sec="dati" data-sub="arcade"><svg class="i s" data-i="gamepad"></svg>Arcade<span class="c">30</span></button>
+    <button class="nav" data-sec="dati" data-sub="record"><svg class="i s" data-i="table"></svg>Record<span class="c">16</span></button>
+    <button class="nav" data-sec="dati" data-sub="export"><svg class="i s" data-i="download"></svg>Export</button>
+    <div class="nlbl">Risultati</div>
+    <button class="nav" data-sec="analytics"><svg class="i s" data-i="chart"></svg>Analytics</button>
+    <button class="nav" data-sec="media"><svg class="i s" data-i="image"></svg>Media<span class="c">14</span></button>
+    <div class="nlbl">Progetto</div>
+    <button class="nav" data-sec="impost"><svg class="i s" data-i="cog"></svg>Impostazioni</button>
+    <div class="sfoot"><span class="kbd">↑↓</span> naviga <span class="kbd">Esc</span> chiudi</div>
+    <span class="note" style="top:520px;left:8px;width:188px">Barra laterale al posto delle 5 schede grandi in alto: icona + etichetta 12,5 px, i contatori dei dati sempre visibili. Le sotto-schede di Dati diventano voci dirette: un clic invece di due. Ordine del proprietario mantenuto (Info, Brief, Dati, Analytics, Media).</span>
+  </aside>
+
+  <!-- main -->
+  <div class="hmain">
+   <header class="hhead">
+     <h2 id="secTitle">Info</h2>
+     <div class="seg" id="datiSeg" style="display:none">
+       <button data-sub="moduli" class="on">Moduli <span class="faint">96</span></button>
+       <button data-sub="arcade">Arcade <span class="faint">30</span></button>
+       <button data-sub="record">Record <span class="faint">16</span></button>
+       <button data-sub="export">Export</button>
+     </div>
+     <div class="r">
+       <span id="liveCtl" style="display:none;align-items:center;gap:6px">
+         <span class="upd">Aggiornato alle 18:42:07</span>
+         <button class="live" id="liveBtn"><span class="dot"></span>Tempo reale</button>
+         <button class="ib sm tt" data-tip="Aggiorna"><svg class="i s" data-i="refresh"></svg></button>
+         <span class="sep"></span>
+       </span>
+       <a class="btn ghost sm" href="#" style="text-decoration:none"><svg class="i xs" data-i="ext"></svg>Apri il sito</a>
+       <button class="ib tt" data-tip="Chiudi (Esc)"><svg class="i" data-i="x"></svg></button>
+     </div>
+     <span class="note" style="top:52px;right:12px;width:220px">Aggiorna e “Tempo reale” restano condivisi da Dati e Analytics, ma compatti nell'intestazione e visibili solo lì. “Apri il sito” è sempre a portata di mano.</span>
+   </header>
+
+   <div class="hbody" id="hbody">
+
+    <!-- ── INFO ── -->
+    <div class="pane2 on narrow" id="s-info">
+      <div class="kpis">
+        <div class="kpi"><div class="l">Sito</div><div class="v ok">Pubblicato</div><div class="h"><a href="#">Apri il sito ↗</a></div></div>
+        <div class="kpi"><div class="l">Dati raccolti</div><div class="v">142</div><div class="h">Ultimo: 3 dic, 18:40</div></div>
+        <div class="kpi"><div class="l">Costo AI</div><div class="v">€1.24</div><div class="h">Generazioni e immagini AI</div></div>
+        <div class="kpi"><div class="l">Creato il</div><div class="v">12 ott 2026</div><div class="h">Sito aziendale</div></div>
+      </div>
+      <span class="note" style="top:150px;left:830px">Le 4 cifre chiave restano, più basse (17 px invece di 18 + bordo grande). Sotto, righe “etichetta a sinistra, controllo a destra” come nelle impostazioni di Linear/Vercel.</span>
+
+      <div class="sh"><h4>Progetto</h4></div>
+      <div class="rows">
+        <div class="row"><div class="lb">Nome progetto<small>Almeno 3 caratteri</small></div>
+          <div class="ct"><input class="inp" style="width:260px" value="Pasticceria Aurora" id="nameInp"><button class="btn sm" id="nameSave" disabled style="opacity:.5">Salva</button></div></div>
+        <div class="row top"><div class="lb">Immagine in evidenza<small id="coverCap">Automatica: screenshot della versione attiva.</small></div>
+          <div class="ct" style="flex-direction:column;align-items:flex-end">
+            <div class="cover">
+              <div class="img"><i></i><i></i></div>
+              <div style="display:flex;flex-direction:column;gap:4px">
+                <button class="btn sm" data-cover="pick"><svg class="i xs" data-i="image"></svg>Scegli dai media</button>
+                <button class="btn sm"><svg class="i xs" data-i="upload"></svg>Carica</button>
+                <button class="btn sm" data-cover="gen"><svg class="i xs" data-i="sparkles"></svg>Genera con AI</button>
+                <button class="btn ghost sm" id="coverReset" style="display:none"><svg class="i xs" data-i="undo"></svg>Usa automatica</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="row full" id="coverPick" style="display:none">
+          <div><div class="hint">Clic su un'immagine dei media per usarla come immagine in evidenza.</div>
+          <div class="pickg" id="pickg"></div>
+          <div style="margin-top:8px"><button class="btn ghost sm" data-cover="none">Annulla</button></div></div>
+        </div>
+        <div class="row full" id="coverGen" style="display:none">
+          <div class="fld"><label>Descrivi l'immagine da generare</label>
+          <textarea class="inp" rows="3">Immagine di copertina per «Pasticceria Aurora»: pasticceria artigianale a Bologna, torte su ordinazione e colazioni. Stile pulito e professionale, senza testo.</textarea>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:6px"><span class="hint">La generazione usa il modello immagini del progetto e ha un costo.</span><span style="margin-left:auto"></span><button class="btn ghost sm" data-cover="none">Annulla</button><button class="btn pri sm" id="genNow">Genera</button></div></div>
+        </div>
+      </div>
+
+      <div class="sh"><h4>Dati raccolti dal sito</h4><span>Clicca un tipo per aprirlo</span><a class="a btn ghost sm" href="#" data-go="dati.moduli" style="text-decoration:none">Apri Dati <svg class="i xs" data-i="chr"></svg></a></div>
+      <div class="rows">
+        <div class="row" style="cursor:pointer" data-go="dati.moduli"><div class="lb">Invii dei moduli<small>Ultimo: 3 dic, 18:40</small></div><div class="ct"><b>96</b><svg class="i s faint" data-i="chr"></svg></div></div>
+        <div class="row" style="cursor:pointer" data-go="dati.arcade"><div class="lb">Classifiche<small>Ultimo: 2 dic, 21:12</small></div><div class="ct"><b>24</b><svg class="i s faint" data-i="chr"></svg></div></div>
+        <div class="row" style="cursor:pointer" data-go="dati.arcade"><div class="lb">Salvataggi Arcade<small>Ultimo: 2 dic, 21:10</small></div><div class="ct"><b>6</b><svg class="i s faint" data-i="chr"></svg></div></div>
+        <div class="row" style="cursor:pointer" data-go="dati.record"><div class="lb">Contenuti (record)<small>Ultimo: 28 nov, 10:02</small></div><div class="ct"><b>16</b><svg class="i s faint" data-i="chr"></svg></div></div>
+      </div>
+      <p class="hint" style="margin-top:14px">Accessibilità, notifiche e servizio moduli sono in <a href="#" data-go="impost" style="color:var(--primary-2)">Impostazioni</a>.</p>
+    </div>
+
+    <!-- ── BRIEF ── -->
+    <div class="pane2 narrow" id="s-brief">
+      <div class="sh"><h4>Brief e note di stile</h4><span>L'AI lo legge a ogni generazione.</span></div>
+      <div class="rows">
+        <div class="row full"><div class="fld"><label>Brief di progetto</label>
+          <textarea class="inp dirty" rows="6">Sito della Pasticceria Aurora, laboratorio artigianale in via Saragozza a Bologna dal 1987. Obiettivo: far ordinare torte personalizzate online (modulo “Ordina una torta”) e raccogliere contatti per eventi e catering. Pubblico: famiglie e aziende della zona. Tono caldo, familiare, mai stucchevole.</textarea>
+          <details class="guide"><summary style="cursor:pointer">Guida al brief (visibile quando il brief è vuoto)</summary><ol><li>Chi è il cliente e cosa vende?</li><li>Qual è l'azione principale che il visitatore deve fare?</li><li>A chi si rivolge il sito?</li></ol></details>
+        </div></div>
+        <div class="row full"><div class="fld"><label>Note di stile</label>
+          <textarea class="inp dirty" rows="3">Colori crema, albicocca e cacao. Foto vere del laboratorio, niente stock. Titoli in serif, testo sans.</textarea></div></div>
+        <div class="row"><div class="lb">Eredita preferenze utente<small>Usa le tue preferenze di stile come riserva</small></div><div class="ct"><button class="tog on dirtyt"></button></div></div>
+      </div>
+      <span class="note" style="top:150px;left:830px">Un solo pulsante Salva, in una barra che compare in basso solo quando ci sono modifiche (brief, note, “eredita” e tag insieme, come oggi).</span>
+
+      <div class="sh"><h4>Stile visivo</h4><span>Epoca, palette, tipografia, tono, pubblico</span></div>
+      <div class="rows" id="tagRows"></div>
+      <span class="note" style="top:420px;left:830px">I tag: una riga per categoria, chip da 22 px. Prima erano una seconda colonna lunga quanto la pagina.</span>
+
+      <div class="sh"><h4>Brand identity</h4><span>Elementi del brand del progetto usati nei prompt</span><button class="a btn sm" id="brandAdd"><svg class="i xs" data-i="plus"></svg>Aggiungi valore</button></div>
+      <div class="tw">
+        <table class="dt" id="brandTbl">
+          <thead><tr><th>Ruolo</th><th>Regola</th><th style="width:100%">Valore</th><th>Attivo</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="inl" id="brandForm" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+          <div class="fld"><label>Ruolo</label><select class="inp"><option>Logo del brand</option><option>Logo (scuro)</option><option>Logo (chiaro)</option><option>Logo del cliente</option><option>Immagine hero</option><option>Pattern</option><option>Esempio di font</option><option>Palette colori</option><option>Nome azienda</option><option>Slogan</option><option>Email</option><option>Telefono</option><option>Indirizzo</option><option>Instagram</option><option>LinkedIn</option><option>Sito web</option><option>P. IVA / dati legali</option><option>Documento del brand</option><option>Personalizzato</option></select></div>
+          <div class="fld"><label>Regola</label><select class="inp"><option>Obbligatorio</option><option>Preferito</option><option>Facoltativo</option></select></div>
+          <div class="fld"><label>Tipo</label><select class="inp"><option>Testo</option><option>URL</option><option>Colori (hex)</option></select></div>
+        </div>
+        <div class="fld" style="margin-top:6px"><label>Valore</label><input class="inp" placeholder="Inserisci il valore"></div>
+        <div style="display:flex;gap:6px;margin-top:8px"><button class="btn pri sm">Aggiungi</button><button class="btn ghost sm" id="brandCancel">Annulla</button></div>
+      </div>
+      <span class="note" style="top:690px;left:830px">Brand identity non è più nascosto in una fisarmonica: è una tabella compatta. Le etichette inglesi di oggi (“Add value”, “Must use”, ruoli) vanno tradotte.</span>
+
+      <div class="savebar" id="saveBar"><svg class="i s" data-i="info" style="color:var(--warn)"></svg>Modifiche non salvate.<button class="btn ghost sm" id="briefUndo">Annulla</button><button class="btn pri sm" style="margin-left:0" id="briefSave">Salva</button></div>
+    </div>
+
+    <!-- ── DATI ── -->
+    <div class="pane2" id="s-dati">
+      <!-- MODULI -->
+      <div class="subpane on" id="d-moduli">
+        <div class="tbar">
+          <span class="cnt"><b>71</b> righe nella vista <svg class="i xs tt faint" data-i="info" data-tip="Ogni invio viene eliminato dopo 365 giorni · fino a 5.000 per modulo"></svg></span>
+          <span class="sep"></span>
+          <select class="inp" style="height:28px;font-size:13px"><option>Tutti i moduli (96)</option><option selected>Contatti (71)</option><option>Ordina una torta (25)</option></select>
+          <label class="sinp"><svg class="i s" data-i="search"></svg><input placeholder="Cerca negli invii…"></label>
+          <div class="wrap">
+            <button class="btn sm" data-menu="m-per"><svg class="i xs" data-i="cal"></svg>Sempre<svg class="i xs" data-i="chev"></svg></button>
+            <div class="menu l pop" id="m-per" style="min-width:250px">
+              <div class="chips" style="flex-wrap:wrap;margin-bottom:8px"><button class="chip">Oggi</button><button class="chip">7 giorni</button><button class="chip">30 giorni</button><button class="chip on">Sempre</button></div>
+              <div style="display:flex;gap:6px"><div class="fld"><label>Dal</label><input type="date" class="inp"></div><div class="fld"><label>Al</label><input type="date" class="inp"></div></div>
+            </div>
+          </div>
+          <span class="grow"></span>
+          <button class="btn ghost sm" id="gdprOpen"><svg class="i xs" data-i="shield"></svg>Richiesta GDPR</button>
+          <div class="wrap">
+            <button class="ib sm tt" data-tip="Esporta la vista" data-menu="m-exp"><svg class="i s" data-i="download"></svg></button>
+            <div class="menu r" id="m-exp">
+              <div class="lbl">Esporta la vista corrente</div>
+              <button class="it"><svg class="i s" data-i="file"></svg>CSV per Excel (;)<span class="k">predefinito</span></button>
+              <button class="it"><svg class="i s" data-i="file"></svg>CSV con virgola (,)</button>
+              <button class="it"><svg class="i s" data-i="code"></svg>JSON</button>
+            </div>
+          </div>
+          <div class="wrap">
+            <button class="ib sm" data-menu="m-mod"><svg class="i s" data-i="more"></svg></button>
+            <div class="menu r" id="m-mod">
+              <button class="it" data-go="impost"><svg class="i s" data-i="cog"></svg>Impostazioni moduli</button>
+              <button class="it" data-go="impost"><svg class="i s" data-i="bell"></svg>Notifiche dei nuovi invii</button>
+              <hr>
+              <button class="it bad" data-confirm="clear"><svg class="i s" data-i="trash"></svg>Svuota “Contatti”…</button>
+            </div>
+          </div>
+        </div>
+        <span class="note" style="top:44px;left:300px">Una sola riga di strumenti alta 28 px: gruppo, ricerca, periodo (preset + date), poi a destra Richiesta GDPR, export a icona e ⋯ (impostazioni, notifiche, svuota). Le impostazioni dei moduli escono dalla fisarmonica sotto la tabella.</span>
+        <div class="split2" id="modSplit">
+          <div>
+            <div class="tw"><table class="dt" id="modTbl"><thead><tr><th>Data/ora</th><th>Nome</th><th>Email</th><th>Telefono</th><th>Messaggio</th><th>E-mail a te</th><th></th></tr></thead><tbody></tbody></table></div>
+            <div class="pg"><span>Mostrati 1–12 di 71</span><span><button class="ib sm" disabled><svg class="i s" data-i="chl"></svg></button>Pagina 1 di 3<button class="ib sm"><svg class="i s" data-i="chr"></svg></button></span></div>
+          </div>
+          <aside class="drawer" id="modDrawer"></aside>
+        </div>
+        <span class="note" style="top:250px;right:330px">Righe da 32 px; occhio e cestino compaiono al passaggio. Clic sulla riga: dettaglio a destra (master-detail, come oggi, ma più stretto).</span>
+      </div>
+
+      <!-- ARCADE -->
+      <div class="subpane" id="d-arcade">
+        <div class="tbar">
+          <div class="seg" id="arcSeg"><button class="on" data-a="lb">Classifiche <span class="faint">24</span></button><button data-a="sv">Salvataggi Arcade <span class="faint">6</span></button></div>
+          <span class="sep"></span>
+          <span class="cnt"><b id="arcN">24</b> righe nella vista <svg class="i xs tt faint" data-i="info" data-tip="Si tengono i 100 punteggi migliori per gruppo"></svg></span>
+          <select class="inp" style="height:28px;font-size:13px"><option>Tutti i gruppi (24)</option><option>acchiappa-cornetto (24)</option></select>
+          <label class="sinp"><svg class="i s" data-i="search"></svg><input placeholder="Cerca…"></label>
+          <button class="btn sm" data-menu="m-per"><svg class="i xs" data-i="cal"></svg>Sempre<svg class="i xs" data-i="chev"></svg></button>
+          <span class="grow"></span>
+          <button class="ib sm tt" data-tip="Esporta la vista (CSV ; · CSV , · JSON)"><svg class="i s" data-i="download"></svg></button>
+          <button class="ib sm bad tt" data-tip="Svuota…" data-confirm="clear"><svg class="i s" data-i="trash"></svg></button>
+        </div>
+        <div class="tw"><table class="dt" id="arcTbl"><thead></thead><tbody></tbody></table></div>
+        <div class="pg"><span id="arcPg">Mostrati 1–8 di 24</span><span><button class="ib sm" disabled><svg class="i s" data-i="chl"></svg></button>Pagina 1 di 3<button class="ib sm"><svg class="i s" data-i="chr"></svg></button></span></div>
+      </div>
+
+      <!-- RECORD -->
+      <div class="subpane" id="d-record">
+        <div class="rec">
+          <nav class="coll">
+            <button class="btn pri sm" style="justify-content:center;margin-bottom:6px" id="newColl"><svg class="i xs" data-i="plus"></svg>Nuova raccolta</button>
+            <button class="nav on"><svg class="i s" data-i="layers"></svg>Prodotti<span class="c">12</span></button>
+            <button class="nav"><svg class="i s" data-i="tag"></svg>Categorie prodotti<span class="c">4</span></button>
+            <div class="usage">
+              <div>16 di 5.000 record<div class="meter"><i style="width:2%"></i></div></div>
+              <div>48 KB di 50 MB<div class="meter"><i style="width:1%"></i></div></div>
+              <div>2 di 20 raccolte<div class="meter"><i style="width:10%"></i></div></div>
+            </div>
+          </nav>
+          <div>
+            <div class="tbar">
+              <b style="font-size:14px">Prodotti</b>
+              <button class="ib sm tt" data-tip="Modifica raccolta" id="editColl"><svg class="i s" data-i="pencil"></svg></button>
+              <button class="ib sm bad tt" data-tip="Elimina raccolta…" data-confirm="coll"><svg class="i s" data-i="trash"></svg></button>
+              <span class="sep"></span>
+              <label class="sinp"><svg class="i s" data-i="search"></svg><input placeholder="Cerca nei prodotti…"></label>
+              <select class="inp" style="height:28px;font-size:13px"><option>Tutti gli stati</option><option>Bozza</option><option>Pubblicato</option></select>
+              <span class="grow"></span>
+              <div class="wrap"><button class="ib sm tt" data-tip="Esporta" data-menu="m-rexp"><svg class="i s" data-i="download"></svg></button>
+                <div class="menu r" id="m-rexp"><button class="it">CSV per Excel (;)</button><button class="it">CSV con virgola (,)</button><button class="it">JSON</button></div></div>
+              <button class="btn pri sm" id="newRec"><svg class="i xs" data-i="plus"></svg>Nuovo record</button>
+            </div>
+            <div class="tw"><table class="dt" id="recTbl"><thead><tr><th style="width:100%">Titolo</th><th>Stato</th><th>Aggiornato</th><th></th></tr></thead><tbody></tbody></table></div>
+            <div class="pg"><span>Mostrati 1–12 di 12</span><span><button class="ib sm" disabled><svg class="i s" data-i="chl"></svg></button>Pagina 1 di 1<button class="ib sm" disabled><svg class="i s" data-i="chr"></svg></button></span></div>
+          </div>
+        </div>
+        <span class="note" style="top:10px;left:420px">Record: stessa struttura (raccolte a sinistra, record a destra), ma l'editor del record e quello della raccolta si aprono in un pannello laterale invece che in un popup sopra il popup.</span>
+      </div>
+
+      <!-- EXPORT -->
+      <div class="subpane narrow" id="d-export">
+        <div class="sh"><h4>Pacchetto completo</h4></div>
+        <div class="rows">
+          <div class="row"><div class="lb">ZIP del sito e dei dati<small>ZIP con il sito e, se lo scegli, tutti i dati del progetto in JSON importabile in MongoDB.</small></div>
+            <div class="ct"><button class="btn sm"><svg class="i xs" data-i="pkg"></svg>Esporta ZIP</button></div></div>
+        </div>
+        <p class="hint" style="margin-top:4px">Aperto dalla dashboard (senza versione caricata) il pulsante è sostituito da “Disponibile dal workspace quando il progetto ha una versione.”</p>
+
+        <div class="sh"><h4>Esporta per tipo di dato</h4><span>Tutti i dati del tipo, senza filtri</span></div>
+        <div class="rows">
+          <div class="row"><div class="lb">Invii dei moduli <span class="pill pri">96</span></div><div class="ct"><button class="btn sm">CSV ;</button><button class="btn sm">CSV ,</button><button class="btn sm">JSON</button></div></div>
+          <div class="row"><div class="lb">Classifiche <span class="pill pri">24</span></div><div class="ct"><button class="btn sm">CSV ;</button><button class="btn sm">CSV ,</button><button class="btn sm">JSON</button></div></div>
+          <div class="row"><div class="lb">Salvataggi Arcade <span class="pill pri">6</span></div><div class="ct"><button class="btn sm">CSV ;</button><button class="btn sm">CSV ,</button><button class="btn sm">JSON</button></div></div>
+          <div class="row"><div class="lb">Contenuti (record) <span class="pill pri">16</span></div><div class="ct"><button class="btn sm">CSV ;</button><button class="btn sm">CSV ,</button><button class="btn sm">JSON</button></div></div>
+        </div>
+        <span class="note" style="top:180px;left:830px">Oggi qui il CSV esce con la virgola, mentre dalla tabella esce col punto e virgola. Proposta: stessi 3 formati ovunque.</span>
+
+        <div class="sh"><h4>Registro degli export</h4><span>Chi, quale vista, quante righe e l'impronta SHA-256. Il contenuto non viene mai salvato.</span></div>
+        <div class="tw"><table class="dt" id="regTbl"><thead><tr><th>Quando</th><th>Cosa</th><th style="width:100%">Vista</th><th class="num">Righe</th><th>SHA-256</th></tr></thead><tbody></tbody></table></div>
+        <div style="margin-top:8px"><button class="btn ghost sm">Carica altri</button></div>
+      </div>
+    </div>
+
+    <!-- ── ANALYTICS ── -->
+    <div class="pane2" id="s-analytics" style="max-width:1100px">
+      <div class="tbar">
+        <div class="chips" id="perChips"><button class="chip">7 giorni</button><button class="chip on">30 giorni</button><button class="chip">90 giorni</button><button class="chip" data-custom>Personalizzato</button></div>
+        <span id="perCustom" style="display:none;gap:6px;align-items:center"><input type="date" class="inp" value="2026-11-04"><span class="faint">→</span><input type="date" class="inp" value="2026-12-03"></span>
+        <span class="grow"></span>
+        <span class="cnt tt" data-tip="Nessun cookie, nessun identificativo salvato"><svg class="i xs" data-i="lock"></svg>Conteggio anonimo, senza cookie</span>
+      </div>
+      <span class="note" style="top:4px;left:470px">Periodo come chip (7/30/90 giorni) con “Personalizzato” per le due date di oggi.</span>
+      <div class="kpis">
+        <div class="kpi tt" data-tip="Pagine viste da visitatori esterni (escluse le tue)"><div class="l">Visite</div><div class="v">1.284</div><div class="h">esterne</div></div>
+        <div class="kpi tt" data-tip="Combinazioni diverse di indirizzo e browser in un giorno"><div class="l">Visitatori unici</div><div class="v">812</div><div class="h">sommati sui giorni</div></div>
+        <div class="kpi tt" data-tip="Visite oltre la prima dello stesso visitatore nello stesso giorno"><div class="l">Visite ripetute</div><div class="v">472</div><div class="h">stesso giorno</div></div>
+        <div class="kpi tt" data-tip="Aperte da un link dentro Andy: non entrano negli altri numeri"><div class="l">Visite interne</div><div class="v">63</div><div class="h">le tue prove</div></div>
+      </div>
+      <div class="chart" id="chart">
+        <div class="cap"><b style="font-size:13px">Visualizzazioni al giorno</b><span><i class="sw" style="background:var(--primary)"></i>Esterne</span><span><i class="sw" style="background:#4a4f68"></i>Interne</span></div>
+        <svg id="bars" viewBox="0 0 720 150" style="width:100%;height:130px"></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+      <div class="g3">
+        <div class="box"><h5>Provenienza</h5><div id="refs"></div></div>
+        <div class="box"><h5>Pagine viste</h5><div id="pages"></div></div>
+        <div class="box"><h5>Invii dei moduli</h5><div style="display:flex;gap:14px"><div><div class="hint">Riusciti</div><div style="font-size:17px;font-weight:600">41</div></div><div><div class="hint">Falliti</div><div style="font-size:17px;font-weight:600;color:var(--bad)">2</div></div></div><p class="hint" style="margin-top:6px">Ultimi 30 giorni, dal sito pubblicato</p></div>
+        <div class="box"><h5>Errori JavaScript</h5>
+          <div class="err"><span style="display:flex;justify-content:space-between"><span>TypeError: menu is null</span><b style="color:var(--bad)">×7</b></span><small>app.js:118 · ultimo 2 dic</small></div>
+          <div class="err"><span style="display:flex;justify-content:space-between"><span>Failed to fetch</span><b style="color:var(--bad)">×2</b></span><small>ultimo 29 nov</small></div>
+        </div>
+      </div>
+      <span class="note" style="top:380px;left:40px">Pagine, moduli ed errori: da 3 colonne in una scheda separata a 4 box piccoli accanto alla provenienza, sotto lo stesso grafico.</span>
+
+      <div class="sh" style="margin-top:24px"><h4>Costi AI del progetto</h4></div>
+      <div class="kpis">
+        <div class="kpi" style="cursor:pointer"><div class="l">Costo totale <svg class="i xs" data-i="chr"></svg></div><div class="v">€1.24</div><div class="h">apre il registro dei costi</div></div>
+        <div class="kpi"><div class="l">Generazione immagini</div><div class="v">€0.36</div><div class="h">9 run</div></div>
+        <div class="kpi"><div class="l">Spesa LLM</div><div class="v">€0.88</div><div class="h">31 run</div></div>
+        <div class="kpi"><div class="l">Token</div><div class="v">1.9M</div><div class="h">0 in coda · 1 falliti</div></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="hint">Modelli principali</span><div class="mchips"><span class="pill">claude-sonnet · €0.71</span><span class="pill">qwen3-coder · €0.17</span><span class="pill">flux-schnell · €0.36</span></div></div>
+      <div class="tw"><table class="dt" id="reqTbl"><thead><tr><th>Quando</th><th>Modello</th><th style="width:100%">Prompt</th><th>Media</th><th class="num">Token</th><th class="num">Costo</th><th></th></tr></thead><tbody></tbody></table></div>
+      <span class="note" style="bottom:20px;left:40px">Richieste recenti: da schede alte a tabella. “Copia prompt” e “Dettagli” sono icone sulla riga; il dettaglio si apre nel pannello laterale.</span>
+    </div>
+
+    <!-- ── MEDIA ── -->
+    <div class="pane2" id="s-media">
+      <div class="tbar">
+        <div class="chips" id="mChips"><button class="chip on" data-f="all">Tutti 14</button><button class="chip" data-f="up">Caricati 8</button><button class="chip" data-f="web">Da web 2</button><button class="chip" data-f="gen">Generati 4</button></div>
+        <span class="grow"></span>
+        <button class="btn sm"><svg class="i xs" data-i="upload"></svg>Carica file</button>
+        <button class="btn sm" id="urlBtn"><svg class="i xs" data-i="link"></svg>Aggiungi URL</button>
+      </div>
+      <div class="inl" id="urlRow" style="display:none;margin:0 0 10px;display:none;grid-template-columns:2fr 1fr auto auto;gap:6px">
+        <input class="inp" placeholder="https://…"><input class="inp" placeholder="Etichetta (opzionale)"><button class="btn pri sm">Aggiungi</button><button class="btn ghost sm" id="urlCancel">Annulla</button>
+      </div>
+      <div class="alert" style="margin:0 0 10px;display:flex"><svg class="i s" data-i="alert"></svg><span style="flex:1">Esempio di errore: “menu-natale.heic” non è un formato supportato.</span><button class="ib sm" onclick="this.parentNode.style.display='none'"><svg class="i xs" data-i="x"></svg></button></div>
+      <div class="mgrid" id="mgrid"></div>
+      <span class="note" style="top:44px;left:420px">Griglia fitta (112 px) con 8–9 colonne invece di 6. Stato dell'analisi come pillola sull'anteprima; “usa nel progetto” e cestino nella riga sotto; ruolo, descrizione e analisi AI nel menu ⚙ al passaggio.</span>
+    </div>
+
+    <!-- ── IMPOSTAZIONI ── -->
+    <div class="pane2 narrow" id="s-impost">
+      <div class="sh"><h4>Servizio moduli</h4><span>Le modifiche arrivano al sito pubblicato alla prossima pubblicazione.</span></div>
+      <div class="rows">
+        <div class="row"><div class="lb">Stato <span class="pill ok" id="fStat">Attivo</span> <span class="pill">capture v1</span></div><div class="ct"><button class="tog on" id="fTog"></button></div></div>
+        <div class="row"><div class="lb">Consegna<small id="modeExp">Gli invii sul sito pubblicato vengono validati e salvati per te; li trovi in Dati → Moduli.</small></div>
+          <div class="ct"><div class="seg" id="modeSeg"><button class="on" data-m="capture">Salva gli invii</button><button data-m="mailto">Apri l'app email del visitatore</button></div></div></div>
+        <div class="row" id="recRow" style="display:none"><div class="lb">Email destinatario</div><div class="ct"><input class="inp" style="width:260px" value="ordini@pasticceria-aurora.it"></div></div>
+      </div>
+      <div class="sh"><h4>Informativa privacy</h4><span>Applicata in modo deterministico, non scritta dall'AI</span></div>
+      <div class="rows">
+        <div class="row"><div class="lb">Titolare del trattamento</div><div class="ct"><input class="inp" style="width:300px" value="Pasticceria Aurora s.n.c."></div></div>
+        <div class="row"><div class="lb">Email contatto privacy</div><div class="ct"><input class="inp" style="width:300px" value="privacy@pasticceria-aurora.it"></div></div>
+        <div class="row"><div class="lb">Versione informativa</div><div class="ct"><input class="inp" style="width:120px" value="2026-10"></div></div>
+        <div class="row"><div class="lb">URL HTTPS privacy policy</div><div class="ct"><input class="inp" style="width:300px" value="https://pasticceria-aurora.it/privacy"></div></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn pri sm">Salva servizio moduli</button></div>
+      <span class="note" style="top:150px;left:830px">Impostazioni = le cose che si toccano una volta. Prima erano in tre posti: barra laterale di Info (accessibilità) e fisarmonica sotto la tabella dei moduli (notifiche, servizio, privacy).</span>
+
+      <div class="sh"><h4>Notifiche dei moduli</h4><span>Quando un visitatore invia un modulo. Le notifiche non contengono i dati inviati.</span></div>
+      <div class="rows">
+        <div class="row"><div class="lb">Nell'app<small>Nella campanella, raggruppate ogni 10 minuti</small></div><div class="ct"><button class="tog on"></button></div></div>
+        <div class="row"><div class="lb">Per email</div><div class="ct"><button class="tog on"></button></div></div>
+      </div>
+
+      <div class="sh"><h4>Accessibilità</h4><span>Attivate automaticamente dalle impostazioni della piattaforma. Puoi cambiarle qui.</span></div>
+      <div class="rows">
+        <div class="row"><div class="lb">Regole di accessibilità nelle generazioni<small>WCAG 2.1, contrasto AA. Dalla prossima generazione: contrasto, titoli, etichette e ARIA, tastiera, animazioni ridotte.</small></div><div class="ct"><button class="tog on"></button></div></div>
+        <div class="row"><div class="lb">Pannello di accessibilità per i visitatori<small>Sul sito pubblicato e nello ZIP: contrasto, dimensione testo, spaziatura, font leggibile, animazioni. Solo siti, landing page e moduli.</small></div><div class="ct"><button class="tog on"></button></div></div>
+      </div>
+      <p class="hint" style="margin-top:6px">La sezione appare solo se il superadmin ha reso disponibile almeno una funzione; il pannello visitatori solo per i formati che lo supportano.</p>
+    </div>
+
+   </div><!-- /hbody -->
+
+   <!-- side sheets -->
+   <aside class="sheet" id="sh-gdpr">
+     <div class="shh"><svg class="i s" data-i="shield"></svg><div><b>Richiesta di un interessato</b><small>Accesso, copia e cancellazione (GDPR artt. 15–17)</small></div><button class="ib sm" data-close><svg class="i s" data-i="x"></svg></button></div>
+     <div class="shb">
+       <p class="hint">Cerca gli invii che contengono esattamente l'indirizzo e-mail indicato dalla persona. L'indirizzo non viene mai scritto nel registro degli export.</p>
+       <div class="fld"><label>E-mail della persona</label><div style="display:flex;gap:6px"><input class="inp" style="flex:1" value="giulia.r@example.it"><button class="btn sm" id="gdprFind"><svg class="i xs" data-i="search"></svg>Cerca</button></div></div>
+       <div id="gdprRes" style="display:none;flex-direction:column;gap:8px">
+         <b style="font-size:13px">Trovati 3 invii.</b>
+         <div class="tw"><table class="dt"><tbody><tr><td class="t">28/11/2026, 09:14</td><td>contatti</td></tr><tr><td class="t">14/11/2026, 17:02</td><td>ordina-torta</td></tr><tr><td class="t">02/11/2026, 11:45</td><td>contatti</td></tr></tbody></table></div>
+         <button class="btn sm" style="align-self:flex-start"><svg class="i xs" data-i="download"></svg>Scarica copia (JSON)</button>
+         <div class="fld" style="margin-top:6px"><label>Per cancellare, riscrivi l'indirizzo</label><input class="inp" id="gdprConf" placeholder="giulia.r@example.it"></div>
+         <button class="btn bad sm" style="align-self:flex-start" id="gdprErase" disabled><svg class="i xs" data-i="trash"></svg>Cancella 3 invii</button>
+       </div>
+     </div>
+   </aside>
+
+   <aside class="sheet" id="sh-rec">
+     <div class="shh"><svg class="i s" data-i="layers"></svg><div><b id="recTitle">Nuovo record · Prodotti</b><small>I campi seguono la definizione della raccolta</small></div><button class="ib sm" data-close><svg class="i s" data-i="x"></svg></button></div>
+     <div class="shb">
+       <div class="fld"><label>Nome *</label><input class="inp" value="Torta Aurora"></div>
+       <div class="fld"><label>Descrizione</label><textarea class="inp" rows="3">Pan di Spagna, crema chantilly e albicocche sciroppate.</textarea></div>
+       <div class="fld"><label>Prezzo (numero)</label><input class="inp" value="32"></div>
+       <div class="fld"><label>Categoria (riferimento)</label><select class="inp"><option>Torte</option><option>Colazione</option><option>Biscotteria</option><option>Salato</option></select></div>
+       <div class="fld"><label>Foto (immagine dai media)</label><select class="inp"><option>torta-aurora.jpg</option><option>—</option></select></div>
+       <div class="fld"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" checked> Disponibile (sì/no)</label></div>
+       <div class="fld"><label>Stato</label><select class="inp"><option>Bozza</option><option selected>Pubblicato</option></select><p class="hint" style="margin-top:3px">Solo i record pubblicati sono leggibili dal sito.</p></div>
+     </div>
+     <div class="shf"><button class="btn ghost sm" data-close>Annulla</button><button class="btn pri sm">Salva</button></div>
+   </aside>
+
+   <aside class="sheet wide" id="sh-coll">
+     <div class="shh"><svg class="i s" data-i="table"></svg><div><b id="collTitle">Nuova raccolta</b><small>Da un modello pronto o definita a mano</small></div><button class="ib sm" data-close><svg class="i s" data-i="x"></svg></button></div>
+     <div class="shb">
+       <div class="seg" id="collMode" style="align-self:flex-start"><button class="on" data-cm="bp">Da modello</button><button data-cm="cu">Personalizzata</button></div>
+       <div id="cm-bp" style="display:flex;flex-direction:column;gap:6px">
+         <label class="radio on"><input type="radio" name="bp" checked><span><b>News / blog</b><small>Articoli e categorie</small></span></label>
+         <label class="radio off"><input type="radio" name="bp" disabled><span><b>Catalogo</b><small>Prodotti e categorie · già creato in questo progetto</small></span></label>
+         <label class="radio"><input type="radio" name="bp"><span><b>Eventi</b><small>Data, luogo, iscrizioni</small></span></label>
+       </div>
+       <div id="cm-cu" style="display:none;flex-direction:column;gap:8px">
+         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+           <div class="fld"><label>Nome</label><input class="inp" value="Recensioni"><p class="hint">id: recensioni</p></div>
+           <div class="fld"><label>Tipo</label><select class="inp"><option>Contenuto</option><option>Tabella</option></select></div>
+           <div class="fld"><label>Campo titolo</label><select class="inp"><option>Autore</option></select></div>
+           <div class="fld"><label style="display:flex;gap:6px;align-items:center;margin-top:18px"><input type="checkbox"> Lettura pubblica dal sito</label></div>
+         </div>
+         <table class="ft2"><thead><tr><th>Etichetta</th><th>Tipo</th><th>Dettagli</th><th>Obbl.</th><th>Unico</th><th>Pubbl.</th><th></th></tr></thead><tbody>
+           <tr><td><input class="inp" value="Autore"></td><td><select class="inp"><option>Testo</option></select></td><td></td><td><input type="checkbox" checked></td><td><input type="checkbox"></td><td><input type="checkbox" checked></td><td><button class="ib sm bad"><svg class="i xs" data-i="trash"></svg></button></td></tr>
+           <tr><td><input class="inp" value="Voto"></td><td><select class="inp"><option>Scelta</option></select></td><td><input class="inp" value="1, 2, 3, 4, 5"></td><td><input type="checkbox" checked></td><td><input type="checkbox" disabled></td><td><input type="checkbox" checked></td><td><button class="ib sm bad"><svg class="i xs" data-i="trash"></svg></button></td></tr>
+           <tr><td><input class="inp" value="Prodotto"></td><td><select class="inp"><option>Riferimento</option></select></td><td><select class="inp"><option>Prodotti</option></select></td><td><input type="checkbox"></td><td><input type="checkbox" disabled></td><td><input type="checkbox" checked></td><td><button class="ib sm bad"><svg class="i xs" data-i="trash"></svg></button></td></tr>
+         </tbody></table>
+         <button class="btn ghost sm" style="align-self:flex-start"><svg class="i xs" data-i="plus"></svg>Aggiungi campo</button>
+         <p class="hint">Tipi: testo, testo lungo, numero, sì/no, data, scelta, email, URL, immagine, riferimento. Modificando una raccolta esistente si crea una nuova versione dello schema.</p>
+       </div>
+     </div>
+     <div class="shf"><button class="btn ghost sm" data-close>Annulla</button><button class="btn pri sm" id="collSave">Crea</button></div>
+   </aside>
+
+   <aside class="sheet" id="sh-req">
+     <div class="shh"><svg class="i s" data-i="activity"></svg><div><b>Dettagli richiesta</b><small>Riepilogo operativo compatto</small></div><button class="ib sm" data-close><svg class="i s" data-i="x"></svg></button></div>
+     <div class="shb">
+       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+         <div class="kv"><div><small>Modello</small><span>claude-sonnet</span></div></div>
+         <div class="kv"><div><small>Costo</small><span>€0.061</span></div></div>
+         <div class="kv"><div><small>Token</small><span>84.2K</span></div></div>
+         <div class="kv"><div><small>Creato</small><span>3 dic, 18:21</span></div></div>
+       </div>
+       <div style="display:flex;gap:4px"><span class="pill ok">4 risolti</span><span class="pill bad">1 falliti</span><span class="pill warn">degradato</span></div>
+       <div><div style="display:flex;align-items:center"><b style="font-size:13px">Anteprima prompt</b><button class="btn ghost sm" style="margin-left:auto"><svg class="i xs" data-i="copy"></svg>Copia prompt</button></div>
+       <p class="hint">Testo compatto salvato per le analytics delle richieste recenti</p>
+       <pre style="margin-top:6px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px;font:11px/1.45 ui-monospace,Menlo,monospace;color:#b8c0e0;white-space:pre-wrap">Rendi il titolo dell'hero più corto e caldo, aggiungi il modulo “Ordina una torta” con data di ritiro…</pre></div>
+       <details class="js" open><summary>Riepilogo tecnico</summary>
+         <div class="kv" style="margin-top:6px"><div><small>ID richiesta</small><span>req_8f21c4a9</span></div></div>
+         <div class="kv"><div><small>Dimensione immagine</small><span>—</span></div></div></details>
+     </div>
+   </aside>
+
+   <div class="cfm" id="cfm"><div class="bx">
+     <b id="cfmT">Svuotare “Contatti”?</b>
+     <p id="cfmB">Verranno eliminati 71 elementi. L'operazione non si può annullare.</p>
+     <div class="fld"><label id="cfmL">Per confermare scrivi <code>forms</code></label><input class="inp" style="width:100%" id="cfmI"></div>
+     <div class="f"><button class="btn ghost sm" id="cfmNo">Annulla</button><button class="btn bad sm" id="cfmOk">Elimina</button></div>
+   </div></div>
+  </div><!-- /hmain -->
+ </div>
+</section>
+
+<!-- ═══════════════════════════ MAP ═══════════════════════════ -->
+<section class="view" id="v-map">
+ <div class="map">
+  <h2>Dove è finito cosa · Project Hub</h2>
+  <p class="muted">Ogni riga è un controllo o un'informazione dell'hub di oggi (componenti in <code>apps/web/components/projectHub/</code> e quelli che importano) e il punto in cui si trova nella proposta. Le righe gialle “DA DECIDERE” sono cose senza un posto ovvio o incoerenze trovate leggendo il codice.</p>
+  <div class="sum"><span class="pill pri" id="cntAll"></span><span class="pill warn" id="cntDD"></span></div>
+
+  <h3>Contenitore (ProjectHub, ProjectHubDialog, HubTabList, live-refresh)</h3>
+  <table><tr><th>Oggi</th><th>Proposta</th></tr>
+   <tr><td>Nome del progetto a sinistra della barra delle schede</td><td>In alto nella barra laterale, con miniatura, stato e versione; titolo della sezione nell'intestazione</td></tr>
+   <tr><td>5 schede segmentate con icona: Info · Brief · Dati · Analytics · Media</td><td>Barra laterale: Info, Brief e stile, Dati (Moduli, Arcade, Record, Export come voci dirette), Analytics, Media + nuova voce Impostazioni</td></tr>
+   <tr><td>Navigazione da tastiera delle schede (frecce, Home, Fine)</td><td>Uguale nella barra laterale (↑ ↓, Home, Fine)</td></tr>
+   <tr><td>Indirizzo condivisibile <code>?hub=dati.moduli</code> nel workspace</td><td>Invariato: stessi id di sezione e sotto-sezione (si aggiunge <code>impost</code>)</td></tr>
+   <tr><td>“Aggiornato alle …” (solo Dati e Analytics)</td><td>Intestazione a destra, solo in Dati e Analytics</td></tr>
+   <tr><td>Interruttore “Tempo reale”</td><td>Intestazione, pillola verde quando attivo</td></tr>
+   <tr><td>Pulsante Aggiorna (icona che gira)</td><td>Intestazione, icona 24 px</td></tr>
+   <tr><td>Chiusura del dialogo (X, Esc, clic fuori)</td><td>X nell'intestazione; Esc indicato in fondo alla barra laterale</td></tr>
+   <tr><td>“Caricamento…” mentre arriva il token</td><td>Invariato</td></tr>
+   <tr><td>Apertura: ingranaggio della card, icona database della card, menu della card, workspace</td><td>Invariato (nella proposta del workspace: menu sul nome del progetto)</td></tr>
+  </table>
+
+  <h3>Info (HubInfoTab, HubCover)</h3>
+  <table><tr><th>Oggi</th><th>Proposta</th></tr>
+   <tr><td>Cifra “Sito”: Pubblicato / Non pubblicato</td><td>Prima cifra di Info + stato “Online” sotto il nome nella barra laterale</td></tr>
+   <tr><td>Link “Apri il sito” (con <code>?from=andy</code>) / “Pubblica dal workspace”</td><td>Sotto la cifra “Sito” e, sempre visibile, “Apri il sito” nell'intestazione</td></tr>
+   <tr><td>Cifra “Dati raccolti” + “Ultimo: data”</td><td>Seconda cifra di Info</td></tr>
+   <tr><td>Cifra “Costo AI” + “Generazioni e immagini AI”</td><td>Terza cifra di Info</td></tr>
+   <tr><td>Cifra “Creato il” + preset (o “Libero”)</td><td>Quarta cifra di Info</td></tr>
+   <tr><td>Campo “Nome progetto” + Salva (min. 3 caratteri) + messaggio Salvato/errore</td><td>Riga “Nome progetto”, Salva piccolo attivo solo se il nome cambia</td></tr>
+   <tr><td>Scheda “Dati raccolti dal sito”: un riquadro per tipo con numero e ultimo invio, clic apre Dati sulla sotto-scheda giusta</td><td>Righe compatte con numero e freccia; clic apre la stessa sotto-sezione</td></tr>
+   <tr><td>Pulsante “Apri Dati”</td><td>Link “Apri Dati ›” accanto al titolo della sezione</td></tr>
+   <tr><td>Vuoto: “nessun dato”</td><td>Invariato dentro le righe</td></tr>
+   <tr><td>Immagine in evidenza: anteprima + “Automatica / Scelta da te”</td><td>Riga “Immagine in evidenza”: anteprima 150 px, didascalia sotto l'etichetta</td></tr>
+   <tr><td>Scegli dai media → griglia 3 colonne, clic per usare, Annulla</td><td>Pulsante piccolo; griglia a 8 colonne che si apre sotto la riga</td></tr>
+   <tr><td>Carica (file immagine)</td><td>Pulsante piccolo “Carica”</td></tr>
+   <tr><td>Genera con AI → testo precompilato dal brief, avviso costo, Genera, Annulla</td><td>Pulsante piccolo; pannello sotto la riga con gli stessi campi</td></tr>
+   <tr><td>Usa automatica (solo se scelta a mano)</td><td>Pulsante fantasma sotto gli altri, solo se scelta a mano</td></tr>
+   <tr><td>Messaggi di stato dell'immagine</td><td>Didascalia sotto l'etichetta</td></tr>
+   <tr><td>Accessibilità: “Regole di accessibilità nelle generazioni (contrasto …)” + spiegazione</td><td>Impostazioni → Accessibilità, interruttore</td></tr>
+   <tr><td>Accessibilità: “Pannello di accessibilità per i visitatori” + spiegazione</td><td>Impostazioni → Accessibilità, interruttore</td></tr>
+   <tr><td>Avvisi “Attivate automaticamente…” e “solo per siti, landing page e moduli”; sezione nascosta se il superadmin non ha abilitato nulla</td><td>Impostazioni → Accessibilità, stesse regole di visibilità</td></tr>
+   <tr class="dd"><td>DA DECIDERE · Il workspace passa il modello consigliato del preset (<code>presetRecommendedModelLabel</code>) ma Info non lo mostra; esistono testi inutilizzati per Tipo, Modello, Indirizzo. Lo spec chiede anche indirizzi pubblicati, lingua e versione corrente</td><td>Proposta: una riga “Pubblicazione” in Info (indirizzo, versione, modello). Va deciso se serve</td></tr>
+  </table>
+
+  <h3>Brief (HubBriefTab, BrandAssetsManager)</h3>
+  <table><tr><th>Oggi</th><th>Proposta</th></tr>
+   <tr><td>Brief di progetto (testo)</td><td>Sezione “Brief e note di stile”, campo pieno</td></tr>
+   <tr><td>Guida al brief (domande del preset, solo a brief vuoto)</td><td>Riquadro tratteggiato sotto il brief, solo a brief vuoto</td></tr>
+   <tr><td>Note di stile</td><td>Stessa sezione</td></tr>
+   <tr><td>“Eredita preferenze utente (fallback)”</td><td>Riga con interruttore</td></tr>
+   <tr><td>Salva + “Modifiche non salvate” / “Salvato”</td><td>Barra in basso che compare solo con modifiche: Annulla, Salva</td></tr>
+   <tr><td>Tag di stile in 10 categorie (Era, Stile visivo, Palette, Tipografia, Layout, Tono, Audience, Funzionalità, Settore, Riferimenti), con emoji</td><td>Sezione “Stile visivo”: una riga per categoria, chip da 22 px; salvati dalla stessa barra</td></tr>
+   <tr><td>“Il catalogo dei tag non è disponibile”</td><td>Invariato al posto delle righe</td></tr>
+   <tr><td>Brand Identity in fisarmonica chiusa</td><td>Sezione visibile “Brand identity” con tabella</td></tr>
+   <tr><td>Elenco valori: ruolo, regola (must use / prefer / optional), valore, stato analisi documento</td><td>Colonne Ruolo, Regola, Valore (stato analisi come pillola)</td></tr>
+   <tr><td>ON/OFF di un valore</td><td>Colonna “Attivo” con interruttore</td></tr>
+   <tr><td>Elimina valore</td><td>Cestino al passaggio sulla riga</td></tr>
+   <tr><td>Add value: Ruolo (19), Regola, Tipo (testo, URL, colori), Valore, Add, Cancel</td><td>“Aggiungi valore” → modulo in linea con gli stessi campi</td></tr>
+   <tr class="dd"><td>DA DECIDERE · Brand Identity e le pillole dei media sono in inglese fisso (“Add value”, “Must use”, “my library”, “queued”, “analyzing”, “enriched”, “Use”)</td><td>Nel mockup tradotti; serve aggiungerli a it.json</td></tr>
+  </table>
+
+  <h3>Dati → Moduli (HubDataTab, ProjectDataPanel, DataNotificationSettings, FormSettingsPanel, FormSubjectTool)</h3>
+  <table><tr><th>Oggi</th><th>Proposta</th></tr>
+   <tr><td>Sotto-schede Moduli · Arcade · Record · Export con contatori</td><td>Voci della barra laterale con contatori + controllo segmentato nell'intestazione</td></tr>
+   <tr><td>Avviso “Qui non ci sono dati. Ne trovi in: …” con pulsanti</td><td>Stessa fascia sottile sopra la tabella, solo quando serve</td></tr>
+   <tr><td>Pillola “N righe nella vista”</td><td>Testo “71 righe nella vista” a inizio barra strumenti</td></tr>
+   <tr><td>Icona ⓘ con regole di conservazione e limiti</td><td>Stessa icona, tooltip</td></tr>
+   <tr><td>Filtro per modulo (gruppo)</td><td>Menu a tendina nella barra</td></tr>
+   <tr><td>Ricerca (100 caratteri)</td><td>Campo di ricerca nella barra</td></tr>
+   <tr><td>Date Dal / Al</td><td>Pulsante “Periodo” → preset (Oggi, 7, 30 giorni, Sempre) + le due date</td></tr>
+   <tr><td>Menu Export: CSV (;), CSV (,), JSON della vista</td><td>Icona download → stesso menu</td></tr>
+   <tr><td>Svuota modulo / tutto (cestino) → conferma scrivendo l'id</td><td>⋯ → “Svuota …”, stessa conferma scritta</td></tr>
+   <tr><td>Avviso limite export / esito azioni</td><td>Riga di testo sotto la barra</td></tr>
+   <tr><td>Tabella: Data/ora, Modulo (se più moduli), una colonna per campo, anteprima dati per righe non piatte</td><td>Stesse colonne, righe da 32 px, intestazione appiccicosa</td></tr>
+   <tr><td>Colonna “E-mail a te” (inviata / in coda / non riuscita + ora)</td><td>Colonna con pillola colorata</td></tr>
+   <tr><td>Clic sulla riga → dettaglio a lato</td><td>Pannello a destra di 300 px</td></tr>
+   <tr><td>Azioni riga: Vedi, Elimina (conferma con anteprima)</td><td>Icone al passaggio; stessa conferma</td></tr>
+   <tr><td>Dettaglio: un campo per riga con Copia, Chiudi, “JSON” apribile con Copia</td><td>Invariato, più compatto</td></tr>
+   <tr><td>Paginazione: Mostrati x–y di n, Precedente, Pagina x di y, Successiva</td><td>Riga sotto la tabella, frecce a icona</td></tr>
+   <tr><td>Errori di caricamento con “Riprova”, stati vuoti</td><td>Invariati</td></tr>
+   <tr><td>Fisarmonica “Impostazioni dei moduli” sotto la tabella</td><td>Sparisce: il contenuto va in Impostazioni (link dal menu ⋯)</td></tr>
+   <tr><td>“Avvisami dei nuovi invii”: Nell'app, Per email</td><td>Impostazioni → Notifiche dei moduli (+ scorciatoia nel menu ⋯)</td></tr>
+   <tr><td>Servizio form: pillola Attivo/Disattivo, pillola modalità “capture v1”, pulsante Attiva/Disattiva</td><td>Impostazioni → Servizio moduli, riga “Stato” con interruttore</td></tr>
+   <tr><td>Consegna: Salva gli invii / Apri l'app email del visitatore + spiegazione</td><td>Controllo segmentato; spiegazione sotto l'etichetta</td></tr>
+   <tr><td>Email destinatario (solo modalità email)</td><td>Riga che compare solo in quella modalità</td></tr>
+   <tr><td>Titolare del trattamento</td><td>Impostazioni → Informativa privacy</td></tr>
+   <tr><td>Email contatto privacy</td><td>Impostazioni → Informativa privacy</td></tr>
+   <tr><td>Versione informativa</td><td>Impostazioni → Informativa privacy</td></tr>
+   <tr><td>URL HTTPS privacy policy</td><td>Impostazioni → Informativa privacy</td></tr>
+   <tr><td>“Le modifiche arrivano al sito alla prossima pubblicazione”</td><td>Sottotitolo della sezione Servizio moduli</td></tr>
+   <tr><td>Salva servizio form</td><td>“Salva servizio moduli” in fondo alla sezione</td></tr>
+   <tr><td>Richieste GDPR: e-mail della persona + Cerca</td><td>Pulsante “Richiesta GDPR” nella barra → pannello laterale</td></tr>
+   <tr><td>Esito “Trovati N invii” + elenco data · modulo</td><td>Nel pannello</td></tr>
+   <tr><td>Scarica copia (JSON)</td><td>Nel pannello</td></tr>
+   <tr><td>“Per cancellare, riscrivi l'indirizzo” + Cancella N invii</td><td>Nel pannello, pulsante rosso attivo solo se l'indirizzo coincide</td></tr>
+   <tr class="dd"><td>DA DECIDERE · Il servizio moduli ha ancora l'interruttore Attiva/Disattiva, mentre una decisione del proprietario (30 nov) dice “moduli sempre attivi”</td><td>Nel mockup l'interruttore resta; confermare se va tolto</td></tr>
+   <tr class="dd"><td>DA DECIDERE · Lo spec (§5) prevede notifiche anche per le classifiche (Nell'app / Per email); non c'è ancora l'interfaccia</td><td>Posto naturale: Impostazioni → Notifiche, seconda coppia di interruttori</td></tr>
+  </table>
+
+  <h3>Dati → Arcade (ProjectDataPanel)</h3>
+  <table><tr><th>Oggi</th><th>Proposta</th></tr>
+   <tr><td>Schede Classifiche / Salvataggi Arcade con contatore e ultimo invio nel tooltip</td><td>Controllo segmentato a inizio barra, stesso tooltip</td></tr>
+   <tr><td>Stessa barra, tabella, dettaglio, eliminazione, paginazione dei Moduli</td><td>Uguale ai Moduli</td></tr>
+  </table>
+
+  <h3>Dati → Record (RecordsPanel)</h3>
+  <table><tr><th>Oggi</th><th>Proposta</th></tr>
+   <tr><td>Nuova raccolta</td><td>Pulsante in cima all'elenco delle raccolte → pannello laterale</td></tr>
+   <tr><td>Elenco raccolte con numero di record</td><td>Voci compatte da 28 px</td></tr>
+   <tr><td>Uso: record / limite, spazio / limite, raccolte / limite, avviso “vicino al limite”</td><td>Tre barre sottili sotto l'elenco; avviso in rosso</td></tr>
+   <tr><td>Modifica raccolta</td><td>Icona matita accanto al nome → pannello laterale</td></tr>
+   <tr><td>Elimina raccolta (conferma scrivendo l'id)</td><td>Icona cestino, stessa conferma</td></tr>
+   <tr><td>Ricerca</td><td>Barra strumenti</td></tr>
+   <tr><td>Filtro stato: Tutti / Bozza / Pubblicato</td><td>Barra strumenti</td></tr>
+   <tr><td>Esporta CSV, Esporta JSON</td><td>Icona download → menu</td></tr>
+   <tr><td>Nuovo record</td><td>Pulsante primario piccolo → pannello laterale</td></tr>
+   <tr><td>Tabella: Titolo, Stato (contenuti), Aggiornato; Modifica, Elimina (conferma)</td><td>Righe da 32 px, icone al passaggio</td></tr>
+   <tr><td>Paginazione</td><td>Come nei Moduli</td></tr>
+   <tr><td>Editor del record (popup): campi per tipo (testo, testo lungo, numero, sì/no, data, scelta, email, URL, immagine dai media, riferimento), obbligatori, errori per campo, Stato Bozza/Pubblicato, Annulla/Salva</td><td>Pannello laterale con gli stessi campi</td></tr>
+   <tr><td>Nuova raccolta: Da modello (News/blog, Catalogo, Eventi; “già creato”) o Personalizzata</td><td>Pannello laterale, controllo segmentato + scelte</td></tr>
+   <tr><td>Personalizzata: Nome (id derivato), Tipo contenuto/tabella (bloccato in modifica), Lettura pubblica, Campo titolo</td><td>Griglia a 2 colonne nel pannello</td></tr>
+   <tr><td>Campi: etichetta, tipo, dettagli (opzioni o raccolta collegata), Obbligatorio, Unico, Pubblico, rimuovi; Aggiungi campo; avviso nuova versione</td><td>Tabella compatta nel pannello</td></tr>
+   <tr><td>Annulla / Crea / Salva</td><td>Piede del pannello</td></tr>
+  </table>
+
+  <h3>Dati → Export (HubDataTab DataExports, ExportRegisterList, ExportZipDialog)</h3>
+  <table><tr><th>Oggi</th><th>Proposta</th></tr>
+   <tr><td>Pacchetto completo: Esporta ZIP (scelta “includi i dati”, dichiarazione di responsabilità, esporta)</td><td>Riga con pulsante piccolo; stesso dialogo</td></tr>
+   <tr><td>“Disponibile dal workspace…” quando aperto dalla dashboard</td><td>Stesso testo al posto del pulsante</td></tr>
+   <tr><td>Esporta per tipo: nome, numero, CSV, JSON (disattivi se 0)</td><td>Righe con CSV ;, CSV , e JSON</td></tr>
+   <tr><td>Registro: Quando, Cosa, Vista, Righe, SHA-256 (12 caratteri, intero nel tooltip)</td><td>Tabella da 32 px, stesse colonne</td></tr>
+   <tr><td>Registro vuoto, errore, “Carica altri”</td><td>Invariati</td></tr>
+   <tr class="dd"><td>DA DECIDERE · Il CSV per tipo (Export) e quello dei Record escono con la virgola; quello della tabella dei Moduli col punto e virgola (spec: “;” predefinito)</td><td>Proposta: stesso menu (CSV ;, CSV ,, JSON) in tutti e tre i posti</td></tr>
+  </table>
+
+  <h3>Analytics (HubAnalyticsTab, HubVisitsPanel, HubSiteEventsPanel, AiUsageSummaryPanel)</h3>
+  <table><tr><th>Oggi</th><th>Proposta</th></tr>
+   <tr><td>Date Dal / Al (30 giorni)</td><td>Chip 7 / 30 / 90 giorni + “Personalizzato” con le due date</td></tr>
+   <tr><td>“Conteggio anonimo, senza cookie” + tooltip</td><td>A destra della barra, stesso tooltip</td></tr>
+   <tr><td>Cifre: Visite, Visitatori unici, Visite ripetute, Visite interne (con spiegazioni nel tooltip)</td><td>4 cifre piccole, stessi tooltip</td></tr>
+   <tr><td>Grafico a barre impilate Esterne/Interne, legenda, valori sull'asse, tooltip al passaggio</td><td>Stesso grafico, alto 130 px</td></tr>
+   <tr><td>Provenienza (diretto, dal sito, da Andy, altri)</td><td>Primo box sotto il grafico</td></tr>
+   <tr><td>Pagine viste (prime 8, con barre)</td><td>Secondo box</td></tr>
+   <tr><td>Invii dei moduli: Riusciti / Falliti</td><td>Terzo box</td></tr>
+   <tr><td>Errori JavaScript (primi 5: messaggio, volte, file:riga, ultimo giorno) / “Nessun errore”</td><td>Quarto box</td></tr>
+   <tr><td>Titolo e spiegazione “Pagine, moduli ed errori”, stato vuoto</td><td>Sottotitoli dei box; stato vuoto invariato</td></tr>
+   <tr><td>Costo totale (apre il registro dei costi)</td><td>Prima cifra dei Costi AI, cliccabile</td></tr>
+   <tr><td>Generazione immagini + run</td><td>Seconda cifra</td></tr>
+   <tr><td>Spesa LLM + run</td><td>Terza cifra</td></tr>
+   <tr><td>Token + in coda / falliti</td><td>Quarta cifra</td></tr>
+   <tr><td>Modelli principali</td><td>Pillole in una riga</td></tr>
+   <tr><td>Richieste recenti: anteprima, media ok/falliti, token, costo, Copia prompt, Dettagli</td><td>Tabella; Copia prompt e Dettagli come icone sulla riga</td></tr>
+   <tr><td>Popup Dettagli: Modello, Costo, Token, Creato, risolti/falliti/degradato, Anteprima prompt + Copia, Riepilogo tecnico (ID richiesta, dimensione immagine)</td><td>Pannello laterale con le stesse voci</td></tr>
+   <tr class="dd"><td>DA DECIDERE · Lo spec prevede visite da mobile e per pagina; esistono i testi (“Da mobile”, “IP diversi”, “Visitatori di ritorno”, “Tabella dei valori”) ma non sono mostrati</td><td>Spazio previsto: una quinta cifra o un box in più. Da decidere se servono</td></tr>
+  </table>
+
+  <h3>Media (HubMediaTab, AssetThumb, AssetDatasetDigest, MediaPickerDialog)</h3>
+  <table><tr><th>Oggi</th><th>Proposta</th></tr>
+   <tr><td>Filtri Tutti / Caricati / Da web / Generati con numeri</td><td>Chip con numeri</td></tr>
+   <tr><td>Carica file (immagini, PDF, testo, Office, dati)</td><td>Pulsante piccolo a destra</td></tr>
+   <tr><td>Aggiungi URL → URL, Etichetta, Aggiungi, Annulla</td><td>Pulsante piccolo → riga in linea</td></tr>
+   <tr><td>Errore di caricamento chiudibile</td><td>Fascia rossa chiudibile</td></tr>
+   <tr><td>Griglia 2–6 colonne: anteprima (immagine, PDF, globo), nome</td><td>Griglia da 112 px (8–9 colonne)</td></tr>
+   <tr><td>Pillole: ambito, queued, analyzing, enriched, enrichment failed</td><td>Pillole tradotte sull'anteprima</td></tr>
+   <tr><td>Usa / in uso nel progetto</td><td>Etichetta con segnalibro sotto l'anteprima</td></tr>
+   <tr><td>Elimina (conferma)</td><td>Cestino sotto l'anteprima</td></tr>
+   <tr><td>⚙ al passaggio → Ruolo stile (7 ruoli), Descrizione</td><td>⚙ al passaggio → menu con gli stessi campi</td></tr>
+   <tr><td>Brief del documento (scopo, sintesi, messaggi chiave, ruolo suggerito)</td><td>Nello stesso menu</td></tr>
+   <tr><td>Dati estratti da file di dati (tabelle, colonne, sintesi)</td><td>Nello stesso menu</td></tr>
+   <tr><td>Analisi immagine (categoria, usi suggeriti, ruolo)</td><td>Nello stesso menu</td></tr>
+   <tr><td>Pulsante “Use” (solo nel selettore media della modalità Modifica)</td><td>Invariato nel selettore, tradotto “Usa”</td></tr>
+   <tr><td>Libreria vuota + suggerimento</td><td>Invariato</td></tr>
+  </table>
+ </div>
+</section>
+
+<script src="icons.js"></script>
+<script>
+Object.assign(I,{
+refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+cal:'<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+chl:'<path d="m15 18-6-6 6-6"/>',chr:'<path d="m9 18 6-6-6-6"/>',
+bookmark:'<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+cog:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+activity:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+lock:'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+pkg:'<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+tag:'<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5"/>',
+table:'<path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="4"/><path d="M3 9h18"/><path d="M3 15h18"/>',
+inbox:'<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+});
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+
+// ── mockup chrome ──
+$$('.mk [data-view]').forEach(b=>b.onclick=()=>{
+ $$('.mk [data-view]').forEach(x=>x.classList.toggle('on',x===b));
+ $$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.view));
+});
+$('#notesToggle').onchange=e=>document.body.classList.toggle('notes',e.target.checked);
+
+// ── sample content ──
+// style tags
+const TAGS=[['Era / Movimento',['Contemporaneo','Anni ’50','Art déco','Liberty']],['Stile visivo',['Caldo','Artigianale','Minimal','Fotografico','Illustrato']],['Palette',['Crema e pastello','Terre','Monocromo','Vivace']],['Tipografia',['Serif elegante','Sans pulito','Calligrafico']],['Layout',['Hero grande','Griglia prodotti','A sezioni','Una colonna']],['Tono',['Familiare','Elegante','Ironico','Istituzionale']],['Audience / Target',['Famiglie','Aziende','Turisti','Giovani']],['Funzionalità richieste',['Modulo ordini','Mappa','Orari','Galleria','Recensioni']],['Settore / Ambito',['Food & beverage','Artigianato','Eventi']],['Riferimenti',['Pasticcerie storiche','Riviste di cucina']]];
+const ON=new Set(['Contemporaneo','Caldo','Artigianale','Fotografico','Crema e pastello','Serif elegante','Hero grande','Griglia prodotti','Familiare','Famiglie','Aziende','Modulo ordini','Mappa','Orari','Food & beverage']);
+$('#tagRows').innerHTML=TAGS.map(([c,ts])=>`<div class="tagrow"><div class="tl">${c} <small>${ts.filter(t=>ON.has(t)).length||''}</small></div><div class="tg">${ts.map(t=>`<button class="${ON.has(t)?'on':''}">${t}</button>`).join('')}</div></div>`).join('');
+// brand
+const BR=[['Nome azienda','Obbligatorio','ok','Pasticceria Aurora s.n.c.',1],['Slogan','Preferito','pri','Dolci di casa dal 1987',1],['Palette colori','Obbligatorio','ok','#F6E7C8, #F2A65A, #5B3A29',1],['Telefono','Preferito','pri','051 123 4567',1],['Indirizzo','Obbligatorio','ok','Via Saragozza 41, Bologna',1],['Instagram','Facoltativo','','@pasticceria.aurora',0]];
+$('#brandTbl tbody').innerHTML=BR.map(b=>`<tr><td>${b[0]}</td><td><span class="pill ${b[2]}">${b[1]}</span></td><td class="${b[4]?'':'faint'}">${b[3]}</td><td><button class="tog ${b[4]?'on':''}"></button></td><td class="ra"><button class="ib sm bad"><svg class="i xs" data-i="trash"></svg></button></td></tr>`).join('');
+// cover picker
+$('#pickg').innerHTML=['#fde68a,#fca5a5','#fef3c7,#f2a65a','#5b3a29,#a16207','#fce7f3,#f9a8d4','#e0f2fe,#93c5fd','#dcfce7,#86efac','#f5f5f4,#d6d3d1','#fde68a,#fb923c'].map((g,i)=>`<button style="background:linear-gradient(135deg,${g})" title="foto-${i+1}.jpg"></button>`).join('');
+// forms
+const NM=['Giulia Rossi','Marco Bianchi','Studio Ferri','Anna Lenzi','Luca Gatti','Sara Neri','Paolo Conti','Elena Riva','Davide Marchi','Chiara Fabbri','Hotel Due Torri','Matteo Serra'];
+const MSG=['Vorrei una torta per 20 persone sabato 14','Fate anche catering per un evento aziendale a gennaio?','Preventivo per 150 colazioni il 18 dicembre','Avete opzioni senza glutine?','Si può ritirare dopo le 19?','Torta di compleanno con scritta “Auguri Nonna”','Orari del periodo natalizio?','Vorrei prenotare 3 panettoni artigianali','Collaborazione per la nostra colazione in camera','Allergia alle noci: è possibile?','Fornitura settimanale di brioches','Torta nuziale a due piani, giugno 2027'];
+const EM=[['ok','Inviata'],['ok','Inviata'],['warn','In coda'],['ok','Inviata'],['bad','Non riuscita'],['ok','Inviata']];
+const rows=NM.map((n,i)=>({d:`${String(3-Math.floor(i/4)).padStart(2,'0')}/12/2026, ${String(18-i).padStart(2,'0')}:${String(40-i*3).padStart(2,'0')}`,n,e:n.toLowerCase().replace(/[^a-z]+/g,'.').replace(/\.$/,'')+'@example.it',t:'3'+(31+i)+' 55'+(10+i)+' '+(200+i*7),m:MSG[i],em:EM[i%6]}));
+$('#modTbl tbody').innerHTML=rows.map((r,i)=>`<tr data-r="${i}"><td class="t">${r.d}</td><td>${r.n}</td><td>${r.e}</td><td class="t">${r.t}</td><td>${r.m}</td><td><span class="pill ${r.em[0]}">${r.em[1]} · ${r.d.slice(-5)}</span></td><td class="ra"><button class="ib sm"><svg class="i xs" data-i="eye"></svg></button><button class="ib sm bad" data-confirm="row"><svg class="i xs" data-i="trash"></svg></button></td></tr>`).join('');
+function openDetail(i){
+ const r=rows[i];
+ $$('#modTbl tr').forEach(t=>t.classList.toggle('act',t.dataset.r==i));
+ $('#modSplit').classList.add('open');
+ const kv=(k,v)=>`<div class="kv"><div><small>${k}</small><span>${v}</span></div><button class="ib sm tt" data-tip="Copia"><svg class="i xs" data-i="copy"></svg></button></div>`;
+ $('#modDrawer').innerHTML=`<div class="dh2"><div><b>Dettaglio dell'elemento</b><small>Contatti · ${r.d}</small></div><button class="ib sm" id="dClose"><svg class="i s" data-i="x"></svg></button></div>
+ ${kv('Nome',r.n)}${kv('Email',r.e)}${kv('Telefono',r.t)}${kv('Messaggio',r.m)}${kv('Privacy','accettata · informativa 2026-10')}<div class="kv"><div><small>E-mail a te</small><span class="pill ${r.em[0]}">${r.em[1]}</span> <span class="faint" style="font-size:12px">o***@pasticceria-aurora.it</span></div></div>
+ <details class="js"><summary>JSON dell'elemento</summary><div style="text-align:right;margin-top:4px"><button class="ib sm"><svg class="i xs" data-i="copy"></svg></button></div><pre>{
+  "groupId": "contatti",
+  "createdAt": "2026-12-03T17:40:00Z",
+  "data": {
+    "nome": "${r.n}",
+    "email": "${r.e}",
+    "messaggio": "${r.m}"
+  }
+}</pre></details>`;
+ paintIcons($('#modDrawer'));
+ $('#dClose').onclick=()=>{$('#modSplit').classList.remove('open');$$('#modTbl tr').forEach(t=>t.classList.remove('act'))};
+}
+$('#modTbl tbody').onclick=e=>{if(e.target.closest('[data-confirm]'))return;const tr=e.target.closest('tr');if(tr)openDetail(+tr.dataset.r)};
+// arcade
+const ARC={lb:{h:['Data/ora','Gruppo','Giocatore','Punteggio','Livello'],n:24,r:[['Leo_07',18420,9],['nonnaPina',17110,8],['ciambella',15800,8],['Ale',12040,6],['marta.g',11900,6],['TommyB',9870,5],['Bea',8200,4],['Fede',6650,3]]},sv:{h:['Aggiornato','Gruppo','Chiave giocatore','Dati salvati'],n:6,r:[['Leo_07','{"livello":9,"vite":2}'],['nonnaPina','{"livello":8,"vite":3}'],['ciambella','{"livello":8,"vite":1}'],['Ale','{"livello":6,"vite":3}'],['Bea','{"livello":4,"vite":2}'],['Fede','{"livello":3,"vite":3}']]}};
+function arc(k){const a=ARC[k];$('#arcN').textContent=a.n;$('#arcPg').textContent=`Mostrati 1–${a.r.length} di ${a.n}`;
+ $('#arcTbl thead').innerHTML='<tr>'+a.h.map((h,i)=>`<th class="${i==3&&k=='lb'||i==4?'num':''}" ${i==a.h.length-1&&k=='sv'?'style="width:100%"':''}>${h}</th>`).join('')+'<th></th></tr>';
+ $('#arcTbl tbody').innerHTML=a.r.map((r,i)=>`<tr><td class="t">0${2-(i>3?1:0)}/12/2026, 2${i}:1${i}</td><td>acchiappa-cornetto</td>${r.map((c,j)=>`<td class="${typeof c=='number'?'num':''}" ${typeof c=='string'&&c[0]=='{'?'style="font-family:ui-monospace,monospace;font-size:12px"':''}>${typeof c=='number'?c.toLocaleString('it-IT'):c}</td>`).join('')}<td class="ra"><button class="ib sm"><svg class="i xs" data-i="eye"></svg></button><button class="ib sm bad" data-confirm="row"><svg class="i xs" data-i="trash"></svg></button></td></tr>`).join('');paintIcons($('#arcTbl'))}
+arc('lb');
+$$('#arcSeg button').forEach(b=>b.onclick=()=>{$$('#arcSeg button').forEach(x=>x.classList.toggle('on',x===b));arc(b.dataset.a)});
+// records
+const PR=[['Torta Aurora','Pubblicato'],['Sbrisolona','Pubblicato'],['Panettone artigianale','Pubblicato'],['Torta di riso bolognese','Pubblicato'],['Raviole di San Giuseppe','Bozza'],['Croissant al burro','Pubblicato'],['Maritozzo','Pubblicato'],['Certosino','Bozza'],['Crostata di albicocche','Pubblicato'],['Pasticcini mignon (vassoio)','Pubblicato'],['Torta nuziale su misura','Bozza'],['Biscotti della nonna','Pubblicato']];
+$('#recTbl tbody').innerHTML=PR.map((p,i)=>`<tr><td>${p[0]}</td><td><span class="pill ${p[1]=='Pubblicato'?'ok':''}">${p[1]}</span></td><td class="t">${28-i%5} nov, 10:0${i%10}</td><td class="ra"><button class="ib sm" data-edit="${p[0]}"><svg class="i xs" data-i="pencil"></svg></button><button class="ib sm bad" data-confirm="row"><svg class="i xs" data-i="trash"></svg></button></td></tr>`).join('');
+// register
+const RG=[['03/12/2026, 18:44','forms · CSV','gruppo contatti · dal 01/11 al 30/11',41,'9f2c1a7be03d'],['02/12/2026, 09:12','forms-subject · JSON','richiesta di un interessato',3,'41ab0c9e77f2'],['28/11/2026, 16:30','zip · ZIP','tutti i dati',142,'c07e55d1a9b4'],['20/11/2026, 11:05','leaderboard · JSON','tutti i dati',18,'0d9b3e6f12aa'],['15/11/2026, 08:58','forms · CSV','ricerca «catering»',7,'77e1f0b2c3d8']];
+$('#regTbl tbody').innerHTML=RG.map(r=>`<tr><td class="t">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="num">${r[3]}</td><td class="t" style="font-family:ui-monospace,monospace;font-size:12px" title="sha256 completo">${r[4]}…</td></tr>`).join('');
+// analytics chart
+(function(){const svg=$('#bars');let h='';const W=720,H=150,top=10,bot=18,plot=H-top-bot,n=30,slot=W/n,bar=slot-3;const days=[];
+ for(let i=0;i<n;i++){const v=Math.round(25+18*Math.sin(i/3.2)+(i%7==5?22:0)+i*0.8);const inn=i%4==0?4:(i%3==0?2:1);days.push([v,inn])}
+ const max=Math.max(...days.map(d=>d[0]+d[1]));
+ h+=`<line x1="0" x2="${W}" y1="${top+plot}" y2="${top+plot}" stroke="#262a3b"/><line x1="0" x2="${W}" y1="${top+plot/2}" y2="${top+plot/2}" stroke="#262a3b" stroke-dasharray="2 4"/><text x="2" y="${top+plot/2-3}" font-size="10" fill="#5d6380">${Math.round(max/2)}</text><text x="2" y="${top+8}" font-size="10" fill="#5d6380">${max}</text>`;
+ days.forEach((d,i)=>{const x=i*slot+1.5,he=d[0]/max*plot,hi=d[1]/max*plot;h+=`<g data-i="${i}"><rect class="n" x="${x}" y="${top+plot-he-hi}" width="${bar}" height="${hi}" rx="2"/><rect class="e" x="${x}" y="${top+plot-he}" width="${bar}" height="${he}"/><rect x="${i*slot}" y="0" width="${slot}" height="${H}" fill="transparent"/></g>`});
+ h+=`<text x="0" y="${H-4}" font-size="10" fill="#5d6380">4 nov</text><text x="${W}" y="${H-4}" font-size="10" text-anchor="end" fill="#5d6380">3 dic</text>`;
+ svg.innerHTML=h;const tip=$('#tip');
+ svg.querySelectorAll('g[data-i]').forEach(g=>{g.onmouseenter=()=>{const i=+g.dataset.i,d=days[i];const dt=new Date(2026,10,4+i);tip.innerHTML=`<b>${dt.toLocaleDateString('it-IT',{day:'numeric',month:'short'})}</b><br>${d[0]} visite esterne · ${Math.round(d[0]*.63)} visitatori<br><span class="faint">${d[1]} visite interne</span>`;tip.style.display='block';tip.style.left=`clamp(8px, ${(i+.5)/n*100}%, calc(100% - 170px))`}});
+ svg.onmouseleave=()=>tip.style.display='none';
+})();
+$('#refs').innerHTML=[['Diretto o dal sito stesso',612],['instagram.com',344],['google.com',201],['Da Andy (link aperti dall\'app)',63],['Altri siti',64]].map(r=>`<div class="li"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+$('#pages').innerHTML=[['#home',820],['#torte',301],['#ordina',122],['#contatti',41]].map(r=>`<div class="li"><span>${r[0]}</span><span>${r[1]}</span></div><div class="bar"><i style="width:${r[1]/8.2}%"></i></div>`).join('');
+$('#perChips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;$$('#perChips .chip').forEach(x=>x.classList.toggle('on',x===c));$('#perCustom').style.display=c.hasAttribute('data-custom')?'inline-flex':'none'};
+const RQ=[['3 dic, 18:21','claude-sonnet','Rendi il titolo dell\'hero più corto e caldo, aggiungi il modulo “Ordina una torta”…','4 ok · 1 falliti','84.2K','€0.061'],['3 dic, 17:58','flux-schnell','Foto di una torta alle albicocche su tavolo di legno, luce naturale','—','—','€0.040'],['2 dic, 21:03','qwen3-coder','Aggiungi il gioco “Acchiappa il cornetto” con classifica','2 ok','61.0K','€0.012'],['2 dic, 10:15','claude-sonnet','Pagina catalogo collegata alla raccolta Prodotti','6 ok','92.7K','€0.074'],['28 nov, 09:40','claude-sonnet','Prima versione del sito della Pasticceria Aurora','—','70.3K','€0.055']];
+$('#reqTbl tbody').innerHTML=RQ.map(r=>`<tr data-req><td class="t">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="${r[3].includes('falliti')?'':'faint'}">${r[3]}</td><td class="num">${r[4]}</td><td class="num">${r[5]}</td><td class="ra" style="width:64px"><button class="ib sm tt" data-tip="Copia prompt"><svg class="i xs" data-i="copy"></svg></button><button class="ib sm tt" data-tip="Dettagli"><svg class="i xs" data-i="panel"></svg></button></td></tr>`).join('');
+I.panel='<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>';
+// media
+const MD=[['torta-aurora.jpg','up','#fde68a,#fca5a5','enriched','ok',1],['laboratorio.jpg','up','#fef3c7,#f2a65a','enriched','ok',1],['logo-aurora.svg','up','#fff7ed,#fed7aa','enriched','ok',1],['vetrina-natale.jpg','up','#7f1d1d,#fca5a5','analizzo','warn',0],['listino-2026.pdf','up','pdf','enriched','ok',1],['menu-colazioni.docx','up','doc','errore analisi','bad',0],['ordini-2025.xlsx','up','xls','enriched','ok',0],['team.jpg','up','#e7e5e4,#a8a29e','','',0],['instagram.com/p/…','web','web','','',0],['gamberorosso.it/…','web','web','enriched','ok',0],['hero-albicocche.png','gen','#fed7aa,#f97316','','',1],['copertina-ai.png','gen','#fde68a,#fb7185','','',0],['pattern-crema.png','gen','#fef9c3,#fde68a','in coda','',0],['sfondo-cacao.png','gen','#451a03,#92400e','','',0]];
+I.globe2=I.globe;
+$('#mgrid').innerHTML=MD.map((m,i)=>{const th=m[2]=='pdf'||m[2]=='doc'||m[2]=='xls'?`<div class="th" style="background:var(--surface-2)"><svg class="i" data-i="file"></svg></div>`:m[2]=='web'?`<div class="th" style="background:var(--surface-2)"><svg class="i" data-i="globe"></svg></div>`:`<div class="th" style="background:linear-gradient(135deg,${m[2]})"></div>`;
+ const extra=m[2]=='xls'?`<div class="lbl">Dati estratti (contesto per l'AI)</div><p><b>Ordini</b> · 1.204 righe · 7 colonne<br>· data: date 2025-01-02 → 2025-12-31<br>· prodotto: categoria (Torta ×412, Panettone ×188…)<br>· importo: numero 4–320, mediana 28</p>`:m[2]=='pdf'?`<div class="lbl">Brief</div><p>Listino prezzi 2026 di torte e pasticceria. Messaggi: prezzi al kg, ordini 48 h prima.</p>`:m[3]=='enriched'?`<div class="lbl">Analisi immagine</div><p><span class="pill">foto prodotto</span> hero, galleria · ruolo suggerito: materiale</p>`:'';
+ return `<div class="mt" data-src="${m[1]}">${th}<div class="bdg">${m[3]?`<span class="pill ${m[4]}">${m[3]}</span>`:''}</div>
+ <button class="ib gear" data-menu="mg${i}"><svg class="i xs" data-i="cog"></svg></button>
+ <div class="menu" id="mg${i}"><div class="lbl">Ambito: progetto</div><div class="lbl">Ruolo stile</div><select class="inp" style="width:100%;margin-bottom:6px"><option>Ruolo stile…</option><option>Ispirazione</option><option>Materiale</option><option>Logo</option><option>Sfondo</option><option>Icona</option><option>Filigrana</option><option>Riferimento</option></select><input class="inp" style="width:100%" placeholder="Descrizione…">${extra}</div>
+ <div class="nm" title="${m[0]}">${m[0]}</div>
+ <div class="ft"><button class="use ${m[5]?'on':''}"><svg class="i xs" data-i="bookmark"></svg>${m[5]?'in uso':'usa'}</button><button class="ib bad"><svg class="i xs" data-i="trash"></svg></button></div></div>`}).join('');
+$('#mgrid').addEventListener('click',e=>{const u=e.target.closest('.use');if(u){u.classList.toggle('on');u.lastChild.textContent=u.classList.contains('on')?'in uso':'usa'}});
+$('#mChips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;$$('#mChips .chip').forEach(x=>x.classList.toggle('on',x===c));$$('.mt').forEach(t=>t.style.display=c.dataset.f=='all'||t.dataset.src==c.dataset.f?'':'none')};
+$('#urlBtn').onclick=()=>{const r=$('#urlRow');r.style.display=r.style.display=='grid'?'none':'grid'};
+$('#urlCancel').onclick=()=>$('#urlRow').style.display='none';
+
+paintIcons();
+
+// ── navigation ──
+const TITLES={info:'Info',brief:'Brief e stile',dati:'Dati',analytics:'Analytics',media:'Media',impost:'Impostazioni'};
+function closeSheets(){$$('.sheet').forEach(s=>s.classList.remove('on'))}
+function go(sec,sub){
+ closeSheets();closeMenus();
+ $$('.pane2').forEach(p=>p.classList.toggle('on',p.id==='s-'+sec));
+ $('#secTitle').textContent=TITLES[sec];
+ $('#datiSeg').style.display=sec==='dati'?'inline-flex':'none';
+ $('#liveCtl').style.display=(sec==='dati'||sec==='analytics')?'inline-flex':'none';
+ if(sec==='dati'){sub=sub||'moduli';$$('.subpane').forEach(p=>p.classList.toggle('on',p.id==='d-'+sub));$$('#datiSeg button').forEach(b=>b.classList.toggle('on',b.dataset.sub===sub))}
+ $$('.hside .nav').forEach(n=>n.classList.toggle('on',n.dataset.sec===sec&&(sec!=='dati'||n.dataset.sub===sub)));
+ $('#hbody').scrollTop=0;
+}
+$$('.hside .nav').forEach(n=>n.onclick=()=>go(n.dataset.sec,n.dataset.sub));
+$$('#datiSeg button').forEach(b=>b.onclick=()=>go('dati',b.dataset.sub));
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();const [s,u]=g.dataset.go.split('.');go(s,u)}});
+document.addEventListener('keydown',e=>{if(!$('#v-hub').classList.contains('on')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+ const navs=$$('.hside .nav');const i=navs.findIndex(n=>n.classList.contains('on'));
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const n=navs[(i+(e.key==='ArrowDown'?1:-1)+navs.length)%navs.length];n.click()}
+ if(e.key==='Escape'){closeSheets();$('#cfm').classList.remove('on')}});
+$('#liveBtn').onclick=e=>e.currentTarget.classList.toggle('on');
+
+// info
+$('#nameInp').oninput=e=>{const ok=e.target.value.trim().length>=3&&e.target.value.trim()!=='Pasticceria Aurora';const b=$('#nameSave');b.disabled=!ok;b.style.opacity=ok?1:.5};
+$$('[data-cover]').forEach(b=>b.onclick=()=>{const m=b.dataset.cover;$('#coverPick').style.display=m==='pick'?'':'none';$('#coverGen').style.display=m==='gen'?'':'none'});
+$('#pickg').onclick=e=>{const b=e.target.closest('button');if(!b)return;$$('#pickg button').forEach(x=>x.classList.toggle('on',x===b));$('.cover .img').style.background=b.style.background;$('#coverCap').textContent='Scelta da te. Puoi tornare a quella automatica.';$('#coverReset').style.display='';$('#coverPick').style.display='none'};
+$('#coverReset').onclick=()=>{$('.cover .img').style.background='';$('#coverCap').textContent='Automatica: screenshot della versione attiva.';$('#coverReset').style.display='none'};
+$('#genNow').onclick=()=>{$('#coverCap').textContent='Generazione in corso…';setTimeout(()=>{$('.cover .img').style.background='linear-gradient(135deg,#fed7aa,#f97316)';$('#coverCap').textContent='Immagine generata e impostata.';$('#coverReset').style.display='';$('#coverGen').style.display='none'},900)};
+
+// brief
+const dirty=()=>$('#saveBar').classList.add('on');
+$$('#s-brief textarea.dirty').forEach(t=>t.oninput=dirty);
+$('#tagRows').onclick=e=>{const b=e.target.closest('.tg button');if(b){b.classList.toggle('on');dirty()}};
+$('#briefSave').onclick=()=>$('#saveBar').classList.remove('on');
+$('#briefUndo').onclick=()=>$('#saveBar').classList.remove('on');
+$('#brandAdd').onclick=()=>$('#brandForm').style.display='';
+$('#brandCancel').onclick=()=>$('#brandForm').style.display='none';
+
+// toggles
+document.addEventListener('click',e=>{const t=e.target.closest('.tog');if(!t)return;t.classList.toggle('on');if(t.classList.contains('dirtyt'))dirty();
+ if(t.id==='fTog'){const on=t.classList.contains('on');$('#fStat').className='pill '+(on?'ok':'');$('#fStat').textContent=on?'Attivo':'Disattivo'}});
+$$('#modeSeg button').forEach(b=>b.onclick=()=>{$$('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));const m=b.dataset.m;$('#recRow').style.display=m==='mailto'?'':'none';
+ $('#modeExp').textContent=m==='mailto'?'Il modulo apre nell\'app email del visitatore una email precompilata. La piattaforma non salva nulla.':'Gli invii sul sito pubblicato vengono validati e salvati per te; li trovi in Dati → Moduli.'});
+
+// sheets
+const openSheet=id=>{closeSheets();$('#'+id).classList.add('on')};
+$$('[data-close]').forEach(b=>b.onclick=closeSheets);
+$('#gdprOpen').onclick=()=>openSheet('sh-gdpr');
+$('#gdprFind').onclick=()=>$('#gdprRes').style.display='flex';
+$('#gdprConf').oninput=e=>$('#gdprErase').disabled=e.target.value.trim().toLowerCase()!=='giulia.r@example.it';
+$('#newRec').onclick=()=>{$('#recTitle').textContent='Nuovo record · Prodotti';openSheet('sh-rec')};
+$('#recTbl').onclick=e=>{if(e.target.closest('[data-confirm]'))return;const tr=e.target.closest('tbody tr');if(tr){$('#recTitle').textContent='Modifica · '+tr.cells[0].textContent;openSheet('sh-rec')}};
+$('#newColl').onclick=()=>{$('#collTitle').textContent='Nuova raccolta';$('#collMode').style.display='';$('#collSave').textContent='Crea';setCM('bp');openSheet('sh-coll')};
+$('#editColl').onclick=()=>{$('#collTitle').textContent='Modifica raccolta · Prodotti';$('#collMode').style.display='none';$('#collSave').textContent='Salva';setCM('cu');openSheet('sh-coll')};
+function setCM(m){$$('#collMode button').forEach(x=>x.classList.toggle('on',x.dataset.cm===m));$('#cm-bp').style.display=m==='bp'?'flex':'none';$('#cm-cu').style.display=m==='cu'?'flex':'none'}
+$$('#collMode button').forEach(b=>b.onclick=()=>setCM(b.dataset.cm));
+$$('.radio:not(.off)').forEach(r=>r.onclick=()=>{$$('.radio').forEach(x=>x.classList.toggle('on',x===r))});
+$('#reqTbl').onclick=e=>{if(e.target.closest('tr[data-req]'))openSheet('sh-req')};
+
+// confirm dialog
+const CF={clear:['Svuotare “Contatti”?','Verranno eliminati 71 elementi. L\'operazione non si può annullare.','forms',1],row:['Eliminare questo elemento?','L\'elemento verrà eliminato definitivamente.','',0],coll:['Eliminare la raccolta “Prodotti”?','Verranno eliminati 12 elementi. L\'operazione non si può annullare.','products',1]};
+document.addEventListener('click',e=>{const c=e.target.closest('[data-confirm]');if(!c)return;e.stopPropagation();closeMenus();const d=CF[c.dataset.confirm];
+ $('#cfmT').textContent=d[0];$('#cfmB').textContent=d[1];$('#cfmL').parentNode.style.display=d[3]?'':'none';$('#cfmL').innerHTML=`Per confermare scrivi <code>${d[2]}</code>`;$('#cfmI').value='';$('#cfmOk').disabled=!!d[3];$('#cfmOk').dataset.need=d[2];$('#cfm').classList.add('on')},true);
+$('#cfmI').oninput=e=>$('#cfmOk').disabled=e.target.value.trim()!==$('#cfmOk').dataset.need;
+$('#cfmNo').onclick=$('#cfmOk').onclick=()=>$('#cfm').classList.remove('on');
+
+// map counters
+const allRows=$$('#v-map tr').filter(r=>r.querySelector('td'));
+$('#cntAll').textContent=allRows.length+' righe mappate';
+$('#cntDD').textContent=allRows.filter(r=>r.classList.contains('dd')).length+' da decidere';
+paintIcons();
+// deep link like the real ?hub= param: hub.html#dati.moduli, #map, #notes
+(function(){const h=location.hash.slice(1).split(',');h.forEach(p=>{if(p==='map')$('.mk [data-view=map]').click();else if(p==='notes'){$('#notesToggle').checked=true;document.body.classList.add('notes')}else if(p==='detail')openDetail(0);else if(p.startsWith('sheet-'))openSheet(p.slice(6));else if(p){const [s,u]=p.split('.');if(TITLES[s])go(s,u)}})})();
+</script>
+<style>
+/* v2: sidebar sections more prominent */
+.hub{grid-template-columns:224px 1fr}
+.hside{padding:12px 10px;gap:3px}
+.nlbl{color:#a3a9c4;font-weight:600;font-size:11.5px;padding:14px 8px 6px}
+.nav{height:34px;font-size:14px;font-weight:500;color:#cdd1e0;gap:10px;padding:0 8px 0 6px;position:relative}
+.nav svg.i{width:22px;height:22px;padding:4px;border-radius:6px;background:var(--surface-3);color:#c7cbe0;stroke-width:2}
+.nav:hover{background:var(--surface-2);color:#fff}
+.nav:hover svg.i{color:#fff}
+.nav.on{background:var(--primary-bg);color:#fff}
+.nav.on::before{content:"";position:absolute;left:-10px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--primary)}
+.nav.on svg.i{background:var(--primary);color:#fff}
+.nav .c{font-size:12px;color:#a3a9c4;background:var(--surface-3);border-radius:99px;padding:1px 7px;font-weight:500}
+.nav .c.new{color:#fff;background:var(--primary)}
+.nav[data-sec="info"] svg.i{color:#7dd3fc}.nav[data-sec="brief"] svg.i{color:#fbbf24}
+.nav[data-sub="moduli"] svg.i{color:#34d399}.nav[data-sub="arcade"] svg.i{color:#f472b6}.nav[data-sub="record"] svg.i{color:#a78bfa}.nav[data-sub="export"] svg.i{color:#94a3b8}
+.nav[data-sec="analytics"] svg.i{color:#60a5fa}.nav[data-sec="media"] svg.i{color:#fb923c}.nav[data-sec="impost"] svg.i{color:#cbd5e1}
+.nav.on svg.i{color:#fff !important}
+.proj b{font-size:14px}
+</style>
+<style>
+/* find & highlight */
+.fbox{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border-2);color:var(--faint)}
+.fbox:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-bg)}
+.fbox input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:13px;color:var(--text)}
+.fcount{font-size:11.5px;color:var(--faint);padding:4px 4px 0;min-height:18px}
+.fhit{background:rgba(251,191,36,.16)!important;box-shadow:inset 0 0 0 1px rgba(251,191,36,.45);border-radius:4px}
+.fcur{background:rgba(251,191,36,.34)!important;box-shadow:inset 0 0 0 2px #fbbf24}
+.fdim{opacity:.35}
+.fnav{position:relative}
+.fnav::after{content:attr(data-fn);margin-left:auto;font-size:11px;font-weight:600;color:#1b1500;background:#fbbf24;border-radius:99px;padding:0 6px;line-height:17px}
+
+.nav.fnav::after{margin-left:6px}
+</style>
+<script src="findhl.js"></script>
+<script>
+FindHL({input:document.getElementById('fIn'),count:document.getElementById('fCount'),navSel:'.nav[data-sec]',
+ nav:()=>[...document.querySelectorAll('.nav[data-sec]')],
+ pageOf:n=>document.getElementById('s-'+n.dataset.sec),
+ current:()=>document.querySelector('.pane2.on')});
+</script>
+</body>
+</html>

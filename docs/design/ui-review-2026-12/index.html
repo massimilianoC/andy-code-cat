@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Andy Code Cat — mockup UI semplificata</title>
+<link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+<!-- ═══ Mockup chrome ═══ -->
+<div class="mk">
+  <b>MOCKUP</b>
+  <button data-view="dash" class="on">Dashboard</button>
+  <button data-view="ws">Workspace</button>
+  <button data-view="map">Dove è finito cosa</button>
+  <a href="workspace-alt.html" style="color:#f5d97a;opacity:.75;padding:3px 9px;text-decoration:none">Workspace alternativo ↗</a>
+  <a href="hub.html" style="color:#f5d97a;opacity:.75;padding:3px 9px;text-decoration:none">Project Hub ↗</a>
+  <a href="admin.html" style="color:#f5d97a;opacity:.75;padding:3px 9px;text-decoration:none">Superadmin ↗</a>
+  <button id="simGen">▶ Simula generazione</button>
+  <label><input type="checkbox" id="notesToggle"> Mostra note</label>
+</div>
+
+<!-- ═══════════════════════════ DASHBOARD ═══════════════════════════ -->
+<section class="view on" id="v-dash">
+  <header class="dh">
+    <div class="brand">🐱 Andy Code Cat <span class="v">2026.12.03.2</span></div>
+    <div class="search wide"><svg class="i" data-i="search"></svg><span>Cerca progetti, template, impostazioni…</span><span class="kbd">⌘K</span></div>
+    <span class="note" style="top:48px;left:calc(50% - 120px)">Ricerca larga e centrale. Con ⌘K si apre anche da tastiera.</span>
+    <div class="dright">
+      <button class="btn ghost"><svg class="i s" data-i="gamepad"></svg>Arcade</button>
+      <div class="wrap">
+        <button class="btn" data-menu="m-exp2"><svg class="i s" data-i="code"></svg>Esperto<svg class="i xs muted" data-i="chev"></svg></button>
+        <div class="menu r" id="m-exp2" style="min-width:290px">
+          <button class="it"><svg class="i s" data-i="plus"></svg><span><b style="font-weight:500">Progetto vuoto</b><br><small class="faint">Apre subito il workspace</small></span></button>
+          <hr>
+          <div class="lbl">Template più usati di recente</div>
+          <div id="top10"></div>
+          <hr>
+          <button class="it" data-goto-tab="tpl"><svg class="i s" data-i="grid"></svg>Tutti i template…</button>
+        </div>
+      </div>
+      <span class="note" style="top:48px;right:90px">“Nuovo” sparisce: la creazione consigliata è la Vibe. “Esperto” è l'accesso diretto al workspace (progetto vuoto o uno dei 10 template più usati).</span>
+      <span class="sep"></span>
+      <div class="wrap">
+        <button class="ib bell tt" data-tip="Notifiche" data-menu="m-notif"><svg class="i" data-i="bell"></svg><span class="b">1</span></button>
+        <div class="menu r pop" id="m-notif" style="min-width:340px;padding:6px">
+          <div style="display:flex;align-items:center;padding:4px 6px 8px"><b style="font-size:13.5px">Attività</b><span class="pill pri" style="margin-left:8px">1 in corso</span><button class="btn ghost" style="margin-left:auto;height:24px;font-size:12.5px">Pulisci completate</button></div>
+          <div class="nrow"><span class="spin"></span><div><b>Vibe · Pasticceria Aurora</b><small>Generazione sezioni 3/5 · 1 min</small><div class="bar"><i style="width:60%"></i></div></div><button class="ib"><svg class="i xs" data-i="x"></svg></button></div>
+          <div class="nrow"><svg class="i s" data-i="check" style="color:var(--ok)"></svg><div><b>Pubblicazione completata</b><small>Studio Legale Neri · 12 min fa</small></div><button class="ib"><svg class="i xs" data-i="x"></svg></button></div>
+          <div class="nrow"><svg class="i s" data-i="alert" style="color:var(--bad)"></svg><div><b>Immagine AI non generata</b><small>Evento Vini Colli · quota provider</small></div><button class="ib"><svg class="i xs" data-i="x"></svg></button></div>
+        </div>
+      </div>
+      <div class="wrap">
+        <button class="avatar" data-menu="m-acc">M</button>
+        <div class="menu r" id="m-acc">
+          <div class="lbl">Account</div>
+          <button class="it"><svg class="i s" data-i="palette"></svg>Brand identity</button>
+          <button class="it"><svg class="i s" data-i="sliders"></svg>Preferenze di stile</button>
+          <button class="it"><svg class="i s" data-i="globe"></svg>Lingua<span class="k">IT ▸</span></button>
+          <button class="it" data-goto-tab="use"><svg class="i s" data-i="chart"></svg>Consumi</button>
+          <button class="it" data-goto-tab="guide"><svg class="i s" data-i="play"></svg>Guida video</button>
+          <hr>
+          <button class="it"><svg class="i s" data-i="shield"></svg>Superadmin</button>
+          <hr>
+          <button class="it"><svg class="i s" data-i="logout"></svg>Esci</button>
+        </div>
+      </div>
+      <span class="note" style="top:48px;right:0">Campanella delle notifiche: stesso pannello di oggi (in corso, completate, errori, pulisci), spostato accanto all'utente.</span>
+    </div>
+  </header>
+
+  <!-- Vibe full screen, sticky: the page slides over it like today -->
+  <div class="vibefs">
+    <span class="note" style="top:16px;left:16px">Home a tutto schermo come oggi: la Vibe resta ferma e i contenuti le scorrono sopra. Lo sfondo animato (VibeCoreBackground + ScrollBlurOverlay) sparisce: sfondo fermo, pagina più leggera.</span>
+    <div class="hero-t"><canvas id="andy" class="tt" data-tip="Andy"></canvas><h1>Cosa costruiamo oggi?</h1></div>
+    <span class="note" style="top:120px;left:calc(50% - 380px)">Andy in pixel art: da fermo si lecca la zampa e sbatte le palpebre; quando parte una generazione scrive a macchina finché non finisce. Qui è disegnato via codice; il grafico definitivo sarà un foglio di sprite.</span>
+    <p class="muted" style="margin-bottom:22px">Descrivilo con parole tue: al resto pensa la Vibe.</p>
+    <div class="modes" id="modesBar">
+      <button class="on" data-mode="vibe"><svg class="i s" data-i="sparkles"></svg>Vibe<small>consigliata</small></button>
+      <button data-mode="guided"><svg class="i s" data-i="rocket"></svg>Guidata<small>passo per passo</small></button>
+      <button data-mode="project"><svg class="i s" data-i="code"></svg>Esperto<small>workspace</small></button>
+      <button class="future tt" data-tip="Spazio per modalità future"><svg class="i s" data-i="plus"></svg></button>
+    </div>
+    <span class="note" style="top:250px;left:calc(50% + 250px)">Barra delle modalità estendibile: le modalità sono una lista configurabile, ne aggiungi una e compare qui. Oggi sono le 3 reali (VIBE / GUIDED / PROJECT). Nessun cambio di comportamento.</span>
+    <div class="composer big">
+      <textarea placeholder="Una landing per la mia pasticceria a Bologna, toni caldi, con listino e prenotazione torte…"></textarea>
+      <div class="crow">
+        <button class="ib tt" data-tip="Allega file"><svg class="i" data-i="clip"></svg></button>
+        <button class="ib tt" data-tip="Detta"><svg class="i" data-i="mic"></svg></button>
+        <div class="wrap"><button class="model" data-menu="m-model-v"><svg class="i xs" data-i="sparkles"></svg>Automatico <svg class="i xs" data-i="chev"></svg></button><div class="menu l up mm" id="m-model-v" data-cur="auto"></div></div>
+        <span class="faint" style="font-size:12.5px;margin-left:4px" id="modeHint">La Vibe sceglie struttura, stile e contenuti</span>
+        <button class="send" id="homeSend"><svg class="i s" data-i="up"></svg></button>
+      </div>
+    </div>
+    <span class="note" style="top:calc(50% + 150px);left:calc(50% - 360px)">Modello nella Vibe: oggi è un pannello grande con il selettore completo. Diventa un chip compatto, uguale a quello della chat del workspace (stesso componente): Automatico + 5 modelli usati di recente; “Tutti i modelli…” apre la finestra con il selettore completo.</span>
+    <div class="scrollhint"><svg class="i s" data-i="chev"></svg>I tuoi progetti</div>
+    <div id="genStatus" class="genst"><span class="spin"></span>Andy sta scrivendo il tuo sito…</div>
+  </div>
+
+  <main class="dmain over">
+    <!-- Usage recap widget -->
+    <button class="recap" data-goto-tab="use">
+      <div class="kpi"><small>Spesa questo mese</small><b>€ 4,87</b><span class="trend ok">−12%</span></div>
+      <div class="kpi"><small>Generazioni</small><b>38</b><svg class="spark" viewBox="0 0 60 18"><polyline points="0,14 10,12 20,13 30,8 40,9 50,4 60,6"/></svg></div>
+      <div class="kpi"><small>Siti online</small><b>4</b><span class="faint">di 6</span></div>
+      <div class="kpi"><small>Visite (7 gg)</small><b>1.284</b><svg class="spark" viewBox="0 0 60 18"><polyline points="0,12 10,13 20,9 30,10 40,6 50,7 60,3"/></svg></div>
+      <div class="kpi"><small>Nuove risposte</small><b>17</b><span class="pill pri" style="height:18px">3 progetti</span></div>
+      <span class="more">Consumi<svg class="i xs" data-i="chev" style="transform:rotate(-90deg)"></svg></span>
+    </button>
+    <span class="note" style="top:-10px;right:28px">Riepilogo dei consumi: poche metriche in evidenza. Un clic apre la scheda Consumi con il dettaglio di oggi, invariato.</span>
+
+    <div class="tabs">
+      <button class="t on" data-tab="proj">Progetti <span class="c">6</span></button>
+      <button class="t" data-tab="tpl">Template</button>
+      <button class="t" data-tab="use">Consumi</button>
+      <button class="t" data-tab="guide">Guida</button>
+      <div class="tools" id="projTools">
+        <div class="chips">
+          <button class="chip on">Tutti</button><button class="chip">Online</button><button class="chip">Bozze</button><button class="chip">Con dati</button><button class="chip">Da sistemare</button>
+        </div>
+        <span class="sep"></span>
+        <button class="sel">Ultima modifica <svg class="i xs" data-i="chev"></svg></button>
+        <div class="seg icons"><button class="on"><svg class="i s" data-i="grid"></svg></button><button><svg class="i s" data-i="list"></svg></button></div>
+      </div>
+    </div>
+
+    <div class="pane on" id="p-proj" style="position:relative">
+      <span class="note" style="top:-8px;left:330px">Immagine in evidenza a tutta card, con una sfumatura da trasparente a nero in basso. Nome e riga di stato sopra l'immagine. ⓘ apre i dettagli (SDK, funzioni, versioni, prompt…).</span>
+      <div class="grid g2" id="cards"></div>
+    </div>
+    <div class="pane" id="p-tpl">
+      <div class="chips" style="margin-bottom:14px">
+        <button class="chip on">Tutti</button><button class="chip">Più usati</button><button class="chip">Siti & Landing</button><button class="chip">Game & XR</button><button class="chip">Strumenti</button><button class="chip">Contenuti</button>
+      </div>
+      <div class="tpl-grid" id="tpls"></div>
+    </div>
+    <div class="pane" id="p-use"><div class="ph">UsageDashboard: il dettaglio completo di oggi, invariato (spesa, modelli, trend, visite).</div></div>
+    <div class="pane" id="p-guide"><div class="ph">GuideBanner con il video: invariato. Anche dal menu account → Guida video.</div></div>
+  </main>
+</section>
+
+<style>
+.dh .search.wide{flex:1 1 560px;max-width:600px;height:34px;font-size:13.5px;border-radius:9px;padding:0 12px;gap:9px;margin:0 24px}
+.dh .dright{display:flex;align-items:center;gap:6px;margin-left:auto}
+.nrow{display:flex;gap:10px;align-items:flex-start;padding:8px 6px;border-radius:7px;font-size:13px}
+.nrow:hover{background:var(--surface-3)}
+.nrow>div{flex:1;min-width:0}.nrow b{font-weight:500;display:block}.nrow small{color:var(--faint);font-size:12px}
+.nrow .ib{height:22px;min-width:22px}
+.nrow .bar{height:3px;background:var(--border-2);border-radius:2px;margin-top:5px;overflow:hidden}.nrow .bar i{display:block;height:100%;background:var(--primary)}
+.spin{width:13px;height:13px;border-radius:50%;border:2px solid var(--primary-bg);border-top-color:var(--primary);animation:sp 1s linear infinite;flex-shrink:0;margin-top:2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.vibefs{position:sticky;top:48px;height:calc(100vh - 78px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px;z-index:0;background:radial-gradient(ellipse 55% 45% at 50% 42%,rgba(124,116,255,.10),transparent 70%),var(--bg)}
+.vibefs h1{font-size:34px;font-weight:600;letter-spacing:-.025em;margin-bottom:6px}
+.modes{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--surface);border:1px solid var(--border);margin-bottom:14px}
+.modes button{height:34px;display:inline-flex;align-items:center;gap:7px;padding:0 13px;border-radius:9px;font-size:13.5px;color:var(--muted)}
+.modes button small{font-size:11.5px;color:var(--faint)}
+.modes button:hover{color:var(--text);background:var(--surface-2)}
+.modes button.on{background:var(--surface-3);color:var(--text);box-shadow:inset 0 0 0 1px var(--border-2)}
+.modes button.on svg{color:var(--primary-2)}
+.modes .future{padding:0 10px;color:var(--faint);border:1px dashed var(--border-2)}
+.composer.big{width:100%;max-width:720px;padding:14px 14px 10px}
+.composer.big textarea{min-height:70px;font-size:14px}
+.scrollhint{position:absolute;bottom:18px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--faint)}
+.hero-t{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:4px}
+.hero-t canvas{width:144px;height:120px}
+.hero-t h1{margin-bottom:0}
+.genst{display:none;align-items:center;gap:8px;margin-top:14px;font-size:13px;color:var(--muted)}
+.genst.on{display:flex}
+.dmain.over{position:relative;z-index:10;background:var(--bg);border-top:1px solid var(--border);border-radius:18px 18px 0 0;box-shadow:0 -20px 40px rgba(0,0,0,.4);max-width:none;padding:22px max(28px,calc((100vw - 1320px)/2)) 80px}
+.recap{position:relative;width:100%;display:flex;align-items:stretch;gap:0;border:1px solid var(--border);border-radius:12px;background:var(--surface);margin-bottom:22px;text-align:left;overflow:hidden}
+.recap:hover{border-color:var(--border-2);background:var(--surface-2)}
+.recap .kpi{flex:1;padding:11px 16px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:2px;min-width:0}
+.recap .kpi small{font-size:12px;color:var(--faint)}
+.recap .kpi b{font-size:18px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.recap .kpi .trend{font-size:12px}.trend.ok{color:var(--ok)}
+.recap .kpi{position:relative}.recap .kpi>span,.recap .kpi .spark{position:absolute;right:14px;bottom:13px}
+.spark{width:60px;height:18px}.spark polyline{fill:none;stroke:var(--primary-2);stroke-width:1.5}
+.recap .more{display:flex;align-items:center;gap:3px;padding:0 16px;font-size:13px;color:var(--muted)}
+.recap:hover .more{color:var(--text)}
+.grid.g2{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.pc{position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;border:1px solid var(--border);cursor:pointer;background:var(--surface);transition:transform .15s,box-shadow .15s}
+.pc:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(0,0,0,.45),0 0 0 1px var(--border-2)}
+.pc .site{position:absolute;inset:0;transition:transform .4s}
+.pc:hover .site{transform:scale(1.03)}
+.pc .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.55) 75%,rgba(0,0,0,.82) 100%);pointer-events:none}
+.pc .st{position:absolute;top:10px;left:10px}
+.pc .st .pill{background:rgba(0,0,0,.55);backdrop-filter:blur(6px);color:#e5e7eb}
+.pc .st .pill.ok{color:var(--ok)}.pc .st .pill.warn{color:var(--warn)}.pc .st .pill.bad{color:var(--bad)}
+.pc .hov{position:absolute;top:8px;right:8px;display:flex;gap:3px;opacity:0;transition:opacity .12s}
+.pc:hover .hov,.pc .hov:has(.menu.open){opacity:1}
+.pc .hov .ib{background:rgba(0,0,0,.55);color:#fff;backdrop-filter:blur(6px);height:26px;min-width:26px}
+.pc .hov .ib:hover{background:rgba(0,0,0,.85)}
+.pc .foot{position:absolute;left:0;right:0;bottom:0;padding:12px 12px 11px 14px;display:flex;align-items:flex-end;gap:8px;color:#fff}
+.pc .foot .n{font-weight:600;font-size:14px;text-shadow:0 1px 6px rgba(0,0,0,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc .foot .m{font-size:12.5px;color:rgba(255,255,255,.7);margin-top:1px}
+.pc .foot .sig{margin-left:auto;display:flex;gap:2px;flex-shrink:0}
+.pc .sigi{color:rgba(255,255,255,.85)}.pc .sigi:hover{background:rgba(255,255,255,.15);color:#fff}
+.pc .sigi.warn{color:var(--warn)}
+.pc .menu{color:var(--text)}
+</style>
+
+<!-- ═══════════════════════════ WORKSPACE ═══════════════════════════ -->
+<section class="view" id="v-ws">
+ <div class="ws" style="top:30px">
+  <header class="dh" style="position:relative">
+    <span class="note" style="top:48px;left:16px">La barra globale (Andy, versione, ricerca, Arcade, Esperto, notifiche, utente) è la stessa in tutte le pagine: un unico componente. La barra del workspace scende sotto.</span>
+    <div class="brand">🐱 Andy Code Cat <span class="v">2026.12.03.2</span></div>
+    <div class="search wide"><svg class="i" data-i="search"></svg><span>Cerca progetti, template, impostazioni…</span><span class="kbd">⌘K</span></div>
+    
+    <div class="dright">
+      <button class="btn ghost"><svg class="i s" data-i="gamepad"></svg>Arcade</button>
+      <div class="wrap">
+        <button class="btn" data-menu="m-exp2-w"><svg class="i s" data-i="code"></svg>Esperto<svg class="i xs muted" data-i="chev"></svg></button>
+        <div class="menu r" id="m-exp2-w" style="min-width:290px">
+          <button class="it"><svg class="i s" data-i="plus"></svg><span><b style="font-weight:500">Progetto vuoto</b><br><small class="faint">Apre subito il workspace</small></span></button>
+          <hr>
+          <div class="lbl">Template più usati di recente</div>
+          <div id="top10-w"></div>
+          <hr>
+          <button class="it" data-goto-tab="tpl"><svg class="i s" data-i="grid"></svg>Tutti i template…</button>
+        </div>
+      </div>
+      
+      <span class="sep"></span>
+      <div class="wrap">
+        <button class="ib bell tt" data-tip="Notifiche" data-menu="m-notif-w"><svg class="i" data-i="bell"></svg><span class="b">1</span></button>
+        <div class="menu r pop" id="m-notif-w" style="min-width:340px;padding:6px">
+          <div style="display:flex;align-items:center;padding:4px 6px 8px"><b style="font-size:13.5px">Attività</b><span class="pill pri" style="margin-left:8px">1 in corso</span><button class="btn ghost" style="margin-left:auto;height:24px;font-size:12.5px">Pulisci completate</button></div>
+          <div class="nrow"><span class="spin"></span><div><b>Vibe · Pasticceria Aurora</b><small>Generazione sezioni 3/5 · 1 min</small><div class="bar"><i style="width:60%"></i></div></div><button class="ib"><svg class="i xs" data-i="x"></svg></button></div>
+          <div class="nrow"><svg class="i s" data-i="check" style="color:var(--ok)"></svg><div><b>Pubblicazione completata</b><small>Studio Legale Neri · 12 min fa</small></div><button class="ib"><svg class="i xs" data-i="x"></svg></button></div>
+          <div class="nrow"><svg class="i s" data-i="alert" style="color:var(--bad)"></svg><div><b>Immagine AI non generata</b><small>Evento Vini Colli · quota provider</small></div><button class="ib"><svg class="i xs" data-i="x"></svg></button></div>
+        </div>
+      </div>
+      <div class="wrap">
+        <button class="avatar" data-menu="m-acc-w">M</button>
+        <div class="menu r" id="m-acc-w">
+          <div class="lbl">Account</div>
+          <button class="it"><svg class="i s" data-i="palette"></svg>Brand identity</button>
+          <button class="it"><svg class="i s" data-i="sliders"></svg>Preferenze di stile</button>
+          <button class="it"><svg class="i s" data-i="globe"></svg>Lingua<span class="k">IT ▸</span></button>
+          <button class="it" data-goto-tab="use"><svg class="i s" data-i="chart"></svg>Consumi</button>
+          <button class="it" data-goto-tab="guide"><svg class="i s" data-i="play"></svg>Guida video</button>
+          <hr>
+          <button class="it"><svg class="i s" data-i="shield"></svg>Superadmin</button>
+          <hr>
+          <button class="it"><svg class="i s" data-i="logout"></svg>Esci</button>
+        </div>
+      </div>
+      
+    </div>
+  </header>
+  <div class="wtop">
+    <button class="ib tt" data-tip="Dashboard"><svg class="i" data-i="back"></svg></button>
+    <div class="wrap">
+      <button class="pname" data-menu="m-proj">Pasticceria Aurora <svg class="i xs muted" data-i="chev"></svg></button>
+      <div class="menu l" id="m-proj">
+        <div class="lbl">Progetto</div>
+        <button class="it"><svg class="i s tile t-info" data-i="info"></svg>Info & impostazioni</button>
+        <button class="it"><svg class="i s tile t-brief" data-i="file"></svg>Brief</button>
+        <button class="it"><svg class="i s tile t-dati" data-i="db"></svg>Dati<span class="k" style="color:#fff;background:var(--primary);border-radius:99px;padding:0 7px">3 nuovi</span></button>
+        <button class="it"><svg class="i s tile t-an" data-i="chart"></svg>Analytics</button>
+        <button class="it"><svg class="i s tile t-media" data-i="image"></svg>Media</button>
+        <hr>
+        <button class="it"><svg class="i s" data-i="copy"></svg>Duplica</button>
+        <button class="it"><svg class="i s" data-i="back"></svg>Torna alla dashboard</button>
+      </div>
+    </div>
+    <span class="note" style="top:40px;left:60px">Le 3 vie per aprire il Project Hub (ingranaggio header, ingranaggio chat, tab “Progetto”) diventano 1: il menu sul nome, con le 5 sezioni già aperte.</span>
+    <div class="seg" style="margin-left:4px">
+      <button class="on" data-mode="build"><svg class="i xs" data-i="hammer"></svg>Build</button>
+      <button data-mode="did"><svg class="i xs" data-i="book"></svg>Didattica</button>
+    </div>
+
+    <div class="wrap" style="margin:0 auto">
+      <button class="verpill" data-menu="m-ver"><svg class="i xs" data-i="history"></svg>v12 <span class="faint">· attiva</span><svg class="i xs" data-i="chev"></svg></button>
+      <div class="menu vlist" id="m-ver" style="left:50%;transform:translateX(-50%);min-width:300px">
+        <div class="lbl">Versioni</div>
+        <button class="it"><span class="vn">v12</span><span>Modifica testo hero<br><small>oggi 14:32 · attiva</small></span><span class="pill pri" style="margin-left:auto">attiva</span></button>
+        <button class="it"><span class="vn">v11</span><span>Sezione prezzi<br><small>oggi 11:05</small></span><span class="pill ok" style="margin-left:auto"><span class="dot"></span>online</span></button>
+        <button class="it"><span class="vn">v10</span><span>Nuova palette<br><small>ieri 18:40</small></span></button>
+        <hr>
+        <button class="it"><svg class="i s" data-i="check"></svg>Rendi attiva la versione selezionata</button>
+        <button class="it"><svg class="i s" data-i="undo"></svg>Torna alla versione attiva</button>
+        <button class="it bad"><svg class="i s" data-i="trash"></svg>Elimina versione…</button>
+      </div>
+    </div>
+    <span class="note" style="top:40px;left:calc(50% - 110px)">Storico versioni centrato: prima era incastrato tra i pulsanti dell'anteprima.</span>
+
+    <button class="cost tt ib" data-tip="Costo progetto · apri registro">€ 1,24</button>
+    <span class="sep"></span>
+    <div class="wrap">
+      <button class="ib tt" data-tip="Esporta" data-menu="m-exp"><svg class="i" data-i="download"></svg></button>
+      <div class="menu r" id="m-exp">
+        <div class="lbl">Esporta</div>
+        <button class="it"><svg class="i s" data-i="download"></svg>Pacchetto ZIP…</button>
+        <button class="it"><svg class="i s" data-i="camera"></svg>Screenshot JPG</button>
+        <button class="it"><svg class="i s" data-i="file"></svg>PDF</button>
+      </div>
+    </div>
+    <div class="wrap">
+      <button class="btn pri" data-menu="m-pub" id="pubBtn"><span class="dot" style="background:var(--warn)"></span>Pubblica</button>
+      <div class="menu r pop" id="m-pub">
+        <div class="pubh"><svg class="i" data-i="globe"></svg><b>Sito pubblicato</b><span class="pill ok" style="margin-left:auto"><span class="dot"></span>Online · v11</span></div>
+        <div class="stale"><svg class="i s" data-i="alert"></svg>Online c'è la v11, stai lavorando sulla v12<button class="btn pri">Aggiorna a v12</button></div>
+        <div class="urlrow"><svg class="i s muted" data-i="link"></svg><span>aurora.andycode.cat</span><button class="ib tt" data-tip="Copia link"><svg class="i s" data-i="copy"></svg></button><button class="ib tt" data-tip="Apri"><svg class="i s" data-i="ext"></svg></button></div>
+        <div class="urlrow" style="opacity:.7"><span class="faint" style="flex:0">beta</span><span>sites.andycode.cat/p/aurora</span><button class="ib"><svg class="i s" data-i="ext"></svg></button></div>
+        <div class="slug"><span class="faint">Indirizzo</span><input value="aurora"><span style="color:var(--ok)">✓ libero</span><button class="btn" style="height:26px">Salva</button></div>
+        <div class="pubf"><button class="btn ghost" style="color:var(--bad)"><svg class="i s" data-i="x"></svg>Ritira pubblicazione</button><button class="btn ghost">Rimuovi indirizzo</button></div>
+      </div>
+    </div>
+    <span class="note" style="top:40px;right:8px">La fascia “Live” (link, beta, copia, slug, ritira, aggiorna) entra tutta nel menu Pubblica. Il pallino dice lo stato: verde online, giallo da aggiornare, grigio bozza.</span>
+  </div>
+
+  <div class="wbody">
+    <!-- CHAT -->
+    <aside class="chat" id="chatBuild">
+      <div class="msgs">
+        <div class="mu">Crea una landing per una pasticceria artigianale a Bologna, toni caldi, con prezzi e modulo prenotazione torte.</div>
+        <div class="ma">
+          Ho creato la landing con hero, tre sezioni prodotto, listino e modulo di prenotazione collegato ai Dati del progetto.
+          <ul><li>Palette ambra/corallo</li><li>Modulo “Prenota una torta” attivo</li></ul>
+          <div class="vchip"><svg class="i xs" data-i="history"></svg>v11 · 4 file</div>
+          <div class="meta">
+            <span>Kimi K2 · 12,4k tok · € 0,03</span>
+            <button class="ib tt" data-tip="Copia"><svg class="i xs" data-i="copy"></svg></button>
+            <button class="ib tt" data-tip="Riepilogo artefatto e traccia tecnica"><svg class="i xs" data-i="info"></svg></button>
+          </div>
+        </div>
+        <div class="mu">Il titolo dell'hero più corto e caldo.</div>
+        <div class="ma">Fatto: “Dolci di Bologna, fatti ogni mattina”.
+          <div class="vchip"><svg class="i xs" data-i="history"></svg>v12 · patch hero</div>
+          <div class="meta"><span>Kimi K2 · 3,1k tok · € 0,01</span><button class="ib"><svg class="i xs" data-i="copy"></svg></button><button class="ib"><svg class="i xs" data-i="info"></svg></button></div>
+        </div>
+      </div>
+
+      <div style="position:relative">
+        <span class="note" style="bottom:calc(100% + 4px);left:14px">Composer stile Lovable: modello, auto-ottimizzazione, allegati, voce e “⋯” stanno tutti nella riga sotto il testo. Il blocco “Chat · modello” in alto e nome+ingranaggio doppi spariscono.</span>
+        <div class="cbox">
+          <div class="ctx" id="ctx" style="display:none">
+            <span class="ctxc"><svg class="i xs" data-i="cross"></svg>Elemento <code>section.hero h2</code><button class="tt" data-tip="Copia JSON"><svg class="i xs" data-i="copy"></svg></button><button class="tt" data-tip="Rimuovi"><svg class="i xs" data-i="x"></svg></button></span>
+            <span class="ctxc"><svg class="i xs" data-i="image"></svg>Immagine AI<button><svg class="i xs" data-i="x"></svg></button></span>
+          </div>
+          <div class="ctx">
+            <span class="ctxc"><svg class="i xs" data-i="clip"></svg>listino-2026.pdf<button><svg class="i xs" data-i="x"></svg></button></span>
+          </div>
+          <textarea placeholder="Chiedi una modifica…  (seleziona un elemento nell'anteprima per un intervento mirato)"></textarea>
+          <div class="crow">
+            <div class="wrap">
+              <button class="ib tt" data-tip="Aggiungi" data-menu="m-add"><svg class="i" data-i="plus"></svg></button>
+              <div class="menu l up" id="m-add">
+                <button class="it"><svg class="i s" data-i="clip"></svg>Allega file</button>
+                <button class="it"><svg class="i s" data-i="image"></svg>Genera immagine AI…</button>
+                <button class="it"><svg class="i s" data-i="grid"></svg>Galleria media</button>
+              </div>
+            </div>
+            <button class="ib tt" data-tip="Detta"><svg class="i" data-i="mic"></svg></button>
+            <div class="wrap">
+              <button class="model" data-menu="m-model">Kimi K2 <svg class="i xs" data-i="chev"></svg></button>
+              <div class="menu l up mm" id="m-model" data-cur="kimi"></div>
+            </div>
+            <button class="auto on tt" id="autoBtn" data-tip="Ottimizza il prompt prima di inviare"><svg class="i xs" data-i="sparkles"></svg>Auto</button>
+            <div class="wrap" style="margin-left:auto">
+              <button class="ib tt" data-tip="Altro" data-menu="m-more"><svg class="i" data-i="more"></svg></button>
+              <div class="menu r up" id="m-more" style="min-width:230px">
+                <button class="it"><svg class="i s" data-i="sparkles"></svg>Ottimizza ora<span class="k">se Auto è spento</span></button>
+                <button class="it"><svg class="i s" data-i="undo"></svg>Ripristina testo originale</button>
+                <button class="it"><svg class="i s" data-i="eraser"></svg>Svuota</button>
+                <hr>
+                <div class="lbl">Optimizer · 3 run · € 0,02</div>
+              </div>
+            </div>
+            <button class="send" id="sendBtn" style="margin-left:2px"><svg class="i s" data-i="up"></svg></button>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <aside class="chat" id="chatDid" style="display:none"><div class="ph" style="margin:16px">DidacticPanel: invariato. Il selettore del modello resta disponibile (chip nel composer).</div></aside>
+
+    <!-- PREVIEW -->
+    <section class="prev">
+      <div class="ptool" style="position:relative">
+        <div class="seg" id="ptabs">
+          <button class="on" data-pt="prev"><svg class="i xs" data-i="eye"></svg>Anteprima</button>
+          <button data-pt="code"><svg class="i xs" data-i="code"></svg>Codice</button>
+          <button data-pt="prompt"><svg class="i xs" data-i="file"></svg>Prompt</button>
+        </div>
+        <div class="sub" id="codeSub"><button class="on">HTML</button><button>CSS</button><button>JS</button></div>
+        <button class="ib tt" data-tip="Vista divisa" id="splitBtn"><svg class="i s" data-i="cols"></svg></button>
+
+        <div class="mid">
+          <div class="seg icons" id="vp">
+            <button class="on tt" data-vp="" data-tip="Desktop"><svg class="i s" data-i="monitor"></svg></button>
+            <button class="tt" data-vp="tab" data-tip="Tablet"><svg class="i s" data-i="tablet"></svg></button>
+            <button class="tt" data-vp="mob" data-tip="Mobile"><svg class="i s" data-i="phone"></svg></button>
+          </div>
+        </div>
+
+        <span class="pill warn tt" data-tip="Le liste usano dati di esempio">Dati di esempio</span>
+        <div class="seg icons" id="modes">
+          <button class="on tt" data-m="nav" data-tip="Naviga"><svg class="i s" data-i="pointer"></svg></button>
+          <button class="tt" data-m="sel" data-tip="Seleziona elemento (Inspect)"><svg class="i s" data-i="cross"></svg></button>
+          <button class="tt" data-m="edit" data-tip="Modifica testo (Edit light)"><svg class="i s" data-i="pencil"></svg></button>
+        </div>
+        <button class="btn pri savev" id="saveV" style="height:26px;font-size:12.5px"><svg class="i xs" data-i="save"></svg>Salva versione</button>
+        <div class="wrap">
+          <button class="ib tt" data-tip="Dettagli tecnici" data-menu="m-tech"><svg class="i s" data-i="info"></svg></button>
+          <div class="menu r det" id="m-tech">
+            <dl>
+              <dt>Formato</dt><dd><span class="pill">format v3</span></dd>
+              <dt>Provider</dt><dd><span class="pill">siliconflow</span></dd>
+              <dt>Modello</dt><dd><span class="pill">moonshotai/Kimi-K2</span></dd>
+              <dt>Qualità</dt><dd><span class="pill ok">clean</span></dd>
+              <dt>Dati</dt><dd><span class="pill warn">esempio: prodotti, orari</span></dd>
+            </dl>
+          </div>
+        </div>
+        <span class="note" style="top:40px;right:8px">Badge tecnici (format, provider, modello, clean/injected) dentro ⓘ. Inspect ed Edit diventano 3 modalità a icona; “Salva versione” compare solo in Modifica. HTML/CSS/JS sono sotto “Codice”.</span>
+      </div>
+
+      <div class="canvas">
+        <div class="frame" id="frame">
+          <div class="fs-nav"><b>Aurora</b><div><span>Torte</span><span>Listino</span><span>Prenota</span></div></div>
+          <div class="fs-hero"><h2 data-ed>Dolci di Bologna, fatti ogni mattina</h2><p data-ed>Pasticceria artigianale dal 1987. Torte su ordinazione, lievitati e mignon con ingredienti del territorio.</p><a href="#">Prenota una torta</a></div>
+          <div class="fs-cols"><div><b>Torte</b>Su misura per ogni occasione.</div><div><b>Lievitati</b>Brioche e veneziane ogni giorno.</div><div><b>Mignon</b>Vassoi per eventi e uffici.</div></div>
+        </div>
+        <pre class="codev" id="codev">&lt;section class="hero"&gt;
+  &lt;h2&gt;Dolci di Bologna, fatti ogni mattina&lt;/h2&gt;
+  &lt;p&gt;Pasticceria artigianale dal 1987…&lt;/p&gt;
+  &lt;a class="cta" href="#prenota"&gt;Prenota una torta&lt;/a&gt;
+&lt;/section&gt;</pre>
+      </div>
+    </section>
+  </div>
+ </div>
+</section>
+
+<!-- ═══════════════════════════ MAPPA ═══════════════════════════ -->
+<section class="view" id="v-map">
+  <div class="map">
+    <h2>Dove è finito cosa</h2>
+    <p class="muted">Nessuna funzione è stata tolta. Ogni riga è un controllo dell'interfaccia attuale e il punto in cui si trova nella proposta.</p>
+
+    <h3>Dashboard: barra in alto</h3>
+    <table><tr><th>Oggi</th><th>Proposta</th></tr>
+      <tr><td>Lingua</td><td>Menu account → Lingua</td></tr>
+      <tr><td>Brand</td><td>Menu account → Brand identity</td></tr>
+      <tr><td>Preferenze di stile</td><td>Menu account → Preferenze di stile</td></tr>
+      <tr><td>🎮 Arcade</td><td>Pulsante “Arcade” con il joystick, sempre visibile</td></tr>
+      <tr><td>Superadmin</td><td>Menu account → Superadmin (solo per chi ne ha i diritti)</td></tr>
+      <tr><td>Modalità guidata (pulsante)</td><td>Barra delle modalità della home → “Guidata”</td></tr>
+      <tr><td>Nuovo progetto (modale nome → workspace o guidata)</td><td>“Esperto” → Progetto vuoto (stessa modale del nome) o uno dei 10 template più usati; la guidata dalla barra delle modalità</td></tr>
+      <tr><td>Esci</td><td>Menu account → Esci</td></tr>
+      <tr><td>Pannello notifiche globale (pulsante fluttuante)</td><td>Campanella accanto all'utente, stesso pannello: in corso, completate, errori, pulisci</td></tr>
+      <tr><td>Versione (VersionBadge)</td><td>Accanto al logo, invariata</td></tr>
+      <tr><td>Contatore progetti nel footer</td><td>Numero accanto alla scheda “Progetti” (il footer sparisce)</td></tr>
+      <tr><td>Tips (pulsante fluttuante)</td><td>Invariato</td></tr>
+      <tr><td class="chg">—</td><td class="chg">Nuovo: ricerca ⌘K larga, filtri (Online, Bozze, Con dati, Da sistemare), ordinamento, vista griglia/lista</td></tr>
+    </table>
+
+    <h3>Dashboard: corpo della pagina</h3>
+    <table><tr><th>Oggi</th><th>Proposta</th></tr>
+      <tr><td>Vibe a tutto schermo, ferma mentre la pagina scorre</td><td>Uguale: a tutto schermo, il resto le scorre sopra</td></tr>
+      <tr><td>Sfondo animato (VibeCoreBackground, ScrollBlurOverlay)</td><td class="chg">Tolto su tua richiesta: sfondo fermo</td></tr>
+      <tr><td>Logo 🐱 nella barra</td><td>Resta; in più Andy in pixel art accanto al titolo (fermo: si lecca la zampa; in generazione: scrive a macchina)</td></tr>
+      <tr><td>Vibe: pannello modello (ProviderModelPicker + “Default”)</td><td>Chip “Automatico ▾” nella casella della Vibe, stesso componente del workspace; “Ripristina predefinito” nella finestra</td></tr>
+      <tr><td>Selettore VIBE / GUIDED / PROJECT</td><td>Barra delle modalità estendibile: Vibe (consigliata) · Guidata · Esperto · posto per le future. Stesso comportamento di oggi</td></tr>
+      <tr><td>Titolo + “N progetti”</td><td>Numero nella scheda Progetti</td></tr>
+      <tr><td>Consumi (UsageDashboard)</td><td>Riepilogo con 5 metriche prima dei progetti; un clic apre la scheda “Consumi” con il dettaglio completo invariato</td></tr>
+      <tr><td>Banner della guida</td><td>Scheda “Guida” (anche dal menu account)</td></tr>
+      <tr><td>Template: “vuoto” + categorie a fisarmonica + modello consigliato + tag</td><td>Scheda “Template”: filtri per categoria + griglia compatta (modello e tag nella card); “vuoto” anche da Esperto</td></tr>
+      <tr><td>Progetti ordinati per creazione</td><td>Ordinati per ultima modifica <span class="chg">(serve aggiungere la data di ultima modifica all'API)</span>; l'ordine per creazione resta tra le opzioni</td></tr>
+      <tr><td>Finestra del Project Hub dalla card</td><td>Invariata (vedi mockup Project Hub)</td></tr>
+      <tr><td>Finestre: password obbligatoria, preferenze di benvenuto, brand</td><td>Invariate</td></tr>
+    </table>
+
+    
+<h3>Card progetto</h3>
+    <table><tr><th>Oggi</th><th>Proposta</th></tr>
+      <tr><td>Anteprima alta 220px + riquadro informazioni sotto</td><td>Immagine in evidenza su tutta la card (4:3), sfumatura da trasparente a nero, nome e stato sopra l’immagine. Clic = apri il workspace</td></tr>
+      <tr><td>Data di creazione</td><td>“modificato 2 h fa”; la data di creazione resta in ⓘ Dettagli</td></tr>
+      <tr><td>Badge “Pubblicato” + link</td><td>Stato sull'anteprima (Online / Bozza / Da aggiornare) + icona globo che apre il sito</td></tr>
+      <tr><td>Badge form attivi / non configurati / non consegna</td><td>Attivi → in Dettagli; problemi → stato “Da sistemare” + icona ⚠ nella riga</td></tr>
+      <tr><td>SDK, Arcade, multipagina, dati, suoni, problemi</td><td>ⓘ Dettagli; il template resta come prima parola della riga</td></tr>
+      <tr><td>Numero versioni, estratto del prompt</td><td>ⓘ Dettagli</td></tr>
+      <tr><td>Costo LLM (apre il registro)</td><td>Icona € nella riga, apre lo stesso registro</td></tr>
+      <tr><td>Contatore dati</td><td>Icona database + numero nella riga</td></tr>
+      <tr><td>Ingranaggio impostazioni</td><td>Icona al passaggio del mouse sull'anteprima</td></tr>
+      <tr><td>Menu ⋯ (Apri, Duplica, Impostazioni, Dati, Copia prompt, Copia brief, Elimina)</td><td>Stesso menu, uguale; aggiunta “Apri sito pubblicato”</td></tr>
+    </table>
+
+    <h3>Workspace</h3>
+    <table><tr><th>Oggi</th><th>Proposta</th></tr>
+      <tr><td>← Dashboard</td><td>Freccia a sinistra</td></tr>
+      <tr><td>Nome progetto (header + chat) e 3 ingranaggi o schede verso il Project Hub</td><td>Nome progetto ▾ → Info, Brief, Dati, Analytics, Media, Duplica</td></tr>
+      <tr><td>Build / Didact</td><td>Interruttore compatto accanto al nome</td></tr>
+      <tr><td>Costo progetto al centro</td><td>“€ 1,24” a destra, apre lo stesso registro</td></tr>
+      <tr><td>Notifiche (campanella nell’header del workspace)</td><td>Campanella nella barra globale in alto, uguale alla dashboard</td></tr>
+      <tr><td class="chg">—</td><td class="chg">La barra globale (Andy, versione, ricerca, utente) resta in cima anche nel workspace; la barra del workspace sta sotto</td></tr>
+      <tr><td>Storico versioni (attiva, elimina, recupera)</td><td>Pillola “v12” al centro della barra, stesso pannello</td></tr>
+      <tr><td>⬇ ZIP · 📷 JPG/PDF</td><td>Icona Esporta → ZIP, JPG, PDF</td></tr>
+      <tr><td>Pubblica / Aggiorna</td><td>Pulsante Pubblica con pallino di stato</td></tr>
+      <tr><td>Fascia Live: link, beta, copia, slug, ritira, versione non aggiornata + aggiorna</td><td>Tutto nel menu del pulsante Pubblica</td></tr>
+      <tr><td>Selettore modello in cima alla chat + riga “ottimizza con…”</td><td>Chip del modello nella casella di scrittura (Automatico + 5 recenti) → “Tutti i modelli…” apre la finestra con il selettore completo (ricerca, provider, funzioni, prezzo)</td></tr>
+      <tr><td>Avviso chiave del provider mancante</td><td>Uguale, sopra la casella di scrittura</td></tr>
+      <tr><td>Interruttore auto-ottimizzazione</td><td>Pulsante “✨ Auto” nella casella di scrittura</td></tr>
+      <tr><td>Ottimizza · Ripristina originale · Svuota · conteggio optimizer</td><td>Menu ⋯ della casella di scrittura</td></tr>
+      <tr><td>Allega · Microfono · suggerimenti immagini · elemento selezionato (copia JSON, rimuovi)</td><td>Icone + e microfono; il contesto diventa etichette sopra il testo</td></tr>
+      <tr><td>Strumenti immagini AI</td><td>+ → Genera immagine AI (e dall'elemento selezionato, come oggi)</td></tr>
+      <tr><td>Stop · Invia</td><td>Pulsante rotondo: freccia, che diventa ■ durante la generazione</td></tr>
+      <tr><td>Metadati della richiesta (RequestMetaInfo), riepilogo e traccia</td><td>Riga piccola sotto ogni risposta + ⓘ</td></tr>
+      <tr><td>Schede PREVIEW · HTML · CSS · JS · 🔍 PROMPT</td><td>[Anteprima | Codice (HTML/CSS/JS) | Prompt]</td></tr>
+      <tr><td>Vista divisa</td><td>Icona colonne</td></tr>
+      <tr><td>Selettore dello schermo (desktop, tablet, mobile)</td><td>Icone al centro della barra dell'anteprima</td></tr>
+      <tr><td>Inspect ON/OFF · Edit ON/OFF · Salva versione</td><td>Modalità a icona: Naviga / Seleziona / Modifica; “Salva versione” solo in Modifica</td></tr>
+      <tr><td>Badge format, provider, modello, qualità, anteprima dati non disponibile</td><td>ⓘ Dettagli tecnici; “Dati di esempio” resta visibile</td></tr>
+      <tr><td>Scheda “Progetto” (Project Hub)</td><td>Menu sul nome del progetto</td></tr>
+    </table>
+  </div>
+</section>
+
+
+<!-- Model picker modal (shared) -->
+<div class="modal" id="modelModal">
+ <div class="mbox">
+  <div class="mhead"><b>Scegli il modello</b><span class="faint" style="font-size:12.5px">Per questa generazione e le prossime</span><button class="ib" style="margin-left:auto" id="mClose"><svg class="i s" data-i="x"></svg></button></div>
+  <div class="msearch"><svg class="i s" data-i="search"></svg><input placeholder="Cerca provider o modello"></div>
+  <div class="mfil">
+   <div class="seg"><button class="on">Tutti</button><button>SiliconFlow</button><button>OpenRouter</button><button>Ollama</button></div>
+   <span class="sep"></span>
+   <div class="chips"><button class="chip on">Chat</button><button class="chip">Vision</button><button class="chip">Immagini</button><button class="chip">Video</button><button class="chip">Embed</button></div>
+   <span class="sep"></span>
+   <div class="chips"><button class="chip">Gratis</button><button class="chip">€</button><button class="chip">€€</button><button class="chip">€€€+</button></div>
+  </div>
+  <div class="mlist" id="mlist"></div>
+  <div class="mfoot"><button class="btn ghost">Ripristina predefinito</button><span class="faint" style="font-size:12px;margin-left:auto">Il modello scelto resta per la sessione</span></div>
+ </div>
+</div>
+<style>
+.mm{min-width:270px}
+.mm .it small{color:var(--faint);font-size:11.5px;margin-left:auto}
+.modal{display:none;position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.55);backdrop-filter:blur(2px);align-items:center;justify-content:center}
+.modal.open{display:flex}
+.mbox{width:min(720px,92vw);max-height:80vh;display:flex;flex-direction:column;background:var(--surface-2);border:1px solid var(--border-2);border-radius:14px;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden}
+.mhead{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
+.mhead b{font-size:14.5px}
+.msearch{margin:0 14px;height:34px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border-2);color:var(--faint)}
+.msearch input{flex:1;background:none;border:0;outline:0;font-size:13.5px}
+.mfil{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--border)}
+.mlist{overflow:auto;padding:6px}
+.mlist .grp{padding:8px 8px 4px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+.mrow{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border-radius:7px;text-align:left;font-size:13.5px}
+.mrow:hover{background:var(--surface-3)}
+.mrow.on{background:var(--primary-bg)}
+.mrow .caps{display:flex;gap:3px;margin-left:auto}
+.mrow .caps .pill{height:17px;font-size:10.5px;padding:0 5px}
+.mrow .px{width:34px;text-align:right;color:var(--muted);font-size:12px}
+.mfoot{display:flex;align-items:center;padding:8px 14px;border-top:1px solid var(--border)}
+</style>
+<script src="icons.js"></script>
+<script src="andy.js"></script>
+<script>
+
+// ── sample projects ──
+const P=[
+ {n:'Pasticceria Aurora',tpl:'Landing',ago:'2 h fa',st:['warn','Da aggiornare'],data:3,cost:'1,24',pub:1,g:'linear-gradient(135deg,#fef3c7,#fca5a5)',sdk:'2',caps:['Multipagina (3)','Dati'],ver:12,forms:'attivi',prompt:'Landing per una pasticceria artigianale a Bologna, toni caldi…'},
+ {n:'Studio Legale Neri',tpl:'Sito aziendale',ago:'ieri',st:['ok','Online'],data:0,cost:'0,61',pub:1,g:'linear-gradient(135deg,#1e293b,#475569)',sdk:'2',caps:['Multipagina (5)'],ver:7,forms:'attivi',prompt:'Sito istituzionale per studio legale, sobrio, blu notte…'},
+ {n:'Space Cat Runner',tpl:'Game & XR · Arcade',ago:'3 g fa',st:['ok','Online'],data:0,cost:'2,08',pub:1,g:'linear-gradient(135deg,#312e81,#7c3aed 60%,#ec4899)',sdk:'2',caps:['Arcade','Suoni','Salvataggi'],ver:21,forms:'—',prompt:'Endless runner con un gatto astronauta, pixel art…'},
+ {n:'Evento Vini Colli',tpl:'Evento',ago:'5 g fa',st:['bad','Da sistemare'],data:14,cost:'0,44',pub:1,warn:'Modulo non configurato',g:'linear-gradient(135deg,#4c0519,#9f1239)',sdk:'1',caps:['Dati'],ver:5,forms:'non configurati',prompt:'Pagina evento degustazione con iscrizione…'},
+ {n:'Portfolio Giulia',tpl:'Portfolio',ago:'12 nov',st:['', 'Bozza'],data:0,cost:'0,18',pub:0,g:'linear-gradient(135deg,#ecfeff,#a5f3fc)',sdk:'—',caps:[],ver:3,forms:'—',prompt:'Portfolio minimal per illustratrice…'},
+ {n:'Palestra Kore',tpl:'Landing',ago:'8 nov',st:['', 'Bozza'],data:0,cost:'0,32',pub:0,g:'',sdk:'2',caps:['1 problema'],ver:4,forms:'—',prompt:'Landing palestra con orari corsi…'},
+];
+const cards=document.getElementById('cards');
+P.forEach((p,i)=>{
+ const id='c'+i, dark=[1,2,3].includes(i);
+ cards.insertAdjacentHTML('beforeend',`
+ <div class="pc">
+  <div class="site" style="background:${p.g||'linear-gradient(135deg,#7c74ff,#a855f7)'}">${p.g?`<div style="padding:20px 22px;color:${dark?'#fff':'#111'}"><div style="font-size:11px;opacity:.7;display:flex;justify-content:space-between"><b>${p.n.split(' ')[0]}</b><span>Home · Chi siamo · Contatti</span></div><div style="font-size:24px;font-weight:700;margin-top:28px;max-width:70%;line-height:1.05;letter-spacing:-.02em">${p.n}</div><div style="margin-top:8px;font-size:12px;opacity:.7;max-width:60%">${p.prompt}</div><div style="margin-top:12px;width:84px;height:20px;border-radius:10px;background:currentColor;opacity:.85"></div></div>`:`<div style="display:grid;place-items:center;height:100%;font-size:84px;font-weight:700;color:rgba(255,255,255,.35)">${p.n[0]}</div>`}</div>
+  <div class="shade"></div>
+  <div class="st"><span class="pill ${p.st[0]}">${p.st[0]?'<span class="dot"></span>':''}${p.st[1]}</span></div>
+  <div class="hov">
+   <button class="ib tt" data-tip="Impostazioni"><svg class="i s" data-i="settings"></svg></button>
+   <button class="ib tt" data-tip="Dati"><svg class="i s" data-i="db"></svg></button>
+   <div class="wrap"><button class="ib" data-menu="${id}m"><svg class="i s" data-i="more"></svg></button>
+    <div class="menu r" id="${id}m">
+     <button class="it"><svg class="i s" data-i="ext"></svg>Apri workspace</button>
+     ${p.pub?'<button class="it"><svg class="i s" data-i="globe"></svg>Apri sito pubblicato</button>':''}
+     <button class="it"><svg class="i s" data-i="settings"></svg>Impostazioni</button>
+     <button class="it"><svg class="i s" data-i="db"></svg>Dati</button>
+     <button class="it"><svg class="i s" data-i="copy"></svg>Duplica</button>
+     <hr>
+     <button class="it"><svg class="i s" data-i="file"></svg>Copia prompt</button>
+     <button class="it"><svg class="i s" data-i="file"></svg>Copia brief</button>
+     <hr>
+     <button class="it bad"><svg class="i s" data-i="trash"></svg>Elimina</button>
+    </div></div>
+  </div>
+  <div class="foot">
+   <div style="min-width:0"><div class="n">${p.n}</div><div class="m">${p.tpl} · ${p.ago}</div></div>
+   <div class="sig">
+    ${p.warn?`<span class="sigi warn tt" data-tip="${p.warn}"><svg class="i xs" data-i="alert"></svg></span>`:''}
+    ${p.data?`<span class="sigi tt" data-tip="${p.data} risposte nei Dati"><svg class="i xs" data-i="db"></svg>${p.data}</span>`:''}
+    ${p.pub?`<span class="sigi tt" data-tip="Apri sito pubblicato"><svg class="i xs" data-i="globe"></svg></span>`:''}
+    <div class="wrap"><button class="sigi" data-menu="${id}d"><svg class="i xs" data-i="info"></svg></button>
+     <div class="menu r up det" id="${id}d">
+      <dl>
+       <dt>Template</dt><dd>${p.tpl}</dd>
+       <dt>Versioni</dt><dd>${p.ver}</dd>
+       <dt>SDK</dt><dd><span class="pill">${p.sdk}</span></dd>
+       <dt>Funzioni</dt><dd>${p.caps.length?p.caps.map(c=>`<span class="pill">${c}</span>`).join(''):'<span class="faint">—</span>'}</dd>
+       <dt>Moduli</dt><dd><span class="pill ${p.forms=='attivi'?'ok':p.forms=='—'?'':'bad'}">${p.forms}</span></dd>
+       <dt>Costo LLM</dt><dd><a class="muted" href="#">€ ${p.cost} ›</a></dd>
+       <dt>Creato</dt><dd>3 ott 2026</dd>
+      </dl>
+      <p>“${p.prompt}”</p>
+     </div></div>
+   </div>
+  </div>
+ </div>`);
+});
+// top 10 recent templates for Esperto
+const TOP=[['globe','Landing page',14],['grid','Sito aziendale',9],['gamepad','Gioco arcade',7],['file','Portfolio',6],['chart','Evento',5],['db','Catalogo con dati',4],['book','Lezione interattiva',3],['image','Galleria fotografica',3],['sparkles','Pagina prodotto',2],['play','Quiz interattivo',2]];
+document.getElementById('top10-w').innerHTML=document.getElementById('top10').innerHTML=TOP.map(t=>`<button class="it"><svg class="i s" data-i="${t[0]}"></svg>${t[1]}<span class="k">${t[2]}×</span></button>`).join('');
+// modes bar
+const HINT={vibe:'La Vibe sceglie struttura, stile e contenuti',guided:'Ti accompagna passo per passo con un modulo intelligente',project:'Controllo totale nel workspace'};
+document.querySelectorAll('#modesBar [data-mode]').forEach(b=>b.onclick=()=>{document.querySelectorAll('#modesBar [data-mode]').forEach(x=>x.classList.toggle('on',x===b));document.getElementById('modeHint').textContent=HINT[b.dataset.mode]});
+document.getElementById('v-dash').addEventListener('click',e=>{const g=e.target.closest('[data-goto-tab]');if(g){closeMenus();setTab(g.dataset.gotoTab);document.querySelector('.tabs').scrollIntoView({behavior:'smooth',block:'start'})}});
+// templates
+const T=[['sparkles','Progetto vuoto','Parti da zero'],['globe','Landing page','Una pagina, una conversione'],['grid','Sito aziendale','Multipagina, contatti'],['gamepad','Gioco arcade','SDK Arcade, salvataggi'],['file','Portfolio','Lavori e contatti'],['chart','Evento','Programma e iscrizioni'],['db','Catalogo con dati','Liste da Dati'],['book','Lezione interattiva','Modalità didattica']];
+document.getElementById('tpls').innerHTML=T.map(t=>`<button class="tpl"><span class="ic"><svg class="i s" data-i="${t[0]}"></svg></span><span><b>${t[1]}</b><span>${t[2]}</span></span></button>`).join('');
+
+paintIcons();
+
+// ── interactions ──
+document.querySelectorAll('.mk [data-view]').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('.mk [data-view]').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.view));
+});
+document.getElementById('notesToggle').onchange=e=>document.body.classList.toggle('notes',e.target.checked);
+
+
+function setTab(k){
+ document.querySelectorAll('.tabs .t').forEach(x=>x.classList.toggle('on',x.dataset.tab===k));
+ document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+k));
+ document.getElementById('projTools').style.visibility=k==='proj'?'visible':'hidden';
+}
+document.querySelectorAll('.tabs .t').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+document.querySelectorAll('.chips').forEach(g=>g.querySelectorAll('.chip').forEach(c=>c.onclick=()=>g.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c))));
+
+// workspace
+const segPick=(sel,attr,fn)=>document.querySelectorAll(sel+' button').forEach(b=>b.onclick=()=>{document.querySelectorAll(sel+' button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset[attr])});
+segPick('#vp','vp',v=>{document.getElementById('frame').className='frame '+v});
+segPick('#ptabs','pt',v=>{
+ document.getElementById('codeSub').classList.toggle('on',v==='code');
+ document.getElementById('codev').classList.toggle('on',v!=='prev');
+ document.getElementById('frame').style.display=v==='prev'?'':'none';
+ document.getElementById('codev').textContent=v==='prompt'?'SYSTEM\n  Sei un web designer… (prompt completo inviato al modello)\n\nUSER\n  Il titolo dell\'hero più corto e caldo.':document.getElementById('codev').dataset.code;
+});
+document.getElementById('codev').dataset.code=document.getElementById('codev').textContent;
+document.querySelectorAll('#codeSub button').forEach(b=>b.onclick=()=>document.querySelectorAll('#codeSub button').forEach(x=>x.classList.toggle('on',x===b)));
+segPick('#modes','m',m=>{
+ const f=document.getElementById('frame');f.classList.toggle('sel',m==='sel');f.classList.toggle('edit',m==='edit');
+ document.querySelectorAll('[data-ed]').forEach(el=>el.contentEditable=m==='edit');
+ document.getElementById('saveV').classList.toggle('on',m==='edit');
+ document.getElementById('ctx').style.display=m==='sel'?'flex':'none';
+});
+segPick('.wtop .seg','mode',m=>{document.getElementById('chatBuild').style.display=m==='build'?'':'none';document.getElementById('chatDid').style.display=m==='did'?'':'none'});
+document.getElementById('splitBtn').onclick=e=>{e.currentTarget.classList.toggle('on')};
+document.getElementById('autoBtn').onclick=e=>{e.currentTarget.classList.toggle('on')};
+const sb=document.getElementById('sendBtn');
+sb.onclick=()=>{const s=sb.classList.toggle('stop');sb.innerHTML=`<svg class="i s" data-i="${s?'stop':'up'}"></svg>`;paintIcons(sb)};
+
+// shared model chip menu + modal
+const RECENT=[['Kimi K2','SiliconFlow','€'],['DeepSeek V3.2','SiliconFlow','€'],['GLM-5.3','SiliconFlow','€€'],['Claude Sonnet','OpenRouter','€€€'],['Qwen3 Coder','OpenRouter','€']];
+function fillModelMenu(m){const auto=m.dataset.cur==='auto';
+ m.innerHTML=`<button class="it"><svg class="i s" data-i="${auto?'check':'sparkles'}"></svg>Automatico<small>consigliato</small></button><hr><div class="lbl">Usati di recente</div>`+
+ RECENT.map((r,i)=>`<button class="it">${(!auto&&i===0)?'<svg class="i s" data-i="check"></svg>':'<span style="width:13px"></span>'}${r[0]}<small>${r[1]} · ${r[2]}</small></button>`).join('')+
+ `<hr><button class="it" data-open-models><svg class="i s" data-i="grid"></svg>Tutti i modelli…<span class="k">42</span></button>`;}
+document.querySelectorAll('.mm').forEach(fillModelMenu);
+const ALL=[['SiliconFlow',[['Kimi K2',['CHAT'],'€',1],['DeepSeek V3.2',['CHAT'],'€'],['GLM-5.3',['CHAT','VISION'],'€€'],['Qwen-Image',['IMAGE'],'€'],['FLUX.1 schnell',['IMAGE'],'FREE']]],['OpenRouter',[['Claude Sonnet',['CHAT','VISION'],'€€€'],['GPT-5 mini',['CHAT','VISION'],'€€'],['Gemini Flash',['CHAT','VISION','VIDEO'],'€'],['Qwen3 Coder',['CHAT'],'€']]],['Ollama (locale)',[['Llama 3.3 70B',['CHAT'],'FREE'],['nomic-embed',['EMBED'],'FREE']]]];
+document.getElementById('mlist').innerHTML=ALL.map(([p,ms])=>`<div class="grp">${p}</div>`+ms.map(m=>`<button class="mrow ${m[3]?'on':''}"><span>${m[0]}</span><span class="caps">${m[1].map(c=>`<span class="pill ${c=='CHAT'?'pri':''}">${c}</span>`).join('')}</span><span class="px">${m[2]}</span></button>`).join('')).join('');
+document.addEventListener('click',e=>{if(e.target.closest('[data-open-models]')){closeMenus();document.getElementById('modelModal').classList.add('open')}});
+document.getElementById('mClose').onclick=()=>document.getElementById('modelModal').classList.remove('open');
+document.getElementById('modelModal').onclick=e=>{if(e.target.id==='modelModal')e.currentTarget.classList.remove('open')};
+paintIcons();
+const andy=Andy(document.getElementById('andy'),3);
+let genT;function simulate(){andy.set('typing');document.getElementById('genStatus').classList.add('on');clearTimeout(genT);genT=setTimeout(()=>{andy.set('idle');document.getElementById('genStatus').classList.remove('on')},7000)}
+document.getElementById('homeSend').onclick=simulate;document.getElementById('simGen').onclick=()=>{document.querySelector('.mk [data-view=dash]').click();document.getElementById('v-dash').scrollTop=0;simulate()};
+</script>
+<style>
+/* Project Hub reference style: section icon tiles in menus */
+.menu .it svg.i.tile{width:22px;height:22px;padding:4px;border-radius:6px;background:var(--surface-3)}
+.t-info{color:#7dd3fc!important}.t-brief{color:#fbbf24!important}.t-dati{color:#34d399!important}.t-an{color:#60a5fa!important}.t-media{color:#fb923c!important}.t-set{color:#cbd5e1!important}
+</style>
+</body>
+</html>

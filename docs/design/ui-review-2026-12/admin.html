@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Andy Code Cat — mockup Superadmin</title>
+<link rel="stylesheet" href="mockup.css">
+<style>
+/* ── shell ─────────────────────────────────────────────── */
+.mk a{color:#f5d97a;opacity:.75;text-decoration:none;padding:3px 9px;border-radius:5px}
+.mk a:hover{opacity:1;background:#5c4d12}
+.adm{position:fixed;inset:30px 0 0 0;display:grid;grid-template-columns:224px 1fr;transition:grid-template-columns .15s}
+.adm.col{grid-template-columns:52px 1fr}
+.sb{border-right:1px solid var(--border);background:#12141c;display:flex;flex-direction:column;min-height:0;position:relative}
+.sbh{height:44px;display:flex;align-items:center;gap:7px;padding:0 8px 0 14px;border-bottom:1px solid var(--border)}
+.sbh b{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.sbh .v{font-size:11px;color:var(--faint);font-family:ui-monospace,monospace}
+.sbh .ib{margin-left:auto}
+.sbs{margin:10px 10px 4px;height:28px;display:flex;align-items:center;gap:7px;padding:0 8px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:var(--faint);font-size:13px;cursor:pointer;width:calc(100% - 20px)}
+.sbs span{flex:1;text-align:left}.sbs .kbd{flex:0}
+.nav{flex:1;overflow:auto;padding:4px 8px 8px}
+.nav .g{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);padding:12px 8px 4px;display:flex;align-items:center}
+.nav .g button{margin-left:auto;color:var(--faint);display:flex}
+.nav a{display:flex;align-items:center;gap:9px;height:28px;padding:0 8px;border-radius:6px;color:var(--muted);text-decoration:none;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.nav a:hover{background:var(--surface-2);color:var(--text)}
+.nav a.on{background:var(--surface-3);color:var(--text)}
+.nav a.on svg{color:var(--primary-2)}
+.nav a .c{margin-left:auto;font-size:11.5px;color:var(--faint)}
+.nav a .c.bad{color:var(--bad)}
+.nav .grp.closed a{display:none}
+.sbf{border-top:1px solid var(--border);padding:8px}
+.sbf a{display:flex;align-items:center;gap:9px;height:28px;padding:0 8px;border-radius:6px;color:var(--muted);text-decoration:none;font-size:13.5px}
+.sbf a:hover{background:var(--surface-2);color:var(--text)}
+.adm.col .sb .lbl-t,.adm.col .sb .g,.adm.col .sb .c,.adm.col .sbh b,.adm.col .sbh .v,.adm.col .sbs span,.adm.col .sbs .kbd{display:none}
+.adm.col .nav .grp.closed a{display:flex}
+.adm.col .sbs{width:32px;margin:10px auto 4px;justify-content:center;padding:0}
+.adm.col .nav a,.adm.col .sbf a{justify-content:center;padding:0}
+.adm.col .sbh{padding:0;justify-content:center}
+.adm.col .sbh .ib{margin:0}
+.mainp{overflow:auto;min-width:0;position:relative}
+.page{display:none;position:relative;padding-bottom:70px}
+.page.on{display:block}
+.ptop{position:sticky;top:0;z-index:30;height:44px;display:flex;align-items:center;gap:8px;padding:0 20px;background:rgba(15,17,23,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.crumb{font-size:13px;color:var(--faint);display:flex;align-items:center;gap:6px}
+.crumb b{color:var(--text);font-weight:600;font-size:14px}
+.ptop .act{margin-left:auto;display:flex;align-items:center;gap:6px}
+.pbody{padding:16px 20px;max-width:1240px;position:relative}
+.pdesc{font-size:13px;color:var(--muted);margin:-2px 0 14px;max-width:760px}
+.btn.sm{height:26px;font-size:12.5px;padding:0 8px;gap:5px}
+.btn.bad{color:var(--bad);border-color:rgba(248,113,113,.35);background:var(--bad-bg)}
+.ib.sm{height:24px;min-width:24px}
+/* ── tabs inside pages ── */
+.ptabs{display:flex;gap:16px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.ptabs .t{height:32px;display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.ptabs .t.on{color:var(--text);border-bottom-color:var(--primary)}
+.ptabs .t .c{font-size:11.5px;color:var(--faint)}
+.tp{display:none}.tp.on{display:block}
+/* ── filters ── */
+.fbar{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.fin{height:26px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:var(--faint);font-size:13px;min-width:220px}
+.fin input{background:none;border:0;outline:0;flex:1;font-size:13px;color:var(--text);min-width:0}
+.fin input::placeholder{color:var(--faint)}
+.chip{cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.chip.x{background:var(--primary-bg);color:var(--primary-2);border-color:transparent}
+.fbar .r{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--faint)}
+/* ── compact tables ── */
+.tw{border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.tb th:first-child{border-top-left-radius:9px}.tb th:last-child{border-top-right-radius:9px}
+.tb td.ra{overflow:visible}
+table.tb{width:100%;border-collapse:collapse;font-size:13.5px}
+.tb th{height:30px;padding:0 10px;text-align:left;font-weight:500;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);border-bottom:1px solid var(--border);background:#14161f;white-space:nowrap}
+.tb td{height:32px;padding:0 10px;border-bottom:1px solid var(--border);white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.tb tr:last-child td{border-bottom:0}
+.tb tbody tr{cursor:pointer}
+.tb tbody tr:hover td{background:var(--surface-2)}
+.tb tr.rsel td{background:var(--primary-bg)}
+.drawer:not(.on) .note{display:none!important}
+.tb .num{text-align:right;font-variant-numeric:tabular-nums}
+.tb .mono,.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.tb .ra{text-align:right;width:1%}
+.tb .ra .ra-in{display:inline-flex;gap:2px;opacity:.35}
+.tb tr:hover .ra-in,.tb .ra-in:has(.menu.open){opacity:1}
+.tb tr.gh td{height:26px;background:#14161f;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--primary-2);cursor:default}
+.tb input.ci,.tb select.ci{height:24px;width:70px;background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:0 6px;font-size:12.5px;outline:0;color:var(--text)}
+.tb input.ci:focus{border-color:var(--primary)}
+.tfoot{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:8px 2px;font-size:12.5px;color:var(--faint)}
+/* ── switch ── */
+.sw{width:28px;height:16px;border-radius:9px;background:var(--surface-3);position:relative;flex-shrink:0;border:1px solid var(--border-2);transition:background .12s;display:inline-block;vertical-align:middle}
+.sw::after{content:"";position:absolute;top:1px;left:1px;width:12px;height:12px;border-radius:50%;background:#aab0c8;transition:left .12s}
+.sw.on{background:var(--primary);border-color:var(--primary)}
+.sw.on::after{left:13px;background:#fff}
+.sw.dis{opacity:.4;cursor:not-allowed}
+/* ── settings rows ── */
+.sg{border:1px solid var(--border);border-radius:10px;background:var(--surface);margin-bottom:14px;scroll-margin-top:56px}
+.sgh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border)}
+.sgh b{font-size:13.5px}
+.sgh .pill{margin-left:4px}
+.sgh .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.sgd{font-size:12.5px;color:var(--faint);padding:8px 14px 0}
+.row{display:grid;grid-template-columns:minmax(200px,1fr) minmax(220px,340px);gap:16px;align-items:center;padding:9px 14px;border-top:1px solid var(--border)}
+.sg .row:first-of-type{border-top:0}
+.sgd+.row{border-top:0}
+.row .l{font-size:13.5px}
+.row .l small{display:block;font-size:12px;color:var(--faint);line-height:1.35;margin-top:1px}
+.row .c{display:flex;justify-content:flex-end;align-items:center;gap:6px}
+.row.wide{grid-template-columns:1fr}
+.row.ro{opacity:.6}
+.inp{height:26px;width:100%;background:var(--bg);border:1px solid var(--border-2);border-radius:6px;padding:0 8px;font-size:13px;outline:0;color:var(--text)}
+.inp:focus{border-color:var(--primary)}
+.inp:disabled{opacity:.5}
+select.inp{padding:0 4px}
+.code{width:100%;min-height:96px;background:#0b0d12;border:1px solid var(--border);border-radius:7px;color:#b8c0e0;font:11.5px/1.55 ui-monospace,Menlo,monospace;padding:8px 10px;outline:0;resize:vertical}
+.code.ro{opacity:.7}
+.lock{color:var(--faint)}
+.settings-grid{display:grid;grid-template-columns:170px 1fr;gap:20px;align-items:start}
+.toc{position:sticky;top:60px;display:flex;flex-direction:column;gap:1px;font-size:13px}
+.toc a{color:var(--muted);text-decoration:none;padding:5px 8px;border-radius:6px;display:flex;align-items:center;gap:7px}
+.toc a:hover{background:var(--surface-2);color:var(--text)}
+.toc .d{width:6px;height:6px;border-radius:50%;background:var(--warn);margin-left:auto;display:none}
+.toc a.dirty .d{display:block}
+.savebar{position:sticky;bottom:12px;margin:10px auto 0;width:max-content;display:none;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border-2);box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:13px;z-index:40}
+.savebar.on{display:flex}
+.savebar.always{display:flex}
+/* ── KPI ── */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:9px 12px;cursor:pointer;text-align:left}
+.kpi:hover{border-color:var(--border-2);background:var(--surface-2)}
+.kpi .k{font-size:11.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:5px}
+.kpi .v{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px;letter-spacing:-.01em}
+.kpi .s{font-size:12px;color:var(--faint)}
+.kpi.bad .v{color:var(--bad)}
+.kpi.ok .v{color:var(--ok)}
+.card2{background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.card2 .h{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--border);font-size:13.5px;font-weight:600}
+.card2 .h .r{margin-left:auto;font-weight:400;display:flex;gap:6px;align-items:center}
+.card2 .b{padding:10px 12px}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cols3{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mini div{background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:7px 9px}
+.mini b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.mini span{font-size:11.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.05em}
+.mini small{display:block;font-size:11.5px;color:var(--faint)}
+.bar{display:flex;height:8px;border-radius:5px;overflow:hidden;margin:8px 0 6px;background:var(--surface-3)}
+.bar i{display:block;height:100%}
+.legend{display:flex;gap:12px;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+/* ── drawer & modal ── */
+.drawer{position:fixed;top:30px;right:0;bottom:0;width:540px;max-width:92vw;background:var(--bg);border-left:1px solid var(--border-2);box-shadow:-20px 0 40px rgba(0,0,0,.4);z-index:80;transform:translateX(105%);transition:transform .18s;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.drh{padding:12px 14px 0;border-bottom:1px solid var(--border)}
+.drh .top{display:flex;align-items:flex-start;gap:8px}
+.drh .ey{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint)}
+.drh h3{font-size:14px;font-weight:600;margin:1px 0 5px}
+.drh .pills{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.drh .ptabs{margin:0;border:0}
+.drb{flex:1;overflow:auto;padding:14px}
+.modal{position:fixed;inset:30px 0 0 0;background:rgba(0,0,0,.55);z-index:120;display:none;align-items:center;justify-content:center}
+.modal.on{display:flex}
+.mbox{width:420px;max-width:92vw;background:var(--surface-2);border:1px solid var(--border-2);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:16px}
+.mbox.wide{width:860px;height:76vh;display:flex;flex-direction:column}
+.mbox h4{font-size:14px;margin-bottom:4px;display:flex;align-items:center;gap:7px}
+.mbox p{font-size:13px;color:var(--muted);margin-bottom:12px}
+.mbox .f{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:12.5px;color:var(--muted)}
+.mbox .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mbox .ft{display:flex;justify-content:flex-end;gap:6px;margin-top:6px}
+.pv{flex:1;background:#fff;border-radius:8px;overflow:hidden;color:#111}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--surface-3);border:1px solid var(--border-2);padding:7px 12px;border-radius:8px;font-size:13px;z-index:200;transition:transform .2s;display:flex;gap:7px;align-items:center}
+.toast.on{transform:translateX(-50%)}
+/* ── cmd-k ── */
+.cmdk{position:fixed;inset:30px 0 0 0;background:rgba(0,0,0,.5);z-index:150;display:none;justify-content:center;padding-top:90px}
+.cmdk.on{display:flex}
+.cbx{width:560px;max-width:92vw;height:max-content;background:var(--surface-2);border:1px solid var(--border-2);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5);overflow:hidden}
+.cbx .in{display:flex;align-items:center;gap:8px;padding:0 12px;height:44px;border-bottom:1px solid var(--border-2)}
+.cbx input{flex:1;background:none;border:0;outline:0;font-size:14.5px;color:var(--text)}
+.cbx .res{max-height:380px;overflow:auto;padding:4px}
+.cbx .res .lbl{padding:8px 8px 3px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+.cbx .res button{display:flex;align-items:center;gap:9px;width:100%;padding:7px 8px;border-radius:6px;font-size:13.5px;text-align:left}
+.cbx .res button:hover,.cbx .res button.act{background:var(--surface-3)}
+.cbx .res button small{margin-left:auto;color:var(--faint);font-size:12px}
+/* ── misc ── */
+.split2{display:grid;grid-template-columns:330px 1fr;gap:12px;align-items:start}
+.listc{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.listc .lh{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.listc .ls{max-height:calc(100vh - 230px);overflow:auto}
+.li{display:flex;align-items:center;gap:8px;height:32px;padding:0 10px;border-bottom:1px solid var(--border);font-size:13.5px;cursor:pointer}
+.li:hover{background:var(--surface-2)}
+.li.on{background:var(--primary-bg)}
+.li .id{font-family:ui-monospace,monospace;font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .r{margin-left:auto;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.li.dep .n{color:var(--faint);text-decoration:line-through}
+.lg{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;background:#14161f;border-bottom:1px solid var(--border);font-size:12px;color:var(--muted);font-weight:600}
+.lg .r{margin-left:auto;display:flex;align-items:center;gap:6px;font-weight:400;color:var(--faint)}
+.star{color:var(--warn)}
+.layer{display:grid;grid-template-columns:30px 1fr;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)}
+.layer:last-child{border-bottom:0}
+.layer .lt{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:12.5px;font-weight:700;background:var(--surface-3);color:var(--muted)}
+.layer.ed .lt{background:var(--primary-bg);color:var(--primary-2)}
+.layer .ln{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:500;cursor:pointer}
+.layer .ln small{font-weight:400;color:var(--faint);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.layer .lb{display:none;margin-top:6px;font-size:12.5px;color:var(--muted);white-space:pre-line}
+.layer.open .lb{display:block}
+.src{font-size:11.5px;padding:1px 6px;border-radius:4px;background:var(--surface-3);color:var(--muted);white-space:nowrap}
+.src.pre{background:rgba(59,130,246,.12);color:#93c5fd}.src.pp{background:rgba(245,158,11,.12);color:#fcd34d}.src.ed{background:var(--primary-bg);color:var(--primary-2)}
+.xrow td{background:#12141c!important;white-space:normal;height:auto;padding:10px 12px;cursor:default}
+.banner{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-radius:8px;font-size:12.5px;margin-bottom:12px;background:var(--warn-bg);color:var(--warn)}
+.banner.info{background:var(--primary-bg);color:var(--primary-2)}
+.scope{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--faint)}
+.lang{display:inline-flex}
+.dl{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;font-size:13px}
+.dl dt{color:var(--faint)}
+.dl dd{overflow:hidden;text-overflow:ellipsis}
+a.lk{color:var(--primary-2);text-decoration:none;cursor:pointer}
+a.lk:hover{text-decoration:underline}
+.sect{font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);margin:14px 0 6px}
+.sect:first-child{margin-top:0}
+.map tr.dd td{background:var(--warn-bg);color:var(--warn)}
+.map tr.dd td:first-child{color:var(--warn)}
+.map .tag{font-size:11px;font-weight:700;letter-spacing:.05em;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-right:6px}
+.map .cnt{display:flex;gap:10px;margin:10px 0 0;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<!-- ═══ Mockup chrome ═══ -->
+<div class="mk">
+  <b>MOCKUP</b>
+  <a href="index.html">← App (dashboard e workspace)</a>
+  <button data-view="adm" class="on">Superadmin (proposta)</button>
+  <button data-view="map">Dove è finito cosa</button>
+  <label><input type="checkbox" id="notesToggle"> Mostra note</label>
+</div>
+
+<!-- ═══════════════════════════ SUPERADMIN ═══════════════════════════ -->
+<section class="view on" id="v-adm" style="overflow:hidden">
+<div class="adm" id="adm">
+
+ <!-- ── sidebar ── -->
+ <aside class="sb">
+  <div class="sbh">
+   <svg class="i s" data-i="shield" style="color:var(--primary-2)"></svg>
+   <b>Superadmin</b><span class="v">2026.12.03.2</span>
+   <button class="ib sm tt" data-tip="Riduci a icone" id="colBtn"><svg class="i s" data-i="panel"></svg></button>
+  </div>
+  <div style="padding:10px 10px 2px"><label class="fbox"><svg class="i s" data-i="search"></svg><input id="fIn" placeholder="Cerca una funzione…"><span class="kbd" id="openCmd" style="cursor:pointer" title="Ricerca globale">⌘K</span></label><div class="fcount" id="fCount"></div></div>
+  <nav class="nav" id="nav">
+   <div class="grp"><a data-go="home" class="on"><svg class="i s" data-i="dash"></svg><span class="lbl-t">Panoramica</span></a></div>
+   <div class="grp"><div class="g">Utenti e progetti</div>
+    <a data-go="users"><svg class="i s" data-i="users"></svg><span class="lbl-t">Utenti</span><span class="c">134</span></a>
+    <a data-go="projects"><svg class="i s" data-i="folder"></svg><span class="lbl-t">Progetti</span><span class="c">412</span></a>
+   </div>
+   <div class="grp"><div class="g">AI</div>
+    <a data-go="models"><svg class="i s" data-i="cpu"></svg><span class="lbl-t">Modelli</span><span class="c">23 attivi</span></a>
+    <a data-go="prompts"><svg class="i s" data-i="msg"></svg><span class="lbl-t">Prompt e pipeline</span></a>
+    <a data-go="presets"><svg class="i s" data-i="tpl"></svg><span class="lbl-t">Preset di progetto</span></a>
+   </div>
+   <div class="grp"><div class="g">Piattaforma</div>
+    <a data-go="settings"><svg class="i s" data-i="server"></svg><span class="lbl-t">Impostazioni</span></a>
+    <a data-go="costs"><svg class="i s" data-i="euro"></svg><span class="lbl-t">Costi e tariffe</span></a>
+    <a data-go="publishing"><svg class="i s" data-i="send"></svg><span class="lbl-t">Pubblicazione</span></a>
+    <a data-go="media"><svg class="i s" data-i="key"></svg><span class="lbl-t">Media e chiavi API</span></a>
+    <a data-go="brand"><svg class="i s" data-i="palette"></svg><span class="lbl-t">Brand di piattaforma</span></a>
+   </div>
+   <div class="grp"><div class="g">Registri</div>
+    <a data-go="emails"><svg class="i s" data-i="mail"></svg><span class="lbl-t">Email in uscita</span><span class="c bad">3 fallite</span></a>
+    <a data-go="exports"><svg class="i s" data-i="scroll"></svg><span class="lbl-t">Esportazioni dati</span></a>
+   </div>
+  </nav>
+  <div class="sbf"><a href="index.html"><svg class="i s" data-i="back"></svg><span class="lbl-t">Torna all'app</span></a></div>
+  <span class="note" style="top:640px;left:10px;width:204px">5 gruppi al posto di Manage / AI / Advanced: niente più voci nascoste sotto “Avanzate”. Contatori utili accanto alle voci (es. email fallite). ⇤ riduce la barra a sole icone; su mobile resta il drawer.</span>
+ </aside>
+
+ <div class="mainp" id="mainp">
+
+ <!-- ═══ PANORAMICA ═══ -->
+ <div class="page on" id="pg-home">
+  <div class="ptop"><div class="crumb"><b>Panoramica</b></div>
+   <div class="act"><span class="seg"><button>7 g</button><button class="on">30 g</button><button>Sempre</button></span><button class="ib sm tt" data-tip="Aggiorna"><svg class="i s" data-i="refresh"></svg></button></div></div>
+  <div class="pbody">
+   <div class="kpis">
+    <button class="kpi" data-go="users"><div class="k"><svg class="i xs" data-i="users"></svg>Utenti</div><div class="v">134</div><div class="s">+6 questo mese</div></button>
+    <button class="kpi bad" data-go="users" data-filter="blocked"><div class="k"><svg class="i xs" data-i="ban"></svg>Bloccati</div><div class="v">2</div><div class="s">da controllare</div></button>
+    <button class="kpi" data-go="projects"><div class="k"><svg class="i xs" data-i="folder"></svg>Progetti</div><div class="v">412</div><div class="s">tutti gli utenti</div></button>
+    <button class="kpi ok" data-go="projects"><div class="k"><svg class="i xs" data-i="globe"></svg>Siti online</div><div class="v">87</div><div class="s">pubblicati</div></button>
+    <button class="kpi"><div class="k"><svg class="i xs" data-i="bolt"></svg>Token totali</div><div class="v">48,2 M</div><div class="s">tutti gli utenti</div></button>
+    <button class="kpi" data-go="costs"><div class="k"><svg class="i xs" data-i="euro"></svg>Costo (registro)</div><div class="v">€ 312,40</div><div class="s">2.418 transazioni ›</div></button>
+   </div>
+   <span class="note" style="top:6px;right:24px">KPI in una riga, tutti cliccabili. Il “Cost Ledger” completo va in Costi e tariffe; qui resta il totale con il link.</span>
+
+   <div class="cols3" style="margin-bottom:12px">
+    <div class="card2"><div class="h"><svg class="i s" data-i="sparkles"></svg>Uso AI della piattaforma<span class="r faint" style="font-size:12px">spesa e ultime richieste LLM / immagini</span></div>
+     <div class="b">
+      <div class="mini">
+       <div><span>Costo totale</span><b><a class="lk" onclick="toast('Apre il registro costi (stesso drawer di oggi)')">€ 298,15</a></b><small>apre il registro</small></div>
+       <div><span>Spesa LLM</span><b>€ 241,02</b><small>3.904 run</small></div>
+       <div><span>Immagini</span><b>€ 57,13</b><small>612 run</small></div>
+       <div><span>Token</span><b>48,2 M</b><small>4 in coda · 31 falliti</small></div>
+      </div>
+     </div>
+    </div>
+    <div class="card2"><div class="h">Modelli principali</div>
+     <div class="b" style="display:flex;flex-direction:column;gap:5px;font-size:13px">
+      <div style="display:flex"><span class="pill">llm</span>&nbsp;MiniMax-M3<span style="margin-left:auto" class="mono">€ 132,80</span></div>
+      <div style="display:flex"><span class="pill">llm</span>&nbsp;DeepSeek-V3.2<span style="margin-left:auto" class="mono">€ 61,44</span></div>
+      <div style="display:flex"><span class="pill">llm</span>&nbsp;Qwen2.5-72B-Instruct<span style="margin-left:auto" class="mono">€ 28,10</span></div>
+      <div style="display:flex"><span class="pill pri">image</span>&nbsp;FLUX.1-schnell<span style="margin-left:auto" class="mono">€ 57,13</span></div>
+     </div>
+    </div>
+   </div>
+
+   <div class="cols3">
+    <div>
+     <div class="sect">Richieste recenti</div>
+     <div class="tw"><table class="tb" id="reqTb"><thead><tr><th>Quando</th><th>Tipo</th><th>Stato</th><th>Modello</th><th>Prompt</th><th class="num">Token</th><th class="num">Costo</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <div>
+     <div class="sect">Ruoli</div>
+     <div class="card2"><div class="b">
+      <div class="bar"><i style="width:94%;background:var(--muted)"></i><i style="width:4%;background:#60a5fa"></i><i style="width:2%;background:var(--primary)"></i></div>
+      <div class="legend"><span><i style="background:var(--muted)"></i>user 126</span><span><i style="background:#60a5fa"></i>admin 5</span><span><i style="background:var(--primary)"></i>superadmin 3</span></div>
+     </div></div>
+     <div class="sect">Da guardare</div>
+     <div class="card2"><div class="b" style="display:flex;flex-direction:column;gap:6px;font-size:13px">
+      <a class="lk" data-go="emails"><svg class="i xs" data-i="mail"></svg> 3 email non consegnate</a>
+      <a class="lk" data-go="users" data-filter="blocked"><svg class="i xs" data-i="ban"></svg> 2 utenti bloccati</a>
+      <a class="lk" data-go="projects"><svg class="i xs" data-i="alert"></svg> 1 sito bloccato dall'admin</a>
+     </div></div>
+     <span class="note" style="margin-top:8px;position:relative;display:none" id="nq">“Accesso rapido” (5 card) sparisce: ripeteva la barra laterale. Al suo posto ⌘K e il riquadro “Da guardare”.</span>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <!-- ═══ UTENTI ═══ -->
+ <div class="page" id="pg-users">
+  <div class="ptop"><div class="crumb">Utenti e progetti /<b>Utenti</b></div>
+   <div class="act"><button class="btn sm pri" onclick="openModal('m-newuser')"><svg class="i xs" data-i="userplus"></svg>Utente</button></div></div>
+  <div class="pbody">
+   <div class="pdesc">Account, ruoli e blocchi. Apri un utente per vedere i suoi progetti (pubblicati o no) e i suoi consumi.</div>
+   <div class="fbar">
+    <label class="fin"><svg class="i s" data-i="search"></svg><input id="uSearch" placeholder="Email o nome…"></label>
+    <div class="chips" id="uStatus"><button class="chip on" data-v="">Tutti</button><button class="chip" data-v="ok">Attivi</button><button class="chip" data-v="blocked">Bloccati</button></div>
+    <div class="wrap"><button class="chip" data-menu="m-role" id="roleChip">Ruolo: tutti <svg class="i xs" data-i="chev"></svg></button>
+     <div class="menu l" id="m-role" style="min-width:150px"><button class="it" data-role="">Tutti i ruoli</button><button class="it" data-role="user">user</button><button class="it" data-role="admin">admin</button><button class="it" data-role="superadmin">superadmin</button></div></div>
+    <div class="r" id="uCount"></div>
+   </div>
+   <div class="tw"><table class="tb" id="uTb"><thead><tr><th>Email</th><th>Nome</th><th>Ruoli</th><th>Stato</th><th>Verificata</th><th class="num">Progetti</th><th></th></tr></thead><tbody></tbody></table></div>
+   <div class="tfoot"><span id="uPag">1–12 di 134</span><button class="ib sm"><svg class="i s" data-i="back"></svg></button><button class="ib sm" style="transform:rotate(180deg)"><svg class="i s" data-i="back"></svg></button></div>
+   <span class="note" style="top:48px;right:24px">Righe da 32px, filtri a chip. “Blocca” e “Apri” diventano icona al passaggio + menu ⋯ con tutte le azioni del pannello.</span>
+  </div>
+ </div>
+
+ <!-- ═══ PROGETTI ═══ -->
+ <div class="page" id="pg-projects">
+  <div class="ptop"><div class="crumb">Utenti e progetti /<b>Progetti</b></div>
+   <div class="act"><button class="ib sm tt" data-tip="Aggiorna" onclick="toast('Elenco aggiornato')"><svg class="i s" data-i="refresh"></svg></button></div></div>
+  <div class="pbody">
+   <div class="pdesc">Tutti i progetti di tutti gli utenti, pubblicati o no. Aprine uno per ispezionarne il contenuto (l'apertura viene registrata).</div>
+   <div class="fbar">
+    <label class="fin"><svg class="i s" data-i="search"></svg><input id="pSearch" placeholder="Nome del progetto… (Invio)"></label>
+    <div class="chips" id="pSite"><button class="chip on" data-v="">Tutti</button><button class="chip" data-v="pub">Online</button><button class="chip" data-v="blk">Bloccati</button><button class="chip" data-v="none">Non pubblicati</button></div>
+    <button class="chip x" id="ownerChip" style="display:none"></button>
+    <div class="r" id="pCount"></div>
+   </div>
+   <div class="tw"><table class="tb" id="pTb"><thead><tr><th>Progetto</th><th>Proprietario</th><th>Preset</th><th>Sito</th><th>Creato</th><th></th></tr></thead><tbody></tbody></table></div>
+   <div class="tfoot"><span>1–12 di 412</span><button class="ib sm"><svg class="i s" data-i="back"></svg></button><button class="ib sm" style="transform:rotate(180deg)"><svg class="i s" data-i="back"></svg></button></div>
+   <span class="note" style="top:48px;right:24px">Il filtro “Proprietario” arriva da Utenti come chip rimovibile. Nuovo filtro per stato del sito. Menu ⋯ in riga: Apri sito, Blocca sito, Ispeziona, Elimina.</span>
+  </div>
+ </div>
+
+ <!-- ═══ MODELLI ═══ -->
+ <div class="page" id="pg-models">
+  <div class="ptop"><div class="crumb">AI /<b>Modelli</b><span class="pill" style="margin-left:6px">Fonte: MONGO</span></div>
+   <div class="act">
+    <span class="faint" style="font-size:12px">live aggiornati alle 10:42 · auto ogni 5 min</span>
+    <button class="ib sm tt" data-tip="Aggiorna modelli live" onclick="toast('Modelli live aggiornati')"><svg class="i s" data-i="refresh"></svg></button>
+    <a class="lk" style="font-size:12.5px" data-go="prompts">Routing dei task ›</a>
+    <button class="btn sm pri" onclick="newModel()"><svg class="i xs" data-i="plus"></svg>Modello</button>
+    <div class="wrap"><button class="ib sm" data-menu="m-mod"><svg class="i s" data-i="more"></svg></button>
+     <div class="menu r" id="m-mod"><div class="lbl">Catalogo runtime avanzato</div><button class="it" onclick="toast('Seed sincronizzato su Mongo')"><svg class="i s" data-i="db"></svg>Sincronizza seed → Mongo</button></div></div>
+   </div></div>
+  <div class="pbody" style="max-width:none">
+   <div class="pdesc">Provider e modelli che la piattaforma può usare. Un modello spento qui viene rifiutato ovunque (MODEL_NOT_AVAILABLE); quale task usa quale modello si decide in Prompt e pipeline.</div>
+   <div class="split2" style="grid-template-columns:420px 1fr">
+    <div class="listc">
+     <div class="lh">
+      <span class="seg" id="provSeg"><button class="on" data-p="siliconflow">siliconflow</button><button data-p="openrouter">openrouter</button></span>
+      <div class="chips" id="mFilt" style="margin-left:auto"><button class="chip on" data-v="">Tutti</button><button class="chip" data-v="on">Attivi</button><button class="chip" data-v="off">Spenti</button></div>
+     </div>
+     <div class="lh" style="font-size:12.5px;color:var(--muted)"><label class="fin" style="min-width:0;flex:1"><svg class="i s" data-i="search"></svg><input id="mSearch" placeholder="Filtra modelli…"></label><span id="provCount"></span><button class="btn sm" onclick="allProv(true)">Tutti on</button><button class="btn sm" onclick="allProv(false)">Tutti off</button></div>
+     <div class="ls" id="mList"></div>
+    </div>
+    <div class="card2" id="mEd">
+     <div class="h"><span id="mEdT">Modello</span>
+      <div class="r"><span class="faint" style="font-size:12px">Pubblicato</span><span class="sw on" id="mPub"></span><span class="faint" style="font-size:12px">Predefinito</span><span class="sw" id="mDef" title="Unico modello attivo del suo ruolo per questo provider: imposta prima un altro come predefinito"></span><span class="faint" style="font-size:12px">Fallback</span><span class="sw on"></span>
+       <div class="wrap"><button class="ib sm" data-menu="m-moded"><svg class="i s" data-i="more"></svg></button><div class="menu r" id="m-moded"><button class="it bad" onclick="openConfirm('Eliminare il modello?','Il modello viene tolto dal catalogo.','Elimina',true)"><svg class="i s" data-i="trash"></svg>Elimina modello</button></div></div></div></div>
+     <div class="row"><div class="l">Provider</div><div class="c"><input class="inp" id="mProv" value="siliconflow"></div></div>
+     <div class="row"><div class="l">ID modello</div><div class="c"><input class="inp mono" id="mId" value="MiniMaxAI/MiniMax-M3"></div></div>
+     <div class="row"><div class="l">Nome visualizzato</div><div class="c"><input class="inp" id="mName" value="MiniMax M3"></div></div>
+     <div class="row"><div class="l">Ruolo<small>Un solo predefinito per provider e ruolo</small></div><div class="c"><select class="inp" id="mRole"><option>dialogue_fast</option><option selected>coding_fast</option><option>vision_fast</option><option>quality_check</option><option>image_gen</option><option>image_gen_fast</option></select></div></div>
+     <div class="row"><div class="l">Descrizione</div><div class="c"><input class="inp" value="Generazione HTML veloce e lunga"></div></div>
+     <div class="row"><div class="l">Capacità<small>separate da virgola</small></div><div class="c"><input class="inp" value="chat, tools"></div></div>
+     <div class="row wide" style="padding-top:4px">
+      <div class="ptabs" style="margin-bottom:6px" data-tg="mt"><button class="t on" data-t="gen">Template di generazione</button><button class="t" data-t="foc">Template di modifica mirata</button></div>
+      <div data-tgp="mt"><div class="tp on" data-p="gen"><textarea class="code" style="min-height:170px">## Generazione
+Usa HTML5 semantico, sezioni in ordine…</textarea></div>
+      <div class="tp" data-p="foc"><textarea class="code" style="min-height:170px">## Modifica mirata
+Cambia solo la sezione indicata…</textarea></div></div>
+     </div>
+     <div class="row wide" style="display:flex;justify-content:flex-end;gap:6px"><button class="btn sm pri" onclick="toast('Modello salvato')">Salva modello</button></div>
+    </div>
+   </div>
+   <span class="note" style="top:60px;left:440px">Interruttori al posto dei pulsanti ON/OFF; gruppo per autore con il suo interruttore. L'editor resta a destra; Sincronizza seed va nel menu ⋯ (operazione rara). Filtri Attivi/Spenti presi da ADMIN_MODEL_CONSOLE_UX_SPEC.</span>
+  </div>
+ </div>
+
+ <!-- ═══ PROMPT ═══ -->
+ <div class="page" id="pg-prompts">
+  <div class="ptop"><div class="crumb">AI /<b>Prompt e pipeline</b></div>
+   <div class="act" id="promptScope"></div></div>
+  <div class="pbody">
+   <div class="pdesc">Cosa arriva al modello in ogni fase: modello e budget di ogni task, i prompt di sistema sopra di essi, e i limiti degli allegati.</div>
+   <div class="ptabs" data-tg="pr"><button class="t on" data-t="tasks">Task della pipeline <span class="c">8</span></button><button class="t" data-t="sys">Prompt di sistema</button><button class="t" data-t="att">Allegati e contesto <svg class="i xs lock" data-i="lock"></svg></button></div>
+   <div data-tgp="pr">
+    <div class="tp on" data-p="tasks">
+     <div class="tw"><table class="tb" id="taskTb"><thead><tr><th style="width:30px"></th><th>Task</th><th>Provider · modello</th><th class="num">Temp.</th><th class="num">Max token</th><th>Template</th><th></th></tr></thead><tbody></tbody></table></div>
+     <div class="savebar" id="sbTasks"><span><b>Modifiche non salvate</b> · task della pipeline</span><button class="btn sm ghost" onclick="dirty('sbTasks',false)">Annulla</button><button class="btn sm pri" onclick="dirty('sbTasks',false);toast('Task della pipeline salvati')">Salva</button></div>
+     <span class="note" style="top:-4px;right:0">I 6 task (oggi 6 card alte) + i 2 “task di supporto” (oggi dentro Prompt di sistema) in una tabella: modello, temperatura e budget in riga, il template si apre espandendo ▸. Salvano comunque separati, come oggi.</span>
+    </div>
+    <div class="tp" data-p="sys">
+     <div class="legend" style="margin-bottom:10px"><span class="src">🔒 Fisso nel codice</span><span class="src pre">📦 Catalogo preset</span><span class="src pp">🗂️ Per progetto</span><span class="src ed">✏️ Modificabile qui</span></div>
+     <div class="cols2" style="align-items:start">
+      <div class="card2"><div class="h">Generazione</div><div class="b" id="layGen"></div></div>
+      <div>
+       <div class="card2" style="margin-bottom:12px"><div class="h">Modifica mirata</div><div class="b" id="layFoc"></div></div>
+       <div class="card2"><div class="h">Revisione <span class="pill warn">da decidere</span></div><div class="b" id="layRev"></div></div>
+      </div>
+     </div>
+     <div class="savebar always"><span class="faint">Ambito: <code class="mono">default</code></span><button class="btn sm pri" onclick="toast('Prompt di sistema salvati (ambito default)')">Salva prompt di sistema</button></div>
+     <span class="note" style="top:-6px;right:0">La pipeline dei layer resta, compatta e su due colonne: si aprono solo i layer modificabili (E, E′, E″). L'ambito “Si applica a” sale nella barra in alto.</span>
+    </div>
+    <div class="tp" data-p="att">
+     <div class="banner"><svg class="i s" data-i="lock"></svg><span><b>Sola lettura.</b> Il backend applica questi limiti, ma l'API di configurazione non accetta ancora modifiche (TODO in SUPER_ADMIN_SPEC.md).</span></div>
+     <div class="sg">
+      <div class="sgh"><b>Allegati</b><span class="faint" style="font-size:12px">valori in vigore per l'ambito default</span></div>
+      <div class="row ro"><div class="l">Massimo allegati per richiesta</div><div class="c"><input class="inp" style="width:90px" value="12" disabled></div></div>
+      <div class="row ro"><div class="l">Dimensione massima file (MB)</div><div class="c"><input class="inp" style="width:90px" value="20" disabled></div></div>
+      <div class="row ro"><div class="l">Tetto totale per progetto (MB)</div><div class="c"><input class="inp" style="width:90px" value="200" disabled></div></div>
+      <div class="row ro"><div class="l">Soglia di avviso (MB)</div><div class="c"><input class="inp" style="width:90px" value="150" disabled></div></div>
+     </div>
+     <div class="sg">
+      <div class="sgh"><b>Contesto documenti (Layer D)</b></div>
+      <div class="row ro"><div class="l">Massimo asset nel Layer D</div><div class="c"><input class="inp" style="width:90px" value="6" disabled></div></div>
+      <div class="row ro"><div class="l">Massimo asset per estrazione di riserva</div><div class="c"><input class="inp" style="width:90px" value="3" disabled></div></div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <!-- ═══ PRESET ═══ -->
+ <div class="page" id="pg-presets">
+  <div class="ptop"><div class="crumb">AI /<b>Preset di progetto</b><span class="pill" style="margin-left:6px">Fonte: MONGO</span></div>
+   <div class="act">
+    <button class="btn sm" onclick="openModal('m-aidraft')"><svg class="i xs" data-i="sparkles"></svg>Bozza con AI</button>
+    <button class="btn sm pri" onclick="toast('Nuovo preset vuoto')"><svg class="i xs" data-i="plus"></svg>Preset</button>
+    <div class="wrap"><button class="ib sm" data-menu="m-pre"><svg class="i s" data-i="more"></svg></button>
+     <div class="menu r" id="m-pre"><button class="it" onclick="toast('Catalogo iniziale sincronizzato')"><svg class="i s" data-i="db"></svg>Sincronizza catalogo → Mongo</button></div></div>
+   </div></div>
+  <div class="pbody" style="max-width:none">
+   <div class="pdesc">Tipi di progetto (landing, sito, gioco, slide…): le categorie da cui gli utenti partono e il template che ognuna porta nel prompt. Non sono modelli LLM.</div>
+   <div class="split2" style="grid-template-columns:300px 1fr">
+    <div class="listc">
+     <div class="lh"><div class="chips" id="preCat" style="flex-wrap:wrap"></div></div>
+     <div class="ls" id="preList"></div>
+    </div>
+    <div class="card2">
+     <div class="h"><span id="preT">Landing Page</span><span class="faint mono" style="font-weight:400;font-size:12px" id="preId">landing</span>
+      <div class="r"><span class="faint" style="font-size:12px">Visibile</span><span class="sw on"></span><span class="seg"><button>bozza</button><button class="on">pubblicato</button></span>
+       <div class="wrap"><button class="ib sm" data-menu="m-preed"><svg class="i s" data-i="more"></svg></button><div class="menu r" id="m-preed"><button class="it bad" onclick="openConfirm('Eliminare il preset?','Il preset sparisce dalla scelta iniziale.','Elimina',true)"><svg class="i s" data-i="trash"></svg>Elimina preset</button></div></div></div></div>
+     <div style="padding:0 12px"><div class="ptabs" style="margin:6px 0 0" data-tg="pe"><button class="t on" data-t="gen">Generale</button><button class="t" data-t="out">Output</button><button class="t" data-t="tpl">Template <span class="c">5</span></button></div></div>
+     <div data-tgp="pe">
+      <div class="tp on" data-p="gen">
+       <div class="row"><div class="l">ID preset</div><div class="c"><input class="inp mono" value="landing"></div></div>
+       <div class="row"><div class="l">Ordine<small>posizione nella scelta iniziale</small></div><div class="c"><input class="inp" style="width:80px" value="20"></div></div>
+       <div class="row"><div class="l">Etichetta IT · EN</div><div class="c"><input class="inp" value="Landing Page"><input class="inp" value="Landing page"></div></div>
+       <div class="row"><div class="l">Categoria<small>chiave · etichetta · suggerimento</small></div><div class="c"><input class="inp mono" style="width:70px" value="web"><input class="inp" value="Web"><input class="inp" value="Siti e pagine"></div></div>
+       <div class="row"><div class="l">Descrizione breve</div><div class="c"><input class="inp" value="Singola pagina orientata conversione"></div></div>
+       <div class="row"><div class="l">Tag · icona</div><div class="c"><input class="inp" value="cta, lead-gen"><input class="inp" style="width:100px" value="Rocket"></div></div>
+       <div class="sgd" style="padding-top:12px">MODELLO CONSIGLIATO ALL'AVVIO</div>
+       <div class="row"><div class="l">Provider · ID modello</div><div class="c"><select class="inp" style="width:120px"><option>Nessuno</option><option selected>siliconflow</option><option>openrouter</option></select><input class="inp mono" value="MiniMaxAI/MiniMax-M3"></div></div>
+       <div class="row"><div class="l">Badge di avvio</div><div class="c"><input class="inp" value="Avvio veloce"></div></div>
+      </div>
+      <div class="tp" data-p="out">
+       <div class="row"><div class="l">Modello di pagina</div><div class="c"><select class="inp"><option>single_page</option><option>multi_page</option><option>slide_deck</option><option>print_a4</option></select></div></div>
+       <div class="row"><div class="l">Modello delle sezioni</div><div class="c"><select class="inp"><option>scroll</option><option>paginated</option><option>masonry</option><option>stepped_form</option></select></div></div>
+       <div class="row"><div class="l">Viewport</div><div class="c"><select class="inp"><option>document_scroll</option><option>fullscreen_app</option><option>slide_deck</option><option>print</option></select></div></div>
+       <div class="row"><div class="l">Pronto per la stampa</div><div class="c"><span class="sw"></span></div></div>
+      </div>
+      <div class="tp" data-p="tpl">
+       <div style="padding:8px 12px 0"><span class="seg" id="tplSeg"><button class="on" data-x="brief">Brief iniziale</button><button data-x="style">Direzione di stile</button><button data-x="q">Domande guida</button><button data-x="mod">Modulo preprompt</button><button data-x="css">Vincoli CSS</button></span></div>
+       <div style="padding:8px 12px"><textarea class="code" id="tplCode" style="min-height:220px"></textarea></div>
+      </div>
+     </div>
+     <div class="row wide" style="display:flex;justify-content:flex-end;gap:6px"><button class="btn sm pri" onclick="toast('Preset salvato')">Salva preset</button></div>
+    </div>
+   </div>
+   <span class="note" style="top:60px;left:320px">L'editor (oggi una colonna di ~25 campi e 5 editor) va in 3 schede. Il “Workbench AI” sempre aperto diventa il pulsante “Bozza con AI” in alto.</span>
+  </div>
+ </div>
+
+ <!-- ═══ IMPOSTAZIONI ═══ -->
+ <div class="page" id="pg-settings">
+  <div class="ptop"><div class="crumb">Piattaforma /<b>Impostazioni</b></div><div class="act faint" style="font-size:12px">Ultimo aggiornamento: 2 dic 2026, 18:14</div></div>
+  <div class="pbody">
+   <div class="settings-grid">
+    <nav class="toc">
+     <a href="#sg-sites" data-sg="sg-sites"><svg class="i s" data-i="globe"></svg>Siti pubblicati<span class="d"></span></a>
+     <a href="#sg-runs" data-sg="sg-runs"><svg class="i s" data-i="bolt"></svg>Run in background<span class="d"></span></a>
+     <a href="#sg-access" data-sg="sg-access"><svg class="i s" data-i="lock"></svg>Accesso<span class="d"></span></a>
+     <a href="#sg-a11y" data-sg="sg-a11y"><svg class="i s" data-i="a11y"></svg>Accessibilità<span class="d"></span></a>
+     <a href="#sg-lim" data-sg="sg-lim"><svg class="i s" data-i="sliders"></svg>Limiti predefiniti</a>
+     <a data-go="costs" style="margin-top:8px"><svg class="i s" data-i="euro"></svg>Costi e tariffe ›</a>
+    </nav>
+    <div id="setForm">
+     <div class="sg" id="sg-sites">
+      <div class="sgh"><b>Siti pubblicati</b><span class="r faint" style="font-size:12px">vale per tutti i siti, anche quelli esistenti</span></div>
+      <div class="sgd"><code class="mono">/p/{id}/</code> e <code class="mono">/{slug}/</code> funzionano sempre. Cambiare qui (o spostarsi di server o dominio) ri-indirizza tutti i siti.</div>
+      <div class="row"><div class="l">Modalità indirizzo<small id="urlEx">https://my-site.sites.andycodecat.it/</small></div><div class="c"><span class="seg" id="urlMode"><button data-v="path">Percorso</button><button class="on" data-v="sub">Sottodominio</button></span></div></div>
+      <div class="row"><div class="l">Origine dei siti<small>Host diverso dall'app: i siti eseguono codice utente. Vuoto = origine dell'API.</small></div><div class="c"><input class="inp" value="https://sites.andycodecat.it"></div></div>
+      <div class="row sub"><div class="l">Dominio pubblico<small>obbligatorio in modalità sottodominio</small></div><div class="c"><input class="inp" value="sites.andycodecat.it"></div></div>
+      <div class="row sub"><div class="l">Porta degli indirizzi<small>vuoto = 443</small></div><div class="c"><input class="inp" style="width:90px" placeholder="8443"></div></div>
+      <div class="row sub"><div class="l">Etichette short-link<small>link sulla porta standard che reindirizzano al sito</small></div><div class="c"><input class="inp" placeholder="my-site, ab12cd34"></div></div>
+      <div class="row sub"><div class="l">Nomi riservati dall'hosting<small>un sito con questo slug usa il suo id</small></div><div class="c"><input class="inp" value="www, mail, app"></div></div>
+     </div>
+     <div class="sg" id="sg-runs">
+      <div class="sgh"><b>Run in background</b><span class="pill ok">salvati qui</span><span class="r faint" style="font-size:12px">limiti della modalità Auto di Vibe, senza riavvio</span></div>
+      <div class="row"><div class="l">Run per utente<small>contemporanei; al limite Auto aspetta</small></div><div class="c"><input class="inp" type="number" style="width:80px" value="2"></div></div>
+      <div class="row"><div class="l">Run in parallelo (tutti gli utenti)<small>eseguiti insieme dal worker; gli altri in coda</small></div><div class="c"><input class="inp" type="number" style="width:80px" value="4"></div></div>
+      <div class="row"><div class="l">Tetto di costo per run (€)<small>oltre, il run si ferma dopo il passo corrente</small></div><div class="c"><input class="inp" type="number" style="width:80px" value="1.50"></div></div>
+     </div>
+     <div class="sg" id="sg-access">
+      <div class="sgh"><b>Accesso</b></div>
+      <div class="row"><div class="l">Registrazione aperta<small>Se spenta, /register risponde 403; il superadmin può comunque creare utenti.</small></div><div class="c"><span class="sw on"></span></div></div>
+      <div class="row"><div class="l">Verifica email obbligatoria<small>Gli utenti non verificati non entrano.</small></div><div class="c"><span class="sw on"></span></div></div>
+     </div>
+     <div class="sg" id="sg-a11y">
+      <div class="sgh"><b>Accessibilità</b><span class="r faint" style="font-size:12px">disponibile qui = attivabile dal proprietario nel Project Hub</span></div>
+      <div class="row"><div class="l">Layer di accessibilità (WCAG 2.1 AA nel prompt)<small>Layer W: contrasto, landmark, etichette e ARIA, tastiera e focus…</small></div><div class="c"><span class="sw on"></span></div></div>
+      <div class="row"><div class="l">Obiettivo di contrasto<small>AA: 4.5:1 testo, 3:1 grande. AAA: 7:1 e 4.5:1.</small></div><div class="c"><span class="seg"><button class="on">AA</button><button>AAA</button></span></div></div>
+      <div class="row"><div class="l">Pannello accessibilità per i visitatori<small>modulo a11y del runtime, ~12 KB, nessun codice di terzi</small></div><div class="c"><span class="sw on"></span></div></div>
+      <div class="row"><div class="l">Attivo di default nei nuovi progetti<small>Vibe e Auto inclusi; solo siti, landing e form</small></div><div class="c"><span class="sw on"></span></div></div>
+     </div>
+     <div class="sg" id="sg-lim">
+      <div class="sgh"><b>Limiti predefiniti per i nuovi account</b><span class="pill warn">non applicati</span><span class="r"><svg class="i xs lock" data-i="lock"></svg></span></div>
+      <div class="sgd">Non copiati sui nuovi account e non controllati da nessuna parte: nessun effetto. Sola lettura finché non vengono applicati (−1 = illimitato).</div>
+      <div class="row ro"><div class="l">Piano</div><div class="c"><input class="inp" value="unlimited" disabled></div></div>
+      <div class="row ro"><div class="l">Progetti · siti pubblicati</div><div class="c"><input class="inp" value="-1" disabled><input class="inp" value="-1" disabled></div></div>
+      <div class="row ro"><div class="l">Token/mese (K) · spazio (MB)</div><div class="c"><input class="inp" value="-1" disabled><input class="inp" value="-1" disabled></div></div>
+     </div>
+     <div class="savebar" id="sbSet"><span id="sbSetT"><b>Modifiche non salvate</b></span><button class="btn sm ghost" onclick="clearSet()">Annulla</button><button class="btn sm pri" onclick="clearSet();toast('Salvati solo i gruppi modificati')">Salva</button></div>
+    </div>
+   </div>
+   <span class="note" style="top:250px;left:20px;width:165px">Oggi: 5 card e 4 pulsanti “Salva” diversi, e quello di Accesso è in fondo, lontano dalla sua card. Qui righe etichetta/controllo, indice a sinistra con pallino sui gruppi modificati e una barra unica che salva solo quei gruppi. La Cost policy va in “Costi e tariffe”.</span>
+  </div>
+ </div>
+
+ <!-- ═══ COSTI ═══ -->
+ <div class="page" id="pg-costs">
+  <div class="ptop"><div class="crumb">Piattaforma /<b>Costi e tariffe</b></div></div>
+  <div class="pbody">
+   <div class="ptabs" data-tg="co"><button class="t on" data-t="led">Registro costi</button><button class="t" data-t="pol">Tariffe e ricarichi</button></div>
+   <div data-tgp="co">
+    <div class="tp on" data-p="led">
+     <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+      <div class="kpi"><div class="k">Costo totale</div><div class="v">€ 312,40</div><div class="s">2.418 transazioni · da sempre</div></div>
+      <div class="kpi"><div class="k">Costo provider</div><div class="v">€ 268,90</div></div>
+      <div class="kpi"><div class="k">Infrastruttura</div><div class="v">€ 13,45</div></div>
+      <div class="kpi ok"><div class="k">Ricarico piattaforma</div><div class="v">€ 30,05</div></div>
+     </div>
+     <div class="cols2">
+      <div><div class="sect">Per tipo</div><div class="tw"><table class="tb"><thead><tr><th>Tipo</th><th class="num">Tx</th><th class="num">Provider</th><th class="num">Totale</th></tr></thead><tbody>
+       <tr><td class="mono">llm.chat</td><td class="num">1.204</td><td class="num">€ 98,120</td><td class="num"><b>€ 113,840</b></td></tr>
+       <tr><td class="mono">llm.preprompt</td><td class="num">688</td><td class="num">€ 61,300</td><td class="num"><b>€ 71,120</b></td></tr>
+       <tr><td class="mono">image.gen</td><td class="num">412</td><td class="num">€ 49,800</td><td class="num"><b>€ 57,780</b></td></tr>
+       <tr><td class="mono">llm.prompt_opt</td><td class="num">96</td><td class="num">€ 8,210</td><td class="num"><b>€ 9,520</b></td></tr>
+       <tr><td class="mono">llm.background</td><td class="num">18</td><td class="num">€ 51,470</td><td class="num"><b>€ 60,140</b></td></tr>
+      </tbody></table></div></div>
+      <div><div class="sect">Progetti più costosi</div><div class="tw"><table class="tb"><thead><tr><th>Progetto</th><th class="num">Totale</th></tr></thead><tbody>
+       <tr><td>Studio Rossi Architetti <span class="faint mono">665f…a21</span></td><td class="num">€ 24,310</td></tr>
+       <tr><td>Iscrizioni Open Day <span class="faint mono">6671…0be</span></td><td class="num">€ 18,904</td></tr>
+       <tr><td>Pasticceria Ferri <span class="faint mono">6680…c7d</span></td><td class="num">€ 12,770</td></tr>
+       <tr><td>Portfolio Gallo <span class="faint mono">6689…19e</span></td><td class="num">€ 9,015</td></tr>
+       <tr><td>Report vendite Q3 <span class="faint mono">669a…4f2</span></td><td class="num">€ 7,402</td></tr>
+      </tbody></table></div></div>
+     </div>
+     <span class="note" style="top:-4px;right:0">Il “Cost Ledger” della Panoramica viene qui. I progetti più costosi mostrano il nome, non solo l'id (serve il nome nella risposta dell'API).</span>
+    </div>
+    <div class="tp" data-p="pol">
+     <div class="pdesc">Lascia vuoto un campo per ereditare il valore globale. Dove il provider dichiara il costo reale (OpenRouter) si usa quello; altrimenti (SiliconFlow) si stima dai token con la tariffa impostata.</div>
+     <div class="sg">
+      <div class="sgh"><b>Valori globali</b><span class="r faint" style="font-size:12px">valgono per ogni tipo senza override</span></div>
+      <div class="row"><div class="l">Cambio USD → EUR</div><div class="c"><input class="inp" style="width:100px" value="0.92"></div></div>
+      <div class="row"><div class="l">Ricarico piattaforma<small>0.10 = 10%</small></div><div class="c"><input class="inp" style="width:100px" value="0.10"></div></div>
+      <div class="row"><div class="l">Quota infrastruttura<small>0.05 = 5%</small></div><div class="c"><input class="inp" style="width:100px" value="0.05"></div></div>
+      <div class="row"><div class="l">€ / 1k token (LLM) · € / immagine · € / video</div><div class="c"><input class="inp" style="width:80px" value="0.005"><input class="inp" style="width:80px" value="0.10"><input class="inp" style="width:80px" value="0.20"></div></div>
+     </div>
+     <div class="sect">Override per tipo di transazione</div>
+     <div class="tw"><table class="tb" id="polTb"><thead><tr><th>Tipo</th><th>Chiave</th><th class="num">Ricarico %</th><th class="num">Infra %</th><th class="num">Fisso €</th><th class="num">Tariffa</th></tr></thead><tbody></tbody></table></div>
+     <div class="savebar always" style="margin-top:12px"><button class="btn sm pri" onclick="toast('Cost policy salvata')">Salva tariffe</button></div>
+     <span class="note" style="top:0;right:0">5 card (LLM, Immagini, Video, Compute, Commissioni) diventano una tabella sola con righe-gruppo. Il segnaposto mostra il valore globale ereditato.</span>
+    </div>
+   </div>
+  </div>
+ </div>
+
+ <!-- ═══ PUBBLICAZIONE ═══ -->
+ <div class="page" id="pg-publishing">
+  <div class="ptop"><div class="crumb">Piattaforma /<b>Pubblicazione</b></div><div class="act" id="pubScope"></div></div>
+  <div class="pbody">
+   <div class="pdesc">Cosa viene aggiunto a ogni sito pubblicato: tag di analytics, iniezioni HTML e JavaScript, banner cookie e pagine legali.</div>
+   <div class="banner"><svg class="i s" data-i="alert"></svg><span><b>Da fare:</b> banner cookie e pagine legali da rivedere per il GDPR (consenso prima di ogni tag, registro dei consensi) insieme alle ispezioni dei progetti. La pubblicazione legge solo l'ambito del preset del progetto: il default non si applica ai progetti che ne hanno uno.</span></div>
+   <div class="ptabs" data-tg="pu"><button class="t on" data-t="an">Analytics</button><button class="t" data-t="html">HTML</button><button class="t" data-t="js">JavaScript</button><button class="t" data-t="leg">Cookie e note legali</button></div>
+   <div data-tgp="pu">
+    <div class="tp on" data-p="an"><div class="sg">
+     <div class="row"><div class="l">Google Tag Manager ID</div><div class="c"><input class="inp mono" placeholder="GTM-XXXXXXX"></div></div>
+     <div class="row"><div class="l">Google Analytics ID</div><div class="c"><input class="inp mono" placeholder="G-XXXXXXXXXX"></div></div>
+     <div class="row"><div class="l">Matomo URL</div><div class="c"><input class="inp" value="https://stats.andycodecat.it"></div></div>
+     <div class="row"><div class="l">Matomo Site ID</div><div class="c"><input class="inp" style="width:80px" value="3"></div></div>
+    </div></div>
+    <div class="tp" data-p="html"><div class="sg">
+     <div class="row wide"><div class="l">&lt;head&gt; comune<small>in fondo a &lt;head&gt; di ogni pagina generata</small></div><textarea class="code">&lt;meta name="generator" content="Andy Code Cat"&gt;</textarea></div>
+     <div class="row wide"><div class="l">Header globale<small>all'inizio di &lt;body&gt;</small></div><textarea class="code" style="min-height:60px"></textarea></div>
+     <div class="row wide"><div class="l">Footer globale<small>prima di &lt;/body&gt;, dopo il contenuto</small></div><textarea class="code" style="min-height:60px"></textarea></div>
+    </div></div>
+    <div class="tp" data-p="js"><div class="sg">
+     <div class="row wide"><div class="l">Script in &lt;head&gt;<small>dentro &lt;script&gt; in &lt;head&gt;</small></div><textarea class="code"></textarea></div>
+     <div class="row wide"><div class="l">Script prima di &lt;/body&gt;<small>per script non critici</small></div><textarea class="code"></textarea></div>
+    </div></div>
+    <div class="tp" data-p="leg">
+     <div class="fbar"><span class="faint" style="font-size:12.5px">Lingua</span><span class="seg" id="langSeg"><button class="on">IT</button><button>EN</button><button>FR</button><button>DE</button><button>ES</button></span><span class="faint" style="font-size:12px">· le lingue lasciate vuote non vengono usate</span></div>
+     <div class="sg">
+      <div class="sgh"><b>Banner cookie</b><span class="r"><span class="sw on"></span></span></div>
+      <div class="row"><div class="l">Posizione</div><div class="c"><select class="inp"><option>In basso (larghezza piena)</option><option>In alto (larghezza piena)</option><option>Angolo in basso a sinistra</option><option>Angolo in basso a destra</option></select></div></div>
+      <div class="row"><div class="l">Messaggio <span class="pill lng">IT</span></div><div class="c"><input class="inp" value="Usiamo cookie tecnici e, con il tuo consenso, di analisi."></div></div>
+      <div class="row"><div class="l">Pulsanti Accetta · Rifiuta <span class="pill lng">IT</span></div><div class="c"><input class="inp" value="Accetta"><input class="inp" value="Rifiuta"></div></div>
+     </div>
+     <div class="sg">
+      <div class="sgh"><b>Privacy policy</b><span class="pill lng">IT</span><span class="r faint" style="font-size:12px">l'URL vince sull'HTML</span></div>
+      <div class="row"><div class="l">URL</div><div class="c"><input class="inp" placeholder="https://…/privacy"></div></div>
+      <div class="row wide"><div class="l">HTML in linea (riserva)</div><textarea class="code" style="min-height:70px">&lt;h1&gt;Informativa privacy&lt;/h1&gt;…</textarea></div>
+     </div>
+     <div class="sg">
+      <div class="sgh"><b>Cookie policy</b><span class="pill lng">IT</span></div>
+      <div class="row"><div class="l">URL</div><div class="c"><input class="inp" placeholder="https://…/cookie"></div></div>
+      <div class="row wide"><div class="l">HTML in linea (riserva)</div><textarea class="code" style="min-height:70px"></textarea></div>
+     </div>
+     <span class="note" style="top:0;right:0">Oggi le 5 lingue sono impilate in 3 sezioni (15 blocchi, 10 editor). Qui una lingua alla volta col selettore.</span>
+    </div>
+   </div>
+   <div class="savebar always"><span class="faint">Ambito: <code class="mono" id="pubScopeTxt">default</code></span><button class="btn sm pri" onclick="toast('Impostazioni di pubblicazione salvate')">Salva pubblicazione</button></div>
+  </div>
+ </div>
+
+ <!-- ═══ MEDIA ═══ -->
+ <div class="page" id="pg-media">
+  <div class="ptop"><div class="crumb">Piattaforma /<b>Media e chiavi API</b></div>
+   <div class="act"><button class="btn sm" onclick="toast('Importate: pexels · Saltate: pixabay (già presente)')"><svg class="i xs" data-i="download"></svg>Importa da .env</button><button class="btn sm pri" onclick="openModal('m-key')"><svg class="i xs" data-i="plus"></svg>Chiave</button></div></div>
+  <div class="pbody">
+   <div class="pdesc">Chiavi API per servizi esterni di immagini, video e LLM, e la politica dei provider di immagini stock. Le chiavi sono cifrate AES-256-GCM, mai in chiaro.</div>
+   <div class="fbar"><span class="faint" style="font-size:12.5px">Da .env (sola lettura, le chiavi salvate hanno la precedenza):</span>
+    <span class="pill ok">PEXELS_API_KEY ✓</span><span class="pill ok">PIXABAY_API_KEY ✓</span><span class="pill">UNSPLASH_ACCESS_KEY —</span><span class="pill ok">SILICONFLOW_API_KEY ✓</span><span class="pill ok">OPENROUTER_API_KEY ✓</span></div>
+   <div class="sect">Chiavi salvate (4)</div>
+   <div class="tw"><table class="tb" id="keyTb"><thead><tr><th>Etichetta</th><th>Servizio</th><th>Categoria</th><th>Chiave</th><th>Predefinita</th><th>Abilitata</th><th></th></tr></thead><tbody></tbody></table></div>
+   <div class="sect" style="margin-top:18px">Politica provider stock</div>
+   <div class="sg">
+    <div class="row"><div class="l">Provider principale</div><div class="c"><select class="inp"><option>Pexels</option><option>Pixabay</option><option>Unsplash</option><option>LoremFlickr (senza chiave)</option></select></div></div>
+    <div class="row"><div class="l">Provider di riserva<small>in ordine; trascina per cambiare l'ordine</small></div><div class="c" style="flex-wrap:wrap"><button class="chip on">1 · Pixabay</button><button class="chip on">2 · Unsplash</button><button class="chip on">3 · LoremFlickr</button><button class="chip">Picsum (solo segnaposto)</button></div></div>
+    <div class="row"><div class="l">Usa la riserva<small>se il principale fallisce prova il successivo. Solo nella generazione completa, non nella rigenerazione di immagini in Modifica.</small></div><div class="c"><span class="sw on"></span></div></div>
+    <div class="row"><div class="l">Picsum come ultima riserva</div><div class="c"><span class="sw on"></span></div></div>
+    <div class="row wide" style="display:flex;justify-content:flex-end"><button class="btn sm pri" onclick="toast('Politica salvata')">Salva politica</button></div>
+   </div>
+   <span class="note" style="top:90px;right:24px">Chiavi in tabella: stella = predefinita, interruttore = abilitata; “Sostituisci chiave” ed “Elimina” nel menu ⋯. Il modulo “Aggiungi” (oggi in fondo alla pagina) diventa un dialog.</span>
+  </div>
+ </div>
+
+ <!-- ═══ BRAND ═══ -->
+ <div class="page" id="pg-brand">
+  <div class="ptop"><div class="crumb">Piattaforma /<b>Brand di piattaforma</b></div>
+   <div class="act"><button class="btn sm" onclick="toast('Carica immagine o PDF')"><svg class="i xs" data-i="upload"></svg>Carica file</button><button class="btn sm tt" data-tip="Brand book analizzato una volta e riusato in ogni progetto" onclick="toast('Carica documento brand')"><svg class="i xs" data-i="file"></svg>Documento brand</button><button class="btn sm pri" onclick="document.getElementById('brAdd').style.display='grid'"><svg class="i xs" data-i="plus"></svg>Asset</button></div></div>
+  <div class="pbody">
+   <div class="pdesc">Asset aggiunti al prompt di ogni progetto come identità di piattaforma, prima di quelli dell'utente e del progetto. Gli asset <b>Obbligatori</b> sono usati in ogni generazione.</div>
+   <div class="sg" id="brAdd" style="display:none;grid-template-columns:1fr 1fr 1fr 2fr auto;gap:8px;padding:10px;align-items:end">
+    <label class="mbf" style="font-size:12px;color:var(--faint)">Ruolo<select class="inp"><option>Nome azienda</option><option>Logo</option><option>Logo (scuro)</option><option>Logo (chiaro)</option><option>Logo cliente</option><option>Immagine hero</option><option>Pattern</option><option>Esempio font</option><option>Palette colori</option><option>Tagline</option><option>Email</option><option>Telefono</option><option>Indirizzo</option><option>Instagram</option><option>LinkedIn</option><option>Sito web</option><option>P.IVA / dati legali</option><option>Documento brand</option><option>Personalizzato</option></select></label>
+    <label style="font-size:12px;color:var(--faint)">Politica<select class="inp"><option>Obbligatorio</option><option selected>Preferito</option><option>Facoltativo</option></select></label>
+    <label style="font-size:12px;color:var(--faint)">Tipo<select class="inp"><option>Testo</option><option>URL</option><option>Colori (hex)</option></select></label>
+    <label style="font-size:12px;color:var(--faint)">Valore<input class="inp" placeholder="Inserisci un valore"></label>
+    <span style="display:flex;gap:4px"><button class="btn sm pri" onclick="toast('Asset aggiunto')">Aggiungi</button><button class="btn sm ghost" onclick="document.getElementById('brAdd').style.display='none'">Annulla</button></span>
+   </div>
+   <div class="tw"><table class="tb"><thead><tr><th>Ruolo</th><th>Valore</th><th>Politica</th><th>Analisi</th><th>Attivo</th><th></th></tr></thead><tbody>
+    <tr><td>Nome azienda</td><td>Andy Code Cat</td><td><span class="pill pri">Obbligatorio</span></td><td class="faint">—</td><td><span class="sw on"></span></td><td class="ra"><span class="ra-in"><button class="ib sm"><svg class="i s" data-i="trash"></svg></button></span></td></tr>
+    <tr><td>Palette colori</td><td><span class="mono">#7C74FF, #0F1117, #FBBF24</span></td><td><span class="pill">Preferito</span></td><td class="faint">—</td><td><span class="sw on"></span></td><td class="ra"><span class="ra-in"><button class="ib sm"><svg class="i s" data-i="trash"></svg></button></span></td></tr>
+    <tr><td>Logo</td><td class="mono">logo-andy.svg</td><td><span class="pill">Preferito</span></td><td class="faint">—</td><td><span class="sw on"></span></td><td class="ra"><span class="ra-in"><button class="ib sm"><svg class="i s" data-i="trash"></svg></button></span></td></tr>
+    <tr><td>Documento brand</td><td class="mono">brandbook-2026.pdf</td><td><span class="pill">Facoltativo</span></td><td><span class="pill ok">analizzato</span></td><td><span class="sw"></span></td><td class="ra"><span class="ra-in"><button class="ib sm"><svg class="i s" data-i="trash"></svg></button></span></td></tr>
+   </tbody></table></div>
+  </div>
+ </div>
+
+ <!-- ═══ EMAIL ═══ -->
+ <div class="page" id="pg-emails">
+  <div class="ptop"><div class="crumb">Registri /<b>Email in uscita</b></div></div>
+  <div class="pbody" style="max-width:none">
+   <div class="pdesc">Solo metadati: nessun corpo del messaggio, destinatari mascherati. Dal più recente.</div>
+   <div class="fbar">
+    <div class="chips" id="eSt"><button class="chip on">Tutte</button><button class="chip">In coda</button><button class="chip">In invio</button><button class="chip">Inviate</button><button class="chip">Fallite</button></div>
+    <label class="fin" style="min-width:180px"><svg class="i s" data-i="mail"></svg><input placeholder="Destinatario esatto"></label>
+    <label class="fin" style="min-width:170px"><svg class="i s" data-i="folder"></svg><input class="mono" placeholder="ID progetto"></label>
+    <label class="fin" style="min-width:140px"><input placeholder="Message-ID"></label>
+    <span class="sel"><svg class="i xs" data-i="history"></svg>Dal <input type="date" style="background:none;border:0;color:var(--muted);font-size:12px;width:105px"> al <input type="date" style="background:none;border:0;color:var(--muted);font-size:12px;width:105px"></span>
+    <button class="btn sm pri" onclick="toast('Ricerca eseguita')">Cerca</button>
+   </div>
+   <div class="tw"><table class="tb" id="eTb"><thead><tr><th>Creata</th><th>Stato</th><th>Destinatario</th><th>Progetto</th><th class="num">Tentativi</th><th>Provider</th><th></th></tr></thead><tbody></tbody></table></div>
+   <div class="tfoot"><button class="btn sm">Carica altre</button></div>
+   <span class="note" style="top:36px;right:24px">“Records” con due schede diventa due voci del gruppo Registri. Sei campi con etichetta diventano una barra di filtri; lo stato è a chip.</span>
+  </div>
+ </div>
+
+ <!-- ═══ EXPORT ═══ -->
+ <div class="page" id="pg-exports">
+  <div class="ptop"><div class="crumb">Registri /<b>Esportazioni dati</b></div></div>
+  <div class="pbody" style="max-width:none">
+   <div class="pdesc">Chi ha scaricato quale vista dei dati di progetto. Mai il contenuto.</div>
+   <div class="fbar"><label class="fin"><svg class="i s" data-i="folder"></svg><input class="mono" placeholder="ID progetto"></label><button class="btn sm pri" onclick="toast('Ricerca eseguita')">Cerca</button></div>
+   <div class="tw"><table class="tb"><thead><tr><th>Quando</th><th>Progetto</th><th>Utente</th><th>Cosa</th><th>Vista</th><th class="num">Righe</th><th>SHA-256</th></tr></thead><tbody>
+    <tr><td class="faint">2 dic, 17:40</td><td class="mono">6671a0c2…0be</td><td class="mono faint">664e…91a</td><td>forms · CSV</td><td class="faint">tutti i dati</td><td class="num">214</td><td class="mono faint">9f2c41aa07e1…</td></tr>
+    <tr><td class="faint">1 dic, 09:12</td><td class="mono">6680b113…c7d</td><td class="mono faint">665b…07c</td><td>forms · XLSX</td><td class="faint">gruppo contatti · 1 nov → 30 nov</td><td class="num">38</td><td class="mono faint">1ab0e93c5d22…</td></tr>
+    <tr><td class="faint">28 nov, 15:03</td><td class="mono">6671a0c2…0be</td><td class="mono faint">664e…91a</td><td>forms · JSON</td><td class="faint">ricerca "rossi" · richiesta dell'interessato</td><td class="num">2</td><td class="mono faint">77de0a41b9c3…</td></tr>
+   </tbody></table></div>
+   <div class="tfoot"><button class="btn sm">Carica altre</button></div>
+  </div>
+ </div>
+
+ </div><!-- /mainp -->
+</div>
+
+<!-- ═══ drawer utente ═══ -->
+<aside class="drawer" id="dr-user">
+ <div class="drh">
+  <div class="top"><div style="min-width:0;flex:1"><div class="ey">Utente</div><h3 id="duMail">—</h3><div class="pills" id="duPills"></div></div>
+   <div class="wrap"><button class="ib sm" data-menu="m-du"><svg class="i s" data-i="more"></svg></button>
+    <div class="menu r" id="m-du">
+     <button class="it" id="duBlk" onclick="openConfirm('Bloccare l\'utente?','Sospende l\'account, invalida le sessioni e blocca i siti pubblicati di questo utente.','Blocca',true)"><svg class="i s" data-i="ban"></svg>Blocca utente</button>
+     <button class="it" onclick="openConfirm('Forzare il reset della password?','L\'utente dovrà cambiare password al prossimo accesso.','Conferma')"><svg class="i s" data-i="lock"></svg>Forza reset al prossimo accesso</button>
+     <button class="it" id="duProjLink"><svg class="i s" data-i="folder"></svg>Vedi i suoi progetti</button>
+     <hr><button class="it bad" onclick="openConfirm('Eliminare l\'utente?','Elimina definitivamente l\'account. I progetti restano come record orfani.','Elimina',true)"><svg class="i s" data-i="trash"></svg>Elimina utente</button>
+    </div></div>
+   <button class="ib sm" onclick="closeDr()"><svg class="i s" data-i="x"></svg></button></div>
+  <div class="ptabs" data-tg="du"><button class="t on" data-t="id">Identità</button><button class="t" data-t="perm">Permessi</button><button class="t" data-t="res">Progetti e consumi</button><button class="t" data-t="an">Analytics</button></div>
+ </div>
+ <div class="drb" data-tgp="du">
+  <div class="tp on" data-p="id">
+   <div class="sg">
+    <div class="sgh"><b>Stato account</b><span class="r faint" style="font-size:12px" id="duCreated">Creato 3 ott 2026, 10:21</span></div>
+    <div class="row"><div class="l">Account attivo<small>spento = bloccato, sessioni invalidate</small></div><div class="c"><span class="sw on" id="duActive"></span></div></div>
+    <div class="row"><div class="l">Cambio password al prossimo accesso</div><div class="c"><span class="sw" id="duReset"></span></div></div>
+   </div>
+   <div class="sg">
+    <div class="sgh"><b>Profilo</b></div>
+    <div class="row"><div class="l">Email</div><div class="c"><input class="inp" id="duEmailIn"></div></div>
+    <div class="row"><div class="l">Nome · Cognome</div><div class="c"><input class="inp" id="duFirst"><input class="inp" id="duLast"></div></div>
+    <div class="row"><div class="l">Email verificata<small>cambiare l'email azzera la verifica, salvo tenerla attiva qui</small></div><div class="c"><span class="sw on" id="duVer"></span></div></div>
+    <div class="row wide" style="display:flex;justify-content:flex-end"><button class="btn sm pri" onclick="openConfirm('Salvare il profilo?','Applica le modifiche a email e nome.','Salva')">Salva profilo</button></div>
+   </div>
+  </div>
+  <div class="tp" data-p="perm">
+   <div class="sg">
+    <div class="sgh"><b>Ruoli</b></div>
+    <div class="row"><div class="l">Ruoli di piattaforma<small>almeno uno</small></div><div class="c"><div class="chips" id="duRoles"><button class="chip">user</button><button class="chip">admin</button><button class="chip">superadmin</button></div></div></div>
+    <div class="row wide" style="display:flex;justify-content:flex-end"><button class="btn sm pri" onclick="openConfirm('Salvare i ruoli?','Aggiorna i ruoli di piattaforma.','Salva')">Salva ruoli</button></div>
+   </div>
+   <div class="sg">
+    <div class="sgh"><b>Password</b></div>
+    <div class="row"><div class="l">Password temporanea<small>minimo 8 caratteri</small></div><div class="c"><input class="inp" type="password" placeholder="••••••••"></div></div>
+    <div class="row"><div class="l">Obbliga a cambiarla al primo accesso</div><div class="c"><span class="sw on"></span></div></div>
+    <div class="row wide" style="display:flex;justify-content:flex-end"><button class="btn sm" onclick="openConfirm('Reimpostare la password?','Le sessioni esistenti vengono invalidate subito.','Reimposta')">Reimposta password</button></div>
+   </div>
+  </div>
+  <div class="tp" data-p="res">
+   <div class="sg"><div class="row"><div class="l">Token consumati da sempre</div><div class="c mono" id="duTok">1.204.880</div></div></div>
+   <div class="sg">
+    <div class="sgh"><b>Progetti</b><span class="pill" id="duPc">4</span><span class="r"><a class="lk" style="font-size:12.5px" id="duOpenProj">Apri in Progetti ›</a></span></div>
+    <table class="tb"><tbody id="duProj"></tbody></table>
+   </div>
+   <details class="sg"><summary class="sgh" style="cursor:pointer;list-style:none"><b>Piano e limiti</b><span class="pill warn">non applicati</span><span class="r"><svg class="i xs lock" data-i="lock"></svg></span></summary>
+    <div class="sgd">Salvati sull'account ma nessuna parte della piattaforma li controlla. Sola lettura finché non vengono applicati.</div>
+    <div class="row ro"><div class="l">Piano</div><div class="c"><input class="inp" value="unlimited" disabled></div></div>
+    <div class="row ro"><div class="l">Progetti · siti</div><div class="c"><input class="inp" value="-1" disabled><input class="inp" value="-1" disabled></div></div>
+    <div class="row ro"><div class="l">Token/mese (K) · spazio (MB)</div><div class="c"><input class="inp" value="-1" disabled><input class="inp" value="-1" disabled></div></div>
+   </details>
+  </div>
+  <div class="tp" data-p="an">
+   <div class="mini" style="grid-template-columns:repeat(4,1fr);margin-bottom:8px">
+    <div><span>Costo totale</span><b>€ 14,82</b><small>LLM € 12,10 · imm. € 2,72</small></div>
+    <div><span>Token (journal)</span><b>1,2 M</b><small>contatore 1,2 M</small></div>
+    <div><span>Generazioni</span><b>186</b><small>4 fallite</small></div>
+    <div><span>Ultimi 30 g</span><b>€ 3,40</b><small>41 gen. · 0,3 M</small></div>
+    <div><span>Progetti</span><b>4</b><small>2 online</small></div>
+    <div><span>Invii form</span><b>214</b></div>
+    <div><span>Prima attività</span><b style="font-size:13px">3 ott 2026</b></div>
+    <div><span>Ultima attività</span><b style="font-size:13px">2 dic 2026</b></div>
+   </div>
+   <div class="fbar"><span class="faint" style="font-size:12.5px">Run in background:</span><span class="pill">completed 12</span><span class="pill bad">failed 1</span><span class="pill">cancelled 2</span></div>
+   <div class="sect">Uso AI (anche progetti eliminati)</div>
+   <div class="mini" style="margin-bottom:8px"><div><span>Costo</span><b>€ 14,82</b></div><div><span>LLM</span><b>€ 12,10</b></div><div><span>Immagini</span><b>€ 2,72</b></div><div><span>Token</span><b>1,2 M</b></div></div>
+   <div class="sect">Per mese (UTC)</div>
+   <div class="tw"><table class="tb"><thead><tr><th>Mese</th><th class="num">Gen.</th><th class="num">Fallite</th><th class="num">Token</th><th class="num">Costo</th></tr></thead><tbody>
+    <tr><td class="mono">2026-12</td><td class="num">9</td><td class="num">0</td><td class="num">71K</td><td class="num">€ 0,84</td></tr>
+    <tr><td class="mono">2026-11</td><td class="num">102</td><td class="num">3</td><td class="num">640K</td><td class="num">€ 8,12</td></tr>
+    <tr><td class="mono">2026-10</td><td class="num">75</td><td class="num">1</td><td class="num">493K</td><td class="num">€ 5,86</td></tr>
+   </tbody></table></div>
+   <div class="sect">Per progetto</div>
+   <div class="tw"><table class="tb"><thead><tr><th>Progetto</th><th class="num">Gen.</th><th class="num">Token</th><th class="num">Costo</th><th>Ultima</th></tr></thead><tbody>
+    <tr><td>Pasticceria Ferri <span class="pill ok">live</span></td><td class="num">88</td><td class="num">602K</td><td class="num">€ 7,40</td><td class="faint">2 dic</td></tr>
+    <tr><td>Landing corso yoga <span class="pill ok">live</span></td><td class="num">61</td><td class="num">380K</td><td class="num">€ 4,90</td><td class="faint">27 nov</td></tr>
+    <tr><td class="faint"><i>progetto eliminato</i></td><td class="num">37</td><td class="num">222K</td><td class="num">€ 2,52</td><td class="faint">14 ott</td></tr>
+   </tbody></table></div>
+  </div>
+ </div>
+ <span class="note" style="top:120px;left:-240px;width:225px">Stesso pannello e stesse 4 schede. La “Danger zone” ripetuta in fondo a ogni scheda diventa “Elimina utente” nel menu ⋯ (sempre con conferma). Blocca e Forza reset diventano interruttori nello Stato account.</span>
+</aside>
+
+<!-- ═══ drawer progetto ═══ -->
+<aside class="drawer" id="dr-proj">
+ <div class="drh">
+  <div class="top"><div style="min-width:0;flex:1"><div class="ey">Progetto</div><h3 id="dpName">—</h3><div class="pills" id="dpPills"></div></div>
+   <button class="btn sm" onclick="setTab('dp','cont')"><svg class="i xs" data-i="eye"></svg>Ispeziona</button>
+   <div class="wrap"><button class="ib sm" data-menu="m-dp"><svg class="i s" data-i="more"></svg></button>
+    <div class="menu r" id="m-dp">
+     <button class="it" onclick="toast('Apre il sito pubblicato')"><svg class="i s" data-i="ext"></svg>Apri sito pubblicato</button>
+     <button class="it" id="dpOwner"><svg class="i s" data-i="users"></svg>Apri proprietario in Utenti</button>
+     <hr><button class="it bad" onclick="openConfirm('Eliminare il progetto?','Blocca tutti i siti pubblicati del progetto ed elimina definitivamente il record. Non si può annullare.','Elimina',true)"><svg class="i s" data-i="trash"></svg>Elimina progetto</button>
+    </div></div>
+   <button class="ib sm" onclick="closeDr()"><svg class="i s" data-i="x"></svg></button></div>
+  <div class="ptabs" data-tg="dp"><button class="t on" data-t="ov">Panoramica</button><button class="t" data-t="cont">Contenuto</button><button class="t" data-t="ai">Uso AI</button><button class="t" data-t="site">Sito</button></div>
+ </div>
+ <div class="drb" data-tgp="dp">
+  <div class="tp on" data-p="ov">
+   <div class="sect">Proprietario</div>
+   <dl class="dl"><dt>Email</dt><dd class="mono" id="dpOm">—</dd><dt>Nome</dt><dd id="dpOn">—</dd><dt>ID utente</dt><dd class="mono faint">664e1c0f2a9b3d71e5c8091a</dd><dt></dt><dd><a class="lk" id="dpOwner2">Apri in Utenti ›</a></dd></dl>
+   <div class="sect">Metadati</div>
+   <dl class="dl"><dt>ID progetto</dt><dd class="mono">6680b113e2f14a9c0d7e8c7d</dd><dt>Preset</dt><dd id="dpPre">—</dd><dt>Creato</dt><dd id="dpCr">—</dd><dt>URL live</dt><dd><a class="lk" id="dpUrl">—</a></dd></dl>
+  </div>
+  <div class="tp" data-p="cont">
+   <div class="banner info"><svg class="i s" data-i="shield"></svg><span>Ogni versione del sito, pubblicata o no. Aprirne una viene registrato nel log di audit.</span></div>
+   <button class="btn pri" style="width:100%;justify-content:center;margin-bottom:10px" onclick="openModal('m-reason')"><svg class="i s" data-i="eye"></svg>Ispeziona la versione attiva</button>
+   <div class="tw"><table class="tb"><thead><tr><th>Versione</th><th>Creata</th><th>Attivata</th><th></th></tr></thead><tbody>
+    <tr><td><span class="pill ok">attiva</span> <span class="mono faint">6690…e1</span></td><td class="faint">2 dic, 18:02</td><td class="faint">2 dic, 18:05</td><td class="ra"><button class="btn sm" onclick="openModal('m-reason')">Ispeziona</button></td></tr>
+    <tr><td><span class="mono faint">668f…7a</span></td><td class="faint">30 nov, 11:40</td><td class="faint">30 nov, 11:41</td><td class="ra"><button class="btn sm" onclick="openModal('m-reason')">Ispeziona</button></td></tr>
+    <tr><td><span class="mono faint">668c…02</span></td><td class="faint">27 nov, 09:15</td><td class="faint">—</td><td class="ra"><button class="btn sm" onclick="openModal('m-reason')">Ispeziona</button></td></tr>
+   </tbody></table></div>
+  </div>
+  <div class="tp" data-p="ai">
+   <div class="mini" style="margin-bottom:8px"><div><span>Costo</span><b>€ 12,77</b></div><div><span>LLM</span><b>€ 10,20</b><small>142 run</small></div><div><span>Immagini</span><b>€ 2,57</b><small>31 run</small></div><div><span>Token</span><b>890K</b><small>0 in coda · 2 falliti</small></div></div>
+   <div class="sect">Richieste recenti</div>
+   <div class="tw"><table class="tb"><tbody>
+    <tr><td class="faint">2 dic 18:02</td><td><span class="pill">llm</span></td><td>MiniMax-M3</td><td class="faint">Titolo dell'hero più corto…</td><td class="ra"><button class="ib sm tt" data-tip="Copia prompt"><svg class="i s" data-i="copy"></svg></button><button class="ib sm" onclick="openModal('m-req')"><svg class="i s" data-i="info"></svg></button></td></tr>
+    <tr><td class="faint">2 dic 17:58</td><td><span class="pill pri">image</span></td><td>FLUX.1-schnell</td><td class="faint">Vetrina di pasticceria…</td><td class="ra"><button class="ib sm"><svg class="i s" data-i="copy"></svg></button><button class="ib sm" onclick="openModal('m-req')"><svg class="i s" data-i="info"></svg></button></td></tr>
+   </tbody></table></div>
+  </div>
+  <div class="tp" data-p="site">
+   <div class="sg" id="dpSite"></div>
+  </div>
+ </div>
+</aside>
+
+<!-- ═══ modali ═══ -->
+<div class="modal" id="m-newuser"><div class="mbox">
+ <h4><svg class="i s" data-i="userplus"></svg>Nuovo utente</h4>
+ <p>Crea un account saltando la registrazione. L'utente può entrare subito.</p>
+ <label class="f">Email *<input class="inp" type="email"></label>
+ <label class="f">Password *<input class="inp" type="password"></label>
+ <div class="f2"><label class="f">Nome<input class="inp"></label><label class="f">Cognome<input class="inp"></label></div>
+ <div class="ft"><button class="btn sm ghost" data-close>Annulla</button><button class="btn sm pri" data-close onclick="toast('Utente creato')">Crea</button></div>
+</div></div>
+
+<div class="modal" id="m-confirm"><div class="mbox">
+ <h4 id="cfT">Conferma</h4><p id="cfD">Procedere?</p>
+ <div class="ft"><button class="btn sm ghost" data-close>Annulla</button><button class="btn sm pri" id="cfB" data-close>Conferma</button></div>
+</div></div>
+
+<div class="modal" id="m-reason"><div class="mbox">
+ <h4><svg class="i s" data-i="shield" style="color:var(--primary-2)"></svg>Ispezionare il contenuto di un utente</h4>
+ <p>Stai per vedere contenuti di un altro utente, forse non pubblicati. Il tuo account, la versione e l'ora vengono registrati nel log di audit.</p>
+ <label class="f">Motivo (facoltativo)<input class="inp" maxlength="500" placeholder="es. richiesta di supporto, segnalazione, controllo qualità"></label>
+ <div class="ft"><button class="btn sm ghost" data-close>Annulla</button><button class="btn sm pri" onclick="closeModals();openModal('m-prev')">Apri contenuto</button></div>
+</div></div>
+
+<div class="modal" id="m-prev"><div class="mbox wide">
+ <h4>Anteprima della versione <button class="ib sm" style="margin-left:auto" data-close><svg class="i s" data-i="x"></svg></button></h4>
+ <p>Rendering in sola lettura, isolato dall'app (iframe sandbox). Questa visualizzazione è stata registrata nel log di audit.</p>
+ <div class="pv"><div class="fs-nav"><b>Pasticceria Ferri</b><div><span>Dolci</span><span>Orari</span><span>Contatti</span></div></div><div class="fs-hero"><h2>Dolci fatti a mano dal 1962</h2><p>Paste, torte e lievitati ogni mattina in via Garibaldi.</p><a>Ordina una torta</a></div></div>
+</div></div>
+
+<div class="modal" id="m-req"><div class="mbox" style="width:520px">
+ <h4>Dettagli richiesta</h4><p>Riepilogo operativo compatto dell'attività AI recente.</p>
+ <div class="fbar"><span class="pill">llm</span><span class="pill ok">completed</span><span class="pill">siliconflow</span></div>
+ <dl class="dl" style="margin-bottom:10px"><dt>Modello</dt><dd>MiniMaxAI/MiniMax-M3</dd><dt>Costo</dt><dd>€ 0,0142</dd><dt>Token</dt><dd>9.840</dd><dt>Creato</dt><dd>2 dic 2026, 18:02</dd><dt>Media</dt><dd><span class="pill ok">4 risolti</span> <span class="pill">0 falliti</span> <span class="pill ok">pulito</span></dd><dt>ID richiesta</dt><dd class="mono">req_6690f2…a81</dd><dt>Dimensione immagine</dt><dd>—</dd></dl>
+ <div class="sect" style="display:flex;align-items:center">Anteprima prompt<button class="btn sm" style="margin-left:auto" onclick="toast('Prompt copiato')"><svg class="i xs" data-i="copy"></svg>Copia prompt</button></div>
+ <textarea class="code ro" readonly>Il titolo dell'hero più corto e caldo, mantieni il resto invariato.</textarea>
+ <div class="ft"><button class="btn sm" data-close>Chiudi</button></div>
+</div></div>
+
+<div class="modal" id="m-key"><div class="mbox">
+ <h4><svg class="i s" data-i="key"></svg>Nuova chiave API</h4>
+ <p>Riempi con un preset o inserisci a mano. La chiave viene cifrata prima del salvataggio.</p>
+ <div class="fbar"><button class="chip">Pexels</button><button class="chip">Pixabay</button><button class="chip">Unsplash</button></div>
+ <div class="f2"><label class="f">Slug servizio<input class="inp mono" placeholder="pexels"></label><label class="f">Etichetta<input class="inp" placeholder="Pexels (principale)"></label></div>
+ <div class="f2"><label class="f">Categoria<select class="inp"><option>Immagini</option><option>Video</option><option>LLM</option><option>Altro</option></select></label><label class="f">Chiave API<input class="inp" type="password" placeholder="Incolla la chiave…"></label></div>
+ <div class="fbar" style="gap:14px;font-size:13px"><label><input type="checkbox" checked> Abilitata</label><label><input type="checkbox"> Supporta video</label><label><input type="checkbox"> Predefinita</label></div>
+ <div class="ft"><button class="btn sm ghost" data-close>Annulla</button><button class="btn sm pri" data-close onclick="toast('Chiave salvata')">Salva chiave</button></div>
+</div></div>
+
+<div class="modal" id="m-aidraft"><div class="mbox" style="width:560px">
+ <h4><svg class="i s" data-i="sparkles"></svg>Bozza del preset con AI</h4>
+ <p>Scrivi un brief breve: la bozza generata viene applicata al modulo del preset corrente (nessun copia-incolla). Usa il task “Drafter dei template”.</p>
+ <label class="f">Istruzioni<textarea class="code" placeholder="es. corsa infinita al neon, mobile-first"></textarea></label>
+ <div class="ft"><button class="btn sm ghost" data-close>Annulla</button><button class="btn sm pri" data-close onclick="toast('Bozza AI applicata al modulo')">Applica la bozza al modulo</button></div>
+</div></div>
+
+<!-- cmd-k -->
+<div class="cmdk" id="cmdk"><div class="cbx">
+ <div class="in"><svg class="i" data-i="search"></svg><input id="cmdIn" placeholder="Cerca pagine, impostazioni, utenti, progetti…"><span class="kbd">esc</span></div>
+ <div class="res" id="cmdRes"></div>
+</div></div>
+
+<div class="toast" id="toast"><svg class="i s" data-i="check" style="color:var(--ok)"></svg><span id="toastT"></span></div>
+</section>
+
+<!-- ═══════════════════════════ MAPPA ═══════════════════════════ -->
+<section class="view" id="v-map">
+ <div class="map" style="max-width:1120px">
+  <h2>Dove è finito cosa: Superadmin</h2>
+  <p class="muted">Nessuna funzione è stata tolta. Ogni riga è una pagina o un controllo dell'area Superadmin di oggi (letta da <code>apps/web/app/admin/*</code> e dai componenti che importa) e il punto in cui si trova nella proposta. Le righe gialle sono <b>DA DECIDERE</b>.</p>
+  <div class="cnt" id="mapCnt"></div>
+  <div id="mapBody"></div>
+ </div>
+</section>
+
+<script src="icons.js"></script>
+<script>
+Object.assign(I,{
+users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+folder:'<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/><path d="M8 10v4"/><path d="M12 10v2"/><path d="M16 10v6"/>',
+cpu:'<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="m10 8-2 2 2 2"/><path d="m14 8 2 2-2 2"/>',
+tpl:'<rect width="18" height="7" x="3" y="3" rx="1"/><rect width="9" height="7" x="3" y="14" rx="1"/><rect width="5" height="7" x="16" y="14" rx="1"/>',
+send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+scroll:'<path d="M15 12h-5"/><path d="M15 8h-5"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
+dash:'<rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>',
+panel:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+key:'<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+mail:'<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+star:'<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+lock:'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+chr:'<path d="m9 18 6-6-6-6"/>',
+userplus:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/>',
+ban:'<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+a11y:'<circle cx="16" cy="4" r="1"/><path d="m18 19 1-7-6 1"/><path d="m5 8 3-3 5.5 3-2.36 3.5"/><path d="M4.24 14.5a5 5 0 0 0 6.88 6"/><path d="M13.76 17.5a5 5 0 0 0-6.88-6"/>',
+server:'<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
+layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+bolt:'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+});
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+
+/* ── sample data ── */
+const U=[
+ ['massimiliano@andycodecat.it','Massimiliano C.',['superadmin','user'],0,1,0,'12 mar 2026',5,4210330],
+ ['giulia.rossi@studiorossi.it','Giulia Rossi',['user'],0,1,0,'3 ott 2026',4,1204880],
+ ['marco.bianchi@gmail.com','Marco Bianchi',['user'],0,0,0,'1 dic 2026',1,8200],
+ ['info@pasticceriaferri.it','Anna Ferri',['user'],0,1,0,'21 set 2026',2,602110],
+ ['luca.esposito@liceovolta.edu.it','Luca Esposito',['admin','user'],0,1,0,'2 set 2026',9,2881200],
+ ['sara.conti@outlook.it','Sara Conti',['user'],1,1,0,'14 ago 2026',3,940020],
+ ['davide.romano@agenziaromano.com','Davide Romano',['user'],0,1,0,'30 lug 2026',6,1733400],
+ ['elena.greco@gmail.com','Elena Greco',['user'],0,1,1,'18 nov 2026',1,51200],
+ ['prof.marini@icsgaribaldi.edu.it','Paolo Marini',['admin'],0,1,0,'9 set 2026',12,3320100],
+ ['test.user@example.com','',['user'],0,0,0,'28 nov 2026',0,0],
+ ['chiara.lombardi@me.com','Chiara Lombardi',['user'],1,1,0,'6 giu 2026',2,388000],
+ ['francesco.gallo@gallo-arch.it','Francesco Gallo',['user'],0,1,0,'17 mag 2026',3,1102900],
+];
+const P=[
+ ['Pasticceria Ferri','info@pasticceriaferri.it','landing','pub','21 set 2026','pasticceria-ferri'],
+ ['Studio Rossi Architetti','giulia.rossi@studiorossi.it','website','pub','4 ott 2026','studio-rossi'],
+ ['Corso di storia 3B','luca.esposito@liceovolta.edu.it','slideshow','none','12 nov 2026',''],
+ ['Iscrizioni Open Day','prof.marini@icsgaribaldi.edu.it','form','pub','2 nov 2026','openday-garibaldi'],
+ ['Volantino sagra','davide.romano@agenziaromano.com','a4poster','none','19 nov 2026',''],
+ ['Manifesto collettivo','sara.conti@outlook.it','manifesto','blk','20 ago 2026','manifesto-c'],
+ ['Report vendite Q3','davide.romano@agenziaromano.com','infographic','none','8 ott 2026',''],
+ ['Portfolio Gallo','francesco.gallo@gallo-arch.it','website','pub','17 mag 2026','gallo-arch'],
+ ['Pitch startup','marco.bianchi@gmail.com','keynote','none','1 dic 2026',''],
+ ['Landing corso yoga','giulia.rossi@studiorossi.it','landing','pub','22 ott 2026','yoga-rossi'],
+ ['Gioco del gatto','luca.esposito@liceovolta.edu.it','','none','25 nov 2026',''],
+ ['Brochure ottica','chiara.lombardi@me.com','neutral','none','10 giu 2026',''],
+];
+const M={siliconflow:[
+ ['deepseek-ai',[['deepseek-ai/DeepSeek-V3.2','DeepSeek V3.2',1,'dialogue_fast',0],['deepseek-ai/DeepSeek-R1','DeepSeek R1',0,'',0]]],
+ ['MiniMaxAI',[['MiniMaxAI/MiniMax-M3','MiniMax M3',1,'coding_fast',0],['MiniMaxAI/MiniMax-M2','MiniMax M2',1,'',0]]],
+ ['Qwen',[['Qwen/Qwen2.5-72B-Instruct','Qwen2.5 72B',1,'',0],['Qwen/Qwen3-VL-32B-Instruct','Qwen3 VL 32B',1,'vision_fast',0],['Qwen/Qwen3-Coder-480B-A35B','Qwen3 Coder',0,'',0]]],
+ ['moonshotai',[['moonshotai/Kimi-K2-Instruct','Kimi K2',0,'',0],['moonshotai/Kimi-K1.5','Kimi K1.5',0,'',1]]],
+ ['black-forest-labs',[['black-forest-labs/FLUX.1-schnell','FLUX.1 schnell',1,'image_gen_fast',0],['black-forest-labs/FLUX.1-dev','FLUX.1 dev',0,'',0]]],
+],openrouter:[
+ ['google',[['google/gemini-2.5-flash','Gemini 2.5 Flash',1,'dialogue_fast',0],['google/gemini-2.5-pro','Gemini 2.5 Pro',0,'',0]]],
+ ['meta-llama',[['meta-llama/llama-4-maverick','Llama 4 Maverick',0,'',0]]],
+ ['mistralai',[['mistralai/mistral-medium-3','Mistral Medium 3',1,'quality_check',0]]],
+]};
+const TASKS=[
+ ['Vibe — analisi del prompt'],
+ ['Layer Φ — classificazione intento','vibe_intent_classify','siliconflow · Qwen2.5-72B',0.0,24000,'route',1,'Sceglie il template e il formato. Modello veloce, temperatura 0.'],
+ ['Precompilazione del brief','vibe_intent_prefill','siliconflow · MiniMax-M3',0.3,32000,'over-stale',1,'Sceglie il preset e scrive tutto il brief guidato.'],
+ ['Generazione guidata e Progetto'],
+ ['Ottimizzazione del brief','zero_effort_optimize','siliconflow · MiniMax-M3',0.7,32000,'def',1,'Trasforma il brief in un prompt di generazione strutturato.'],
+ ['Generazione guidata','zero_effort_generate','siliconflow · MiniMax-M3',0.5,14000,'route',1,'Genera HTML/CSS/JS dal prompt ottimizzato.'],
+ ['Generazione Vibe','vibe_mode_generate','siliconflow · MiniMax-M3',0.5,14000,'route',1,'Progetti da Vibe, run Auto e pagina di lancio.'],
+ ['Generazione Progetto','god_mode_generate','openrouter · Gemini 2.5 Flash',0.5,14000,'route',1,'Modalità Progetto o workspace con auto-template.'],
+ ['Task di supporto (oggi in Prompt di sistema)'],
+ ['Preprompt ottimizzato','optimize_user_prompt','siliconflow · MiniMax-M3',0.7,1200,'over',1,'Riscrive il brief prima della generazione.'],
+ ['Drafter dei template','draft_template_model','siliconflow · MiniMax-M3',0.5,1800,'def',1,'Bozze AI dei preset (pulsante “Bozza con AI”).'],
+];
+const LAY={gen:[['A','Vincoli di base','',0,'HTML5 valido, niente segnaposto né commenti. Sempre per primo.'],['B','Preset / modulo di output','pre',0,'Formato e sezioni dal preset del progetto. Si modifica in Preset di progetto.'],['C','Contesto di stile','pp',0,'Voce del brand, palette, moodboard del progetto.'],['D','Template del pre-prompt','pp',0,'Brief editoriale del progetto + supplemento invisibile del preset.'],['E','Iniezione di governance — Generazione','ed',1,'Regole di piattaforma dopo il contesto del progetto.'],['⚙','Politica di budget','',0,'Direttive di token calcolate al momento della chiamata.'],['→','Override della richiesta','',0,'Metadati effimeri (ID richiesta, formato). Ultimo, non configurabile.']],
+foc:[['B′','Schema di focus del preset','pre',0,'Quali sezioni si possono modificare da sole e con quali vincoli.'],['E′','Iniezione di governance — Modifica mirata','ed',1,'Regole per le modifiche di una sezione.']],
+rev:[['E″','Iniezione di governance — Revisione','ed',1,'Regole per il passaggio di revisione. Elencato come configurazione morta nel TODO 6 della spec, ma ancora mostrato.']]};
+const SRC={'':'🔒 Fisso',pre:'📦 Preset',pp:'🗂️ Per progetto',ed:'✏️ Modificabile'};
+const PRE=[['neutral','Vuoto / Neutro','base',10,1],['landing','Landing Page','web',20,1],['website','Website','web',30,1],['form','Form','web',40,1],['manifesto','Manifesto','web',50,1],['slideshow','Presentazione','slide',60,1],['keynote','Keynote','slide',70,1],['a4poster','A4 Poster','stampa',80,1],['infographic','Infographic','stampa',90,0],['arcade-runner','Gioco arcade','giochi',100,1]];
+const TPL={brief:'# Brief\n- Obiettivo della pagina:\n- Pubblico:\n- Call to action principale:',style:'Stile pulito, molto spazio bianco, una sola CTA evidente.',q:'Qual è l\'unica azione che il visitatore deve fare?\nChi è il pubblico?\nC\'è un\'offerta o una scadenza?',mod:'## Modulo output — landing\nSezioni: hero, benefici, prova sociale, CTA finale.\nUna sola pagina, scroll verticale.',css:'/* vincoli */\n:root{ --max-w: 1120px; }\nsection{ padding-block: clamp(48px, 8vw, 96px); }'};
+const POL=[['Chiamate LLM','€/1k token',[['Chat','llm.chat'],['Pre-prompt','llm.preprompt'],['Ottimizzatore prompt','llm.prompt_opt'],['Bozza template','llm.template_draft'],['Embedding','llm.embedding'],['Task in background','llm.background']]],['Generazione immagini','€/asset',[['Generazione immagine','image.gen'],['Ottimizz. prompt immagine','image.prompt_opt'],['Suggerimento immagini','image.suggest']]],['Video','€/asset',[['Generazione video','video.gen']]],['Compute (nessun costo provider)','',[['Task di calcolo','compute.task'],['GPU','compute.gpu'],['Lambda','compute.lambda'],['Storage','compute.storage']]],['Commissioni di piattaforma','',[['Export','platform.export'],['Dominio','platform.domain'],['Evento','platform.event'],['Fisso','platform.fixed']]]];
+const KEYS=[['Pexels (principale)','pexels','image',1,'pexe••••••••3fa1',1,1],['Pixabay','pixabay','image',1,'pixa••••••••90cc',0,1],['Unsplash test','unsplash','image',0,'unsp••••••••a7e2',0,0],['OpenRouter (riserva)','openrouter','llm',0,'sk-o••••••••e41b',1,1]];
+const EM=[['2 dic, 18:20','sent','g•••@studiorossi.it','6671a0c2…0be',1,'2 dic 18:20 · <0f3a…@andycodecat.it>'],['2 dic, 17:58','failed','m•••@example.com','6680b113…c7d',5,'550 · mailbox unavailable'],['2 dic, 17:31','queued','a•••@pasticceriaferri.it','6680b113…c7d',2,'421 · prossimo 2 dic 18:35'],['2 dic, 16:02','sent','p•••@icsgaribaldi.edu.it','—',1,'2 dic 16:02 · <9c1d…@andycodecat.it>'],['1 dic, 22:10','failed','t•••@example.com','6671a0c2…0be',5,'553 · sender rejected'],['1 dic, 11:47','sending','d•••@agenziaromano.com','6699f001…2aa',1,''],['30 nov, 09:03','failed','c•••@me.com','—',5,'timeout']];
+const REQ=[['18:02','llm','completed','MiniMax-M3','Il titolo dell\'hero più corto e caldo…','9,8K','€ 0,014'],['17:58','image','completed','FLUX.1-schnell','Vetrina di pasticceria, luce calda…','—','€ 0,003'],['17:40','llm','failed','DeepSeek-V3.2','Landing per corso di yoga con orari…','1,2K','€ 0,000'],['17:12','llm','completed','Qwen2.5-72B','Classifica: “sito per lo studio di…','0,4K','€ 0,001'],['16:55','llm','completed','MiniMax-M3','Aggiungi una sezione prezzi con tre…','12,1K','€ 0,018']];
+
+/* ── navigation ── */
+const CRUMBS={home:'Panoramica',users:'Utenti',projects:'Progetti',models:'Modelli',prompts:'Prompt e pipeline',presets:'Preset di progetto',settings:'Impostazioni',costs:'Costi e tariffe',publishing:'Pubblicazione',media:'Media e chiavi API',brand:'Brand di piattaforma',emails:'Email in uscita',exports:'Esportazioni dati'};
+function go(id,opt={}){
+ closeDr();closeMenus();
+ $$('.page').forEach(p=>p.classList.toggle('on',p.id==='pg-'+id));
+ $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.go===id));
+ $('#mainp').scrollTop=0;
+ if(id==='users'&&opt.filter)setChip('#uStatus',opt.filter),renderUsers();
+ if(id==='projects'){ownerFilter=opt.owner||null;renderProjects();}
+}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g&&!g.closest('.cmdk')){e.preventDefault();go(g.dataset.go,{filter:g.dataset.filter})}});
+$('#colBtn').onclick=()=>$('#adm').classList.toggle('col');
+
+/* generic tabs: [data-tg=x] .t[data-t] ↔ [data-tgp=x] .tp[data-p] */
+function setTab(g,t){$$(`[data-tg="${g}"] .t`).forEach(b=>b.classList.toggle('on',b.dataset.t===t));const p=$(`[data-tgp="${g}"]`);[...p.children].filter(c=>c.classList.contains('tp')).forEach(c=>c.classList.toggle('on',c.dataset.p===t))}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-tg] .t');if(t)setTab(t.closest('[data-tg]').dataset.tg,t.dataset.t)});
+/* switches */
+document.addEventListener('click',e=>{const s=e.target.closest('.sw');if(s&&!s.classList.contains('dis')){s.classList.toggle('on');markDirty(s)}});
+/* chips & seg (generic, single choice) */
+function setChip(sel,v){$$(sel+' .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===v))}
+document.addEventListener('click',e=>{const c=e.target.closest('.chips .chip');if(c&&!c.closest('#duRoles')){const g=c.parentElement;[...g.children].forEach(x=>x.classList.toggle('on',x===c));if(g.id==='uStatus')renderUsers();if(g.id==='pSite')renderProjects();if(g.id==='mFilt')renderModels();if(g.id==='preCat')renderPresets(c.dataset.v)}
+ else if(c&&c.closest('#duRoles'))c.classList.toggle('on');
+ const sb=e.target.closest('.seg button');if(sb){[...sb.parentElement.children].forEach(x=>x.classList.toggle('on',x===sb));markDirty(sb)}});
+
+/* modals, toast, drawers */
+function openModal(id){closeMenus();$('#'+id).classList.add('on')}
+function closeModals(){$$('.modal').forEach(m=>m.classList.remove('on'))}
+document.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target.classList.contains('modal'))closeModals()});
+function openConfirm(t,d,b,danger){$('#cfT').textContent=t;$('#cfD').textContent=d;const B=$('#cfB');B.textContent=b;B.className='btn sm '+(danger?'bad':'pri');B.onclick=()=>toast(t.replace('?','')+': fatto');openModal('m-confirm')}
+let tt;function toast(m){$('#toastT').textContent=m;$('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('on'),2200)}
+function closeDr(){$$('.drawer').forEach(d=>d.classList.remove('on'));$$('.tb tr.rsel').forEach(r=>r.classList.remove('rsel'))}
+
+/* ── overview ── */
+$('#reqTb tbody').innerHTML=REQ.map(r=>`<tr><td class="faint">${r[0]}</td><td><span class="pill ${r[1]=='image'?'pri':''}">${r[1]}</span></td><td><span class="pill ${r[2]=='failed'?'bad':'ok'}">${r[2]}</span></td><td>${r[3]}</td><td class="faint" style="max-width:220px">${r[4]}</td><td class="num">${r[5]}</td><td class="num">${r[6]}</td><td class="ra"><span class="ra-in"><button class="ib sm tt" data-tip="Copia prompt" onclick="event.stopPropagation();toast('Prompt copiato')"><svg class="i s" data-i="copy"></svg></button><button class="ib sm tt" data-tip="Dettagli" onclick="event.stopPropagation();openModal('m-req')"><svg class="i s" data-i="info"></svg></button></span></td></tr>`).join('');
+$$('#reqTb tbody tr').forEach(r=>r.onclick=()=>openModal('m-req'));
+
+/* ── users ── */
+let roleF='';
+function renderUsers(){
+ const q=$('#uSearch').value.toLowerCase(),st=$('#uStatus .chip.on').dataset.v;
+ const rows=U.map((u,i)=>[u,i]).filter(([u])=>(!q||(u[0]+u[1]).toLowerCase().includes(q))&&(!st||(st=='blocked'?u[3]:!u[3]))&&(!roleF||u[2].includes(roleF)));
+ $('#uTb tbody').innerHTML=rows.map(([u,i])=>`<tr data-i="${i}"><td class="mono">${u[0]}</td><td class="${u[1]?'':'faint'}">${u[1]||'—'}</td><td>${u[2].map(r=>`<span class="pill ${r=='superadmin'?'pri':''}">${r}</span>`).join(' ')}</td><td>${u[3]?'<span class="pill bad"><span class="dot"></span>Bloccato</span>':'<span class="pill ok"><span class="dot"></span>Attivo</span>'}${u[5]?' <span class="pill warn tt" data-tip="Reset password richiesto"><svg class="i xs" data-i="lock"></svg></span>':''}</td><td>${u[4]?'<svg class="i s" data-i="check" style="color:var(--ok)"></svg>':'<svg class="i s" data-i="x" style="color:var(--faint)"></svg>'}</td><td class="num">${u[7]}</td>
+ <td class="ra"><span class="ra-in"><button class="ib sm tt" data-tip="${u[3]?'Sblocca':'Blocca'}" onclick="event.stopPropagation();openConfirm('${u[3]?'Sbloccare':'Bloccare'} l\\'utente?','${u[3]?"Ripristina l\\'accesso e i siti pubblicati di "+u[0]:"Sospende "+u[0]+", invalida le sessioni e blocca i suoi siti pubblicati"}.','${u[3]?'Sblocca':'Blocca'}',${!u[3]})"><svg class="i s" data-i="ban"></svg></button>
+ <span class="wrap"><button class="ib sm" data-menu="um${i}"><svg class="i s" data-i="more"></svg></button><div class="menu r" id="um${i}"><button class="it" onclick="openUser(${i})"><svg class="i s" data-i="ext"></svg>Apri</button><button class="it" onclick="go('projects',{owner:'${u[0]}'})"><svg class="i s" data-i="folder"></svg>Vedi i progetti</button><button class="it" onclick="openConfirm('Forzare il reset della password?','${u[0]} dovrà cambiare password al prossimo accesso.','Conferma')"><svg class="i s" data-i="lock"></svg>Forza reset password</button><hr><button class="it bad" onclick="openConfirm('Eliminare l\\'utente?','Elimina definitivamente ${u[0]}. I progetti restano come record orfani.','Elimina',true)"><svg class="i s" data-i="trash"></svg>Elimina</button></div></span></span></td></tr>`).join('')||'<tr><td colspan="7" class="faint" style="text-align:center">Nessun utente trovato.</td></tr>';
+ $('#uCount').textContent=rows.length+' di 134 utenti';
+ $$('#uTb tbody tr[data-i]').forEach(r=>r.onclick=e=>{if(!e.target.closest('.ra'))openUser(+r.dataset.i)});
+ paintIcons($('#uTb'));
+}
+$('#uSearch').oninput=renderUsers;
+$$('#m-role .it').forEach(b=>b.onclick=()=>{roleF=b.dataset.role;$('#roleChip').innerHTML=`Ruolo: ${roleF||'tutti'} <svg class="i xs" data-i="chev"></svg>`;$('#roleChip').classList.toggle('on',!!roleF);closeMenus();paintIcons($('#roleChip'));renderUsers()});
+function openUser(i){
+ closeMenus();const u=U[i];closeDr();
+ $$('#uTb tbody tr').forEach(r=>r.classList.toggle('rsel',+r.dataset.i===i));
+ $('#duMail').textContent=u[0];
+ $('#duPills').innerHTML=(u[3]?'<span class="pill bad">Bloccato</span>':'<span class="pill ok">Attivo</span>')+(u[4]?' <span class="pill">Verificata</span>':' <span class="pill warn">Non verificata</span>')+(u[5]?' <span class="pill warn">Reset password richiesto</span>':'')+u[2].map(r=>` <span class="pill ${r=='superadmin'?'pri':''}">${r}</span>`).join('');
+ $('#duBlk').innerHTML=`<svg class="i s" data-i="ban"></svg>${u[3]?'Sblocca':'Blocca'} utente`;
+ $('#duActive').classList.toggle('on',!u[3]);$('#duReset').classList.toggle('on',!!u[5]);$('#duVer').classList.toggle('on',!!u[4]);
+ $('#duEmailIn').value=u[0];const [f,...l]=(u[1]||'').split(' ');$('#duFirst').value=f||'';$('#duLast').value=l.join(' ');
+ $('#duCreated').textContent='Creato '+u[6];
+ $$('#duRoles .chip').forEach(c=>c.classList.toggle('on',u[2].includes(c.textContent)));
+ $('#duTok').textContent=u[8].toLocaleString('it-IT');
+ const pr=P.filter(p=>p[1]===u[0]);$('#duPc').textContent=pr.length;
+ $('#duProj').innerHTML=pr.map(p=>`<tr><td>${p[0]}</td><td class="faint">Creato ${p[4]}</td><td class="ra"><span class="pill">${p[2]||'custom'}</span></td></tr>`).join('')||'<tr><td class="faint">Nessun progetto.</td></tr>';
+ $('#duOpenProj').onclick=$('#duProjLink').onclick=()=>go('projects',{owner:u[0]});
+ setTab('du','id');paintIcons($('#dr-user'));$('#dr-user').classList.add('on');
+}
+
+/* ── projects ── */
+let ownerFilter=null;
+const SITE={pub:'<span class="pill ok"><span class="dot"></span>Online</span>',blk:'<span class="pill bad"><span class="dot"></span>Bloccato</span>',none:'<span class="pill">Non pubblicato</span>'};
+function renderProjects(){
+ const q=$('#pSearch').value.toLowerCase(),st=$('#pSite .chip.on').dataset.v;
+ const oc=$('#ownerChip');oc.style.display=ownerFilter?'':'none';if(ownerFilter){oc.innerHTML=`Proprietario: <span class="mono">${ownerFilter}</span> <svg class="i xs" data-i="x"></svg>`;oc.onclick=()=>{ownerFilter=null;renderProjects()}}
+ const rows=P.map((p,i)=>[p,i]).filter(([p])=>(!q||p[0].toLowerCase().includes(q))&&(!st||p[3]===st)&&(!ownerFilter||p[1]===ownerFilter));
+ $('#pTb tbody').innerHTML=rows.map(([p,i])=>{const ob=U.find(u=>u[0]===p[1]);return `<tr data-i="${i}"><td><b style="font-weight:500">${p[0]}</b></td><td class="mono faint">${p[1]}${ob&&ob[3]?' <span class="pill bad">Bloccato</span>':''}</td><td>${p[2]?`<span class="pill">${p[2]}</span>`:'<span class="faint">—</span>'}</td><td>${SITE[p[3]]}</td><td class="faint">${p[4]}</td>
+ <td class="ra"><span class="ra-in"><span class="wrap"><button class="ib sm" data-menu="pm${i}"><svg class="i s" data-i="more"></svg></button><div class="menu r" id="pm${i}"><button class="it" onclick="openProject(${i})"><svg class="i s" data-i="ext"></svg>Apri</button><button class="it" onclick="openProject(${i});setTab('dp','cont')"><svg class="i s" data-i="eye"></svg>Ispeziona contenuto</button>${p[3]!=='none'?`<button class="it" onclick="toast('Apre il sito')"><svg class="i s" data-i="globe"></svg>Apri sito</button><button class="it" onclick="openConfirm('${p[3]=='blk'?'Sbloccare':'Bloccare'} il sito?','${p[3]=='blk'?'Il sito torna raggiungibile.':'Il sito pubblicato risponderà HTTP 403 finché non viene sbloccato.'}','${p[3]=='blk'?'Sblocca':'Blocca'}',${p[3]!=='blk'})"><svg class="i s" data-i="ban"></svg>${p[3]=='blk'?'Sblocca':'Blocca'} sito</button>`:''}<hr><button class="it bad" onclick="openConfirm('Eliminare il progetto?','Blocca tutti i siti pubblicati del progetto ed elimina definitivamente il record.','Elimina',true)"><svg class="i s" data-i="trash"></svg>Elimina</button></div></span></span></td></tr>`}).join('')||`<tr><td colspan="6" class="faint" style="text-align:center">Nessun progetto corrisponde alla ricerca.</td></tr>`;
+ $('#pCount').textContent=rows.length+(ownerFilter?' progetti di '+ownerFilter:' di 412 progetti');
+ $$('#pTb tbody tr[data-i]').forEach(r=>r.onclick=e=>{if(!e.target.closest('.ra'))openProject(+r.dataset.i)});
+ paintIcons($('#pg-projects'));
+}
+$('#pSearch').onkeydown=e=>{if(e.key==='Enter')renderProjects()};
+function openProject(i){
+ closeMenus();const p=P[i];closeDr();const ob=U.find(u=>u[0]===p[1]);
+ $$('#pTb tbody tr').forEach(r=>r.classList.toggle('rsel',+r.dataset.i===i));
+ $('#dpName').textContent=p[0];
+ $('#dpPills').innerHTML=(p[2]?`<span class="pill">${p[2]}</span> `:'')+(p[3]=='pub'?'<span class="pill ok">Live</span>':p[3]=='blk'?'<span class="pill bad">Sito bloccato</span>':'');
+ $('#dpOm').textContent=p[1];$('#dpOn').textContent=ob?ob[1]:'—';$('#dpPre').textContent=p[2]||'nessuno';$('#dpCr').textContent=p[4];
+ $('#dpUrl').textContent=p[5]?`https://${p[5]}.sites.andycodecat.it/`:'—';
+ const toOwner=()=>{const k=U.findIndex(u=>u[0]===p[1]);go('users');if(k>=0)openUser(k)};$('#dpOwner').onclick=$('#dpOwner2').onclick=toOwner;
+ $('#dpSite').innerHTML=p[3]==='none'?'<div class="row wide faint" style="text-align:center;padding:20px">Nessuna pubblicazione attiva per questo progetto.</div>':`<div class="sgh"><b>Pubblicazione attiva</b>${p[3]=='blk'?'<span class="pill bad">Bloccato</span>':'<span class="pill ok">Live</span>'}<span class="r mono faint" style="font-size:12px">pub_${(i*7919).toString(16)}a3f</span></div>
+ <div class="row"><div class="l">Slug</div><div class="c">${p[5]}</div></div><div class="row"><div class="l">URL</div><div class="c"><a class="lk">https://${p[5]}.sites.andycodecat.it/</a></div></div>
+ <div class="row"><div class="l">Sito raggiungibile<small>spento = HTTP 403 finché non viene sbloccato</small></div><div class="c"><button class="btn sm ${p[3]=='blk'?'':'bad'}" onclick="openConfirm('${p[3]=='blk'?'Sbloccare':'Bloccare'} il sito?','${p[3]=='blk'?'Il sito torna raggiungibile.':'Il sito pubblicato risponderà HTTP 403 finché non viene sbloccato.'}','Conferma',${p[3]!=='blk'})">${p[3]=='blk'?'Sblocca sito':'Blocca sito'}</button></div></div>`;
+ setTab('dp','ov');paintIcons($('#dr-proj'));$('#dr-proj').classList.add('on');
+}
+
+/* ── models ── */
+let prov='siliconflow',selModel='MiniMaxAI/MiniMax-M3';
+function renderModels(){
+ const f=$('#mFilt .chip.on').dataset.v,q=$('#mSearch').value.toLowerCase();
+ let tot=0,act=0;
+ $('#mList').innerHTML=M[prov].map(([fam,ms],gi)=>{
+  const vis=ms.filter(m=>(!f||(f=='on'?m[2]:!m[2]))&&(!q||m[0].toLowerCase().includes(q)));
+  const a=ms.filter(m=>m[2]).length,av=ms.filter(m=>!m[4]).length,dep=ms.length-av;tot+=av;act+=a;
+  if(!vis.length)return'';
+  return `<div class="lg">${fam}<span class="r">${a}/${av} attivi${dep?' · '+dep+' ritirati':''}<span class="sw ${a?'on':''}" data-fam="${gi}" title="Accendi/spegni tutto l'autore"></span></span></div>`+
+  vis.map(m=>`<div class="li ${m[4]?'dep':''} ${m[0]===selModel?'on':''}" data-m="${m[0]}"><div style="min-width:0"><div class="n">${m[1]}</div><div class="id">${m[0]}${m[4]?' · non più offerto':''}</div></div><div class="r">${m[3]?`<span class="pill pri tt" data-tip="Predefinito per ${m[3]}"><svg class="i xs star" data-i="star"></svg>${m[3]}</span>`:''}<span class="sw ${m[2]?'on':''} ${m[4]&&!m[2]?'dis':''}" data-sw="${m[0]}" ${m[4]?'title="Il provider non offre più questo modello"':''}></span></div></div>`).join('');
+ }).join('');
+ $('#provCount').textContent=`${act}/${tot} attivi`;
+ $$('#mList .li').forEach(l=>l.onclick=e=>{if(e.target.closest('.sw'))return;selModel=l.dataset.m;renderModels();loadModel()});
+ $$('#mList [data-sw]').forEach(s=>s.addEventListener('click',()=>{for(const[,ms]of M[prov])for(const m of ms)if(m[0]===s.dataset.sw&&!(m[4]&&!m[2]))m[2]=m[2]?0:1;setTimeout(renderModels)}));
+ $$('#mList [data-fam]').forEach(s=>s.addEventListener('click',()=>{const ms=M[prov][+s.dataset.fam][1];const on=!ms.some(m=>m[2]);ms.forEach(m=>{if(!m[4]||!on)m[2]=on?1:0});setTimeout(renderModels);toast(`Gruppo ${M[prov][+s.dataset.fam][0]}: ${on?'acceso':'spento'}`)}));
+ paintIcons($('#mList'));
+}
+function allProv(on){M[prov].forEach(([,ms])=>ms.forEach(m=>{if(!m[4]||!on)m[2]=on?1:0}));renderModels();toast(`${prov}: tutti ${on?'accesi':'spenti'}`)}
+function loadModel(){for(const[,ms]of M[prov])for(const m of ms)if(m[0]===selModel){$('#mEdT').textContent=m[1];$('#mProv').value=prov;$('#mId').value=m[0];$('#mName').value=m[1];$('#mPub').classList.toggle('on',!!m[2]);const d=$('#mDef');d.classList.toggle('on',!!m[3]);d.classList.toggle('dis',!!m[3]);if(m[3])$('#mRole').value=m[3]}}
+function newModel(){selModel='';$('#mEdT').textContent='Nuovo modello';['#mId','#mName'].forEach(s=>$(s).value='');$('#mDef').className='sw';renderModels()}
+$$('#provSeg button').forEach(b=>b.addEventListener('click',()=>{prov=b.dataset.p;selModel=M[prov][0][1][0][0];renderModels();loadModel()}));
+$('#mSearch').oninput=renderModels;
+
+/* ── prompts ── */
+function scopeHtml(id){return `<span class="scope">Si applica a</span><div class="wrap"><button class="btn sm" data-menu="${id}"><svg class="i xs" data-i="layers"></svg><span class="sc">Tutti i progetti (default)</span><svg class="i xs" data-i="chev"></svg></button>
+ <div class="menu r" id="${id}"><div class="lbl">Ambito</div><button class="it" data-sc="default"><svg class="i s" data-i="check"></svg>Tutti i progetti (default)</button><button class="it" data-sc="landing"><svg class="i s"></svg>Preset: landing</button><button class="it" data-sc="website"><svg class="i s"></svg>Preset: website</button><hr><div style="display:flex;gap:4px;padding:4px"><input class="inp" placeholder="Altra chiave preset"><button class="btn sm">Apri</button></div></div></div>`}
+$('#promptScope').innerHTML=scopeHtml('m-scp');$('#pubScope').innerHTML=scopeHtml('m-scu');
+$$('[data-sc]').forEach(b=>b.onclick=()=>{const w=b.closest('.wrap');w.querySelector('.sc').textContent=b.dataset.sc=='default'?'Tutti i progetti (default)':'Preset: '+b.dataset.sc;if(w.closest('#pubScope'))$('#pubScopeTxt').textContent=b.dataset.sc;closeMenus();toast('Ambito: '+b.dataset.sc)});
+$('#promptScope').insertAdjacentHTML('afterbegin','<span class="pill tt" data-tip="L\'ambito vale per i Prompt di sistema; i task della pipeline usano sempre default" style="margin-right:4px">ⓘ</span>');
+function renderTasks(){
+ $('#taskTb tbody').innerHTML=TASKS.map((t,i)=>t.length===1?`<tr class="gh"><td colspan="7">${t[0]}</td></tr>`:
+ `<tr data-i="${i}"><td><span class="sw ${t[6]?'on':''}" onclick="event.stopPropagation();this.classList.toggle('on');dirty('sbTasks',true)"></span></td><td><div>${t[0]} <span class="tt" data-tip="${t[7]}"><svg class="i xs faint" data-i="info"></svg></span></div><div class="mono faint" style="font-size:11.5px;line-height:1">${t[1]}</div></td>
+ <td><select class="ci" style="width:200px" onclick="event.stopPropagation()" onchange="dirty('sbTasks',true)"><option>${t[2]}</option><option>siliconflow · DeepSeek-V3.2</option><option>openrouter · Gemini 2.5 Flash</option></select></td>
+ <td class="num"><input class="ci" style="width:50px" value="${t[3]}" onclick="event.stopPropagation()" oninput="dirty('sbTasks',true)"></td><td class="num"><input class="ci" value="${t[4]}" onclick="event.stopPropagation()" oninput="dirty('sbTasks',true)"></td>
+ <td>${t[5]=='route'?'<span class="pill">solo routing</span>':t[5]=='def'?'<span class="pill">predefinito</span>':t[5]=='over'?'<span class="pill pri">override</span>':'<span class="pill pri">override</span> <span class="pill warn tt" data-tip="Il predefinito della piattaforma è cambiato dopo il salvataggio di questo override">obsoleto</span>'}</td>
+ <td class="ra"><svg class="i s faint tw-chev" data-i="chr"></svg></td></tr>`).join('');
+ $$('#taskTb tbody tr[data-i]').forEach(r=>r.onclick=()=>{const n=r.nextElementSibling;if(n&&n.classList.contains('xrow')){n.remove();return}const t=TASKS[+r.dataset.i];
+  r.insertAdjacentHTML('afterend',`<tr class="xrow"><td></td><td colspan="6">${t[5]=='route'?'<div class="faint" style="font-size:12.5px">Task di solo routing: il backend non legge nessun override del template, valgono solo provider, modello e token. Non c\'è nulla da modificare.</div>':`
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px"><b>Override del template di sistema</b><span class="faint" style="font-size:12px">${t[5]=='def'?'Vuoto: si usa il predefinito della piattaforma.':'Stai sostituendo il predefinito della piattaforma.'}</span>${t[5]!='def'?'<button class="btn sm" style="margin-left:auto" onclick="toast(\'Riportato al predefinito\')">Ripristina predefinito</button>':''}</div>
+  <textarea class="code">${t[5]=='def'?'':'Sei un assistente che riscrive il brief…'}</textarea>
+  <details style="margin-top:6px"><summary class="faint" style="font-size:12.5px;cursor:pointer">Testo predefinito della piattaforma (sola lettura)</summary><textarea class="code ro" readonly>Testo canonico dal registro dei prompt (taskPromptRegistry)…</textarea></details>`}</td></tr>`)});
+ paintIcons($('#taskTb'));
+}
+function dirty(id,on){$('#'+id).classList.toggle('on',on)}
+function layerHtml(l){return `<div class="layer ${l[3]?'ed open':''}"><div class="lt">${l[0]}</div><div><div class="ln" onclick="this.closest('.layer').classList.toggle('open')">${l[1]} <span class="src ${l[2]}">${SRC[l[2]]}</span><svg class="i xs faint" data-i="chev"></svg></div>
+ <div class="lb">${l[3]?`<div class="faint" style="margin-bottom:5px">${l[4]}</div><textarea class="code">${l[0]=='E″'?'':'- Rispetta le regole di accessibilità del Layer W se attivo.\n- Niente testo segnaposto.'}</textarea>`:l[2]==''?l[4]+'\nIl testo è fisso nel codice: per vederlo davvero apri Workspace → Prompt di un progetto.':l[4]}</div></div></div>`}
+$('#layGen').innerHTML=LAY.gen.map(layerHtml).join('');$('#layFoc').innerHTML=LAY.foc.map(layerHtml).join('');$('#layRev').innerHTML=LAY.rev.map(layerHtml).join('');
+
+/* ── presets ── */
+function renderPresets(cat){
+ const cats=[...new Set(PRE.map(p=>p[2]))];
+ if(!$('#preCat').children.length)$('#preCat').innerHTML=`<button class="chip on" data-v="">Tutti</button>`+cats.map(c=>`<button class="chip" data-v="${c}">${c}</button>`).join('');
+ $('#preList').innerHTML=PRE.filter(p=>!cat||p[2]===cat).map(p=>`<div class="li ${p[0]=='landing'?'on':''}" data-p="${p[0]}"><span class="dot" style="color:${p[4]?'var(--ok)':'var(--faint)'}"></span><div style="min-width:0"><div class="n">${p[1]}</div><div class="id">${p[2]} · ${p[0]}</div></div><span class="r faint mono" style="font-size:12px">#${p[3]}</span></div>`).join('');
+ $$('#preList .li').forEach(l=>l.onclick=()=>{$$('#preList .li').forEach(x=>x.classList.toggle('on',x===l));const p=PRE.find(x=>x[0]===l.dataset.p);$('#preT').textContent=p[1];$('#preId').textContent=p[0]});
+}
+$$('#tplSeg button').forEach(b=>b.addEventListener('click',()=>$('#tplCode').value=TPL[b.dataset.x]));$('#tplCode').value=TPL.brief;
+
+/* ── settings dirty state ── */
+function markDirty(el){const g=el.closest&&el.closest('#setForm .sg');if(!g||g.id==='sg-lim')return;$(`.toc [data-sg="${g.id}"]`).classList.add('dirty');const n=$$('.toc a.dirty').length;$('#sbSetT').innerHTML=`<b>${n} ${n==1?'gruppo modificato':'gruppi modificati'}</b>: ${$$('.toc a.dirty').map(a=>a.textContent.trim()).join(', ')}`;$('#sbSet').classList.add('on')}
+$$('#setForm input').forEach(i=>i.addEventListener('input',()=>markDirty(i)));
+function clearSet(){$$('.toc a').forEach(a=>a.classList.remove('dirty'));$('#sbSet').classList.remove('on')}
+$$('#urlMode button').forEach(b=>b.addEventListener('click',()=>{const sub=b.dataset.v==='sub';$$('#sg-sites .row.sub input').forEach(i=>i.disabled=!sub);$('#urlEx').textContent=sub?'https://my-site.sites.andycodecat.it/':'https://sites.andycodecat.it/my-site/'}));
+$$('.toc a[href]').forEach(a=>a.onclick=e=>{e.preventDefault();$(a.getAttribute('href')).scrollIntoView({behavior:'smooth'})});
+
+/* ── costs policy table ── */
+$('#polTb tbody').innerHTML=POL.map(([g,rate,ts])=>`<tr class="gh"><td colspan="6">${g}</td></tr>`+ts.map(([l,k])=>`<tr style="cursor:default"><td>${l}</td><td class="mono faint">${k}</td><td class="num"><input class="ci" placeholder="0.10"></td><td class="num"><input class="ci" placeholder="0.05"></td><td class="num"><input class="ci" placeholder="0.000"></td><td class="num">${rate?`<input class="ci" placeholder="globale" title="${rate}"> <span class="faint" style="font-size:11.5px">${rate}</span>`:'<span class="faint">—</span>'}</td></tr>`).join('')).join('');
+
+/* ── media keys ── */
+$('#keyTb tbody').innerHTML=KEYS.map((k,i)=>`<tr style="cursor:default"><td><b style="font-weight:500">${k[0]}</b></td><td class="faint">${k[1]}</td><td><span class="pill">${k[2]}</span>${k[3]?' <span class="pill">video</span>':''}</td><td class="mono faint">${k[4]}</td><td><button class="ib sm tt" data-tip="${k[5]?'Predefinita':'Imposta come predefinita'}" onclick="this.querySelector('svg').style.fill=this.querySelector('svg').style.fill?'':'currentColor';toast('Predefinita aggiornata')"><svg class="i s star" data-i="star" style="${k[5]?'fill:currentColor':'color:var(--faint)'}"></svg></button></td><td><span class="sw ${k[6]?'on':''}"></span></td>
+<td class="ra"><span class="ra-in"><span class="wrap"><button class="ib sm" data-menu="km${i}"><svg class="i s" data-i="more"></svg></button><div class="menu r" id="km${i}"><button class="it" onclick="rekey(${i})"><svg class="i s" data-i="key"></svg>Sostituisci chiave</button><hr><button class="it bad" onclick="openConfirm('Eliminare questa chiave API?','La chiave viene rimossa; restano valide le chiavi da .env.','Elimina',true)"><svg class="i s" data-i="trash"></svg>Elimina</button></div></span></span></td></tr>`).join('');
+function rekey(i){closeMenus();const r=$$('#keyTb tbody tr')[i];if(r.nextElementSibling&&r.nextElementSibling.classList.contains('xrow'))return;r.insertAdjacentHTML('afterend',`<tr class="xrow"><td colspan="7"><div style="display:flex;gap:6px;align-items:center"><span class="faint" style="font-size:12.5px">Nuova chiave per ${KEYS[i][0]}</span><input class="inp" type="password" placeholder="Nuova chiave API…" style="max-width:300px"><button class="btn sm pri" onclick="this.closest('tr').remove();toast('Chiave sostituita')">Salva</button><button class="btn sm ghost" onclick="this.closest('tr').remove()">Annulla</button></div></td></tr>`)}
+
+/* ── emails ── */
+const EST={sent:'ok',queued:'',sending:'pri',failed:'bad'},ESTL={sent:'inviata',queued:'in coda',sending:'in invio',failed:'fallita'};
+$('#eTb tbody').innerHTML=EM.map(e=>`<tr style="cursor:default"><td class="faint">${e[0]}</td><td><span class="pill ${EST[e[1]]}">${ESTL[e[1]]}</span></td><td class="mono">${e[2]}</td><td class="mono faint">${e[3]}</td><td class="num">${e[4]}</td><td class="faint" style="max-width:300px">${e[5]}</td><td class="ra">${e[1]=='failed'?'<button class="btn sm" onclick="toast(\'Email rimessa in coda\')"><svg class="i xs" data-i="refresh"></svg>Riprova</button>':''}</td></tr>`).join('');
+
+/* ── cmd-k ── */
+const IDX=[...Object.entries(CRUMBS).map(([k,v])=>['Pagina',v,k,'']),
+ ['Impostazione','Registrazione aperta','settings','Impostazioni · Accesso'],['Impostazione','Verifica email obbligatoria','settings','Impostazioni · Accesso'],['Impostazione','Modalità indirizzo dei siti','settings','Impostazioni · Siti pubblicati'],['Impostazione','Origine dei siti','settings','Impostazioni · Siti pubblicati'],['Impostazione','Run per utente','settings','Impostazioni · Run in background'],['Impostazione','Tetto di costo per run','settings','Impostazioni · Run in background'],['Impostazione','Layer di accessibilità','settings','Impostazioni · Accessibilità'],['Impostazione','Ricarico piattaforma','costs','Costi e tariffe'],['Impostazione','Cambio USD → EUR','costs','Costi e tariffe'],['Impostazione','Google Tag Manager','publishing','Pubblicazione · Analytics'],['Impostazione','Banner cookie','publishing','Pubblicazione · Cookie'],['Impostazione','Provider stock principale','media','Media e chiavi API'],['Impostazione','Generazione Vibe (vibe_mode_generate)','prompts','Prompt · Task'],['Impostazione','Layer Φ classificazione','prompts','Prompt · Task'],['Impostazione','Iniezione di governance — Generazione','prompts','Prompt · Prompt di sistema'],
+ ...U.map(u=>['Utente',u[0],'users:'+U.indexOf(u),u[1]]),...P.map((p,i)=>['Progetto',p[0],'projects:'+i,p[1]])];
+let cmdSel=0;
+function renderCmd(){const q=$('#cmdIn').value.toLowerCase();const r=IDX.filter(x=>!q||(x[1]+' '+x[3]).toLowerCase().includes(q)).slice(0,14);let last='';
+ $('#cmdRes').innerHTML=r.map((x,i)=>{const h=x[0]!==last?`<div class="lbl">${x[0]}</div>`:'';last=x[0];return h+`<button data-k="${x[2]}" class="${i===cmdSel?'act':''}"><svg class="i s" data-i="${x[0]=='Utente'?'users':x[0]=='Progetto'?'folder':x[0]=='Pagina'?'chr':'sliders'}"></svg>${x[1]}<small>${x[3]}</small></button>`}).join('')||'<div class="lbl">Nessun risultato</div>';
+ $$('#cmdRes button').forEach(b=>b.onclick=()=>cmdGo(b.dataset.k));paintIcons($('#cmdRes'))}
+function cmdGo(k){$('#cmdk').classList.remove('on');const[a,b]=k.split(':');if(a==='users'&&b!==undefined){go('users');openUser(+b)}else if(a==='projects'&&b!==undefined){go('projects');openProject(+b)}else go(a)}
+function openCmd(){$('#cmdk').classList.add('on');$('#cmdIn').value='';cmdSel=0;renderCmd();setTimeout(()=>$('#cmdIn').focus(),20)}
+$('#openCmd').onclick=openCmd;$('#cmdIn').oninput=()=>{cmdSel=0;renderCmd()};
+$('#cmdk').onclick=e=>{if(e.target.id==='cmdk')$('#cmdk').classList.remove('on')};
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();openCmd()}if(e.key==='Escape'){$('#cmdk').classList.remove('on');closeModals();closeDr()}
+ if($('#cmdk').classList.contains('on')){const bs=$$('#cmdRes button');if(e.key==='ArrowDown'){cmdSel=Math.min(cmdSel+1,bs.length-1);renderCmd()}if(e.key==='ArrowUp'){cmdSel=Math.max(cmdSel-1,0);renderCmd()}if(e.key==='Enter'&&bs[cmdSel])cmdGo(bs[cmdSel].dataset.k)}});
+
+/* ── mockup chrome ── */
+$$('.mk [data-view]').forEach(b=>b.onclick=()=>{$$('.mk [data-view]').forEach(x=>x.classList.toggle('on',x===b));$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.view))});
+$('#notesToggle').onchange=e=>{document.body.classList.toggle('notes',e.target.checked);$('#nq').style.display=e.target.checked?'block':'none'};
+
+/* ═══ MAPPA: [gruppo, oggi, proposta, flag]  flag: ''=invariato/spostato, c=cambiato, d=DA DECIDERE ═══ */
+const MAP=[
+['Struttura e navigazione',[
+ ['Barra laterale, gruppo “Manage”: Overview, Users, Projects','“Panoramica” in cima + gruppo “Utenti e progetti”'],
+ ['Gruppo “AI”: Models, Prompts','Gruppo “AI”: Modelli, Prompt e pipeline, Preset di progetto'],
+ ['Gruppo “Advanced” comprimibile (6 voci nascoste)','Non c\'è più: le voci passano nei gruppi “Piattaforma” e “Registri”, sempre visibili','c'],
+ ['Advanced → Platform','Piattaforma → Impostazioni; la Cost policy va in Piattaforma → Costi e tariffe','c'],
+ ['Advanced → Publishing','Piattaforma → Pubblicazione'],
+ ['Advanced → Media providers','Piattaforma → Media e chiavi API'],
+ ['Advanced → Presets','AI → Preset di progetto (sta con modelli e prompt che lo usano)','c'],
+ ['Advanced → Brand','Piattaforma → Brand di piattaforma'],
+ ['Advanced → Records (schede E-mail log / Export register)','Registri → Email in uscita e Registri → Esportazioni dati (due voci)','c'],
+ ['Etichetta “Superadmin” + VersionBadge','In cima alla barra, versione accanto'],
+ ['“Back to the app”','Piede della barra: “Torna all\'app”'],
+ ['Barra mobile + drawer (Menu, Close)','Invariato; su desktop in più la barra si riduce a sole icone (⇤)','c'],
+ ['Redirect /admin/guided-mode → /admin/prompts','Invariato'],
+ ['Redirect /admin/governance → /admin/prompts?tab=system','Invariato'],
+ ['Controllo ruolo superadmin (redirect a /login)','Invariato'],
+ ['Scheda tenuta in ?tab= (useTabParam)','Invariato'],
+ ['—','Nuovo: ricerca globale ⌘K su pagine, impostazioni, utenti e progetti','c'],
+ ['—','Nuovo: contatori accanto alle voci (utenti, progetti, modelli attivi, email fallite)','c'],
+]],
+['Panoramica (/admin)',[
+ ['Intestazione “Overview”','Intestazione “Panoramica”'],
+ ['StatCard Total Users (link a Users)','Tile “Utenti”, cliccabile'],
+ ['StatCard Blocked Users + “requires attention / all clear”','Tile “Bloccati”, rossa se > 0, apre Utenti filtrati su Bloccati','c'],
+ ['StatCard Total Projects','Tile “Progetti”'],
+ ['StatCard Live Deployments','Tile “Siti online”'],
+ ['StatCard Tokens Lifetime','Tile “Token totali”'],
+ ['AI monitoring: Costo totale (CostBadge che apre il registro)','Riquadro “Uso AI”: Costo totale, apre lo stesso registro'],
+ ['AI monitoring: Spesa LLM, Generazione immagini (con run), Token (in coda / falliti)','Stessi mini-KPI nel riquadro “Uso AI”'],
+ ['AI monitoring: Modelli principali','Riquadro “Modelli principali” a destra'],
+ ['AI monitoring: Richieste recenti (tipo, stato, modello, anteprima prompt, media ok/falliti, data, provider, token, dimensione)','Tabella “Richieste recenti” a righe da 32px; i dettagli nel dialog','c'],
+ ['Copia prompt (per richiesta)','Icona copia nella riga'],
+ ['Dettagli → dialog “Dettagli richiesta” (modello, costo, token, data, media, anteprima prompt + copia, ID richiesta, dimensione immagine)','Icona ⓘ nella riga (o clic sulla riga), stesso dialog'],
+ ['Roles distribution (pill per ruolo)','Barra “Ruoli” con legenda'],
+ ['Cost Ledger: Total Cost (+ transazioni), Provider, Infra, Platform Markup','Costi e tariffe → Registro costi (4 KPI); in Panoramica resta la tile “Costo (registro)”','c'],
+ ['Cost Ledger: Breakdown by type','Costi e tariffe → Registro costi → “Per tipo”'],
+ ['Cost Ledger: Top projects by cost (mostra solo projectId)','Costi e tariffe → “Progetti più costosi” con nome + id (serve il nome nell\'API)','c'],
+ ['Quick access (5 card: Users, Projects, Models, Prompts, Platform)','Tolte perché ripetono la barra laterale; al loro posto ⌘K e il riquadro “Da guardare”','c'],
+ ['—','Nuovo: riquadro “Da guardare” (email fallite, utenti bloccati, siti bloccati) e periodo 7 g / 30 g / Sempre','c'],
+ ['Stati “Loading stats…” ed errore','Invariati'],
+ ['Due totali di costo diversi in pagina (Cost Ledger € e AI analytics €)','Mostrati entrambi con etichetta diversa; quale dei due è “il” costo? (TODO 7 della spec)','d'],
+]],
+['Utenti (/admin/users)',[
+ ['Pulsante “Create user”','Pulsante piccolo “+ Utente” nella barra della pagina'],
+ ['Dialog Create User: Email*, Password*, First name, Last name, Cancel, Create, errore','Stesso dialog, compatto (nome e cognome affiancati)'],
+ ['Filtro Search (email o nome)','Campo cerca nella barra filtri'],
+ ['Filtro Role (All/user/admin/superadmin)','Chip a tendina “Ruolo”'],
+ ['Filtro Status (All/Active/Blocked)','Chip Tutti / Attivi / Bloccati'],
+ ['Colonne Email, Name, Roles, Status, Verified','Stesse colonne, righe da 32px; Verificata come icona; in più numero progetti','c'],
+ ['Pulsante Block/Unblock in riga','Icona ⦸ visibile al passaggio + menu ⋯'],
+ ['Pulsante Open in riga / clic sulla riga','Clic sulla riga; anche “Apri” nel menu ⋯'],
+ ['—','Menu ⋯ in riga: Apri, Vedi i progetti, Forza reset password, Elimina (scorciatoie alle azioni del pannello)','c'],
+ ['Paginazione Previous / Page x / y / Next','“1–20 di N ‹ ›” in fondo alla tabella'],
+ ['“N total users”','Contatore a destra nella barra filtri'],
+ ['Link ?highlight=<userId> da Progetti','Invariato (anche “Apri proprietario in Utenti” dal pannello progetto)'],
+ ['Pannello: email + badge Blocked/Active, Verified/Unverified, Password reset required','Intestazione del pannello con pill (+ ruoli)'],
+ ['Pannello: Close','Icona ✕ (anche Esc)'],
+ ['Schede Identity / Permissions / Projects & usage / Analytics','Stesse 4 schede: Identità, Permessi, Progetti e consumi, Analytics'],
+ ['Account status: data di creazione','Intestazione del gruppo “Stato account”'],
+ ['Account status: Block user / Unblock user','Interruttore “Account attivo” + voce nel menu ⋯ (sempre con conferma)','c'],
+ ['Account status: Force reset next login / Clear reset flag','Interruttore “Cambio password al prossimo accesso” + voce nel menu ⋯','c'],
+ ['Profile: Email, First name, Last name','Righe nel gruppo “Profilo”'],
+ ['Profile: Email verified (Verified / Not verified)','Interruttore “Email verificata”'],
+ ['Save profile','“Salva profilo” (con conferma)'],
+ ['Roles: user / admin / superadmin','Chip multiple in Permessi'],
+ ['Save roles','“Salva ruoli” (con conferma)'],
+ ['Password controls: Temporary password','Gruppo “Password”: campo password temporanea'],
+ ['Password controls: Force change on next login (Required/Optional)','Interruttore'],
+ ['Reset password (min. 8 caratteri)','“Reimposta password” (con conferma)'],
+ ['Usage: Lifetime tokens consumed','Progetti e consumi → prima riga'],
+ ['Plan & limits (Plan, Max projects, Max tokens/month, Max storage, Max published sites) sola lettura + “Not enforced”','Progetti e consumi → “Piano e limiti”, chiuso, sola lettura, pill “non applicati”','c'],
+ ['Projects (N): nome, data, preset','Tabella compatta nel gruppo “Progetti”'],
+ ['Open in Projects','Link “Apri in Progetti ›” (porta il filtro Proprietario)'],
+ ['Analytics → Overview: Total cost, Tokens (journal), Generations, Last N days, Projects, Form submissions, First/Last activity','Griglia di 8 mini-KPI'],
+ ['Analytics → Background runs per stato','Riga di pill'],
+ ['Analytics → AI usage (AiUsageSummaryPanel)','Sezione “Uso AI”, stesso pannello'],
+ ['Analytics → By month (UTC)','Tabella compatta'],
+ ['Analytics → By project (anche progetti eliminati, live, ultimo uso)','Tabella compatta'],
+ ['Danger zone: Delete user (ripetuta in fondo a ogni scheda)','Menu ⋯ del pannello → “Elimina utente” (rossa, con conferma)','c'],
+ ['Dialog di conferma per tutte le azioni (testi per ogni azione)','Invariato'],
+ ['Messaggio d\'esito (riquadro in cima al pannello)','Toast in basso','c'],
+ ['Limiti utente e limiti predefiniti: applicarli o toglierli (TODO 1 della spec)','Restano in sola lettura, chiusi; la scelta resta aperta','d'],
+]],
+['Progetti (/admin/projects)',[
+ ['Intestazione con conteggio (+ “owned by …”)','Contatore nella barra filtri'],
+ ['Refresh','Icona ⟳ nella barra della pagina'],
+ ['Search + pulsante Search + Invio','Campo cerca (Invio)'],
+ ['Clear','Svuota il campo'],
+ ['Filtro proprietario (da Users) con ✕','Chip “Proprietario: … ✕”'],
+ ['—','Nuovo: filtro per stato del sito (Online / Bloccati / Non pubblicati)','c'],
+ ['Colonne Project, Owner (+ Blocked), Preset, Site, Created','Stesse colonne, righe da 32px'],
+ ['Clic sulla riga apre il pannello','Invariato'],
+ ['—','Nuovo: menu ⋯ in riga (Apri, Ispeziona contenuto, Apri sito, Blocca/Sblocca sito, Elimina)','c'],
+ ['Paginazione','In fondo alla tabella'],
+ ['Pannello: nome, preset, Live / Deployment blocked','Intestazione con pill'],
+ ['Pulsante “Inspect content”','Pulsante “Ispeziona” nell\'intestazione (apre Contenuto)'],
+ ['Close','✕ (anche Esc)'],
+ ['Schede Overview / Content / AI usage / Site / Danger zone','Panoramica / Contenuto / Uso AI / Sito; Danger zone → menu ⋯','c'],
+ ['Owner: email, Blocked, nome, User ID, “View owner in Users →”','Panoramica → Proprietario + “Apri in Utenti ›” (anche nel menu ⋯)'],
+ ['Project metadata: ID, Preset, Created, Live URL','Panoramica → Metadati'],
+ ['Content: “Inspect the active version”','Pulsante principale in Contenuto'],
+ ['Content: elenco versioni (Active, id, creata, attivata) + Inspect','Tabella versioni con “Ispeziona”'],
+ ['Dialog “Inspect a user\'s content”: Reason (facoltativo, 500), Cancel, Open content','Invariato'],
+ ['Dialog “Version preview” (iframe sandbox, registrato nell\'audit)','Invariato'],
+ ['AI usage (AiUsageSummaryPanel del progetto)','Scheda Uso AI: stessi KPI, richieste recenti con copia e dettagli'],
+ ['Site: Active deployment, publishId, Slug, URL','Scheda Sito, righe'],
+ ['Site: Block site / Unblock site','Scheda Sito + menu ⋯ in riga (con conferma)'],
+ ['Site: “No active deployment”','Invariato'],
+ ['Danger zone: Delete project','Menu ⋯ → “Elimina progetto” (con conferma)','c'],
+ ['Dialog di conferma (delete, block, unblock)','Invariato'],
+]],
+['Modelli (/admin/models)',[
+ ['Pulsante “Open Prompts”','Link “Routing dei task ›” nella barra della pagina'],
+ ['Card “Advanced Runtime Source”: Effective source','Pill “Fonte: MONGO” accanto al titolo'],
+ ['Sync seed → Mongo','Menu ⋯ della pagina (operazione rara)','c'],
+ ['Refresh live models + ora dell\'ultimo aggiornamento','Icona ⟳ + “live aggiornati alle …”'],
+ ['Aggiornamento automatico ogni 5 minuti','Invariato, dichiarato accanto all\'ora'],
+ ['New model','“+ Modello”'],
+ ['“✓ Saved”, errori, avviso di attivazione (modelli saltati)','Toast / banner sottile'],
+ ['Provider & model picker','Selettore provider a segmenti + filtro testo sulla lista','c'],
+ ['Interruttore di provider: All on / All off + “N of M active · K deprecated”','Riga sopra la lista: contatore + “Tutti on” / “Tutti off”'],
+ ['Gruppo per autore: on / off + “a/b active · deprecated”','Intestazione di gruppo con interruttore e contatore','c'],
+ ['Riga modello: nome, id, “no longer offered”, ★ Default for ruolo','Riga da 32px: nome, id, pill ★ ruolo; i ritirati barrati'],
+ ['Pulsante ON / OFF / gone per modello','Interruttore; disattivato se ritirato','c'],
+ ['Editor: Provider, Model ID, Display name, Role, Description, Capabilities','Righe etichetta/controllo nel pannello di destra'],
+ ['Published / Unpublished','Interruttore “Pubblicato” nell\'intestazione dell\'editor'],
+ ['Default / Set default (bloccato se unico attivo del ruolo, con tooltip)','Interruttore “Predefinito”, stesso blocco e tooltip'],
+ ['Fallback / Set fallback','Interruttore “Fallback”'],
+ ['Generation prompt template (Monaco)','Scheda “Template di generazione”'],
+ ['Focused-edit prompt template (Monaco)','Scheda “Template di modifica mirata”'],
+ ['Save model','“Salva modello” in fondo'],
+ ['Delete model (window.confirm)','Menu ⋯ dell\'editor → “Elimina modello” con il dialog di conferma comune','c'],
+ ['—','Nuovo: filtro Tutti / Attivi / Spenti (richiesta in ADMIN_MODEL_CONSOLE_UX_SPEC)','c'],
+]],
+['Prompt (/admin/prompts)',[
+ ['Schede Pipeline tasks / System prompts / Attachments & context','Stesse 3 schede: Task della pipeline, Prompt di sistema, Allegati e contesto'],
+ ['Card “Vibe — prompt analysis”: Layer Φ (vibe_intent_classify), Brief prefill (vibe_intent_prefill)','Tabella task, gruppo “Vibe — analisi del prompt”','c'],
+ ['Card “Guided and Project generation”: zero_effort_optimize, zero_effort_generate, vibe_mode_generate, god_mode_generate','Tabella task, gruppo “Generazione guidata e Progetto”','c'],
+ ['Per task: Enabled / Disabled','Interruttore nella prima colonna'],
+ ['Per task: Provider & model','Selettore nella colonna “Provider · modello”'],
+ ['Per task: Temperature','Cella numerica'],
+ ['Per task: Max completion tokens','Cella numerica'],
+ ['Per task: descrizione e helperText','Tooltip ⓘ accanto al nome'],
+ ['Per task: nota “routing-only”','Pill “solo routing”; riga espansa con la stessa nota'],
+ ['Per task: System template override (Monaco)','Riga espansa ▸'],
+ ['Per task: badge “Platform default has changed…”','Pill gialla “obsoleto” in riga'],
+ ['Per task: Reset to default','Riga espansa'],
+ ['Per task: “Platform default text (read-only)”','Riga espansa, pieghevole'],
+ ['“Unsaved changes” + Save pipeline tasks','Barra di salvataggio che compare solo se ci sono modifiche'],
+ ['System prompts: “Applies to” (All projects / Preset: x)','Selettore “Si applica a” nella barra della pagina','c'],
+ ['System prompts: Other preset key + Open','Campo in fondo al menu “Si applica a”'],
+ ['Nota sull\'ambito (override per preset)','Tooltip ⓘ accanto al selettore'],
+ ['Legenda delle fonti dei layer','Legenda compatta in alto'],
+ ['Layer A, B, C, D, ⚙, → (solo informativi, espandibili)','Righe compatte espandibili, colonna “Generazione”'],
+ ['Layer E: Governance Injection — Generation (Monaco)','Aperto di default, stessa colonna'],
+ ['Layer B′ (info) e E′ Governance — Focused Edit (Monaco)','Riquadro “Modifica mirata”'],
+ ['Layer E″ Governance — Review (Monaco)','Riquadro “Revisione”, con pill “da decidere”'],
+ ['AI Helper Tasks: Optimized preprompting (optimize_user_prompt)','Tabella task, gruppo “Task di supporto” (si salva ancora con i prompt di sistema)','c'],
+ ['AI Helper Tasks: AI template drafter (draft_template_model)','Tabella task, gruppo “Task di supporto”','c'],
+ ['Save system prompts + “Scope: …”','Barra di salvataggio con l\'ambito'],
+ ['Allegati: avviso “Read-only”','Banner con lucchetto'],
+ ['Allegati: Max attachments, Max file size, Project total cap, Warning threshold','Righe in sola lettura'],
+ ['Contesto: Layer D max assets, Fallback extraction max assets','Righe in sola lettura'],
+ ['E″ Review: la spec lo elenca come configurazione morta (TODO 6) ma l\'editor è ancora visibile','Tenerlo, toglierlo o segnarlo “non usato”?','d'],
+ ['Task enrich_document / enrich_image: default nel codice, nessun editor','Esporli come righe della tabella task o lasciarli nascosti?','d'],
+]],
+['Preset (/admin/presets)',[
+ ['Card “Template Model Source”: source','Pill “Fonte: MONGO”'],
+ ['Sync template models → Mongo','Menu ⋯ della pagina','c'],
+ ['New template model','“+ Preset”'],
+ ['“✓ Saved”, errori','Toast'],
+ ['Library: filtro per categoria (All + categorie)','Chip sopra la lista'],
+ ['Library: elenco (etichetta, #ordine, attivo, categoria · id)','Lista a righe da 32px con pallino di stato'],
+ ['AI Template Workbench: Draft instructions, Apply AI draft to form, stato','Pulsante “Bozza con AI” → dialog con le stesse istruzioni e “Applica la bozza al modulo”','c'],
+ ['Preset ID, Sort order','Scheda Generale'],
+ ['Label IT, Label EN','Scheda Generale, affiancate'],
+ ['Category key, Category label, Category hint','Scheda Generale, una riga'],
+ ['Short description, Tags, Icon name','Scheda Generale'],
+ ['Suggested runtime provider, Suggested runtime model ID, Start badge','Scheda Generale → “Modello consigliato all\'avvio”'],
+ ['Page model, Section model, Print ready, Viewport model','Scheda Output'],
+ ['Published / Hidden','Interruttore “Visibile” nell\'intestazione dell\'editor'],
+ ['Status: draft / published','Segmenti bozza / pubblicato nell\'intestazione'],
+ ['Brief starter template, Style direction template, Guide questions, Optimized preprompt module, CSS constraints (5 Monaco)','Scheda Template: un editor con 5 segmenti','c'],
+ ['Save preset','“Salva preset”'],
+ ['Delete preset (window.confirm)','Menu ⋯ dell\'editor → “Elimina preset”, dialog comune','c'],
+]],
+['Impostazioni piattaforma (/admin/config)',[
+ ['Published sites: Address mode Path / Subdomain (con esempio)','Segmenti Percorso / Sottodominio + esempio sotto l\'etichetta'],
+ ['Sites origin (+ spiegazione)','Riga con aiuto breve'],
+ ['Public domain','Riga (attiva solo in Sottodominio)'],
+ ['Port of site addresses','Riga'],
+ ['Short-link labels','Riga'],
+ ['Names reserved by the hosting side','Riga'],
+ ['Save published sites','Barra di salvataggio unica','c'],
+ ['Background runs: Runs per user, Parallel runs, Cost ceiling per run','3 righe'],
+ ['Background runs: fonte (environment / salvato qui)','Pill nell\'intestazione del gruppo'],
+ ['Save background runs','Barra di salvataggio unica','c'],
+ ['Access Control: Registration open','Interruttore'],
+ ['Access Control: Email verification required','Interruttore'],
+ ['Save Configuration (in fondo alla pagina, lontano dalla card)','Barra di salvataggio unica','c'],
+ ['Accessibility: Accessibility layer','Interruttore'],
+ ['Accessibility: Contrast target AA / AAA','Segmenti'],
+ ['Accessibility: Visitor accessibility companion','Interruttore'],
+ ['Accessibility: On by default for new projects','Interruttore'],
+ ['Save accessibility','Barra di salvataggio unica','c'],
+ ['Default user limits (Plan, Max projects, Max tokens/month, Max storage, Max published sites) sola lettura + “Not enforced”','Gruppo “Limiti predefiniti” con lucchetto e pill “non applicati”'],
+ ['Last updated','Barra della pagina, a destra'],
+ ['Messaggi Saved / errori per card','Pallino sui gruppi modificati nell\'indice + toast','c'],
+ ['—','Nuovo: indice dei gruppi a sinistra','c'],
+]],
+['Costi e tariffe (oggi in fondo a /admin/config)',[
+ ['Titolo e spiegazione “Cost Policy”','Pagina propria, scheda “Tariffe e ricarichi”','c'],
+ ['Global Defaults: USD → EUR, Platform markup, Infra share, € / 1k token, € / immagine, € / video','Gruppo “Valori globali”, righe'],
+ ['Override per tipo: LLM Calls (chat, preprompt, prompt_opt, template_draft, embedding, background) × Markup / Infra / Fixed / €/1k','Tabella unica, gruppo “Chiamate LLM”','c'],
+ ['Override: Image Generation (gen, prompt_opt, suggest) × Markup / Infra / Fixed / €/asset','Tabella unica, gruppo “Generazione immagini”','c'],
+ ['Override: Video (video.gen)','Tabella unica, gruppo “Video”','c'],
+ ['Override: Compute (task, gpu, lambda, storage) × Markup / Infra / Fixed','Tabella unica, gruppo “Compute”','c'],
+ ['Override: Platform Fees (export, domain, event, fixed)','Tabella unica, gruppo “Commissioni di piattaforma”','c'],
+ ['Segnaposto che mostra il valore globale ereditato','Invariato'],
+ ['Note per gruppo (OpenRouter costo reale, SiliconFlow stima…)','Spiegazione unica sopra la tabella','c'],
+ ['Save Cost Policy','“Salva tariffe”'],
+]],
+['Pubblicazione (/admin/publishing)',[
+ ['Avviso “To do” GDPR','Banner sottile in cima'],
+ ['Applies to (default / preset) + Other preset key + Open','Selettore “Si applica a” nella barra della pagina'],
+ ['Nota “Publishing reads only the scope of the project\'s preset…”','Nel banner in cima'],
+ ['Schede Analytics / HTML Injection / JS Injection / Cookie & Legal','Analytics / HTML / JavaScript / Cookie e note legali'],
+ ['Google Tag Manager ID, Google Analytics ID, Matomo URL, Matomo Site ID','Righe'],
+ ['Common <head> HTML, Global Header HTML, Global Footer HTML','3 editor con aiuto breve'],
+ ['Script in <head>, Script before </body>','2 editor'],
+ ['Cookie banner enabled','Interruttore nell\'intestazione “Banner cookie”'],
+ ['Banner position (4 opzioni)','Select'],
+ ['Testi del banner per 5 lingue (Message, Accept, Reject)','Selettore lingua IT/EN/FR/DE/ES + 3 campi','c'],
+ ['Privacy policy: URL per 5 lingue + HTML in linea per 5 lingue','Stesso selettore lingua: URL + HTML','c'],
+ ['Cookie policy: URL per 5 lingue + HTML in linea per 5 lingue','Stesso selettore lingua: URL + HTML','c'],
+ ['Save publishing settings + “Scope: …”','Barra di salvataggio con l\'ambito'],
+ ['Scheda “CSS Injection” e card nginx: ancora nel codice di GovernanceEditor, non raggiungibili (TODO 6)','Nessun posto nella proposta: togliere il codice o ripristinare?','d'],
+]],
+['Media e chiavi API (/admin/integrations)',[
+ ['Environment keys (read-only, da .env)','Riga di pill “Da .env”'],
+ ['Stored keys (N)','Titolo della tabella'],
+ ['Seed from env (+ esito: seeded / skipped)','“Importa da .env” nella barra della pagina; esito in un toast'],
+ ['+ Add key','“+ Chiave” → dialog','c'],
+ ['Riga chiave: label, service, category, video, chiave mascherata','Riga di tabella da 32px'],
+ ['Default / Set default','Stella'],
+ ['Enabled / Disabled','Interruttore'],
+ ['Re-key (campo, Save, Cancel in linea)','Menu ⋯ → “Sostituisci chiave” → riga in linea'],
+ ['Delete (confirm)','Menu ⋯ → “Elimina”, dialog comune'],
+ ['Add form: preset Pexels / Pixabay / Unsplash','Chip in cima al dialog'],
+ ['Add form: Service slug, Label, Category, API key','Campi del dialog'],
+ ['Add form: Enabled, Supports video, Set as default','Caselle del dialog'],
+ ['Add form: Save key, Cancel','Pulsanti del dialog'],
+ ['Stock policy: Primary provider','Select'],
+ ['Stock policy: Fallback providers (l\'ordine conta)','Chip numerate (ordine visibile)','c'],
+ ['Stock policy: Enable fallback','Interruttore, con la nota sulla modalità Modifica'],
+ ['Stock policy: Allow Picsum as last-resort','Interruttore'],
+ ['Save policy','“Salva politica”'],
+ ['Messaggi Saved / errori','Toast'],
+]],
+['Brand (/admin/brand)',[
+ ['Card “Platform Assets” + descrizione (Must Use)','Testo sotto il titolo'],
+ ['Elenco asset: ruolo, valore, politica, stato analisi documento','Tabella'],
+ ['ON / OFF per asset','Interruttore'],
+ ['Elimina asset (confirm)','Icona cestino al passaggio'],
+ ['Add: Role (19 ruoli), Policy (Must use / Prefer / Optional), Type (Text / URL / Colors), Value, Add, Cancel','“+ Asset” → riga di inserimento sopra la tabella'],
+ ['Upload file (immagine o PDF)','“Carica file” nella barra della pagina'],
+ ['Upload brand document','“Documento brand” nella barra della pagina'],
+]],
+['Registri (/admin/records)',[
+ ['Scheda E-mail log','Voce “Email in uscita”'],
+ ['Filtri: Status, Project id, Exact recipient, Message-ID, From, To, Search','Barra filtri: stato a chip, campi compatti, intervallo date, “Cerca”','c'],
+ ['Riga di stato (notice)','Invariata'],
+ ['Colonne Created, Status, Recipient, Project, Attempts, Provider','Stesse, 32px'],
+ ['Retry (solo fallite)','“Riprova” in riga'],
+ ['Load more','“Carica altre”'],
+ ['Scheda Export register','Voce “Esportazioni dati”'],
+ ['Filtro Project id + Search','Barra filtri'],
+ ['Colonne When, Project, User, What, View, Rows, SHA-256','Stesse, 32px'],
+ ['Load more','“Carica altre”'],
+]],
+];
+let tot=0,nC=0,nD=0;
+$('#mapBody').innerHTML=MAP.map(([g,rows])=>`<h3>${g}</h3><table><tr><th>Oggi</th><th>Proposta</th></tr>`+rows.map(([a,b,f])=>{tot++;if(f=='c')nC++;if(f=='d')nD++;return `<tr class="${f=='d'?'dd':''}"><td class="${f=='c'?'chg':''}">${f=='d'?'<span class="tag">DA DECIDERE</span>':''}${a.replace(/</g,'&lt;').replace(/&lt;(\/?)b>/g,'<$1b>')}</td><td class="${f=='c'?'chg':''}">${b}</td></tr>`}).join('')+'</table>').join('');
+$('#mapCnt').innerHTML=`<span class="pill">${tot} righe</span><span class="pill warn">${nC} cambiate o nuove (in giallo)</span><span class="pill bad">${nD} DA DECIDERE</span><span class="pill ok">0 funzioni tolte</span>`;
+
+renderUsers();renderProjects();renderModels();loadModel();renderTasks();renderPresets();
+paintIcons();
+{const h=location.hash.slice(1).split(':');if(h[0]==='map')$('.mk [data-view=map]').click();else if(CRUMBS[h[0]]){go(h[0]);if(h[0]==='users'&&h[1])openUser(+h[1]);if(h[0]==='projects'&&h[1])openProject(+h[1])}if(h.includes('notes')){$('#notesToggle').checked=true;$('#notesToggle').onchange({target:{checked:true}})}}
+</script>
+<style>
+/* v2 readability: more vertical room in Modelli, Prompt, Preset */
+.li{height:auto;min-height:46px;padding:8px 12px;align-items:center}
+.li .n{font-weight:500}
+.lg{height:36px;font-size:12px}
+.tb th{height:36px}
+.tb td{height:44px}
+.tb input.ci,.tb select.ci{height:30px}
+.row{padding:13px 16px;gap:20px}
+.row .l small{margin-top:3px}
+.inp{height:32px;font-size:13px}
+textarea.code{line-height:1.6;font-size:13px!important}
+.card2 .h{padding:12px 14px;font-size:14px}
+.card2 .b{padding:12px 14px}
+.layer{padding:11px 0;gap:12px}
+.layer .lt{width:30px;height:30px}
+.btn.sm{height:30px;font-size:12.5px}
+.ib.sm{height:28px;min-width:28px}
+.pdesc{font-size:13px;line-height:1.55;margin-bottom:18px}
+.ptop{height:50px}
+.nav a{height:32px;font-size:13.5px}
+.nav a svg{width:16px;height:16px}
+.nav .g{font-size:11.5px;font-weight:600;color:#a3a9c4}
+
+/* find & highlight */
+.fbox{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border-2);color:var(--faint)}
+.fbox:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-bg)}
+.fbox input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:13px;color:var(--text)}
+.fcount{font-size:11.5px;color:var(--faint);padding:4px 4px 0;min-height:18px}
+.fhit{background:rgba(251,191,36,.16)!important;box-shadow:inset 0 0 0 1px rgba(251,191,36,.45);border-radius:4px}
+.fcur{background:rgba(251,191,36,.34)!important;box-shadow:inset 0 0 0 2px #fbbf24}
+.fdim{opacity:.35}
+.fnav{position:relative}
+.fnav::after{content:attr(data-fn);margin-left:auto;font-size:11px;font-weight:600;color:#1b1500;background:#fbbf24;border-radius:99px;padding:0 6px;line-height:17px}
+</style>
+<script src="findhl.js"></script>
+<script>
+FindHL({input:document.getElementById('fIn'),count:document.getElementById('fCount'),navSel:'#nav a[data-go]',
+ nav:()=>[...document.querySelectorAll('#nav a[data-go]')],
+ pageOf:n=>document.getElementById('pg-'+n.dataset.go),
+ current:()=>document.querySelector('.page.on')});
+</script>
+<style>
+/* Project Hub reference style applied to the console sidebar */
+.nav a{height:36px;font-size:13.5px;font-weight:500;color:#cdd1e0;gap:10px;padding:0 8px 0 6px;position:relative}
+.nav a svg.i{width:24px;height:24px;padding:5px;border-radius:6px;background:var(--surface-3);stroke-width:2}
+.nav a:hover{background:var(--surface-2);color:#fff}
+.nav a.on{background:var(--primary-bg);color:#fff}
+.nav a.on::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--primary)}
+.nav a.on svg.i{background:var(--primary);color:#fff!important}
+.nav a .c{font-size:11.5px;color:#a3a9c4;background:var(--surface-3);border-radius:99px;padding:1px 7px;font-weight:500}
+.nav a .c.bad{color:#fff;background:var(--bad)}
+.nav .g{font-size:11.5px;font-weight:600;color:#a3a9c4;padding-top:14px}
+.nav a[data-go=home] svg.i{color:#60a5fa}.nav a[data-go=users] svg.i{color:#7dd3fc}.nav a[data-go=projects] svg.i{color:#34d399}
+.nav a[data-go=models] svg.i{color:#a78bfa}.nav a[data-go=prompts] svg.i{color:#f472b6}.nav a[data-go=presets] svg.i{color:#fb923c}
+.nav a[data-go=settings] svg.i{color:#cbd5e1}.nav a[data-go=costs] svg.i{color:#fbbf24}.nav a[data-go=publishing] svg.i{color:#60a5fa}
+.nav a[data-go=media] svg.i{color:#fb923c}.nav a[data-go=brand] svg.i{color:#f472b6}.nav a[data-go=emails] svg.i{color:#7dd3fc}.nav a[data-go=exports] svg.i{color:#94a3b8}
+</style>
+</body>
+</html>

@@ -1,0 +1,291 @@
+# UI Design System — manual for new features and redesigns
+
+> Status: **adopted as direction, 2026-12-03** (owner review of the dashboard, workspace, Project Hub and
+> Superadmin mockups). The mockups that define this system live in
+> [`docs/design/ui-review-2026-12/`](../design/ui-review-2026-12/README.md). The React implementation
+> follows in phases (see §10); until a phase ships, the rules below apply to **new** code and to any
+> screen being touched.
+>
+> Companion rules: [AGENTS.md → Frontend UI Framework](../../AGENTS.md) (shadcn primitives, Tailwind
+> only, no inline styles, semantic tokens) and [I18N.md](I18N.md) (no hardcoded copy).
+
+**Reference screen: the Project Hub mockup** (`hub.html`). Owner decision 2026-12-03: its look —
+sidebar with coloured section tiles, prominent labels, pill counters, one accent for the active item —
+is the line every other screen follows, Superadmin and workspace included. When in doubt, open the
+Project Hub mockup and do what it does.
+
+This manual answers three questions for anyone adding a feature, a setting or a button:
+
+1. **Where does it go?** (§3, placement)
+2. **What does it look like?** (§4 tokens, §5 components, §6 page templates)
+3. **How do I change a screen without losing anything?** (§8, the no-feature-loss protocol)
+
+---
+
+## 1. Principles
+
+1. **Nothing is lost, everything has one home.** A redesign moves features; it never drops them. Every
+   control has exactly one canonical place. Shortcuts (⌘K, a hover action on a card) may point to it,
+   but a second full copy of the same control is a bug.
+2. **Frequent in sight, rare one click away.** What a user does every session is visible. What they do
+   occasionally sits in a menu (⋯, ▾). Diagnostic and technical data sits behind ⓘ.
+3. **One primary action per area.** Each bar, panel or dialog has at most one filled (`primary`)
+   button. Everything else is ghost, outline or icon.
+4. **Show state, not controls.** Prefer a status (`Online · v11`, `Da aggiornare`, `3 nuovi`) that opens
+   the controls, over a row of buttons that are always there (example: the publish banner became the
+   *Pubblica* button with a status dot).
+5. **Small, calm, legible.** Compact controls (28–32 px) with readable text (≥ 12 px, body 13–14 px).
+   Density comes from removing things, never from shrinking text below the scale.
+6. **Same thing, same component.** Project actions, publish status, the model picker, mode switches:
+   one component each, reused across dashboard, workspace, hub and admin.
+7. **Andy is the voice of waiting.** The mascot signals the app is working (generation); it is not
+   decoration elsewhere.
+
+---
+
+## 2. Information architecture
+
+```
+Global app bar (every page)  ─ Andy · release · search ⌘K · Arcade · Esperto ▾ · 🔔 · avatar ▾
+│
+├─ Home / Dashboard
+│    Vibe full screen (mode bar: Vibe · Guidata · Esperto · …)  ← sticky, content slides over it
+│    Usage recap strip  → tab Consumi
+│    Tabs: Progetti · Template · Consumi · Guida
+│
+├─ Workspace (one project)
+│    Workspace bar ─ ← · Project ▾ · Build/Didattica · [versions v12 ▾] · € · Export ▾ · [Pubblica ●]
+│    Chat panel (conversation + composer)  │  Preview panel (toolbar + canvas)
+│
+├─ Project Hub (dialog, from card or Project ▾)
+│    Sidebar: Info · Brief e stile · Dati (Moduli, Arcade, Record, Export) · Analytics · Media · Impostazioni
+│
+├─ Arcade
+│
+└─ Superadmin (console)
+     Sidebar groups: Panoramica · Utenti e progetti · AI · Piattaforma · Registri
+```
+
+Scopes, from widest to narrowest: **platform** (Superadmin) → **account** (avatar menu) → **project**
+(Project Hub) → **version** (workspace bar) → **prompt** (composer) → **preview** (preview toolbar).
+A control lives at the narrowest scope that fully contains what it changes.
+
+---
+
+## 3. Placement — where does a new feature go?
+
+| The feature changes or shows… | Its home | Never put it in |
+|---|---|---|
+| The user's account, preferences, language, brand, billing/usage | Avatar menu (and Consumi tab for usage) | Global bar as its own button |
+| A way to start something new | Home mode bar (a new **mode**) or *Esperto ▾* | A new header button |
+| Background activity (runs, publishes, failures) | Notifications 🔔 | Toasts only, or a banner |
+| A project's settings, data, analytics, media, accessibility | Project Hub, as a section or a settings row | Workspace toolbar, dashboard card |
+| The version being edited (history, export, publish) | Workspace bar | Chat panel |
+| What is sent to the model (model, attachments, optimizer, voice) | Composer row (chip) or composer ⋯ | Above the conversation |
+| How the preview is displayed or edited (view, viewport, inspect/edit) | Preview toolbar | Workspace bar |
+| Technical/diagnostic facts (format, provider, quality, traces) | ⓘ popover next to the thing it describes | Always-visible badges |
+| Platform configuration | Superadmin section → settings row | Any user-facing screen |
+| A destructive action | The ⋯ menu of the object, with confirmation | A visible button next to safe actions |
+
+**Budgets** (visible controls, not counting menus' contents):
+
+| Area | Max | Notes |
+|---|---|---|
+| Global app bar | 6 | logo, search, Arcade, Esperto, bell, avatar |
+| Workspace bar | 8 | one primary (*Pubblica*) |
+| Preview toolbar | 3 groups | view · viewport · mode, + ⓘ |
+| Composer row | 6 | + ⋯ |
+| Project card | 1 status + 1 title line + 1 meta line + ≤ 3 signal icons | details in ⓘ |
+| Settings row | 1 label (+ hint) + 1 control | |
+
+Exceeding a budget means something moves into a menu or a deeper scope. Record the decision in the PR.
+
+---
+
+## 4. Foundations (tokens)
+
+Tokens are the Tailwind theme in `apps/web/tailwind.config.ts`. The mockup CSS
+(`docs/design/ui-review-2026-12/mockup.css`) approximates them for prototyping only.
+
+### 4.1 Color
+
+| Role | Tailwind | Value | Use |
+|---|---|---|---|
+| Page | `bg-background` | `#0f1117` | app background |
+| Surface | `bg-card` | `#1a1d27` | panels, cards, dialogs |
+| Raised | `bg-secondary` / `bg-muted` | `#22263a` | hover, selected, chips |
+| Border | `border-border` | `#2e3248` | 1 px dividers |
+| Text | `text-foreground` | `#e8eaf0` | primary text |
+| Text, secondary | `text-muted-foreground` | `#7c82a0` | meta, hints |
+| Primary | `bg-primary` | `#6366f1` | the one primary action, active nav, focus ring |
+| Success | `text-success` | `#22c55e` | Online, delivered |
+| Warning | **to add**: `warning` `#f59e0b` | | Da aggiornare, dati di esempio, search highlight |
+| Destructive | `text-destructive` | `#ef4444` | errors, delete |
+
+Rules: status colors are used as **text + 12 % tinted background** (pill), never as large fills.
+
+### 4.1b Section accents (from the Project Hub)
+
+Every navigable section has a fixed accent used **only** for its icon tile (24 px rounded square,
+`bg-secondary`, icon in the accent colour). The same section keeps the same colour everywhere: the hub
+sidebar, the workspace *Project ▾* menu, the Superadmin sidebar, search results. The active item turns
+the tile `bg-primary` with a white icon, plus a 3 px primary bar on the left edge and a 14 % primary
+background on the row.
+
+| Accent | Value | Sections |
+|---|---|---|
+| sky | `#7dd3fc` | Info · Utenti · Email in uscita |
+| amber | `#fbbf24` | Brief e stile · Costi e tariffe |
+| emerald | `#34d399` | Dati / Moduli · Progetti |
+| pink | `#f472b6` | Arcade · Prompt e pipeline · Brand |
+| violet | `#a78bfa` | Record · Modelli |
+| blue | `#60a5fa` | Analytics · Panoramica · Pubblicazione |
+| orange | `#fb923c` | Media · Preset · Media e chiavi API |
+| slate | `#94a3b8` / `#cbd5e1` | Export · Esportazioni dati · Impostazioni |
+
+Accents are for recognition, not meaning: never use them for status, and never on text or large areas.
+A new section picks the accent of its closest sibling; add it to this table.
+
+### 4.2 Type scale
+
+| Token (to add to Tailwind as `fontSize`) | px / line | Use |
+|---|---|---|
+| `caption` | 12 / 16 | meta lines, counters, table headers (uppercase, +0.06em) |
+| `label` | 13 / 18 | buttons, menu items, table cells, settings hints |
+| `body` | 14 / 21 | default text, settings labels, chat |
+| `title-sm` | 15 / 20 | panel and dialog titles |
+| `title` | 20 / 26 | page titles |
+| `hero` | 34 / 40 | home heading only |
+
+Minimum anywhere: **12 px**. Font: Inter. Numbers in tables and KPIs: `tabular-nums`.
+
+### 4.3 Size and spacing
+
+| Element | Height | Tailwind |
+|---|---|---|
+| Icon button | 28 | `h-7 w-7` |
+| Button (compact, default in bars) | 28–30 | `h-7 px-2.5 text-[13px]` |
+| Button (dialogs, forms) | 32 | `h-8` |
+| Input / select | 32 | `h-8` |
+| Segmented control item | 24–26 inside a 30 container | |
+| Table row | 40–44 (admin lists) / 32 (dense data tables) | |
+| List item with two lines | ≥ 46 | |
+| Settings row | padding 13 px 16 px | |
+| App bar / workspace bar | 48 / 44 | |
+
+Spacing on a 4 px grid; gaps inside bars 4–6 px, between groups a 1 px separator.
+Radius: 6 px controls, 8–10 px panels, 12–14 px dialogs and cards.
+
+### 4.4 Icons
+
+`lucide-react` only, stroke 1.8–2, sizes 13 (inline), 15 (buttons), 16 (sidebar). An icon-only button
+**must** have a tooltip and an `aria-label`. Emoji are not icons (exception: Andy's 🐱 in the brand).
+
+---
+
+## 5. Component catalog
+
+Each component is built once under `apps/web/components/ui/` (primitives) or
+`apps/web/components/shell/` (app-level), and reused. The mockup class is given for reference.
+
+| Component | Purpose | Mockup reference |
+|---|---|---|
+| `AppBar` | global bar on every page (logo+release, search, Arcade, Esperto, bell, avatar) | `.dh` |
+| `AccountMenu` | Brand, style preferences, language, Consumi, guide, Superadmin, logout | `#m-acc` |
+| `NotificationBell` | today's `NotificationPanel` content in a popover | `#m-notif` |
+| `ModeBar` | extensible list of creation modes; config-driven (`id, label, hint, icon, route`) | `.modes` |
+| `IconButton` | `Button` variant `size="icon-sm"` 28 px, ghost, tooltip required | `.ib` |
+| `SegmentedControl` | 2–5 mutually exclusive options (Build/Didattica, Anteprima/Codice/Prompt, viewport, modes) | `.seg` |
+| `StatusPill` | publish status (Online / Bozza / Da aggiornare / Da sistemare) — card **and** Pubblica button | `.pill` |
+| `KpiStrip` | 3–5 metrics, whole strip clickable to its detail | `.recap` |
+| `ProjectCard` | full-bleed image, gradient, status, title, meta, signals, hover actions, ⓘ details | `.pc` |
+| `ProjectActionsMenu` | single list of project actions used by card ⋯ and workspace *Project ▾* | `#c0m`, `#m-proj` |
+| `ModelChip` + `ModelPickerDialog` | compact model selector (Automatico + 5 recent) + full picker dialog | `.model`, `#modelModal` |
+| `PublishMenu` | publish status, URL, beta URL, copy, slug, update, unpublish | `#m-pub` |
+| `VersionMenu` | version list, activate, recover, delete | `#m-ver` |
+| `SidebarNav` | **reference component.** Icon tile in section accent (§4.1b) + label 13–13.5 px medium + pill counter (primary pill = new items, red pill = failures), group labels 11.5 px uppercase, active = primary tile + left bar | hub `.nav`, admin `.nav a` |
+| `FindInPage` | "Cerca una funzione": lights matching sections, highlights rows, Enter = next | `findhl.js` |
+| `SettingsGroup` / `SettingsRow` | label (+hint) left, control right; one save bar per page | `.sg`, `.row` |
+| `SaveBar` | appears only when there are unsaved changes | `.savebar` |
+| `DataTable` | compact rows, chip filters, row ⋯ menu, export in a menu | `.tb` |
+| `SidePanel` | detail/editor of a row without leaving the table | admin/hub side panels |
+| `InfoPopover` | ⓘ technical details | `.det` |
+| `AndySprite` | mascot states: `idle` (lick paw, blink), `working` (typewriter) | `andy.js` |
+
+New UI that needs one of these uses it; new UI that needs something else adds it here first.
+
+---
+
+## 6. Page templates
+
+1. **Launcher (home).** App bar → full-screen sticky hero (Andy, heading, mode bar, composer) → content
+   sheet sliding over it (KPI strip, tabs). No animated backgrounds.
+2. **Workspace.** App bar → workspace bar → two resizable panes. Left: conversation + composer. Right:
+   preview toolbar + canvas. No banners between toolbar and canvas; transient states go in the
+   relevant menu's status.
+3. **Sidebar dialog (Project Hub) — the reference template.** Large dialog; sidebar with find box, grouped sections; header with
+   section title, sub-tabs as segmented control, contextual actions; content in settings groups or tables.
+4. **Console (Superadmin).** Collapsible sidebar with find box and ⌘K; per-page sticky header with
+   breadcrumb and actions; overview with KPI tiles; tables with side panels.
+5. **Settings page.** Settings groups with an index; a single save bar; destructive settings at the end.
+
+---
+
+## 7. Behaviour patterns
+
+- **Progressive disclosure:** chip → menu → dialog. The chip shows the current value; the menu offers
+  the frequent choices; the dialog offers everything.
+- **Recents first:** pickers list the last-used items (models, templates) before the full catalog.
+- **Modes, not toggles:** mutually exclusive states (navigate / select / edit text) are one segmented
+  control, and the action that only makes sense in a mode (*Salva versione*) appears only in that mode.
+- **Find before navigate:** every screen with more than ~6 sections has `FindInPage`.
+- **Destructive actions:** in the object's ⋯ menu, red, with a confirmation (typed confirmation for
+  irreversible data loss).
+- **Empty and error states:** say what happened and the one next step; never a blank panel.
+- **Copy:** Italian first, sentence case, verbs on buttons ("Pubblica", "Aggiorna a v12"); all strings
+  through i18n keys.
+
+---
+
+## 8. Protocol — changing a screen without losing features
+
+Every redesign (and every new feature that moves existing controls) ships with:
+
+1. **Inventory.** List every control of the current screen (label, file:line).
+2. **"Dove è finito cosa" map.** Old control → new place. Anything without a place is marked
+   **DA DECIDERE** and goes to the owner; it is never dropped silently. Template: the *Dove è finito
+   cosa* views in the review mockups.
+3. **Parallel rollout.** The new UI ships behind a per-user switch ("Nuova interfaccia (beta)") next to
+   the old one, until the owner has tested it on real projects. Then the old UI is removed in a
+   separate change.
+4. **PR checklist** (add to the description):
+   - [ ] Placement follows §3; budgets of §3 respected (or exception explained)
+   - [ ] Only tokens of §4; no inline styles, no hex values, no raw `<button>`/`<input>`
+   - [ ] Reuses §5 components; new component added to §5
+   - [ ] Icon-only controls have tooltip + `aria-label`; text ≥ 12 px; focus visible
+   - [ ] Copy via i18n (IT + EN)
+   - [ ] Map of moved controls attached; DA DECIDERE items listed
+   - [ ] Mobile checked (until §9 is defined: no horizontal overflow at 390 px)
+
+---
+
+## 9. Open items
+
+- **Mobile:** to be designed as its own pass (owner decision 2026-12-03).
+- **Andy sprite:** final art as a transparent PNG sprite sheet — 64×64 frames, flat colours, `idle`
+  strip 12–16 frames (first = last, sitting), `working` strip 6–8 frames (typewriter), same pose at
+  frame 0. Reference look: [`docs/brand/andy.jpg`](../brand/andy.jpg) (orange tabby, grey inner ears and
+  paws, half-closed eyes, cream muzzle and chest, teal neckerchief, tail on the left).
+- **Tailwind additions:** `warning` colour, the `fontSize` scale of §4.2, `Button` sizes `xs` and
+  `icon-sm`.
+- **Last-modified date for projects:** the API exposes only `createdAt`; sorting by last change needs
+  an `updatedAt`.
+
+## 10. Rollout order
+
+1. Shell: `AppBar`, `AccountMenu`, `NotificationBell`, tokens (§4) — no behaviour change.
+2. Dashboard: launcher template, `ModeBar`, `KpiStrip`, `ProjectCard`, `ProjectActionsMenu`, `ModelChip`.
+3. Workspace: workspace bar, `PublishMenu`, `VersionMenu`, composer, preview toolbar — behind the beta
+   switch; `page.tsx` split into components.
+4. Project Hub: `SidebarNav`, `FindInPage`, settings page consolidation.
+5. Superadmin: console template, single save bar, side panels.

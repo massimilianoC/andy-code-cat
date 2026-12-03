@@ -351,6 +351,12 @@ recovering. The owner noticed before the agent did.
 - **lucide-react** — icon set
 - **Path alias** — `@/*` maps to `apps/web/` in tsconfig
 
+### UI Design System
+
+Before adding or moving any UI control, read [docs/guides/UI_DESIGN_SYSTEM.md](docs/guides/UI_DESIGN_SYSTEM.md):
+it decides where a feature goes (placement table and budgets), which tokens and components to use, and
+requires a *Dove è finito cosa* map for every redesign so that no feature is lost.
+
 ### Non-Negotiable Rules
 
 1. **Never use raw `<input>`, `<button>`, `<label>` elements** in page or component files — always use `Input`, `Button`, `Label` from `@/components/ui/`.
