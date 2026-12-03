@@ -1922,6 +1922,7 @@
       "none": "nessuna"
     },
     "costs": {
+      "status": {"settled": "Addebitato", "voided": "Annullato"},
       "total": "Totale progetto",
       "requests_one": "{{count}} richiesta",
       "requests_other": "{{count}} richieste",

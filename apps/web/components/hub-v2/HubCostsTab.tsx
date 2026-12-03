@@ -136,7 +136,8 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint: strin
 }
 
 function TxRow({ tx, open, onToggle, when, kind }: { tx: CostTransactionDto; open: boolean; onToggle: () => void; when: string; kind: string }) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const num = (n: number) => n.toLocaleString(i18n.language || undefined);
     const tokens = tx.units.totalTokens ?? ((tx.units.promptTokens ?? 0) + (tx.units.completionTokens ?? 0) || undefined);
     return (
         <>
@@ -144,7 +145,7 @@ function TxRow({ tx, open, onToggle, when, kind }: { tx: CostTransactionDto; ope
                 <td className="whitespace-nowrap px-3 py-2.5">{when}</td>
                 <td className="px-3 py-2.5">{kind}{tx.resourceSubtype ? <span className="text-faint"> · {tx.resourceSubtype}</span> : null}</td>
                 <td className="px-3 py-2.5 text-muted-strong">{modelOf(tx)}</td>
-                <td className="px-3 py-2.5 text-right tabular-nums">{tokens ? tokens.toLocaleString() : tx.units.imageCount ? t("hubV2.costs.images", { count: tx.units.imageCount }) : "—"}</td>
+                <td className="px-3 py-2.5 text-right tabular-nums">{tokens ? num(tokens) : tx.units.imageCount ? t("hubV2.costs.images", { count: tx.units.imageCount }) : "—"}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{eur(tx.totalEur)}</td>
             </tr>
             {open ? (
@@ -154,9 +155,9 @@ function TxRow({ tx, open, onToggle, when, kind }: { tx: CostTransactionDto; ope
                             <Detail label={t("hubV2.costs.detail.provider")} value={eur(tx.providerCostEur)} />
                             <Detail label={t("hubV2.costs.detail.infra")} value={eur(tx.infraCostEur)} />
                             <Detail label={t("hubV2.costs.detail.markup")} value={eur(tx.platformMarkupEur)} />
-                            <Detail label={t("hubV2.costs.detail.status")} value={tx.status} />
-                            {tx.units.promptTokens != null ? <Detail label={t("hubV2.costs.detail.prompt")} value={tx.units.promptTokens.toLocaleString()} /> : null}
-                            {tx.units.completionTokens != null ? <Detail label={t("hubV2.costs.detail.completion")} value={tx.units.completionTokens.toLocaleString()} /> : null}
+                            <Detail label={t("hubV2.costs.detail.status")} value={t(`hubV2.costs.status.${tx.status}`)} />
+                            {tx.units.promptTokens != null ? <Detail label={t("hubV2.costs.detail.prompt")} value={num(tx.units.promptTokens)} /> : null}
+                            {tx.units.completionTokens != null ? <Detail label={t("hubV2.costs.detail.completion")} value={num(tx.units.completionTokens)} /> : null}
                             {tx.units.computeMs != null ? <Detail label={t("hubV2.costs.detail.time")} value={`${(tx.units.computeMs / 1000).toFixed(1)} s`} /> : null}
                             {Object.entries(tx.sourceRef ?? {}).filter(([, v]) => v).map(([k, v]) => <Detail key={k} label={k} value={String(v)} mono />)}
                         </dl>

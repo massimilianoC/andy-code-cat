@@ -1922,6 +1922,7 @@
       "none": "none"
     },
     "costs": {
+      "status": {"settled": "Charged", "voided": "Voided"},
       "total": "Project total",
       "requests_one": "{{count}} request",
       "requests_other": "{{count}} requests",
