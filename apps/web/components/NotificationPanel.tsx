@@ -174,6 +174,12 @@ export function NotificationPanel({ hideTrigger = false }: { hideTrigger?: boole
                 </div>
             )}
 
+            {panelOpen && !hasAny && (
+                <div className="w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-border bg-card px-4 py-3 text-label text-muted-strong shadow-2xl">
+                    {t("notifications.empty")}
+                </div>
+            )}
+
             {panelOpen && hasAny && (
                 <div className="w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-border bg-card shadow-2xl">
                     <div className="flex items-center justify-between border-b border-border px-3 py-2">

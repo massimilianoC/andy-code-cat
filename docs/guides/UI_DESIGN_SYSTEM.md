@@ -365,8 +365,6 @@ optimiser is called *Ottimizzatore*). Counters and hints live in tooltips, not u
   strip 12–16 frames (first = last, sitting), `working` strip 6–8 frames (typewriter), same pose at
   frame 0. Reference look: [`docs/brand/andy.jpg`](../brand/andy.jpg) (orange tabby, grey inner ears and
   paws, half-closed eyes, cream muzzle and chest, teal neckerchief, tail on the left).
-- **Tailwind additions:** `warning` colour, the `fontSize` scale of §4.2, `Button` sizes `xs` and
-  `icon-sm`.
 - **Image engines:** ComfyUI cloud and a local engine are shown in the mockup as *nuovo*; they need a
   backend connector before they appear in the product. Hide engines that are not configured.
 - **Last-modified date for projects:** the API exposes only `createdAt`; sorting by last change needs
@@ -380,3 +378,25 @@ optimiser is called *Ottimizzatore*). Counters and hints live in tooltips, not u
    switch; `page.tsx` split into components.
 4. Project Hub: `SidebarNav`, `FindInPage`, settings page consolidation.
 5. Superadmin: console template, single save bar, side panels.
+
+## 11. Building the new interface
+
+- **Beta switch.** The new interface ships beside the classic one. `useUiBeta()` (`apps/web/lib/uiBeta.ts`)
+  says which one a browser sees; it is set from the account menu (*Nuova interfaccia (beta)*), from the
+  classic header (*Prova la nuova interfaccia*) or with `?ui=beta` / `?ui=classic` on any URL. Default:
+  classic. Classic screens are not changed while the switch exists, except where a shared component
+  gains something both need (e.g. the notification panel's empty state).
+- **Tokens in code.** `tailwind.config.ts` carries the §4 tokens as utilities: `bg-surface-2/3`,
+  `border-border-strong`, `text-faint`, `text-muted-strong`, `bg-warning`, `text-section-<name>`, and the
+  type scale `text-caption | text-label | text-body | text-title-sm | text-title | text-hero`. `Button`
+  adds sizes `xs` (28 px), `bar` (32 px, bar controls) and `icon-sm` (32 px square).
+- **Global CSS caveat.** `app/globals.css` styles every `<button>` with a background; ghost buttons of
+  the new interface add `bg-transparent`. The legacy rule goes when the classic interface does.
+- **Where the code lives.** Shell: `apps/web/components/shell/` (`AppBar`, `AppSearch`, `ExpertMenu`,
+  `NotificationBell`, `AccountMenu`). Each redesigned area gets its own folder.
+- **Rules are tested.** `apps/web/lib/__tests__/uiDesignRules.test.ts` fails on raw `<button>`,
+  `<input>`, `<label>`, `<select>`, inline `style={{}}` and hex colours in every governed folder.
+  Add a folder to `GOVERNED_DIRS` when it is created or migrated.
+- **Status.** Phase 1 (shell) is on the dashboard behind the switch. Next: dashboard content
+  (`KpiStrip`, tabs, `ProjectCard`), then the workspace (§10).
+

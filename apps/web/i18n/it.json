@@ -363,6 +363,7 @@
     }
   },
   "notifications": {
+    "empty": "Nessuna notifica: qui trovi le generazioni e gli export in corso o finiti.",
     "close": "Chiudi",
     "title": "Processi",
     "clear": "Pulisci",
@@ -1835,6 +1836,34 @@
       "companionHint": "Sul sito pubblicato e nello ZIP: i visitatori regolano contrasto, dimensione del testo, spaziatura, font leggibile e animazioni. Si applica alla prossima pubblicazione.",
       "companionUnsupported": "Il pannello per i visitatori è disponibile solo per siti, landing page e moduli.",
       "byDefault": "Attivate automaticamente dalle impostazioni della piattaforma. Puoi cambiarle qui."
+    }
+  },
+  "shell": {
+    "search": {
+      "placeholder": "Cerca progetti e template…",
+      "empty": "Nessun risultato",
+      "project": "Progetto",
+      "template": "Template"
+    },
+    "expert": {
+      "title": "Esperto",
+      "blank": "Nuovo progetto vuoto",
+      "blankHint": "Apre subito il workspace, senza la Vibe",
+      "blankHintLeave": "Esci da questo progetto e ne apri uno nuovo",
+      "top": "Template più usati",
+      "all": "Tutti i template…"
+    },
+    "account": {
+      "open": "Account e preferenze",
+      "title": "Account",
+      "usage": "Consumi",
+      "brand": "Identità del brand",
+      "language": "Lingua",
+      "newUi": "Nuova interfaccia (beta)"
+    },
+    "beta": {
+      "try": "Prova la nuova interfaccia",
+      "back": "Torna all'interfaccia classica"
     }
   }
 }

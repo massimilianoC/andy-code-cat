@@ -363,6 +363,7 @@
     }
   },
   "notifications": {
+    "empty": "No notifications: running and finished generations and exports show up here.",
     "close": "Close",
     "title": "Processes",
     "clear": "Clear",
@@ -1835,6 +1836,34 @@
       "companionHint": "On the published site and in the ZIP: visitors adjust contrast, text size, spacing, readable font and animations. Applies from the next publish.",
       "companionUnsupported": "The visitor panel is available for sites, landing pages and forms only.",
       "byDefault": "Turned on automatically by the platform settings. You can change them here."
+    }
+  },
+  "shell": {
+    "search": {
+      "placeholder": "Search projects and templates…",
+      "empty": "No results",
+      "project": "Project",
+      "template": "Template"
+    },
+    "expert": {
+      "title": "Expert",
+      "blank": "New blank project",
+      "blankHint": "Opens the workspace straight away, without the Vibe",
+      "blankHintLeave": "Leave this project and open a new one",
+      "top": "Most used templates",
+      "all": "All templates…"
+    },
+    "account": {
+      "open": "Account and preferences",
+      "title": "Account",
+      "usage": "Usage",
+      "brand": "Brand identity",
+      "language": "Language",
+      "newUi": "New interface (beta)"
+    },
+    "beta": {
+      "try": "Try the new interface",
+      "back": "Back to the classic interface"
     }
   }
 }

@@ -41,6 +41,10 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { BrandAssetsManager } from "@/components/brand/BrandAssetsManager";
+import { AppBar } from "@/components/shell/AppBar";
+import { topTemplates, type TopTemplate } from "@/components/shell/topTemplates";
+import type { SearchEntry } from "@/components/shell/searchEntries";
+import { useUiBeta } from "@/lib/uiBeta";
 
 const RECENT_KEY = "pf_recent_projects";
 const MAX_RECENTS = 3;
@@ -121,6 +125,9 @@ export default function DashboardPage() {
     // VibeCore mode: lifted here so Guided opens dialog overlay, Project resets on return
     const [entryMode, setEntryMode] = useState<EntryMode>("vibe");
     const createInputRef = useRef<HTMLInputElement>(null);
+    const templatesRef = useRef<HTMLElement>(null);
+    const usageRef = useRef<HTMLElement>(null);
+    const [uiBeta, setUiBeta] = useUiBeta();
 
     useEffect(() => {
         const tok = getToken();
@@ -315,6 +322,23 @@ export default function DashboardPage() {
     }
     const presetCategories = [...seenCategories.values()];
 
+    const presetLabel = (preset: ProjectPreset) => preset.labelIt || preset.label;
+    const expertTemplates = topTemplates(
+        activePresets.map((preset) => ({ ...preset, label: presetLabel(preset) })),
+        projects,
+    );
+    const searchIndex: SearchEntry[] = [
+        ...sortedProjects.map((project) => ({ kind: "project" as const, id: project.id, label: project.name })),
+        ...activePresets.map((preset) => ({ kind: "template" as const, id: preset.id, label: presetLabel(preset) })),
+    ];
+    const scrollTo = (ref: React.RefObject<HTMLElement>) => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const openBlankProject = () => {
+        setSelectedPresetId(undefined);
+        setNewProjectName("");
+        setCreateDestination("workspace");
+        setCreateOpen(true);
+    };
+
     const groupedPresets = presetCategories
         .map((category) => ({
             ...category,
@@ -362,7 +386,28 @@ export default function DashboardPage() {
                 </DialogContent>
             </Dialog>
 
-            {/* Fixed header — always above everything (z-50) */}
+            {uiBeta ? (
+                <AppBar
+                    canAccessSuperadmin={canAccessSuperadmin}
+                    searchEntries={searchIndex}
+                    templates={expertTemplates}
+                    onSearchPick={(entry) => {
+                        if (entry.kind === "project") {
+                            const project = projects.find((item) => item.id === entry.id);
+                            if (project) handleOpenProject(project);
+                        } else {
+                            handleCreateFromPreset(entry.id, entry.label);
+                        }
+                    }}
+                    onNewBlankProject={openBlankProject}
+                    onCreateFromTemplate={(template: TopTemplate) => handleCreateFromPreset(template.id, template.label)}
+                    onShowAllTemplates={() => scrollTo(templatesRef)}
+                    onOpenBrand={() => setBrandOpen(true)}
+                    onOpenUsage={() => scrollTo(usageRef)}
+                    onLogout={handleLogout}
+                />
+            ) : (
+            /* Fixed header — always above everything (z-50) */
             <header className="fixed top-0 left-0 right-0 z-50 h-[56px] bg-card border-b border-border px-6 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                     <span className="text-xl leading-none">🐱</span>
@@ -409,8 +454,12 @@ export default function DashboardPage() {
                     <Button variant="ghost" size="sm" onClick={handleLogout}>
                         {t("dashboard.logout")}
                     </Button>
+                    <Button variant="ghost" size="xs" className="text-faint" onClick={() => setUiBeta(true)}>
+                        {t("shell.beta.try")}
+                    </Button>
                 </div>
             </header>
+            )}
 
             {/* Page body — push below fixed header */}
             <div className="pt-[56px]">
@@ -445,7 +494,7 @@ export default function DashboardPage() {
 
                 {/* The user's own consumption: before the templates, below the full-screen Vibe entry */}
                 {token ? (
-                    <section className="mb-12">
+                    <section ref={usageRef} className="mb-12 scroll-mt-20">
                         <UsageDashboard token={token} />
                     </section>
                 ) : null}
@@ -461,7 +510,7 @@ export default function DashboardPage() {
                 </section>
 
                 {/* Preset section */}
-                <section className="mb-16 space-y-4">
+                <section ref={templatesRef} className="mb-16 space-y-4 scroll-mt-20">
                     <div>
                         <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                             {t("dashboard.presets.title")}

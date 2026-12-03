@@ -7,6 +7,7 @@ import { NotificationsProvider } from "../lib/notifications";
 import { NotificationPanel } from "../components/NotificationPanel";
 import { I18nProvider } from "../components/I18nProvider";
 import type { ReactNode } from "react";
+import { useUiBeta } from "../lib/uiBeta";
 
 export function RootClientWrapper({ children }: { children: ReactNode }) {
     const pathname = usePathname();
@@ -15,13 +16,17 @@ export function RootClientWrapper({ children }: { children: ReactNode }) {
     // while playing are announced by the Arcade itself.
     const isArcade = pathname === "/arcade" || (pathname?.startsWith("/arcade/") ?? false);
 
+    // The new interface puts the bell in its global bar (components/shell): no floating trigger there.
+    const [uiBeta] = useUiBeta();
+    const hasBarBell = uiBeta && pathname === "/dashboard";
+
     return (
         <I18nProvider>
             <SessionProvider>
                 <NotificationsProvider>
                     <SessionRefreshModal />
                     {children}
-                    <NotificationPanel hideTrigger={isWorkspace || isArcade} />
+                    <NotificationPanel hideTrigger={isWorkspace || isArcade || hasBarBell} />
                 </NotificationsProvider>
             </SessionProvider>
         </I18nProvider>

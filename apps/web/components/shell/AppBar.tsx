@@ -1,0 +1,70 @@
+"use client";
+
+import Link from "next/link";
+import { useTranslation } from "react-i18next";
+import { Gamepad2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { VersionBadge } from "@/components/VersionBadge";
+import { AccountMenu } from "./AccountMenu";
+import { AppSearch } from "./AppSearch";
+import { ExpertMenu } from "./ExpertMenu";
+import { NotificationBell } from "./NotificationBell";
+import type { SearchEntry } from "./searchEntries";
+import type { TopTemplate } from "./topTemplates";
+
+export interface AppBarProps {
+    canAccessSuperadmin: boolean;
+    searchEntries: SearchEntry[];
+    templates: TopTemplate[];
+    insideProject?: boolean;
+    onSearchPick: (entry: SearchEntry) => void;
+    onNewBlankProject: () => void;
+    onCreateFromTemplate: (template: TopTemplate) => void;
+    onShowAllTemplates: () => void;
+    onOpenBrand?: () => void;
+    onOpenUsage?: () => void;
+    onLogout: () => void;
+}
+
+/**
+ * Global bar of the new interface (UI_DESIGN_SYSTEM.md §5 AppBar): brand and version, wide
+ * search, Arcade, Esperto, notifications, account. At most six controls.
+ */
+export function AppBar(props: AppBarProps) {
+    const { t } = useTranslation();
+    return (
+        <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-4 border-b border-border bg-card px-4">
+            <Link href="/dashboard" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-foreground no-underline">
+                <span className="text-lg leading-none" aria-hidden>🐱</span>
+                <span className="text-title-sm font-semibold tracking-tight">{t("brand.name")}</span>
+                <VersionBadge />
+            </Link>
+            <div className="flex flex-1 justify-center">
+                <AppSearch entries={props.searchEntries} onPick={props.onSearchPick} />
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+                <Button asChild variant="ghost" size="bar">
+                    <Link href="/arcade" className="text-foreground no-underline">
+                        <Gamepad2 className="h-4 w-4" />
+                        {t("dashboard.arcade")}
+                    </Link>
+                </Button>
+                <ExpertMenu
+                    templates={props.templates}
+                    insideProject={props.insideProject}
+                    onNewBlankProject={props.onNewBlankProject}
+                    onCreateFromTemplate={props.onCreateFromTemplate}
+                    onShowAllTemplates={props.onShowAllTemplates}
+                />
+                <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+                <NotificationBell />
+                <AccountMenu
+                    canAccessSuperadmin={props.canAccessSuperadmin}
+                    onOpenBrand={props.onOpenBrand}
+                    onOpenUsage={props.onOpenUsage}
+                    onLogout={props.onLogout}
+                />
+            </div>
+        </header>
+    );
+}
