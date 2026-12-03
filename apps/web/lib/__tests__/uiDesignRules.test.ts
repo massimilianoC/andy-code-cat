@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * UI Framework") on the code written for the new interface. Every folder of the redesign is added
  * here; legacy folders join when they are migrated.
  */
-const GOVERNED_DIRS = ["components/shell"];
+const GOVERNED_DIRS = ["components/shell", "components/dashboard-v2"];
 
 const RULES: Array<{ name: string; pattern: RegExp; hint: string }> = [
     { name: "raw <button>", pattern: /<button[\s>]/, hint: "use components/ui/button" },

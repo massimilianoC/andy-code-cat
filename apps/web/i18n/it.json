@@ -1865,5 +1865,44 @@
       "try": "Prova la nuova interfaccia",
       "back": "Torna all'interfaccia classica"
     }
+  },
+  "dashboardV2": {
+    "modes": {
+      "label": "Modalità di creazione",
+      "vibe": "Vibe",
+      "guided": "Guidata",
+      "expert": "Esperto",
+      "recommended": "consigliata",
+      "vibeHint": "Descrivi la tua idea: Andy sceglie struttura, stile e contenuti",
+      "guidedHint": "Ti accompagna passo per passo con un modulo intelligente",
+      "expertHint": "Controllo totale nel workspace"
+    },
+    "kpi": {
+      "open": "Apri i consumi",
+      "spend30": "Spesa AI · 30 giorni",
+      "generations30": "Generazioni · 30 giorni",
+      "visits30": "Visite · 30 giorni",
+      "liveSites": "Siti online",
+      "submissions": "Risposte ai moduli",
+      "details": "Dettagli"
+    },
+    "tabs": {
+      "templates": "Template",
+      "usage": "Consumi",
+      "guide": "Guida"
+    },
+    "card": {
+      "open": "Apri {{name}}",
+      "preview": "Anteprima di {{name}}",
+      "online": "Online",
+      "draft": "Bozza",
+      "openSite": "Apri il sito pubblicato",
+      "details": "Dettagli del progetto",
+      "template": "Template",
+      "versions": "Versioni",
+      "features": "Funzioni",
+      "cost": "Costo AI",
+      "created": "Creato"
+    }
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Paperclip, ArrowRight, X, ChevronDown, Loader2, Upload, Mic, Square, Settings, Copy, Zap, Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -260,9 +260,15 @@ interface VibeCoreEntryProps {
     mode: EntryMode;
     /** Called for Vibe ↔ Guided changes. Project Mode is handled internally by this component. */
     onModeChange: (mode: EntryMode) => void;
+    /**
+     * New interface (UI beta): content above the heading (Andy, the mode bar), told whether a
+     * request is in flight; the animated background is replaced by the static one.
+     */
+    heroSlot?: (busy: boolean) => ReactNode;
+    staticBackground?: boolean;
 }
 
-export function VibeCoreEntry({ token, mode, onModeChange }: VibeCoreEntryProps) {
+export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, staticBackground }: VibeCoreEntryProps) {
     const router = useRouter();
     const { t, i18n } = useTranslation();
     const { add: addNotification, trackBackgroundRun, setPanelOpen, backgroundRunLimits } = useNotifications();
@@ -877,14 +883,15 @@ export function VibeCoreEntry({ token, mode, onModeChange }: VibeCoreEntryProps)
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
         >
-            {/* Background blobs */}
-            <VibeCoreBackground />
+            {/* Background blobs (the new interface keeps a still background: lighter page) */}
+            {staticBackground ? null : <VibeCoreBackground />}
 
             {/* Blur overlay — absolute inside sticky section */}
             <ScrollBlurOverlay />
 
             {/* Main entry card */}
             <div className="vc-entry-animate relative z-10 w-full max-w-2xl px-4">
+                {heroSlot ? heroSlot(phase !== "idle") : null}
                 {/* Heading */}
                 <h1
                     className="text-center font-bold text-foreground mb-2 tracking-tight"

@@ -1865,5 +1865,44 @@
       "try": "Try the new interface",
       "back": "Back to the classic interface"
     }
+  },
+  "dashboardV2": {
+    "modes": {
+      "label": "Creation mode",
+      "vibe": "Vibe",
+      "guided": "Guided",
+      "expert": "Expert",
+      "recommended": "recommended",
+      "vibeHint": "Describe your idea: Andy picks structure, style and content",
+      "guidedHint": "Step by step, with a smart form",
+      "expertHint": "Full control in the workspace"
+    },
+    "kpi": {
+      "open": "Open usage",
+      "spend30": "AI spend · 30 days",
+      "generations30": "Generations · 30 days",
+      "visits30": "Visits · 30 days",
+      "liveSites": "Live sites",
+      "submissions": "Form responses",
+      "details": "Details"
+    },
+    "tabs": {
+      "templates": "Templates",
+      "usage": "Usage",
+      "guide": "Guide"
+    },
+    "card": {
+      "open": "Open {{name}}",
+      "preview": "Preview of {{name}}",
+      "online": "Online",
+      "draft": "Draft",
+      "openSite": "Open the published site",
+      "details": "Project details",
+      "template": "Template",
+      "versions": "Versions",
+      "features": "Features",
+      "cost": "AI cost",
+      "created": "Created"
+    }
   }
 }

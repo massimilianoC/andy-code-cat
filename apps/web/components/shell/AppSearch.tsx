@@ -83,11 +83,11 @@ export function AppSearch({ entries, onPick }: AppSearchProps) {
                     }
                 }}
             />
-            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border-strong px-1.5 text-caption text-faint">
+            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border-strong px-1.5 text-caption text-faint border-solid">
                 ⌘K
             </kbd>
             {open && query.trim().length > 0 ? (
-                <div className="absolute left-0 right-0 top-10 z-50 overflow-hidden rounded-lg border border-border-strong bg-popover p-1 shadow-2xl">
+                <div className="absolute left-0 right-0 top-10 z-50 overflow-hidden rounded-lg border border-border-strong bg-popover p-1 shadow-2xl border-solid">
                     {results.length === 0 ? (
                         <p className="px-3 py-2 text-label text-muted-strong">{t("shell.search.empty")}</p>
                     ) : (

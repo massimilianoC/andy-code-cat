@@ -33,7 +33,7 @@ export interface AppBarProps {
 export function AppBar(props: AppBarProps) {
     const { t } = useTranslation();
     return (
-        <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-4 border-b border-border bg-card px-4">
+        <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-4 border-0 border-b border-solid border-border bg-card px-4">
             <Link href="/dashboard" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-foreground no-underline">
                 <span className="text-lg leading-none" aria-hidden>🐱</span>
                 <span className="text-title-sm font-semibold tracking-tight">{t("brand.name")}</span>
