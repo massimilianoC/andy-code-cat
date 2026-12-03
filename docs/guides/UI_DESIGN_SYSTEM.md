@@ -27,18 +27,22 @@ This manual answers three questions for anyone adding a feature, a setting or a 
 1. **Nothing is lost, everything has one home.** A redesign moves features; it never drops them. Every
    control has exactly one canonical place. Shortcuts (⌘K, a hover action on a card) may point to it,
    but a second full copy of the same control is a bug.
-2. **Frequent in sight, rare one click away.** What a user does every session is visible. What they do
+2. **Unify, don't differentiate.** A piece of information is presented in one way, in one place.
+   If it must appear elsewhere (in focus, in a notification, in a modal), it is the **same container
+   component** reused, never a second rendering. Example: *Info* and *Impostazioni* in the workspace
+   open the Project Hub itself, at that section — there is no workspace-only info panel.
+3. **Frequent in sight, rare one click away.** What a user does every session is visible. What they do
    occasionally sits in a menu (⋯, ▾). Diagnostic and technical data sits behind ⓘ.
-3. **One primary action per area.** Each bar, panel or dialog has at most one filled (`primary`)
+4. **One primary action per area.** Each bar, panel or dialog has at most one filled (`primary`)
    button. Everything else is ghost, outline or icon.
-4. **Show state, not controls.** Prefer a status (`Online · v11`, `Da aggiornare`, `3 nuovi`) that opens
+5. **Show state, not controls.** Prefer a status (`Online · v11`, `Da aggiornare`, `3 nuovi`) that opens
    the controls, over a row of buttons that are always there (example: the publish banner became the
    *Pubblica* button with a status dot).
-5. **Small, calm, legible.** Compact controls (28–32 px) with readable text (≥ 12 px, body 13–14 px).
+6. **Small, calm, legible.** Compact controls (28–32 px) with readable text (≥ 12 px, body 13–14 px).
    Density comes from removing things, never from shrinking text below the scale.
-6. **Same thing, same component.** Project actions, publish status, the model picker, mode switches:
+7. **Same thing, same component.** Project actions, publish status, the model picker, mode switches:
    one component each, reused across dashboard, workspace, hub and admin.
-7. **Andy is the voice of waiting.** The mascot signals the app is working (generation); it is not
+8. **Andy is the voice of waiting.** The mascot signals the app is working (generation); it is not
    decoration elsewhere.
 
 ---
@@ -115,12 +119,17 @@ Tokens are the Tailwind theme in `apps/web/tailwind.config.ts`. The mockup CSS
 | Surface | `bg-card` | `#1a1d27` | panels, cards, dialogs |
 | Raised | `bg-secondary` / `bg-muted` | `#22263a` | hover, selected, chips |
 | Border | `border-border` | `#2e3248` | 1 px dividers |
+| Border, strong | **to add**: `border-strong` `#434a64` | | outlines of panels that must read as boxes (composer, dock, cards on the canvas) |
 | Text | `text-foreground` | `#e8eaf0` | primary text |
 | Text, secondary | `text-muted-foreground` | `#7c82a0` | meta, hints |
 | Primary | `bg-primary` | `#6366f1` | the one primary action, active nav, focus ring |
 | Success | `text-success` | `#22c55e` | Online, delivered |
 | Warning | **to add**: `warning` `#f59e0b` | | Da aggiornare, dati di esempio, search highlight |
 | Destructive | `text-destructive` | `#ef4444` | errors, delete |
+
+Contrast rule (owner review 2026-12-03): boxes must be readable as boxes. Panels that the user works
+in (composer, dock, side panel, cards) use `border-strong`; secondary text is never darker than
+`muted-foreground`.
 
 Rules: status colors are used as **text + 12 % tinted background** (pill), never as large fills.
 
@@ -201,6 +210,8 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | `ProjectCard` | full-bleed image, gradient, status, title, meta, signals, hover actions, ⓘ details | `.pc` |
 | `ProjectActionsMenu` | single list of project actions used by card ⋯ and workspace *Project ▾* | `#c0m`, `#m-proj` |
 | `ModelChip` + `ModelPickerDialog` | compact model selector (Automatico + 5 recent) + full picker dialog | `.model`, `#modelModal` |
+| `ToolDock` | floating, lockable (default locked), draggable by its grip when unlocked | `workspace-alt.html` `.dock` |
+| `ChatMessage` | user bubble (*Tu*, primary tint, right) vs Andy card (avatar, name, left) | `workspace-alt.html` `.um` / `.am` |
 | `PublishMenu` | publish status, URL, beta URL, copy, slug, update, unpublish | `#m-pub` |
 | `VersionMenu` | version list, activate, recover, delete | `#m-ver` |
 | `SidebarNav` | **reference component.** Icon tile in section accent (§4.1b) + label 13–13.5 px medium + pill counter (primary pill = new items, red pill = failures), group labels 11.5 px uppercase, active = primary tile + left bar | hub `.nav`, admin `.nav a` |
@@ -220,9 +231,22 @@ New UI that needs one of these uses it; new UI that needs something else adds it
 
 1. **Launcher (home).** App bar → full-screen sticky hero (Andy, heading, mode bar, composer) → content
    sheet sliding over it (KPI strip, tabs). No animated backgrounds.
-2. **Workspace.** App bar → workspace bar → two resizable panes. Left: conversation + composer. Right:
-   preview toolbar + canvas. No banners between toolbar and canvas; transient states go in the
-   relevant menu's status.
+2. **Workspace** (base: `workspace-alt.html`, owner review 2026-12-03). App bar → workspace bar →
+   icon rail (Chat · Versioni · Impara) → resizable side panel → canvas. All panels keep their resize
+   handles.
+   - **Canvas:** the generated site fills the whole available area, edge to edge, no box. Fixed sizes
+     (tablet, mobile, A4 or any fixed format) are centred on the neutral platform background
+     (`bg-background`), with a frame and shadow — the neutral background means "not the site".
+   - **Canvas header:** a browser-style bar (page, version, address, *Dati di esempio*, ⓘ) clearly
+     visible, not faint.
+   - **Tool dock:** floating at the bottom centre of the canvas, large (34 px controls, 13 px labels):
+     Naviga / Seleziona / Modifica, devices, code, prompt; edit-only tools appear in Modifica. A lock
+     button: **locked by default** in its default place; unlocked shows a grip (six dots) on the left to
+     drag it anywhere; locking again returns it to the default place.
+   - **Code and prompt** open in a drawer from the bottom (below or side by side).
+   - **Chat:** the two voices must be unmistakable — the user's messages right-aligned in a primary-tinted
+     bubble labelled *Tu*; Andy's replies left-aligned in a surface card with Andy's avatar and name.
+     Message text 13.5–14 px. Per-message tools (copy, ⓘ, details) small and secondary.
 3. **Sidebar dialog (Project Hub) — the reference template.** Large dialog; sidebar with find box, grouped sections; header with
    section title, sub-tabs as segmented control, contextual actions; content in settings groups or tables.
 4. **Console (Superadmin).** Collapsible sidebar with find box and ⌘K; per-page sticky header with

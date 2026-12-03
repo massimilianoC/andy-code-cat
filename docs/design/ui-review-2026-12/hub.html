@@ -1089,5 +1089,9 @@ FindHL({input:document.getElementById('fIn'),count:document.getElementById('fCou
  pageOf:n=>document.getElementById('s-'+n.dataset.sec),
  current:()=>document.querySelector('.pane2.on')});
 </script>
+<script>/* EMBED: opened from the workspace, the same hub without mockup chrome or fake backdrop */
+if(new URLSearchParams(location.search).has('embed')){document.addEventListener('keydown',e=>{if(e.key==='Escape')parent.postMessage('closeHub','*')});document.querySelector('.mk')&&(document.querySelector('.mk').style.display='none');document.querySelectorAll('.bdk').forEach(e=>e.style.display='none');document.querySelectorAll('.view').forEach(v=>v.style.top='0');document.body.style.background='transparent';
+ document.addEventListener('click',e=>{const c=e.target.closest('[data-tip^="Chiudi"],.hclose,[data-close]');if(c)parent.postMessage('closeHub','*')});}
+</script>
 </body>
 </html>
