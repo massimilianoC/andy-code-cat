@@ -133,6 +133,7 @@ import {
     reversePreviewAssetReplacements,
 } from "../features/preview/resolvePreviewAssetUrls";
 import { buildVersionIndex } from "../features/versions/versionNumbering";
+import { useUiBeta } from "@/lib/uiBeta";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
     ssr: false,
@@ -406,6 +407,8 @@ function WorkspacePageContent() {
     // and sub-tab live in `?hub=` while it is open, so a view can be linked.
     const [hubLocation, setHubLocation] = useState<HubLocation>(() => parseHubParam(searchParams?.get("hub")));
     const [hubOpen, setHubOpen] = useState(() => Boolean(searchParams?.get("hub")));
+    // New interface (UI beta): the hub opens with the sidebar layout; costs live in its Costi section.
+    const [uiBeta] = useUiBeta();
     const writeHubParam = useCallback((location: HubLocation | null) => {
         if (typeof window === "undefined") return;
         const params = new URLSearchParams(window.location.search);
@@ -3399,6 +3402,7 @@ function WorkspacePageContent() {
             onDashboard={() => router.push("/dashboard")}
             workMode={workMode}
             onWorkModeChange={setWorkMode}
+            onCostOpen={uiBeta ? () => openProjectHub({ tab: "costi" }) : undefined}
         />
         <div
             className="workspace-shell workspace-shell-resizable"
@@ -4740,6 +4744,7 @@ function WorkspacePageContent() {
             location={hubLocation}
             onNavigate={navigateHub}
             onClose={closeProjectHub}
+            layout={uiBeta ? "sidebar" : "tabs"}
             onRename={(name: string) => setProjectName(name)}
             facts={{
                 presetLabel: presetCatalog.find(p => p.id === projectPresetId)?.labelIt,

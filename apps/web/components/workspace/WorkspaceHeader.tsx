@@ -16,6 +16,11 @@ interface WorkspaceHeaderProps {
     onDashboard: () => void;
     workMode?: "build" | "didactic";
     onWorkModeChange?: (mode: "build" | "didactic") => void;
+    /**
+     * New interface: the cost opens the Project Hub "Costi" section (the one home of costs and the
+     * request log) instead of the cost drawer.
+     */
+    onCostOpen?: () => void;
 }
 
 export function WorkspaceHeader({
@@ -26,6 +31,7 @@ export function WorkspaceHeader({
     onDashboard,
     workMode = "build",
     onWorkModeChange,
+    onCostOpen,
 }: WorkspaceHeaderProps) {
     const { notifications, panelOpen, setPanelOpen } = useNotifications();
 
@@ -87,7 +93,18 @@ export function WorkspaceHeader({
 
             {/* CENTER — total project cost */}
             <div className="workspace-header-center">
-                {totalCostEur > 0 ? (
+                {onCostOpen ? (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="bar"
+                        className="workspace-header-cost bg-transparent tabular-nums"
+                        title="Costi e richieste del progetto · Project Hub"
+                        onClick={onCostOpen}
+                    >
+                        €{totalCostEur.toFixed(2)}
+                    </Button>
+                ) : totalCostEur > 0 ? (
                     <CostBadge
                         amount={totalCostEur}
                         projectId={projectId}
