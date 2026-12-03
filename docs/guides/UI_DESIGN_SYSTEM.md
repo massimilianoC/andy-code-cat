@@ -210,7 +210,11 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | `ProjectCard` | full-bleed image, gradient, status, title, meta, signals, hover actions, ⓘ details | `.pc` |
 | `ProjectActionsMenu` | single list of project actions used by card ⋯ and workspace *Project ▾* | `#c0m`, `#m-proj` |
 | `ModelChip` + `ModelPickerDialog` | compact model selector (Automatico + 5 recent) + full picker dialog | `.model`, `#modelModal` |
-| `ToolDock` | floating, lockable (default locked), draggable by its grip when unlocked | `workspace-alt.html` `.dock` |
+| `ToolDock` | floating, lockable (default locked), draggable by its grip when unlocked; centred on the visible preview; compacts to icons when the preview is narrow; larger on screens ≥ 1600 px | `workspace-alt.html` `.dock` |
+| `PendingChangesPopover` | save / discard (reload) / stay, anchored to the control that triggered it | `.pendpop` |
+| `LeaveGuardDialog` | exit with unsaved changes; mentions background work | `#md-leave` |
+| `ImagesPanel` + `ImageSheet` | page images as large thumbnails + queue; image sheet with AI/gallery/stock/style tabs and review of results | `.imgpanel`, `#md-img` |
+| `CodeDrawer` | Monaco + prompt; position below / right / full / separate window | `.drawer` |
 | `ChatMessage` | user bubble (*Tu*, primary tint, right) vs Andy card (avatar, name, left) | `workspace-alt.html` `.um` / `.am` |
 | `PublishMenu` | publish status, URL, beta URL, copy, slug, update, unpublish | `#m-pub` |
 | `VersionMenu` | version list, activate, recover, delete | `#m-ver` |
@@ -243,7 +247,19 @@ New UI that needs one of these uses it; new UI that needs something else adds it
      Naviga / Seleziona / Modifica, devices, code, prompt; edit-only tools appear in Modifica. A lock
      button: **locked by default** in its default place; unlocked shows a grip (six dots) on the left to
      drag it anywhere; locking again returns it to the default place.
-   - **Code and prompt** open in a drawer from the bottom (below or side by side).
+   - **Code and prompt** (Monaco + composed prompt) open in a drawer with a DevTools-like position
+     control: below · right side · code only · separate window (second screen, "Riporta qui" to dock
+     it back).
+   - **Rail:** 64 px, 20 px icons with a label under each (Chat · Versioni · Impara), then a separator
+     and **Progetto** (opens the Project Hub) — prominent, near the top; collapse at the bottom.
+   - **Images in Modifica:** the dock's *Immagini* button is always visible; outside Modifica it is
+     shown locked and one click enters Modifica. It opens a panel of large thumbnails (filters, re-scan,
+     generation queue). Clicking an image — in the panel or on the page — opens the **image sheet**:
+     large preview + tabs *Genera con AI* (suggested, editable description; model; size; steps; save
+     to) · *Galleria* (recent, project, mine, global, other projects, upload) · *Foto stock* · *Stile*
+     (fit, repeat, filter, opacity, apply current styles). Generation is asynchronous: it continues if
+     the sheet is closed, shows in the panel queue and in notifications, and its result is reviewed
+     side by side (*Approva e applica* · *Rigenera* · *Scarta*). Tools never appear by surprise.
    - **Chat:** the two voices must be unmistakable — the user's messages right-aligned in a primary-tinted
      bubble labelled *Tu*; Andy's replies left-aligned in a surface card with Andy's avatar and name.
      Message text 13.5–14 px. Per-message tools (copy, ⓘ, details) small and secondary.
@@ -263,6 +279,17 @@ New UI that needs one of these uses it; new UI that needs something else adds it
 - **Modes, not toggles:** mutually exclusive states (navigate / select / edit text) are one segmented
   control, and the action that only makes sense in a mode (*Salva versione*) appears only in that mode.
 - **Find before navigate:** every screen with more than ~6 sections has `FindInPage`.
+- **Pending changes guard:** leaving a mode or a place with unsaved changes never loses them silently
+  and never forces a save. In context (a popover anchored to the control that was clicked):
+  *Salva come versione* · *Annulla le modifiche* (reloads the artifact without them) · *Resta*.
+  No changes → switch immediately, no question.
+- **Leaving the project:** any exit (breadcrumb, logo, *Esperto → Nuovo progetto vuoto*, logout) with
+  unsaved changes opens *Stai uscendo dal progetto* (*Salva ed esci* · *Esci senza salvare* · *Resta
+  qui*), and says that running generations continue in the background (notifications). Labels that
+  leave the current project say so ("Nuovo progetto vuoto — esci da questo progetto").
+- **Asynchronous work** (generation, image generation, publish, export): starts, then lives in the
+  notifications and in the queue of the panel where it began; its result asks for review when it
+  replaces something the user made.
 - **Destructive actions:** in the object's ⋯ menu, red, with a confirmation (typed confirmation for
   irreversible data loss).
 - **Empty and error states:** say what happened and the one next step; never a blank panel.

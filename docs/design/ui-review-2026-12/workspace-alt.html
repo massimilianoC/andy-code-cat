@@ -371,7 +371,7 @@
       <div class="wrap">
         <button class="btn" data-menu="m-exp2"><svg class="i s" data-i="code"></svg>Esperto<svg class="i xs muted" data-i="chev"></svg></button>
         <div class="menu r" id="m-exp2" style="min-width:290px">
-          <button class="it"><svg class="i s" data-i="plus"></svg><span><b style="font-weight:500">Progetto vuoto</b><br><small class="faint">Apre subito il workspace</small></span></button>
+          <button class="it" data-leave="Nuovo progetto vuoto"><svg class="i s" data-i="plus"></svg><span><b style="font-weight:500">Nuovo progetto vuoto</b><br><small class="faint">Esci da questo progetto e ne apri uno nuovo</small></span></button>
           <hr>
           <div class="lbl">Template più usati di recente</div>
           <div id="top10"></div>
@@ -486,12 +486,13 @@
   <div class="xbody">
     <!-- rail -->
     <nav class="rail">
-      <button class="ib on tt" data-tip="Chat" data-panel="chat"><svg class="i" data-i="msg"></svg></button>
-      <button class="ib tt" data-tip="Versioni" data-panel="ver"><svg class="i" data-i="history"></svg><span class="cnt">12</span></button>
-      <button class="ib tt" data-tip="Impara (modalità didattica)" data-panel="learn"><svg class="i" data-i="grad"></svg></button>
+      <button class="ib on tt" data-tip="Chat" data-panel="chat"><svg class="i" data-i="msg"></svg><small>Chat</small></button>
+      <button class="ib tt" data-tip="Versioni" data-panel="ver"><svg class="i" data-i="history"></svg><span class="cnt">12</span><small>Versioni</small></button>
+      <button class="ib tt" data-tip="Impara (modalità didattica)" data-panel="learn"><svg class="i" data-i="grad"></svg><small>Impara</small></button>
+      <span class="rsep"></span>
+      <button class="ib tt rproj" data-tip="Progetto: info, dati, analytics, media, impostazioni (Project Hub)" data-hub="info"><svg class="i" data-i="settings"></svg><small>Progetto</small></button>
       <span class="sp"></span>
       <button class="ib tt" data-tip="Comprimi pannello" data-act="collapse"><svg class="i" data-i="panelLeft"></svg></button>
-      <button class="ib tt" data-tip="Project Hub" data-hub="info"><svg class="i" data-i="settings"></svg></button>
     </nav>
 
     <!-- pannello laterale -->
@@ -671,11 +672,13 @@
                 <button class="btn mini pri" data-act="savecode" style="margin:0 4px"><svg class="i xs" data-i="save"></svg>Salva versione</button>
               </span>
               <span class="sep"></span>
+              <span class="faint" style="font-size:12px;margin-right:2px">Posizione</span>
               <div class="seg icons" id="dlayout">
                 <button class="on tt" data-l="below" data-tip="Sotto l'anteprima"><svg class="i xs" data-i="panelBottom"></svg></button>
-                <button class="tt" data-l="side" data-tip="Affiancato (split view)"><svg class="i xs" data-i="cols"></svg></button>
-                <button class="tt" data-l="full" data-tip="Solo codice"><svg class="i xs" data-i="maximize"></svg></button>
+                <button class="tt" data-l="side" data-tip="A destra, come “Ispeziona” di Chrome"><svg class="i xs" data-i="cols"></svg></button>
+                <button class="tt" data-l="full" data-tip="Solo codice, a tutto schermo"><svg class="i xs" data-i="maximize"></svg></button>
               </div>
+              <button class="ib tt" data-tip="Apri in una finestra separata (secondo schermo)" id="undockBtn"><svg class="i xs" data-i="ext"></svg></button>
               <button class="ib tt" data-tip="Chiudi il codice" data-act="closedrawer"><svg class="i xs" data-i="x"></svg></button>
             </div>
           </div>
@@ -698,6 +701,26 @@
         </section>
       </div>
 
+      <!-- pannello immagini (solo in Modifica) -->
+      <aside class="imgpanel" id="imgPanel">
+        <div class="iph"><b>Immagini</b><span class="faint">6</span>
+          <div class="seg" style="margin-left:auto"><button class="on">Tutte</button><button>Immagini</button><button>Sfondi</button></div>
+          <button class="ib tt" data-tip="Rileggi le immagini dall'anteprima"><svg class="i xs" data-i="refresh"></svg></button>
+          <button class="ib tt" data-tip="Chiudi" id="ipClose"><svg class="i xs" data-i="x"></svg></button></div>
+        <div class="ipgrid" id="ipGrid"></div>
+        <div class="ipq" id="ipQueue"></div>
+        <p class="faint" style="font-size:12px;padding:6px 2px 0">Clic su un'immagine (qui o nella pagina) per vederla, cambiarla o rigenerarla. Le generazioni continuano anche se chiudi: le ritrovi qui e nelle notifiche.</p>
+      </aside>
+      <!-- conferma cambio strumento con modifiche in sospeso -->
+      <div class="pendpop" id="pendPop">
+        <div class="pph"><svg class="i s" data-i="alert"></svg><b>Hai modifiche non salvate</b></div>
+        <p id="pendTxt">Hai cambiato 2 testi in Modifica. Cosa vuoi fare prima di passare a <b>Naviga</b>?</p>
+        <div class="ppa">
+          <button class="btn pri" id="ppSave"><svg class="i xs" data-i="save"></svg>Salva come versione</button>
+          <button class="btn" id="ppDiscard" style="color:var(--bad)"><svg class="i xs" data-i="undo"></svg>Annulla le modifiche</button>
+          <button class="btn ghost" id="ppStay">Resta in Modifica</button>
+        </div>
+      </div>
       <!-- dock fluttuante -->
       <div class="dock" id="dock">
         <span class="grip tt" data-tip="Trascina per spostare"><svg viewBox="0 0 8 16" width="8" height="16" fill="currentColor"><circle cx="2" cy="3" r="1.3"/><circle cx="6" cy="3" r="1.3"/><circle cx="2" cy="8" r="1.3"/><circle cx="6" cy="8" r="1.3"/><circle cx="2" cy="13" r="1.3"/><circle cx="6" cy="13" r="1.3"/></svg></span>
@@ -706,15 +729,7 @@
           <button class="tt" data-m="sel" data-tip="Seleziona un elemento e chiedi una modifica mirata in chat"><svg class="i xs" data-i="pointer"></svg>Seleziona</button>
           <button class="tt" data-m="edit" data-tip="Modifica testi e immagini direttamente"><svg class="i xs" data-i="type"></svg>Modifica</button>
         </div>
-        <div class="wrap editonly">
-          <button class="btn ghost" data-menu="m-imgs"><svg class="i xs" data-i="image"></svg>Immagini 6</button>
-          <div class="menu up l" id="m-imgs" style="min-width:250px">
-            <div style="display:flex;align-items:center;gap:4px;padding:4px 4px 6px"><div class="seg"><button class="on">Tutte</button><button>Immagini</button><button>Sfondi</button></div><button class="ib tt" data-tip="Rileggi le immagini dall'anteprima" style="margin-left:auto"><svg class="i xs" data-i="refresh"></svg></button></div>
-            <button class="it"><span style="width:30px;height:20px;border-radius:3px;background:linear-gradient(135deg,#fdba74,#a855f7)"></span>vetrina-tramonto.jpg<span class="k">sfondo</span></button>
-            <button class="it"><span style="width:30px;height:20px;border-radius:3px;background:#f5f5f4"></span>logo-aurora.png<span class="k">img</span></button>
-            <button class="it"><span style="width:30px;height:20px;border-radius:3px;background:#fde68a"></span>torta-nuziale.jpg<span class="k">img</span></button>
-          </div>
-        </div>
+        <button class="btn ghost imgsbtn tt" id="imgsBtn" data-tip="Immagini della pagina · disponibile in Modifica: clic per entrare"><svg class="i xs" data-i="image"></svg>Immagini<span class="ic">6</span></button>
         <button class="btn pri editonly" data-act="saveedit"><svg class="i xs" data-i="save"></svg>Salva come versione</button>
         <span class="sep"></span>
         <div class="seg icons" id="vp">
@@ -771,6 +786,40 @@
   <div class="xdf"><span class="faint" style="font-size:12.5px" id="mpSel">Selezionato: DeepSeek V3.2</span><div class="r"><button class="btn" data-close>Annulla</button><button class="btn pri" data-act="mpuse">Usa questo modello</button></div></div>
 </div></div>
 
+
+<div class="xm" id="md-img"><div class="xd" style="width:min(880px,95vw)">
+  <div class="xdh"><svg class="i s" data-i="image"></svg><b id="imgT">vetrina-tramonto.jpg</b><span class="pill" id="imgK">sfondo · div.hero-media</span><button class="ib" style="margin-left:auto" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdb imggrid">
+    <div class="imgbig" id="imgBig"><span>Anteprima grande</span></div>
+    <div>
+      <div class="seg" id="imgTabs" style="margin-bottom:10px"><button class="on" data-it="ai">Genera con AI</button><button data-it="gal">Galleria</button><button data-it="stock">Foto stock</button><button data-it="style">Stile</button></div>
+      <div class="itp on" data-it="ai">
+        <label class="flb2">Descrizione (suggerita dall'AI, modificabile)</label>
+        <textarea class="ta2">Vetrina di pasticceria al tramonto, luce calda, dolci in primo piano, stile fotografico naturale</textarea>
+        <div class="row3"><label>Modello<select class="selx"><option>FLUX.1 schnell · gratis</option><option>Qwen-Image · €</option></select></label><label>Dimensione<select class="selx"><option>1280 × 720</option><option>1024 × 1024</option><option>720 × 1280</option><option>768 × 768</option><option>512 × 512</option></select></label><label>Passi<select class="selx"><option>4 · veloce</option><option selected>8 · bilanciato</option><option>12 · dettaglio</option></select></label></div>
+        <div class="row3" style="grid-template-columns:1fr auto"><label>Salva in<select class="selx"><option>Progetto</option><option>Le mie immagini</option><option>Globale (admin)</option></select></label></div>
+        <div style="display:flex;gap:6px;margin-top:10px"><button class="btn ghost" data-toast="Nuovo suggerimento AI"><svg class="i xs" data-i="sparkles"></svg>Suggerisci un'altra descrizione</button><button class="btn pri" id="genImg" style="margin-left:auto"><svg class="i xs" data-i="sparkles"></svg>Genera</button></div>
+      </div>
+      <div class="itp" data-it="gal">
+        <div class="seg" style="margin-bottom:8px"><button class="on">Recenti</button><button>Progetto</button><button>Le mie</button><button>Globali</button><button>Altri progetti</button></div>
+        <div class="galg"><i style="background:linear-gradient(135deg,#fdba74,#a855f7)"></i><i style="background:#fde68a"></i><i style="background:linear-gradient(135deg,#fca5a5,#fde68a)"></i><i style="background:#e7e5e4"></i><i style="background:linear-gradient(135deg,#a7f3d0,#60a5fa)"></i><i style="background:#f5d0fe"></i></div>
+        <div style="display:flex;gap:6px;margin-top:10px"><button class="btn ghost"><svg class="i xs" data-i="clip"></svg>Carica dal computer</button><button class="btn pri" style="margin-left:auto" data-toast="Immagine applicata">Usa questa</button></div>
+      </div>
+      <div class="itp" data-it="stock"><p class="muted" style="font-size:13px">Prende una nuova foto dal fornitore stock attivo (Pexels) e la salva nel progetto.</p><button class="btn pri" style="margin-top:10px" data-toast="Nuova foto stock in arrivo: la trovi da approvare"><svg class="i xs" data-i="refresh"></svg>Nuova foto stock</button></div>
+      <div class="itp" data-it="style">
+        <div class="row3"><label>Adattamento<select class="selx"><option>cover</option><option>contain</option><option>auto</option></select></label><label>Ripetizione<select class="selx"><option>no-repeat</option><option>repeat</option><option>repeat-x</option><option>repeat-y</option></select></label><label>Filtro<select class="selx"><option>nessuno</option><option>bianco e nero</option><option>seppia</option><option>contrasto</option><option>sfocatura leggera</option></select></label></div>
+        <label class="flb2" style="margin-top:8px">Opacità</label><input type="range" min="0" max="100" value="100" style="width:100%">
+        <button class="btn" style="margin-top:10px" data-toast="Stili correnti applicati">Applica gli stili attuali</button>
+      </div>
+      <div class="genres" id="genRes"></div>
+    </div>
+  </div>
+</div></div>
+<div class="xm" id="md-leave"><div class="xd" style="width:min(460px,94vw)">
+  <div class="xdh"><svg class="i s" data-i="alert" style="color:var(--warn)"></svg><b>Stai uscendo dal progetto</b></div>
+  <div class="xdb"><p id="leaveTxt">Hai modifiche non salvate in Modifica e nel codice.</p><p class="faint" style="margin-top:8px;font-size:12.5px" id="leaveBg">La generazione in corso continua in background: la ritrovi nelle notifiche 🔔.</p></div>
+  <div class="xdf"><button class="btn ghost" data-close>Resta qui</button><div class="r" style="margin-left:auto;display:flex;gap:6px"><button class="btn" id="leaveNo" style="color:var(--bad)">Esci senza salvare</button><button class="btn pri" id="leaveSave">Salva ed esci</button></div></div>
+</div></div>
 <div class="xm" id="md-hub"><iframe id="hubFrame" title="Project Hub" style="width:100vw;height:100vh;border:0;background:transparent"></iframe></div>
 <div class="xm" id="md-zip"><div class="xd sm">
   <div class="xdh"><svg class="i s" data-i="download"></svg><b>Esporta ZIP</b><button class="ib" data-close><svg class="i s" data-i="x"></svg></button></div>
@@ -978,11 +1027,12 @@ $('#codepre').onmouseup=()=>{const s=getSelection().toString();if(s.length>3){$(
 
 // ── modalità tela ──
 let mode='nav';
-$$('#modes button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$('#modes button').forEach(x=>x.classList.toggle('on',x===b));
+function applyMode(b){mode=b.dataset.m;$$('#modes button').forEach(x=>x.classList.toggle('on',x===b));
  const f=$('#frame');f.classList.toggle('m-sel',mode==='sel');f.classList.toggle('m-edit',mode==='edit');
  $$('#site [data-ed]').forEach(el=>el.contentEditable=mode==='edit');
  $('#dock').classList.toggle('editing',mode==='edit');$('#ihint').classList.toggle('on',mode==='sel'&&!picked);
- $('#imgpop').classList.remove('on');if(mode!=='sel')clearSel();});
+ $('#imgpop').classList.remove('on');if(mode!=='sel')clearSel();if(window.afterMode)afterMode();}
+$$('#modes button').forEach(b=>b.onclick=()=>requestMode(b));
 let picked=null;
 $('#site').addEventListener('click',e=>{
  if(mode==='sel'){const el=e.target.closest('[data-el]');if(!el)return;e.preventDefault();$$('#site .picked').forEach(x=>x.classList.remove('picked'));el.classList.add('picked');picked=el.dataset.el;$('#ihint').classList.remove('on');setCtx('el');$('#ta').focus()}
@@ -1094,7 +1144,7 @@ const MAP=[
 ['Intestazione del workspace (WorkspaceHeader)',[
  ['← Dashboard','Barra globale: logo Andy, e nella barra del workspace il link «Progetti ›»'],
  ['Nome progetto (header)','Barra del workspace: nome del progetto, che è anche il menu del Project Hub'],
- ['Rotella «Configura progetto» (header)','Menu del nome → «Info e impostazioni» e rotella in fondo alla rail'],
+ ['Rotella «Configura progetto» (header)','Rail → «Progetto» (in alto, dopo Impara) e menu del nome: aprono lo stesso Project Hub'],
  ['Interruttore Build / Didact','Rail: «Chat» (Build) e «Impara» (Didattica). Il modello resta quello della sessione in entrambi'],
  ['Badge costo progetto (CostBadge)','Barra del workspace: chip «€ 1,24» con popover di riepilogo'],
  ['Clic sul costo → registro costi','Popover del costo → «Registro costi ›»'],
@@ -1142,11 +1192,11 @@ const MAP=[
  ['Elemento selezionato + «Copia JSON» + ×','Chip viola sopra il testo con «Copia JSON» e ×'],
  ['Selezione di codice (LANG righe a–b) + ×','Chip viola sopra il testo'],
  ['Suggerimento Inspect («Clicca un elemento…»)','Pillola in cima alla tela in modalità «Seleziona»'],
- ['Pannello «Strumenti immagine in EDIT» + Chiudi','Popover vicino all\'immagine cliccata in modalità «Modifica»'],
- ['Gen image AI','Popover immagine → «Genera con AI»'],
- ['Regenerate stock','Popover immagine → «Sostituisci con foto stock»'],
- ['Image Gallery','Popover immagine → «Galleria del progetto»'],
- ['Dialog Strumenti AI immagini (genera, galleria, avanzate: salva in, modello, size, steps, fit, repeat, filtro, opacità, applica stili)','Popover immagine → «Strumenti avanzati…» (stessa modale)'],
+ ['Pannello «Strumenti immagine in EDIT» + Chiudi','Modifica → clic su un\'immagine (nella pagina o nel pannello Immagini) → scheda immagine grande; Chiudi = ×'],
+ ['Gen image AI','Scheda immagine → «Genera con AI» (descrizione suggerita modificabile, modello, dimensione, passi, salva in); generazione in background, risultato da approvare / scartare / rigenerare'],
+ ['Regenerate stock','Scheda immagine → «Foto stock» → Nuova foto stock (da approvare)'],
+ ['Image Gallery','Scheda immagine → «Galleria» (recenti, progetto, le mie, globali, altri progetti, carica)'],
+ ['Dialog Strumenti AI immagini (genera, galleria, avanzate: salva in, modello, size, steps, fit, repeat, filtro, opacità, applica stili)','Scheda immagine: schede Genera con AI · Galleria · Foto stock · Stile (adattamento, ripetizione, filtro, opacità, applica stili attuali)'],
  ['ℹ ultima richiesta (sotto il composer)','Popover del costo → «Ultima richiesta» + «Dettagli richiesta»'],
  ['«optimizer: n run · €»','Popover del costo → riga «Ottimizzatore prompt · n esecuzioni»'],
  ['Cancella prompt','Icona gomma, compare solo con testo'],
@@ -1161,7 +1211,7 @@ const MAP=[
  ['Contesto troppo grande → scegli modello e reinvia','Invariato'],
  ['Errore del provider LLM','Invariato'],
  ['Approvazione dati prima di pubblicare (SiteDataApprovalDialog)','Invariato, parte da «Pubblica»'],
- ['Galleria media (MediaPickerDialog)','Invariata, dal popover immagine'],
+ ['Galleria media (MediaPickerDialog)','Scheda immagine → «Galleria»'],
 ]],
 ['Modalità didattica (DidacticPanel)',[
  ['Scheda Analisi','Rail → Impara → «Analisi»'],
@@ -1199,12 +1249,12 @@ const MAP=[
  ['PREVIEW (+ pallino «anteprima da aggiornare»)','È la tela, sempre visibile; in «Solo codice» compare «Anteprima» con pallino nel dock'],
  ['HTML / CSS / JS','Dock → icona codice: cassetto con schede HTML / CSS / JS'],
  ['🔍 PROMPT','Dock → icona livelli, o scheda «Prompt» nel cassetto'],
- ['Split view','Cassetto → layout «Affiancato»; in più «Sotto» e «Solo codice»',X+': tenere tutti e tre i layout o solo Sotto + Affiancato?'],
+ ['Split view','Cassetto → Posizione: Sotto · A destra (come Ispeziona di Chrome) · Solo codice · Finestra separata'],
  ['◎ Inspect','Dock → «Seleziona»'],
  ['✎ EDIT Light','Dock → «Modifica»'],
  ['💾 Salva EDIT','Dock → «Salva come versione» (solo in Modifica)'],
  ['Etichetta cursore / selezione dell\'editor','Barra di stato in fondo al cassetto'],
- ['PROGETTO (Project Hub)','Menu del nome del progetto (sezione diretta) e rotella sulla rail'],
+ ['PROGETTO (Project Hub)','Rail → «Progetto» e menu del nome: lo stesso Project Hub della dashboard (nessuna copia)'],
 ]],
 ['Banda «pubblicato»',[
  ['Badge live (vN)','Pill «Online · v10» nella barra del workspace e nel popover'],
@@ -1220,7 +1270,7 @@ const MAP=[
  ['Selettore dispositivo Desktop / Tablet 820×1180 / Mobile 390×844','Dock → tre icone (dimensioni nel tooltip)'],
  ['Messaggio «Nessun codice generato»','Invariato sulla tela vuota'],
  ['Overlay «Aggiornamento preview…»','Invariato dentro la cornice'],
- ['Elenco media in EDIT (filtri Immagini / Sfondi, ↻ rileggi, selezione)','Dock → «Immagini 6» (solo in Modifica)'],
+ ['Elenco media in EDIT (filtri Immagini / Sfondi, ↻ rileggi, selezione)','Dock → «Immagini 6» sempre visibile (bloccato fuori da Modifica; un clic entra in Modifica) → pannello con miniature grandi, filtri, rileggi, coda delle generazioni'],
  ['(nuovo) Pagina corrente nei siti multipagina','Menu «Home ▾» nella cornice del browser',X+': esiste già un selettore pagine? Se no, è una funzione nuova'],
 ]],
 ['Editor di codice',[
@@ -1234,6 +1284,12 @@ const MAP=[
  ['Blocchi Vibe, Zero Effort, Generazione, Conversazione','Cassetto → scheda «Prompt», blocchi richiudibili'],
  ['Livelli A–E, W e policy','Dentro il blocco Generazione'],
  ['↻ Ricarica','In cima alla scheda Prompt'],
+]],
+['Novità della revisione del 3 dicembre',[
+ ['Cambio modalità con modifiche non salvate','(nuovo) Popover sulla barra strumenti: Salva come versione · Annulla le modifiche (ricarica l\'anteprima) · Resta in Modifica'],
+ ['Uscita dal progetto con modifiche non salvate (UnsavedEditorDialog)','Finestra «Stai uscendo dal progetto»: Salva ed esci · Esci senza salvare · Resta qui; avvisa che le generazioni in corso continuano nelle notifiche. Vale per ← Progetti, menu Esperto, logo'],
+ ['Esperto → Progetto vuoto','Rinominato «Nuovo progetto vuoto · Esci da questo progetto e ne apri uno nuovo»'],
+ ['Barra strumenti dell\'anteprima','Barra fluttuante più grande, con lucchetto: bloccata di default; sbloccata si trascina dai puntini; ribloccata torna al suo posto. Si compatta se l\'anteprima è stretta'],
 ]],
 ['Project Hub (dialog)',[
  ['Info (nome, tipo, modello, creato, costo, indirizzo, copertina, accessibilità)','Menu del nome → «Info e impostazioni» / «Accessibilità del sito»'],
@@ -1265,7 +1321,7 @@ renderModelMenus();renderVersions();paintIcons();
 /* preview: full space, no box; fixed sizes centred on the neutral platform background */
 .stage{background:var(--bg)!important}
 .canvasw{padding:0!important}
-.bframe{border-radius:0!important;box-shadow:none!important;max-width:none!important}
+.canvasw:not(.fixed) .bframe{border-radius:0!important;box-shadow:none!important}
 .bbar{height:36px;background:#1b1e2b;border-bottom:1px solid var(--border-2);font-size:13px;color:#dfe2ee}
 .canvasw.fixed{padding:24px 24px 96px!important;align-items:flex-start}
 .canvasw.fixed .bframe{border-radius:12px!important;box-shadow:0 0 0 1px var(--border-2),0 20px 60px rgba(0,0,0,.5)!important}
@@ -1293,5 +1349,114 @@ I.unlock='<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 1
  paint();
  const cw=document.querySelector('.canvasw');document.querySelectorAll('#vp [data-vp]').forEach(b=>b.addEventListener('click',()=>cw.classList.toggle('fixed',!!b.dataset.vp)));
 })();</script>
+<style>/* v3-owner-review */
+/* rail */
+.rail{width:64px;gap:4px;padding:10px 0}
+.rail .ib{width:52px;height:50px;flex-direction:column;gap:3px;border-radius:9px;color:#b9bed4}
+.rail .ib svg.i{width:20px;height:20px}
+.rail .ib small{font-size:10.5px;line-height:1;color:inherit}
+.rail .ib{position:relative}.rail .ib .cnt{position:absolute;top:4px;right:7px;left:auto;bottom:auto;width:auto;height:15px;min-width:0;font-size:10px;background:var(--primary);color:#fff;border-radius:99px;padding:0 5px;line-height:15px}
+.rail .ib.on{background:var(--primary-bg);color:#fff}
+.rail .rsep{width:30px;height:1px;background:var(--border-2);margin:4px 0}
+.rail .rproj svg.i{width:26px;height:26px;padding:4px;border-radius:7px;background:var(--surface-3);color:#7dd3fc}
+.rail .rproj:hover svg.i{background:var(--primary);color:#fff}
+/* chat: lighter base, stronger messages */
+.side{background:#191c27!important}
+.cmsgs{background:#191c27}
+.am{background:#262a3b!important;border-color:#3d4460!important;color:#eef0f6!important}
+.um{background:rgba(124,116,255,.26)!important;border-color:rgba(154,148,255,.6)!important;color:#fff!important}
+.cmp{background:#222636!important}
+/* responsive previews: full-bleed only on desktop */
+.canvasw:not(.fixed) .bframe{max-width:none!important}
+.canvasw.fixed .bframe{width:100%}
+/* dock: more presence; larger on big screens */
+.dock{background:rgba(30,33,48,.98)!important;border-color:#5a6283!important}
+.dock .seg{background:#141722}
+@media (min-width:1600px){.dock{padding:8px;gap:8px}.dock .seg button{height:38px;font-size:14px;padding:0 14px}.dock .ib{height:40px;min-width:40px}.dock .btn{height:40px;font-size:14px}.dock svg.i.xs{width:15px;height:15px}}
+.dock.compact .seg button,.dock.compact .imgsbtn{font-size:0;gap:0}.dock.compact .seg button svg,.dock.compact .imgsbtn svg{margin:0}.dock.compact .imgsbtn .ic,.dock.compact .imgsbtn::after{display:none}
+.imgsbtn{position:relative}
+.imgsbtn .ic{font-size:11px;background:var(--surface-3);border-radius:99px;padding:0 6px;margin-left:2px}
+.imgsbtn.locked{opacity:.5}
+.imgsbtn.locked::after{content:"🔒";font-size:10px;margin-left:3px}
+/* images panel */
+.imgpanel{position:absolute;right:12px;top:48px;bottom:84px;width:340px;z-index:25;display:none;flex-direction:column;background:#1e2130;border:1px solid #4a5170;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.55);padding:10px}
+.imgpanel.on{display:flex}
+.iph{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:13px}
+.ipgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:auto}
+.ipt{border-radius:9px;overflow:hidden;border:1px solid var(--border-2);background:var(--bg);text-align:left;cursor:pointer}
+.ipt:hover{border-color:var(--primary)}
+.ipt i{display:block;aspect-ratio:4/3}
+.ipt span{display:block;padding:5px 7px;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ipq{margin-top:8px}
+.ipq .q{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;background:var(--primary-bg);font-size:12.5px;margin-top:6px}
+/* pending-changes popover above the dock */
+.pendpop{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:40;width:420px;display:none;background:#252a3d;border:1px solid var(--warn);border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.6);padding:12px 14px}
+.pendpop.on{display:block}
+.pendpop::after{content:"";position:absolute;left:calc(50% - 7px);bottom:-7px;width:12px;height:12px;background:#252a3d;border-right:1px solid var(--warn);border-bottom:1px solid var(--warn);transform:rotate(45deg)}
+.pph{display:flex;align-items:center;gap:7px;color:var(--warn);font-size:14px;margin-bottom:4px}
+.pendpop p{font-size:13px;color:var(--muted);margin-bottom:10px}
+.ppa{display:flex;gap:6px;flex-wrap:wrap}
+/* image modal */
+.imggrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.imgbig{border-radius:10px;min-height:300px;background:linear-gradient(135deg,#fdba74,#f472b6 70%,#a855f7);display:flex;align-items:flex-end;padding:10px;color:#fff;font-size:12px}
+.itp{display:none}.itp.on{display:block}
+.flb2{display:block;font-size:12px;color:var(--faint);margin-bottom:4px}
+.ta2{width:100%;min-height:80px;background:var(--bg);border:1px solid var(--border-2);border-radius:8px;padding:8px;font-size:13px;color:var(--text);resize:vertical;outline:0}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.row3 label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--faint)}
+.galg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.galg i{aspect-ratio:4/3;border-radius:7px;border:1px solid var(--border-2);cursor:pointer}.galg i:hover{border-color:var(--primary)}
+.genres{margin-top:12px}
+.genres .gr{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-radius:10px;border:1px solid var(--border-2);background:var(--bg)}
+.genres .gr i{aspect-ratio:16/9;border-radius:7px}
+.genres .gr small{font-size:11.5px;color:var(--faint)}
+.genres .ga{display:flex;gap:6px;grid-column:1/-1}
+.undocked{display:flex;align-items:center;gap:8px;position:absolute;left:12px;bottom:84px;z-index:26;padding:6px 10px;border-radius:8px;background:#1e2130;border:1px solid #4a5170;font-size:12.5px}
+</style>
+<script>/* v3-owner-review behaviour */
+(function(){
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let editDirty=0,snapshot=null,pending=null;
+const site=$('#site');
+// snapshot on entering Modifica, count edits
+window.afterMode=function(){const ib=$('#imgsBtn');ib.classList.toggle('locked',mode!=='edit');if(mode==='edit'&&!snapshot){snapshot=site.innerHTML}if(mode!=='edit')$('#imgPanel').classList.remove('on')};
+site.addEventListener('input',()=>{if(mode==='edit')editDirty++});
+window.requestMode=function(b){
+ if(mode==='edit'&&b.dataset.m!=='edit'&&editDirty>0){pending=b;$('#pendTxt').innerHTML=`Hai cambiato ${editDirty} ${editDirty===1?'testo':'testi'} in Modifica. Cosa vuoi fare prima di passare a <b>${b.textContent.trim()}</b>?`;$('#pendPop').classList.add('on');return}
+ applyMode(b);if(b.dataset.m!=='edit'){snapshot=null;editDirty=0}};
+$('#ppStay').onclick=()=>{$('#pendPop').classList.remove('on');pending=null};
+$('#ppSave').onclick=()=>{$('#pendPop').classList.remove('on');editDirty=0;snapshot=null;toastX('Salvata come v13');if(pending)applyMode(pending);pending=null};
+$('#ppDiscard').onclick=()=>{$('#pendPop').classList.remove('on');if(snapshot)site.innerHTML=snapshot;snapshot=null;editDirty=0;const r=$('.refresh');if(r){r.style.display='grid';setTimeout(()=>r.style.display='',500)}toastX('Modifiche annullate: anteprima ricaricata');if(pending)applyMode(pending);pending=null};
+document.addEventListener('click',e=>{if(e.target.closest('[data-act=saveedit]')){editDirty=0;snapshot=site.innerHTML}},true);
+function toastX(t){const d=document.createElement('div');d.className='toast';d.style.display='block';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),1800)}
+// Immagini: always visible, locked outside Modifica
+$('#imgsBtn').classList.add('locked');
+$('#imgsBtn').onclick=e=>{e.stopPropagation();if(mode!=='edit'){const eb=$('#modes [data-m=edit]');requestMode(eb)}$('#imgPanel').classList.toggle('on',mode==='edit'?!$('#imgPanel').classList.contains('on')||true:false)};
+$('#ipClose').onclick=()=>$('#imgPanel').classList.remove('on');
+const IM=[['vetrina-tramonto.jpg','sfondo','linear-gradient(135deg,#fdba74,#f472b6 70%,#a855f7)'],['logo-aurora.png','logo','#f5f5f4'],['torta-nuziale.jpg','immagine','linear-gradient(135deg,#fde68a,#fca5a5)'],['lievitati.jpg','immagine','linear-gradient(135deg,#fcd34d,#b45309)'],['colazioni.jpg','immagine','linear-gradient(135deg,#fed7aa,#f97316)'],['texture-carta.png','sfondo','#e7e5e4']];
+$('#ipGrid').innerHTML=IM.map((m,i)=>`<button class="ipt" data-img="${i}"><i style="background:${m[2]}"></i><span>${m[0]} · ${m[1]}</span></button>`).join('');
+function openImg(i){const m=IM[i];$('#imgT').textContent=m[0];$('#imgK').textContent=m[1];$('#imgBig').style.background=m[2];$('#md-img').classList.add('on')}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-img]');if(t)openImg(+t.dataset.img)});
+// clicking the hero image in Modifica opens the same detail (one place, one container)
+site.addEventListener('click',e=>{if(mode==='edit'&&e.target.closest('#heroImg')){e.stopPropagation();$('#imgpop').classList.remove('on');openImg(0)}},true);
+$$('#imgTabs button').forEach(b=>b.onclick=()=>{$$('#imgTabs button').forEach(x=>x.classList.toggle('on',x===b));$$('.itp').forEach(p=>p.classList.toggle('on',p.dataset.it===b.dataset.it))});
+$('#genImg').onclick=()=>{const q=$('#ipQueue');q.innerHTML='<div class="q"><span class="spin"></span>Generazione: vetrina-tramonto · continua anche se chiudi</div>';$('#genRes').innerHTML='<div class="q" style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)"><span class="spin"></span>Generazione in corso… puoi chiudere: ti avvisiamo nelle notifiche.</div>';
+ setTimeout(()=>{q.innerHTML='<div class="q">✓ Nuova immagine pronta: da approvare <button class="btn mini pri" data-img="0" style="margin-left:auto">Rivedi</button></div>';$('#genRes').innerHTML='<div class="gr"><div><small>Prima</small><i style="display:block;background:linear-gradient(135deg,#fdba74,#f472b6 70%,#a855f7)"></i></div><div><small>Nuova</small><i style="display:block;background:linear-gradient(135deg,#fb923c,#facc15 60%,#fef3c7)"></i></div><div class="ga"><button class="btn pri" data-toast="Immagine approvata e applicata">Approva e applica</button><button class="btn" id="regen">Rigenera</button><button class="btn ghost" style="color:var(--bad)" data-toast="Scartata: resta quella di prima">Scarta</button></div></div>'},2200)};
+// drawer: separate window
+$('#undockBtn').onclick=()=>{const w=window.open('','andy-code','width=900,height=700');if(w){w.document.write('<title>Codice · Pasticceria Aurora · v12</title><body style="margin:0;background:#0b0d12;color:#b8c0e0;font:13px/1.6 ui-monospace,monospace"><div style="padding:8px 12px;background:#0f1117;border-bottom:1px solid #2f3448;font-family:Inter,sans-serif">HTML · CSS · JS · Prompt — finestra separata (sincronizzata con il workspace)</div><pre style="padding:12px 16px">'+$('#codepre').textContent.replace(/</g,'&lt;')+'</pre></body>')}
+ $('#drawer').style.display='none';const u=document.createElement('div');u.className='undocked';u.innerHTML='<svg class="i xs" data-i="ext"></svg>Codice in una finestra separata <button class="btn mini">Riporta qui</button>';u.querySelector('button').onclick=()=>{u.remove();$('#drawer').style.display='';w&&w.close()};$('.stagemain').appendChild(u);paintIcons(u)};
+// leaving the project: guard
+function anyDirty(){return editDirty>0||$('#dirty')?.classList.contains('on')}
+document.addEventListener('click',e=>{const l=e.target.closest('[data-leave],.crumb a,.crumb button,[data-act=back]');if(!l)return;if(!anyDirty())return;e.preventDefault();e.stopPropagation();
+ const parts=[];if(editDirty)parts.push(`${editDirty} ${editDirty===1?'testo modificato':'testi modificati'} in Modifica`);if($('#dirty')?.classList.contains('on'))parts.push('modifiche al codice');
+ $('#leaveTxt').textContent='Non hai salvato: '+parts.join(' e ')+'.';$('#md-leave').classList.add('on');closeMenus&&closeMenus()},true);
+$('#leaveNo').onclick=()=>{$('#md-leave').classList.remove('on');toastX('Uscito senza salvare (mockup)')};
+$('#leaveSave').onclick=()=>{$('#md-leave').classList.remove('on');editDirty=0;toastX('Salvato come v13, uscita (mockup)')};
+paintIcons();
+})();
+</script>
+<script>/* keep the locked dock centred on the visible preview */
+(function(){const d=document.getElementById('dock');function place(){if(d.classList.contains('unlocked'))return;const c=document.querySelector('.canvasw').getBoundingClientRect(),p=d.offsetParent.getBoundingClientRect();d.classList.remove('compact');d.style.left=(c.left-p.left+c.width/2)+'px';if(d.offsetWidth+24>c.width)d.classList.add('compact')}
+window.addEventListener('resize',place);document.addEventListener('click',()=>setTimeout(place,60));setTimeout(place,50);
+document.getElementById('lockBtn').addEventListener('click',()=>setTimeout(place,10))})();</script>
 </body>
 </html>
