@@ -266,6 +266,7 @@ table.ft2{width:100%;border-collapse:collapse;font-size:12.5px}
     <div class="nlbl">Risultati</div>
     <button class="nav" data-sec="analytics"><svg class="i s" data-i="chart"></svg>Analytics</button>
     <button class="nav" data-sec="media"><svg class="i s" data-i="image"></svg>Media<span class="c">14</span></button>
+    <button class="nav" data-sec="costi"><svg class="i s" data-i="euro"></svg>Costi<span class="c">€1,24</span></button>
     <div class="nlbl">Progetto</div>
     <button class="nav" data-sec="impost"><svg class="i s" data-i="cog"></svg>Impostazioni</button>
     <div class="sfoot"><span class="kbd">↑↓</span> naviga <span class="kbd">Esc</span> chiudi</div>
@@ -289,7 +290,7 @@ table.ft2{width:100%;border-collapse:collapse;font-size:12.5px}
          <button class="ib sm tt" data-tip="Aggiorna"><svg class="i s" data-i="refresh"></svg></button>
          <span class="sep"></span>
        </span>
-       <a class="btn ghost sm" href="#" style="text-decoration:none"><svg class="i xs" data-i="ext"></svg>Apri il sito</a>
+       <a class="btn ghost sm tt" href="https://example.com" target="_blank" rel="noopener" data-tip="Nuova scheda · sito pubblicato aurora.andy.site (se non è pubblicato: anteprima interna)" style="text-decoration:none"><svg class="i xs" data-i="ext"></svg>Apri il sito ↗</a>
        <button class="ib tt" data-tip="Chiudi (Esc)"><svg class="i" data-i="x"></svg></button>
      </div>
      <span class="note" style="top:52px;right:12px;width:220px">Aggiorna e “Tempo reale” restano condivisi da Dati e Analytics, ma compatti nell'intestazione e visibili solo lì. “Apri il sito” è sempre a portata di mano.</span>
@@ -538,7 +539,7 @@ table.ft2{width:100%;border-collapse:collapse;font-size:12.5px}
       </div>
       <span class="note" style="top:380px;left:40px">Pagine, moduli ed errori: da 3 colonne in una scheda separata a 4 box piccoli accanto alla provenienza, sotto lo stesso grafico.</span>
 
-      <div class="sh" style="margin-top:24px"><h4>Costi AI del progetto</h4></div>
+      <div class="sh" style="margin-top:24px"><h4>Costi AI del progetto</h4></div><button class="kpi" style="width:100%;text-align:left;cursor:pointer" onclick="go('costi')"><div class="l">Totale €1.24 · 42 richieste</div><div class="h">Dettaglio e registro in «Costi e richieste» ›</div></button><div style="display:none">
       <div class="kpis">
         <div class="kpi" style="cursor:pointer"><div class="l">Costo totale <svg class="i xs" data-i="chr"></svg></div><div class="v">€1.24</div><div class="h">apre il registro dei costi</div></div>
         <div class="kpi"><div class="l">Generazione immagini</div><div class="v">€0.36</div><div class="h">9 run</div></div>
@@ -551,6 +552,7 @@ table.ft2{width:100%;border-collapse:collapse;font-size:12.5px}
     </div>
 
     <!-- ── MEDIA ── -->
+</div>
     <div class="pane2" id="s-media">
       <div class="tbar">
         <div class="chips" id="mChips"><button class="chip on" data-f="all">Tutti 14</button><button class="chip" data-f="up">Caricati 8</button><button class="chip" data-f="web">Da web 2</button><button class="chip" data-f="gen">Generati 4</button></div>
@@ -567,6 +569,27 @@ table.ft2{width:100%;border-collapse:collapse;font-size:12.5px}
     </div>
 
     <!-- ── IMPOSTAZIONI ── -->
+    <div class="pane2" id="s-costi">
+      <div class="kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px">
+        <div class="kpi"><div class="l">Totale progetto</div><div class="v">€1.24</div><div class="h">42 richieste</div></div>
+        <div class="kpi"><div class="l">Chat e generazioni</div><div class="v">€0.98</div><div class="h">31 richieste</div></div>
+        <div class="kpi"><div class="l">Immagini AI</div><div class="v">€0.20</div><div class="h">8 immagini</div></div>
+        <div class="kpi"><div class="l">Ottimizzatore prompt</div><div class="v">€0.06</div><div class="h">3 esecuzioni</div></div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+        <div class="chips"><button class="chip on">Tutte</button><button class="chip">Generazioni</button><button class="chip">Modifiche mirate</button><button class="chip">Immagini</button><button class="chip">Ottimizzatore</button><button class="chip">Errori</button></div>
+        <button class="ib tt" data-tip="Esporta CSV" style="margin-left:auto"><svg class="i s" data-i="download"></svg></button>
+      </div>
+      <div class="tw"><table class="tb" id="reqTb"><thead><tr><th>Quando</th><th>Tipo</th><th>Modello</th><th class="num">Token</th><th class="num">Tempo</th><th class="num">Costo</th><th>Esito</th></tr></thead><tbody>
+        <tr data-req="1"><td>3 dic, 14:32</td><td>Modifica mirata · h2.hero-title</td><td>DeepSeek V3.2</td><td class="num">3.104</td><td class="num">9 s</td><td class="num">€0.010</td><td><span class="pill ok">v12</span></td></tr>
+        <tr data-req="2"><td>3 dic, 11:05</td><td>Generazione</td><td>MiniMax M3</td><td class="num">14.210</td><td class="num">38 s</td><td class="num">€0.031</td><td><span class="pill ok">v11 · 3/3 media</span></td></tr>
+        <tr data-req="3"><td>3 dic, 11:04</td><td>Ottimizzatore prompt</td><td>Qwen3 8B</td><td class="num">1.880</td><td class="num">4 s</td><td class="num">€0.002</td><td><span class="pill">ok</span></td></tr>
+        <tr data-req="4"><td>3 dic, 10:58</td><td>Immagine · vetrina-tramonto</td><td>FLUX.1 schnell</td><td class="num">—</td><td class="num">12 s</td><td class="num">€0.000</td><td><span class="pill ok">applicata</span></td></tr>
+        <tr data-req="5"><td>2 dic, 18:40</td><td>Generazione</td><td>MiniMax M3</td><td class="num">13.900</td><td class="num">—</td><td class="num">€0.018</td><td><span class="pill bad">interrotta</span></td></tr>
+      </tbody></table></div>
+      <p class="hint" style="margin-top:10px">Un clic su una riga apre l'esito completo: media risolti, artefatto, traccia tecnica e costi. È lo stesso dettaglio che si apre da «Dettagli» sotto ogni risposta della chat.</p>
+      <span class="note" style="top:0;right:0;width:250px">Costi e registro delle richieste in un'unica sezione: il chip € del workspace, «Dettagli» sotto ogni risposta e i costi AI di Analytics aprono tutti questa pagina.</span>
+    </div>
     <div class="pane2 narrow" id="s-impost">
       <div class="sh"><h4>Servizio moduli</h4><span>Le modifiche arrivano al sito pubblicato alla prossima pubblicazione.</span></div>
       <div class="rows">
@@ -975,7 +998,7 @@ $('#urlCancel').onclick=()=>$('#urlRow').style.display='none';
 paintIcons();
 
 // ── navigation ──
-const TITLES={info:'Info',brief:'Brief e stile',dati:'Dati',analytics:'Analytics',media:'Media',impost:'Impostazioni'};
+const TITLES={info:'Info',brief:'Brief e stile',dati:'Dati',analytics:'Analytics',media:'Media',costi:'Costi e richieste',impost:'Impostazioni'};
 function closeSheets(){$$('.sheet').forEach(s=>s.classList.remove('on'))}
 function go(sec,sub){
  closeSheets();closeMenus();
@@ -1064,7 +1087,7 @@ paintIcons();
 .nav .c.new{color:#fff;background:var(--primary)}
 .nav[data-sec="info"] svg.i{color:#7dd3fc}.nav[data-sec="brief"] svg.i{color:#fbbf24}
 .nav[data-sub="moduli"] svg.i{color:#34d399}.nav[data-sub="arcade"] svg.i{color:#f472b6}.nav[data-sub="record"] svg.i{color:#a78bfa}.nav[data-sub="export"] svg.i{color:#94a3b8}
-.nav[data-sec="analytics"] svg.i{color:#60a5fa}.nav[data-sec="media"] svg.i{color:#fb923c}.nav[data-sec="impost"] svg.i{color:#cbd5e1}
+.nav[data-sec="analytics"] svg.i{color:#60a5fa}.nav[data-sec="costi"] svg.i{color:#fbbf24}.nav[data-sec="media"] svg.i{color:#fb923c}.nav[data-sec="impost"] svg.i{color:#cbd5e1}
 .nav.on svg.i{color:#fff !important}
 .proj b{font-size:14px}
 </style>
@@ -1090,8 +1113,40 @@ FindHL({input:document.getElementById('fIn'),count:document.getElementById('fCou
  current:()=>document.querySelector('.pane2.on')});
 </script>
 <script>/* EMBED: opened from the workspace, the same hub without mockup chrome or fake backdrop */
-if(new URLSearchParams(location.search).has('embed')){document.addEventListener('keydown',e=>{if(e.key==='Escape')parent.postMessage('closeHub','*')});document.querySelector('.mk')&&(document.querySelector('.mk').style.display='none');document.querySelectorAll('.bdk').forEach(e=>e.style.display='none');document.querySelectorAll('.view').forEach(v=>v.style.top='0');document.body.style.background='transparent';
- document.addEventListener('click',e=>{const c=e.target.closest('[data-tip^="Chiudi"],.hclose,[data-close]');if(c)parent.postMessage('closeHub','*')});}
+if(new URLSearchParams(location.search).has('embed')){document.querySelector('.mk')&&(document.querySelector('.mk').style.display='none');document.querySelectorAll('.bdk').forEach(e=>e.style.display='none');document.querySelectorAll('.view').forEach(v=>v.style.top='0');document.body.style.background='transparent';
+}
 </script>
+<style>/* v4: fit the viewport, one scroll only */
+html,body{overflow:hidden}
+.view{overflow:hidden!important}
+.hub{top:50%!important;transform:translate(-50%,-50%)!important;height:min(860px,calc(100vh - 30px - 40px))!important}
+.tw{overflow-x:auto;overflow-y:visible}
+.hside{overflow:hidden}
+.pane2{padding-bottom:28px}
+#reqTb{width:100%;border-collapse:collapse;font-size:13px}
+#reqTb th{text-align:left;font-weight:500;color:var(--faint);font-size:12px;padding:10px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+#reqTb td{padding:11px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+#reqTb tr:last-child td{border-bottom:0}#reqTb tbody tr:hover td{background:var(--surface-2)}
+#reqTb .num{text-align:right;font-variant-numeric:tabular-nums}
+/* leave-with-changes confirm inside the hub */
+.hconf{position:absolute;inset:0;z-index:80;display:none;place-items:center;background:rgba(5,6,10,.55)}
+.hconf.on{display:grid}
+.hconf>div{width:400px;background:var(--surface-2);border:1px solid var(--warn);border-radius:12px;padding:14px 16px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.hconf b{color:var(--warn);font-size:14px}.hconf p{font-size:13px;color:var(--muted);margin:6px 0 12px}
+</style>
+<div class="hconf" id="hConf"><div><b>Modifiche non salvate</b><p>Hai modifiche non salvate in questa sezione. Chiudendo le perdi.</p><div style="display:flex;gap:6px"><button class="btn pri sm" id="hcSave">Salva e chiudi</button><button class="btn sm" id="hcDrop" style="color:var(--bad)">Chiudi senza salvare</button><button class="btn ghost sm" id="hcStay" style="margin-left:auto">Resta</button></div></div></div>
+<script>/* v4: close on click outside / Esc only if nothing is unsaved */
+(function(){const conf=document.getElementById('hConf');
+ function dirty(){return [...document.querySelectorAll('.savebar')].some(s=>getComputedStyle(s).display!=='none'&&!s.classList.contains('always'))}
+ function doClose(){if(window.parent!==window)parent.postMessage('closeHub','*');else{const t=document.createElement('div');t.textContent='Project Hub chiuso (mockup)';t.style.cssText='position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#000;color:#fff;padding:7px 12px;border-radius:8px;z-index:999';document.body.appendChild(t);setTimeout(()=>t.remove(),1500)}}
+ window.requestHubClose=function(){if(dirty())conf.classList.add('on');else doClose()};
+ document.addEventListener('mousedown',e=>{if(conf.classList.contains('on'))return;if(e.target.closest('.hub,.mk,.menu,.sheet,.xm,.modal'))return;requestHubClose()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('.menu.open'))requestHubClose()},true);
+ document.addEventListener('click',e=>{if(e.target.closest('[data-tip^="Chiudi"]')){e.stopImmediatePropagation();requestHubClose()}},true);
+ document.getElementById('hcStay').onclick=()=>conf.classList.remove('on');
+ document.getElementById('hcDrop').onclick=()=>{conf.classList.remove('on');doClose()};
+ document.getElementById('hcSave').onclick=()=>{conf.classList.remove('on');document.querySelectorAll('.savebar').forEach(s=>s.style.display='none');doClose()};
+ document.querySelectorAll('#reqTb tr[data-req]').forEach(r=>r.style.cursor='pointer');
+})();</script>
 </body>
 </html>

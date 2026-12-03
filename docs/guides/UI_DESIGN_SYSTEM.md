@@ -290,6 +290,18 @@ New UI that needs one of these uses it; new UI that needs something else adds it
 - **Asynchronous work** (generation, image generation, publish, export): starts, then lives in the
   notifications and in the queue of the panel where it began; its result asks for review when it
   replaces something the user made.
+- **Dismissing overlays:** a menu, popover, sheet or dialog closes on click outside and on Esc **only
+  when it holds no unsaved input**; otherwise the same guard as above asks first (*Salva e chiudi* ·
+  *Chiudi senza salvare* · *Resta*). Never close and lose silently.
+- **Fixed overlay size:** a dialog with tabs keeps one size for all its tabs (content scrolls inside
+  the active tab); it never resizes when the user switches tab.
+- **One scroll per screen:** a page or overlay fits the viewport; only one region scrolls (the main
+  content). No nested scrollbars except data tables wider than the area (horizontal only) and long
+  code. Check heights at 1440×900 and 1280×720.
+- **Alignment:** items in a bar share one vertical centre and one height (chips 24 px, controls 32 px).
+- **Leaving the context:** a link that opens the site from inside the workspace or the hub opens a
+  new tab (`↗`), the published URL if published, otherwise the internal preview. In the dashboard it
+  may open in place.
 - **Destructive actions:** in the object's ⋯ menu, red, with a confirmation (typed confirmation for
   irreversible data loss).
 - **Empty and error states:** say what happened and the one next step; never a blank panel.
@@ -318,6 +330,32 @@ Every redesign (and every new feature that moves existing controls) ships with:
    - [ ] Map of moved controls attached; DA DECIDERE items listed
    - [ ] Mobile checked (until §9 is defined: no horizontal overflow at 390 px)
 
+### 7.1 Single home for each kind of information
+
+| Information | Its only home | Entry points (all open the home, never a copy) |
+| --- | --- | --- |
+| Project info, brief, data, analytics, media, settings | Project Hub sections | rail *Progetto*, project-name menu, dashboard card |
+| Costs and request log (per-request outcome, trace, tokens, cost) | Project Hub → **Costi** | workspace € chip, *Dettagli* under each chat answer, Analytics cost card |
+| Notifications and background work | Notification bell panel | toasts link to it |
+| Image replace/edit | Image sheet | *Modifica o sostituisci* on hover over an image in Modifica, Images panel |
+
+### 7.2 Image sheet — sources and engines
+
+*Sostituisci* has four sources, each with dedicated controls: **Libreria** (recent, project, mine,
+global, other projects) · **Foto libere** (licensed stock provider chosen among the configured ones:
+Pexels, Pixabay, Unsplash, LoremFlickr, Picsum; author and licence stored with the asset; *Trova
+un'altra foto*) · **Genera con AI** (engine: SiliconFlow, OpenRouter, and — when available — ComfyUI
+cloud and a local engine; model, size, steps, editable AI-suggested description, save scope) ·
+**Carica**. *Modifica* holds fit, repeat, filter, opacity and *Applica gli stili attuali*. Every new
+image is shown before/after with *Approva e applica* · *Rigenera / Un'altra* · *Scarta*.
+
+### 7.3 Composer copy
+
+The composer shows only what the user acts on: attach, voice, model chip, send. The model chip's
+**Automatico** means "the models configured by the administrator for each step (superadmin preset)";
+its menu states that as a subtitle. No internal terms in the UI ("pipeline" → not shown; the prompt
+optimiser is called *Ottimizzatore*). Counters and hints live in tooltips, not under the box.
+
 ---
 
 ## 9. Open items
@@ -329,6 +367,8 @@ Every redesign (and every new feature that moves existing controls) ships with:
   paws, half-closed eyes, cream muzzle and chest, teal neckerchief, tail on the left).
 - **Tailwind additions:** `warning` colour, the `fontSize` scale of §4.2, `Button` sizes `xs` and
   `icon-sm`.
+- **Image engines:** ComfyUI cloud and a local engine are shown in the mockup as *nuovo*; they need a
+  backend connector before they appear in the product. Hide engines that are not configured.
 - **Last-modified date for projects:** the API exposes only `createdAt`; sorting by last change needs
   an `updatedAt`.
 

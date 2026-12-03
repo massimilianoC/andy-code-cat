@@ -429,26 +429,7 @@
 
     <div class="xr">
       <div class="wrap">
-        <button class="costc tt" data-tip="Costi del progetto" data-menu="m-cost"><svg class="i xs" data-i="euro"></svg>1,24</button>
-        <div class="menu r pop" id="m-cost" style="min-width:300px">
-          <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px"><b style="font-size:14px">Costo progetto</b><span style="margin-left:auto;font-size:16px;font-weight:600">€ 1,24</span></div>
-          <dl class="kv">
-            <dt>Chat e generazioni</dt><dd>€ 0,98</dd>
-            <dt>Ottimizzatore prompt · 3 esecuzioni</dt><dd>€ 0,06</dd>
-            <dt>Immagini AI</dt><dd>€ 0,20</dd>
-          </dl>
-          <div class="sec">Ultima richiesta</div>
-          <dl class="kv">
-            <dt>Modello</dt><dd>OpenRouter · deepseek-v3.2</dd>
-            <dt>Token</dt><dd>14.210 (prompt 11.902)</dd>
-            <dt>Media</dt><dd>3/3 risolti</dd>
-            <dt>Tempo · costo</dt><dd>38 s · € 0,031</dd>
-          </dl>
-          <div style="display:flex;gap:6px;margin-top:10px">
-            <button class="btn mini" data-open="md-insight">Dettagli richiesta</button>
-            <button class="btn mini pri" data-open="md-ledger" style="margin-left:auto">Registro costi<svg class="i xs" data-i="chevr"></svg></button>
-          </div>
-        </div>
+        <button class="costc tt" data-tip="Costi e richieste del progetto · apre il Project Hub" data-hub="costi"><svg class="i xs" data-i="euro"></svg>1,24</button>
       </div>
       <span class="sep"></span>
       <div class="wrap">
@@ -510,7 +491,7 @@
               <button class="ib tt" data-tip="Copia messaggio" data-act="copymsg"><svg class="i xs" data-i="copy"></svg></button>
               <div class="wrap"><button class="ib" data-menu="mm1"><svg class="i xs" data-i="info"></svg>3/3 media</button>
                 <div class="menu l up metam" id="mm1"><div class="lbl" style="padding:0 0 5px">Dettagli richiesta</div><dl class="kv"><dt>Flusso</dt><dd>Generazione</dd><dt>Provider</dt><dd>OpenRouter</dd><dt>Modello</dt><dd>deepseek-v3.2</dd><dt>Motivo fine</dt><dd>stop</dd><dt>Token</dt><dd>21.540</dd><dt>Tempo</dt><dd>52 s</dd><dt>Costo</dt><dd>€ 0,044</dd><dt>Parse strutturato</dt><dd>✓ valido</dd></dl></div></div>
-              <button class="ib" data-open="md-insight">Dettagli</button>
+              <button class="ib tt" data-hub="costi" data-tip="Esito, traccia e costi della richiesta (Project Hub → Costi e richieste)">Dettagli</button>
             </div>
           </div>
           <div class="um">Il titolo dell'hero più corto e caldo.</div>
@@ -521,7 +502,7 @@
               <button class="ib tt" data-tip="Copia messaggio" data-act="copymsg"><svg class="i xs" data-i="copy"></svg></button>
               <div class="wrap"><button class="ib" data-menu="mm2"><svg class="i xs" data-i="info"></svg>info</button>
                 <div class="menu l up metam" id="mm2"><div class="lbl" style="padding:0 0 5px">Dettagli richiesta</div><dl class="kv"><dt>Flusso</dt><dd>Focus patch</dd><dt>Target</dt><dd>h2.hero-title</dd><dt>Modello</dt><dd>deepseek-v3.2</dd><dt>Token</dt><dd>14.210</dd><dt>Costo</dt><dd>€ 0,031</dd></dl></div></div>
-              <button class="ib" data-open="md-insight">Dettagli</button>
+              <button class="ib tt" data-hub="costi" data-tip="Esito, traccia e costi della richiesta (Project Hub → Costi e richieste)">Dettagli</button>
             </div>
           </div>
           <div class="um">Genera una foto della vetrina al tramonto.</div>
@@ -557,7 +538,7 @@
               <button class="mchip" data-menu="m-model" id="mchip"><svg class="i xs" data-i="cpu"></svg><span id="mchipL">DeepSeek V3.2</span><span class="tier" id="mchipT">€</span><svg class="i xs" data-i="chev"></svg></button>
               <div class="menu l up mmenu" id="m-model"></div>
             </div>
-            <span class="pipe tt" id="pipeChip" data-tip="Modello preconfigurato dalla pipeline per i prossimi messaggi">Pipeline</span>
+            
             <button class="autot on tt" id="autoBtn" data-tip="Auto-ottimizzazione attiva: il prompt viene migliorato prima dell'invio (usa OpenRouter · deepseek-v3.2)"><svg class="i xs" data-i="sparkles"></svg>Auto</button>
             <button class="optb tt" id="optBtn" data-tip="Ottimizza ora con OpenRouter · deepseek-v3.2"><svg class="i xs" data-i="wand"></svg>Ottimizza</button>
             <button class="restb" id="restBtn"><svg class="i xs" data-i="undo"></svg>Originale</button>
@@ -565,7 +546,7 @@
             <button class="sendb tt" id="sendBtn" data-tip="Invia (Invio) · a capo con Maiusc+Invio"><svg class="i s" data-i="up"></svg></button>
           </div>
         </div>
-        <div class="cmeta"><span>2/10 allegati nel progetto</span><span style="margin-left:auto">Invio per inviare</span></div>
+        
       </div>
 
       <!-- VERSIONI -->
@@ -788,24 +769,40 @@
 
 
 <div class="xm" id="md-img"><div class="xd" style="width:min(880px,95vw)">
-  <div class="xdh"><svg class="i s" data-i="image"></svg><b id="imgT">vetrina-tramonto.jpg</b><span class="pill" id="imgK">sfondo · div.hero-media</span><button class="ib" style="margin-left:auto" data-close><svg class="i s" data-i="x"></svg></button></div>
+  <div class="xdh"><svg class="i s" data-i="image"></svg><b id="imgT">vetrina-tramonto.jpg</b><span class="pill" id="imgK">sfondo · div.hero-media</span><span class="faint" style="font-size:12.5px;margin-left:6px">Modifica o sostituisci</span><button class="ib" style="margin-left:auto" data-close><svg class="i s" data-i="x"></svg></button></div>
   <div class="xdb imggrid">
     <div class="imgbig" id="imgBig"><span>Anteprima grande</span></div>
     <div>
-      <div class="seg" id="imgTabs" style="margin-bottom:10px"><button class="on" data-it="ai">Genera con AI</button><button data-it="gal">Galleria</button><button data-it="stock">Foto stock</button><button data-it="style">Stile</button></div>
-      <div class="itp on" data-it="ai">
-        <label class="flb2">Descrizione (suggerita dall'AI, modificabile)</label>
-        <textarea class="ta2">Vetrina di pasticceria al tramonto, luce calda, dolci in primo piano, stile fotografico naturale</textarea>
-        <div class="row3"><label>Modello<select class="selx"><option>FLUX.1 schnell · gratis</option><option>Qwen-Image · €</option></select></label><label>Dimensione<select class="selx"><option>1280 × 720</option><option>1024 × 1024</option><option>720 × 1280</option><option>768 × 768</option><option>512 × 512</option></select></label><label>Passi<select class="selx"><option>4 · veloce</option><option selected>8 · bilanciato</option><option>12 · dettaglio</option></select></label></div>
-        <div class="row3" style="grid-template-columns:1fr auto"><label>Salva in<select class="selx"><option>Progetto</option><option>Le mie immagini</option><option>Globale (admin)</option></select></label></div>
-        <div style="display:flex;gap:6px;margin-top:10px"><button class="btn ghost" data-toast="Nuovo suggerimento AI"><svg class="i xs" data-i="sparkles"></svg>Suggerisci un'altra descrizione</button><button class="btn pri" id="genImg" style="margin-left:auto"><svg class="i xs" data-i="sparkles"></svg>Genera</button></div>
+      <div class="seg" id="imgTabs" style="margin-bottom:10px"><button class="on" data-it="rep">Sostituisci</button><button data-it="style">Modifica</button></div>
+      <div class="itp on" data-it="rep">
+        <div class="srcs" id="srcs">
+          <button class="on" data-src="lib"><b>Libreria</b><small>progetto, mie, globali</small></button>
+          <button data-src="free"><b>Foto libere</b><small>licenza libera</small></button>
+          <button data-src="ai"><b>Genera con AI</b><small>scegli il motore</small></button>
+          <button data-src="up"><b>Carica</b><small>dal computer</small></button>
+        </div>
+        <div class="src" data-src="lib">
+          <div class="seg" style="margin-bottom:8px"><button class="on">Recenti</button><button>Progetto</button><button>Le mie</button><button>Globali</button><button>Altri progetti</button></div>
+          <div class="galg"><i style="background:linear-gradient(135deg,#fdba74,#a855f7)"></i><i style="background:#fde68a"></i><i style="background:linear-gradient(135deg,#fca5a5,#fde68a)"></i><i style="background:#e7e5e4"></i><i style="background:linear-gradient(135deg,#a7f3d0,#60a5fa)"></i><i style="background:#f5d0fe"></i></div>
+        </div>
+        <div class="src" data-src="free" style="display:none">
+          <label class="flb2">Fonte</label>
+          <div class="seg" style="margin-bottom:8px"><button class="on">Pexels</button><button>Pixabay</button><button>Unsplash</button><button>LoremFlickr</button><button>Picsum</button></div>
+          <label class="flb2">Cerca</label><textarea class="ta2" style="min-height:44px">pasticceria vetrina tramonto</textarea>
+          <button class="btn pri" style="margin-top:8px" id="genStock"><svg class="i xs" data-i="refresh"></svg>Trova un'altra foto</button>
+          <p class="faint" style="font-size:12px;margin-top:6px">Foto con licenza che ne consente l'uso; autore e licenza vengono salvati con l'immagine.</p>
+        </div>
+        <div class="src" data-src="ai" style="display:none">
+          <label class="flb2">Motore</label>
+          <div class="seg" style="margin-bottom:8px;flex-wrap:wrap"><button class="on">SiliconFlow</button><button>OpenRouter</button><button>ComfyUI cloud<span class="new">nuovo</span></button><button>Locale<span class="new">nuovo</span></button></div>
+          <label class="flb2">Descrizione (suggerita dall'AI, modificabile)</label>
+          <textarea class="ta2">Vetrina di pasticceria al tramonto, luce calda, dolci in primo piano, stile fotografico naturale</textarea>
+          <div class="row3"><label>Modello<select class="selx"><option>FLUX.1 schnell · gratis</option><option>Qwen-Image · €</option></select></label><label>Dimensione<select class="selx"><option>1280 × 720</option><option>1024 × 1024</option><option>720 × 1280</option><option>768 × 768</option><option>512 × 512</option></select></label><label>Passi<select class="selx"><option>4 · veloce</option><option selected>8 · bilanciato</option><option>12 · dettaglio</option></select></label></div>
+          <div class="row3" style="grid-template-columns:1fr"><label>Salva in<select class="selx"><option>Progetto</option><option>Le mie immagini</option><option>Globale (admin)</option></select></label></div>
+          <div style="display:flex;gap:6px;margin-top:10px"><button class="btn ghost" data-toast="Nuovo suggerimento AI"><svg class="i xs" data-i="sparkles"></svg>Altra descrizione</button><button class="btn pri" id="genImg" style="margin-left:auto"><svg class="i xs" data-i="sparkles"></svg>Genera</button></div>
+        </div>
+        <div class="src" data-src="up" style="display:none"><div class="ph" style="padding:30px">Trascina qui un'immagine o <u>scegli un file</u></div></div>
       </div>
-      <div class="itp" data-it="gal">
-        <div class="seg" style="margin-bottom:8px"><button class="on">Recenti</button><button>Progetto</button><button>Le mie</button><button>Globali</button><button>Altri progetti</button></div>
-        <div class="galg"><i style="background:linear-gradient(135deg,#fdba74,#a855f7)"></i><i style="background:#fde68a"></i><i style="background:linear-gradient(135deg,#fca5a5,#fde68a)"></i><i style="background:#e7e5e4"></i><i style="background:linear-gradient(135deg,#a7f3d0,#60a5fa)"></i><i style="background:#f5d0fe"></i></div>
-        <div style="display:flex;gap:6px;margin-top:10px"><button class="btn ghost"><svg class="i xs" data-i="clip"></svg>Carica dal computer</button><button class="btn pri" style="margin-left:auto" data-toast="Immagine applicata">Usa questa</button></div>
-      </div>
-      <div class="itp" data-it="stock"><p class="muted" style="font-size:13px">Prende una nuova foto dal fornitore stock attivo (Pexels) e la salva nel progetto.</p><button class="btn pri" style="margin-top:10px" data-toast="Nuova foto stock in arrivo: la trovi da approvare"><svg class="i xs" data-i="refresh"></svg>Nuova foto stock</button></div>
       <div class="itp" data-it="style">
         <div class="row3"><label>Adattamento<select class="selx"><option>cover</option><option>contain</option><option>auto</option></select></label><label>Ripetizione<select class="selx"><option>no-repeat</option><option>repeat</option><option>repeat-x</option><option>repeat-y</option></select></label><label>Filtro<select class="selx"><option>nessuno</option><option>bianco e nero</option><option>seppia</option><option>contrasto</option><option>sfocatura leggera</option></select></label></div>
         <label class="flb2" style="margin-top:8px">Opacità</label><input type="range" min="0" max="100" value="100" style="width:100%">
@@ -1079,7 +1076,7 @@ $$('.rail [data-panel]').forEach(b=>b.onclick=()=>{$$('.rail [data-panel]').forE
 $$('#dtabs button').forEach(b=>b.onclick=()=>{$$('#dtabs button').forEach(x=>x.classList.toggle('on',x===b));$$('#sp-learn .dpane').forEach(p=>{const on=p.id==='d-'+b.dataset.d;p.classList.toggle('on',on);if(p.id==='d-ask')p.style.display=on?'flex':'none'})});
 
 // ── hub ──
-function openHub(tab){const map={info:'info',brief:'brief',dati:'dati.moduli',analytics:'analytics',media:'media',impost:'impost'};$('#hubFrame').src='hub.html?embed=1#'+(map[tab]||'info');$('#md-hub').classList.add('on')}
+function openHub(tab){const map={info:'info',brief:'brief',dati:'dati.moduli',analytics:'analytics',media:'media',impost:'impost',costi:'costi'};$('#hubFrame').src='hub.html?embed=1#'+(map[tab]||'info');$('#md-hub').classList.add('on')}
 window.addEventListener('message',e=>{if(e.data==='closeHub')$('#md-hub').classList.remove('on')});
 $('#md-hub').addEventListener('click',e=>{if(e.target.id==='md-hub')e.currentTarget.classList.remove('on')});
 
@@ -1458,5 +1455,37 @@ paintIcons();
 (function(){const d=document.getElementById('dock');function place(){if(d.classList.contains('unlocked'))return;const c=document.querySelector('.canvasw').getBoundingClientRect(),p=d.offsetParent.getBoundingClientRect();d.classList.remove('compact');d.style.left=(c.left-p.left+c.width/2)+'px';if(d.offsetWidth+24>c.width)d.classList.add('compact')}
 window.addEventListener('resize',place);document.addEventListener('click',()=>setTimeout(place,60));setTimeout(place,50);
 document.getElementById('lockBtn').addEventListener('click',()=>setTimeout(place,10))})();</script>
+<style>/* v4 */
+.xb{align-items:center}
+.xb .livechip{align-self:center;margin:0 0 0 6px;height:24px;line-height:1}
+.xb .pn{align-self:center}
+/* image sheet: fixed size, no jumping between tabs */
+#md-img .xd{height:min(640px,90vh)}
+#md-img .xdb{overflow:hidden}
+#md-img .imggrid{height:100%;grid-template-rows:100%}
+#md-img .imggrid>div:last-child{display:flex;flex-direction:column;min-height:0}
+#md-img .itp.on{flex:1;min-height:0;overflow:auto;padding-right:4px}
+.srcs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.srcs button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px;border-radius:8px;border:1px solid var(--border-2);background:var(--bg);font-size:12.5px;text-align:left}
+.srcs button small{font-size:11px;color:var(--faint)}
+.srcs button.on{border-color:var(--primary);background:var(--primary-bg)}
+.new{font-size:10px;color:#1b1500;background:var(--warn);border-radius:4px;padding:0 4px;margin-left:4px}
+/* hover button on images in Modifica */
+.imgedit{position:absolute;z-index:7;display:none;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;background:rgba(15,17,23,.92);color:#fff;border:1px solid #5a6283;font-size:13px;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+.imgedit.on{display:inline-flex}
+</style>
+<script>/* v4: sources, stock, hover "Modifica o sostituisci" */
+(function(){const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+$$('#srcs button').forEach(b=>b.onclick=()=>{$$('#srcs button').forEach(x=>x.classList.toggle('on',x===b));$$('.src').forEach(s=>s.style.display=s.dataset.src===b.dataset.src?'':'none')});
+$$('.src .seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)))));
+const gs=$('#genStock');if(gs)gs.onclick=()=>{$('#genRes').innerHTML='<div class="gr"><div><small>Prima</small><i style="display:block;background:linear-gradient(135deg,#fdba74,#f472b6 70%,#a855f7)"></i></div><div><small>Pexels · licenza Pexels · foto di A. Rossi</small><i style="display:block;background:linear-gradient(135deg,#78350f,#f59e0b)"></i></div><div class="ga"><button class="btn pri">Approva e applica</button><button class="btn">Un\'altra</button><button class="btn ghost" style="color:var(--bad)">Scarta</button></div></div>'};
+const btn=document.createElement('button');btn.className='imgedit';btn.innerHTML='<svg class="i xs" data-i="image"></svg>Modifica o sostituisci';document.querySelector('.canvasw').appendChild(btn);paintIcons(btn);
+const hero=document.getElementById('heroImg');
+hero.addEventListener('mouseenter',()=>{if(mode!=='edit')return;const r=hero.getBoundingClientRect(),w=$('.canvasw').getBoundingClientRect();btn.style.left=(r.left-w.left+$('.canvasw').scrollLeft+12)+'px';btn.style.top=(r.top-w.top+$('.canvasw').scrollTop+12)+'px';btn.classList.add('on')});
+$('.canvasw').addEventListener('mouseleave',()=>btn.classList.remove('on'));
+btn.onclick=e=>{e.stopPropagation();btn.classList.remove('on');document.querySelector('[data-img="0"]').click()};
+// click outside closes modals only when nothing is pending
+$$('.xm').forEach(m=>m.addEventListener('mousedown',e=>{if(e.target===m&&m.id!=='md-leave')m.classList.remove('on')}));
+})();</script>
 </body>
 </html>
