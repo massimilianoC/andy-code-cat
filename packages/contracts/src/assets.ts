@@ -310,6 +310,8 @@ export const regenerateMediaByKeySchema = z.object({
     targetSelector: optionalTrimmedString(300),
     targetMode: z.enum(["foreground", "background"]).optional(),
     scope: userFacingAssetScopeSchema.optional(),
+    /** Used when the key has no stored search (an image never found, now a placeholder): the element's own description. */
+    fallbackQuery: optionalTrimmedString(300),
 });
 
 export type RegenerateMediaByKeyInput = z.infer<typeof regenerateMediaByKeySchema>;

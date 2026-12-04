@@ -99,20 +99,6 @@ describe("RegenerateMediaByKey", () => {
         expect(result.assetUrl).toBe("http://localhost:4000/p/media/asset-new");
     });
 
-    it("fails clearly when no trace exists for the media key", async () => {
-        const useCase = new RegenerateMediaByKey({
-            findLatestByMediaKey: vi.fn(async () => null),
-            createMany: vi.fn(),
-            attachSnapshot: vi.fn(),
-        } as any, { execute: vi.fn() });
-
-        await expect(useCase.execute({
-            projectId: "project-1",
-            userId: "user-1",
-            mediaKey: "hero-main",
-        })).rejects.toThrow("No media resolution trace found");
-    });
-
     it("propagates provider errors without creating a replacement trace", async () => {
         const traceRepository = {
             findLatestByMediaKey: vi.fn(async () => baseTrace),
@@ -134,5 +120,43 @@ describe("RegenerateMediaByKey", () => {
 
         expect(stockRegenerator.execute).toHaveBeenCalledWith(expect.objectContaining({ allowFallback: false }));
         expect(traceRepository.createMany).not.toHaveBeenCalled();
+    });
+
+    it("fills a placeholder with no stored search from the element's description", async () => {
+        const traceRepository = {
+            findLatestByMediaKey: vi.fn(async () => null),
+            createMany: vi.fn(async (rows: unknown[]) => rows.map((row, index) => ({ ...(row as object), id: `t-${index}` }))),
+            attachSnapshot: vi.fn(),
+        };
+        const stockRegenerator = {
+            execute: vi.fn(async () => ({
+                asset: { id: "asset-new" } as any,
+                assetUrl: "/assets/asset-new",
+                provider: "pexels",
+                fallbackUsed: false,
+                attribution: "",
+                attemptedProviders: [{ provider: "pexels", status: "success" as const }],
+            })),
+        };
+        const useCase = new RegenerateMediaByKey(traceRepository as any, stockRegenerator);
+
+        const result = await useCase.execute({
+            projectId: "project-1",
+            userId: "user-1",
+            mediaKey: "dolce-baba-cometa",
+            targetSelector: "[data-pf-id=\"abc\"]",
+            fallbackQuery: "Babà al rum con crema",
+        });
+
+        expect(stockRegenerator.execute).toHaveBeenCalledWith(expect.objectContaining({ query: "Babà al rum con crema", targetSelector: "[data-pf-id=\"abc\"]" }));
+        expect(result.traceId).toBe("t-0");
+        expect(traceRepository.createMany).toHaveBeenCalledWith([expect.objectContaining({ mediaKey: "dolce-baba-cometa", strategy: "stock" })]);
+    });
+
+    it("without a description, searches the key's words", async () => {
+        const stockRegenerator = { execute: vi.fn(async () => ({ asset: { id: "a" } as any, assetUrl: "/a", provider: "pexels", fallbackUsed: false, attribution: "", attemptedProviders: [] })) };
+        const useCase = new RegenerateMediaByKey({ findLatestByMediaKey: vi.fn(async () => null), createMany: vi.fn(async () => []), attachSnapshot: vi.fn() } as any, stockRegenerator);
+        await useCase.execute({ projectId: "p", userId: "u", mediaKey: "laboratorio-dolci-stelle" });
+        expect(stockRegenerator.execute).toHaveBeenCalledWith(expect.objectContaining({ query: "laboratorio dolci stelle" }));
     });
 });

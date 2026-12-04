@@ -629,6 +629,7 @@ export function createProjectAssetRoutes(): Router {
                     targetSelector: input.targetSelector,
                     targetMode: input.targetMode,
                     scope: input.scope,
+                    fallbackQuery: input.fallbackQuery,
                 });
 
                 res.status(201).json({

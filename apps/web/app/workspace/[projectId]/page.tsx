@@ -1447,6 +1447,8 @@ function WorkspacePageContent() {
                     targetSelector: selectedElement.selector,
                     targetMode: mediaMode,
                     scope: assetScope,
+                    // A placeholder of an image never found has no stored search: start from this one.
+                    fallbackQuery: query,
                 })
                 : await regenerateStockProjectImage(token, projectId, {
                     query,
