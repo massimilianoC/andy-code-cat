@@ -2512,7 +2512,8 @@
       "delete": "Elimina",
       "default": "Predefinita",
       "setDefault": "Rendi predefinita",
-      "loadMore": "Carica altri"
+      "loadMore": "Carica altri",
+      "unsavedChanges": "Modifiche non salvate"
     },
     "config": {
       "eyebrow": "Avanzate",
@@ -3073,6 +3074,185 @@
         "save": "Salva preset",
         "delete": "Elimina preset"
       }
+    },
+    "prompts": {
+      "description": "Cosa arriva al modello in ogni fase: modello e budget di ogni task della pipeline, i prompt di sistema sopra di essi e i limiti degli allegati che delimitano il contesto dei documenti.",
+      "tabs": {
+        "tasks": "Task della pipeline",
+        "system": "Prompt di sistema",
+        "attachments": "Allegati e contesto"
+      },
+      "tasks": {
+        "loadFailed": "Impossibile caricare la configurazione.",
+        "saveFailed": "Salvataggio non riuscito.",
+        "saved": "Task della pipeline salvati.",
+        "save": "Salva i task della pipeline",
+        "vibe": {
+          "title": "Vibe: analisi del prompt",
+          "desc": "Le due fasi che leggono il prompt dell'utente prima di generare qualsiasi cosa."
+        },
+        "classify": {
+          "title": "Layer Φ: classificazione dell'intento (vibe_intent_classify)",
+          "desc": "Sceglie il template (templateId) e l'indicazione di formato. Un modello veloce, temperatura 0.",
+          "help": "Usa un modello veloce che segue bene le istruzioni. Il contratto canonico di scelta del preset (procedura + catalogo annotato) viene sempre aggiunto dal backend dopo questo template e non si può sovrascrivere."
+        },
+        "prefill": {
+          "title": "Precompilazione del brief (vibe_intent_prefill)",
+          "desc": "Sceglie il preset dallo stesso catalogo di Vibe e scrive la bozza dell'intero brief Guidato: struttura, contenuti, funzioni, interazioni, aspetto, vincoli e criteri di successo.",
+          "help": "Il backend antepone sempre il contratto e il catalogo correnti: questa sovrascrittura è solo indicativa e non può restringere lo schema. Tieni almeno 6.000 token: il brief completo di 19 campi richiede circa 2.100–5.800 token in uscita, e sotto quella soglia i campi descrittivi vengono troncati."
+        },
+        "guided": {
+          "title": "Generazione Guidata e Progetto",
+          "desc": "Le fasi che trasformano il brief in un prompt strutturato e generano il sito."
+        },
+        "optimize": {
+          "title": "Ottimizzazione del brief (zero_effort_optimize)",
+          "desc": "Trasforma il brief normalizzato in un prompt di generazione dettagliato e strutturato.",
+          "help": "Usa un modello che segue istruzioni complesse. Temperatura moderata (0,6–0,8). 32.000 token come valore predefinito, così i prompt ottimizzati non vengono troncati."
+        },
+        "generate": {
+          "title": "Generazione Guidata (zero_effort_generate)",
+          "desc": "Genera il sito completo HTML/CSS/JS dal prompt ottimizzato (flusso Guidato diretto).",
+          "help": "Usa un modello a contesto lungo. Temperatura bassa (0,3–0,6). Budget di token consigliato: 10.000–16.000."
+        },
+        "vibeGenerate": {
+          "title": "Generazione Vibe (vibe_mode_generate)",
+          "desc": "Genera il sito dei progetti avviati da Vibe (comprese le esecuzioni Auto in background e la pagina di lancio)."
+        },
+        "longContextHelp": "Usa un modello a contesto lungo. Temperatura bassa. Budget di token consigliato: 10.000–16.000.",
+        "projectGenerate": {
+          "title": "Generazione Progetto (god_mode_generate)",
+          "desc": "Genera il sito dei progetti avviati dalla modalità Progetto o dal workspace con il template automatico."
+        }
+      },
+      "card": {
+        "picker": "Provider e modello",
+        "temperature": "Temperatura",
+        "maxTokens": "Token massimi in uscita",
+        "routingOnly": "Questo task serve solo a instradare: il backend non legge mai un template di sistema personalizzato per lui, valgono solo provider, modello e token qui sopra. Qui non c'è niente da modificare.",
+        "override": "Template di sistema personalizzato",
+        "stale": "Il testo predefinito della piattaforma è cambiato da quando questa versione è stata salvata",
+        "reset": "Torna al predefinito",
+        "overriding": "Il testo qui sotto sostituisce quello predefinito della piattaforma.",
+        "empty": "Vuoto: si usa così com'è il testo predefinito della piattaforma (qui sotto, sola lettura).",
+        "defaultText": "Testo predefinito della piattaforma (sola lettura)"
+      },
+      "layers": {
+        "source": {
+          "hardcoded": "🔒 Fisso nel codice",
+          "preset": "📦 Catalogo dei preset",
+          "per-project": "🗂️ Per progetto",
+          "editable": "✏️ Configurabile qui"
+        },
+        "hardcodedNote": "Il contenuto di questo livello è fisso nel codice del backend e non viene ricopiato qui, per evitare un altro testo non aggiornato. Per vedere il testo reale composto in questo momento per un progetto, apri il Workspace di quel progetto → scheda \"Prompt\" (vista dal vivo, sempre allineata al backend).",
+        "dynamic": {
+          "B": "Livello del catalogo dei preset, caricato al momento della generazione.\n\nIl contenuto dipende dal preset del tipo di progetto attivo (es. \"landing-page-standard\", \"portfolio-minimal\").\n\nQuesto livello definisce:\n  • Formato di uscita (ordine delle sezioni, schema di markup semantico)\n  • Sezioni obbligatorie e la loro struttura HTML\n  • Integrazioni di contenuto del preset inserite nel brief editoriale\n\nI contenuti dei preset si modificano da: Admin → Preset",
+          "C": "Livello per progetto, riempito al momento della generazione dal profilo di stile del progetto.\n\nContiene:\n  • Indicazioni su voce e tono del brand\n  • Elementi di identità visiva (colori, tipografia, scala delle spaziature)\n  • Descrizioni del moodboard raccolte durante l'onboarding o la profilazione\n\nQuesto livello è diverso per ogni progetto e non si può configurare a livello globale.",
+          "D": "Livello per progetto, costruito al momento della generazione dal brief del progetto e dall'integrazione del preset.\n\nContiene:\n  • Il brief editoriale dell'utente (obiettivi, pubblico, CTA, contatti, attributi di stile)\n  • L'integrazione editoriale invisibile inserita dal catalogo dei preset\n  • Le preferenze di tono e stile raccolte durante la sessione del progetto\n\nQuesto livello unisce il brief visibile all'utente con un arricchimento specifico del preset.",
+          "Bprime": "Livello del catalogo dei preset, caricato al momento della modifica mirata.\n\nDefinisce le regole di focus per sezione e i vincoli di coerenza del preset attivo:\n  • Quali sezioni si possono modificare singolarmente\n  • Protezioni di coerenza che impediscono alle modifiche di rompere la struttura\n  • Indicazioni sull'ambito del focus passate al modello\n\nIl contenuto si gestisce nel catalogo dei preset e cambia per tipo di progetto."
+        }
+      },
+      "pipeline": {
+        "title": "Pipeline dei prompt",
+        "desc": "Tutti i livelli di prompt applicati in sequenza in ogni pipeline. I livelli fissi e quelli per progetto sono mostrati solo come riferimento. I livelli \"Configurabile qui\" sono salvati in MongoDB e si modificano qui sotto.",
+        "generation": "Pipeline di generazione",
+        "focused": "Pipeline di modifica mirata",
+        "review": "Pipeline di revisione"
+      },
+      "layer": {
+        "A": {
+          "name": "Vincoli di base",
+          "desc": "Regole di sicurezza e coerenza della piattaforma: HTML5 valido, niente testo segnaposto, niente blocchi di commento. Applicato sempre per primo; non si può sovrascrivere."
+        },
+        "B": {
+          "name": "Preset / modulo di uscita",
+          "desc": "Formato di uscita, struttura delle sezioni e impaginazione semantica definiti dal preset del tipo di progetto scelto. Caricato dal catalogo dei preset."
+        },
+        "C": {
+          "name": "Contesto di stile",
+          "desc": "Voce del brand, identità visiva, palette di colori e moodboard presi dal profilo del progetto attivo. Impostato per progetto dall'utente."
+        },
+        "D": {
+          "name": "Template di pre-prompt",
+          "desc": "Il brief editoriale del progetto più un'integrazione invisibile del preset. La parte visibile si modifica per progetto; l'integrazione la inserisce il catalogo dei preset."
+        },
+        "E": {
+          "name": "Regole della piattaforma: generazione",
+          "desc": "Regole della piattaforma inserite dopo il contesto del progetto. Si modificano qui sotto e valgono per tutte le generazioni di questa chiave di preset. Se non c'è una versione specifica, si usa la chiave 'default'."
+        },
+        "budget": {
+          "name": "Regole sul budget",
+          "desc": "Indicazioni sul budget di token e sulla lunghezza dell'uscita. Calcolate dai limiti dell'ambiente e dal piano del progetto al momento della chiamata; non configurabili."
+        },
+        "request": {
+          "name": "Dati della richiesta",
+          "desc": "Metadati temporanei di ogni chiamata (ID della richiesta, indicazione sul formato della risposta). Inseriti per ultimi al momento della chiamata; non salvati né configurabili."
+        },
+        "Bprime": {
+          "name": "Schema di focus del preset",
+          "desc": "Regole di focus per sezione e vincoli di coerenza dal catalogo dei preset. Stabiliscono quali parti della pagina una modifica mirata può toccare."
+        },
+        "Eprime": {
+          "name": "Regole della piattaforma: modifica mirata",
+          "desc": "Regole della piattaforma per le modifiche a una singola sezione. Si modificano qui sotto e valgono per tutte le modifiche mirate di questa chiave di preset."
+        },
+        "Esecond": {
+          "name": "Regole della piattaforma: revisione",
+          "desc": "Regole della piattaforma per il passaggio di revisione dei contenuti. Si modificano qui sotto e valgono per tutte le revisioni di questa chiave di preset."
+        }
+      },
+      "helpers": {
+        "title": "Task AI di supporto",
+        "desc": "Task AI interni (ottimizzazione del prompt, bozza dei template) eseguiti su modelli leggeri, separati dalla pipeline di generazione principale. Qui si configurano provider, modello, temperatura e template di sistema.",
+        "optimize": {
+          "title": "Pre-prompt ottimizzato",
+          "desc": "Controlla il livello di riscrittura che rafforza il brief dell'utente prima della generazione, in linea con il template del tipo di progetto attivo.",
+          "help": "Riserva predefinita: SiliconFlow + MiniMax M3"
+        },
+        "drafter": {
+          "title": "Bozza dei template con AI",
+          "desc": "Task di servizio riutilizzabile per creare e rifinire i template dei tipi di progetto dal superadmin, a partire da brevi istruzioni in linguaggio naturale.",
+          "help": "Alimenta i flussi di creazione del superadmin senza introdurre una pipeline di prompt separata."
+        }
+      },
+      "runtime": {
+        "title": "Limiti di allegati e contesto dei documenti",
+        "desc": "Limiti che il backend applica agli allegati di Vibe e della chat e alla profondità del contesto dei documenti (Layer D). I valori mostrati sono quelli in vigore per l'ambito predefinito.",
+        "readOnly": "Sola lettura",
+        "notice": "Applicati dal backend, ma l'endpoint di configurazione non accetta ancora modifiche: cambiarli qui sembrerebbe salvato senza cambiare niente. TODO: aggiungerli al contratto di configurazione (lista TODO in SUPER_ADMIN_SPEC.md).",
+        "maxAttachments": "Allegati massimi per richiesta",
+        "maxFile": "Dimensione massima del file (MB)",
+        "maxTotal": "Limite totale per progetto (MB)",
+        "warning": "Soglia di avviso (MB)",
+        "layerD": "Documenti massimi nel Layer D",
+        "fallback": "Documenti massimi in estrazione di riserva"
+      }
+    },
+    "governance": {
+      "loading": "Caricamento…",
+      "loadFailed": "Impossibile caricare la configurazione",
+      "saveFailed": "Impossibile salvare la configurazione",
+      "keyRequired": "La chiave del preset è obbligatoria",
+      "appliesTo": "Vale per",
+      "allProjects": "Tutti i progetti (predefinito)",
+      "presetScope": "Preset: {{key}}",
+      "publishingScopeNote": "La pubblicazione legge solo l'ambito del preset del progetto: il predefinito non si applica ai progetti che ne hanno uno (da correggere, vedi TODO).",
+      "promptsScopeNote": "L'ambito di un preset sostituisce il predefinito solo per i progetti di quel preset.",
+      "otherKey": "Altra chiave di preset",
+      "otherKeyPlaceholder": "es. landing",
+      "tabs": {
+        "analytics": "Analytics",
+        "legal": "Cookie e note legali",
+        "html": "HTML iniettato",
+        "scripts": "JavaScript iniettato",
+        "styles": "CSS iniettato",
+        "prompts": "Pipeline dei prompt",
+        "runtime": "Runtime"
+      },
+      "saveSystem": "Salva i prompt di sistema",
+      "savePublishing": "Salva le impostazioni di pubblicazione",
+      "saved": "✓ Salvato",
+      "scope": "Ambito:"
     }
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,7 @@ export function PromptTaskSettingsCard({
     registryDefaultText,
     registryDefaultTextHash,
 }: PromptTaskSettingsCardProps) {
+    const { t } = useTranslation();
     const isOverride = value.systemTemplate.trim().length > 0;
     const isStale = isOverride && Boolean(registryDefaultTextHash) &&
         (!value.systemTemplateBaselineHash || value.systemTemplateBaselineHash !== registryDefaultTextHash);
@@ -77,14 +79,14 @@ export function PromptTaskSettingsCard({
                     variant={value.enabled ? "default" : "outline"}
                     onClick={() => onFieldChange("enabled", !value.enabled)}
                 >
-                    {value.enabled ? "Enabled" : "Disabled"}
+                    {value.enabled ? t("adminPages.common.enabled") : t("adminPages.common.disabled")}
                 </Button>
                 {helperText ? <span className="text-xs text-muted-foreground">{helperText}</span> : null}
             </div>
 
             <div className="flex flex-col gap-4 md:flex-row md:items-end">
                 <div className="min-w-0 space-y-1 md:flex-1">
-                    <Label>Provider & model</Label>
+                    <Label>{t("adminPages.prompts.card.picker")}</Label>
                     {activeProviders.length > 0 ? (
                         <ProviderModelPicker
                             providers={activeProviders}
@@ -92,6 +94,8 @@ export function PromptTaskSettingsCard({
                             valueModel={selectedModelValue}
                             onChange={handleSelectionChange}
                             preferredCapability={requiredCapability}
+                            placeholder={t("adminPages.models.list.pickerPlaceholder")}
+                            searchPlaceholder={t("adminPages.models.list.pickerSearch")}
                         />
                     ) : (
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -110,7 +114,7 @@ export function PromptTaskSettingsCard({
                 </div>
 
                 <div className="space-y-1 md:w-28">
-                    <Label>Temperature</Label>
+                    <Label>{t("adminPages.prompts.card.temperature")}</Label>
                     <Input
                         type="number"
                         step="0.1"
@@ -119,7 +123,7 @@ export function PromptTaskSettingsCard({
                     />
                 </div>
                 <div className="space-y-1 md:w-44">
-                    <Label>Max completion tokens</Label>
+                    <Label>{t("adminPages.prompts.card.maxTokens")}</Label>
                     <Input
                         type="number"
                         value={String(value.maxCompletionTokens)}
@@ -130,17 +134,16 @@ export function PromptTaskSettingsCard({
 
             {routingOnly ? (
                 <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                    This task is routing-only: the backend never reads a system-template override for it —
-                    only provider, model, and token settings above apply. There is nothing to edit here.
+                    {t("adminPages.prompts.card.routingOnly")}
                 </p>
             ) : (
                 <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Label>System template override</Label>
+                        <Label>{t("adminPages.prompts.card.override")}</Label>
                         <div className="flex items-center gap-2">
                             {isStale && (
                                 <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[0.68rem] text-amber-400">
-                                    Platform default has changed since this override was saved
+                                    {t("adminPages.prompts.card.stale")}
                                 </span>
                             )}
                             {isOverride && (
@@ -153,15 +156,15 @@ export function PromptTaskSettingsCard({
                                         onFieldChange("systemTemplateBaselineHash", undefined);
                                     }}
                                 >
-                                    Reset to default
+                                    {t("adminPages.prompts.card.reset")}
                                 </Button>
                             )}
                         </div>
                     </div>
                     <p className="text-xs text-muted-foreground">
                         {isOverride
-                            ? "Overriding the platform default below."
-                            : "Empty: the platform default (shown below, read-only) is used verbatim."}
+                            ? t("adminPages.prompts.card.overriding")
+                            : t("adminPages.prompts.card.empty")}
                     </p>
                     <MonacoCodeEditor
                         language="markdown"
@@ -171,7 +174,7 @@ export function PromptTaskSettingsCard({
                     {registryDefaultText !== undefined && (
                         <details className="rounded-md border border-border">
                             <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-muted-foreground">
-                                Platform default text (read-only)
+                                {t("adminPages.prompts.card.defaultText")}
                             </summary>
                             <div className="px-3 pb-3">
                                 <MonacoCodeEditor

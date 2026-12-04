@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import {
     getAdminConfig,
@@ -254,10 +255,13 @@ function LayerRow({ letter, name, source, description, children, isLast, initial
     /** Editable layers default to open so the editor is immediately visible. */
     initialOpen?: boolean;
 }) {
+    const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(initialOpen ?? false);
     const meta = LAYER_SOURCE_META[source];
 
-    const dynamicInfo = DYNAMIC_LAYER_INFO[letter];
+    const dynamicInfo = DYNAMIC_LAYER_INFO[letter] != null
+        ? t(`adminPages.prompts.layers.dynamic.${letter === "B′" ? "Bprime" : letter}`, { defaultValue: DYNAMIC_LAYER_INFO[letter] })
+        : undefined;
     const showHardcodedNote = source === "hardcoded";
     const hasBody = children != null || dynamicInfo != null || showHardcodedNote;
 
@@ -293,7 +297,7 @@ function LayerRow({ letter, name, source, description, children, isLast, initial
                         fontSize: "0.6875rem", fontWeight: 500, padding: "2px 7px", borderRadius: "4px",
                         background: meta.bg, color: meta.color, border: meta.border, whiteSpace: "nowrap",
                     }}>
-                        {meta.label}
+                        {t(`adminPages.prompts.layers.source.${source}`, { defaultValue: meta.label })}
                     </span>
                     {hasBody && (
                         <span style={{ marginLeft: "auto", fontSize: "0.7rem", color: "var(--text-muted)", flexShrink: 0 }}>
@@ -322,7 +326,7 @@ function LayerRow({ letter, name, source, description, children, isLast, initial
                                 color: "var(--text-muted)",
                                 lineHeight: 1.65,
                             }}>
-                                {HARDCODED_LAYER_NOTE}
+                                {t("adminPages.prompts.layers.hardcodedNote", { defaultValue: HARDCODED_LAYER_NOTE })}
                             </div>
                         )}
 
@@ -360,6 +364,7 @@ export type GovernanceEditorScope = "prompts" | "publishing" | "readonly";
  * editors can never overwrite each other's work (the configuration route merges per field).
  */
 export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope: GovernanceEditorScope }) {
+    const { t } = useTranslation();
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -415,7 +420,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                     registry.providers ?? [],
                 ));
             })
-            .catch((e: unknown) => setError(e instanceof Error ? e.message : "Failed to load governance config"))
+            .catch((e: unknown) => setError(e instanceof Error ? e.message : t("adminPages.governance.loadFailed")))
             .finally(() => setLoading(false));
     }, [router]);
 
@@ -463,7 +468,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
         const token = getToken();
         if (!token) return;
         const productKey = productKeyInput.trim();
-        if (!productKey) { setError("Product key is required"); return; }
+        if (!productKey) { setError(t("adminPages.governance.keyRequired")); return; }
 
         setSaving(true);
         setSaved(false);
@@ -488,7 +493,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
             setSaved(true);
             setTimeout(() => setSaved(false), 2500);
         } catch (e: unknown) {
-            setError(e instanceof Error ? e.message : "Failed to save governance config");
+            setError(e instanceof Error ? e.message : t("adminPages.governance.saveFailed"));
         } finally {
             setSaving(false);
         }
@@ -572,7 +577,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
 
     // ── Render ────────────────────────────────────────────────────────────────
 
-    if (loading || !policyDefaults) return <p className="text-sm text-muted-foreground">Loading governance…</p>;
+    if (loading || !policyDefaults) return <p className="text-sm text-muted-foreground">{t("adminPages.governance.loading")}</p>;
 
     const cookieBanner = governance.cookieBanner ?? EMPTY_GOVERNANCE.cookieBanner!;
     const legal = governance.legal ?? EMPTY_GOVERNANCE.legal!;
@@ -591,7 +596,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
             {scope !== "readonly" && (
                 <div className="mb-5 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card px-4 py-3">
                     <div className="min-w-0 flex-1">
-                        <p className="mb-2 mt-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Applies to</p>
+                        <p className="mb-2 mt-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{t("adminPages.governance.appliesTo")}</p>
                         <div className="flex flex-wrap gap-1.5">
                             {(productOptions.includes(DEFAULT_PRODUCT_KEY) ? productOptions : [DEFAULT_PRODUCT_KEY, ...productOptions]).map((key) => (
                                 <Button
@@ -602,29 +607,29 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                     className="h-7 px-2.5 text-xs"
                                     onClick={() => loadProductConfig(key)}
                                 >
-                                    {key === DEFAULT_PRODUCT_KEY ? "All projects (default)" : `Preset: ${key}`}
+                                    {key === DEFAULT_PRODUCT_KEY ? t("adminPages.governance.allProjects") : t("adminPages.governance.presetScope", { key })}
                                 </Button>
                             ))}
                         </div>
                         <p className="mb-0 mt-2 text-xs text-muted-foreground">
                             {scope === "publishing"
-                                ? "Publishing reads only the scope of the project's preset — the default is not applied to projects that have one (to be fixed, see TODO)."
-                                : "A preset scope overrides the default for projects of that preset only."}
+                                ? t("adminPages.governance.publishingScopeNote")
+                                : t("adminPages.governance.promptsScopeNote")}
                         </p>
                     </div>
                     <div className="flex items-end gap-2">
                         <div className="flex flex-col gap-1">
-                            <Label htmlFor="product-key" className="text-[11px] text-muted-foreground">Other preset key</Label>
+                            <Label htmlFor="product-key" className="text-[11px] text-muted-foreground">{t("adminPages.governance.otherKey")}</Label>
                             <Input
                                 id="product-key"
                                 value={productKeyInput}
                                 onChange={(e) => setProductKeyInput(e.target.value)}
-                                placeholder="e.g. landing"
+                                placeholder={t("adminPages.governance.otherKeyPlaceholder")}
                                 className="h-8 w-36"
                             />
                         </div>
                         <Button variant="outline" size="sm" onClick={() => loadProductConfig(productKeyInput.trim() || DEFAULT_PRODUCT_KEY)}>
-                            Open
+                            {t("adminPages.common.open")}
                         </Button>
                     </div>
                 </div>
@@ -633,7 +638,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
             {/* ── Tab bar ─────────────────────────────────────────────────── */}
             {tabs.length > 1 && (
                 <AdminTabs<GovernanceTab>
-                    tabs={TABS.filter((tab) => tabs.includes(tab.id))}
+                    tabs={TABS.filter((tab) => tabs.includes(tab.id)).map((tab) => ({ ...tab, label: t(`adminPages.governance.tabs.${tab.id}`) }))}
                     value={activeTab}
                     onChange={setActiveTab}
                 />
@@ -945,11 +950,9 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                     <>
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">Prompt Pipeline</CardTitle>
+                                <CardTitle className="text-base">{t("adminPages.prompts.pipeline.title")}</CardTitle>
                                 <CardDescription className="text-xs">
-                                    All prompt layers applied in sequence for each pipeline. Hardcoded and
-                                    per-project layers are shown for reference only. Layers marked
-                                    "Configurable here" are backed by MongoDB and editable below.
+                                    {t("adminPages.prompts.pipeline.desc")}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
@@ -957,29 +960,29 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                 <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "24px", padding: "10px 14px", borderRadius: "8px", background: "var(--surface-2)", border: "1px solid var(--border)" }}>
                                     {(["hardcoded", "preset", "per-project", "editable"] as LayerSource[]).map((src) => (
                                         <span key={src} style={{ fontSize: "0.6875rem", fontWeight: 500, padding: "2px 8px", borderRadius: "4px", background: LAYER_SOURCE_META[src].bg, color: LAYER_SOURCE_META[src].color, border: LAYER_SOURCE_META[src].border }}>
-                                            {LAYER_SOURCE_META[src].label}
+                                            {t(`adminPages.prompts.layers.source.${src}`, { defaultValue: LAYER_SOURCE_META[src].label })}
                                         </span>
                                     ))}
                                 </div>
 
                                 {/* ── Generation Pipeline ── */}
                                 <p style={{ fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--text-muted)", marginBottom: "16px" }}>
-                                    Generation pipeline
+                                    {t("adminPages.prompts.pipeline.generation")}
                                 </p>
-                                <LayerRow letter="A" name="Base Constraints" source="hardcoded"
-                                    description="Platform-level safety and coherence rules: valid HTML5, no placeholder text, no commentary blocks. Always applied first; cannot be overridden.">
+                                <LayerRow letter="A" name={t("adminPages.prompts.layer.A.name")} source="hardcoded"
+                                    description={t("adminPages.prompts.layer.A.desc")}>
                                 </LayerRow>
-                                <LayerRow letter="B" name="Preset / Output Module" source="preset"
-                                    description="Output format, section structure, and semantic layout defined by the selected project-type preset. Loaded from the preset catalog.">
+                                <LayerRow letter="B" name={t("adminPages.prompts.layer.B.name")} source="preset"
+                                    description={t("adminPages.prompts.layer.B.desc")}>
                                 </LayerRow>
-                                <LayerRow letter="C" name="Style Context" source="per-project"
-                                    description="Brand voice, visual identity, colour palette, and moodboard extracted from the active project profile. Set per-project by the user.">
+                                <LayerRow letter="C" name={t("adminPages.prompts.layer.C.name")} source="per-project"
+                                    description={t("adminPages.prompts.layer.C.desc")}>
                                 </LayerRow>
-                                <LayerRow letter="D" name="Pre-Prompt Template" source="per-project"
-                                    description="Project-level editorial brief plus an invisible preset-level supplement. The visible part is edited per-project; the supplement is injected by the preset catalog.">
+                                <LayerRow letter="D" name={t("adminPages.prompts.layer.D.name")} source="per-project"
+                                    description={t("adminPages.prompts.layer.D.desc")}>
                                 </LayerRow>
-                                <LayerRow letter="E" name="Governance Injection — Generation" source="editable" initialOpen
-                                    description="Platform governance rules injected after the project context. Editable below — applies to all generation calls for this product key. Falls back to the 'default' key if no product-specific override exists.">
+                                <LayerRow letter="E" name={t("adminPages.prompts.layer.E.name")} source="editable" initialOpen
+                                    description={t("adminPages.prompts.layer.E.desc")}>
                                     <MonacoCodeEditor
                                         language="markdown"
                                         height="200px"
@@ -987,24 +990,24 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                         onChange={(v) => setPrompt("generationSystem", v)}
                                     />
                                 </LayerRow>
-                                <LayerRow letter="⚙" name="Budget Policy" source="hardcoded"
-                                    description="Token budget directives and output-length guidance. Computed from environment limits and project plan at call time; not configurable.">
+                                <LayerRow letter="⚙" name={t("adminPages.prompts.layer.budget.name")} source="hardcoded"
+                                    description={t("adminPages.prompts.layer.budget.desc")}>
                                 </LayerRow>
-                                <LayerRow letter="→" name="Request Override" source="hardcoded" isLast
-                                    description="Ephemeral per-call metadata (request ID, response-format hint). Injected last at call time; not stored or configurable.">
+                                <LayerRow letter="→" name={t("adminPages.prompts.layer.request.name")} source="hardcoded" isLast
+                                    description={t("adminPages.prompts.layer.request.desc")}>
                                 </LayerRow>
 
                                 {/* ── Focused Edit Pipeline ── */}
                                 <div style={{ marginTop: "8px", marginBottom: "16px", borderTop: "1px solid var(--border)", paddingTop: "20px" }}>
                                     <p style={{ fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--text-muted)" }}>
-                                        Focused edit pipeline
+                                        {t("adminPages.prompts.pipeline.focused")}
                                     </p>
                                 </div>
-                                <LayerRow letter="B′" name="Preset Focus Schema" source="preset"
-                                    description="Section-level focus rules and coherence constraints from the preset catalog. Governs which parts of the page a focused edit can target.">
+                                <LayerRow letter="B′" name={t("adminPages.prompts.layer.Bprime.name")} source="preset"
+                                    description={t("adminPages.prompts.layer.Bprime.desc")}>
                                 </LayerRow>
-                                <LayerRow letter="E′" name="Governance Injection — Focused Edit" source="editable" isLast initialOpen
-                                    description="Platform governance overlay for targeted section edits. Editable below — applies to all focused-edit calls for this product key.">
+                                <LayerRow letter="E′" name={t("adminPages.prompts.layer.Eprime.name")} source="editable" isLast initialOpen
+                                    description={t("adminPages.prompts.layer.Eprime.desc")}>
                                     <MonacoCodeEditor
                                         language="markdown"
                                         height="180px"
@@ -1016,11 +1019,11 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                 {/* ── Review Pipeline ── */}
                                 <div style={{ marginTop: "8px", marginBottom: "16px", borderTop: "1px solid var(--border)", paddingTop: "20px" }}>
                                     <p style={{ fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--text-muted)" }}>
-                                        Review pipeline
+                                        {t("adminPages.prompts.pipeline.review")}
                                     </p>
                                 </div>
-                                <LayerRow letter="E″" name="Governance Injection — Review" source="editable" isLast initialOpen
-                                    description="Platform governance rules for the content review pass. Editable below — applies to all review calls for this product key.">
+                                <LayerRow letter="E″" name={t("adminPages.prompts.layer.Esecond.name")} source="editable" isLast initialOpen
+                                    description={t("adminPages.prompts.layer.Esecond.desc")}>
                                     <MonacoCodeEditor
                                         language="markdown"
                                         height="180px"
@@ -1034,26 +1037,24 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                         {/* AI Helper Tasks */}
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">AI Helper Tasks</CardTitle>
+                                <CardTitle className="text-base">{t("adminPages.prompts.helpers.title")}</CardTitle>
                                 <CardDescription className="text-xs">
-                                    Internal AI tasks (prompt optimisation, template drafting) run on lightweight
-                                    models separate from the main generation pipeline. Configure provider, model,
-                                    temperature, and system templates here.
+                                    {t("adminPages.prompts.helpers.desc")}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-5">
                                 <PromptTaskSettingsCard
-                                    title="Optimized preprompting"
-                                    description="Controls the rewriting layer that strengthens the user brief before generation, aligned with the active project-type template model."
-                                    helperText="Default fallback: SiliconFlow + MiniMax M3"
+                                    title={t("adminPages.prompts.helpers.optimize.title")}
+                                    description={t("adminPages.prompts.helpers.optimize.desc")}
+                                    helperText={t("adminPages.prompts.helpers.optimize.help")}
                                     value={governance.promptTaskSettings?.[DEFAULT_PROMPT_TASK_KEY] ?? PROMPT_TASK_DEFAULTS[DEFAULT_PROMPT_TASK_KEY]}
                                     providers={providers}
                                     onFieldChange={(key, value) => setPromptTaskField(DEFAULT_PROMPT_TASK_KEY, key, value)}
                                 />
                                 <PromptTaskSettingsCard
-                                    title="AI template drafter"
-                                    description="Reusable service task for superadmin-side creation and refinement of project-type template models from short natural-language instructions."
-                                    helperText="This powers dedicated admin authoring flows without introducing a separate prompting stack."
+                                    title={t("adminPages.prompts.helpers.drafter.title")}
+                                    description={t("adminPages.prompts.helpers.drafter.desc")}
+                                    helperText={t("adminPages.prompts.helpers.drafter.help")}
                                     value={governance.promptTaskSettings?.[TEMPLATE_DRAFT_TASK_KEY] ?? PROMPT_TASK_DEFAULTS[TEMPLATE_DRAFT_TASK_KEY]}
                                     providers={providers}
                                     onFieldChange={(key, value) => setPromptTaskField(TEMPLATE_DRAFT_TASK_KEY, key, value)}
@@ -1068,21 +1069,18 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                     <>
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">Attachment & Document Context Policy</CardTitle>
+                                <CardTitle className="text-base">{t("adminPages.prompts.runtime.title")}</CardTitle>
                                 <CardDescription className="text-xs">
-                                    Limits the backend applies to Vibe and chat attachments and to the document context
-                                    (Layer D) depth. Values shown are the ones in effect for the default scope.
+                                    {t("adminPages.prompts.runtime.desc")}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <NotEnforcedNotice label="Read-only">
-                                    Applied by the backend, but the configuration endpoint does not accept changes to
-                                    them yet: editing here would look saved and change nothing. TODO: add them to the
-                                    configuration contract (TODO list in SUPER_ADMIN_SPEC.md).
+                                <NotEnforcedNotice label={t("adminPages.prompts.runtime.readOnly")}>
+                                    {t("adminPages.prompts.runtime.notice")}
                                 </NotEnforcedNotice>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="space-y-1">
-                                        <Label>Max attachments per request</Label>
+                                        <Label>{t("adminPages.prompts.runtime.maxAttachments")}</Label>
                                         <Input
                                             disabled
                                             type="number"
@@ -1092,7 +1090,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                         />
                                     </div>
                                     <div className="space-y-1">
-                                        <Label>Max file size (MB)</Label>
+                                        <Label>{t("adminPages.prompts.runtime.maxFile")}</Label>
                                         <Input
                                             disabled
                                             type="number"
@@ -1102,7 +1100,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                         />
                                     </div>
                                     <div className="space-y-1">
-                                        <Label>Project total cap (MB)</Label>
+                                        <Label>{t("adminPages.prompts.runtime.maxTotal")}</Label>
                                         <Input
                                             disabled
                                             type="number"
@@ -1112,7 +1110,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                         />
                                     </div>
                                     <div className="space-y-1">
-                                        <Label>Warning threshold (MB)</Label>
+                                        <Label>{t("adminPages.prompts.runtime.warning")}</Label>
                                         <Input
                                             disabled
                                             type="number"
@@ -1122,7 +1120,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                         />
                                     </div>
                                     <div className="space-y-1">
-                                        <Label>Layer D max assets</Label>
+                                        <Label>{t("adminPages.prompts.runtime.layerD")}</Label>
                                         <Input
                                             disabled
                                             type="number"
@@ -1132,7 +1130,7 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                         />
                                     </div>
                                     <div className="space-y-1">
-                                        <Label>Fallback extraction max assets</Label>
+                                        <Label>{t("adminPages.prompts.runtime.fallback")}</Label>
                                         <Input
                                             disabled
                                             type="number"
@@ -1152,11 +1150,11 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                 {scope !== "readonly" && (
                     <div className="sticky bottom-0 z-10 mt-2 flex items-center gap-3 border-t border-border bg-background/95 py-3 backdrop-blur">
                         <Button onClick={saveGovernance} disabled={saving}>
-                            {saving ? "Saving…" : scope === "prompts" ? "Save system prompts" : "Save publishing settings"}
+                            {saving ? t("adminPages.common.saving") : scope === "prompts" ? t("adminPages.governance.saveSystem") : t("adminPages.governance.savePublishing")}
                         </Button>
-                        {saved && <span className="text-sm text-success">✓ Saved</span>}
+                        {saved && <span className="text-sm text-success">{t("adminPages.governance.saved")}</span>}
                         <span className="text-xs text-muted-foreground">
-                            Scope: <code className="font-mono">{activeProductKey}</code>
+                            {t("adminPages.governance.scope")} <code className="font-mono">{activeProductKey}</code>
                         </span>
                     </div>
                 )}

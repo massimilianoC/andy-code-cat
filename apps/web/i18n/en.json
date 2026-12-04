@@ -2512,7 +2512,8 @@
       "delete": "Delete",
       "default": "Default",
       "setDefault": "Set default",
-      "loadMore": "Load more"
+      "loadMore": "Load more",
+      "unsavedChanges": "Unsaved changes"
     },
     "config": {
       "eyebrow": "Advanced",
@@ -3073,6 +3074,185 @@
         "save": "Save preset",
         "delete": "Delete preset"
       }
+    },
+    "prompts": {
+      "description": "What reaches the model at each stage: the model and budget of every pipeline task, the system prompts layered on top of them, and the attachment limits that bound the document context.",
+      "tabs": {
+        "tasks": "Pipeline tasks",
+        "system": "System prompts",
+        "attachments": "Attachments & context"
+      },
+      "tasks": {
+        "loadFailed": "Unable to load the configuration.",
+        "saveFailed": "Save failed.",
+        "saved": "Pipeline tasks saved.",
+        "save": "Save pipeline tasks",
+        "vibe": {
+          "title": "Vibe — prompt analysis",
+          "desc": "The two stages that read the user's prompt before anything is generated."
+        },
+        "classify": {
+          "title": "Layer Φ — intent classification (vibe_intent_classify)",
+          "desc": "Picks the template (templateId) and the format hint. A fast model, temperature 0.",
+          "help": "Use a fast, instruction-following model. The canonical preset-selection contract (procedure + annotated catalog) is always appended by the backend after this template and cannot be overridden."
+        },
+        "prefill": {
+          "title": "Brief prefill (vibe_intent_prefill)",
+          "desc": "Chooses the preset from the same catalog as Vibe and drafts the whole Guided brief: structure, content, features, interactions, visuals, constraints and success criteria.",
+          "help": "The backend always prepends the current contract and catalog: this override is advisory and cannot narrow the schema. Keep at least 6,000 tokens — the full 19-field brief needs ~2,100–5,800 output tokens, and below that the descriptive fields are cut short."
+        },
+        "guided": {
+          "title": "Guided and Project generation",
+          "desc": "The stages that turn the brief into a structured prompt and generate the site."
+        },
+        "optimize": {
+          "title": "Brief optimization (zero_effort_optimize)",
+          "desc": "Turns the normalized brief into a detailed, structured generation prompt.",
+          "help": "Use a model that follows complex instructions. Moderate temperature (0.6–0.8). 32,000 tokens by default so optimized prompts are not cut short."
+        },
+        "generate": {
+          "title": "Guided generation (zero_effort_generate)",
+          "desc": "Generates the full HTML/CSS/JS site from the optimized prompt (direct Guided flow).",
+          "help": "Use a long-context model. Low temperature (0.3–0.6). Suggested token budget: 10,000–16,000."
+        },
+        "vibeGenerate": {
+          "title": "Vibe generation (vibe_mode_generate)",
+          "desc": "Generates the site for projects started from Vibe (including Auto background runs and the launch page)."
+        },
+        "longContextHelp": "Use a long-context model. Low temperature. Suggested token budget: 10,000–16,000.",
+        "projectGenerate": {
+          "title": "Project generation (god_mode_generate)",
+          "desc": "Generates the site for projects started from Project mode or from the workspace with auto-templating."
+        }
+      },
+      "card": {
+        "picker": "Provider & model",
+        "temperature": "Temperature",
+        "maxTokens": "Max completion tokens",
+        "routingOnly": "This task is routing-only: the backend never reads a system-template override for it — only provider, model, and token settings above apply. There is nothing to edit here.",
+        "override": "System template override",
+        "stale": "Platform default has changed since this override was saved",
+        "reset": "Reset to default",
+        "overriding": "Overriding the platform default below.",
+        "empty": "Empty: the platform default (shown below, read-only) is used verbatim.",
+        "defaultText": "Platform default text (read-only)"
+      },
+      "layers": {
+        "source": {
+          "hardcoded": "🔒 Hardcoded",
+          "preset": "📦 Preset catalog",
+          "per-project": "🗂️ Per-project",
+          "editable": "✏️ Configurable here"
+        },
+        "hardcodedNote": "This layer's content is fixed in backend code and is not mirrored here to avoid another stale-text mismatch. To see the real, currently-composed text for any project, open that project's Workspace → \"Prompt\" tab (live view, always in sync with the backend).",
+        "dynamic": {
+          "B": "Preset catalog layer — loaded dynamically at generation time.\n\nContent depends on the active project-type preset (e.g. \"landing-page-standard\", \"portfolio-minimal\").\n\nThis layer defines:\n  • Output format (section order, semantic markup pattern)\n  • Required sections and their HTML structure\n  • Preset-level content supplements injected into the editorial brief\n\nEdit preset content from: Admin → Presets",
+          "C": "Per-project layer — populated at generation time from the project's style profile.\n\nContent includes:\n  • Brand voice and tone directives\n  • Visual identity tokens (colours, typography, spacing scale)\n  • Moodboard descriptions extracted during onboarding or profiling\n\nThis layer is unique per project and cannot be configured globally.",
+          "D": "Per-project layer — built at generation time from the project brief and preset supplement.\n\nContent includes:\n  • The user's editorial brief (goals, audience, CTA, contact info, style attributes)\n  • Invisible preset-level editorial supplement injected by the preset catalog\n  • Tone and style preferences accumulated during the project session\n\nThis layer combines the user-visible brief with a per-preset enrichment layer.",
+          "Bprime": "Preset catalog layer — loaded dynamically at focused-edit time.\n\nDefines section-level focus rules and coherence constraints for the active preset:\n  • Which sections can be individually targeted by a focused edit\n  • Coherence guards preventing edits from breaking structural invariants\n  • Focus-scope hints passed to the model\n\nContent is managed in the preset catalog and varies per project type."
+        }
+      },
+      "pipeline": {
+        "title": "Prompt Pipeline",
+        "desc": "All prompt layers applied in sequence for each pipeline. Hardcoded and per-project layers are shown for reference only. Layers marked \"Configurable here\" are backed by MongoDB and editable below.",
+        "generation": "Generation pipeline",
+        "focused": "Focused edit pipeline",
+        "review": "Review pipeline"
+      },
+      "layer": {
+        "A": {
+          "name": "Base Constraints",
+          "desc": "Platform-level safety and coherence rules: valid HTML5, no placeholder text, no commentary blocks. Always applied first; cannot be overridden."
+        },
+        "B": {
+          "name": "Preset / Output Module",
+          "desc": "Output format, section structure, and semantic layout defined by the selected project-type preset. Loaded from the preset catalog."
+        },
+        "C": {
+          "name": "Style Context",
+          "desc": "Brand voice, visual identity, colour palette, and moodboard extracted from the active project profile. Set per-project by the user."
+        },
+        "D": {
+          "name": "Pre-Prompt Template",
+          "desc": "Project-level editorial brief plus an invisible preset-level supplement. The visible part is edited per-project; the supplement is injected by the preset catalog."
+        },
+        "E": {
+          "name": "Governance Injection — Generation",
+          "desc": "Platform governance rules injected after the project context. Editable below — applies to all generation calls for this product key. Falls back to the 'default' key if no product-specific override exists."
+        },
+        "budget": {
+          "name": "Budget Policy",
+          "desc": "Token budget directives and output-length guidance. Computed from environment limits and project plan at call time; not configurable."
+        },
+        "request": {
+          "name": "Request Override",
+          "desc": "Ephemeral per-call metadata (request ID, response-format hint). Injected last at call time; not stored or configurable."
+        },
+        "Bprime": {
+          "name": "Preset Focus Schema",
+          "desc": "Section-level focus rules and coherence constraints from the preset catalog. Governs which parts of the page a focused edit can target."
+        },
+        "Eprime": {
+          "name": "Governance Injection — Focused Edit",
+          "desc": "Platform governance overlay for targeted section edits. Editable below — applies to all focused-edit calls for this product key."
+        },
+        "Esecond": {
+          "name": "Governance Injection — Review",
+          "desc": "Platform governance rules for the content review pass. Editable below — applies to all review calls for this product key."
+        }
+      },
+      "helpers": {
+        "title": "AI Helper Tasks",
+        "desc": "Internal AI tasks (prompt optimisation, template drafting) run on lightweight models separate from the main generation pipeline. Configure provider, model, temperature, and system templates here.",
+        "optimize": {
+          "title": "Optimized preprompting",
+          "desc": "Controls the rewriting layer that strengthens the user brief before generation, aligned with the active project-type template model.",
+          "help": "Default fallback: SiliconFlow + MiniMax M3"
+        },
+        "drafter": {
+          "title": "AI template drafter",
+          "desc": "Reusable service task for superadmin-side creation and refinement of project-type template models from short natural-language instructions.",
+          "help": "This powers dedicated admin authoring flows without introducing a separate prompting stack."
+        }
+      },
+      "runtime": {
+        "title": "Attachment & Document Context Policy",
+        "desc": "Limits the backend applies to Vibe and chat attachments and to the document context (Layer D) depth. Values shown are the ones in effect for the default scope.",
+        "readOnly": "Read-only",
+        "notice": "Applied by the backend, but the configuration endpoint does not accept changes to them yet: editing here would look saved and change nothing. TODO: add them to the configuration contract (TODO list in SUPER_ADMIN_SPEC.md).",
+        "maxAttachments": "Max attachments per request",
+        "maxFile": "Max file size (MB)",
+        "maxTotal": "Project total cap (MB)",
+        "warning": "Warning threshold (MB)",
+        "layerD": "Layer D max assets",
+        "fallback": "Fallback extraction max assets"
+      }
+    },
+    "governance": {
+      "loading": "Loading governance…",
+      "loadFailed": "Failed to load governance config",
+      "saveFailed": "Failed to save governance config",
+      "keyRequired": "Product key is required",
+      "appliesTo": "Applies to",
+      "allProjects": "All projects (default)",
+      "presetScope": "Preset: {{key}}",
+      "publishingScopeNote": "Publishing reads only the scope of the project's preset — the default is not applied to projects that have one (to be fixed, see TODO).",
+      "promptsScopeNote": "A preset scope overrides the default for projects of that preset only.",
+      "otherKey": "Other preset key",
+      "otherKeyPlaceholder": "e.g. landing",
+      "tabs": {
+        "analytics": "Analytics",
+        "legal": "Cookie & Legal",
+        "html": "HTML Injection",
+        "scripts": "JS Injection",
+        "styles": "CSS Injection",
+        "prompts": "Prompt Pipeline",
+        "runtime": "Runtime"
+      },
+      "saveSystem": "Save system prompts",
+      "savePublishing": "Save publishing settings",
+      "saved": "✓ Saved",
+      "scope": "Scope:"
     }
   }
 }
