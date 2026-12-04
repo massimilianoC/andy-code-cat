@@ -6,9 +6,19 @@ import { Eye, Info, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AnchoredPanel } from "./AnchoredPanel";
-import type { PreviewSource } from "./PreviewToolbar";
 
 export type CodeTab = "html" | "css" | "js";
+export type PreviewTabKey = "preview" | CodeTab | "prompt";
+
+/** Where the version on screen comes from, shown behind ⓘ. */
+export interface PreviewSource {
+    format: string;
+    provider?: string | null;
+    model?: string | null;
+    quality: "none" | "clean" | "injected" | string;
+    exampleCollections: string[];
+    previewError?: string | null;
+}
 
 /**
  * The browser frame over the canvas (mockup): what you are looking at — page, version, address,
