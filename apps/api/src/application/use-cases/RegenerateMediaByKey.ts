@@ -1,6 +1,7 @@
 import type { ArtifactMediaRequest } from "@andy-code-cat/contracts";
 import type { ProjectAsset } from "../../domain/entities/ProjectAsset";
 import type { MediaResolutionTraceRepository } from "../../domain/repositories/MediaResolutionTraceRepository";
+import type { MediaResolutionTrace } from "../../domain/entities/MediaResolutionTrace";
 import type { CreateMediaResolutionTraceInput } from "../../domain/repositories/MediaResolutionTraceRepository";
 
 type StockRegenerator = {
@@ -44,6 +45,11 @@ export class RegenerateMediaByKey {
     constructor(
         private readonly traceRepository: MediaResolutionTraceRepository,
         private readonly stockRegenerator: StockRegenerator,
+        /**
+         * The search the model wrote for the key (its media manifest, in English), as the version
+         * that generated it recorded it even when no image was found (mediaResolution.directives).
+         */
+        private readonly findRequestedQuery: (projectId: string, mediaKey: string) => Promise<string | undefined> = async () => undefined,
     ) { }
 
     async execute(input: {
@@ -57,6 +63,8 @@ export class RegenerateMediaByKey {
         targetSelector?: string;
         targetMode?: "foreground" | "background";
         scope?: "project" | "user";
+        /** Search used when the key has no stored request (see below). */
+        fallbackQuery?: string;
     }) {
         const previousTrace = await this.traceRepository.findLatestByMediaKey({
             projectId: input.projectId,
@@ -65,8 +73,28 @@ export class RegenerateMediaByKey {
             snapshotId: input.snapshotId,
         });
 
+        // An image no source could fill during the generation became a neutral placeholder and has
+        // no trace: search with what the model asked for (English, stock libraries answer best in
+        // English), else the element's description, else the key's words, so "regenerate" fills
+        // the placeholder instead of answering 404 (owner, 2026-12-04).
         if (!previousTrace) {
-            throw Object.assign(new Error(`No media resolution trace found for media key "${input.mediaKey}"`), { statusCode: 404 });
+            const requested = (await this.findRequestedQuery(input.projectId, input.mediaKey).catch(() => undefined))?.trim();
+            const query = requested || input.fallbackQuery?.trim() || input.mediaKey.replace(/-/g, " ");
+            return this.searchAndRecord(input, {
+                request: {
+                    key: input.mediaKey,
+                    kind: input.targetMode === "background" ? "background" : "image",
+                    role: "section",
+                    sourceStrategy: "stock",
+                    semanticQuery: query.slice(0, 300),
+                    alt: query.slice(0, 300),
+                    priority: 0,
+                },
+                strategy: "stock",
+                providerKind: "stock",
+                parentSnapshotId: input.snapshotId,
+                targetSelector: input.targetSelector,
+            });
         }
 
         if (!isArtifactMediaRequest(previousTrace.request)) {
@@ -77,7 +105,29 @@ export class RegenerateMediaByKey {
             throw Object.assign(new Error(`Media strategy "${previousTrace.strategy}" is not supported by stock regeneration`), { statusCode: 409 });
         }
 
-        const request = previousTrace.request;
+        return this.searchAndRecord(input, {
+            request: previousTrace.request,
+            strategy: previousTrace.strategy,
+            providerKind: previousTrace.providerKind,
+            conversationId: previousTrace.conversationId,
+            parentSnapshotId: input.snapshotId ?? previousTrace.snapshotId,
+            targetSelector: input.targetSelector ?? previousTrace.sourceContext.selectedElementSelector,
+        });
+    }
+
+    /** One stock search for the key, recorded as a new trace (the next regenerate starts from it). */
+    private async searchAndRecord(
+        input: Parameters<RegenerateMediaByKey["execute"]>[0],
+        ctx: {
+            request: ArtifactMediaRequest;
+            strategy: MediaResolutionTrace["strategy"];
+            providerKind: MediaResolutionTrace["providerKind"];
+            conversationId?: string;
+            parentSnapshotId?: string;
+            targetSelector?: string;
+        },
+    ) {
+        const request = ctx.request;
         const result = await this.stockRegenerator.execute({
             projectId: input.projectId,
             userId: input.userId,
@@ -85,14 +135,14 @@ export class RegenerateMediaByKey {
             width: input.width ?? request.width,
             height: input.height ?? request.height,
             offset: input.offset,
-            targetSelector: input.targetSelector ?? previousTrace.sourceContext.selectedElementSelector,
+            targetSelector: ctx.targetSelector,
             targetMode: input.targetMode,
             scope: input.scope,
             suppressNotifications: true,
             allowFallback: false,
             lineage: {
-                conversationId: previousTrace.conversationId,
-                parentSnapshotId: input.snapshotId ?? previousTrace.snapshotId,
+                conversationId: ctx.conversationId,
+                parentSnapshotId: ctx.parentSnapshotId,
                 mediaKey: input.mediaKey,
                 semanticQuery: request.semanticQuery,
                 resolutionRoute: "edit-regenerate-media-key",
@@ -102,13 +152,13 @@ export class RegenerateMediaByKey {
         const traceInput: CreateMediaResolutionTraceInput = {
             projectId: input.projectId,
             userId: input.userId,
-            parentSnapshotId: input.snapshotId ?? previousTrace.snapshotId,
-            conversationId: previousTrace.conversationId,
+            parentSnapshotId: ctx.parentSnapshotId,
+            conversationId: ctx.conversationId,
             mediaKey: input.mediaKey,
             request,
             resolvedAssetId: result.asset.id,
-            strategy: previousTrace.strategy,
-            providerKind: previousTrace.providerKind,
+            strategy: ctx.strategy,
+            providerKind: ctx.providerKind,
             requestedProvider: result.attemptedProviders[0]?.provider,
             finalProvider: result.provider,
             fallbackUsed: result.fallbackUsed,
@@ -116,7 +166,7 @@ export class RegenerateMediaByKey {
             status: result.fallbackUsed ? "fallback_resolved" : "resolved",
             sourceContext: {
                 route: "edit-regenerate-media-key",
-                selectedElementSelector: input.targetSelector ?? previousTrace.sourceContext.selectedElementSelector,
+                selectedElementSelector: ctx.targetSelector,
             },
         };
 

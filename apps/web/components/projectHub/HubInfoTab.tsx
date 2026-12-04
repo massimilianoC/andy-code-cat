@@ -14,6 +14,7 @@ import type { HubLocation } from "./projectHubNav";
 import { HubCover } from "./HubCover";
 import { AccessibilitySettings } from "./AccessibilitySettings";
 import { HubCard, HubStat } from "./HubCard";
+import { useHubDirty } from "@/components/hub-v2/hubDirty";
 
 export interface HubProjectFacts {
     presetLabel?: string;
@@ -78,7 +79,7 @@ export function HubInfoTab({ projectId, token, active, projectName, onRename, fa
     const currentName = project?.name ?? projectName ?? "";
     const canSave = name.trim().length >= 3 && name.trim() !== currentName;
 
-    const saveName = async () => {
+    const saveName = async (): Promise<boolean> => {
         setSaving(true);
         setMessage(null);
         try {
@@ -86,12 +87,16 @@ export function HubInfoTab({ projectId, token, active, projectName, onRename, fa
             setProject(updated);
             onRename?.(updated.name);
             setMessage(t("hub.saved"));
+            return true;
         } catch {
             setMessage(t("hub.saveError"));
+            return false;
         } finally {
             setSaving(false);
         }
     };
+    // The new interface's guard (no-op in the classic hub): an edited name is unsaved input.
+    useHubDirty(Boolean(currentName) && name.trim() !== currentName, canSave ? saveName : undefined);
 
     const publicHref = facts.publishedUrl ? ownerSiteLink(facts.publishedUrl) : null;
     const capabilities = summary?.capabilities ?? [];

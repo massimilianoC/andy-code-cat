@@ -5,8 +5,11 @@
  * body) and the export register of project data (who downloaded which view — never the content).
  */
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { EmailLogEntryDto, EmailLogSearchInput, ProjectDataExportEntryDto } from "@andy-code-cat/contracts";
-import { AdminPageHeader, AdminTabs, useTabParam } from "@/components/admin/AdminUi";
+import { AdminTabs, useTabParam } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
+import { useAdminV2 } from "@/components/admin-v2/AdminV2Context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,25 +33,31 @@ function when(iso?: string): string {
 }
 
 export default function AdminRecordsPage() {
+    const { t } = useTranslation();
     const [tab, setTab] = useTabParam<Tab>(TABS, "emails");
+    // New interface: the two tabs are two sidebar sections (Email in uscita, Esportazioni dati).
+    const { beta } = useAdminV2();
     return (
         <>
-            <AdminPageHeader
-                eyebrow="Advanced"
-                title="Records"
-                description="Outgoing e-mail and exports of project data. Metadata only: no message body, no exported content, recipients masked."
+            <AdminHeader
+                eyebrow={t("adminPages.config.eyebrow")}
+                title={t("adminV2.groups.records")}
+                description={t("adminPages.records.description")}
             />
-            <AdminTabs<Tab>
-                tabs={[{ id: "emails", label: "E-mail log" }, { id: "exports", label: "Export register" }]}
-                value={tab}
-                onChange={setTab}
-            />
+            {!beta && (
+                <AdminTabs<Tab>
+                    tabs={[{ id: "emails", label: t("adminPages.records.tabs.emails") }, { id: "exports", label: t("adminPages.records.tabs.exports") }]}
+                    value={tab}
+                    onChange={setTab}
+                />
+            )}
             {tab === "emails" ? <EmailLogPanel /> : <ExportRegisterPanel />}
         </>
     );
 }
 
 function EmailLogPanel() {
+    const { t } = useTranslation();
     const [status, setStatus] = useState<"" | EmailLogEntryDto["status"]>("");
     const [projectId, setProjectId] = useState("");
     const [email, setEmail] = useState("");
@@ -79,7 +88,7 @@ function EmailLogPanel() {
             setItems((current) => (before ? [...current, ...page.items] : page.items));
             setNext(page.nextBefore);
         } catch (error) {
-            setNotice(error instanceof Error ? error.message : "Could not load the log.");
+            setNotice(error instanceof Error ? error.message : t("adminPages.records.emails.loadFailed"));
         } finally {
             setLoading(false);
         }
@@ -92,32 +101,32 @@ function EmailLogPanel() {
         if (!token) return;
         try {
             await retryEmail(token, id);
-            setNotice("Queued again.");
+            setNotice(t("adminPages.records.emails.requeued"));
             await load();
         } catch (error) {
-            setNotice(error instanceof Error ? error.message : "Retry refused.");
+            setNotice(error instanceof Error ? error.message : t("adminPages.records.emails.retryRefused"));
         }
     };
 
     return (
-        <section className="space-y-4" aria-label="E-mail log">
+        <section className="space-y-4" aria-label={t("adminPages.records.tabs.emails")}>
             <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); void load(); }}>
                 <div className="flex flex-col gap-1">
-                    <Label htmlFor="email-log-status" className="text-xs text-muted-foreground">Status</Label>
+                    <Label htmlFor="email-log-status" className="text-xs text-muted-foreground">{t("adminPages.common.status")}</Label>
                     <select id="email-log-status" value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground">
-                        <option value="">All</option>
-                        <option value="queued">Queued</option>
-                        <option value="sending">Sending</option>
-                        <option value="sent">Sent</option>
-                        <option value="failed">Failed</option>
+                        <option value="">{t("adminPages.common.all")}</option>
+                        <option value="queued">{t("adminPages.records.emails.status.queued")}</option>
+                        <option value="sending">{t("adminPages.records.emails.status.sending")}</option>
+                        <option value="sent">{t("adminPages.records.emails.status.sent")}</option>
+                        <option value="failed">{t("adminPages.records.emails.status.failed")}</option>
                     </select>
                 </div>
                 <div className="flex flex-col gap-1">
-                    <Label htmlFor="email-log-project" className="text-xs text-muted-foreground">Project id</Label>
+                    <Label htmlFor="email-log-project" className="text-xs text-muted-foreground">{t("adminPages.records.emails.projectId")}</Label>
                     <Input id="email-log-project" value={projectId} onChange={(event) => setProjectId(event.target.value)} className="h-9 w-[16rem] font-mono" />
                 </div>
                 <div className="flex flex-col gap-1">
-                    <Label htmlFor="email-log-recipient" className="text-xs text-muted-foreground">Exact recipient</Label>
+                    <Label htmlFor="email-log-recipient" className="text-xs text-muted-foreground">{t("adminPages.records.emails.recipient")}</Label>
                     <Input id="email-log-recipient" type="email" autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} className="h-9 w-[16rem]" />
                 </div>
                 <div className="flex flex-col gap-1">
@@ -125,48 +134,48 @@ function EmailLogPanel() {
                     <Input id="email-log-message" value={messageId} onChange={(event) => setMessageId(event.target.value)} className="h-9 w-[14rem]" />
                 </div>
                 <div className="flex flex-col gap-1">
-                    <Label htmlFor="email-log-from" className="text-xs text-muted-foreground">From</Label>
+                    <Label htmlFor="email-log-from" className="text-xs text-muted-foreground">{t("adminPages.records.emails.from")}</Label>
                     <Input id="email-log-from" type="date" value={fromDay} onChange={(event) => setFromDay(event.target.value)} className="h-9 w-[10.5rem]" />
                 </div>
                 <div className="flex flex-col gap-1">
-                    <Label htmlFor="email-log-to" className="text-xs text-muted-foreground">To</Label>
+                    <Label htmlFor="email-log-to" className="text-xs text-muted-foreground">{t("adminPages.records.emails.to")}</Label>
                     <Input id="email-log-to" type="date" value={toDay} onChange={(event) => setToDay(event.target.value)} className="h-9 w-[10.5rem]" />
                 </div>
-                <Button type="submit" size="sm" className="h-9" disabled={loading}>Search</Button>
+                <Button type="submit" size="sm" className="h-9" disabled={loading}>{t("adminPages.common.search")}</Button>
             </form>
             <p role="status" className="text-xs text-muted-foreground min-h-[1rem]">{notice}</p>
             <div className="overflow-auto rounded-md border border-border">
                 <table className="w-full text-sm">
-                    <caption className="sr-only">Outgoing e-mail, newest first</caption>
+                    <caption className="sr-only">{t("adminPages.records.emails.caption")}</caption>
                     <thead className="bg-muted text-muted-foreground text-xs">
                         <tr>
-                            <th scope="col" className="text-left font-medium px-3 py-2 whitespace-nowrap">Created</th>
-                            <th scope="col" className="text-left font-medium px-3 py-2">Status</th>
-                            <th scope="col" className="text-left font-medium px-3 py-2">Recipient</th>
-                            <th scope="col" className="text-left font-medium px-3 py-2">Project</th>
-                            <th scope="col" className="text-right font-medium px-3 py-2">Attempts</th>
-                            <th scope="col" className="text-left font-medium px-3 py-2">Provider</th>
-                            <th scope="col" className="text-right font-medium px-3 py-2"><span className="sr-only">Actions</span></th>
+                            <th scope="col" className="text-left font-medium px-3 py-2 whitespace-nowrap">{t("adminPages.records.emails.created")}</th>
+                            <th scope="col" className="text-left font-medium px-3 py-2">{t("adminPages.common.status")}</th>
+                            <th scope="col" className="text-left font-medium px-3 py-2">{t("adminPages.records.emails.recipientCol")}</th>
+                            <th scope="col" className="text-left font-medium px-3 py-2">{t("adminPages.records.emails.project")}</th>
+                            <th scope="col" className="text-right font-medium px-3 py-2">{t("adminPages.records.emails.attempts")}</th>
+                            <th scope="col" className="text-left font-medium px-3 py-2">{t("adminPages.records.emails.provider")}</th>
+                            <th scope="col" className="text-right font-medium px-3 py-2"><span className="sr-only">{t("adminPages.common.actions")}</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         {items.length === 0 ? (
-                            <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">{loading ? "Loading…" : "No e-mail."}</td></tr>
+                            <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">{loading ? t("adminPages.common.loading") : t("adminPages.records.emails.empty")}</td></tr>
                         ) : items.map((item) => (
                             <tr key={item.id} className="border-t border-border align-top">
                                 <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{when(item.createdAt)}</td>
-                                <td className="px-3 py-2"><Badge variant={STATUS_VARIANT[item.status]}>{item.status}</Badge></td>
+                                <td className="px-3 py-2"><Badge variant={STATUS_VARIANT[item.status]}>{t(`adminPages.records.emails.status.${item.status}`, { defaultValue: item.status })}</Badge></td>
                                 <td className="px-3 py-2 font-mono text-xs text-foreground">{item.toMasked}</td>
                                 <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{item.projectId ?? "—"}</td>
                                 <td className="px-3 py-2 text-right tabular-nums">{item.attempts}</td>
                                 <td className="px-3 py-2 text-xs text-muted-foreground">
                                     {item.status === "sent" ? `${when(item.sentAt)}${item.messageId ? ` · ${item.messageId}` : ""}` : null}
                                     {item.lastErrorCode ? `${item.lastErrorCode}${item.lastError ? ` · ${item.lastError}` : ""}` : null}
-                                    {item.status === "queued" && item.nextAttemptAt ? ` · next ${when(item.nextAttemptAt)}` : null}
+                                    {item.status === "queued" && item.nextAttemptAt ? t("adminPages.records.emails.next", { date: when(item.nextAttemptAt) }) : null}
                                 </td>
                                 <td className="px-3 py-1 text-right">
                                     {item.status === "failed" ? (
-                                        <Button variant="outline" size="sm" onClick={() => void retry(item.id)}>Retry</Button>
+                                        <Button variant="outline" size="sm" onClick={() => void retry(item.id)}>{t("adminPages.records.emails.retry")}</Button>
                                     ) : null}
                                 </td>
                             </tr>
@@ -174,12 +183,13 @@ function EmailLogPanel() {
                     </tbody>
                 </table>
             </div>
-            {next ? <Button variant="outline" size="sm" disabled={loading} onClick={() => void load(next)}>Load more</Button> : null}
+            {next ? <Button variant="outline" size="sm" disabled={loading} onClick={() => void load(next)}>{t("adminPages.common.loadMore")}</Button> : null}
         </section>
     );
 }
 
 function ExportRegisterPanel() {
+    const { t } = useTranslation();
     const [projectId, setProjectId] = useState("");
     const [items, setItems] = useState<ProjectDataExportEntryDto[]>([]);
     const [next, setNext] = useState<string | undefined>();
@@ -197,7 +207,7 @@ function ExportRegisterPanel() {
             setItems((current) => (before ? [...current, ...page.items] : page.items));
             setNext(page.nextBefore);
         } catch (failure) {
-            setError(failure instanceof Error ? failure.message : "Could not load the register.");
+            setError(failure instanceof Error ? failure.message : t("adminPages.records.exports.loadFailed"));
         } finally {
             setLoading(false);
         }
@@ -206,32 +216,32 @@ function ExportRegisterPanel() {
     useEffect(() => { void load(); }, []); // first page once
 
     return (
-        <section className="space-y-4" aria-label="Export register">
+        <section className="space-y-4" aria-label={t("adminPages.records.tabs.exports")}>
             <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); void load(); }}>
                 <div className="flex flex-col gap-1">
-                    <Label htmlFor="exports-project" className="text-xs text-muted-foreground">Project id</Label>
+                    <Label htmlFor="exports-project" className="text-xs text-muted-foreground">{t("adminPages.records.emails.projectId")}</Label>
                     <Input id="exports-project" value={projectId} onChange={(event) => setProjectId(event.target.value)} className="h-9 w-[16rem] font-mono" />
                 </div>
-                <Button type="submit" size="sm" className="h-9" disabled={loading}>Search</Button>
+                <Button type="submit" size="sm" className="h-9" disabled={loading}>{t("adminPages.common.search")}</Button>
             </form>
             {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
             <div className="overflow-auto rounded-md border border-border">
                 <table className="w-full text-sm">
-                    <caption className="sr-only">Exports of project data, newest first</caption>
+                    <caption className="sr-only">{t("adminPages.records.exports.caption")}</caption>
                     <thead className="bg-muted text-muted-foreground text-xs">
                         <tr>
-                            <th scope="col" className="text-left font-medium px-3 py-2 whitespace-nowrap">When</th>
-                            <th scope="col" className="text-left font-medium px-3 py-2">Project</th>
-                            <th scope="col" className="text-left font-medium px-3 py-2">User</th>
-                            <th scope="col" className="text-left font-medium px-3 py-2">What</th>
-                            <th scope="col" className="text-left font-medium px-3 py-2">View</th>
-                            <th scope="col" className="text-right font-medium px-3 py-2">Rows</th>
+                            <th scope="col" className="text-left font-medium px-3 py-2 whitespace-nowrap">{t("adminPages.records.exports.when")}</th>
+                            <th scope="col" className="text-left font-medium px-3 py-2">{t("adminPages.records.emails.project")}</th>
+                            <th scope="col" className="text-left font-medium px-3 py-2">{t("adminPages.records.exports.user")}</th>
+                            <th scope="col" className="text-left font-medium px-3 py-2">{t("adminPages.records.exports.what")}</th>
+                            <th scope="col" className="text-left font-medium px-3 py-2">{t("adminPages.records.exports.view")}</th>
+                            <th scope="col" className="text-right font-medium px-3 py-2">{t("adminPages.records.exports.rows")}</th>
                             <th scope="col" className="text-left font-medium px-3 py-2">SHA-256</th>
                         </tr>
                     </thead>
                     <tbody>
                         {items.length === 0 ? (
-                            <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">{loading ? "Loading…" : "No export."}</td></tr>
+                            <tr><td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">{loading ? t("adminPages.common.loading") : t("adminPages.records.exports.empty")}</td></tr>
                         ) : items.map((entry) => (
                             <tr key={entry.id} className="border-t border-border">
                                 <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{when(entry.at)}</td>
@@ -240,11 +250,11 @@ function ExportRegisterPanel() {
                                 <td className="px-3 py-2 whitespace-nowrap">{`${entry.capability} · ${entry.format.toUpperCase()}`}</td>
                                 <td className="px-3 py-2 text-xs text-muted-foreground">
                                     {[
-                                        entry.groupId ? `group ${entry.groupId}` : null,
-                                        entry.filter.search ? `search "${entry.filter.search}"` : null,
+                                        entry.groupId ? t("adminPages.records.exports.group", { id: entry.groupId }) : null,
+                                        entry.filter.search ? t("adminPages.records.exports.search", { search: entry.filter.search }) : null,
                                         entry.filter.from || entry.filter.to ? `${when(entry.filter.from)} → ${when(entry.filter.to)}` : null,
-                                        entry.filter.subject ? "data-subject request" : null,
-                                    ].filter(Boolean).join(" · ") || "all data"}
+                                        entry.filter.subject ? t("adminPages.records.exports.subject") : null,
+                                    ].filter(Boolean).join(" · ") || t("adminPages.records.exports.allData")}
                                 </td>
                                 <td className="px-3 py-2 text-right tabular-nums">{entry.rows}</td>
                                 <td className="px-3 py-2 font-mono text-xs text-muted-foreground" title={entry.sha256}>{entry.sha256.slice(0, 12)}…</td>
@@ -253,7 +263,7 @@ function ExportRegisterPanel() {
                     </tbody>
                 </table>
             </div>
-            {next ? <Button variant="outline" size="sm" disabled={loading} onClick={() => void load(next)}>Load more</Button> : null}
+            {next ? <Button variant="outline" size="sm" disabled={loading} onClick={() => void load(next)}>{t("adminPages.common.loadMore")}</Button> : null}
         </section>
     );
 }

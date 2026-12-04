@@ -1,4 +1,4 @@
-import { FORM_HONEYPOT_FIELD, stripAndyRuntime } from "@andy-code-cat/contracts";
+import { alignFormSlots, FORM_HONEYPOT_FIELD, stripAndyRuntime } from "@andy-code-cat/contracts";
 import { usesPlatformPrivacyNotice } from "./defaultFormSettings";
 import type { AndyFormsRuntimeConfig, FormDefinitionV1, FormFieldV1, ProjectFormSettingsInput, ServiceManifestV1 } from "@andy-code-cat/contracts";
 import type {
@@ -237,7 +237,8 @@ function compileFormMarkup(
         };
     }
 
-    let html = artifacts.html;
+    // A slot named differently from its form is paired with it rather than failing the delivery.
+    let html = alignFormSlots(artifacts.html, manifest).html;
     const compiledFormIds: string[] = [];
     for (const form of manifest.forms) {
         const slotSource = `<([a-z][\\w-]*)([^>]*?)(?:data-andy-form|data-pf-form-id)=['\"]${form.id}['\"]([^>]*)>\\s*</\\1>`;

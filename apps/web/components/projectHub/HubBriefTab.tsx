@@ -11,6 +11,7 @@ import { BrandAssetsManager } from "@/components/brand/BrandAssetsManager";
 import { cn } from "@/lib/utils";
 import { FileText, Palette } from "lucide-react";
 import { HubCard } from "./HubCard";
+import { useHubDirty } from "@/components/hub-v2/hubDirty";
 import { getProjectMoodboard, getStyleTags, updateProjectMoodboard, type ProjectMoodboardDto, type StyleTagCatalog } from "@/lib/api";
 
 type MoodboardTagField =
@@ -84,18 +85,22 @@ export function HubBriefTab({ projectId, token, active, briefGuideQuestions }: H
         setMessage(null);
     }, []);
 
-    const save = async () => {
+    const save = async (): Promise<boolean> => {
         setSaving(true);
         try {
             await updateProjectMoodboard(token, projectId, moodboard);
             setDirty(false);
             setMessage(t("hub.saved"));
+            return true;
         } catch {
             setMessage(t("hub.saveError"));
+            return false;
         } finally {
             setSaving(false);
         }
     };
+    // The new interface's guard (no-op in the classic hub).
+    useHubDirty(dirty, save);
 
     if (loading) return <p className="text-sm text-muted-foreground py-8 text-center">{t("config.loading")}</p>;
 

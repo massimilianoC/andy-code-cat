@@ -5,7 +5,7 @@
  * does every week — Overview, Users, Projects, Models, Prompts — and everything else, still
  * working, under a collapsible "Advanced" group. A sidebar on desktop, a drawer on mobile.
  */
-import { useEffect, useState, type ComponentType } from "react";
+import { Suspense, useEffect, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -30,6 +30,8 @@ import { getToken, hasRole } from "@/lib/token-store";
 import { VersionBadge } from "@/components/VersionBadge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useUiBeta } from "@/lib/uiBeta";
+import { AdminFrame } from "@/components/admin-v2/AdminFrame";
 
 interface NavItem {
     href: string;
@@ -156,6 +158,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     const pathname = usePathname() ?? "/admin";
     const [authorized, setAuthorized] = useState(false);
     const [drawerOpen, setDrawerOpen] = useState(false);
+    // New interface (UI beta, UI_DESIGN_SYSTEM.md §10 phase 5): the same pages in the console frame.
+    const [uiBeta] = useUiBeta();
 
     useEffect(() => {
         const token = getToken();
@@ -171,6 +175,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     }, [pathname]);
 
     if (!authorized) return null;
+
+    if (uiBeta) {
+        return (
+            <Suspense fallback={null}>
+                <AdminFrame>{children}</AdminFrame>
+            </Suspense>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-background lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">

@@ -20,6 +20,10 @@ const buttonVariants = cva(
                 sm: "h-8 rounded-md px-3 text-xs",
                 lg: "h-10 rounded-md px-8",
                 icon: "h-9 w-9 p-0",
+                // Design system v2: compact controls for bars and toolbars (§4.3).
+                xs: "h-7 rounded-md px-2 text-caption gap-1",
+                bar: "h-8 rounded-md px-2.5 text-label gap-1.5",
+                "icon-sm": "h-8 w-8 p-0",
             },
         },
         defaultVariants: {

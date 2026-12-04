@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useHubDirty } from "@/components/hub-v2/hubDirty";
 import { useTranslation } from "react-i18next";
 import type { FormDeliveryMode, ProjectFormSettingsInput } from "@andy-code-cat/contracts";
 import { Badge } from "@/components/ui/badge";
@@ -103,6 +104,8 @@ export function FormSettingsPanel({ active, token, projectId, onClose }: FormSet
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
+    // The settings as loaded or last saved: anything else is unsaved input for the new hub's guard.
+    const [baseline, setBaseline] = useState<string>(JSON.stringify(EMPTY_SETTINGS));
 
     useEffect(() => {
         if (!open) return;
@@ -111,7 +114,10 @@ export function FormSettingsPanel({ active, token, projectId, onClose }: FormSet
         setMessage(null);
         getProjectFormSettings(token, projectId)
             .then(({ settings: loaded }) => {
-                if (active) setSettings(loaded ? fromStored(loaded) : EMPTY_SETTINGS);
+                if (!active) return;
+                const next = loaded ? fromStored(loaded) : EMPTY_SETTINGS;
+                setSettings(next);
+                setBaseline(JSON.stringify(next));
             })
             .catch(() => {
                 if (active) setMessage(t("config.forms.loadError"));
@@ -131,19 +137,24 @@ export function FormSettingsPanel({ active, token, projectId, onClose }: FormSet
 
     const setMode = (mode: FormDeliveryMode) => setSettings((current) => ({ ...current, mode }));
 
-    const save = async () => {
+    const save = async (): Promise<boolean> => {
         setSaving(true);
         setMessage(null);
         try {
             const response = await updateProjectFormSettings(token, projectId, toPayload(settings));
-            setSettings(fromStored(response.settings));
+            const next = fromStored(response.settings);
+            setSettings(next);
+            setBaseline(JSON.stringify(next));
             setMessage(t("config.forms.saved"));
+            return true;
         } catch (error) {
             setMessage(error instanceof Error ? error.message : t("config.forms.saveError"));
+            return false;
         } finally {
             setSaving(false);
         }
     };
+    useHubDirty(!loading && JSON.stringify(settings) !== baseline, save);
 
     return (
             <div className="space-y-4">

@@ -21,6 +21,7 @@ import { SystemNotifier } from "./application/services/SystemNotifier";
 import { MongoSystemNotificationRepository } from "./infra/repositories/MongoSystemNotificationRepository";
 import { installProcessSafetyNet } from "./composition/processSafetyNet";
 import { composeEmailDrainer } from "./composition/composeEmail";
+import { MongoWorkerHeartbeat } from "./infra/repositories/MongoWorkerHeartbeat";
 
 installProcessSafetyNet("background-worker");
 
@@ -29,6 +30,8 @@ export const WORKER_ALIVE_FILE = "/tmp/background-worker.alive";
 const SHUTDOWN_GRACE_MS = 8_000;
 /** How often the outbox is drained when MAIL_TRANSPORT=smtp. */
 const EMAIL_DRAIN_MS = 15_000;
+/** How often the sign of life the API reads is written (well under its 90 s staleness). */
+const HEARTBEAT_EVERY_MS = 10_000;
 
 async function main(): Promise<void> {
     await getDb();
@@ -44,12 +47,22 @@ async function main(): Promise<void> {
         maxCostEur: async () => (await limits()).maxCostEur,
         maxAttempts: env.BACKGROUND_RUN_MAX_ATTEMPTS,
     });
+    // The API refuses new runs while this is stale, instead of queuing them for nobody.
+    const heartbeat = new MongoWorkerHeartbeat();
+    let lastBeat = 0;
+    await heartbeat.beat(workerId);
+    lastBeat = Date.now();
     const worker = new BackgroundRunWorker(repository, engine, {
         workerId,
         poolSize: async () => (await limits()).poolSize,
         leaseMs: env.BACKGROUND_RUN_LEASE_MS,
         pollMs: env.BACKGROUND_RUN_POLL_MS,
         onTick: () => {
+            const now = Date.now();
+            if (now - lastBeat >= HEARTBEAT_EVERY_MS) {
+                lastBeat = now;
+                heartbeat.beat(workerId).catch((error: unknown) => console.warn("[background-worker] heartbeat write failed", { error: error instanceof Error ? error.name : "unknown" }));
+            }
             try {
                 writeFileSync(WORKER_ALIVE_FILE, new Date().toISOString());
             } catch {

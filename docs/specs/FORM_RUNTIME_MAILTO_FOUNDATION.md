@@ -42,8 +42,26 @@ source is visible in the normal prompt trace. There is no second hidden prompt p
 - IDs are lowercase kebab-case and unique at their relevant scope.
 - Supported v1 fields: text, email, tel, textarea, number, select, radio, checkbox, date, time,
   URL, and hidden context.
-- Select/radio options are bounded and strict; unknown JSON properties fail validation.
-- A form requires exactly one empty `data-pf-form-id='<id>'` slot.
+- Select/radio options are bounded and strict.
+- A form requires exactly one empty `data-andy-form='<id>'` slot (`data-pf-form-id` still read).
+
+**Strict instructions, lenient reading (owner, 2026-12-04).** The prompt teaches the exact shape;
+the reader (`parseServiceManifest` in contracts) repairs what a weaker model gets wrong when the
+intent is unambiguous, so a declared form is not lost:
+
+- `applyFormAliases`: known key aliases renamed (`name`/`key` → `id`, `fieldType` → `type`,
+  `choices` → `options`, `submit` → `submitLabel`…), keys the contract does not have dropped,
+  fields given without a step wrapped in one, `"true"`/`"false"` read as booleans, a missing
+  `required` read as false, string options read as value/label pairs, a missing `dataCategory`
+  taken from the field type, `privacyNoticeRef` filled in (its only value), a missing version
+  inferred, a missing `purposeKey` taken from the form id.
+- `normalizeFormEnums`: kind, type and category synonyms; ids and `purposeKey` in another case
+  style as kebab-case (`customer_contact` → `customer-contact`); choices on a free-text field make
+  it a select.
+- `alignFormSlots`: a form whose id no slot names takes, in order, an empty slot that names no
+  form, and the slot is renamed to the form id (applied by the parser and again by the compiler).
+- Texts are never invented: a form without its labels, submit label or success message is still
+  refused, with the reason in the "Modulo non valido" notification.
 - Project settings accept only `mode: "mailto"`, a valid recipient, and an HTTPS privacy notice.
 
 ## Deterministic runtime behaviour

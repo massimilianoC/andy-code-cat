@@ -1,9 +1,10 @@
 "use client";
 
+import { isValidProjectName } from "@/lib/projectName";
 import { useRouter } from "next/navigation";
 import { getProjectSessionSummary } from "@/lib/api/projects";
-import { useEffect, useRef, useState } from "react";
-import { Sparkles, LayoutTemplate, Files, FileImage, Presentation, FormInput, GalleryVertical, RectangleEllipsis, Plus, BarChart3, Rocket, ChevronDown } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Sparkles, LayoutTemplate, Files, FileImage, Presentation, FormInput, GalleryVertical, RectangleEllipsis, Plus, BarChart3, Rocket, ChevronDown, FolderOpen, Gauge, PlayCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
     listProjects,
@@ -23,6 +24,7 @@ import { ProjectHubDialog } from "@/components/projectHub/ProjectHubDialog";
 import type { HubLocation } from "@/components/projectHub/projectHubNav";
 import { TipsFab } from "../../components/TipsPanel";
 import GuideBanner from "../../components/GuideBanner";
+import { GuideTab, unseenGuideNews } from "@/components/dashboard-v2/GuideTab";
 import { LanguageSwitcher } from "../../components/LanguageSwitcher";
 import { VersionBadge } from "@/components/VersionBadge";
 import { Button } from "@/components/ui/button";
@@ -41,6 +43,18 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { BrandAssetsManager } from "@/components/brand/BrandAssetsManager";
+import { AppBar } from "@/components/shell/AppBar";
+import { topTemplates, type TopTemplate } from "@/components/shell/topTemplates";
+import type { SearchEntry } from "@/components/shell/searchEntries";
+import { useUiBeta } from "@/lib/uiBeta";
+import { AndySprite } from "@/components/brand/AndySprite";
+import { ModeBar } from "@/components/dashboard-v2/ModeBar";
+import { ModelChip } from "@/components/dashboard-v2/ModelChip";
+import { KpiStrip } from "@/components/dashboard-v2/KpiStrip";
+import { DashboardTabs } from "@/components/dashboard-v2/DashboardTabs";
+import { ProjectCardV2 } from "@/components/dashboard-v2/ProjectCardV2";
+
+type DashTab = "projects" | "templates" | "usage" | "guide";
 
 const RECENT_KEY = "pf_recent_projects";
 const MAX_RECENTS = 3;
@@ -121,6 +135,13 @@ export default function DashboardPage() {
     // VibeCore mode: lifted here so Guided opens dialog overlay, Project resets on return
     const [entryMode, setEntryMode] = useState<EntryMode>("vibe");
     const createInputRef = useRef<HTMLInputElement>(null);
+    const [uiBeta, setUiBeta] = useUiBeta();
+    const [dashTab, setDashTab] = useState<DashTab>("projects");
+    // "Consigli & Novità" live in the Guide tab (new interface): its count = news not seen yet.
+    const [guideNews, setGuideNews] = useState(0);
+    useEffect(() => { setGuideNews(unseenGuideNews()); }, []);
+    const markGuideSeen = useCallback(() => setGuideNews(0), []);
+    const tabsRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const tok = getToken();
@@ -157,6 +178,38 @@ export default function DashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token]);
 
+    // Requests from the workspace's global bar (new interface): `?create=blank|<presetId>` opens the
+    // create dialog, `?tab=templates|usage` opens that tab. One-shot: the query is removed.
+    useEffect(() => {
+        if (checkingAuth || !token) return;
+        const params = new URLSearchParams(window.location.search);
+        const create = params.get("create");
+        const tab = params.get("tab");
+        if (!create && !tab) return;
+        if (create && create !== "blank" && presetCatalog.length === 0) return; // wait for the catalogue
+        if (tab === "templates" || tab === "usage" || tab === "guide" || tab === "projects") {
+            setDashTab(tab);
+            setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+        }
+        if (create === "blank") {
+            setSelectedPresetId(undefined);
+            setNewProjectName("");
+            setCreateDestination("workspace");
+            setCreateOpen(true);
+        } else if (create) {
+            const preset = presetCatalog.find((item) => item.id === create);
+            if (preset) {
+                setSelectedPresetId(preset.id);
+                setNewProjectName(preset.labelIt || preset.label);
+                setCreateOpen(true);
+            }
+        }
+        params.delete("create");
+        params.delete("tab");
+        const query = params.toString();
+        window.history.replaceState(window.history.state, "", `/dashboard${query ? `?${query}` : ""}`);
+    }, [checkingAuth, token, presetCatalog]);
+
     useEffect(() => {
         if (createOpen) {
             setTimeout(() => createInputRef.current?.focus(), 50);
@@ -179,7 +232,7 @@ export default function DashboardPage() {
 
     async function handleCreateProject(e: React.FormEvent) {
         e.preventDefault();
-        if (!token || !newProjectName.trim()) return;
+        if (!token || !isValidProjectName(newProjectName)) return;
         setCreating(true);
         try {
             const res = await createProject(token, newProjectName.trim(), selectedPresetId);
@@ -315,6 +368,23 @@ export default function DashboardPage() {
     }
     const presetCategories = [...seenCategories.values()];
 
+    const presetLabel = (preset: ProjectPreset) => preset.labelIt || preset.label;
+    const expertTemplates = topTemplates(
+        activePresets.map((preset) => ({ ...preset, label: presetLabel(preset) })),
+        projects,
+    );
+    const searchIndex: SearchEntry[] = [
+        ...sortedProjects.map((project) => ({ kind: "project" as const, id: project.id, label: project.name })),
+        ...activePresets.map((preset) => ({ kind: "template" as const, id: preset.id, label: presetLabel(preset) })),
+    ];
+    const scrollTo = (ref: React.RefObject<HTMLElement>) => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const openBlankProject = () => {
+        setSelectedPresetId(undefined);
+        setNewProjectName("");
+        setCreateDestination("workspace");
+        setCreateOpen(true);
+    };
+
     const groupedPresets = presetCategories
         .map((category) => ({
             ...category,
@@ -322,152 +392,9 @@ export default function DashboardPage() {
         }))
         .filter((group) => group.presets.length > 0);
 
-    return (
-        <div className="min-h-screen bg-background">
-            {token ? (
-                <PasswordChangeDialog
-                    open={passwordChangeRequired}
-                    token={token}
-                    onCompleted={() => setPasswordChangeRequiredState(false)}
-                />
-            ) : null}
-            {token ? (
-                <Dialog open={brandOpen} onOpenChange={setBrandOpen}>
-                    <DialogContent className="max-w-lg w-full">
-                        <DialogHeader>
-                            <DialogTitle>My Brand Identity</DialogTitle>
-                            <DialogDescription className="text-xs">
-                                User-scoped brand assets are injected into all your projects, after platform-level assets and before project-specific ones.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <BrandAssetsManager scope="user" token={token} allowFileUpload={true} />
-                    </DialogContent>
-                </Dialog>
-            ) : null}
-            <Dialog open={welcomePrefsOpen && !passwordChangeRequired} onOpenChange={setWelcomePrefsOpen}>
-                <DialogContent className="max-w-md w-full">
-                    <DialogHeader>
-                        <DialogTitle>{t("dashboard.welcomePrefs.title")}</DialogTitle>
-                        <DialogDescription>{t("dashboard.welcomePrefs.description")}</DialogDescription>
-                    </DialogHeader>
-                    {/* "Not now" is the primary action on purpose: starting to build is the default path. */}
-                    <DialogFooter className="flex-row justify-between gap-2 sm:justify-between sm:space-x-0">
-                        <Button variant="outline" onClick={() => router.push("/onboarding")}>
-                            {t("dashboard.welcomePrefs.yes")}
-                        </Button>
-                        <Button autoFocus onClick={() => setWelcomePrefsOpen(false)}>
-                            {t("dashboard.welcomePrefs.notNow")}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
-            {/* Fixed header — always above everything (z-50) */}
-            <header className="fixed top-0 left-0 right-0 z-50 h-[56px] bg-card border-b border-border px-6 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                    <span className="text-xl leading-none">🐱</span>
-                    <span className="font-bold text-foreground text-sm tracking-tight">{t("brand.name")}</span>
-                    <VersionBadge className="ml-1" />
-                </div>
-                <div className="flex items-center gap-2">
-                    <LanguageSwitcher className="mr-1" />
-                    {token ? (
-                        <Button variant="ghost" size="sm" onClick={() => setBrandOpen(true)}>Brand</Button>
-                    ) : null}
-                    <Button variant="ghost" size="sm" onClick={() => router.push("/onboarding?edit=1")}>
-                        {t("dashboard.stylePrefs")}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => router.push("/arcade")}>
-                        🎮 {t("dashboard.arcade")}
-                    </Button>
-                    {canAccessSuperadmin ? (
-                        <Button variant="outline" size="sm" onClick={() => router.push("/admin")}>{t("dashboard.superadmin")}</Button>
-                    ) : null}
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-1"
-                        onClick={() => {
-                            setCreateDestination("launch");
-                            setCreateOpen(true);
-                        }}
-                    >
-                        <Rocket className="h-3.5 w-3.5" />
-                        {t("dashboard.guidedMode")}
-                    </Button>
-                    <Button
-                        size="sm"
-                        className="gap-1"
-                        onClick={() => {
-                            setCreateDestination("workspace");
-                            setCreateOpen(true);
-                        }}
-                    >
-                        <Plus className="h-3.5 w-3.5" />
-                        {t("dashboard.newProject")}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={handleLogout}>
-                        {t("dashboard.logout")}
-                    </Button>
-                </div>
-            </header>
-
-            {/* Page body — push below fixed header */}
-            <div className="pt-[56px]">
-                {/* VibeCore — sticky: stays pinned as legacy dashboard scrolls over it */}
-                {token ? (
-                    <div
-                        className="sticky top-[56px] overflow-hidden"
-                        style={{ height: "calc(100dvh - 56px)", zIndex: 0 }}
-                    >
-                        <VibeCoreEntry
-                            token={token}
-                            mode={entryMode}
-                            onModeChange={handleEntryModeChange}
-                        />
-                    </div>
-                ) : null}
-
-                {/* Legacy dashboard — slides over the VibeCore as user scrolls */}
-                <main
-                    className="relative bg-background px-10 py-12 pb-24 w-full max-w-screen-2xl mx-auto"
-                    style={{ zIndex: 10, minHeight: "calc(100dvh - 56px)" }}
-                >
-                {/* Hero */}
-                <section className="mb-12">
-                    <h1 className="text-3xl font-bold text-foreground mb-2">{t("dashboard.hero.title")}</h1>
-                    <p className="text-muted-foreground">
-                        {projects.length === 0
-                            ? t("dashboard.hero.empty")
-                            : t("dashboard.hero.count_other", { count: projects.length })}
-                    </p>
-                </section>
-
-                {/* The user's own consumption: before the templates, below the full-screen Vibe entry */}
-                {token ? (
-                    <section className="mb-12">
-                        <UsageDashboard token={token} />
-                    </section>
-                ) : null}
-
-                {/* Guide banner */}
-                <section className="mb-12">
-                    <GuideBanner
-                        videoUrl="https://youtu.be/TQqWJOub7gQ"
-                        title={t("guide.title")}
-                        subtitle={t("guide.subtitle")}
-                        ctaLabel={t("guide.cta")}
-                    />
-                </section>
-
-                {/* Preset section */}
-                <section className="mb-16 space-y-4">
-                    <div>
-                        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                            {t("dashboard.presets.title")}
-                        </h2>
-                    </div>
-
+    // The template catalogue, shared by the classic page and the new interface's "Template" tab.
+    const presetCatalogView = (
+        <>
                     {blankPreset ? (
                         <Button
                             variant="outline"
@@ -550,6 +477,248 @@ export default function DashboardPage() {
                             );
                         })}
                     </div>
+        </>
+    );
+
+    const projectHandlers = {
+        onOpen: handleOpenProject,
+        onDuplicate: handleDuplicate,
+        onDelete: handleDelete,
+        onCopyPrompt: handleCopyPrompt,
+        onOpenSettings: (project: Project) => setHubProject({ project, location: { tab: "info" } }),
+        onOpenData: (project: Project) => setHubProject({ project, location: { tab: "dati" } }),
+    };
+    const templateOf = (p: Project) => {
+        const preset = presetCatalog.find((item) => item.id === p.presetId);
+        return preset ? { label: preset.labelIt || preset.label, category: preset.categoryLabel } : undefined;
+    };
+
+    return (
+        <div className="min-h-screen bg-background">
+            {token ? (
+                <PasswordChangeDialog
+                    open={passwordChangeRequired}
+                    token={token}
+                    onCompleted={() => setPasswordChangeRequiredState(false)}
+                />
+            ) : null}
+            {token ? (
+                <Dialog open={brandOpen} onOpenChange={setBrandOpen}>
+                    <DialogContent className="max-w-lg w-full">
+                        <DialogHeader>
+                            <DialogTitle>My Brand Identity</DialogTitle>
+                            <DialogDescription className="text-xs">
+                                User-scoped brand assets are injected into all your projects, after platform-level assets and before project-specific ones.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <BrandAssetsManager scope="user" token={token} allowFileUpload={true} />
+                    </DialogContent>
+                </Dialog>
+            ) : null}
+            <Dialog open={welcomePrefsOpen && !passwordChangeRequired} onOpenChange={setWelcomePrefsOpen}>
+                <DialogContent className="max-w-md w-full">
+                    <DialogHeader>
+                        <DialogTitle>{t("dashboard.welcomePrefs.title")}</DialogTitle>
+                        <DialogDescription>{t("dashboard.welcomePrefs.description")}</DialogDescription>
+                    </DialogHeader>
+                    {/* "Not now" is the primary action on purpose: starting to build is the default path. */}
+                    <DialogFooter className="flex-row justify-between gap-2 sm:justify-between sm:space-x-0">
+                        <Button variant="outline" onClick={() => router.push("/onboarding")}>
+                            {t("dashboard.welcomePrefs.yes")}
+                        </Button>
+                        <Button autoFocus onClick={() => setWelcomePrefsOpen(false)}>
+                            {t("dashboard.welcomePrefs.notNow")}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {uiBeta ? (
+                <AppBar
+                    canAccessSuperadmin={canAccessSuperadmin}
+                    searchEntries={searchIndex}
+                    templates={expertTemplates}
+                    onSearchPick={(entry) => {
+                        if (entry.kind === "project") {
+                            const project = projects.find((item) => item.id === entry.id);
+                            if (project) handleOpenProject(project);
+                        } else {
+                            handleCreateFromPreset(entry.id, entry.label);
+                        }
+                    }}
+                    onNewBlankProject={openBlankProject}
+                    onCreateFromTemplate={(template: TopTemplate) => handleCreateFromPreset(template.id, template.label)}
+                    onShowAllTemplates={() => { setDashTab("templates"); scrollTo(tabsRef); }}
+                    onOpenBrand={() => setBrandOpen(true)}
+                    onOpenUsage={() => { setDashTab("usage"); scrollTo(tabsRef); }}
+                    onLogout={handleLogout}
+                />
+            ) : (
+            /* Fixed header — always above everything (z-50) */
+            <header className="fixed top-0 left-0 right-0 z-50 h-[56px] bg-card border-b border-border px-6 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                    <span className="text-xl leading-none">🐱</span>
+                    <span className="font-bold text-foreground text-sm tracking-tight">{t("brand.name")}</span>
+                    <VersionBadge className="ml-1" />
+                </div>
+                <div className="flex items-center gap-2">
+                    <LanguageSwitcher className="mr-1" />
+                    {token ? (
+                        <Button variant="ghost" size="sm" onClick={() => setBrandOpen(true)}>Brand</Button>
+                    ) : null}
+                    <Button variant="ghost" size="sm" onClick={() => router.push("/onboarding?edit=1")}>
+                        {t("dashboard.stylePrefs")}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => router.push("/arcade")}>
+                        🎮 {t("dashboard.arcade")}
+                    </Button>
+                    {canAccessSuperadmin ? (
+                        <Button variant="outline" size="sm" onClick={() => router.push("/admin")}>{t("dashboard.superadmin")}</Button>
+                    ) : null}
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-1"
+                        onClick={() => {
+                            setCreateDestination("launch");
+                            setCreateOpen(true);
+                        }}
+                    >
+                        <Rocket className="h-3.5 w-3.5" />
+                        {t("dashboard.guidedMode")}
+                    </Button>
+                    <Button
+                        size="sm"
+                        className="gap-1"
+                        onClick={() => {
+                            setCreateDestination("workspace");
+                            setCreateOpen(true);
+                        }}
+                    >
+                        <Plus className="h-3.5 w-3.5" />
+                        {t("dashboard.newProject")}
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={handleLogout}>
+                        {t("dashboard.logout")}
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setUiBeta(true)}>
+                        {t("shell.beta.try")}
+                    </Button>
+                </div>
+            </header>
+            )}
+
+            {/* Page body — push below fixed header */}
+            <div className="pt-[56px]">
+                {/* VibeCore — sticky: stays pinned as legacy dashboard scrolls over it */}
+                {token ? (
+                    <div
+                        className="sticky top-[56px] overflow-hidden"
+                        style={{ height: "calc(100dvh - 56px)", zIndex: 0 }}
+                    >
+                        <VibeCoreEntry
+                            token={token}
+                            mode={entryMode}
+                            onModeChange={handleEntryModeChange}
+                            staticBackground={uiBeta}
+                            cmdKFocus={!uiBeta}
+                            modelSlot={uiBeta ? (control) => <ModelChip control={control} /> : undefined}
+                            heroSlot={uiBeta ? (busy) => (
+                                <div className="mb-3 flex justify-center">
+                                    <AndySprite state={busy ? "typing" : "idle"} />
+                                </div>
+                            ) : undefined}
+                            belowComposerSlot={uiBeta ? (
+                                <ModeBar
+                                    value={entryMode === "guided" ? "guided" : "vibe"}
+                                    onChange={(next) => {
+                                        if (next === "guided") handleEntryModeChange("guided");
+                                        else if (next === "expert") openBlankProject();
+                                        else handleEntryModeChange("vibe");
+                                    }}
+                                />
+                            ) : undefined}
+                        />
+                    </div>
+                ) : null}
+
+                {uiBeta && token ? (
+                    <main className="relative z-10 mx-auto min-h-[calc(100dvh-56px)] w-full max-w-screen-2xl bg-background px-10 pb-24 pt-10">
+                        <KpiStrip token={token} onOpen={() => { setDashTab("usage"); scrollTo(tabsRef); }} />
+                        <div ref={tabsRef} className="scroll-mt-16">
+                            <DashboardTabs<DashTab>
+                                value={dashTab}
+                                onChange={setDashTab}
+                                tabs={[
+                                    { id: "projects", label: t("dashboard.projects.title"), icon: <FolderOpen className="h-4 w-4" />, count: projects.length },
+                                    { id: "templates", label: t("dashboardV2.tabs.templates"), icon: <LayoutTemplate className="h-4 w-4" /> },
+                                    { id: "usage", label: t("dashboardV2.tabs.usage"), icon: <Gauge className="h-4 w-4" /> },
+                                    { id: "guide", label: t("dashboardV2.tabs.guide"), icon: <PlayCircle className="h-4 w-4" />, count: guideNews > 0 ? guideNews : undefined },
+                                ]}
+                            />
+                        </div>
+                        {dashTab === "projects" ? (
+                            sortedProjects.length === 0 ? (
+                                <div className="rounded-xl border border-dashed border-border-strong py-24 text-center">
+                                    <p className="mb-4 text-body text-muted-strong">{t("dashboard.projects.empty")}</p>
+                                    <Button onClick={openBlankProject}>{t("dashboard.projects.createFirst")}</Button>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                                    {sortedProjects.map((p) => (
+                                        <ProjectCardV2 key={p.id} project={p} template={templateOf(p)} {...projectHandlers} />
+                                    ))}
+                                </div>
+                            )
+                        ) : null}
+                        {dashTab === "templates" ? <div className="space-y-4">{presetCatalogView}</div> : null}
+                        {dashTab === "usage" ? <UsageDashboard token={token} /> : null}
+                        {dashTab === "guide" ? (
+                            <GuideTab onSeen={markGuideSeen} />
+                        ) : null}
+                    </main>
+                ) : (
+                /* Legacy dashboard — slides over the VibeCore as user scrolls */
+                <main
+                    className="relative bg-background px-10 py-12 pb-24 w-full max-w-screen-2xl mx-auto"
+                    style={{ zIndex: 10, minHeight: "calc(100dvh - 56px)" }}
+                >
+                {/* Hero */}
+                <section className="mb-12">
+                    <h1 className="text-3xl font-bold text-foreground mb-2">{t("dashboard.hero.title")}</h1>
+                    <p className="text-muted-foreground">
+                        {projects.length === 0
+                            ? t("dashboard.hero.empty")
+                            : t("dashboard.hero.count_other", { count: projects.length })}
+                    </p>
+                </section>
+
+                {/* The user's own consumption: before the templates, below the full-screen Vibe entry */}
+                {token ? (
+                    <section className="mb-12">
+                        <UsageDashboard token={token} />
+                    </section>
+                ) : null}
+
+                {/* Guide banner */}
+                <section className="mb-12">
+                    <GuideBanner
+                        videoUrl="https://youtu.be/TQqWJOub7gQ"
+                        title={t("guide.title")}
+                        subtitle={t("guide.subtitle")}
+                        ctaLabel={t("guide.cta")}
+                    />
+                </section>
+
+                {/* Preset section */}
+                <section className="mb-16 space-y-4">
+                    <div>
+                        <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                            {t("dashboard.presets.title")}
+                        </h2>
+                    </div>
+
+                    {presetCatalogView}
                 </section>
 
                 {/* Projects grid */}
@@ -587,11 +756,13 @@ export default function DashboardPage() {
                     )}
                 </section>
             </main>
+                )}
             </div>{/* end pt-[56px] */}
 
             {hubProject ? (
                 <ProjectHubDialog
                     open
+                    layout={uiBeta ? "sidebar" : "tabs"}
                     projectId={hubProject.project.id}
                     projectName={hubProject.project.name}
                     location={hubProject.location}
@@ -614,7 +785,8 @@ export default function DashboardPage() {
                 />
             ) : null}
 
-            {/* Footer bar */}
+            {/* Footer bar (classic only: the new interface shows the count on the Progetti tab) */}
+            {uiBeta ? null : (
             <footer className="fixed bottom-0 left-0 right-0 z-30 bg-card/90 backdrop-blur-sm border-t border-border h-12 flex items-center px-8 gap-4">
                 {projects.length > 0 && (
                     <span className="ml-auto text-xs text-muted-foreground">
@@ -622,9 +794,10 @@ export default function DashboardPage() {
                     </span>
                 )}
             </footer>
+            )}
 
             {/* Tips FAB — rendered outside the footer to avoid backdrop-filter containment */}
-            <TipsFab />
+            {uiBeta ? null : <TipsFab />}
 
             {/* Create project modal */}
             <Dialog open={createOpen} onOpenChange={(open) => {
@@ -657,16 +830,20 @@ export default function DashboardPage() {
                             onChange={(e) => setNewProjectName(e.target.value)}
                             onInput={(e) => setNewProjectName((e.target as HTMLInputElement).value)}
                             minLength={3}
+                            maxLength={80}
                             required
                         />
+                        {newProjectName.trim().length > 0 && !isValidProjectName(newProjectName) ? (
+                            <p role="status" className="m-0 text-xs text-muted-foreground">{t("dashboard.modal.nameTooShort", { min: 3 })}</p>
+                        ) : null}
                         <DialogFooter>
                             <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
                                 {t("dashboard.modal.cancel")}
                             </Button>
-                            <Button type="submit" variant="outline" disabled={creating} onClick={() => setCreateDestination("launch")}>
+                            <Button type="submit" variant="outline" disabled={creating || !isValidProjectName(newProjectName)} onClick={() => setCreateDestination("launch")}>
                                 {creating ? t("dashboard.modal.creating") : t("dashboard.modal.startGuided")}
                             </Button>
-                            <Button type="submit" disabled={creating} onClick={() => setCreateDestination("workspace")}>
+                            <Button type="submit" disabled={creating || !isValidProjectName(newProjectName)} onClick={() => setCreateDestination("workspace")}>
                                 {creating ? t("dashboard.modal.creating") : t("dashboard.modal.create")}
                             </Button>
                         </DialogFooter>

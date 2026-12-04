@@ -15,7 +15,7 @@ export type LlmProviderStatus = {
 
 const PROVIDER_KEY_ENV_HINTS: Record<string, string> = {
     siliconflow: "SILICONFLOW_API_KEY",
-    openrouter: "OPENROUTER_API_KEY",
+    openrouter: "OPEN_ROUTER_API_KEY",
 };
 
 export function getProviderStatus(providerKey: string, authType?: "api-key" | "bearer" | "none"): LlmProviderStatus {

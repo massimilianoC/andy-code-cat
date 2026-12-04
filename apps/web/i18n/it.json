@@ -69,7 +69,8 @@
       "cancel": "Annulla",
       "create": "Crea",
       "creating": "Creazione...",
-      "startGuided": "Avvia Modalità Guidata"
+      "startGuided": "Avvia Modalità Guidata",
+      "nameTooShort": "Il nome deve avere almeno {{min}} caratteri."
     },
     "confirm": {
       "delete": "Eliminare il progetto \"{{name}}\"? Questa operazione è irreversibile."
@@ -363,6 +364,7 @@
     }
   },
   "notifications": {
+    "empty": "Nessuna notifica: qui trovi le generazioni e gli export in corso o finiti.",
     "close": "Chiudi",
     "title": "Processi",
     "clear": "Pulisci",
@@ -414,7 +416,8 @@
       "turnDone": "Risposta pronta nel Workspace.",
       "heldForApproval": "Pronto, in attesa di approvazione dati ({{collections}}): approvali e il sito viene pubblicato. Ancora nulla è stato pubblicato.",
       "heldForConflict": "Pronto, ma il sito cambierebbe campi che contengono già dei dati ({{collections}}): sistemali nel pannello dati, poi pubblica.",
-      "approveData": "Approva i dati per pubblicare"
+      "approveData": "Approva i dati per pubblicare",
+      "waitingForWorker": "In attesa: il servizio di generazione in background non è attivo, la generazione partirà quando torna disponibile."
     }
   },
   "launch": {
@@ -723,8 +726,8 @@
     "error": "Si è verificato un errore. Riprova.",
     "attachLimitError": "Alcuni file non sono supportati o superano i limiti consentiti.",
     "removeFile": "Rimuovi",
-    "modelOverrideLabel": "Modello pipeline",
-    "modelOverrideTitle": "Scegli un modello per tutta la pipeline",
+    "modelOverrideLabel": "Modello",
+    "modelOverrideTitle": "Scegli il modello per tutta la generazione",
     "modelOverrideActiveTitle": "Pipeline forzata su {{provider}} · {{model}}",
     "modelOverrideDefault": "Usa i modelli configurati dal sistema",
     "modelOverrideReset": "Default",
@@ -794,8 +797,11 @@
       "startFailed": "Non sono riuscito ad avviare la generazione in background.",
       "reviewLabel": "Review",
       "reviewTitle": "Review: rivedi e conferma il brief prima della generazione (flusso guidato). Clicca per tornare ad Auto.",
-      "atLimit": "Hai {{count}} generazioni in background in corso (massimo {{max}}): «Crea con AI» si sblocca appena una finisce. In Review puoi continuare subito."
-    }
+      "atLimit": "Hai {{count}} generazioni in background in corso (massimo {{max}}): «Crea con AI» si sblocca appena una finisce. In Review puoi continuare subito.",
+      "dismiss": "Chiudi",
+      "tooShort": "Descrivi un po' di più il sito: servono almeno {{min}} caratteri (ora {{count}})."
+    },
+    "tooShortHint": "Scrivi almeno {{min}} caratteri per iniziare (ora {{count}})."
   },
   "workspace": {
     "selectionNone": "Nessuna selezione",
@@ -1835,6 +1841,1502 @@
       "companionHint": "Sul sito pubblicato e nello ZIP: i visitatori regolano contrasto, dimensione del testo, spaziatura, font leggibile e animazioni. Si applica alla prossima pubblicazione.",
       "companionUnsupported": "Il pannello per i visitatori è disponibile solo per siti, landing page e moduli.",
       "byDefault": "Attivate automaticamente dalle impostazioni della piattaforma. Puoi cambiarle qui."
+    }
+  },
+  "shell": {
+    "search": {
+      "placeholder": "Cerca progetti e template…",
+      "empty": "Nessun risultato",
+      "project": "Progetto",
+      "template": "Template",
+      "admin": "Superadmin"
+    },
+    "expert": {
+      "title": "Esperto",
+      "blank": "Nuovo progetto vuoto",
+      "blankHint": "Apre subito il workspace, senza la Vibe",
+      "blankHintLeave": "Esci da questo progetto e ne apri uno nuovo",
+      "top": "Template più usati",
+      "all": "Tutti i template…"
+    },
+    "account": {
+      "open": "Account e preferenze",
+      "title": "Account",
+      "usage": "Consumi",
+      "brand": "Identità del brand",
+      "language": "Lingua",
+      "newUi": "Nuova interfaccia (beta)"
+    },
+    "beta": {
+      "try": "Prova la nuova interfaccia",
+      "back": "Torna all'interfaccia classica"
+    },
+    "andy": {
+      "working": "Andy sta scrivendo",
+      "idle": "Andy"
+    }
+  },
+  "dashboardV2": {
+    "modes": {
+      "label": "Modalità di creazione",
+      "vibe": "Vibe",
+      "guided": "Guidata",
+      "expert": "Esperto",
+      "recommended": "consigliata",
+      "vibeHint": "Descrivi la tua idea: Andy sceglie struttura, stile e contenuti",
+      "guidedHint": "Ti accompagna passo per passo con un modulo intelligente",
+      "expertHint": "Controllo totale nel workspace"
+    },
+    "kpi": {
+      "open": "Apri i consumi",
+      "spend30": "Spesa AI · 30 giorni",
+      "generations30": "Generazioni · 30 giorni",
+      "visits30": "Visite · 30 giorni",
+      "liveSites": "Siti online",
+      "submissions": "Risposte ai moduli",
+      "details": "Dettagli"
+    },
+    "tabs": {
+      "templates": "Template",
+      "usage": "Consumi",
+      "guide": "Guida"
+    },
+    "card": {
+      "open": "Apri {{name}}",
+      "preview": "Anteprima di {{name}}",
+      "online": "Online",
+      "draft": "Bozza",
+      "openSite": "Apri il sito pubblicato",
+      "details": "Dettagli del progetto",
+      "template": "Template",
+      "versions": "Versioni",
+      "features": "Funzioni",
+      "cost": "Costo AI",
+      "created": "Creato"
+    },
+    "model": {
+      "label": "Modello",
+      "automatic": "Automatico",
+      "recommended": "consigliato",
+      "automaticSubtitle": "Modelli scelti dall'amministratore · ora {{model}}",
+      "automaticTitle": "Automatico: {{model}}, scelto dall'amministratore",
+      "automaticHint": "Modelli scelti dall'amministratore",
+      "chosenTitle": "Modello scelto: {{provider}} · {{model}}",
+      "recent": "Usati di recente",
+      "all": "Tutti i modelli…",
+      "closePicker": "Chiudi"
+    },
+    "guide": {
+      "tutorialTitle": "Tutorial",
+      "tipsTitle": "Consigli e trucchi",
+      "new": "nuovo",
+      "kind": {
+        "all": "Tutti",
+        "tip": "Consigli",
+        "shortcut": "Scorciatoie",
+        "news": "Novità"
+      },
+      "steps": {
+        "describe": {
+          "title": "Descrivi l'idea",
+          "body": "Scrivi nel box della home cosa vuoi realizzare, anche a voce o allegando un documento. In Vibe l'AI prepara brief e sito da sola."
+        },
+        "refine": {
+          "title": "Rifinisci nel workspace",
+          "body": "Chiedi le modifiche in chat, oppure usa Ispeziona per cambiare un solo elemento e Modifica per correggere i testi direttamente."
+        },
+        "publish": {
+          "title": "Pubblica",
+          "body": "Premi Pubblica: il sito va online con un indirizzo da condividere. Puoi scegliere un indirizzo personalizzato (slug)."
+        },
+        "data": {
+          "title": "Segui i risultati",
+          "body": "Nel Project Hub trovi moduli ricevuti, dati raccolti, visite, media e i costi di ogni richiesta."
+        }
+      },
+      "items": {
+        "inspect": {
+          "title": "Modifiche mirate con Ispeziona",
+          "body": "Clicca Ispeziona, poi un elemento della pagina: la prossima richiesta cambia solo quello, senza toccare il resto."
+        },
+        "edit": {
+          "title": "Correggi i testi senza AI",
+          "body": "Con Modifica scrivi direttamente sulla pagina, poi Salva versione. Utile per refusi e piccoli ritocchi: gratis e immediato."
+        },
+        "natural": {
+          "title": "Parla come a un grafico",
+          "body": "\"Più minimal\", \"aggiungi una sezione prezzi\", \"colori più caldi\": descrivi il risultato, non il codice."
+        },
+        "duplicate": {
+          "title": "Duplica prima di sperimentare",
+          "body": "Dal menu ⋯ della card duplichi il progetto e provi strade diverse senza rischi."
+        },
+        "versions": {
+          "title": "Ogni passo è una versione",
+          "body": "Dal menu versioni torni a una versione precedente o la rendi attiva: niente va perso."
+        },
+        "attach": {
+          "title": "Allega materiale",
+          "body": "Trascina nel box PDF, documenti, fogli o immagini: l'AI li usa come contenuto e riferimento per il sito."
+        },
+        "voice": {
+          "title": "Detta il prompt",
+          "body": "Premi il microfono e parla: il testo compare nel box, pronto da inviare."
+        },
+        "slug": {
+          "title": "Un indirizzo che si ricorda",
+          "body": "Nel menu Pubblica imposta lo slug (es. mia-pizzeria) per un link breve da condividere."
+        },
+        "search": {
+          "title": "⌘K / Ctrl+K",
+          "body": "Apre la ricerca da qualunque pagina: progetti e template in un attimo, anche dal workspace."
+        },
+        "send": {
+          "title": "Invio per inviare",
+          "body": "Nel workspace Invio manda il messaggio, Maiusc+Invio va a capo."
+        },
+        "newUi": {
+          "title": "Nuova interfaccia",
+          "body": "Home più pulita, card con anteprima, Project Hub con barra laterale e ricerca delle funzioni. Si attiva dal menu account."
+        },
+        "costs": {
+          "title": "Costi in un unico posto",
+          "body": "La sezione Costi del Project Hub mostra il totale, la divisione per tipo e il dettaglio di ogni richiesta."
+        },
+        "a11y": {
+          "title": "Siti più accessibili",
+          "body": "I siti generati seguono regole di accessibilità e includono un pannello per chi visita (testo grande, contrasto, movimento ridotto)."
+        }
+      }
+    }
+  },
+  "hubV2": {
+    "nav": {
+      "data": "Dati raccolti",
+      "results": "Risultati",
+      "info": "Info",
+      "brief": "Brief e stile",
+      "analytics": "Analytics",
+      "media": "Media",
+      "costi": "Costi"
+    },
+    "openSite": "Apri il sito ↗",
+    "openSiteTitle": "Apre il sito pubblicato in una nuova scheda",
+    "find": {
+      "placeholder": "Cerca una funzione…",
+      "none": "nessuna"
+    },
+    "costs": {
+      "status": {
+        "settled": "Addebitato",
+        "voided": "Annullato"
+      },
+      "total": "Totale progetto",
+      "requests_one": "{{count}} richiesta",
+      "requests_other": "{{count}} richieste",
+      "all": "Tutte",
+      "empty": "Nessun costo registrato per questo progetto.",
+      "more": "Mostra altre {{count}}",
+      "images_one": "{{count}} immagine",
+      "images_other": "{{count}} immagini",
+      "col": {
+        "when": "Quando",
+        "kind": "Tipo",
+        "model": "Modello",
+        "tokens": "Token",
+        "cost": "Costo"
+      },
+      "detail": {
+        "provider": "Costo fornitore",
+        "infra": "Infrastruttura",
+        "markup": "Ricarico piattaforma",
+        "status": "Stato",
+        "prompt": "Token prompt",
+        "completion": "Token risposta",
+        "time": "Tempo"
+      },
+      "kind": {
+        "llm_chat": "Chat e generazioni",
+        "llm_preprompt": "Preparazione prompt",
+        "llm_prompt_opt": "Ottimizzatore",
+        "llm_template_draft": "Bozza template",
+        "llm_embedding": "Embedding",
+        "llm_background": "Generazioni in background",
+        "llm_didactic_knowledge": "Impara · conoscenza",
+        "llm_didactic_ask": "Impara · domande",
+        "image_gen": "Immagini AI",
+        "image_prompt_opt": "Ottimizzatore immagini",
+        "image_suggest": "Suggerimenti immagini",
+        "video_gen": "Video AI",
+        "compute_task": "Elaborazioni"
+      }
+    },
+    "guard": {
+      "title": "Hai modifiche non salvate",
+      "body": "Se esci da qui le modifiche di questa sezione andranno perse.",
+      "stay": "Resta qui",
+      "discard": "Esci senza salvare",
+      "save": "Salva ed esci",
+      "saving": "Salvataggio…",
+      "saveFailed": "Non è stato possibile salvare. Riprova o resta qui per controllare."
+    }
+  },
+  "workspaceV2": {
+    "leave": {
+      "title": "Stai uscendo dal progetto",
+      "body": "Nell'editor ci sono modifiche non salvate come versione. Se esci senza salvare, le perdi.",
+      "running_one": "Una generazione è in corso: continua in background e la ritrovi nelle notifiche.",
+      "running_other": "{{count}} generazioni sono in corso: continuano in background e le ritrovi nelle notifiche.",
+      "stay": "Resta qui",
+      "discard": "Esci senza salvare",
+      "save": "Salva ed esci",
+      "saving": "Salvataggio…"
+    },
+    "bar": {
+      "projects": "Progetti",
+      "backTitle": "Torna alla dashboard",
+      "projectMenu": "Progetto",
+      "hub": {
+        "info": "Info e impostazioni",
+        "brief": "Brief e stile",
+        "dati": "Dati raccolti",
+        "analytics": "Analytics",
+        "media": "Media",
+        "costi": "Costi e richieste"
+      },
+      "draft": "Bozza",
+      "online": "Online v{{v}}",
+      "onlineStale": "Online v{{v}} · da aggiornare",
+      "staleTitle": "Online c'è una versione più vecchia",
+      "mode": {
+        "build": "Build",
+        "buildTitle": "Costruisci con la chat",
+        "didactic": "Impara",
+        "didacticTitle": "Modalità didattica: spiegazioni e quiz sul codice"
+      },
+      "costTitle": "Costi e richieste del progetto · apre il Project Hub",
+      "exportTitle": "Esporta e cattura",
+      "exportZip": "Esporta ZIP…",
+      "capture": "Cattura l'anteprima",
+      "captureJpg": "Immagine JPG",
+      "capturePdf": "Documento PDF",
+      "openLive": "Apri il sito online in una nuova scheda",
+      "staleOpenHint": "Il link apre la v{{v}}, quella pubblicata.",
+      "updateTo": "Aggiorna alla v{{v}}",
+      "openOnline": "Apri la v{{v}}"
+    },
+    "publish": {
+      "title": "Pubblicazione",
+      "publish": "Pubblica",
+      "update": "Aggiorna sito",
+      "published": "Online",
+      "working": "Pubblicazione…",
+      "nothing": "Genera prima una versione",
+      "onlineV": "Online · v{{v}}",
+      "draft": "Non pubblicato",
+      "draftHint": "Il sito non è ancora online. Pubblica per avere un indirizzo da condividere.",
+      "open": "Apri il sito",
+      "publishV": "Pubblica la v{{v}}",
+      "publishNow": "Pubblica ora"
+    },
+    "toolbar": {
+      "tab": {
+        "preview": "Anteprima",
+        "html": "HTML",
+        "css": "CSS",
+        "js": "JS",
+        "prompt": "Prompt"
+      },
+      "split": "Codice e anteprima affiancati",
+      "inspect": "Ispeziona",
+      "edit": "Modifica",
+      "saveVersion": "Salva versione",
+      "sourceTitle": "Da dove viene questa versione",
+      "provider": "Provider",
+      "model": "Modello",
+      "quality": "Qualità",
+      "format": "Formato",
+      "device": {
+        "desktop": "Desktop",
+        "tablet": "Tablet",
+        "mobile": "Telefono"
+      }
+    },
+    "pane": {
+      "chat": "Chat",
+      "preview": "Anteprima",
+      "versions": "Versioni",
+      "learn": "Impara"
+    },
+    "versions": {
+      "title": "Versioni",
+      "backToActive": "Torna all'attiva",
+      "liveLine": "Online la v{{live}} · attiva la v{{current}}",
+      "loading": "Carico le versioni…",
+      "empty": "Nessuna versione salvata.",
+      "active": "attiva",
+      "online": "online",
+      "viewing": "in visione",
+      "empty1": "vuota",
+      "confirmDelete": "Eliminare la v{{v}}? Non si può annullare.",
+      "cancel": "Annulla",
+      "delete": "Elimina",
+      "open": "Apri",
+      "kind": {
+        "manual": "manuale",
+        "edit": "modifica",
+        "visual": "editor visuale"
+      },
+      "openTitle": "Apri e rendi attiva: la prossima richiesta parte da questa versione"
+    },
+    "rail": {
+      "label": "Pannelli del workspace",
+      "chat": "Chat",
+      "chatTitle": "Chat con Andy",
+      "versions": "Versioni",
+      "versionsTitle": "Cronologia delle versioni",
+      "learn": "Impara",
+      "learnTitle": "Modalità didattica: Andy spiega il codice",
+      "project": "Progetto",
+      "projectTitle": "Apri il Project Hub",
+      "expand": "Mostra il pannello",
+      "collapse": "Nascondi il pannello"
+    },
+    "frame": {
+      "preview": "Anteprima",
+      "prompt": "Prompt inviato",
+      "reload": "Ricarica l'anteprima",
+      "sideBySide": "Affiancato",
+      "codeLayout": "Posizione del codice",
+      "codeBelow": "Sotto",
+      "codeFull": "Tutto schermo",
+      "codeSplitter": "Trascina per dividere anteprima e codice"
+    },
+    "dock": {
+      "nav": "Naviga",
+      "navTitle": "Naviga il sito come un visitatore",
+      "select": "Seleziona",
+      "selectTitle": "Seleziona un elemento e chiedi una modifica mirata in chat",
+      "edit": "Modifica",
+      "editTitle": "Modifica testi e immagini direttamente",
+      "save": "Salva come versione",
+      "backToPreview": "Anteprima",
+      "code": "Codice HTML / CSS / JS",
+      "prompt": "Prompt inviato al modello",
+      "gripLabel": "Sposta la barra degli strumenti",
+      "gripTitle": "Trascina per spostare · doppio clic per riportarla al suo posto",
+      "lockLabel": "Blocca la barra degli strumenti",
+      "lockedTitle": "Bloccata in posizione · clic per sbloccarla e spostarla",
+      "unlockedTitle": "Sbloccata · trascinala dai puntini; clic per bloccarla in basso al centro",
+      "images": "Immagini",
+      "imagesTitle": "Immagini della pagina: scegline una per cambiarla",
+      "imagesNone": "Nessuna immagine in questa pagina",
+      "imagesHeading": "Immagini della pagina · {{count}}",
+      "imageEmbedded": "Immagine incorporata",
+      "imageKindImage": "Immagine",
+      "imageKindBackground": "Sfondo",
+      "imagesRescan": "Aggiorna l'elenco",
+      "imagesLabel": "Immagini della pagina: {{count}}",
+      "viewLabel": "Cosa mostra il pannello",
+      "previewTitle": "Anteprima del sito",
+      "codeTitle": "Codice HTML / CSS / JS",
+      "promptTitle": "Prompt inviato al modello",
+      "view": {
+        "preview": "Anteprima",
+        "code": "Codice",
+        "prompt": "Prompt"
+      },
+      "savedNotice": "Salvata come nuova versione",
+      "saveNothing": "Nessuna modifica da salvare: cambia un testo in Modifica",
+      "updateSite": "Aggiorna sito",
+      "noticeClose": "Chiudi l'avviso",
+      "imageSavedNotice": "Immagine applicata e salvata come nuova versione"
+    },
+    "composer": {
+      "modelTitle": "Modello della sessione",
+      "modelHint": "Vale per Chat e Impara in questo progetto.",
+      "auto": "Auto"
+    }
+  },
+  "adminV2": {
+    "title": "Superadmin",
+    "backToApp": "Torna all'app",
+    "loading": "Caricamento…",
+    "sidebar": {
+      "collapse": "Riduci a icone",
+      "expand": "Espandi la barra",
+      "openMenu": "Apri il menu del superadmin",
+      "closeMenu": "Chiudi il menu"
+    },
+    "find": {
+      "placeholder": "Cerca una funzione…",
+      "none": "nessuna qui",
+      "here": "{{count}} qui"
+    },
+    "groups": {
+      "overview": "Panoramica",
+      "people": "Utenti e progetti",
+      "ai": "AI",
+      "platform": "Piattaforma",
+      "records": "Registri"
+    },
+    "sections": {
+      "overview": {
+        "nav": "Panoramica",
+        "title": "Panoramica",
+        "hint": "Utenti, progetti, siti pubblicati, consumo di token e costi di tutta l'installazione.",
+        "keywords": "kpi statistiche ruoli uso ai richieste recenti token"
+      },
+      "users": {
+        "nav": "Utenti",
+        "title": "Utenti",
+        "hint": "Account, ruoli e blocchi. Apri un utente per vedere i suoi progetti, pubblicati o no, e i suoi consumi.",
+        "keywords": "account ruoli password blocca sblocca verifica email crea utente limiti analytics"
+      },
+      "projects": {
+        "nav": "Progetti",
+        "title": "Progetti",
+        "hint": "Tutti i progetti, pubblicati o no. Apri un progetto per ispezionarne il contenuto, l'uso AI e il sito.",
+        "keywords": "proprietario sito pubblicato blocca sito ispeziona contenuto versioni elimina progetto"
+      },
+      "models": {
+        "nav": "Modelli",
+        "title": "Modelli",
+        "hint": "Quali modelli può usare la piattaforma: provider, attivazione, predefiniti e fallback per ruolo, template di generazione.",
+        "keywords": "llm provider attivo predefinito fallback template sync seed live"
+      },
+      "prompts": {
+        "nav": "Prompt e pipeline",
+        "title": "Prompt e pipeline",
+        "hint": "Cosa arriva al modello in ogni fase: modello e budget di ogni task della pipeline, i prompt di sistema sopra di essi e i limiti degli allegati.",
+        "keywords": "task pipeline prompt di sistema governance layer allegati contesto temperatura token"
+      },
+      "presets": {
+        "nav": "Preset di progetto",
+        "title": "Preset di progetto",
+        "hint": "I modelli di progetto offerti agli utenti: etichette, categoria, output, template di brief e stile, bozza con AI.",
+        "keywords": "template preset categoria brief stile domande guida bozza ai"
+      },
+      "settings": {
+        "nav": "Impostazioni",
+        "title": "Impostazioni",
+        "hint": "Impostazioni dell'installazione: indirizzo dei siti pubblicati, limiti delle esecuzioni in background, registrazione e verifica, accessibilità.",
+        "keywords": "siti pubblicati dominio sottodominio porta registrazione verifica email accessibilità background limiti"
+      },
+      "costs": {
+        "nav": "Costi e tariffe",
+        "title": "Costi e tariffe",
+        "hint": "Il registro dei costi della piattaforma e le tariffe: ricarico, quota infrastruttura e commissioni per tipo di transazione.",
+        "keywords": "registro costi tariffe ricarico markup infra commissioni euro token immagini"
+      },
+      "publishing": {
+        "nav": "Pubblicazione",
+        "title": "Pubblicazione",
+        "hint": "Cosa si aggiunge a ogni sito pubblicato: tag di analytics, HTML e JavaScript iniettati, banner cookie e pagine legali.",
+        "keywords": "analytics gtm matomo html javascript script cookie banner privacy legale"
+      },
+      "media": {
+        "nav": "Media e chiavi API",
+        "title": "Media e chiavi API",
+        "hint": "Chiavi dei fornitori di immagini e video e politica delle foto stock (fornitore principale e fallback).",
+        "keywords": "chiavi api pexels pixabay unsplash stock fallback picsum env"
+      },
+      "brand": {
+        "nav": "Brand di piattaforma",
+        "title": "Brand di piattaforma",
+        "hint": "Asset del brand della piattaforma, aggiunti al prompt di ogni progetto. Quelli “Da usare sempre” sono obbligatori in tutte le generazioni; valgono per tutti gli utenti e vengono prima di utente e progetto.",
+        "keywords": "asset logo colori documento brand carica file"
+      },
+      "emails": {
+        "nav": "Email in uscita",
+        "title": "Email in uscita",
+        "hint": "Il registro delle email inviate: stato, codice del provider, destinatario mascherato. Mai il testo del messaggio.",
+        "keywords": "email log registro fallite riprova destinatario message-id"
+      },
+      "exports": {
+        "nav": "Esportazioni dati",
+        "title": "Esportazioni dati",
+        "hint": "Il registro delle esportazioni dei dati dei progetti: chi ha scaricato quale vista. Mai il contenuto.",
+        "keywords": "export esportazioni registro sha-256 righe download"
+      }
+    },
+    "saveBar": {
+      "unsaved": "Modifiche non salvate",
+      "discard": "Annulla",
+      "save": "Salva",
+      "saving": "Salvataggio…",
+      "saved": "Modifiche salvate"
+    },
+    "overview": {
+      "aiTitle": "Uso AI della piattaforma",
+      "aiSubtitle": "Spesa e ultime richieste LLM o di generazione immagini.",
+      "roles": "Ruoli",
+      "kpi": {
+        "users": "Utenti",
+        "usersSub": "account registrati",
+        "blocked": "Bloccati",
+        "blockedAttention": "da controllare",
+        "blockedClear": "nessuno",
+        "projects": "Progetti",
+        "projectsSub": "tutti gli utenti",
+        "live": "Siti online",
+        "liveSub": "pubblicati",
+        "tokens": "Token totali",
+        "tokensSub": "tutti gli utenti",
+        "cost": "Costo (registro)",
+        "costSub_one": "{{count}} transazione ›",
+        "costSub_other": "{{count}} transazioni ›",
+        "costSubPeriod_one": "{{count}} transazione · {{period}} ›",
+        "costSubPeriod_other": "{{count}} transazioni · {{period}} ›"
+      },
+      "period": {
+        "label": "Periodo dei costi",
+        "7d": "7 giorni",
+        "30d": "30 giorni",
+        "all": "Sempre"
+      },
+      "watch": {
+        "title": "Da guardare",
+        "none": "Niente da segnalare.",
+        "atLeast": "almeno {{count}}",
+        "keys_one": "Un provider attivo senza chiave API: {{names}}",
+        "keys_other": "{{count}} provider attivi senza chiave API: {{names}}",
+        "emails_one": "{{shown}} email non consegnata",
+        "emails_other": "{{shown}} email non consegnate",
+        "users_one": "{{shown}} utente bloccato",
+        "users_other": "{{shown}} utenti bloccati",
+        "sites_one": "{{shown}} sito bloccato dall'amministratore",
+        "sites_other": "{{shown}} siti bloccati dall'amministratore",
+        "images_one": "{{shown}} immagine non generata",
+        "images_other": "{{shown}} immagini non generate"
+      }
+    },
+    "costs": {
+      "loadFailed": "Impossibile caricare i costi",
+      "ledger": {
+        "title": "Registro costi",
+        "hint": "fonte unica · da sempre",
+        "total": "Costo totale",
+        "provider": "Costo provider",
+        "infra": "Costo infrastruttura",
+        "markup": "Ricarico piattaforma",
+        "transactions_one": "{{count}} transazione",
+        "transactions_other": "{{count}} transazioni",
+        "byType": "Per tipo",
+        "topProjects": "Progetti più costosi",
+        "tx_one": "{{count}} tx",
+        "tx_other": "{{count}} tx",
+        "prov": "prov.",
+        "empty": "Nessun costo registrato."
+      },
+      "policy": {
+        "title": "Tariffe e ricarichi",
+        "hint": "Ricarico, quota infrastruttura e commissioni fisse per tipo di transazione. Un campo vuoto eredita il valore globale. Dove il provider comunica il costo reale (es. OpenRouter) quello è la base; per gli altri (es. SiliconFlow) il costo è stimato dai token con la tariffa configurata.",
+        "global": "Valori globali",
+        "globalHint": "Valgono per tutti i tipi di transazione, salvo un valore specifico nella tabella sotto.",
+        "fields": {
+          "usdToEurRate": "Cambio USD → EUR",
+          "platformMarkupPct": "Ricarico piattaforma",
+          "infraCostPct": "Quota infrastruttura",
+          "textEurPer1kTokens": "€ / 1k token (LLM)",
+          "imageEurPerAsset": "€ / immagine",
+          "videoEurPerAsset": "€ / video"
+        },
+        "col": {
+          "type": "Tipo",
+          "markup": "Ricarico %",
+          "infra": "Infra %",
+          "fixed": "Fisso €",
+          "rate": "Tariffa"
+        },
+        "rateIs": "tariffa",
+        "inherit": "globale",
+        "saveFailed": "Impossibile salvare le tariffe"
+      },
+      "groups": {
+        "llm": "Chiamate LLM",
+        "image": "Generazione immagini",
+        "video": "Video",
+        "compute": "Compute",
+        "platform": "Commissioni di piattaforma"
+      },
+      "groupNotes": {
+        "llm": "Costo a token. OpenRouter comunica il costo reale in USD, usato direttamente; SiliconFlow è stimato dal numero di token.",
+        "image": "Addebito per immagine. Il provider comunica il costo in USD dove disponibile.",
+        "video": "Addebito per video.",
+        "compute": "Task interni, senza costo del provider. Usa il fisso € per un addebito per esecuzione.",
+        "platform": "Commissioni fisse della piattaforma. Il fisso € è l'importo per transazione."
+      },
+      "types": {
+        "llm_chat": "Chat",
+        "llm_preprompt": "Pre-prompt",
+        "llm_prompt_opt": "Ottimizzatore del prompt",
+        "llm_template_draft": "Bozza di template",
+        "llm_embedding": "Embedding",
+        "llm_background": "Task in background",
+        "image_gen": "Generazione immagine",
+        "image_prompt_opt": "Ottimizzazione prompt immagine",
+        "image_suggest": "Suggerimento immagine",
+        "video_gen": "Generazione video",
+        "compute_task": "Task di calcolo",
+        "compute_gpu": "Calcolo GPU",
+        "compute_lambda": "Lambda",
+        "compute_storage": "Archiviazione",
+        "platform_export": "Esportazione",
+        "platform_domain": "Dominio",
+        "platform_event": "Evento",
+        "platform_fixed": "Fisso"
+      }
+    }
+  },
+  "adminPages": {
+    "common": {
+      "loading": "Caricamento…",
+      "saving": "Salvataggio…",
+      "saved": "Salvato",
+      "savedExcl": "Salvato!",
+      "saveFailed": "Salvataggio non riuscito",
+      "enabled": "Attivo",
+      "disabled": "Disattivo",
+      "notEnforced": "Non applicato",
+      "lastUpdated": "Ultimo aggiornamento: {{date}}",
+      "loadFailed": "Impossibile caricare i dati",
+      "actionFailed": "Operazione non riuscita",
+      "cancel": "Annulla",
+      "close": "Chiudi",
+      "confirm": "Conferma",
+      "applying": "Applicazione…",
+      "open": "Apri",
+      "all": "Tutti",
+      "previous": "Precedente",
+      "next": "Successiva",
+      "pageOf": "Pagina {{page}} di {{total}}",
+      "search": "Cerca",
+      "status": "Stato",
+      "actions": "Azioni",
+      "name": "Nome",
+      "email": "Email",
+      "manage": "Gestione",
+      "createdAt": "Creato il {{date}}",
+      "noProjects": "Nessun progetto.",
+      "dangerZone": "Zona pericolosa",
+      "refresh": "Aggiorna",
+      "clear": "Azzera",
+      "working": "In corso…",
+      "save": "Salva",
+      "delete": "Elimina",
+      "default": "Predefinita",
+      "setDefault": "Rendi predefinita",
+      "loadMore": "Carica altri",
+      "unsavedChanges": "Modifiche non salvate"
+    },
+    "config": {
+      "eyebrow": "Avanzate",
+      "description": "Impostazioni dell'installazione: indirizzo dei siti pubblicati, limiti delle esecuzioni in background, registrazione e verifica, tariffe.",
+      "loadFailed": "Impossibile caricare le impostazioni",
+      "sites": {
+        "title": "Siti pubblicati",
+        "descBefore": "Come si costruisce l'indirizzo di un sito pubblicato. Vale per tutti i siti insieme, anche quelli esistenti: non si salva niente sito per sito, quindi cambiarlo (o passare a un altro server o dominio) cambia l'indirizzo di tutti. Gli indirizzi",
+        "descAnd": "e",
+        "descAfter": "continuano sempre a funzionare.",
+        "mode": "Tipo di indirizzo",
+        "path": "Percorso",
+        "pathHint": "Un solo host per tutti i siti. Serve un nome DNS con il suo certificato, mai quello dell'app.",
+        "subdomain": "Sottodominio",
+        "subdomainHint": "Serve un DNS jolly e un certificato jolly per *.dominio che puntino a questo server.",
+        "origin": "Indirizzo dei siti",
+        "originBeta": "(indirizzo beta accanto a quello a sottodominio)",
+        "originHint": "Deve essere un host diverso da quello dell'app: i siti pubblicati eseguono codice degli utenti e, sull'indirizzo dell'app, quel codice potrebbe leggere la sessione di chi li apre. I link ai siti che arrivano sull'host dell'app vengono reindirizzati qui. Vuoto: i siti usano l'indirizzo dell'API, sicuro solo se l'API ha un host tutto suo.",
+        "domain": "Dominio pubblico",
+        "domainRequired": "(obbligatorio)",
+        "domainSubOnly": "(solo con sottodominio)",
+        "port": "Porta degli indirizzi dei siti (con sottodominio, vuoto = 443)",
+        "shortLinks": "Nomi con link breve (con sottodominio, separati da virgola)",
+        "shortLinksHint": "Siti il cui nome è tenuto dall'hosting come link sulla porta standard, che rimanda al sito: il loro indirizzo non ha la porta.",
+        "reserved": "Nomi riservati dall'hosting (con sottodominio, separati da virgola)",
+        "reservedHint": "Nomi che il DNS usa per altro. Un sito con uno di questi slug viene raggiunto tramite il suo id.",
+        "save": "Salva siti pubblicati"
+      },
+      "runs": {
+        "title": "Esecuzioni in background",
+        "desc": "Limiti della modalità automatica di Vibe, letti a ogni uso: una modifica vale dalla prossima esecuzione, senza riavvio.",
+        "fromEnv": "Non ancora salvati: valgono i valori predefiniti dell'installazione (BACKGROUND_RUN_*).",
+        "fromConfig": "Salvati qui: i valori d'ambiente BACKGROUND_RUN_* non valgono più.",
+        "perUser": "Esecuzioni per utente",
+        "perUserHint": "In corso contemporaneamente; al limite Auto aspetta.",
+        "pool": "Esecuzioni in parallelo (tutti gli utenti)",
+        "poolHint": "Eseguite insieme dal worker; le altre restano in coda.",
+        "cost": "Tetto di spesa per esecuzione (€)",
+        "costHint": "Un'esecuzione che lo supera si ferma dopo il passo in corso.",
+        "save": "Salva esecuzioni in background"
+      },
+      "access": {
+        "title": "Accesso",
+        "desc": "Chi può registrarsi e come vengono verificati gli account.",
+        "registration": "Registrazione aperta",
+        "registrationHint": "Se disattivata, la registrazione (/register) risponde 403 a chi prova a iscriversi. Il superadmin può comunque creare utenti dal pannello.",
+        "verification": "Verifica email obbligatoria",
+        "verificationHint": "Se attiva, gli utenti che non hanno verificato l'email non possono usare la piattaforma."
+      },
+      "a11y": {
+        "title": "Accessibilità",
+        "desc": "Funzioni facoltative. Disponibili qui = ogni proprietario di progetto può attivarle nell'hub del progetto (INFO). All'inizio sono spente.",
+        "layer": "Livello di accessibilità (regole WCAG 2.1 AA nel prompt)",
+        "layerHint": "Aggiunge il Layer W alle generazioni dei progetti che lo attivano: coppie di contrasto, landmark, etichette e ARIA, tastiera e focus, movimento ridotto. Vale dalla prossima generazione; è un'indicazione al modello, non un certificato di conformità.",
+        "contrast": "Livello di contrasto",
+        "contrastHint": "AA: 4.5:1 testo, 3:1 testo grande. AAA: 7:1 e 4.5:1.",
+        "contrastAAA": "Contrasto AAA",
+        "companion": "Pannello di accessibilità per i visitatori",
+        "companionHint": "Il pannello di accessibilità di Andy (il modulo a11y del runtime della piattaforma, circa 12 KB, nessun codice di terzi, nessuna chiamata di rete) aggiunto a siti pubblicati e ZIP di siti, landing page e moduli il cui proprietario lo attiva: dimensione del testo, contrasto scuro o chiaro, spaziatura del testo, font leggibile, stop alle animazioni, link evidenziati. Non per giochi, slide o poster.",
+        "defaultOn": "Attivo in automatico nei nuovi progetti (anche Vibe e Auto)",
+        "defaultOnHint": "I progetti creati da ora in poi partono con il livello e il pannello visitatori attivi, solo per siti, landing page e moduli (un gioco creato da Vibe non riceve nessuno dei due). I progetti esistenti non cambiano; i proprietari possono sempre spegnerli nell'hub del progetto.",
+        "save": "Salva accessibilità"
+      },
+      "limits": {
+        "title": "Limiti predefiniti per utente",
+        "desc": "Valori previsti per i nuovi account. Usa -1 per nessun limite.",
+        "notice": "Non vengono copiati nei nuovi account e non sono ancora controllati da nessuna parte, quindi non hanno effetto. Solo lettura finché non saranno applicati (vedi la lista TODO in SUPER_ADMIN_SPEC.md).",
+        "plan": "Nome del piano",
+        "maxProjects": "Progetti massimi (-1 = ∞)",
+        "maxTokens": "Token massimi al mese (K)",
+        "maxStorage": "Spazio massimo (MB)",
+        "maxSites": "Siti pubblicati massimi"
+      },
+      "costLink": "Tariffe (ricarico, quota infrastruttura, commissioni per tipo):",
+      "saveConfig": "Salva impostazioni",
+      "savingRates": "Salvataggio tariffe…",
+      "saveRates": "Salva tariffe"
+    },
+    "users": {
+      "description": "Account, ruoli e blocchi. Apri un utente per vedere i suoi progetti, pubblicati o no, e i suoi consumi.",
+      "create": "Crea utente",
+      "searchPlaceholder": "Email o nome…",
+      "role": "Ruolo",
+      "allRoles": "Tutti i ruoli",
+      "active": "Attivo",
+      "blocked": "Bloccato",
+      "roles": "Ruoli",
+      "verifiedCol": "Verificato",
+      "block": "Blocca",
+      "unblock": "Sblocca",
+      "none": "Nessun utente trovato.",
+      "total_one": "{{count}} utente in totale",
+      "total_other": "{{count}} utenti in totale",
+      "loadDetailFailed": "Impossibile caricare i dettagli dell'utente",
+      "createFailed": "Creazione non riuscita",
+      "tabs": {
+        "identity": "Profilo",
+        "permissions": "Permessi",
+        "resources": "Progetti e consumi",
+        "analytics": "Statistiche"
+      },
+      "confirm": {
+        "title": "Conferma l'operazione",
+        "description": "Procedere con questa operazione?",
+        "unblockTitle": "Sblocca utente",
+        "blockTitle": "Blocca utente",
+        "unblockDesc": "Ripristina l'accesso di {{email}} e dei siti pubblicati di questo utente.",
+        "blockDesc": "Sospende {{email}}, chiude le sue sessioni e blocca l'accesso ai siti pubblicati di questo utente.",
+        "profileTitle": "Salva le modifiche al profilo",
+        "profileDesc": "Applica le modifiche a email e nome di {{email}}. Se l'email cambia, la verifica viene azzerata, a meno che tu non la lasci esplicitamente attiva.",
+        "rolesTitle": "Salva i ruoli",
+        "rolesDesc": "Aggiorna i ruoli di {{email}} sulla piattaforma.",
+        "limitsTitle": "Salva i limiti",
+        "limitsDesc": "Applica piano e limiti personalizzati a {{email}}. Usa -1 per nessun limite.",
+        "resetTitle": "Reimposta la password",
+        "resetDesc": "Imposta una nuova password per {{email}}. Le sessioni aperte vengono chiuse subito.",
+        "clearForceTitle": "Togli l'obbligo di cambiare password",
+        "forceTitle": "Obbliga a cambiare password",
+        "clearForceDesc": "Toglie a {{email}} l'obbligo di cambiare password.",
+        "forceDesc": "{{email}} dovrà cambiare password al prossimo accesso.",
+        "deleteTitle": "Elimina utente",
+        "deleteDesc": "Elimina definitivamente {{email}}. I progetti restano, senza proprietario."
+      },
+      "msg": {
+        "restored": "Utente ripristinato.",
+        "blocked": "Utente bloccato e sessioni chiuse.",
+        "profile": "Profilo aggiornato.",
+        "roles": "Ruoli aggiornati.",
+        "limits": "Limiti aggiornati.",
+        "reset": "Password reimpostata. Sessioni aperte chiuse.",
+        "forceRemoved": "Obbligo di cambio password tolto.",
+        "forceSet": "Al prossimo accesso dovrà cambiare password."
+      },
+      "panel": {
+        "eyebrow": "Configurazione utente",
+        "verified": "Verificato",
+        "unverified": "Non verificato",
+        "resetRequired": "Deve cambiare password",
+        "loadingDetail": "Caricamento dei dettagli…",
+        "accountStatus": "Stato dell'account",
+        "clearReset": "Togli obbligo cambio password",
+        "forceReset": "Obbliga a cambiare password",
+        "profile": "Profilo",
+        "firstName": "Nome",
+        "lastName": "Cognome",
+        "emailVerified": "Email verificata",
+        "emailVerifiedHint": "Se cambi l'email la verifica si azzera, a meno che questa opzione resti attiva.",
+        "notVerified": "Non verificata",
+        "verifiedF": "Verificata",
+        "saveProfile": "Salva profilo",
+        "saveRoles": "Salva ruoli",
+        "password": "Password",
+        "tempPassword": "Password temporanea",
+        "forceChange": "Cambio obbligatorio al prossimo accesso",
+        "forceChangeHint": "L'utente entra con la password temporanea e deve sostituirla.",
+        "required": "Obbligatorio",
+        "optional": "Facoltativo",
+        "resetPassword": "Reimposta password",
+        "usage": "Consumi",
+        "lifetimeTokens": "Token consumati in totale",
+        "planLimits": "Piano e limiti",
+        "limitsNotice": "Salvati sull'account, ma nessuna parte della piattaforma li controlla ancora: un utente può superare ogni valore qui sotto. Solo lettura finché non saranno applicati (vedi la lista TODO in SUPER_ADMIN_SPEC.md).",
+        "plan": "Piano",
+        "maxProjects": "Progetti massimi",
+        "projects": "Progetti ({{count}})",
+        "openInProjects": "Apri in Progetti",
+        "custom": "personalizzato",
+        "deleteHint": "Elimina definitivamente questo account. I progetti restano, senza proprietario.",
+        "delete": "Elimina utente"
+      },
+      "dialog": {
+        "title": "Crea utente",
+        "desc": "Crea un account anche se la registrazione è chiusa. L'utente può accedere subito.",
+        "creating": "Creazione…",
+        "create": "Crea"
+      },
+      "analytics": {
+        "loadFailed": "Impossibile caricare le statistiche",
+        "loading": "Caricamento statistiche…",
+        "overview": "Riepilogo",
+        "totalCost": "Costo totale",
+        "costHint": "LLM {{llm}} · immagini {{images}}",
+        "tokens": "Token (registro)",
+        "lifetimeHint": "contatore totale {{value}}",
+        "generations": "Generazioni",
+        "failed_one": "{{count}} non riuscita",
+        "failed_other": "{{count}} non riuscite",
+        "lastDays_one": "Ultimo giorno",
+        "lastDays_other": "Ultimi {{count}} giorni",
+        "windowHint_one": "{{count}} generazione · {{tokens}} token",
+        "windowHint_other": "{{count}} generazioni · {{tokens}} token",
+        "projects": "Progetti",
+        "liveHint_one": "{{count}} online",
+        "liveHint_other": "{{count}} online",
+        "forms": "Invii dei moduli",
+        "firstActivity": "Prima attività",
+        "lastActivity": "Ultima attività",
+        "runs": "Esecuzioni in background:",
+        "runStatus": {
+          "queued": "in coda",
+          "done": "completate",
+          "failed": "non riuscite",
+          "cancelled": "annullate"
+        },
+        "aiTitle": "Uso AI",
+        "aiSubtitle": "Tutti i progetti di questo utente, anche quelli eliminati.",
+        "byMonth": "Per mese (UTC)",
+        "noGenerations": "Ancora nessuna generazione.",
+        "month": "Mese",
+        "gen": "Gen.",
+        "failedCol": "Non riuscite",
+        "tokensCol": "Token",
+        "llmCost": "Costo LLM",
+        "byProject": "Per progetto",
+        "deletedProject": "progetto eliminato",
+        "rowGen_one": "{{count}} gen.",
+        "rowGen_other": "{{count}} gen.",
+        "rowFailed": " · {{count}} non riuscite",
+        "rowTokens": "{{tokens}} token",
+        "rowImages": "immagini {{cost}}",
+        "rowSubmissions_one": "{{count}} invio",
+        "rowSubmissions_other": "{{count}} invii",
+        "live": "online",
+        "rowLast": "ultima {{date}}"
+      }
+    },
+    "projects": {
+      "loadFailed": "Impossibile caricare i progetti.",
+      "actionFailed": "Operazione non riuscita.",
+      "msg": {
+        "deleted": "Progetto eliminato.",
+        "blocked": "Sito bloccato.",
+        "unblocked": "Sito sbloccato."
+      },
+      "tabs": {
+        "overview": "Riepilogo",
+        "versions": "Contenuto",
+        "ai": "Uso AI",
+        "deployment": "Sito",
+        "danger": "Zona pericolosa"
+      },
+      "confirm": {
+        "deleteTitle": "Eliminare il progetto?",
+        "deleteDesc": "Blocca tutti i siti pubblicati di questo progetto ed elimina definitivamente il progetto. Non si può annullare.",
+        "blockTitle": "Bloccare il sito?",
+        "blockDesc": "Il sito pubblicato risponderà HTTP 403 finché non viene sbloccato.",
+        "unblockTitle": "Sbloccare il sito?",
+        "unblockDesc": "Il sito pubblicato tornerà raggiungibile."
+      },
+      "summaryAll_one": "{{count}} progetto di tutti gli utenti, pubblicato o no. Aprilo per ispezionarne il contenuto, l'uso AI e il sito.",
+      "summaryAll_other": "{{count}} progetti di tutti gli utenti, pubblicati o no. Aprine uno per ispezionarne il contenuto, l'uso AI e il sito.",
+      "summaryOwner_one": "{{count}} progetto di {{email}}, pubblicato o no. Aprilo per ispezionarne il contenuto, l'uso AI e il sito.",
+      "summaryOwner_other": "{{count}} progetti di {{email}}, pubblicati o no. Aprine uno per ispezionarne il contenuto, l'uso AI e il sito.",
+      "searchPlaceholder": "Cerca per nome del progetto…",
+      "owner": "Proprietario",
+      "ownerFilter": "Proprietario:",
+      "col": {
+        "project": "Progetto",
+        "preset": "Preset",
+        "site": "Sito",
+        "created": "Creato"
+      },
+      "blocked": "Bloccato",
+      "published": "Pubblicato",
+      "notPublished": "Non pubblicato",
+      "noMatch": "Nessun progetto corrisponde alla ricerca.",
+      "empty": "Nessun progetto nel database. I progetti compaiono qui quando gli utenti iniziano a crearli.",
+      "panel": {
+        "eyebrow": "Progetto",
+        "deploymentBlocked": "Sito bloccato",
+        "live": "Online",
+        "inspect": "Ispeziona il contenuto",
+        "emailLabel": "Email:",
+        "nameLabel": "Nome:",
+        "userIdLabel": "ID utente:",
+        "viewOwner": "Vedi il proprietario in Utenti →",
+        "metadata": "Dati del progetto",
+        "projectId": "ID progetto",
+        "none": "nessuno",
+        "liveUrl": "Indirizzo online",
+        "aiTitle": "Uso AI del progetto",
+        "aiSubtitle": "Costo LLM e di generazione immagini di questo progetto.",
+        "activeDeployment": "Sito pubblicato",
+        "slug": "Slug:",
+        "url": "Indirizzo:",
+        "unblockSite": "Sblocca sito",
+        "blockSite": "Blocca sito",
+        "noDeployment": "Questo progetto non ha un sito pubblicato.",
+        "deleteHint": "Elimina il progetto e blocca tutti i suoi siti pubblicati. L'operazione è definitiva e non si può annullare.",
+        "delete": "Elimina progetto"
+      },
+      "versions": {
+        "title": "Contenuto",
+        "hint": "Tutte le versioni del sito, pubblicate o no. Aprirne una viene registrato nel registro di controllo.",
+        "empty": "Ancora nessuna versione: in questo progetto non è stato generato niente.",
+        "inspectActive": "Ispeziona la versione attiva",
+        "active": "Attiva",
+        "activated": " · attivata il {{date}}",
+        "inspect": "Ispeziona",
+        "notAuthenticated": "Accesso non effettuato.",
+        "loadFailed": "Impossibile caricare questa versione.",
+        "reasonTitle": "Ispeziona il contenuto di un utente",
+        "reasonDesc": "Stai per vedere contenuti di un altro utente, forse non pubblicati. Il tuo account, la versione e l'ora vengono salvati nel registro di controllo.",
+        "reason": "Motivo (facoltativo)",
+        "reasonPlaceholder": "es. richiesta di assistenza, segnalazione, controllo qualità",
+        "reasonHint": "Salvato insieme alla voce del registro.",
+        "openContent": "Apri il contenuto",
+        "previewTitle": "Anteprima della versione",
+        "previewDesc": "Visualizzazione in sola lettura, isolata dall'app. Questa visita è stata salvata nel registro di controllo",
+        "previewReason": " — motivo: “{{reason}}”"
+      }
+    },
+    "models": {
+      "loading": "Caricamento dei modelli…",
+      "description": "I provider e i modelli che la piattaforma può usare. Un modello spento qui viene rifiutato ovunque (MODEL_NOT_AVAILABLE); quale task usa quale modello si sceglie in Prompt e pipeline.",
+      "openPrompts": "Apri Prompt e pipeline",
+      "notice_one": "{{count}} modello impostato su {{state}}.",
+      "notice_other": "{{count}} modelli impostati su {{state}}.",
+      "skipped": "{{count}} modelli non trovati nel catalogo del provider.",
+      "err": {
+        "activation": "Impossibile cambiare l'attivazione dei modelli",
+        "load": "Impossibile caricare i modelli",
+        "seed": "Impossibile sincronizzare il seed in MongoDB",
+        "refresh": "Impossibile aggiornare i modelli dei provider",
+        "required": "Provider e id del modello sono obbligatori",
+        "save": "Impossibile salvare il modello",
+        "delete": "Impossibile eliminare il modello"
+      },
+      "confirmDelete": "Eliminare il modello {{id}}?",
+      "source": {
+        "title": "Origine del catalogo (avanzato)",
+        "desc": "Origine in uso: {{source}}. Questo catalogo facoltativo controlla i provider a basso livello e non è il punto principale per governare i modelli dei template.",
+        "syncing": "Sincronizzazione…",
+        "sync": "Sincronizza seed → Mongo",
+        "refreshing": "Aggiornamento…",
+        "refresh": "Aggiorna modelli dai provider",
+        "newModel": "Nuovo modello",
+        "refreshedAt": "Aggiornati dai provider alle {{time}}",
+        "saved": "✓ Salvato"
+      },
+      "list": {
+        "title": "Provider e modelli",
+        "desc": "I modelli disponibili si controllano con l'interruttore attivo. I predefiniti guidano la scelta automatica.",
+        "picker": "Provider e modello",
+        "pickerPlaceholder": "Scegli provider e modello",
+        "pickerSearch": "Cerca provider o modello",
+        "providerCount": "{{active}} attivi su {{total}}",
+        "deprecated": " · {{count}} non più offerti",
+        "allOn": "Tutti accesi",
+        "allOff": "Tutti spenti",
+        "groupCount": "{{active}}/{{total}} attivi",
+        "on": "accendi",
+        "off": "spegni",
+        "gone": "non più offerto",
+        "noLongerOffered": " · non più offerto",
+        "defaultFor": "★ Predefinito per {{role}}",
+        "goneTitle": "Il provider non offre più questo modello",
+        "deactivate": "Disattiva",
+        "activate": "Attiva",
+        "empty": "Ancora nessun modello per questo provider."
+      },
+      "editor": {
+        "title": "Modifica modello",
+        "desc": "Modifica i livelli di prompt di ogni modello e pubblica le modifiche direttamente da qui.",
+        "provider": "Provider",
+        "modelId": "ID del modello",
+        "displayName": "Nome visualizzato",
+        "displayNamePlaceholder": "Nome leggibile",
+        "role": "Ruolo",
+        "description": "Descrizione",
+        "descriptionPlaceholder": "Quando usare questo modello",
+        "capabilities": "Capacità",
+        "published": "Pubblicato",
+        "unpublished": "Non pubblicato",
+        "onlyActive": "È l'unico modello {{role}} attivo per {{provider}}: attivane un altro o impostane un altro come predefinito prima",
+        "default": "Predefinito",
+        "setDefault": "Rendi predefinito",
+        "fallback": "Di riserva",
+        "setFallback": "Usa come riserva",
+        "promptTemplate": "Template del prompt di generazione",
+        "focusTemplate": "Template del prompt per modifiche mirate",
+        "save": "Salva modello",
+        "delete": "Elimina modello"
+      }
+    },
+    "media": {
+      "loading": "Caricamento delle integrazioni…",
+      "description": "Chiavi API dei servizi esterni di immagini, video e LLM, e la politica dei fornitori di foto stock. Le chiavi sono salvate cifrate (AES-256-GCM), mai in chiaro.",
+      "category": {
+        "image": "Immagini",
+        "video": "Video",
+        "llm": "LLM",
+        "other": "Altro"
+      },
+      "stock": {
+        "loremflickr": "LoremFlickr (riserva senza chiave)"
+      },
+      "fallbackOpt": {
+        "picsum": "Picsum (solo segnaposto)"
+      },
+      "seeded": "Importate: {{list}}",
+      "seededSkipped": " | Saltate: {{list}}",
+      "nothingToSeed": "Niente da importare. {{list}}",
+      "confirmDelete": "Eliminare questa chiave API?",
+      "env": {
+        "title": "Chiavi d'ambiente (sola lettura, da .env)",
+        "desc": "Chiavi lette dalle variabili d'ambiente. Le chiavi salvate nel database hanno la precedenza."
+      },
+      "savedOk": "Salvato.",
+      "stored": {
+        "title": "Chiavi salvate ({{count}})",
+        "desc": "Cifrate in MongoDB. Si vede solo un'anteprima mascherata.",
+        "seeding": "Importazione…",
+        "seed": "Importa da env",
+        "add": "+ Aggiungi chiave",
+        "empty": "Ancora nessuna chiave salvata. Aggiungine una per sostituire le chiavi d'ambiente.",
+        "newKeyPlaceholder": "Nuova chiave API…",
+        "enabled": "Attiva",
+        "disabled": "Disattiva",
+        "reKey": "Cambia chiave"
+      },
+      "policy": {
+        "title": "Fornitori di foto stock",
+        "desc": "Quale fornitore di foto stock si usa quando si generano i contenuti. Si usa prima il fornitore principale; quelli di riserva entrano in gioco solo se fallisce (con la riserva attiva). Cambiare il fornitore principale non richiede una nuova chiave API: le chiavi si gestiscono qui sopra.",
+        "primary": "Fornitore principale",
+        "fallbacks": "Fornitori di riserva (conta l'ordine)",
+        "enableFallback": "Usa la riserva (se il principale fallisce, prova il successivo)",
+        "allowPicsum": "Consenti Picsum come ultima riserva",
+        "save": "Salva",
+        "saved": "Salvato.",
+        "note": "Nota: la riserva si usa solo nella generazione completa, non quando si rigenera un'immagine in modalità Modifica. Se in Modifica il fornitore principale fallisce, l'operazione fallisce in modo esplicito."
+      },
+      "form": {
+        "title": "Aggiungi una chiave",
+        "desc": "Compila con un preset o inserisci a mano.",
+        "service": "Identificativo del servizio",
+        "label": "Etichetta",
+        "labelPlaceholder": "Pexels (principale)",
+        "category": "Categoria",
+        "key": "Chiave API (in chiaro, viene cifrata prima del salvataggio)",
+        "keyPlaceholder": "Incolla la chiave API…",
+        "enabled": "Attiva",
+        "video": "Supporta i video",
+        "default": "Rendi predefinita",
+        "save": "Salva chiave"
+      }
+    },
+    "records": {
+      "description": "Email in uscita ed esportazioni dei dati dei progetti. Solo metadati: niente testo dei messaggi, niente contenuto esportato, destinatari mascherati.",
+      "tabs": {
+        "emails": "Registro email",
+        "exports": "Registro esportazioni"
+      },
+      "emails": {
+        "loadFailed": "Impossibile caricare il registro.",
+        "requeued": "Rimessa in coda.",
+        "retryRefused": "Nuovo tentativo rifiutato.",
+        "status": {
+          "queued": "In coda",
+          "sending": "In invio",
+          "sent": "Inviata",
+          "failed": "Non riuscita"
+        },
+        "projectId": "Id progetto",
+        "recipient": "Destinatario esatto",
+        "from": "Dal",
+        "to": "Al",
+        "caption": "Email in uscita, dalla più recente",
+        "created": "Creata",
+        "recipientCol": "Destinatario",
+        "project": "Progetto",
+        "attempts": "Tentativi",
+        "provider": "Provider",
+        "empty": "Nessuna email.",
+        "next": " · prossimo {{date}}",
+        "retry": "Riprova"
+      },
+      "exports": {
+        "loadFailed": "Impossibile caricare il registro.",
+        "caption": "Esportazioni dei dati dei progetti, dalla più recente",
+        "when": "Quando",
+        "user": "Utente",
+        "what": "Cosa",
+        "view": "Vista",
+        "rows": "Righe",
+        "empty": "Nessuna esportazione.",
+        "group": "gruppo {{id}}",
+        "search": "ricerca \"{{search}}\"",
+        "subject": "richiesta dell'interessato",
+        "allData": "tutti i dati"
+      }
+    },
+    "presets": {
+      "loading": "Caricamento dei preset…",
+      "description": "Tipi di progetto (landing, sito, gioco, slide…): le categorie da cui partono gli utenti e il template che ognuna porta nel prompt.",
+      "err": {
+        "load": "Impossibile caricare i preset",
+        "seed": "Impossibile sincronizzare il seed dei preset",
+        "idRequired": "L'ID del preset è obbligatorio",
+        "save": "Impossibile salvare il preset",
+        "delete": "Impossibile eliminare il preset",
+        "draft": "Impossibile generare la bozza AI del template"
+      },
+      "confirmDelete": "Eliminare il preset {{id}}?",
+      "draftApplied": "Bozza AI applicata · {{provider}} · {{model}}",
+      "source": {
+        "title": "Origine dei template",
+        "desc": "Origine: {{source}}. La sincronizzazione importa o aggiorna il catalogo iniziale in Mongo senza azzerare il database esistente.",
+        "syncing": "Sincronizzazione…",
+        "sync": "Sincronizza template → Mongo",
+        "new": "Nuovo template",
+        "saved": "✓ Salvato"
+      },
+      "library": {
+        "title": "Libreria dei template",
+        "desc": "Sono modelli di tipo di progetto, non LLM. Filtra per categoria e decidi l'ordine con cui compaiono all'avvio.",
+        "custom": "Personalizzato"
+      },
+      "workbench": {
+        "title": "Bozza del template con AI",
+        "desc": "Assistente per scrivere la bozza del template corrente. Scrivi una breve richiesta, avviala, e la bozza generata viene inserita nei campi sotto, da rivedere e salvare.",
+        "editor": "Istruzioni per la bozza",
+        "run": "Applica la bozza AI al modulo",
+        "helper": "Editor guidato della bozza: non serve copiare e incollare. Esempio: corsa infinita al neon per mobile, oppure esperienza museale VR in A-Frame per la didattica."
+      },
+      "editor": {
+        "title": "Modifica template",
+        "desc": "Modifica il template del tipo di progetto, la categoria, i testi di avvio e il modulo di preprompt che guida la generazione.",
+        "id": "ID del preset",
+        "sortOrder": "Ordine",
+        "labelIt": "Etichetta IT",
+        "labelEn": "Etichetta EN",
+        "categoryKey": "Chiave della categoria",
+        "categoryLabel": "Nome della categoria",
+        "categoryHint": "Descrizione della categoria",
+        "categoryHintPlaceholder": "Siti e moduli",
+        "hint": "Descrizione breve",
+        "hintPlaceholder": "Testo di aiuto molto breve",
+        "tags": "Tag",
+        "icon": "Nome dell'icona",
+        "provider": "Provider consigliato",
+        "none": "Nessuno",
+        "modelId": "ID del modello consigliato",
+        "badge": "Etichetta di avvio",
+        "badgePlaceholder": "Avvio rapido",
+        "pageModel": "Modello di pagina",
+        "sectionModel": "Modello delle sezioni",
+        "printReady": "Pronto per la stampa",
+        "viewportModel": "Modello di visualizzazione",
+        "published": "Pubblicato",
+        "hidden": "Nascosto",
+        "status": "Stato: {{status}}",
+        "briefTemplate": "Template iniziale del brief",
+        "styleTemplate": "Template di stile",
+        "questions": "Domande guida",
+        "preprompt": "Modulo di preprompt ottimizzato",
+        "css": "Vincoli CSS",
+        "save": "Salva preset",
+        "delete": "Elimina preset"
+      }
+    },
+    "prompts": {
+      "description": "Cosa arriva al modello in ogni fase: modello e budget di ogni task della pipeline, i prompt di sistema sopra di essi e i limiti degli allegati che delimitano il contesto dei documenti.",
+      "tabs": {
+        "tasks": "Task della pipeline",
+        "system": "Prompt di sistema",
+        "attachments": "Allegati e contesto"
+      },
+      "tasks": {
+        "loadFailed": "Impossibile caricare la configurazione.",
+        "saveFailed": "Salvataggio non riuscito.",
+        "saved": "Task della pipeline salvati.",
+        "save": "Salva i task della pipeline",
+        "vibe": {
+          "title": "Vibe: analisi del prompt",
+          "desc": "Le due fasi che leggono il prompt dell'utente prima di generare qualsiasi cosa."
+        },
+        "classify": {
+          "title": "Layer Φ: classificazione dell'intento (vibe_intent_classify)",
+          "desc": "Sceglie il template (templateId) e l'indicazione di formato. Un modello veloce, temperatura 0.",
+          "help": "Usa un modello veloce che segue bene le istruzioni. Il contratto canonico di scelta del preset (procedura + catalogo annotato) viene sempre aggiunto dal backend dopo questo template e non si può sovrascrivere."
+        },
+        "prefill": {
+          "title": "Precompilazione del brief (vibe_intent_prefill)",
+          "desc": "Sceglie il preset dallo stesso catalogo di Vibe e scrive la bozza dell'intero brief Guidato: struttura, contenuti, funzioni, interazioni, aspetto, vincoli e criteri di successo.",
+          "help": "Il backend antepone sempre il contratto e il catalogo correnti: questa sovrascrittura è solo indicativa e non può restringere lo schema. Tieni almeno 6.000 token: il brief completo di 19 campi richiede circa 2.100–5.800 token in uscita, e sotto quella soglia i campi descrittivi vengono troncati."
+        },
+        "guided": {
+          "title": "Generazione Guidata e Progetto",
+          "desc": "Le fasi che trasformano il brief in un prompt strutturato e generano il sito."
+        },
+        "optimize": {
+          "title": "Ottimizzazione del brief (zero_effort_optimize)",
+          "desc": "Trasforma il brief normalizzato in un prompt di generazione dettagliato e strutturato.",
+          "help": "Usa un modello che segue istruzioni complesse. Temperatura moderata (0,6–0,8). 32.000 token come valore predefinito, così i prompt ottimizzati non vengono troncati."
+        },
+        "generate": {
+          "title": "Generazione Guidata (zero_effort_generate)",
+          "desc": "Genera il sito completo HTML/CSS/JS dal prompt ottimizzato (flusso Guidato diretto).",
+          "help": "Usa un modello a contesto lungo. Temperatura bassa (0,3–0,6). Budget di token consigliato: 10.000–16.000."
+        },
+        "vibeGenerate": {
+          "title": "Generazione Vibe (vibe_mode_generate)",
+          "desc": "Genera il sito dei progetti avviati da Vibe (comprese le esecuzioni Auto in background e la pagina di lancio)."
+        },
+        "longContextHelp": "Usa un modello a contesto lungo. Temperatura bassa. Budget di token consigliato: 10.000–16.000.",
+        "projectGenerate": {
+          "title": "Generazione Progetto (god_mode_generate)",
+          "desc": "Genera il sito dei progetti avviati dalla modalità Progetto o dal workspace con il template automatico."
+        }
+      },
+      "card": {
+        "picker": "Provider e modello",
+        "temperature": "Temperatura",
+        "maxTokens": "Token massimi in uscita",
+        "routingOnly": "Questo task serve solo a instradare: il backend non legge mai un template di sistema personalizzato per lui, valgono solo provider, modello e token qui sopra. Qui non c'è niente da modificare.",
+        "override": "Template di sistema personalizzato",
+        "stale": "Il testo predefinito della piattaforma è cambiato da quando questa versione è stata salvata",
+        "reset": "Torna al predefinito",
+        "overriding": "Il testo qui sotto sostituisce quello predefinito della piattaforma.",
+        "empty": "Vuoto: si usa così com'è il testo predefinito della piattaforma (qui sotto, sola lettura).",
+        "defaultText": "Testo predefinito della piattaforma (sola lettura)"
+      },
+      "layers": {
+        "source": {
+          "hardcoded": "🔒 Fisso nel codice",
+          "preset": "📦 Catalogo dei preset",
+          "per-project": "🗂️ Per progetto",
+          "editable": "✏️ Configurabile qui"
+        },
+        "hardcodedNote": "Il contenuto di questo livello è fisso nel codice del backend e non viene ricopiato qui, per evitare un altro testo non aggiornato. Per vedere il testo reale composto in questo momento per un progetto, apri il Workspace di quel progetto → scheda \"Prompt\" (vista dal vivo, sempre allineata al backend).",
+        "dynamic": {
+          "B": "Livello del catalogo dei preset, caricato al momento della generazione.\n\nIl contenuto dipende dal preset del tipo di progetto attivo (es. \"landing-page-standard\", \"portfolio-minimal\").\n\nQuesto livello definisce:\n  • Formato di uscita (ordine delle sezioni, schema di markup semantico)\n  • Sezioni obbligatorie e la loro struttura HTML\n  • Integrazioni di contenuto del preset inserite nel brief editoriale\n\nI contenuti dei preset si modificano da: Admin → Preset",
+          "C": "Livello per progetto, riempito al momento della generazione dal profilo di stile del progetto.\n\nContiene:\n  • Indicazioni su voce e tono del brand\n  • Elementi di identità visiva (colori, tipografia, scala delle spaziature)\n  • Descrizioni del moodboard raccolte durante l'onboarding o la profilazione\n\nQuesto livello è diverso per ogni progetto e non si può configurare a livello globale.",
+          "D": "Livello per progetto, costruito al momento della generazione dal brief del progetto e dall'integrazione del preset.\n\nContiene:\n  • Il brief editoriale dell'utente (obiettivi, pubblico, CTA, contatti, attributi di stile)\n  • L'integrazione editoriale invisibile inserita dal catalogo dei preset\n  • Le preferenze di tono e stile raccolte durante la sessione del progetto\n\nQuesto livello unisce il brief visibile all'utente con un arricchimento specifico del preset.",
+          "Bprime": "Livello del catalogo dei preset, caricato al momento della modifica mirata.\n\nDefinisce le regole di focus per sezione e i vincoli di coerenza del preset attivo:\n  • Quali sezioni si possono modificare singolarmente\n  • Protezioni di coerenza che impediscono alle modifiche di rompere la struttura\n  • Indicazioni sull'ambito del focus passate al modello\n\nIl contenuto si gestisce nel catalogo dei preset e cambia per tipo di progetto."
+        }
+      },
+      "pipeline": {
+        "title": "Pipeline dei prompt",
+        "desc": "Tutti i livelli di prompt applicati in sequenza in ogni pipeline. I livelli fissi e quelli per progetto sono mostrati solo come riferimento. I livelli \"Configurabile qui\" sono salvati in MongoDB e si modificano qui sotto.",
+        "generation": "Pipeline di generazione",
+        "focused": "Pipeline di modifica mirata",
+        "review": "Pipeline di revisione"
+      },
+      "layer": {
+        "A": {
+          "name": "Vincoli di base",
+          "desc": "Regole di sicurezza e coerenza della piattaforma: HTML5 valido, niente testo segnaposto, niente blocchi di commento. Applicato sempre per primo; non si può sovrascrivere."
+        },
+        "B": {
+          "name": "Preset / modulo di uscita",
+          "desc": "Formato di uscita, struttura delle sezioni e impaginazione semantica definiti dal preset del tipo di progetto scelto. Caricato dal catalogo dei preset."
+        },
+        "C": {
+          "name": "Contesto di stile",
+          "desc": "Voce del brand, identità visiva, palette di colori e moodboard presi dal profilo del progetto attivo. Impostato per progetto dall'utente."
+        },
+        "D": {
+          "name": "Template di pre-prompt",
+          "desc": "Il brief editoriale del progetto più un'integrazione invisibile del preset. La parte visibile si modifica per progetto; l'integrazione la inserisce il catalogo dei preset."
+        },
+        "E": {
+          "name": "Regole della piattaforma: generazione",
+          "desc": "Regole della piattaforma inserite dopo il contesto del progetto. Si modificano qui sotto e valgono per tutte le generazioni di questa chiave di preset. Se non c'è una versione specifica, si usa la chiave 'default'."
+        },
+        "budget": {
+          "name": "Regole sul budget",
+          "desc": "Indicazioni sul budget di token e sulla lunghezza dell'uscita. Calcolate dai limiti dell'ambiente e dal piano del progetto al momento della chiamata; non configurabili."
+        },
+        "request": {
+          "name": "Dati della richiesta",
+          "desc": "Metadati temporanei di ogni chiamata (ID della richiesta, indicazione sul formato della risposta). Inseriti per ultimi al momento della chiamata; non salvati né configurabili."
+        },
+        "Bprime": {
+          "name": "Schema di focus del preset",
+          "desc": "Regole di focus per sezione e vincoli di coerenza dal catalogo dei preset. Stabiliscono quali parti della pagina una modifica mirata può toccare."
+        },
+        "Eprime": {
+          "name": "Regole della piattaforma: modifica mirata",
+          "desc": "Regole della piattaforma per le modifiche a una singola sezione. Si modificano qui sotto e valgono per tutte le modifiche mirate di questa chiave di preset."
+        },
+        "Esecond": {
+          "name": "Regole della piattaforma: revisione",
+          "desc": "Regole della piattaforma per il passaggio di revisione dei contenuti. Si modificano qui sotto e valgono per tutte le revisioni di questa chiave di preset."
+        }
+      },
+      "helpers": {
+        "title": "Task AI di supporto",
+        "desc": "Task AI interni (ottimizzazione del prompt, bozza dei template) eseguiti su modelli leggeri, separati dalla pipeline di generazione principale. Qui si configurano provider, modello, temperatura e template di sistema.",
+        "optimize": {
+          "title": "Pre-prompt ottimizzato",
+          "desc": "Controlla il livello di riscrittura che rafforza il brief dell'utente prima della generazione, in linea con il template del tipo di progetto attivo.",
+          "help": "Riserva predefinita: SiliconFlow + MiniMax M3"
+        },
+        "drafter": {
+          "title": "Bozza dei template con AI",
+          "desc": "Task di servizio riutilizzabile per creare e rifinire i template dei tipi di progetto dal superadmin, a partire da brevi istruzioni in linguaggio naturale.",
+          "help": "Alimenta i flussi di creazione del superadmin senza introdurre una pipeline di prompt separata."
+        }
+      },
+      "runtime": {
+        "title": "Limiti di allegati e contesto dei documenti",
+        "desc": "Limiti che il backend applica agli allegati di Vibe e della chat e alla profondità del contesto dei documenti (Layer D). I valori mostrati sono quelli in vigore per l'ambito predefinito.",
+        "readOnly": "Sola lettura",
+        "notice": "Applicati dal backend, ma l'endpoint di configurazione non accetta ancora modifiche: cambiarli qui sembrerebbe salvato senza cambiare niente. TODO: aggiungerli al contratto di configurazione (lista TODO in SUPER_ADMIN_SPEC.md).",
+        "maxAttachments": "Allegati massimi per richiesta",
+        "maxFile": "Dimensione massima del file (MB)",
+        "maxTotal": "Limite totale per progetto (MB)",
+        "warning": "Soglia di avviso (MB)",
+        "layerD": "Documenti massimi nel Layer D",
+        "fallback": "Documenti massimi in estrazione di riserva"
+      }
+    },
+    "governance": {
+      "loading": "Caricamento…",
+      "loadFailed": "Impossibile caricare la configurazione",
+      "saveFailed": "Impossibile salvare la configurazione",
+      "keyRequired": "La chiave del preset è obbligatoria",
+      "appliesTo": "Vale per",
+      "allProjects": "Tutti i progetti (predefinito)",
+      "presetScope": "Preset: {{key}}",
+      "publishingScopeNote": "La pubblicazione legge solo l'ambito del preset del progetto: il predefinito non si applica ai progetti che ne hanno uno (da correggere, vedi TODO).",
+      "promptsScopeNote": "L'ambito di un preset sostituisce il predefinito solo per i progetti di quel preset.",
+      "otherKey": "Altra chiave di preset",
+      "otherKeyPlaceholder": "es. landing",
+      "tabs": {
+        "analytics": "Analytics",
+        "legal": "Cookie e note legali",
+        "html": "HTML iniettato",
+        "scripts": "JavaScript iniettato",
+        "styles": "CSS iniettato",
+        "prompts": "Pipeline dei prompt",
+        "runtime": "Runtime"
+      },
+      "saveSystem": "Salva i prompt di sistema",
+      "savePublishing": "Salva le impostazioni di pubblicazione",
+      "saved": "✓ Salvato",
+      "scope": "Ambito:"
+    },
+    "publishing": {
+      "description": "Cosa si aggiunge a ogni sito pubblicato: tag di analytics, HTML e JavaScript iniettati, banner dei cookie e pagine legali.",
+      "todo": "Da fare",
+      "notice": "Banner dei cookie e pagine legali restano come sono. Da rivedere per la conformità al GDPR (consenso prima di qualsiasi tag di tracciamento, registro dei consensi) insieme alle ispezioni del superadmin sui progetti degli utenti: vedi la lista TODO in SUPER_ADMIN_SPEC.md.",
+      "analytics": {
+        "title": "Analytics di terze parti",
+        "desc": "Identificativi di Tag Manager e delle piattaforme di analytics. Vengono inseriti nelle pagine generate con gli snippet di tracciamento standard."
+      },
+      "cookie": {
+        "title": "Banner dei cookie",
+        "desc": "Configura il banner per il consenso ai cookie mostrato ai visitatori. I testi sono in più lingue: compila quelle che ti servono e lascia vuote le altre.",
+        "enabled": "Banner dei cookie attivo",
+        "enabledHint": "Inserisce il banner per il consenso ai cookie nelle pagine generate.",
+        "position": "Posizione del banner",
+        "bottom": "In basso (tutta la larghezza)",
+        "top": "In alto (tutta la larghezza)",
+        "bottomLeft": "Angolo in basso a sinistra",
+        "bottomRight": "Angolo in basso a destra",
+        "message": "Messaggio",
+        "messagePlaceholder": "Messaggio sui cookie in {{language}}…",
+        "accept": "Testo per accettare",
+        "acceptPlaceholder": "Accetta",
+        "reject": "Testo per rifiutare",
+        "rejectPlaceholder": "Rifiuta"
+      },
+      "privacy": {
+        "title": "Informativa sulla privacy",
+        "desc": "Indirizzi dell'informativa sulla privacy per lingua. Se ci sono sia l'indirizzo sia l'HTML, vale l'indirizzo.",
+        "url": "Indirizzo dell'informativa sulla privacy"
+      },
+      "urls": "Indirizzi",
+      "inlineHtml": "HTML diretto (di riserva)",
+      "cookiePolicy": {
+        "title": "Informativa sui cookie",
+        "desc": "Indirizzi dell'informativa sui cookie per lingua e, se vuoi, pagine HTML dirette.",
+        "url": "Indirizzo dell'informativa sui cookie"
+      },
+      "html": {
+        "title": "HTML iniettato",
+        "desc": "Pezzi di HTML inseriti nelle pagine generate. Usali per aggiunte globali all'impaginazione: meta tag, elementi link, contenitori di navigazione, markup del piè di pagina.",
+        "head": "HTML comune nel <head>",
+        "headHint": "Aggiunto dentro il tag <head> di ogni pagina generata.",
+        "header": "HTML dell'intestazione globale",
+        "headerHint": "Inserito all'inizio del <body>.",
+        "footer": "HTML del piè di pagina globale",
+        "footerHint": "Inserito prima di </body>, dopo il contenuto della pagina."
+      },
+      "js": {
+        "title": "JavaScript iniettato",
+        "desc": "JavaScript inserito nelle pagine generate. Metti il codice di avvio (analytics, gestione del consenso, feature flag) nello script del head. Metti gli script non essenziali prima della chiusura del body, per le prestazioni.",
+        "head": "Script nel <head>",
+        "headHint": "Racchiuso in un tag <script> e messo dentro il <head>.",
+        "body": "Script prima di </body>",
+        "bodyHint": "Racchiuso in un tag <script> e messo subito prima di </body>."
+      },
+      "css": {
+        "title": "CSS globale iniettato",
+        "desc": "CSS inserito nelle pagine generate, in un tag <style> nel <head>. Usalo per ritocchi globali alla tipografia, colori del brand o classi di utilità comuni a tutti i prodotti."
+      }
+    },
+    "brand": {
+      "descBefore": "Asset del brand della piattaforma, aggiunti al prompt di ogni progetto come identità della piattaforma. Gli asset segnati",
+      "mustUse": "Da usare sempre",
+      "descAfter": "sono obbligatori in tutte le generazioni.",
+      "assets": {
+        "title": "Asset della piattaforma",
+        "desc": "Valgono per tutti gli utenti e i progetti. Vengono prima di quelli dell'utente e del progetto."
+      }
     }
   }
 }

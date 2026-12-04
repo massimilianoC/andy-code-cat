@@ -36,6 +36,9 @@ import { MongoProjectPresetRepository } from "../../../infra/repositories/MongoP
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
 import { MongoProjectAssetRepository } from "../../../infra/repositories/MongoProjectAssetRepository";
 import { authMiddleware } from "../middlewares/authMiddleware";
+import { MongoWorkerHeartbeat } from "../../../infra/repositories/MongoWorkerHeartbeat";
+import { assertProviderReady, isWorkerOnline, workerOfflineError } from "../../../application/background/backgroundReadiness";
+import { composeGetLlmCatalog } from "../../../composition/composeGenerationEngine";
 import type { RequestWithContext } from "../types";
 
 /** Same rule as the home: the project is named after the start of the prompt until the brief renames it. */
@@ -91,19 +94,40 @@ export function createBackgroundRunRoutes(): Router {
     const manageProject = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
     const estimate = new EstimateBackgroundRunDuration(new MongoBackgroundRunDurationStats());
     const limits = backgroundRunLimitsReader(new MongoPlatformConfigRepository());
+    const heartbeat = new MongoWorkerHeartbeat();
+    const getLlmCatalog = composeGetLlmCatalog();
+    // Read at most every few seconds: the runs list is polled.
+    let workerSeen: { at: number; online: boolean } | null = null;
+    async function workerOnline(): Promise<boolean> {
+        const now = Date.now();
+        if (workerSeen && now - workerSeen.at < 5_000) return workerSeen.online;
+        const online = isWorkerOnline(await heartbeat.lastSeen().catch(() => null), new Date(now));
+        workerSeen = { at: now, online };
+        return online;
+    }
+    /** Refuse with the reason now, rather than queue a run that cannot start (owner, 2026-12-04). */
+    async function assertCanStart(requested: { provider?: string; model?: string }): Promise<void> {
+        // Read fresh here (the 5 s cache is for the polled list).
+        const online = isWorkerOnline(await heartbeat.lastSeen().catch(() => null), new Date());
+        workerSeen = { at: Date.now(), online };
+        if (!online) throw workerOfflineError();
+        await assertProviderReady(getLlmCatalog, requested);
+    }
 
     const readLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
     const writeLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false });
 
     async function present(run: BackgroundRun): Promise<BackgroundRunDto> {
         const project = await projects.findByIdForUser(run.projectId, run.userId).catch(() => null);
-        return toBackgroundRunDto(run, await estimate.execute(), project?.name);
+        const dto = toBackgroundRunDto(run, await estimate.execute(), project?.name);
+        return run.status === "queued" && !(await workerOnline()) ? { ...dto, waitingForWorker: true } : dto;
     }
 
     router.post("/background-runs", writeLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
         try {
             const input = createBackgroundRunSchema.parse(req.body);
             const userId = req.auth!.userId;
+            await assertCanStart({ provider: input.provider, model: input.model });
 
             const { maxPerUser } = await limits();
             const active = await runs.countActiveForUser(userId);
@@ -178,6 +202,7 @@ export function createBackgroundRunRoutes(): Router {
             try {
                 const input = createWorkspaceTurnRunSchema.parse(req.body);
                 const userId = req.auth!.userId;
+                await assertCanStart({ provider: input.request.provider, model: input.request.model });
                 const projectId = req.sandbox!.projectId;
                 const conversation = await conversations.findById(input.request.conversationId, projectId);
                 if (!conversation) {

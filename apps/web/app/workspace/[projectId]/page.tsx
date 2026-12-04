@@ -27,6 +27,8 @@ import {
     ApiError,
     getProject,
     getPresets,
+    listProjects,
+    type Project,
     type ConversationDetail,
     type ProjectPreset,
     type MessageDto,
@@ -77,7 +79,7 @@ import {
     runWorkspaceTurn,
     type BackgroundTurnApi,
 } from "../../../lib/workspace/backgroundTurn";
-import { ChevronDown, Columns2, FileText, ImageIcon, Loader2, Mic, Paperclip, RefreshCw, Settings, Square, X } from "lucide-react";
+import { ChevronDown, Columns2, FileText, ImageIcon, Loader2, Mic, Paperclip, RefreshCw, Settings, Square, X, Sparkles } from "lucide-react";
 import { uploadProjectAsset, getProjectAsset, updateProjectAsset } from "../../../lib/api/assets";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { Button } from "@/components/ui/button";
@@ -133,6 +135,24 @@ import {
     reversePreviewAssetReplacements,
 } from "../features/preview/resolvePreviewAssetUrls";
 import { buildVersionIndex } from "../features/versions/versionNumbering";
+import { useVersionActions } from "../features/versions/useVersionActions";
+import { useUiBeta } from "@/lib/uiBeta";
+import { AppBar } from "@/components/shell/AppBar";
+import { topTemplates } from "@/components/shell/topTemplates";
+import type { SearchEntry } from "@/components/shell/searchEntries";
+import { LeaveGuardDialog } from "@/components/workspace-v2/LeaveGuardDialog";
+import { WorkspaceBar } from "@/components/workspace-v2/WorkspaceBar";
+import { PublishMenu } from "@/components/workspace-v2/PublishMenu";
+import { ViewportSwitch } from "@/components/workspace-v2/ViewportSwitch";
+import { MobilePaneSwitch, type MobilePane } from "@/components/workspace-v2/MobilePaneSwitch";
+import { WorkspaceRail, type SidePanel } from "@/components/workspace-v2/WorkspaceRail";
+import { VersionsPanel } from "@/components/workspace-v2/VersionsPanel";
+import { PreviewFrameBar, type CodeTab, type PreviewTabKey } from "@/components/workspace-v2/PreviewFrameBar";
+import { PreviewDock, type CanvasMode } from "@/components/workspace-v2/PreviewDock";
+import { CODE_LAYOUT_DEFAULT, CODE_LAYOUT_STORAGE_KEY, currentCodeLayout, parseCodeLayout, splitOrientation, type CodeLayout } from "@/components/workspace-v2/codeLayout";
+import { ComposerModelChip } from "@/components/workspace-v2/ComposerModelChip";
+import { OpenSiteButton } from "@/components/workspace-v2/OpenSiteButton";
+import { clearSession, getRoles } from "@/lib/token-store";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
     ssr: false,
@@ -240,7 +260,7 @@ function WorkspacePageContent() {
     const searchParams = useSearchParams();
     const projectId = Array.isArray(params.projectId) ? params.projectId[0] : params.projectId;
 
-    const { add: addNotification, update: updateNotification } = useNotifications();
+    const { add: addNotification, update: updateNotification, notifications: allNotifications } = useNotifications();
 
     const [token, setToken] = useState<string | null>(null);
     const [checkingAuth, setCheckingAuth] = useState(true);
@@ -406,6 +426,32 @@ function WorkspacePageContent() {
     // and sub-tab live in `?hub=` while it is open, so a view can be linked.
     const [hubLocation, setHubLocation] = useState<HubLocation>(() => parseHubParam(searchParams?.get("hub")));
     const [hubOpen, setHubOpen] = useState(() => Boolean(searchParams?.get("hub")));
+    // New interface (UI beta): the hub opens with the sidebar layout; costs live in its Costi section.
+    const [uiBeta] = useUiBeta();
+    // New interface: where the code opens (below / side / full), remembered — see chooseCodeLayout.
+    const [preferredCodeLayout, setPreferredCodeLayout] = useState<CodeLayout>(CODE_LAYOUT_DEFAULT);
+    useEffect(() => {
+        try { setPreferredCodeLayout(parseCodeLayout(window.localStorage.getItem(CODE_LAYOUT_STORAGE_KEY))); } catch { /* keep the default */ }
+    }, []);
+    // New interface: the global bar needs the user's projects (search, top templates), and every
+    // exit asks first when the editor holds changes not saved as a version.
+    const [barProjects, setBarProjects] = useState<Project[]>([]);
+    const [leaveTo, setLeaveTo] = useState<(() => void) | null>(null);
+    const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
+    // Phone (< md): one pane at a time, chosen with the switch under the workspace bar.
+    const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
+    // New interface: the rail chooses the side panel (Impara = didactic work mode) and can fold it.
+    const [sidePanel, setSidePanel] = useState<"chat" | "versions">("chat");
+    const [sideCollapsed, setSideCollapsed] = useState(false);
+    const [publishMenuOpen, setPublishMenuOpen] = useState(false);
+    useEffect(() => {
+        if (!uiBeta) return;
+        const tok = getToken();
+        if (!tok) return;
+        let live = true;
+        listProjects(tok).then((res) => { if (live) setBarProjects(res.projects); }).catch(() => undefined);
+        return () => { live = false; };
+    }, [uiBeta]);
     const writeHubParam = useCallback((location: HubLocation | null) => {
         if (typeof window === "undefined") return;
         const params = new URLSearchParams(window.location.search);
@@ -526,6 +572,12 @@ function WorkspacePageContent() {
     const [autoPromptPending, setAutoPromptPending] = useState(false);
     const [editSessionId, setEditSessionId] = useState<string | null>(null);
     const [isSavingEditVersion, setIsSavingEditVersion] = useState(false);
+    /** Modifica: a text was changed since edit mode turned on or the last save ("Salva come versione" stays off until then). */
+    const [editDirty, setEditDirty] = useState(false);
+    /** The version the open edit session was started from: when another version becomes current (an image applied), the session follows it. */
+    const editSessionOriginRef = useRef<string | null>(null);
+    /** New interface: what the last save did, shown above the dock (the notification panel is not visible in the workspace). */
+    const [dockNotice, setDockNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
     const editAutosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const pendingEditHtmlRef = useRef<string | null>(null);
     const handleCommitEditVersionRef = useRef<(html: string) => Promise<void>>(null as any);
@@ -1307,10 +1359,14 @@ function WorkspacePageContent() {
                 activate: true,
             });
             await persistWorkspaceSnapshot(result.snapshot.id, { html, css: editorCssRef.current, js: editorJsRef.current }, options);
+            // The image change is already a version: say so (nothing left to save for it).
+            if (result.created !== false) setDockNotice({ tone: "ok", text: t("workspaceV2.dock.imageSavedNotice") });
             return true;
         } catch (err) {
             // AL-042 — a refused base is a real answer, not a failed save to swallow silently.
-            await handleStaleArtifactBase(err);
+            if (await handleStaleArtifactBase(err)) {
+                setDockNotice({ tone: "error", text: (err instanceof ApiError && err.userMessage) || t("workspace.notifications.snapshot.staleBase") });
+            }
             return false;
         }
     }, [token, activeConvId, projectId, persistWorkspaceSnapshot, handleStaleArtifactBase]);
@@ -1401,6 +1457,8 @@ function WorkspacePageContent() {
                     targetSelector: selectedElement.selector,
                     targetMode: mediaMode,
                     scope: assetScope,
+                    // A placeholder of an image never found has no stored search: start from this one.
+                    fallbackQuery: query,
                 })
                 : await regenerateStockProjectImage(token, projectId, {
                     query,
@@ -1742,6 +1800,10 @@ function WorkspacePageContent() {
                 setMediaToolsOpen(false);
                 return;
             }
+            if (event.data.type === "pf-edit-dirty") {
+                setEditDirty(true);
+                return;
+            }
             if (event.data.type === "pf-edit-img-click") {
                 const safeElement = sanitizeSelectedElementForFocus((event.data.element ?? event.data) as LlmFocusContext["selectedElement"]);
                 setSelectedElement(safeElement);
@@ -1786,6 +1848,24 @@ function WorkspacePageContent() {
         return () => window.removeEventListener("message", onMessage);
     }, [resolveSidebarMediaSrc]);
 
+    // Picking an image from the page's list (classic side grid, beta dock): the iframe scrolls to it
+    // and answers with pf-edit-img-click — the same flow as clicking the image in the preview.
+    const selectEditMediaItem = useCallback((item: MediaItem) => {
+        const selector = item.meta?.selector as string | undefined;
+        const pfId = item.meta?.stableNodeId as string | undefined;
+        iframeRef.current?.contentWindow?.postMessage({
+            type: "pf-edit-scroll-to",
+            selector: selector || "",
+            pfId: pfId?.startsWith("pf:") ? pfId.slice(3) : undefined,
+        }, "*");
+    }, []);
+    const rescanEditMedia = useCallback(() => {
+        iframeRef.current?.contentWindow?.postMessage({ type: "pf-edit-scan-media" }, "*");
+    }, []);
+    const editMediaSelectedId = selectedElement?.selector
+        ? editMediaList.find((m) => m.meta?.selector === selectedElement.selector)?.id ?? null
+        : null;
+
     useEffect(() => {
         if (!hasPreviewArtifacts && inspectMode) {
             setInspectMode(false);
@@ -1807,6 +1887,29 @@ function WorkspacePageContent() {
         win.postMessage({ type: "pf-edit", on: editMode }, "*");
     }, [editMode]);
 
+    // A version created while Modifica is open (an image applied from the image tools) becomes the
+    // current one: reopen the edit session on it, or the save would be refused as based on an old
+    // version (owner, 2026-12-04: "Salva come versione" gave no feedback after replacing a photo).
+    useEffect(() => {
+        if (!editMode || !token || !activeConvId || !editSessionId) return;
+        const current = selectedBackendSnapshotId;
+        if (!current || current === editSessionOriginRef.current) return;
+        editSessionOriginRef.current = current;
+        setEditDirty(false);
+        void createWysiwygEditSession(token, projectId, {
+            conversationId: activeConvId,
+            originSnapshotId: current,
+            currentHtml: editorHtmlRef.current,
+            currentCss: editorCssRef.current,
+            currentJs: editorJsRef.current,
+        }).then((res) => setEditSessionId(res.session.id)).catch(() => setEditSessionId(null));
+    }, [editMode, token, activeConvId, editSessionId, selectedBackendSnapshotId, projectId]);
+    useEffect(() => {
+        if (!dockNotice) return;
+        const timer = window.setTimeout(() => setDockNotice(null), 10_000);
+        return () => window.clearTimeout(timer);
+    }, [dockNotice]);
+
     /**
      * Toggle EDIT Light mode.
      * When activating: creates (or resumes) a WysiwygEditSession on the backend
@@ -1816,6 +1919,7 @@ function WorkspacePageContent() {
         if (!token || !activeConvId) return;
         const next = !editMode;
         setEditMode(next);
+        setEditDirty(false);
 
         if (!next) {
             // Turning OFF — cancel any pending autosave
@@ -1843,6 +1947,7 @@ function WorkspacePageContent() {
                 currentJs: editorJs,
             });
             setEditSessionId(res.session.id);
+            editSessionOriginRef.current = snapshotId;
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {
                 window.dispatchEvent(new CustomEvent("session-expired"));
@@ -1910,9 +2015,15 @@ function WorkspacePageContent() {
             addNotification(editProducedVersion
                 ? { label: t("workspace.notifications.snapshot.editSavedLabel"), status: "done", message: t("workspace.notifications.snapshot.editSaved") }
                 : { label: t("workspace.notifications.snapshot.noChangeLabel"), status: "done", message: t("workspace.notifications.snapshot.noChange") });
+            setDockNotice({ tone: "ok", text: editProducedVersion ? t("workspaceV2.dock.savedNotice") : t("workspace.notifications.snapshot.noChange") });
+            setEditDirty(false);
             setEditMode(false);
         } catch (err) {
-            if (await handleStaleArtifactBase(err)) return;
+            if (await handleStaleArtifactBase(err)) {
+                setDockNotice({ tone: "error", text: (err instanceof ApiError && err.userMessage) || t("workspace.notifications.snapshot.staleBase") });
+                return;
+            }
+            setDockNotice({ tone: "error", text: (err instanceof ApiError && err.userMessage) || t("workspace.unsavedEditor.saveFailed") });
             if (err instanceof ApiError && err.status === 401) {
                 window.dispatchEvent(new CustomEvent("session-expired"));
             }
@@ -3291,23 +3402,12 @@ function WorkspacePageContent() {
                     />
                 </div>
             </div>
-            {editMode && editMediaList.length > 0 && (
+            {/* The new interface lists these images from the dock ("Immagini"), same handlers. */}
+            {!uiBeta && editMode && editMediaList.length > 0 && (
                 <MediaGrid
                     items={editMediaList}
-                    selectedId={
-                        selectedElement?.selector
-                            ? editMediaList.find((m) => m.meta?.selector === selectedElement.selector)?.id ?? null
-                            : null
-                    }
-                    onSelect={(item) => {
-                        const selector = item.meta?.selector as string | undefined;
-                        const pfId = item.meta?.stableNodeId as string | undefined;
-                        iframeRef.current?.contentWindow?.postMessage({
-                            type: "pf-edit-scroll-to",
-                            selector: selector || "",
-                            pfId: pfId?.startsWith("pf:") ? pfId.slice(3) : undefined,
-                        }, "*");
-                    }}
+                    selectedId={editMediaSelectedId}
+                    onSelect={selectEditMediaItem}
                     title="🖼 Assets"
                     columns={1}
                     filters={[
@@ -3317,7 +3417,7 @@ function WorkspacePageContent() {
                     headerActions={
                         <button
                             type="button"
-                            onClick={() => iframeRef.current?.contentWindow?.postMessage({ type: "pf-edit-scan-media" }, "*")}
+                            onClick={rescanEditMedia}
                             className="bg-transparent border-none cursor-pointer text-muted-foreground text-[0.7rem] px-1 hover:text-foreground transition-colors"
                             title={t("workspace.ui.rescanImages")}
                         >↻</button>
@@ -3385,56 +3485,309 @@ function WorkspacePageContent() {
         </div>
     );
 
+    const versionActions = useVersionActions({
+        token,
+        projectId,
+        snapshots: previewSnapshots,
+        loadSnapshots,
+        setEditor: useCallback(({ html, css, js }: { html: string; css: string; js: string }) => {
+            setEditorHtml(html);
+            setEditorCss(css);
+            setEditorJs(js);
+        }, []),
+        setSelectedId: setSelectedBackendSnapshotId,
+        markPreviewRefreshing: useCallback(() => setPreviewRefreshing(true), []),
+        notifyActivated: useCallback((label: string, message: string) => addNotification({ label, status: "done", message }), [addNotification]),
+    });
+
+    // Closing the tab or reloading with unsaved editor changes: the browser's own prompt (its text
+    // cannot be customised). New interface only, like the in-app leave guard.
+    const unloadBaseId = selectedBackendSnapshotIdRef.current;
+    const unsavedForUnload = uiBeta && hasUnsavedEditorChanges({
+        editor: { html: editorHtml, css: editorCss, js: editorJs },
+        base: unloadBaseId ? previewSnapshots.find((snapshot) => snapshot.id === unloadBaseId)?.artifacts : null,
+        focused: false,
+    });
+    useEffect(() => {
+        if (!unsavedForUnload) return;
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("beforeunload", onBeforeUnload);
+        return () => window.removeEventListener("beforeunload", onBeforeUnload);
+    }, [unsavedForUnload]);
     if (checkingAuth) {
         return <div style={{ padding: "2rem", color: "var(--text-muted)" }}>{t("workspace.ui.checkingSession")}</div>;
     }
 
-    return (
-        <div className="workspace-outer">
-        <WorkspaceHeader
-            projectName={projectName}
-            totalCostEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
-            projectId={projectId}
-            onConfigOpen={() => openProjectHub({ tab: "info" })}
-            onDashboard={() => router.push("/dashboard")}
-            workMode={workMode}
-            onWorkModeChange={setWorkMode}
+    const editorHasUnsavedChanges = () => {
+        const baseId = selectedBackendSnapshotIdRef.current;
+        return hasUnsavedEditorChanges({
+            editor: { html: editorHtml, css: editorCss, js: editorJs },
+            base: baseId ? previewSnapshotsRef.current.find((snapshot) => snapshot.id === baseId)?.artifacts : null,
+            focused: false,
+        });
+    };
+    /** Leaves the project through the guard (new interface only; the classic workspace never asked). */
+    const leaveProject = (go: () => void) => {
+        if (uiBeta && editorHasUnsavedChanges()) setLeaveTo(() => go);
+        else go();
+    };
+    const presetLabelOf = (preset: ProjectPreset) => preset.labelIt || preset.label;
+    const barSearch: SearchEntry[] = uiBeta
+        ? [
+            ...barProjects.filter((p) => p.id !== projectId).map((p) => ({ kind: "project" as const, id: p.id, label: p.name })),
+            ...presetCatalog.filter((p) => p.id !== "neutral" && p.isActive !== false).map((p) => ({ kind: "template" as const, id: p.id, label: presetLabelOf(p) })),
+        ]
+        : [];
+
+    /** Tab change of the preview area (shared by the classic tab row and the new toolbar). */
+    const selectPreviewTab = (tab: PreviewTabKey) => {
+        setPreviewTab(tab);
+        if (tab === "preview") {
+            setPreviewPending(false);
+            if (splitMode) setSplitMode(false);
+        }
+    };
+    // New interface: where the code opens (below / side / full), remembered. Below and side are the
+    // same split mode as the classic split button, with a vertical or horizontal orientation.
+    const codeLayout = currentCodeLayout(splitMode, preferredCodeLayout);
+    const chooseCodeLayout = (layout: CodeLayout) => {
+        setPreferredCodeLayout(layout);
+        try { window.localStorage.setItem(CODE_LAYOUT_STORAGE_KEY, layout); } catch { /* not remembered */ }
+        setSplitMode(layout !== "full");
+    };
+    /** Opens the code (dock) in the remembered position. */
+    const openCodeView = () => {
+        selectPreviewTab("html");
+        setSplitMode(preferredCodeLayout !== "full");
+    };
+    /** Inspect on/off: clears the selection and turns EDIT off (shared by both interfaces). */
+    const toggleInspectMode = () => {
+        if (!hasPreviewArtifacts) return;
+        const next = !inspectMode;
+        setInspectMode(next);
+        clearSelectedElement();
+        if (next && editMode) setEditMode(false);
+    };
+
+    /** The session model picker: one instance of the logic for the classic header and the composer chip. */
+    const renderModelPicker = () => (
+        <ProviderModelPicker
+            providers={providersCatalog}
+            valueProvider={selectedProvider}
+            valueModel={selectedModel}
+            onChange={({ provider, model }) => {
+                setPipelineModelOverride(null);
+                setSelectedProvider(provider);
+                setSelectedModel(model);
+            }}
+            preferredCapability="chat"
+            disabled={providersCatalog.length === 0 || sending || optimizingPrompt}
+            placeholder={t("workspace.ui.providerPlaceholder")}
+            className="min-w-[18rem] flex-1"
         />
+    );
+    /** Naviga / Seleziona / Modifica of the new dock, on the same inspect / edit toggles. */
+    const canvasMode: CanvasMode = inspectMode ? "select" : editMode ? "edit" : "nav";
+    const setCanvasMode = (mode: CanvasMode) => {
+        if (mode === canvasMode) return;
+        if (mode === "select") {
+            if (editMode) void handleToggleEditMode();
+            if (!inspectMode) toggleInspectMode();
+        } else if (mode === "edit") {
+            if (inspectMode) toggleInspectMode();
+            if (!editMode) void handleToggleEditMode();
+        } else {
+            if (inspectMode) toggleInspectMode();
+            if (editMode) void handleToggleEditMode();
+        }
+    };
+
+    /** The version menu: the same panel and handlers in the classic header and the new bar. */
+    const renderVersionMenu = () => (previewSnapshots.length > 0 || loadingSnapshots) ? (
+        <SnapshotHistoryPanel
+            snapshots={previewSnapshots}
+            selectedId={selectedBackendSnapshotId}
+            loading={loadingSnapshots}
+            publishDeployment={publishDeployment}
+            onSelect={versionActions.select}
+            onActivate={versionActions.activate}
+            onDelete={versionActions.remove}
+            onRecover={versionActions.recover}
+        />
+    ) : null;
+
+    return (
+        <div className={uiBeta ? "workspace-outer ws-v2 pt-14" : "workspace-outer"} data-pane={uiBeta ? mobilePane : undefined}>
+        {uiBeta ? (
+            <AppBar
+                canAccessSuperadmin={getRoles().includes("superadmin")}
+                searchEntries={barSearch}
+                templates={topTemplates(presetCatalog.map((p) => ({ ...p, label: presetLabelOf(p) })), barProjects)}
+                insideProject
+                guardNavigation={leaveProject}
+                onSearchPick={(entry) => leaveProject(() => router.push(entry.kind === "project" ? `/workspace/${entry.id}` : `/dashboard?create=${entry.id}`))}
+                onNewBlankProject={() => leaveProject(() => router.push("/dashboard?create=blank"))}
+                onCreateFromTemplate={(template) => leaveProject(() => router.push(`/dashboard?create=${template.id}`))}
+                onShowAllTemplates={() => leaveProject(() => router.push("/dashboard?tab=templates"))}
+                onOpenUsage={() => leaveProject(() => router.push("/dashboard?tab=usage"))}
+                onLogout={() => leaveProject(() => { clearSession(); router.replace("/login"); })}
+            />
+        ) : null}
+        <LeaveGuardDialog
+            open={leaveTo !== null}
+            saving={savingBeforeLeave}
+            running={allNotifications.filter((n) => n.status === "running").length}
+            onStay={() => setLeaveTo(null)}
+            onLeave={() => { const go = leaveTo; setLeaveTo(null); go?.(); }}
+            onSaveAndLeave={() => void (async () => {
+                setSavingBeforeLeave(true);
+                const savedId = await handleSaveEditorSnapshot();
+                setSavingBeforeLeave(false);
+                if (!savedId) {
+                    setLeaveTo(null);
+                    addNotification({ label: t("workspace.unsavedEditor.saveFailedLabel"), status: "error", message: t("workspace.unsavedEditor.saveFailed") });
+                    return;
+                }
+                const go = leaveTo;
+                setLeaveTo(null);
+                go?.();
+            })()}
+        />
+        {uiBeta ? (
+            <WorkspaceBar
+                projectName={projectName || "…"}
+                onBack={() => leaveProject(() => router.push("/dashboard"))}
+                onOpenHub={openProjectHub}
+                live={{ online: publishDeployment?.status === "live", version: publishedVersionNumber, stale: isPublishStale }}
+                onStatusClick={() => setPublishMenuOpen(true)}
+                openSite={publishDeployment?.status === "live" ? (
+                    <OpenSiteButton
+                        href={ownerSiteLink(publishUrl || publishDeployment.betaUrl || `/p/${publishDeployment.publishId}/`)}
+                        stale={isPublishStale ? { published: publishedVersionNumber ?? null, current: activeVersionNumber ?? null } : null}
+                        onUpdate={() => void handlePublish()}
+                        updating={publishState === "loading"}
+                    />
+                ) : undefined}
+                costEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
+                exporting={artifacts ? {
+                    zipBusy: exportState === "loading",
+                    captureBusy: captureState === "loading",
+                    onZip: () => setExportDialogOpen(true),
+                    onCapture: (format) => void handleCaptureSnapshot(format),
+                } : undefined}
+                publishSlot={
+                    <PublishMenu
+                        hasArtifacts={Boolean(artifacts)}
+                        state={publishState}
+                        deployment={publishDeployment}
+                        url={publishUrl}
+                        copied={publishCopied}
+                        publishedVersion={publishedVersionNumber}
+                        activeVersion={activeVersionNumber}
+                        stale={isPublishStale}
+                        siteLink={ownerSiteLink}
+                        open={publishMenuOpen}
+                        onOpenChange={setPublishMenuOpen}
+                        onPublish={() => void handlePublish()}
+                        onUnpublish={() => void handleUnpublish()}
+                        onCopyLink={() => void handleCopyPublishLink()}
+                        slug={{
+                            editMode: slugEditMode,
+                            input: slugInput,
+                            checkState: slugCheckState,
+                            saving: slugSaving,
+                            toggleEditor: toggleSlugEditor,
+                            updateInput: updateSlugInput,
+                            save: () => void handleSlugSave(),
+                            remove: () => void handleSlugRemove(),
+                            cancel: cancelSlugEdit,
+                        }}
+                    />
+                }
+            />
+        ) : null}
+        {uiBeta ? (
+            <MobilePaneSwitch
+                value={mobilePane === "preview" ? "preview" : workMode === "didactic" ? "learn" : sidePanel === "versions" ? "versions" : "chat"}
+                onChange={(pane: MobilePane) => {
+                    if (pane === "preview") { setMobilePane("preview"); return; }
+                    setMobilePane("chat");
+                    setSideCollapsed(false);
+                    if (pane === "learn") { setWorkMode("didactic"); return; }
+                    setWorkMode("build");
+                    setSidePanel(pane);
+                }}
+            />
+        ) : (
+    <WorkspaceHeader
+                projectName={projectName}
+                totalCostEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
+                projectId={projectId}
+                onConfigOpen={() => openProjectHub({ tab: "info" })}
+                onDashboard={() => leaveProject(() => router.push("/dashboard"))}
+                workMode={workMode}
+                onWorkModeChange={setWorkMode}
+                onCostOpen={uiBeta ? () => openProjectHub({ tab: "costi" }) : undefined}
+                hideNotifications={uiBeta}
+            />
+        )}
+        <div className={uiBeta ? "flex min-h-0 flex-1" : "contents"}>
+        {uiBeta ? (
+            <WorkspaceRail
+                value={workMode === "didactic" ? "learn" : sidePanel}
+                onChange={(panel: SidePanel) => {
+                    setSideCollapsed(false);
+                    if (panel === "learn") { setWorkMode("didactic"); return; }
+                    setWorkMode("build");
+                    setSidePanel(panel);
+                }}
+                versionCount={previewSnapshots.length}
+                collapsed={sideCollapsed}
+                onToggleCollapsed={() => setSideCollapsed((v) => !v)}
+                onOpenProject={() => openProjectHub(hubLocation)}
+            />
+        ) : null}
         <div
-            className="workspace-shell workspace-shell-resizable"
-            style={{ gridTemplateColumns: `${leftWidth}% 8px minmax(0, 1fr)` }}
+            className={uiBeta ? "workspace-shell workspace-shell-resizable min-w-0 flex-1" : "workspace-shell workspace-shell-resizable"}
+            style={{ gridTemplateColumns: uiBeta && sideCollapsed ? "0px 0px minmax(0, 1fr)" : `${leftWidth}% 8px minmax(0, 1fr)` }}
+            data-collapsed={uiBeta && sideCollapsed ? "true" : undefined}
         >
-            <aside className="workspace-chat-panel">
+            <aside className="workspace-chat-panel" data-side={uiBeta && workMode === "build" ? sidePanel : undefined}>
+                {uiBeta && workMode === "build" && sidePanel === "versions" ? (
+                    <VersionsPanel
+                        snapshots={previewSnapshots}
+                        numbers={versionIndex}
+                        selectedId={selectedBackendSnapshotId}
+                        liveSnapshotId={publishDeployment?.status === "live" ? publishDeployment.snapshotId : null}
+                        loading={loadingSnapshots}
+                        onSelect={versionActions.select}
+                        onActivate={versionActions.activate}
+                        onDelete={versionActions.remove}
+                        onRecover={versionActions.recover}
+                    />
+                ) : null}
                 {/* The model selector belongs to the SESSION, not to Build mode. It used to live
                     inside the build branch below, so switching to Didactic mode hid it and the
                     didactic calls silently re-derived a model from stored preferences — spending
                     the user's money on compute they had not chosen. Rendered here it stays visible
                     and stays the one answer both modes use. */}
-                <div className="workspace-chat-header" style={{ paddingBottom: "0.5rem" }}>
+                <div className={uiBeta && workMode === "build" ? "hidden" : "workspace-chat-header"} style={{ paddingBottom: "0.5rem" }}>
                     <div className="row" style={{ gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+                        {uiBeta ? null : (
                         <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
                             {t("workspace.ui.chatTitle")}
                         </span>
-                        <ProviderModelPicker
-                            providers={providersCatalog}
-                            valueProvider={selectedProvider}
-                            valueModel={selectedModel}
-                            onChange={({ provider, model }) => {
-                                setPipelineModelOverride(null);
-                                setSelectedProvider(provider);
-                                setSelectedModel(model);
-                            }}
-                            preferredCapability="chat"
-                            disabled={providersCatalog.length === 0 || sending || optimizingPrompt}
-                            placeholder={t("workspace.ui.providerPlaceholder")}
-                            className="min-w-[18rem] flex-1"
-                        />
+                        )}
+                        {renderModelPicker()}
                     </div>
                 </div>
                 {workMode === "build" ? (<>
                 <div className="workspace-chat-header">
-                    {/* Project name + cog */}
-                    <div className="row" style={{ gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem" }}>
+                    {/* Project name + cog — in the new interface both live in the workspace bar */}
+                    <div className={uiBeta ? "hidden" : "row"} style={{ gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem" }}>
                         <span style={{ flex: 1, fontSize: "0.92rem", fontWeight: 700, color: "var(--text-foreground, #fff)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {projectName || "…"}
                         </span>
@@ -3745,7 +4098,7 @@ function WorkspacePageContent() {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 rounded-md border border-dashed border-border bg-muted/30 px-2 py-1 text-[11px] text-muted-foreground">
+                    <div className={uiBeta ? "hidden" : "flex items-center gap-2 rounded-md border border-dashed border-border bg-muted/30 px-2 py-1 text-[11px] text-muted-foreground"}>
                         <Paperclip className="h-3.5 w-3.5 shrink-0" />
                         <span>{t("workspace.ui.attachDropHint")}</span>
                     </div>
@@ -3987,6 +4340,13 @@ function WorkspacePageContent() {
                     </Dialog>
                     <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
                         <div className="row" style={{ gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+                            {uiBeta ? (
+                                <ComposerModelChip
+                                    label={selectedModel ? (providersCatalog.find((p) => p.provider === selectedProvider)?.models?.find((m) => m.id === selectedModel)?.displayName ?? selectedModel.split("/").pop() ?? selectedModel) : t("workspace.ui.providerPlaceholder")}
+                                    disabled={providersCatalog.length === 0 || sending || optimizingPrompt}
+                                    picker={renderModelPicker()}
+                                />
+                            ) : null}
                             <RequestMetaInfo message={latestAssistant} variant="global" />
                             {promptOpsSummary.runs > 0 && (
                                 <span style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>
@@ -4006,7 +4366,21 @@ function WorkspacePageContent() {
                             )}
                         </div>
                         <div className="row" style={{ gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-                            {/* Auto-optimize toggle */}
+                            {/* Auto-optimize: a chip in the new interface (mockup «Auto»), the switch in the classic one. */}
+                            {uiBeta ? (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="xs"
+                                    aria-pressed={autoOptimize}
+                                    title={autoOptimize ? t("workspace.ui.autoOptimizeOnTitle") : t("workspace.ui.autoOptimizeOffTitle")}
+                                    onClick={() => setUserAutoOptimize((v) => !v)}
+                                    className={autoOptimize ? "h-8 gap-1 bg-primary/15 px-2 text-primary hover:bg-primary/20" : "h-8 gap-1 bg-transparent px-2 text-muted-strong"}
+                                >
+                                    <Sparkles className="h-3.5 w-3.5" />
+                                    {t("workspaceV2.composer.auto")}
+                                </Button>
+                            ) : (<>
                             <button
                                 type="button"
                                 role="switch"
@@ -4032,6 +4406,7 @@ function WorkspacePageContent() {
                             <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                                 {autoOptimize ? t("workspace.ui.autoOptimizeOn") : t("workspace.ui.autoOptimizeOff")}
                             </span>
+                            </>)}
                             {/* Manual optimize only when auto is OFF */}
                             {!autoOptimize && (
                                 <Button
@@ -4087,6 +4462,45 @@ function WorkspacePageContent() {
             />
 
             <section className="workspace-preview-panel">
+                {/* Dialogs of the export / data-approval flow: shared by both interfaces. */}
+                <SiteDataApprovalDialog
+                    required={dataApproval.required}
+                    busy={dataApproval.state === "loading" || publishState === "loading"}
+                    error={dataApproval.error}
+                    onClose={dataApproval.dismiss}
+                    onApprove={(collections) => { void dataApproval.approve(collections); }}
+                />
+                <ExportZipDialog
+                    open={exportDialogOpen}
+                    busy={exportState === "loading"}
+                    onClose={() => setExportDialogOpen(false)}
+                    onExport={(options) => {
+                        setExportDialogOpen(false);
+                        void handleExportLayer1(options);
+                    }}
+                />
+                {uiBeta ? (
+                    <PreviewFrameBar
+                        mode={previewTab === "preview" && !splitMode ? "preview" : previewTab === "prompt" ? "prompt" : "code"}
+                        version={selectedBackendSnapshotId ? versionIndex.get(selectedBackendSnapshotId) ?? null : null}
+                        address={publishDeployment?.status === "live" && publishUrl ? (publishDeployment.customSlug ?? publishUrl).replace(/^https?:\/\//, "") : null}
+                        source={{
+                            format: String(promptConfigVersion),
+                            provider: selectedBackendSnapshot?.metadata?.provider ?? latestAssistant?.metadata?.provider ?? null,
+                            model: selectedBackendSnapshot?.metadata?.model ?? latestAssistant?.metadata?.model ?? null,
+                            quality: previewQuality,
+                            exampleCollections: siteDataPreview.exampleCollections,
+                            previewError: siteDataPreview.error ?? null,
+                        }}
+                        onReload={() => setPreviewForceKey((k) => k + 1)}
+                        codeTab={previewTab === "css" || previewTab === "js" ? previewTab : "html"}
+                        onCodeTab={(tab: CodeTab) => selectPreviewTab(tab)}
+                        codeLayout={codeLayout}
+                        onCodeLayout={chooseCodeLayout}
+                        selectionLabel={editorSelectionLabel || undefined}
+                    />
+                ) : (
+                <>
                 <div className="workspace-preview-header">
                     {/* LEFT: version/quality badges */}
                     <div className="row" style={{ gap: "0.4rem", flexWrap: "wrap", alignItems: "center", flex: 1, minWidth: 0 }}>
@@ -4131,22 +4545,6 @@ function WorkspacePageContent() {
                                 {exportState === "loading" ? "⏳" : "⬇ ZIP"}
                             </button>
                         )}
-                        <SiteDataApprovalDialog
-                            required={dataApproval.required}
-                            busy={dataApproval.state === "loading" || publishState === "loading"}
-                            error={dataApproval.error}
-                            onClose={dataApproval.dismiss}
-                            onApprove={(collections) => { void dataApproval.approve(collections); }}
-                        />
-                        <ExportZipDialog
-                            open={exportDialogOpen}
-                            busy={exportState === "loading"}
-                            onClose={() => setExportDialogOpen(false)}
-                            onExport={(options) => {
-                                setExportDialogOpen(false);
-                                void handleExportLayer1(options);
-                            }}
-                        />
                         {artifacts && (
                             <div ref={captureDropdownRef} style={{ position: "relative" }}>
                                 <button
@@ -4193,55 +4591,7 @@ function WorkspacePageContent() {
                         {(previewSnapshots.length > 0 || loadingSnapshots) && (
                             <>
                                 <div style={{ width: "1px", height: "18px", background: "var(--border)", margin: "0 0.1rem", flexShrink: 0 }} />
-                                <SnapshotHistoryPanel
-                                    snapshots={previewSnapshots}
-                                    selectedId={selectedBackendSnapshotId}
-                                    loading={loadingSnapshots}
-                                    publishDeployment={publishDeployment}
-                                    onSelect={(id) => {
-                                        const snap = previewSnapshots.find((s) => s.id === id);
-                                        if (snap?.artifacts) {
-                                            setEditorHtml(snap.artifacts.html ?? "");
-                                            setEditorCss(snap.artifacts.css ?? "");
-                                            setEditorJs(snap.artifacts.js ?? "");
-                                        }
-                                        setSelectedBackendSnapshotId(id);
-                                        setPreviewRefreshing(true);
-                                    }}
-                                    onActivate={async (id) => {
-                                        if (!token) return;
-                                        try {
-                                            await activatePreviewSnapshot(token, projectId, id);
-                                            const snap = previewSnapshots.find((s) => s.id === id);
-                                            if (snap?.artifacts) {
-                                                setEditorHtml(snap.artifacts.html ?? "");
-                                                setEditorCss(snap.artifacts.css ?? "");
-                                                setEditorJs(snap.artifacts.js ?? "");
-                                            }
-                                            setSelectedBackendSnapshotId(id);
-                                            setPreviewRefreshing(true);
-                                            await loadSnapshots(token);
-                                            addNotification({ label: t("workspace.notifications.snapshot.activatedLabel"), status: "done", message: t("workspace.notifications.snapshot.activated") });
-                                        } catch { /* silent */ }
-                                    }}
-                                    onDelete={async (id) => {
-                                        if (!token) return;
-                                        await deletePreviewSnapshot(token, projectId, id);
-                                        await loadSnapshots(token);
-                                    }}
-                                    onRecover={() => {
-                                        const active = previewSnapshots.find((s) => s.isActive) ?? previewSnapshots[0];
-                                        if (active) {
-                                            if (active.artifacts) {
-                                                setEditorHtml(active.artifacts.html ?? "");
-                                                setEditorCss(active.artifacts.css ?? "");
-                                                setEditorJs(active.artifacts.js ?? "");
-                                            }
-                                            setSelectedBackendSnapshotId(active.id);
-                                            setPreviewRefreshing(true);
-                                        }
-                                    }}
-                                />
+                                {renderVersionMenu()}
                             </>
                         )}
                     </div>
@@ -4255,13 +4605,7 @@ function WorkspacePageContent() {
                                 key={tab}
                                 className="secondary"
                                 data-active={previewTab === tab ? "true" : "false"}
-                                onClick={() => {
-                                    setPreviewTab(tab);
-                                    if (tab === "preview") {
-                                        setPreviewPending(false);
-                                        if (splitMode) setSplitMode(false);
-                                    }
-                                }}
+                                onClick={() => selectPreviewTab(tab)}
                                 type="button"
                                 style={{ position: "relative" }}
                             >
@@ -4315,14 +4659,7 @@ function WorkspacePageContent() {
                                 className="secondary"
                                 data-active={inspectMode ? "true" : "false"}
                                 disabled={!hasPreviewArtifacts}
-                                onClick={() => {
-                                    if (!hasPreviewArtifacts) return;
-                                    const next = !inspectMode;
-                                    setInspectMode(next);
-                                    clearSelectedElement();
-                                    // Disable EDIT mode when Inspect is activated
-                                    if (next && editMode) setEditMode(false);
-                                }}
+                                onClick={toggleInspectMode}
                                 style={{ marginLeft: "auto", fontSize: "0.74rem", padding: "0.2rem 0.6rem", opacity: hasPreviewArtifacts ? 1 : 0.5, cursor: hasPreviewArtifacts ? "pointer" : "not-allowed" }}
                                 title={hasPreviewArtifacts
                                     ? (inspectMode ? t("workspace.ui.inspectOffTitle") : t("workspace.ui.inspectOnTitle"))
@@ -4594,6 +4931,8 @@ function WorkspacePageContent() {
                     <PreviewViewportSelector value={previewViewport} onChange={setPreviewViewport} />
                 )}
 
+                </>
+                )}
                 <div className="workspace-preview-canvas">
                     {/* The Prompt tab is the one view that must work WITHOUT an artifact: a turn
                         that produced no code is exactly the turn whose prompt needs reading. It
@@ -4614,6 +4953,7 @@ function WorkspacePageContent() {
 
                     {artifacts && splitMode && (
                         <DualView
+                            orientation={uiBeta ? splitOrientation(codeLayout) : "horizontal"}
                             leftPane={
                                 <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
                                     {PreviewCanvas()}
@@ -4730,7 +5070,39 @@ function WorkspacePageContent() {
 
                     {artifacts && !splitMode && previewTab === "prompt" && PromptCanvas()}
                 </div>
+                {uiBeta ? (
+                    <PreviewDock
+                        view={previewTab === "preview" && !splitMode ? "preview" : previewTab === "prompt" ? "prompt" : "code"}
+                        split={splitMode}
+                        mode={canvasMode}
+                        onMode={setCanvasMode}
+                        hasArtifacts={hasPreviewArtifacts}
+                        canEdit={Boolean(artifacts)}
+                        savingEdit={isSavingEditVersion}
+                        canSaveEdit={editDirty}
+                        notice={dockNotice ? {
+                            ...dockNotice,
+                            action: dockNotice.tone === "ok" && isPublishStale ? { label: t("workspaceV2.dock.updateSite"), onClick: () => { setDockNotice(null); void handlePublish(); } } : undefined,
+                            onClose: () => setDockNotice(null),
+                        } : null}
+                        onSaveEdit={handleTriggerEditSave}
+                        viewportSlot={<ViewportSwitch value={previewViewport} onChange={setPreviewViewport} />}
+                        onCode={() => (previewTab === "html" || previewTab === "css" || previewTab === "js" ? selectPreviewTab("preview") : openCodeView())}
+                        aboveCodeDrawer={splitMode && codeLayout === "below"}
+                        onPrompt={() => {
+                            // The prompt opens where the code opens — beside the preview by default — so the
+                            // preview stays in sight (owner, 2026-12-04).
+                            if (previewTab === "prompt") { selectPreviewTab("preview"); return; }
+                            selectPreviewTab("prompt");
+                            setSplitMode(preferredCodeLayout !== "full");
+                        }}
+                        onBackToPreview={() => selectPreviewTab("preview")}
+                        previewPending={previewPending}
+                        images={{ items: editMode ? editMediaList : [], selectedId: editMediaSelectedId, onPick: selectEditMediaItem, onRescan: rescanEditMedia }}
+                    />
+                ) : null}
             </section>
+        </div>
         </div>
 
         <ProjectHubDialog
@@ -4740,6 +5112,7 @@ function WorkspacePageContent() {
             location={hubLocation}
             onNavigate={navigateHub}
             onClose={closeProjectHub}
+            layout={uiBeta ? "sidebar" : "tabs"}
             onRename={(name: string) => setProjectName(name)}
             facts={{
                 presetLabel: presetCatalog.find(p => p.id === projectPresetId)?.labelIt,

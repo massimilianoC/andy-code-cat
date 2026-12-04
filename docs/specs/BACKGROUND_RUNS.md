@@ -124,6 +124,13 @@ approval, never as an error. Any other publish error still fails the run.
 - **Cancel**: the user can cancel; the worker checks the flag between steps and aborts the provider
   call in flight.
 
+**Readiness at start (2026-12-04).** A run is refused at once, with the reason, instead of queued
+for nobody: the worker writes a heartbeat to `worker_heartbeats` every 10 s, and the API answers
+`503 BACKGROUND_WORKER_OFFLINE` when it is older than 90 s; it answers `503
+LLM_PROVIDER_API_KEY_MISSING` when the provider the generation would use (same cascade as the
+generation) has no key. Runs already queued while no worker beats carry `waitingForWorker: true`,
+and the notification says so instead of "parte tra pochi secondi".
+
 ### 3.4 Brief auto-approval and the temporary slug
 
 - The prefill draft is accepted as-is and stored on the run; the user can edit it later and regenerate

@@ -33,6 +33,7 @@ import { MongoServiceApiKeyRepository } from "../../../infra/repositories/MongoS
 import { RegenerateStockProjectImage } from "../../../application/use-cases/RegenerateStockProjectImage";
 import { buildStockProviderOrder, resolveMediaProviderPolicy } from "../../../application/media/mediaProviderPolicy";
 import { MongoMediaResolutionTraceRepository } from "../../../infra/repositories/MongoMediaResolutionTraceRepository";
+import { MongoPreviewSnapshotRepository } from "../../../infra/repositories/MongoPreviewSnapshotRepository";
 import { RegenerateMediaByKey } from "../../../application/use-cases/RegenerateMediaByKey";
 import { resolveAttachmentPolicyFromConfig } from "../../../domain/entities/PlatformConfig";
 import { MongoConversationRepository } from "../../../infra/repositories/MongoConversationRepository";
@@ -253,7 +254,18 @@ export function createProjectAssetRoutes(): Router {
         platformConfigRepository,
     );
     const mediaResolutionTraceRepository = new MongoMediaResolutionTraceRepository();
-    const regenerateMediaByKey = new RegenerateMediaByKey(mediaResolutionTraceRepository, regenerateStockProjectImage);
+    const mediaSnapshotRepository = new MongoPreviewSnapshotRepository();
+    const regenerateMediaByKey = new RegenerateMediaByKey(
+        mediaResolutionTraceRepository,
+        regenerateStockProjectImage,
+        async (projectId, mediaKey) => {
+            for (const snapshot of await mediaSnapshotRepository.listByProject(projectId)) {
+                const directive = snapshot.metadata?.mediaResolution?.directives?.find((entry) => entry.key === mediaKey);
+                if (directive?.semanticQuery) return directive.semanticQuery;
+            }
+            return undefined;
+        },
+    );
     const brandAssetRepo = new MongoBrandAssetRepository();
     const setBrandAsset = new SetBrandAsset(brandAssetRepo, assetRepository);
     const enrichBrandDocument = new EnrichBrandDocument();
@@ -629,6 +641,7 @@ export function createProjectAssetRoutes(): Router {
                     targetSelector: input.targetSelector,
                     targetMode: input.targetMode,
                     scope: input.scope,
+                    fallbackQuery: input.fallbackQuery,
                 });
 
                 res.status(201).json({

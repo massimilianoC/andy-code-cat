@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useHubDirty } from "@/components/hub-v2/hubDirty";
 import { Trash2, Plus, Upload, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,6 +73,8 @@ export function BrandAssetsManager({ scope, projectId, token, allowFileUpload = 
     const [uploadingDoc, setUploadingDoc] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
     const docRef = useRef<HTMLInputElement>(null);
+    // Inside the new Project Hub: a typed, not yet added value is unsaved input.
+    useHubDirty(addOpen && form.textValue.trim().length > 0);
 
     const load = useCallback(async () => {
         setLoading(true);
