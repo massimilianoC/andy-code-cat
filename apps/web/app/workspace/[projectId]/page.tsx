@@ -140,6 +140,10 @@ import { AppBar } from "@/components/shell/AppBar";
 import { topTemplates } from "@/components/shell/topTemplates";
 import type { SearchEntry } from "@/components/shell/searchEntries";
 import { LeaveGuardDialog } from "@/components/workspace-v2/LeaveGuardDialog";
+import { WorkspaceBar } from "@/components/workspace-v2/WorkspaceBar";
+import { PublishMenu } from "@/components/workspace-v2/PublishMenu";
+import { PreviewToolbar, type PreviewTabKey } from "@/components/workspace-v2/PreviewToolbar";
+import { ViewportSwitch } from "@/components/workspace-v2/ViewportSwitch";
 import { clearSession, getRoles } from "@/lib/token-store";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
@@ -3433,8 +3437,78 @@ function WorkspacePageContent() {
         ]
         : [];
 
+    /** Tab change of the preview area (shared by the classic tab row and the new toolbar). */
+    const selectPreviewTab = (tab: PreviewTabKey) => {
+        setPreviewTab(tab);
+        if (tab === "preview") {
+            setPreviewPending(false);
+            if (splitMode) setSplitMode(false);
+        }
+    };
+    /** Inspect on/off: clears the selection and turns EDIT off (shared by both interfaces). */
+    const toggleInspectMode = () => {
+        if (!hasPreviewArtifacts) return;
+        const next = !inspectMode;
+        setInspectMode(next);
+        clearSelectedElement();
+        if (next && editMode) setEditMode(false);
+    };
+
+    /** The version menu: the same panel and handlers in the classic header and the new bar. */
+    const renderVersionMenu = () => (previewSnapshots.length > 0 || loadingSnapshots) ? (
+        <SnapshotHistoryPanel
+            snapshots={previewSnapshots}
+            selectedId={selectedBackendSnapshotId}
+            loading={loadingSnapshots}
+            publishDeployment={publishDeployment}
+            onSelect={(id) => {
+                const snap = previewSnapshots.find((s) => s.id === id);
+                if (snap?.artifacts) {
+                    setEditorHtml(snap.artifacts.html ?? "");
+                    setEditorCss(snap.artifacts.css ?? "");
+                    setEditorJs(snap.artifacts.js ?? "");
+                }
+                setSelectedBackendSnapshotId(id);
+                setPreviewRefreshing(true);
+            }}
+            onActivate={async (id) => {
+                if (!token) return;
+                try {
+                    await activatePreviewSnapshot(token, projectId, id);
+                    const snap = previewSnapshots.find((s) => s.id === id);
+                    if (snap?.artifacts) {
+                        setEditorHtml(snap.artifacts.html ?? "");
+                        setEditorCss(snap.artifacts.css ?? "");
+                        setEditorJs(snap.artifacts.js ?? "");
+                    }
+                    setSelectedBackendSnapshotId(id);
+                    setPreviewRefreshing(true);
+                    await loadSnapshots(token);
+                    addNotification({ label: t("workspace.notifications.snapshot.activatedLabel"), status: "done", message: t("workspace.notifications.snapshot.activated") });
+                } catch { /* silent */ }
+            }}
+            onDelete={async (id) => {
+                if (!token) return;
+                await deletePreviewSnapshot(token, projectId, id);
+                await loadSnapshots(token);
+            }}
+            onRecover={() => {
+                const active = previewSnapshots.find((s) => s.isActive) ?? previewSnapshots[0];
+                if (active) {
+                    if (active.artifacts) {
+                        setEditorHtml(active.artifacts.html ?? "");
+                        setEditorCss(active.artifacts.css ?? "");
+                        setEditorJs(active.artifacts.js ?? "");
+                    }
+                    setSelectedBackendSnapshotId(active.id);
+                    setPreviewRefreshing(true);
+                }
+            }}
+        />
+    ) : null;
+
     return (
-        <div className={uiBeta ? "workspace-outer pt-14" : "workspace-outer"}>
+        <div className={uiBeta ? "workspace-outer ws-v2 pt-14" : "workspace-outer"}>
         {uiBeta ? (
             <AppBar
                 canAccessSuperadmin={getRoles().includes("superadmin")}
@@ -3469,17 +3543,63 @@ function WorkspacePageContent() {
                 go?.();
             })()}
         />
-        <WorkspaceHeader
-            projectName={projectName}
-            totalCostEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
-            projectId={projectId}
-            onConfigOpen={() => openProjectHub({ tab: "info" })}
-            onDashboard={() => leaveProject(() => router.push("/dashboard"))}
-            workMode={workMode}
-            onWorkModeChange={setWorkMode}
-            onCostOpen={uiBeta ? () => openProjectHub({ tab: "costi" }) : undefined}
-            hideNotifications={uiBeta}
-        />
+        {uiBeta ? (
+            <WorkspaceBar
+                projectName={projectName || "…"}
+                onBack={() => leaveProject(() => router.push("/dashboard"))}
+                onOpenHub={openProjectHub}
+                live={{ online: publishDeployment?.status === "live", version: publishedVersionNumber, stale: isPublishStale }}
+                workMode={workMode}
+                onWorkModeChange={setWorkMode}
+                costEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
+                exporting={artifacts ? {
+                    zipBusy: exportState === "loading",
+                    captureBusy: captureState === "loading",
+                    onZip: () => setExportDialogOpen(true),
+                    onCapture: (format) => void handleCaptureSnapshot(format),
+                } : undefined}
+                versionSlot={renderVersionMenu()}
+                publishSlot={
+                    <PublishMenu
+                        hasArtifacts={Boolean(artifacts)}
+                        state={publishState}
+                        deployment={publishDeployment}
+                        url={publishUrl}
+                        copied={publishCopied}
+                        publishedVersion={publishedVersionNumber}
+                        activeVersion={activeVersionNumber}
+                        stale={isPublishStale}
+                        siteLink={ownerSiteLink}
+                        onPublish={() => void handlePublish()}
+                        onUnpublish={() => void handleUnpublish()}
+                        onCopyLink={() => void handleCopyPublishLink()}
+                        slug={{
+                            editMode: slugEditMode,
+                            input: slugInput,
+                            checkState: slugCheckState,
+                            saving: slugSaving,
+                            toggleEditor: toggleSlugEditor,
+                            updateInput: updateSlugInput,
+                            save: () => void handleSlugSave(),
+                            remove: () => void handleSlugRemove(),
+                            cancel: cancelSlugEdit,
+                        }}
+                    />
+                }
+            />
+        ) : (
+    <WorkspaceHeader
+                projectName={projectName}
+                totalCostEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
+                projectId={projectId}
+                onConfigOpen={() => openProjectHub({ tab: "info" })}
+                onDashboard={() => leaveProject(() => router.push("/dashboard"))}
+                workMode={workMode}
+                onWorkModeChange={setWorkMode}
+                onCostOpen={uiBeta ? () => openProjectHub({ tab: "costi" }) : undefined}
+                hideNotifications={uiBeta}
+            />
+        )}
         <div
             className="workspace-shell workspace-shell-resizable"
             style={{ gridTemplateColumns: `${leftWidth}% 8px minmax(0, 1fr)` }}
@@ -3492,9 +3612,11 @@ function WorkspacePageContent() {
                     and stays the one answer both modes use. */}
                 <div className="workspace-chat-header" style={{ paddingBottom: "0.5rem" }}>
                     <div className="row" style={{ gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
+                        {uiBeta ? null : (
                         <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
                             {t("workspace.ui.chatTitle")}
                         </span>
+                        )}
                         <ProviderModelPicker
                             providers={providersCatalog}
                             valueProvider={selectedProvider}
@@ -3513,8 +3635,8 @@ function WorkspacePageContent() {
                 </div>
                 {workMode === "build" ? (<>
                 <div className="workspace-chat-header">
-                    {/* Project name + cog */}
-                    <div className="row" style={{ gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem" }}>
+                    {/* Project name + cog — in the new interface both live in the workspace bar */}
+                    <div className={uiBeta ? "hidden" : "row"} style={{ gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem" }}>
                         <span style={{ flex: 1, fontSize: "0.92rem", fontWeight: 700, color: "var(--text-foreground, #fff)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {projectName || "…"}
                         </span>
@@ -3825,7 +3947,7 @@ function WorkspacePageContent() {
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 rounded-md border border-dashed border-border bg-muted/30 px-2 py-1 text-[11px] text-muted-foreground">
+                    <div className={uiBeta ? "hidden" : "flex items-center gap-2 rounded-md border border-dashed border-border bg-muted/30 px-2 py-1 text-[11px] text-muted-foreground"}>
                         <Paperclip className="h-3.5 w-3.5 shrink-0" />
                         <span>{t("workspace.ui.attachDropHint")}</span>
                     </div>
@@ -4167,6 +4289,51 @@ function WorkspacePageContent() {
             />
 
             <section className="workspace-preview-panel">
+                {/* Dialogs of the export / data-approval flow: shared by both interfaces. */}
+                <SiteDataApprovalDialog
+                    required={dataApproval.required}
+                    busy={dataApproval.state === "loading" || publishState === "loading"}
+                    error={dataApproval.error}
+                    onClose={dataApproval.dismiss}
+                    onApprove={(collections) => { void dataApproval.approve(collections); }}
+                />
+                <ExportZipDialog
+                    open={exportDialogOpen}
+                    busy={exportState === "loading"}
+                    onClose={() => setExportDialogOpen(false)}
+                    onExport={(options) => {
+                        setExportDialogOpen(false);
+                        void handleExportLayer1(options);
+                    }}
+                />
+                {uiBeta ? (
+                    <PreviewToolbar
+                        tab={previewTab as PreviewTabKey}
+                        onTab={selectPreviewTab}
+                        previewPending={previewPending}
+                        splitMode={splitMode}
+                        onToggleSplit={() => setSplitMode((v) => !v)}
+                        hasArtifacts={hasPreviewArtifacts}
+                        canEdit={Boolean(artifacts)}
+                        inspectMode={inspectMode}
+                        onToggleInspect={toggleInspectMode}
+                        editMode={editMode}
+                        onToggleEdit={() => void handleToggleEditMode()}
+                        savingEdit={isSavingEditVersion}
+                        onSaveEdit={handleTriggerEditSave}
+                        selectionLabel={editorSelectionLabel || undefined}
+                        viewportSlot={<ViewportSwitch value={previewViewport} onChange={setPreviewViewport} />}
+                        source={{
+                            format: String(promptConfigVersion),
+                            provider: selectedBackendSnapshot?.metadata?.provider ?? latestAssistant?.metadata?.provider ?? null,
+                            model: selectedBackendSnapshot?.metadata?.model ?? latestAssistant?.metadata?.model ?? null,
+                            quality: previewQuality,
+                            exampleCollections: siteDataPreview.exampleCollections,
+                            previewError: siteDataPreview.error ?? null,
+                        }}
+                    />
+                ) : (
+                <>
                 <div className="workspace-preview-header">
                     {/* LEFT: version/quality badges */}
                     <div className="row" style={{ gap: "0.4rem", flexWrap: "wrap", alignItems: "center", flex: 1, minWidth: 0 }}>
@@ -4211,22 +4378,6 @@ function WorkspacePageContent() {
                                 {exportState === "loading" ? "⏳" : "⬇ ZIP"}
                             </button>
                         )}
-                        <SiteDataApprovalDialog
-                            required={dataApproval.required}
-                            busy={dataApproval.state === "loading" || publishState === "loading"}
-                            error={dataApproval.error}
-                            onClose={dataApproval.dismiss}
-                            onApprove={(collections) => { void dataApproval.approve(collections); }}
-                        />
-                        <ExportZipDialog
-                            open={exportDialogOpen}
-                            busy={exportState === "loading"}
-                            onClose={() => setExportDialogOpen(false)}
-                            onExport={(options) => {
-                                setExportDialogOpen(false);
-                                void handleExportLayer1(options);
-                            }}
-                        />
                         {artifacts && (
                             <div ref={captureDropdownRef} style={{ position: "relative" }}>
                                 <button
@@ -4273,55 +4424,7 @@ function WorkspacePageContent() {
                         {(previewSnapshots.length > 0 || loadingSnapshots) && (
                             <>
                                 <div style={{ width: "1px", height: "18px", background: "var(--border)", margin: "0 0.1rem", flexShrink: 0 }} />
-                                <SnapshotHistoryPanel
-                                    snapshots={previewSnapshots}
-                                    selectedId={selectedBackendSnapshotId}
-                                    loading={loadingSnapshots}
-                                    publishDeployment={publishDeployment}
-                                    onSelect={(id) => {
-                                        const snap = previewSnapshots.find((s) => s.id === id);
-                                        if (snap?.artifacts) {
-                                            setEditorHtml(snap.artifacts.html ?? "");
-                                            setEditorCss(snap.artifacts.css ?? "");
-                                            setEditorJs(snap.artifacts.js ?? "");
-                                        }
-                                        setSelectedBackendSnapshotId(id);
-                                        setPreviewRefreshing(true);
-                                    }}
-                                    onActivate={async (id) => {
-                                        if (!token) return;
-                                        try {
-                                            await activatePreviewSnapshot(token, projectId, id);
-                                            const snap = previewSnapshots.find((s) => s.id === id);
-                                            if (snap?.artifacts) {
-                                                setEditorHtml(snap.artifacts.html ?? "");
-                                                setEditorCss(snap.artifacts.css ?? "");
-                                                setEditorJs(snap.artifacts.js ?? "");
-                                            }
-                                            setSelectedBackendSnapshotId(id);
-                                            setPreviewRefreshing(true);
-                                            await loadSnapshots(token);
-                                            addNotification({ label: t("workspace.notifications.snapshot.activatedLabel"), status: "done", message: t("workspace.notifications.snapshot.activated") });
-                                        } catch { /* silent */ }
-                                    }}
-                                    onDelete={async (id) => {
-                                        if (!token) return;
-                                        await deletePreviewSnapshot(token, projectId, id);
-                                        await loadSnapshots(token);
-                                    }}
-                                    onRecover={() => {
-                                        const active = previewSnapshots.find((s) => s.isActive) ?? previewSnapshots[0];
-                                        if (active) {
-                                            if (active.artifacts) {
-                                                setEditorHtml(active.artifacts.html ?? "");
-                                                setEditorCss(active.artifacts.css ?? "");
-                                                setEditorJs(active.artifacts.js ?? "");
-                                            }
-                                            setSelectedBackendSnapshotId(active.id);
-                                            setPreviewRefreshing(true);
-                                        }
-                                    }}
-                                />
+                                {renderVersionMenu()}
                             </>
                         )}
                     </div>
@@ -4335,13 +4438,7 @@ function WorkspacePageContent() {
                                 key={tab}
                                 className="secondary"
                                 data-active={previewTab === tab ? "true" : "false"}
-                                onClick={() => {
-                                    setPreviewTab(tab);
-                                    if (tab === "preview") {
-                                        setPreviewPending(false);
-                                        if (splitMode) setSplitMode(false);
-                                    }
-                                }}
+                                onClick={() => selectPreviewTab(tab)}
                                 type="button"
                                 style={{ position: "relative" }}
                             >
@@ -4395,14 +4492,7 @@ function WorkspacePageContent() {
                                 className="secondary"
                                 data-active={inspectMode ? "true" : "false"}
                                 disabled={!hasPreviewArtifacts}
-                                onClick={() => {
-                                    if (!hasPreviewArtifacts) return;
-                                    const next = !inspectMode;
-                                    setInspectMode(next);
-                                    clearSelectedElement();
-                                    // Disable EDIT mode when Inspect is activated
-                                    if (next && editMode) setEditMode(false);
-                                }}
+                                onClick={toggleInspectMode}
                                 style={{ marginLeft: "auto", fontSize: "0.74rem", padding: "0.2rem 0.6rem", opacity: hasPreviewArtifacts ? 1 : 0.5, cursor: hasPreviewArtifacts ? "pointer" : "not-allowed" }}
                                 title={hasPreviewArtifacts
                                     ? (inspectMode ? t("workspace.ui.inspectOffTitle") : t("workspace.ui.inspectOnTitle"))
@@ -4674,6 +4764,8 @@ function WorkspacePageContent() {
                     <PreviewViewportSelector value={previewViewport} onChange={setPreviewViewport} />
                 )}
 
+                </>
+                )}
                 <div className="workspace-preview-canvas">
                     {/* The Prompt tab is the one view that must work WITHOUT an artifact: a turn
                         that produced no code is exactly the turn whose prompt needs reading. It

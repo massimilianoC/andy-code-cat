@@ -1922,7 +1922,10 @@
       "none": "nessuna"
     },
     "costs": {
-      "status": {"settled": "Addebitato", "voided": "Annullato"},
+      "status": {
+        "settled": "Addebitato",
+        "voided": "Annullato"
+      },
       "total": "Totale progetto",
       "requests_one": "{{count}} richiesta",
       "requests_other": "{{count}} richieste",
@@ -1974,6 +1977,72 @@
       "discard": "Esci senza salvare",
       "save": "Salva ed esci",
       "saving": "Salvataggio…"
+    },
+    "bar": {
+      "projects": "Progetti",
+      "backTitle": "Torna alla dashboard",
+      "projectMenu": "Progetto",
+      "hub": {
+        "info": "Info e impostazioni",
+        "brief": "Brief e stile",
+        "dati": "Dati raccolti",
+        "analytics": "Analytics",
+        "media": "Media",
+        "costi": "Costi e richieste"
+      },
+      "draft": "Bozza",
+      "online": "Online v{{v}}",
+      "onlineStale": "Online v{{v}} · da aggiornare",
+      "staleTitle": "Il sito online non è la versione su cui stai lavorando",
+      "mode": {
+        "build": "Build",
+        "buildTitle": "Costruisci con la chat",
+        "didactic": "Impara",
+        "didacticTitle": "Modalità didattica: spiegazioni e quiz sul codice"
+      },
+      "costTitle": "Costi e richieste del progetto · apre il Project Hub",
+      "exportTitle": "Esporta e cattura",
+      "exportZip": "Esporta ZIP…",
+      "capture": "Cattura l'anteprima",
+      "captureJpg": "Immagine JPG",
+      "capturePdf": "Documento PDF"
+    },
+    "publish": {
+      "title": "Pubblicazione",
+      "publish": "Pubblica",
+      "update": "Aggiorna sito",
+      "published": "Online",
+      "working": "Pubblicazione…",
+      "nothing": "Genera prima una versione",
+      "onlineV": "Online · v{{v}}",
+      "draft": "Non pubblicato",
+      "draftHint": "Il sito non è ancora online. Pubblica per avere un indirizzo da condividere.",
+      "open": "Apri il sito",
+      "publishV": "Pubblica la v{{v}}",
+      "publishNow": "Pubblica ora"
+    },
+    "toolbar": {
+      "tab": {
+        "preview": "Anteprima",
+        "html": "HTML",
+        "css": "CSS",
+        "js": "JS",
+        "prompt": "Prompt"
+      },
+      "split": "Codice e anteprima affiancati",
+      "inspect": "Ispeziona",
+      "edit": "Modifica",
+      "saveVersion": "Salva versione",
+      "sourceTitle": "Da dove viene questa versione",
+      "provider": "Provider",
+      "model": "Modello",
+      "quality": "Qualità",
+      "format": "Formato",
+      "device": {
+        "desktop": "Desktop",
+        "tablet": "Tablet",
+        "mobile": "Telefono"
+      }
     }
   }
 }

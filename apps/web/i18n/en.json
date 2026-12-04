@@ -1922,7 +1922,10 @@
       "none": "none"
     },
     "costs": {
-      "status": {"settled": "Charged", "voided": "Voided"},
+      "status": {
+        "settled": "Charged",
+        "voided": "Voided"
+      },
       "total": "Project total",
       "requests_one": "{{count}} request",
       "requests_other": "{{count}} requests",
@@ -1974,6 +1977,72 @@
       "discard": "Leave without saving",
       "save": "Save and leave",
       "saving": "Saving…"
+    },
+    "bar": {
+      "projects": "Projects",
+      "backTitle": "Back to the dashboard",
+      "projectMenu": "Project",
+      "hub": {
+        "info": "Info and settings",
+        "brief": "Brief and style",
+        "dati": "Collected data",
+        "analytics": "Analytics",
+        "media": "Media",
+        "costi": "Costs and requests"
+      },
+      "draft": "Draft",
+      "online": "Online v{{v}}",
+      "onlineStale": "Online v{{v}} · needs update",
+      "staleTitle": "The live site is not the version you are working on",
+      "mode": {
+        "build": "Build",
+        "buildTitle": "Build with the chat",
+        "didactic": "Learn",
+        "didacticTitle": "Learning mode: explanations and quizzes on the code"
+      },
+      "costTitle": "Project costs and requests · opens the Project Hub",
+      "exportTitle": "Export and capture",
+      "exportZip": "Export ZIP…",
+      "capture": "Capture the preview",
+      "captureJpg": "JPG image",
+      "capturePdf": "PDF document"
+    },
+    "publish": {
+      "title": "Publication",
+      "publish": "Publish",
+      "update": "Update site",
+      "published": "Online",
+      "working": "Publishing…",
+      "nothing": "Generate a version first",
+      "onlineV": "Online · v{{v}}",
+      "draft": "Not published",
+      "draftHint": "The site is not online yet. Publish it to get an address to share.",
+      "open": "Open the site",
+      "publishV": "Publish v{{v}}",
+      "publishNow": "Publish now"
+    },
+    "toolbar": {
+      "tab": {
+        "preview": "Preview",
+        "html": "HTML",
+        "css": "CSS",
+        "js": "JS",
+        "prompt": "Prompt"
+      },
+      "split": "Code and preview side by side",
+      "inspect": "Inspect",
+      "edit": "Edit",
+      "saveVersion": "Save version",
+      "sourceTitle": "Where this version comes from",
+      "provider": "Provider",
+      "model": "Model",
+      "quality": "Quality",
+      "format": "Format",
+      "device": {
+        "desktop": "Desktop",
+        "tablet": "Tablet",
+        "mobile": "Phone"
+      }
     }
   }
 }
