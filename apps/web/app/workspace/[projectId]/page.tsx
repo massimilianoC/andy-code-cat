@@ -3412,6 +3412,23 @@ function WorkspacePageContent() {
         </div>
     );
 
+    // Closing the tab or reloading with unsaved editor changes: the browser's own prompt (its text
+    // cannot be customised). New interface only, like the in-app leave guard.
+    const unloadBaseId = selectedBackendSnapshotIdRef.current;
+    const unsavedForUnload = uiBeta && hasUnsavedEditorChanges({
+        editor: { html: editorHtml, css: editorCss, js: editorJs },
+        base: unloadBaseId ? previewSnapshots.find((snapshot) => snapshot.id === unloadBaseId)?.artifacts : null,
+        focused: false,
+    });
+    useEffect(() => {
+        if (!unsavedForUnload) return;
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("beforeunload", onBeforeUnload);
+        return () => window.removeEventListener("beforeunload", onBeforeUnload);
+    }, [unsavedForUnload]);
     if (checkingAuth) {
         return <div style={{ padding: "2rem", color: "var(--text-muted)" }}>{t("workspace.ui.checkingSession")}</div>;
     }
