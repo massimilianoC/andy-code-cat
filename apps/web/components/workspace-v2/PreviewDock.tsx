@@ -15,6 +15,8 @@ export type CanvasMode = "nav" | "select" | "edit";
  */
 export function PreviewDock(props: {
     view: "preview" | "code" | "prompt";
+    /** Side-by-side code and preview: the canvas tools stay available next to the code ones. */
+    split?: boolean;
     mode: CanvasMode;
     onMode: (mode: CanvasMode) => void;
     hasArtifacts: boolean;
@@ -36,7 +38,7 @@ export function PreviewDock(props: {
     const sep = <span className="mx-0.5 h-5 w-px bg-border-strong" aria-hidden />;
     return (
         <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-solid border-border-strong bg-surface-2/95 p-1.5 shadow-2xl backdrop-blur">
-            {props.view === "preview" ? (
+            {props.view === "preview" || props.split ? (
                 <>
                     <div className="flex rounded-lg bg-background/60 p-0.5">
                         {modes.map(({ key, icon: Icon }) => {

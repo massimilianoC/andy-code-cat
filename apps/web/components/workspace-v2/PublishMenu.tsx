@@ -87,11 +87,11 @@ export function PublishMenu(props: PublishMenuProps) {
                 <Button
                     type="button"
                     size="bar"
-                    disabled={!props.hasArtifacts}
+                    disabled={!props.hasArtifacts && !live}
                     variant={live && !stale ? "outline" : "default"}
                     className={cn("relative", live && !stale ? "border-border-strong bg-transparent" : "")}
                     onClick={() => setOpen((value) => !value)}
-                    title={props.hasArtifacts ? undefined : t("workspaceV2.publish.nothing")}
+                    title={props.hasArtifacts || live ? undefined : t("workspaceV2.publish.nothing")}
                 >
                     <Globe className="h-4 w-4" />
                     {label}
@@ -120,7 +120,7 @@ export function PublishMenu(props: PublishMenuProps) {
                     <span className="flex-1">
                         {t("workspace.ui.staleVersion", { published: props.publishedVersion ?? "?", current: props.activeVersion ?? "?" })}
                     </span>
-                    <Button type="button" size="xs" variant="outline" className="bg-transparent" disabled={busy} onClick={props.onPublish}>
+                    <Button type="button" size="xs" variant="outline" className="bg-transparent" disabled={busy || !props.hasArtifacts} onClick={props.onPublish}>
                         {t("workspace.ui.updatePublish")}
                     </Button>
                 </div>

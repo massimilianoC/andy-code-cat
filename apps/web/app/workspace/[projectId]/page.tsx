@@ -144,7 +144,7 @@ import { LeaveGuardDialog } from "@/components/workspace-v2/LeaveGuardDialog";
 import { WorkspaceBar } from "@/components/workspace-v2/WorkspaceBar";
 import { PublishMenu } from "@/components/workspace-v2/PublishMenu";
 import { ViewportSwitch } from "@/components/workspace-v2/ViewportSwitch";
-import { MobilePaneSwitch } from "@/components/workspace-v2/MobilePaneSwitch";
+import { MobilePaneSwitch, type MobilePane } from "@/components/workspace-v2/MobilePaneSwitch";
 import { WorkspaceRail, type SidePanel } from "@/components/workspace-v2/WorkspaceRail";
 import { VersionsPanel } from "@/components/workspace-v2/VersionsPanel";
 import { PreviewFrameBar, type CodeTab, type PreviewTabKey } from "@/components/workspace-v2/PreviewFrameBar";
@@ -3554,6 +3554,7 @@ function WorkspacePageContent() {
                 searchEntries={barSearch}
                 templates={topTemplates(presetCatalog.map((p) => ({ ...p, label: presetLabelOf(p) })), barProjects)}
                 insideProject
+                guardNavigation={leaveProject}
                 onSearchPick={(entry) => leaveProject(() => router.push(entry.kind === "project" ? `/workspace/${entry.id}` : `/dashboard?create=${entry.id}`))}
                 onNewBlankProject={() => leaveProject(() => router.push("/dashboard?create=blank"))}
                 onCreateFromTemplate={(template) => leaveProject(() => router.push(`/dashboard?create=${template.id}`))}
@@ -3636,7 +3637,17 @@ function WorkspacePageContent() {
             />
         ) : null}
         {uiBeta ? (
-            <MobilePaneSwitch value={mobilePane} onChange={setMobilePane} />
+            <MobilePaneSwitch
+                value={mobilePane === "preview" ? "preview" : workMode === "didactic" ? "learn" : sidePanel === "versions" ? "versions" : "chat"}
+                onChange={(pane: MobilePane) => {
+                    if (pane === "preview") { setMobilePane("preview"); return; }
+                    setMobilePane("chat");
+                    setSideCollapsed(false);
+                    if (pane === "learn") { setWorkMode("didactic"); return; }
+                    setWorkMode("build");
+                    setSidePanel(pane);
+                }}
+            />
         ) : (
     <WorkspaceHeader
                 projectName={projectName}
@@ -4973,6 +4984,7 @@ function WorkspacePageContent() {
                 {uiBeta ? (
                     <PreviewDock
                         view={previewTab === "preview" && !splitMode ? "preview" : previewTab === "prompt" ? "prompt" : "code"}
+                        split={splitMode}
                         mode={canvasMode}
                         onMode={setCanvasMode}
                         hasArtifacts={hasPreviewArtifacts}

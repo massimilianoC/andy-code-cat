@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Gamepad2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,8 @@ export interface AppBarProps {
     onOpenBrand?: () => void;
     onOpenUsage?: () => void;
     onLogout: () => void;
+    /** Inside a project: every link of the bar goes through the leave guard (unsaved changes). */
+    guardNavigation?: (go: () => void) => void;
 }
 
 /**
@@ -32,9 +36,16 @@ export interface AppBarProps {
  */
 export function AppBar(props: AppBarProps) {
     const { t } = useTranslation();
+    const router = useRouter();
+    const guard = props.guardNavigation;
+    const guarded = (href: string) => (event: MouseEvent) => {
+        if (!guard) return;
+        event.preventDefault();
+        guard(() => router.push(href));
+    };
     return (
         <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-2 border-0 border-b border-solid border-border bg-card px-3 sm:gap-4 sm:px-4">
-            <Link href="/dashboard" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-foreground no-underline">
+            <Link href="/dashboard" onClick={guarded("/dashboard")} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-foreground no-underline">
                 <span className="text-lg leading-none" aria-hidden>🐱</span>
                 <span className="hidden text-title-sm font-semibold tracking-tight sm:inline">{t("brand.name")}</span>
                 <span className="hidden md:inline-flex"><VersionBadge /></span>
@@ -44,7 +55,7 @@ export function AppBar(props: AppBarProps) {
             </div>
             <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
                 <Button asChild variant="ghost" size="bar">
-                    <Link href="/arcade" className="text-foreground no-underline">
+                    <Link href="/arcade" onClick={guarded("/arcade")} className="text-foreground no-underline">
                         <Gamepad2 className="h-4 w-4" />
                         <span className="hidden md:inline">{t("dashboard.arcade")}</span>
                     </Link>
@@ -63,6 +74,7 @@ export function AppBar(props: AppBarProps) {
                     onOpenBrand={props.onOpenBrand}
                     onOpenUsage={props.onOpenUsage}
                     onLogout={props.onLogout}
+                    guardNavigation={guard}
                 />
             </div>
         </header>

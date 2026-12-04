@@ -133,9 +133,9 @@ export default function AdminConfigPage() {
         }).finally(() => setLoading(false));
     }, [router]);
 
-    async function handleSave() {
+    async function handleSave(): Promise<boolean> {
         const token = getToken();
-        if (!token) return;
+        if (!token) return false;
         setSaving(true);
         setSaved(false);
         setError(null);
@@ -148,16 +148,19 @@ export default function AdminConfigPage() {
             setConfig(updated);
             setSaved(true);
             setTimeout(() => setSaved(false), 3000);
+            return true;
         } catch (e: unknown) {
+            // reported by the section's own error text
             setError(e instanceof Error ? e.message : "Failed to save");
+            return false;
         } finally {
             setSaving(false);
         }
     }
 
-    async function handleSaveSites() {
+    async function handleSaveSites(): Promise<boolean> {
         const token = getToken();
-        if (!token) return;
+        if (!token) return false;
         setSavingSites(true);
         setSavedSites(false);
         setSitesError(null);
@@ -181,16 +184,19 @@ export default function AdminConfigPage() {
             setSitesOrigin(updated.publicSites.sitesOrigin);
             setSavedSites(true);
             setTimeout(() => setSavedSites(false), 3000);
+            return true;
         } catch (e: unknown) {
+            // reported by the section's own error text
             setSitesError(e instanceof Error ? e.message : "Failed to save");
+            return false;
         } finally {
             setSavingSites(false);
         }
     }
 
-    async function handleSaveAccessibility() {
+    async function handleSaveAccessibility(): Promise<boolean> {
         const token = getToken();
-        if (!token) return;
+        if (!token) return false;
         setSavingA11y(true);
         setSavedA11y(false);
         setA11yError(null);
@@ -200,16 +206,19 @@ export default function AdminConfigPage() {
             if (updated.accessibility) setA11y(updated.accessibility);
             setSavedA11y(true);
             setTimeout(() => setSavedA11y(false), 3000);
+            return true;
         } catch (e: unknown) {
+            // reported by the section's own error text
             setA11yError(e instanceof Error ? e.message : "Failed to save");
+            return false;
         } finally {
             setSavingA11y(false);
         }
     }
 
-    async function handleSaveRunLimits() {
+    async function handleSaveRunLimits(): Promise<boolean> {
         const token = getToken();
-        if (!token) return;
+        if (!token) return false;
         setSavingRuns(true);
         setSavedRuns(false);
         setRunsError(null);
@@ -225,8 +234,11 @@ export default function AdminConfigPage() {
             applyRunLimits(updated);
             setSavedRuns(true);
             setTimeout(() => setSavedRuns(false), 3000);
+            return true;
         } catch (e: unknown) {
+            // reported by the section's own error text
             setRunsError(e instanceof Error ? e.message : "Failed to save");
+            return false;
         } finally {
             setSavingRuns(false);
         }
@@ -285,12 +297,16 @@ export default function AdminConfigPage() {
         setSavingAll(true);
         setSavedAll(false);
         try {
-            if (sitesDirty) await handleSaveSites();
-            if (runsDirty) await handleSaveRunLimits();
-            if (accessDirty) await handleSave();
-            if (a11yDirty) await handleSaveAccessibility();
-            setSavedAll(true);
-            setTimeout(() => setSavedAll(false), 3000);
+            let ok = true;
+            if (sitesDirty) ok = (await handleSaveSites()) && ok;
+            if (runsDirty) ok = (await handleSaveRunLimits()) && ok;
+            if (accessDirty) ok = (await handleSave()) && ok;
+            if (a11yDirty) ok = (await handleSaveAccessibility()) && ok;
+            // "Saved" only when every section saved; a failed one keeps its own error text.
+            if (ok) {
+                setSavedAll(true);
+                setTimeout(() => setSavedAll(false), 3000);
+            }
         } finally {
             setSavingAll(false);
         }

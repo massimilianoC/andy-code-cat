@@ -2154,7 +2154,9 @@
     },
     "pane": {
       "chat": "Chat",
-      "preview": "Preview"
+      "preview": "Preview",
+      "versions": "Versions",
+      "learn": "Learn"
     },
     "versions": {
       "title": "Versions",
@@ -2170,7 +2172,12 @@
       "cancel": "Cancel",
       "delete": "Delete",
       "open": "Open",
-      "activate": "Make active"
+      "kind": {
+        "manual": "manual",
+        "edit": "edit",
+        "visual": "visual editor"
+      },
+      "openTitle": "Open and make active: the next request starts from this version"
     },
     "rail": {
       "label": "Workspace panels",

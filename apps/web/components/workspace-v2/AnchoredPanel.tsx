@@ -31,7 +31,10 @@ export function AnchoredPanel({
         if (!open) return;
         const onDown = (event: MouseEvent) => {
             if (keepOpen) return;
-            if (ref.current && !ref.current.contains(event.target as Node)) onClose();
+            const target = event.target as Element | null;
+            // Menus opened from inside the panel (Radix) render in a portal on <body>: still "inside".
+            if (target?.closest?.("[data-radix-popper-content-wrapper], [role=menu], [role=listbox], [role=dialog]")) return;
+            if (ref.current && !ref.current.contains(target as Node)) onClose();
         };
         const onKey = (event: KeyboardEvent) => {
             if (event.key === "Escape" && !keepOpen) onClose();

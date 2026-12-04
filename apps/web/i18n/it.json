@@ -2154,7 +2154,9 @@
     },
     "pane": {
       "chat": "Chat",
-      "preview": "Anteprima"
+      "preview": "Anteprima",
+      "versions": "Versioni",
+      "learn": "Impara"
     },
     "versions": {
       "title": "Versioni",
@@ -2170,7 +2172,12 @@
       "cancel": "Annulla",
       "delete": "Elimina",
       "open": "Apri",
-      "activate": "Rendi attiva"
+      "kind": {
+        "manual": "manuale",
+        "edit": "modifica",
+        "visual": "editor visuale"
+      },
+      "openTitle": "Apri e rendi attiva: la prossima richiesta parte da questa versione"
     },
     "rail": {
       "label": "Pannelli del workspace",

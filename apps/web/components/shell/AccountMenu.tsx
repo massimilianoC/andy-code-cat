@@ -19,6 +19,7 @@ interface AccountMenuProps {
     onOpenBrand?: () => void;
     onOpenUsage?: () => void;
     onLogout: () => void;
+    guardNavigation?: (go: () => void) => void;
 }
 
 const LANGS = ["it", "en"] as const;
@@ -27,9 +28,10 @@ const LANGS = ["it", "en"] as const;
  * Everything that is about the person rather than a project: language, brand identity, style
  * preferences, consumption, superadmin, the new-interface switch, logout. One place, one menu.
  */
-export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onLogout }: AccountMenuProps) {
+export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onLogout, guardNavigation }: AccountMenuProps) {
     const { t, i18n } = useTranslation();
     const router = useRouter();
+    const go = (href: string) => (guardNavigation ? guardNavigation(() => router.push(href)) : router.push(href));
     const [beta, setBeta] = useUiBeta();
     const lang = i18n.language?.split("-")[0] ?? "it";
 
@@ -62,7 +64,7 @@ export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onL
                         {t("shell.account.brand")}
                     </DropdownMenuItem>
                 ) : null}
-                <DropdownMenuItem className="gap-2 text-label" onSelect={() => router.push("/onboarding?edit=1")}>
+                <DropdownMenuItem className="gap-2 text-label" onSelect={() => go("/onboarding?edit=1")}>
                     <SlidersHorizontal className="h-4 w-4 text-faint" />
                     {t("dashboard.stylePrefs")}
                 </DropdownMenuItem>
@@ -84,7 +86,7 @@ export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onL
                     ))}
                 </div>
                 {canAccessSuperadmin ? (
-                    <DropdownMenuItem className="gap-2 text-label" onSelect={() => router.push("/admin")}>
+                    <DropdownMenuItem className="gap-2 text-label" onSelect={() => go("/admin")}>
                         <Shield className="h-4 w-4 text-faint" />
                         {t("dashboard.superadmin")}
                     </DropdownMenuItem>
