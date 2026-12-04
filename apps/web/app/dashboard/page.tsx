@@ -1,6 +1,7 @@
 "use client";
 
 import { isValidProjectName } from "@/lib/projectName";
+import { revealProjectCard, takeReturnProject } from "@/lib/returnToProject";
 import { useRouter } from "next/navigation";
 import { getProjectSessionSummary } from "@/lib/api/projects";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -215,6 +216,15 @@ export default function DashboardPage() {
             setTimeout(() => createInputRef.current?.focus(), 50);
         }
     }, [createOpen]);
+
+    // Back from a project: its card comes into view, outlined (lib/returnToProject).
+    useEffect(() => {
+        if (projects.length === 0) return;
+        const id = takeReturnProject();
+        if (!id) return;
+        const frame = window.requestAnimationFrame(() => { revealProjectCard(id); });
+        return () => window.cancelAnimationFrame(frame);
+    }, [projects.length]);
 
     async function load(tok: string) {
         try {

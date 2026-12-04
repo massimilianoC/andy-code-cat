@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { rememberOpenProject } from "@/lib/returnToProject";
 import { useTranslation } from "react-i18next";
 import dynamic from "next/dynamic";
 import { useRouter, useParams, useSearchParams } from "next/navigation";
@@ -259,6 +260,8 @@ function WorkspacePageContent() {
     const params = useParams();
     const searchParams = useSearchParams();
     const projectId = Array.isArray(params.projectId) ? params.projectId[0] : params.projectId;
+    // The dashboard brings this project's card back into view when the user returns to it.
+    useEffect(() => { if (projectId) rememberOpenProject(projectId); }, [projectId]);
 
     const { add: addNotification, update: updateNotification, notifications: allNotifications } = useNotifications();
 

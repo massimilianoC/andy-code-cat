@@ -143,7 +143,7 @@ export default function ProjectCard({ project, onOpen, onOpenData, onOpenSetting
     }, []);
 
     return (
-        <div className="group relative bg-card rounded-2xl border border-border overflow-hidden hover:shadow-xl hover:border-primary/40 transition-all duration-200 flex flex-col">
+        <div data-project-id={project.id} className="group relative bg-card rounded-2xl border border-border overflow-hidden hover:shadow-xl hover:border-primary/40 transition-all duration-200 flex flex-col data-[returned=true]:ring-2 data-[returned=true]:ring-primary data-[returned=true]:ring-offset-2 data-[returned=true]:ring-offset-background">
             {/* Thumbnail — full-width top section */}
             <button
                 className="relative overflow-hidden flex-shrink-0 cursor-pointer focus:outline-none w-full p-0 rounded-none bg-transparent hover:bg-transparent"
