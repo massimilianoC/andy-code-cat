@@ -2473,5 +2473,95 @@
         "platform_fixed": "Fixed"
       }
     }
+  },
+  "adminPages": {
+    "common": {
+      "loading": "Loading…",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "savedExcl": "Saved!",
+      "saveFailed": "Failed to save",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "notEnforced": "Not enforced",
+      "lastUpdated": "Last updated: {{date}}"
+    },
+    "config": {
+      "eyebrow": "Advanced",
+      "description": "Installation-wide settings: where published sites live, background-run limits, sign-up and verification, cost policy.",
+      "loadFailed": "Failed to load config",
+      "sites": {
+        "title": "Published sites",
+        "descBefore": "How the address of a published site is built. Applies to every site at once, existing ones included: nothing is stored per site, so changing it (or moving to another server or domain) re-addresses all of them. Both",
+        "descAnd": "and",
+        "descAfter": "always keep working.",
+        "mode": "Address mode",
+        "path": "Path",
+        "pathHint": "One host for all sites. Needs one DNS name and certificate — never the app's own.",
+        "subdomain": "Subdomain",
+        "subdomainHint": "Needs wildcard DNS and a wildcard certificate for *.domain pointing at this server.",
+        "origin": "Sites origin",
+        "originBeta": "(beta address next to the subdomain one)",
+        "originHint": "Must be a different host from the app: published sites run user code, and on the app's origin that code could read the session of whoever opens it. Site links that arrive on the app's host are redirected here. Empty: sites are addressed on the API origin, which is only safe when the API has its own host.",
+        "domain": "Public domain",
+        "domainRequired": "(required)",
+        "domainSubOnly": "(subdomain mode only)",
+        "port": "Port of site addresses (subdomain mode, empty = 443)",
+        "shortLinks": "Short-link labels (subdomain mode, comma-separated)",
+        "shortLinksHint": "Sites whose name is kept on the hosting side as a link on the standard port, which redirects to the site: their address has no port.",
+        "reserved": "Names reserved by the hosting side (subdomain mode, comma-separated)",
+        "reservedHint": "Names the DNS uses for something else. A site with one of these slugs is addressed by its id.",
+        "save": "Save published sites"
+      },
+      "runs": {
+        "title": "Background runs",
+        "desc": "Limits of the Vibe auto-mode, read at every use: a change applies to the next run without a restart.",
+        "fromEnv": "Not saved yet — the deployment defaults (BACKGROUND_RUN_*) apply.",
+        "fromConfig": "Saved here; the BACKGROUND_RUN_* environment values no longer apply.",
+        "perUser": "Runs per user",
+        "perUserHint": "In flight at once; at the limit Auto waits.",
+        "pool": "Parallel runs (all users)",
+        "poolHint": "Executed by the worker together; the rest queue.",
+        "cost": "Cost ceiling per run (€)",
+        "costHint": "A run above it is stopped after its current step.",
+        "save": "Save background runs"
+      },
+      "access": {
+        "title": "Access Control",
+        "desc": "Control who can sign up and how accounts are verified.",
+        "registration": "Registration open",
+        "registrationHint": "When off, the /register endpoint returns 403 for regular signups. The superadmin can still create users via the admin panel.",
+        "verification": "Email verification required",
+        "verificationHint": "When on, unverified users are blocked from accessing the platform."
+      },
+      "a11y": {
+        "title": "Accessibility",
+        "desc": "Optional features. Available here = each project owner can turn them on in the project hub (INFO). Off by default.",
+        "layer": "Accessibility layer (WCAG 2.1 AA rules in the prompt)",
+        "layerHint": "Adds Layer W to generations of projects that turn it on: contrast pairs, landmarks, labels and ARIA, keyboard and focus, reduced motion. Applies from the next generation; it is guidance to the model, not a conformance certificate.",
+        "contrast": "Contrast target",
+        "contrastHint": "AA: 4.5:1 text, 3:1 large text. AAA: 7:1 and 4.5:1.",
+        "contrastAAA": "AAA contrast",
+        "companion": "Visitor accessibility companion",
+        "companionHint": "Andy's own accessibility panel (the a11y module of the platform runtime, about 12 KB, no third-party code, no network) added to published sites and ZIPs of sites, landing pages and forms whose owner turns it on: text size, dark or light contrast, text spacing, readable font, stop animations, highlight links. Not for games, slides or posters.",
+        "defaultOn": "On by default for new projects (Vibe and Auto included)",
+        "defaultOnHint": "Projects created from now on start with the layer and the visitor panel turned on, for sites, landing pages and forms only (a game created by Vibe gets neither). Existing projects do not change; owners can still turn them off in the project hub.",
+        "save": "Save accessibility"
+      },
+      "limits": {
+        "title": "Default user limits",
+        "desc": "Intended defaults for new accounts. Use -1 for unlimited.",
+        "notice": "Not copied to new accounts and not checked anywhere yet, so they have no effect. Read-only until enforced (see the TODO list in SUPER_ADMIN_SPEC.md).",
+        "plan": "Plan name",
+        "maxProjects": "Max projects (-1 = ∞)",
+        "maxTokens": "Max tokens/month (K)",
+        "maxStorage": "Max storage (MB)",
+        "maxSites": "Max published sites"
+      },
+      "costLink": "Cost policy (markup, infra share, fees per type):",
+      "saveConfig": "Save Configuration",
+      "savingRates": "Saving rates…",
+      "saveRates": "Save Cost Policy"
+    }
   }
 }

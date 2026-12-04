@@ -2473,5 +2473,95 @@
         "platform_fixed": "Fisso"
       }
     }
+  },
+  "adminPages": {
+    "common": {
+      "loading": "Caricamento…",
+      "saving": "Salvataggio…",
+      "saved": "Salvato",
+      "savedExcl": "Salvato!",
+      "saveFailed": "Salvataggio non riuscito",
+      "enabled": "Attivo",
+      "disabled": "Disattivo",
+      "notEnforced": "Non applicato",
+      "lastUpdated": "Ultimo aggiornamento: {{date}}"
+    },
+    "config": {
+      "eyebrow": "Avanzate",
+      "description": "Impostazioni dell'installazione: indirizzo dei siti pubblicati, limiti delle esecuzioni in background, registrazione e verifica, tariffe.",
+      "loadFailed": "Impossibile caricare le impostazioni",
+      "sites": {
+        "title": "Siti pubblicati",
+        "descBefore": "Come si costruisce l'indirizzo di un sito pubblicato. Vale per tutti i siti insieme, anche quelli esistenti: non si salva niente sito per sito, quindi cambiarlo (o passare a un altro server o dominio) cambia l'indirizzo di tutti. Gli indirizzi",
+        "descAnd": "e",
+        "descAfter": "continuano sempre a funzionare.",
+        "mode": "Tipo di indirizzo",
+        "path": "Percorso",
+        "pathHint": "Un solo host per tutti i siti. Serve un nome DNS con il suo certificato, mai quello dell'app.",
+        "subdomain": "Sottodominio",
+        "subdomainHint": "Serve un DNS jolly e un certificato jolly per *.dominio che puntino a questo server.",
+        "origin": "Indirizzo dei siti",
+        "originBeta": "(indirizzo beta accanto a quello a sottodominio)",
+        "originHint": "Deve essere un host diverso da quello dell'app: i siti pubblicati eseguono codice degli utenti e, sull'indirizzo dell'app, quel codice potrebbe leggere la sessione di chi li apre. I link ai siti che arrivano sull'host dell'app vengono reindirizzati qui. Vuoto: i siti usano l'indirizzo dell'API, sicuro solo se l'API ha un host tutto suo.",
+        "domain": "Dominio pubblico",
+        "domainRequired": "(obbligatorio)",
+        "domainSubOnly": "(solo con sottodominio)",
+        "port": "Porta degli indirizzi dei siti (con sottodominio, vuoto = 443)",
+        "shortLinks": "Nomi con link breve (con sottodominio, separati da virgola)",
+        "shortLinksHint": "Siti il cui nome è tenuto dall'hosting come link sulla porta standard, che rimanda al sito: il loro indirizzo non ha la porta.",
+        "reserved": "Nomi riservati dall'hosting (con sottodominio, separati da virgola)",
+        "reservedHint": "Nomi che il DNS usa per altro. Un sito con uno di questi slug viene raggiunto tramite il suo id.",
+        "save": "Salva siti pubblicati"
+      },
+      "runs": {
+        "title": "Esecuzioni in background",
+        "desc": "Limiti della modalità automatica di Vibe, letti a ogni uso: una modifica vale dalla prossima esecuzione, senza riavvio.",
+        "fromEnv": "Non ancora salvati: valgono i valori predefiniti dell'installazione (BACKGROUND_RUN_*).",
+        "fromConfig": "Salvati qui: i valori d'ambiente BACKGROUND_RUN_* non valgono più.",
+        "perUser": "Esecuzioni per utente",
+        "perUserHint": "In corso contemporaneamente; al limite Auto aspetta.",
+        "pool": "Esecuzioni in parallelo (tutti gli utenti)",
+        "poolHint": "Eseguite insieme dal worker; le altre restano in coda.",
+        "cost": "Tetto di spesa per esecuzione (€)",
+        "costHint": "Un'esecuzione che lo supera si ferma dopo il passo in corso.",
+        "save": "Salva esecuzioni in background"
+      },
+      "access": {
+        "title": "Accesso",
+        "desc": "Chi può registrarsi e come vengono verificati gli account.",
+        "registration": "Registrazione aperta",
+        "registrationHint": "Se disattivata, la registrazione (/register) risponde 403 a chi prova a iscriversi. Il superadmin può comunque creare utenti dal pannello.",
+        "verification": "Verifica email obbligatoria",
+        "verificationHint": "Se attiva, gli utenti che non hanno verificato l'email non possono usare la piattaforma."
+      },
+      "a11y": {
+        "title": "Accessibilità",
+        "desc": "Funzioni facoltative. Disponibili qui = ogni proprietario di progetto può attivarle nell'hub del progetto (INFO). All'inizio sono spente.",
+        "layer": "Livello di accessibilità (regole WCAG 2.1 AA nel prompt)",
+        "layerHint": "Aggiunge il Layer W alle generazioni dei progetti che lo attivano: coppie di contrasto, landmark, etichette e ARIA, tastiera e focus, movimento ridotto. Vale dalla prossima generazione; è un'indicazione al modello, non un certificato di conformità.",
+        "contrast": "Livello di contrasto",
+        "contrastHint": "AA: 4.5:1 testo, 3:1 testo grande. AAA: 7:1 e 4.5:1.",
+        "contrastAAA": "Contrasto AAA",
+        "companion": "Pannello di accessibilità per i visitatori",
+        "companionHint": "Il pannello di accessibilità di Andy (il modulo a11y del runtime della piattaforma, circa 12 KB, nessun codice di terzi, nessuna chiamata di rete) aggiunto a siti pubblicati e ZIP di siti, landing page e moduli il cui proprietario lo attiva: dimensione del testo, contrasto scuro o chiaro, spaziatura del testo, font leggibile, stop alle animazioni, link evidenziati. Non per giochi, slide o poster.",
+        "defaultOn": "Attivo in automatico nei nuovi progetti (anche Vibe e Auto)",
+        "defaultOnHint": "I progetti creati da ora in poi partono con il livello e il pannello visitatori attivi, solo per siti, landing page e moduli (un gioco creato da Vibe non riceve nessuno dei due). I progetti esistenti non cambiano; i proprietari possono sempre spegnerli nell'hub del progetto.",
+        "save": "Salva accessibilità"
+      },
+      "limits": {
+        "title": "Limiti predefiniti per utente",
+        "desc": "Valori previsti per i nuovi account. Usa -1 per nessun limite.",
+        "notice": "Non vengono copiati nei nuovi account e non sono ancora controllati da nessuna parte, quindi non hanno effetto. Solo lettura finché non saranno applicati (vedi la lista TODO in SUPER_ADMIN_SPEC.md).",
+        "plan": "Nome del piano",
+        "maxProjects": "Progetti massimi (-1 = ∞)",
+        "maxTokens": "Token massimi al mese (K)",
+        "maxStorage": "Spazio massimo (MB)",
+        "maxSites": "Siti pubblicati massimi"
+      },
+      "costLink": "Tariffe (ricarico, quota infrastruttura, commissioni per tipo):",
+      "saveConfig": "Salva impostazioni",
+      "savingRates": "Salvataggio tariffe…",
+      "saveRates": "Salva tariffe"
+    }
   }
 }
