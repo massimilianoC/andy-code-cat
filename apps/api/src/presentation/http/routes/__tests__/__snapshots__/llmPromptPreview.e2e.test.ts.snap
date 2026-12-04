@@ -88,7 +88,7 @@ Only the hosts below, plus Google Fonts (fonts.googleapis.com, fonts.gstatic.com
 The platform form runtime is available. Declare service intent; never implement delivery infrastructure.
 
 FORM OWNERSHIP:
-- For each operational form, artifacts.html contains exactly one EMPTY slot: <div data-andy-form='contact'></div>.
+- For each operational form, artifacts.html contains exactly one EMPTY slot whose value is that form's id: form id 'contact' -> <div data-andy-form='contact'></div>.
 - Do not render duplicate controls for that form and do not create a custom submission handler.
 - artifacts.js MUST NOT query the slot, register form listeners, construct mailto URIs, call endpoints, or reproduce platform runtime code.
 - The platform compiler owns controls, validation, privacy text, recipient and delivery behavior.
@@ -99,7 +99,7 @@ TOP-LEVEL RESPONSE FIELD:
 - serviceManifest must be service-manifest-v1 when an operational form is present; otherwise return null.
 - serviceManifest appears ONLY in the top-level JSON response field. Never paste, comment, serialize, or append it inside artifacts.html, artifacts.css, or artifacts.js.
 - forms: 1..5; steps per form: 1..5; visible fields per step: 1..5; fields per form: max 20.
-- IDs are lowercase kebab-case and unique in their scope.
+- IDs and purposeKey are lowercase kebab-case (customer-contact, never customer_contact) and unique in their scope; only kind and dataCategory use the underscore values listed below.
 - Allowed field types: text, email, tel, textarea, number, select, radio, checkbox, date, time, url, hidden_context.
 - Every field declares required and dataCategory (identity, contact, request, preference, consent, context).
 - Use null for optional structured-output properties that do not apply.
@@ -332,14 +332,14 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     ],
   },
   {
-    "chars": 2247,
+    "chars": 2423,
     "id": "V",
     "key": "service-contract",
     "label": "Layer V — Service contract",
     "source": "platform-default",
     "span": [
       9123,
-      11438,
+      11614,
     ],
   },
   {
@@ -349,8 +349,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer W — Accessibility (optional)",
     "source": "empty",
     "span": [
-      11438,
-      11438,
+      11614,
+      11614,
     ],
   },
   {
@@ -360,8 +360,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer S — Template skills",
     "source": "filesystem-template-skills:landing:landing-conversion-copy,premium-landing-art-direction,visual-direction",
     "span": [
-      11445,
-      16466,
+      11621,
+      16642,
     ],
   },
   {
@@ -371,8 +371,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer T — Template resolution",
     "source": "empty",
     "span": [
-      16466,
-      16466,
+      16642,
+      16642,
     ],
   },
   {
@@ -382,8 +382,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer C — Style context",
     "source": "empty",
     "span": [
-      16466,
-      16466,
+      16642,
+      16642,
     ],
   },
   {
@@ -393,8 +393,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer G — Global brand identity",
     "source": "empty",
     "span": [
-      16466,
-      16466,
+      16642,
+      16642,
     ],
   },
   {
@@ -404,8 +404,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer D — Document context",
     "source": "empty",
     "span": [
-      16466,
-      16466,
+      16642,
+      16642,
     ],
   },
   {
@@ -415,8 +415,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer X — Grounded data context",
     "source": "empty",
     "span": [
-      16466,
-      16466,
+      16642,
+      16642,
     ],
   },
   {
@@ -426,8 +426,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer E — Pre-prompt template",
     "source": "project-config+model-template",
     "span": [
-      16473,
-      18866,
+      16649,
+      19042,
     ],
   },
   {
@@ -437,8 +437,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer F — Governance system prompt",
     "source": "empty",
     "span": [
-      18866,
-      18866,
+      19042,
+      19042,
     ],
   },
   {
@@ -448,8 +448,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Output budget policy",
     "source": "code-default",
     "span": [
-      18873,
-      21694,
+      19049,
+      21870,
     ],
   },
   {
@@ -459,8 +459,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Request-level system prompt override",
     "source": "empty",
     "span": [
-      21694,
-      21694,
+      21870,
+      21870,
     ],
   },
   {
@@ -470,8 +470,8 @@ exports[`GET /projects/:projectId/llm/prompt-preview > 200 — dry-run resolves 
     "label": "Layer Q — Focused edit protocol",
     "source": "empty",
     "span": [
-      21694,
-      21694,
+      21870,
+      21870,
     ],
   },
 ]

@@ -289,14 +289,14 @@ export type ServiceManifestParseResult =
     | { success: false; issues: string[] };
 
 /**
- * Reads what the model returned: lossless repairs first (oversized form steps split, seed objects
+ * Reads what the model returned: the lenient reading of applyFormAliases, lossless repairs (oversized form steps split, seed objects
  * turned into pairs, a v1 manifest carrying collections read as v2, empty parts dropped), then the
  * schema of its version. Null when nothing is declared at all.
  */
 export function parseServiceManifest(candidate: unknown): ServiceManifestParseResult | null {
     if (candidate === undefined || candidate === null) return null;
     if (typeof candidate !== "object" || Array.isArray(candidate)) return { success: false, issues: [": not an object"] };
-    const repaired = { ...(normalizeFormEnums(splitOversizedFormSteps(candidate)) as Record<string, unknown>) };
+    const repaired = { ...(normalizeFormEnums(splitOversizedFormSteps(applyFormAliases(candidate))) as Record<string, unknown>) };
     if (Array.isArray(repaired.forms) && repaired.forms.length === 0) delete repaired.forms;
     if (repaired.collections === null || (Array.isArray(repaired.collections) && repaired.collections.length === 0)) delete repaired.collections;
     if (repaired.forms === null) delete repaired.forms;
@@ -345,6 +345,107 @@ function normalizedKey(value: unknown): string {
  * for validation to refuse: rendering it as something else would change the form). An unknown
  * `patternKey` is removed (it only adds a check).
  */
+/**
+ * An identifier the model wrote in another case style (`customer_contact`, `Contact Form`) as the
+ * kebab-case the contract reads (`customer-contact`, `contact-form`). Ids only name things inside
+ * the manifest; the slot of a form is matched by `alignFormSlots`, so nothing is lost.
+ */
+export function kebabId(value: unknown): unknown {
+    if (typeof value !== "string") return value;
+    const id = value.trim().toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
+        .slice(0, 48).replace(/-+$/g, "");
+    return id || value;
+}
+
+const FORM_KEYS = ["id", "kind", "title", "description", "purposeKey", "steps", "submitLabel", "successMessage", "privacyNoticeRef"];
+const STEP_KEYS = ["id", "title", "description", "fields"];
+const FIELD_KEYS = ["id", "type", "label", "description", "placeholder", "required", "autocomplete", "minLength", "maxLength", "min", "max", "patternKey", "options", "dataCategory"];
+const FORM_KEY_ALIASES: Record<string, string> = { formId: "id", name: "id", key: "id", type: "kind", formKind: "kind", purpose: "purposeKey", purpose_key: "purposeKey", submit: "submitLabel", submitText: "submitLabel", buttonLabel: "submitLabel", submit_label: "submitLabel", success: "successMessage", successText: "successMessage", thankYouMessage: "successMessage", success_message: "successMessage" };
+const STEP_KEY_ALIASES: Record<string, string> = { stepId: "id", name: "id", key: "id", label: "title", heading: "title" };
+const FIELD_KEY_ALIASES: Record<string, string> = { fieldId: "id", name: "id", key: "id", fieldType: "type", inputType: "type", title: "label", category: "dataCategory", data_category: "dataCategory", hint: "placeholder", choices: "options", values: "options" };
+
+function renameKeys(value: Record<string, unknown>, aliases: Record<string, string>, allowed: readonly string[]): Record<string, unknown> {
+    const next: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) if (allowed.includes(key)) next[key] = entry;
+    for (const [key, entry] of Object.entries(value)) {
+        const target = aliases[key];
+        if (target && next[target] === undefined) next[target] = entry;
+    }
+    return next;
+}
+
+/** The data category a field of this type carries when the model left it out. */
+function categoryForType(type: unknown, id: unknown): string {
+    const t = normalizedKey(type);
+    const name = normalizedKey(id);
+    if (t === "email" || t === "tel" || t === "phone") return "contact";
+    if (t === "hidden_context" || t === "hidden") return "context";
+    if (t === "checkbox" && /privacy|consent|consenso|gdpr|marketing/.test(name)) return "consent";
+    if (/^(name|nome|full_name|first_name|last_name|cognome|surname)$/.test(name)) return "identity";
+    return "request";
+}
+
+/**
+ * The model's manifest read leniently (owner, 2026-12-04: strict instructions, lenient reading,
+ * so a weaker model's form is not lost): known aliases of keys renamed, keys the contract does not
+ * have dropped (they would be ignored anyway), fields given without a step wrapped in one, a
+ * boolean written as a string read as a boolean, string options read as value/label pairs, a
+ * missing data category taken from the field type, the only privacy reference filled in, a
+ * missing version inferred. Texts are never invented: a missing label or message stays missing.
+ */
+export function applyFormAliases(candidate: unknown): unknown {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return candidate;
+    const manifest = { ...(candidate as Record<string, unknown>) };
+    if (manifest.version === undefined) {
+        manifest.version = manifest.collections !== undefined ? "service-manifest-v2" : "service-manifest-v1";
+    }
+    if (!Array.isArray(manifest.forms)) return manifest;
+    manifest.forms = manifest.forms.map((rawForm) => {
+        if (!rawForm || typeof rawForm !== "object" || Array.isArray(rawForm)) return rawForm;
+        const source = rawForm as Record<string, unknown>;
+        const form = renameKeys(source, FORM_KEY_ALIASES, FORM_KEYS);
+        if (!Array.isArray(form.steps) && Array.isArray(source.fields)) {
+            form.steps = [{ id: "step-1", title: typeof form.title === "string" ? form.title : "Step 1", fields: source.fields }];
+        }
+        if (form.purposeKey === undefined && typeof form.id === "string") form.purposeKey = form.id;
+        form.privacyNoticeRef = "project-default";
+        if (Array.isArray(form.steps)) {
+            form.steps = form.steps.map((rawStep, stepIndex) => {
+                if (!rawStep || typeof rawStep !== "object" || Array.isArray(rawStep)) return rawStep;
+                const step = renameKeys(rawStep as Record<string, unknown>, STEP_KEY_ALIASES, STEP_KEYS);
+                if (step.id === undefined) step.id = `step-${stepIndex + 1}`;
+                if (Array.isArray(step.fields)) {
+                    step.fields = step.fields.map((rawField) => {
+                        if (!rawField || typeof rawField !== "object" || Array.isArray(rawField)) return rawField;
+                        const field = renameKeys(rawField as Record<string, unknown>, FIELD_KEY_ALIASES, FIELD_KEYS);
+                        if (field.required === "true" || field.required === "false") field.required = field.required === "true";
+                        if (field.required === undefined) field.required = false;
+                        if (field.dataCategory === undefined) field.dataCategory = categoryForType(field.type, field.id);
+                        if (Array.isArray(field.options)) {
+                            field.options = field.options.map((option) => typeof option === "string" || typeof option === "number"
+                                ? { value: String(option), label: String(option) }
+                                : option && typeof option === "object" && !Array.isArray(option)
+                                    ? (() => {
+                                        const o = option as Record<string, unknown>;
+                                        const value = o.value ?? o.id ?? o.key ?? o.label ?? o.text ?? o.title;
+                                        const label = o.label ?? o.text ?? o.title ?? o.value;
+                                        return { value: value === undefined ? value : String(value), label: label === undefined ? label : String(label) };
+                                    })()
+                                    : option);
+                        }
+                        return field;
+                    });
+                }
+                return step;
+            });
+        }
+        return form;
+    });
+    return manifest;
+}
+
 export function normalizeFormEnums(candidate: unknown): unknown {
     if (!candidate || typeof candidate !== "object") return candidate;
     const manifest = candidate as { forms?: unknown };
@@ -358,14 +459,18 @@ export function normalizeFormEnums(candidate: unknown): unknown {
         const kind = normalizedKey(next.kind);
         if (!kinds.includes(kind)) next.kind = FORM_KIND_SYNONYMS[kind] ?? "custom";
         else next.kind = kind;
+        next.id = kebabId(next.id);
+        next.purposeKey = kebabId(next.purposeKey);
         if (Array.isArray(next.steps)) {
             next.steps = next.steps.map((step) => {
                 if (!step || typeof step !== "object" || !Array.isArray((step as { fields?: unknown }).fields)) return step;
                 return {
                     ...(step as Record<string, unknown>),
+                    id: kebabId((step as { id?: unknown }).id),
                     fields: ((step as { fields: unknown[] }).fields).map((field) => {
                         if (!field || typeof field !== "object") return field;
                         const f = { ...(field as Record<string, unknown>) };
+                        f.id = kebabId(f.id);
                         const type = normalizedKey(f.type);
                         if (types.includes(type)) f.type = type;
                         else if (FIELD_TYPE_SYNONYMS[type]) f.type = FIELD_TYPE_SYNONYMS[type];
@@ -373,6 +478,12 @@ export function normalizeFormEnums(candidate: unknown): unknown {
                         if (categories.includes(category)) f.dataCategory = category;
                         else if (DATA_CATEGORY_SYNONYMS[category]) f.dataCategory = DATA_CATEGORY_SYNONYMS[category];
                         if (f.patternKey !== undefined && f.patternKey !== null && !["postal_code", "vat_id", "fiscal_code", "custom_safe"].includes(String(f.patternKey))) delete f.patternKey;
+                        // Choices on a free-text field make it a select; on any other type they are dropped.
+                        if (Array.isArray(f.options) && f.options.length > 0 && f.type !== "select" && f.type !== "radio") {
+                            if (f.type === "text" || f.type === undefined) f.type = "select";
+                            else delete f.options;
+                        }
+                        if (f.type === "hidden_context") f.dataCategory = "context";
                         return f;
                     }),
                 };
@@ -415,4 +526,37 @@ export function splitOversizedFormSteps(candidate: unknown): unknown {
         return { ...(form as object), steps };
     });
     return { ...manifest, forms };
+}
+
+const FORM_SLOT_RE = /<([a-z][\w-]*)([^>]*?)\b(data-andy-form|data-pf-form-id)=(['"])([^'"]*)\4([^>]*)>\s*<\/\1>/gi;
+
+/** The values of the empty form slots of a page, in document order. */
+export function formSlotIds(html: string): string[] {
+    return Array.from(html.matchAll(FORM_SLOT_RE), (match) => match[5] ?? "");
+}
+
+/**
+ * Pairs the forms of a manifest with the slots of the page when the model named them differently
+ * (form `contatto`, slot `contact`): each form without a slot of its id takes, in order, a slot
+ * that names no form, and the slot is rewritten to the form's id. A page with a slot for every
+ * form, or with no spare slot, is returned unchanged; nothing is invented or dropped.
+ */
+export function alignFormSlots(html: string, manifest: ServiceManifest | undefined): { html: string; aligned: number } {
+    const forms = formsManifestOf(manifest)?.forms ?? [];
+    if (forms.length === 0 || !html) return { html, aligned: 0 };
+    const formIds = forms.map((form) => form.id);
+    const slots = formSlotIds(html);
+    const unmatched = formIds.filter((id) => !slots.includes(id));
+    const spare = slots.filter((slot) => !formIds.includes(slot));
+    const pairs = new Map<string, string>();
+    unmatched.forEach((id, index) => { if (spare[index] !== undefined && !pairs.has(spare[index]!)) pairs.set(spare[index]!, id); });
+    if (pairs.size === 0) return { html, aligned: 0 };
+    const used = new Set<string>();
+    const next = html.replace(FORM_SLOT_RE, (whole, _tag, _before, attr, quote, value) => {
+        const id = pairs.get(value);
+        if (id === undefined || used.has(value)) return whole;
+        used.add(value);
+        return whole.replace(`${attr}=${quote}${value}${quote}`, `${attr}=${quote}${id}${quote}`);
+    });
+    return { html: next, aligned: used.size };
 }

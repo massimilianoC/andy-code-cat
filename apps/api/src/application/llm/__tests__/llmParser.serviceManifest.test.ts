@@ -60,10 +60,18 @@ describe("llmParser serviceManifest", () => {
         const refused = tryParseStructuredJson(JSON.stringify({
             chat: { summary: "Done", bullets: [], nextActions: [] },
             artifacts: { html: "<div data-pf-form-id='contact'></div>", css: "", js: "" },
-            serviceManifest: { ...serviceManifest, forms: [{ ...serviceManifest.forms![0]!, id: "Not Kebab" }] },
+            serviceManifest: { ...serviceManifest, forms: [{ ...serviceManifest.forms![0]!, successMessage: "" }] },
         }));
         expect(refused.structured?.serviceManifest).toBeUndefined();
-        expect(refused.structured?.serviceManifestIssues?.[0]).toMatch(/^forms\.0\.id: /);
+        expect(refused.structured?.serviceManifestIssues?.[0]).toMatch(/^forms\.0\.successMessage: /);
+
+        // An id in another case style is read, not refused (applyFormAliases, owner 2026-12-04).
+        const lenient = tryParseStructuredJson(JSON.stringify({
+            chat: { summary: "Done", bullets: [], nextActions: [] },
+            artifacts: { html: "<div data-pf-form-id='contact'></div>", css: "", js: "" },
+            serviceManifest: { ...serviceManifest, forms: [{ ...serviceManifest.forms![0]!, id: "Not Kebab" }] },
+        }));
+        expect(lenient.structured?.serviceManifest?.forms?.[0]?.id).toBe("not-kebab");
     });
 
     it("normalizes nullable optional properties emitted by strict structured-output providers", () => {

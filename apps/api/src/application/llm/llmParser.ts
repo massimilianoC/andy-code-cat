@@ -1,4 +1,4 @@
-import { artifactMediaManifestSchema, parseServiceManifest, splitOversizedFormSteps, type LlmStructuredResponse } from "@andy-code-cat/contracts";
+import { alignFormSlots, artifactMediaManifestSchema, parseServiceManifest, splitOversizedFormSteps, type LlmStructuredResponse } from "@andy-code-cat/contracts";
 import { jsonrepair } from "jsonrepair";
 
 /**
@@ -381,8 +381,12 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
     const serviceManifest = rawServiceManifest ? parseServiceManifest(rawServiceManifest) : null;
     const serviceManifestIssues = serviceManifest && !serviceManifest.success ? serviceManifest.issues : undefined;
     // The scanner reports FORM_MANIFEST_REPAIRED when the form steps had to be split.
+    // The slot named differently from its form (`contact` for form `contatto`) is paired with it,
+    // so a declared form is never lost to a naming slip (alignFormSlots).
+    const slotAlignment = serviceManifest?.success ? alignFormSlots(htmlStr, serviceManifest.data) : { html: htmlStr, aligned: 0 };
     const serviceManifestRepaired = Boolean(rawServiceManifest)
-        && JSON.stringify(splitOversizedFormSteps(rawServiceManifest)) !== JSON.stringify(rawServiceManifest);
+        && (slotAlignment.aligned > 0
+            || JSON.stringify(splitOversizedFormSteps(rawServiceManifest)) !== JSON.stringify(rawServiceManifest));
 
     return {
         chat: {
@@ -390,7 +394,7 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
             bullets: Array.isArray(parsed.chat.bullets) ? parsed.chat.bullets.map(String) : [],
             nextActions: Array.isArray(parsed.chat.nextActions) ? parsed.chat.nextActions.map(String) : [],
         },
-        artifacts: { html: htmlStr, css: cssStr, js: jsStr },
+        artifacts: { html: slotAlignment.html, css: cssStr, js: jsStr },
         mediaManifest: manifest?.success ? manifest.data : undefined,
         serviceManifest: serviceManifest?.success ? serviceManifest.data : undefined,
         ...(serviceManifestIssues ? { serviceManifestIssues } : {}),
