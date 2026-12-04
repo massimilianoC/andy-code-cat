@@ -1242,6 +1242,8 @@ a.link:hover {
 .ws-v2 .workspace-shell[data-collapsed] .workspace-resizer { visibility: hidden; border: 0; }
 .ws-v2 .workspace-chat-panel[data-side="versions"] > :not(.ws-versions) { display: none; }
 .ws-v2 .workspace-preview-panel { position: relative; }
+/* While the floating dock is dragged the preview iframe must not take the pointer. */
+.ws-v2 [data-dock-dragging] iframe { pointer-events: none; }
 .ws-v2 .workspace-chat-messages { flex: 1 1 auto !important; height: auto !important; min-height: 0; }
 .ws-v2 .workspace-chat-vresizer { display: none; }
 .ws-v2 .workspace-preview-canvas { padding: 0.75rem 0.75rem 4.5rem; }

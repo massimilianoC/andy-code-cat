@@ -2213,7 +2213,12 @@
       "save": "Save as version",
       "backToPreview": "Preview",
       "code": "HTML / CSS / JS code",
-      "prompt": "Prompt sent to the model"
+      "prompt": "Prompt sent to the model",
+      "gripLabel": "Move the toolbar",
+      "gripTitle": "Drag to move · double-click to put it back",
+      "lockLabel": "Lock the toolbar",
+      "lockedTitle": "Locked in place · click to unlock and move it",
+      "unlockedTitle": "Unlocked · drag it by the dots; click to lock it bottom-centre"
     },
     "composer": {
       "modelTitle": "Session model",

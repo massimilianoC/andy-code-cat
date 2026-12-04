@@ -1,12 +1,150 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { Code2, Eye, Hand, MousePointerClick, ScrollText, Type } from "lucide-react";
-import type { ReactNode } from "react";
+import { Code2, Eye, GripVertical, Hand, Lock, LockOpen, MousePointerClick, ScrollText, Type } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+    clampDock,
+    DOCK_DEFAULT,
+    DOCK_STORAGE_KEY,
+    freeDockPosition,
+    parseDockPlacement,
+    serializeDockPlacement,
+    type DockPlacement,
+} from "./dockPosition";
 
 export type CanvasMode = "nav" | "select" | "edit";
+
+type Point = { x: number; y: number };
+
+/**
+ * Lock / drag state of the dock. The position is applied through CSS custom properties set on the
+ * element (no inline style in JSX), clamped to the preview panel and re-clamped when it resizes.
+ */
+function useDockPlacement() {
+    const dockRef = useRef<HTMLDivElement>(null);
+    const [placement, setPlacement] = useState<DockPlacement>(DOCK_DEFAULT);
+    const [livePos, setLivePos] = useState<Point | null>(null);
+    const [layoutTick, setLayoutTick] = useState(0);
+    const drag = useRef<{ dx: number; dy: number; last: Point | null } | null>(null);
+
+    useEffect(() => {
+        try {
+            setPlacement(parseDockPlacement(window.localStorage.getItem(DOCK_STORAGE_KEY)));
+        } catch {
+            /* storage unavailable: keep the default */
+        }
+    }, []);
+
+    const persist = useCallback((next: DockPlacement) => {
+        setPlacement(next);
+        try {
+            window.localStorage.setItem(DOCK_STORAGE_KEY, serializeDockPlacement(next));
+        } catch {
+            /* storage unavailable: the position lasts for this page only */
+        }
+    }, []);
+
+    const position = livePos ?? freeDockPosition(placement);
+
+    const measure = useCallback((pos: Point): Point | null => {
+        const dock = dockRef.current;
+        const panel = dock?.offsetParent as HTMLElement | null;
+        if (!dock || !panel) return null;
+        return clampDock(pos, { width: dock.offsetWidth, height: dock.offsetHeight }, { width: panel.clientWidth, height: panel.clientHeight });
+    }, []);
+
+    useLayoutEffect(() => {
+        const dock = dockRef.current;
+        if (!dock || !position) return;
+        const pos = measure(position);
+        if (!pos) return;
+        dock.style.setProperty("--dock-x", `${pos.x}px`);
+        dock.style.setProperty("--dock-y", `${pos.y}px`);
+    }, [position, measure, layoutTick]);
+
+    useEffect(() => {
+        const dock = dockRef.current;
+        const panel = dock?.offsetParent;
+        if (!dock || !panel || typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(() => setLayoutTick((n) => n + 1));
+        observer.observe(dock);
+        observer.observe(panel);
+        return () => observer.disconnect();
+    }, []);
+
+    const onGripPointerDown = (event: PointerEvent<HTMLElement>) => {
+        const dock = dockRef.current;
+        if (placement.locked || !dock || event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        const rect = dock.getBoundingClientRect();
+        drag.current = { dx: event.clientX - rect.left, dy: event.clientY - rect.top, last: null };
+        // The preview iframe would swallow the pointer while the dock passes over it (globals.css).
+        dock.offsetParent?.setAttribute("data-dock-dragging", "true");
+    };
+    const onGripPointerMove = (event: PointerEvent<HTMLElement>) => {
+        const panel = dockRef.current?.offsetParent as HTMLElement | null;
+        if (!drag.current || !panel) return;
+        const origin = panel.getBoundingClientRect();
+        const pos = measure({ x: event.clientX - origin.left - drag.current.dx, y: event.clientY - origin.top - drag.current.dy });
+        if (!pos) return;
+        drag.current.last = pos;
+        setLivePos(pos);
+    };
+    const endDrag = useCallback(() => {
+        if (!drag.current) return;
+        const last = drag.current.last;
+        drag.current = null;
+        dockRef.current?.offsetParent?.removeAttribute("data-dock-dragging");
+        setLivePos(null);
+        if (last) persist({ locked: false, x: last.x, y: last.y });
+    }, [persist]);
+    const onGripPointerUp = (event: PointerEvent<HTMLElement>) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+        endDrag();
+    };
+    // A release outside the grip (capture lost, pointer over the preview iframe) still ends the drag.
+    useEffect(() => {
+        window.addEventListener("pointerup", endDrag);
+        window.addEventListener("blur", endDrag);
+        return () => {
+            window.removeEventListener("pointerup", endDrag);
+            window.removeEventListener("blur", endDrag);
+        };
+    }, [endDrag]);
+    const reset = () => persist({ locked: placement.locked, x: null, y: null });
+    const onGripKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+        if (placement.locked) return;
+        const step = event.shiftKey ? 48 : 16;
+        const delta: Record<string, Point> = { ArrowLeft: { x: -step, y: 0 }, ArrowRight: { x: step, y: 0 }, ArrowUp: { x: 0, y: -step }, ArrowDown: { x: 0, y: step } };
+        if (event.key === "Home") {
+            event.preventDefault();
+            reset();
+            return;
+        }
+        const d = delta[event.key];
+        const dock = dockRef.current;
+        if (!d || !dock) return;
+        event.preventDefault();
+        const from = position ?? { x: dock.offsetLeft, y: dock.offsetTop };
+        const pos = measure({ x: from.x + d.x, y: from.y + d.y });
+        if (pos) persist({ locked: false, ...pos });
+    };
+    const toggleLock = () => persist({ ...placement, locked: !placement.locked });
+
+    return {
+        dockRef,
+        locked: placement.locked,
+        free: Boolean(position),
+        dragging: Boolean(livePos),
+        toggleLock,
+        reset,
+        grip: { onPointerDown: onGripPointerDown, onPointerMove: onGripPointerMove, onPointerUp: onGripPointerUp, onPointerCancel: onGripPointerUp, onLostPointerCapture: endDrag, onKeyDown: onGripKeyDown },
+    };
+}
 
 /**
  * The floating tool dock over the canvas (mockup, Framer-style): Naviga / Seleziona / Modifica,
@@ -36,8 +174,30 @@ export function PreviewDock(props: {
         { key: "edit", icon: Type },
     ];
     const sep = <span className="mx-0.5 h-5 w-px bg-border-strong" aria-hidden />;
+    const dock = useDockPlacement();
     return (
-        <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-solid border-border-strong bg-surface-2/95 p-1.5 shadow-2xl backdrop-blur">
+        <div
+            ref={dock.dockRef}
+            data-dock-locked={dock.locked ? "true" : "false"}
+            className={cn(
+                "ws-dock pointer-events-auto absolute z-20 flex items-center gap-1 rounded-xl border border-solid border-border-strong bg-surface-2/95 p-1.5 shadow-2xl backdrop-blur",
+                dock.free ? "left-[var(--dock-x)] top-[var(--dock-y)]" : "bottom-4 left-1/2 -translate-x-1/2",
+                !dock.locked && "outline-dashed outline-1 outline-offset-[3px] outline-primary/70",
+            )}
+        >
+            {!dock.locked ? (
+                <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label={t("workspaceV2.dock.gripLabel")}
+                    title={t("workspaceV2.dock.gripTitle")}
+                    className={cn("flex h-7 w-4 touch-none items-center justify-center text-muted-strong", dock.dragging ? "cursor-grabbing" : "cursor-grab")}
+                    onDoubleClick={dock.reset}
+                    {...dock.grip}
+                >
+                    <GripVertical className="h-4 w-4" aria-hidden />
+                </span>
+            ) : null}
             {props.view === "preview" || props.split ? (
                 <>
                     <div className="flex rounded-lg bg-background/60 p-0.5">
@@ -98,6 +258,19 @@ export function PreviewDock(props: {
                 onClick={props.onPrompt}
             >
                 <ScrollText className="h-4 w-4" />
+            </Button>
+            {sep}
+            <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-pressed={dock.locked}
+                className={cn("h-7 w-7 bg-transparent", dock.locked ? "text-accent" : "text-muted-strong")}
+                title={t(dock.locked ? "workspaceV2.dock.lockedTitle" : "workspaceV2.dock.unlockedTitle")}
+                aria-label={t("workspaceV2.dock.lockLabel")}
+                onClick={dock.toggleLock}
+            >
+                {dock.locked ? <Lock className="h-4 w-4" /> : <LockOpen className="h-4 w-4" />}
             </Button>
         </div>
     );

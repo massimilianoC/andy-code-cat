@@ -2213,7 +2213,12 @@
       "save": "Salva come versione",
       "backToPreview": "Anteprima",
       "code": "Codice HTML / CSS / JS",
-      "prompt": "Prompt inviato al modello"
+      "prompt": "Prompt inviato al modello",
+      "gripLabel": "Sposta la barra degli strumenti",
+      "gripTitle": "Trascina per spostare · doppio clic per riportarla al suo posto",
+      "lockLabel": "Blocca la barra degli strumenti",
+      "lockedTitle": "Bloccata in posizione · clic per sbloccarla e spostarla",
+      "unlockedTitle": "Sbloccata · trascinala dai puntini; clic per bloccarla in basso al centro"
     },
     "composer": {
       "modelTitle": "Modello della sessione",
