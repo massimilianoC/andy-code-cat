@@ -164,6 +164,7 @@ function LocaleStringInputs({
     record: Record<string, string>;
     onChange: (next: Record<string, string>) => void;
 }) {
+    const { t } = useTranslation();
     return (
         <div className="space-y-2">
             {LOCALES.map(({ code, label: localeLabel }) => (
@@ -652,10 +653,9 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                     <>
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">Third-party Analytics</CardTitle>
+                                <CardTitle className="text-base">{t("adminPages.publishing.analytics.title")}</CardTitle>
                                 <CardDescription className="text-xs">
-                                    Tag Manager and analytics platform identifiers. These IDs are injected
-                                    into generated pages using the standard tracking snippets.
+                                    {t("adminPages.publishing.analytics.desc")}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>
@@ -703,17 +703,16 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                     <>
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">Cookie Banner</CardTitle>
+                                <CardTitle className="text-base">{t("adminPages.publishing.cookie.title")}</CardTitle>
                                 <CardDescription className="text-xs">
-                                    Configure the cookie consent banner shown to visitors. Texts are multilingual:
-                                    fill in the locales you need and leave others blank.
+                                    {t("adminPages.publishing.cookie.desc")}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-5">
                                 <div className="flex items-center justify-between rounded-lg border border-border px-4 py-3">
                                     <div>
-                                        <p className="text-sm font-medium">Cookie banner enabled</p>
-                                        <p className="text-xs text-muted-foreground">Inject the cookie consent widget into generated pages.</p>
+                                        <p className="text-sm font-medium">{t("adminPages.publishing.cookie.enabled")}</p>
+                                        <p className="text-xs text-muted-foreground">{t("adminPages.publishing.cookie.enabledHint")}</p>
                                     </div>
                                     <Button
                                         type="button"
@@ -721,21 +720,21 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                         size="sm"
                                         onClick={() => setCookieBanner("enabled", !cookieBanner.enabled)}
                                     >
-                                        {cookieBanner.enabled ? "Enabled" : "Disabled"}
+                                        {cookieBanner.enabled ? t("adminPages.common.enabled") : t("adminPages.common.disabled")}
                                     </Button>
                                 </div>
 
                                 <div className="space-y-1">
-                                    <Label>Banner position</Label>
+                                    <Label>{t("adminPages.publishing.cookie.position")}</Label>
                                     <select
                                         value={cookieBanner.position ?? "bottom"}
                                         onChange={(e) => setCookieBanner("position", e.target.value as "bottom" | "top" | "bottom-left" | "bottom-right")}
                                         className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground"
                                     >
-                                        <option value="bottom">Bottom (full width)</option>
-                                        <option value="top">Top (full width)</option>
-                                        <option value="bottom-left">Bottom-left corner</option>
-                                        <option value="bottom-right">Bottom-right corner</option>
+                                        <option value="bottom">{t("adminPages.publishing.cookie.bottom")}</option>
+                                        <option value="top">{t("adminPages.publishing.cookie.top")}</option>
+                                        <option value="bottom-left">{t("adminPages.publishing.cookie.bottomLeft")}</option>
+                                        <option value="bottom-right">{t("adminPages.publishing.cookie.bottomRight")}</option>
                                     </select>
                                 </div>
 
@@ -744,27 +743,27 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                         <p className="text-sm font-medium">{localeLabel} <span className="text-xs text-muted-foreground font-mono">({code})</span></p>
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                             <div className="space-y-1">
-                                                <Label className="text-xs">Message</Label>
+                                                <Label className="text-xs">{t("adminPages.publishing.cookie.message")}</Label>
                                                 <Input
                                                     value={cookieBanner.texts?.[code]?.message ?? ""}
                                                     onChange={(e) => setCookieBannerLocale(code, { message: e.target.value })}
-                                                    placeholder={`Cookie message in ${localeLabel}…`}
+                                                    placeholder={t("adminPages.publishing.cookie.messagePlaceholder", { language: localeLabel })}
                                                 />
                                             </div>
                                             <div className="space-y-1">
-                                                <Label className="text-xs">Accept label</Label>
+                                                <Label className="text-xs">{t("adminPages.publishing.cookie.accept")}</Label>
                                                 <Input
                                                     value={cookieBanner.texts?.[code]?.acceptLabel ?? ""}
                                                     onChange={(e) => setCookieBannerLocale(code, { acceptLabel: e.target.value })}
-                                                    placeholder="Accept"
+                                                    placeholder={t("adminPages.publishing.cookie.acceptPlaceholder")}
                                                 />
                                             </div>
                                             <div className="space-y-1">
-                                                <Label className="text-xs">Reject label</Label>
+                                                <Label className="text-xs">{t("adminPages.publishing.cookie.reject")}</Label>
                                                 <Input
                                                     value={cookieBanner.texts?.[code]?.rejectLabel ?? ""}
                                                     onChange={(e) => setCookieBannerLocale(code, { rejectLabel: e.target.value })}
-                                                    placeholder="Reject"
+                                                    placeholder={t("adminPages.publishing.cookie.rejectPlaceholder")}
                                                 />
                                             </div>
                                         </div>
@@ -775,22 +774,22 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
 
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">Privacy Policy</CardTitle>
+                                <CardTitle className="text-base">{t("adminPages.publishing.privacy.title")}</CardTitle>
                                 <CardDescription className="text-xs">
-                                    Per-locale privacy policy URLs. URL takes precedence over inline HTML when both are set.
+                                    {t("adminPages.publishing.privacy.desc")}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 <div>
-                                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">URLs</p>
+                                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">{t("adminPages.publishing.urls")}</p>
                                     <LocaleStringInputs
-                                        label="Privacy policy URL"
+                                        label={t("adminPages.publishing.privacy.url")}
                                         record={legal.privacyPolicyUrls ?? {}}
                                         onChange={(v) => setLegal("privacyPolicyUrls", v)}
                                     />
                                 </div>
                                 <div>
-                                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">Inline HTML (fallback)</p>
+                                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">{t("adminPages.publishing.inlineHtml")}</p>
                                     {LOCALES.map(({ code, label: localeLabel }) => (
                                         <div key={code} className="mb-3">
                                             <Label className="text-xs mb-1 block">{localeLabel}</Label>
@@ -808,22 +807,22 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
 
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">Cookie Policy</CardTitle>
+                                <CardTitle className="text-base">{t("adminPages.publishing.cookiePolicy.title")}</CardTitle>
                                 <CardDescription className="text-xs">
-                                    Per-locale cookie policy URLs and optional inline HTML pages.
+                                    {t("adminPages.publishing.cookiePolicy.desc")}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 <div>
-                                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">URLs</p>
+                                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">{t("adminPages.publishing.urls")}</p>
                                     <LocaleStringInputs
-                                        label="Cookie policy URL"
+                                        label={t("adminPages.publishing.cookiePolicy.url")}
                                         record={legal.cookiePolicyUrls ?? {}}
                                         onChange={(v) => setLegal("cookiePolicyUrls", v)}
                                     />
                                 </div>
                                 <div>
-                                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">Inline HTML (fallback)</p>
+                                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">{t("adminPages.publishing.inlineHtml")}</p>
                                     {LOCALES.map(({ code, label: localeLabel }) => (
                                         <div key={code} className="mb-3">
                                             <Label className="text-xs mb-1 block">{localeLabel}</Label>
@@ -846,16 +845,15 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                     <>
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">HTML Injections</CardTitle>
+                                <CardTitle className="text-base">{t("adminPages.publishing.html.title")}</CardTitle>
                                 <CardDescription className="text-xs">
-                                    HTML snippets injected into generated pages. Use these for global layout
-                                    additions: meta tags, link elements, navigation wrappers, footer markup.
+                                    {t("adminPages.publishing.html.desc")}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-5">
                                 <div className="space-y-1">
-                                    <Label>Common &lt;head&gt; HTML</Label>
-                                    <p className="text-xs text-muted-foreground">Appended inside the <code>&lt;head&gt;</code> tag of every generated page.</p>
+                                    <Label>{t("adminPages.publishing.html.head")}</Label>
+                                    <p className="text-xs text-muted-foreground">{t("adminPages.publishing.html.headHint")}</p>
                                     <MonacoCodeEditor
                                         language="html"
                                         value={governance.injections.headHtml}
@@ -863,8 +861,8 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <Label>Global Header HTML</Label>
-                                    <p className="text-xs text-muted-foreground">Inserted at the top of the <code>&lt;body&gt;</code>.</p>
+                                    <Label>{t("adminPages.publishing.html.header")}</Label>
+                                    <p className="text-xs text-muted-foreground">{t("adminPages.publishing.html.headerHint")}</p>
                                     <MonacoCodeEditor
                                         language="html"
                                         value={governance.injections.headerHtml}
@@ -872,8 +870,8 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <Label>Global Footer HTML</Label>
-                                    <p className="text-xs text-muted-foreground">Inserted before <code>&lt;/body&gt;</code>, after the page content.</p>
+                                    <Label>{t("adminPages.publishing.html.footer")}</Label>
+                                    <p className="text-xs text-muted-foreground">{t("adminPages.publishing.html.footerHint")}</p>
                                     <MonacoCodeEditor
                                         language="html"
                                         value={governance.injections.footerHtml}
@@ -890,17 +888,15 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                     <>
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">JavaScript Injections</CardTitle>
+                                <CardTitle className="text-base">{t("adminPages.publishing.js.title")}</CardTitle>
                                 <CardDescription className="text-xs">
-                                    JavaScript injected into generated pages. Place initialisation code (analytics,
-                                    consent management, feature flags) in the head script. Place non-critical
-                                    scripts before the closing body tag for performance.
+                                    {t("adminPages.publishing.js.desc")}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-5">
                                 <div className="space-y-1">
-                                    <Label>Script in &lt;head&gt;</Label>
-                                    <p className="text-xs text-muted-foreground">Wrapped in a <code>&lt;script&gt;</code> tag and placed inside <code>&lt;head&gt;</code>.</p>
+                                    <Label>{t("adminPages.publishing.js.head")}</Label>
+                                    <p className="text-xs text-muted-foreground">{t("adminPages.publishing.js.headHint")}</p>
                                     <MonacoCodeEditor
                                         language="javascript"
                                         value={governance.injections.scriptInHead}
@@ -908,8 +904,8 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <Label>Script before &lt;/body&gt;</Label>
-                                    <p className="text-xs text-muted-foreground">Wrapped in a <code>&lt;script&gt;</code> tag, placed just before <code>&lt;/body&gt;</code>.</p>
+                                    <Label>{t("adminPages.publishing.js.body")}</Label>
+                                    <p className="text-xs text-muted-foreground">{t("adminPages.publishing.js.bodyHint")}</p>
                                     <MonacoCodeEditor
                                         language="javascript"
                                         value={governance.injections.scriptBeforeBodyClose}
@@ -926,11 +922,9 @@ export function GovernanceEditor({ tabs, scope }: { tabs: GovernanceTab[]; scope
                     <>
                         <Card>
                             <CardHeader>
-                                <CardTitle className="text-base">Global CSS Injection</CardTitle>
+                                <CardTitle className="text-base">{t("adminPages.publishing.css.title")}</CardTitle>
                                 <CardDescription className="text-xs">
-                                    CSS injected into generated pages. Wrapped in a <code>&lt;style&gt;</code> tag
-                                    in the <code>&lt;head&gt;</code>. Use for global typography overrides, brand
-                                    colours, or utility classes common to all products.
+                                    {t("adminPages.publishing.css.desc")}
                                 </CardDescription>
                             </CardHeader>
                             <CardContent>

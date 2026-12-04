@@ -3253,6 +3253,66 @@
       "savePublishing": "Salva le impostazioni di pubblicazione",
       "saved": "✓ Salvato",
       "scope": "Ambito:"
+    },
+    "publishing": {
+      "description": "Cosa si aggiunge a ogni sito pubblicato: tag di analytics, HTML e JavaScript iniettati, banner dei cookie e pagine legali.",
+      "todo": "Da fare",
+      "notice": "Banner dei cookie e pagine legali restano come sono. Da rivedere per la conformità al GDPR (consenso prima di qualsiasi tag di tracciamento, registro dei consensi) insieme alle ispezioni del superadmin sui progetti degli utenti: vedi la lista TODO in SUPER_ADMIN_SPEC.md.",
+      "analytics": {
+        "title": "Analytics di terze parti",
+        "desc": "Identificativi di Tag Manager e delle piattaforme di analytics. Vengono inseriti nelle pagine generate con gli snippet di tracciamento standard."
+      },
+      "cookie": {
+        "title": "Banner dei cookie",
+        "desc": "Configura il banner per il consenso ai cookie mostrato ai visitatori. I testi sono in più lingue: compila quelle che ti servono e lascia vuote le altre.",
+        "enabled": "Banner dei cookie attivo",
+        "enabledHint": "Inserisce il banner per il consenso ai cookie nelle pagine generate.",
+        "position": "Posizione del banner",
+        "bottom": "In basso (tutta la larghezza)",
+        "top": "In alto (tutta la larghezza)",
+        "bottomLeft": "Angolo in basso a sinistra",
+        "bottomRight": "Angolo in basso a destra",
+        "message": "Messaggio",
+        "messagePlaceholder": "Messaggio sui cookie in {{language}}…",
+        "accept": "Testo per accettare",
+        "acceptPlaceholder": "Accetta",
+        "reject": "Testo per rifiutare",
+        "rejectPlaceholder": "Rifiuta"
+      },
+      "privacy": {
+        "title": "Informativa sulla privacy",
+        "desc": "Indirizzi dell'informativa sulla privacy per lingua. Se ci sono sia l'indirizzo sia l'HTML, vale l'indirizzo.",
+        "url": "Indirizzo dell'informativa sulla privacy"
+      },
+      "urls": "Indirizzi",
+      "inlineHtml": "HTML diretto (di riserva)",
+      "cookiePolicy": {
+        "title": "Informativa sui cookie",
+        "desc": "Indirizzi dell'informativa sui cookie per lingua e, se vuoi, pagine HTML dirette.",
+        "url": "Indirizzo dell'informativa sui cookie"
+      },
+      "html": {
+        "title": "HTML iniettato",
+        "desc": "Pezzi di HTML inseriti nelle pagine generate. Usali per aggiunte globali all'impaginazione: meta tag, elementi link, contenitori di navigazione, markup del piè di pagina.",
+        "head": "HTML comune nel <head>",
+        "headHint": "Aggiunto dentro il tag <head> di ogni pagina generata.",
+        "header": "HTML dell'intestazione globale",
+        "headerHint": "Inserito all'inizio del <body>.",
+        "footer": "HTML del piè di pagina globale",
+        "footerHint": "Inserito prima di </body>, dopo il contenuto della pagina."
+      },
+      "js": {
+        "title": "JavaScript iniettato",
+        "desc": "JavaScript inserito nelle pagine generate. Metti il codice di avvio (analytics, gestione del consenso, feature flag) nello script del head. Metti gli script non essenziali prima della chiusura del body, per le prestazioni.",
+        "head": "Script nel <head>",
+        "headHint": "Racchiuso in un tag <script> e messo dentro il <head>.",
+        "body": "Script prima di </body>",
+        "bodyHint": "Racchiuso in un tag <script> e messo subito prima di </body>."
+      },
+      "css": {
+        "title": "CSS globale iniettato",
+        "desc": "CSS inserito nelle pagine generate, in un tag <style> nel <head>. Usalo per ritocchi globali alla tipografia, colori del brand o classi di utilità comuni a tutti i prodotti."
+      }
     }
   }
 }

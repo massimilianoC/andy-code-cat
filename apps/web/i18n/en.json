@@ -3253,6 +3253,66 @@
       "savePublishing": "Save publishing settings",
       "saved": "✓ Saved",
       "scope": "Scope:"
+    },
+    "publishing": {
+      "description": "What is added to every published site: analytics tags, HTML and JavaScript injections, the cookie banner and the legal pages.",
+      "todo": "To do",
+      "notice": "Cookie banner and legal pages are kept as they are. To be reviewed for GDPR compliance (consent before any tracking tag, records of consent) together with the superadmin inspections of user projects — see the TODO list in SUPER_ADMIN_SPEC.md.",
+      "analytics": {
+        "title": "Third-party Analytics",
+        "desc": "Tag Manager and analytics platform identifiers. These IDs are injected into generated pages using the standard tracking snippets."
+      },
+      "cookie": {
+        "title": "Cookie Banner",
+        "desc": "Configure the cookie consent banner shown to visitors. Texts are multilingual: fill in the locales you need and leave others blank.",
+        "enabled": "Cookie banner enabled",
+        "enabledHint": "Inject the cookie consent widget into generated pages.",
+        "position": "Banner position",
+        "bottom": "Bottom (full width)",
+        "top": "Top (full width)",
+        "bottomLeft": "Bottom-left corner",
+        "bottomRight": "Bottom-right corner",
+        "message": "Message",
+        "messagePlaceholder": "Cookie message in {{language}}…",
+        "accept": "Accept label",
+        "acceptPlaceholder": "Accept",
+        "reject": "Reject label",
+        "rejectPlaceholder": "Reject"
+      },
+      "privacy": {
+        "title": "Privacy Policy",
+        "desc": "Per-locale privacy policy URLs. URL takes precedence over inline HTML when both are set.",
+        "url": "Privacy policy URL"
+      },
+      "urls": "URLs",
+      "inlineHtml": "Inline HTML (fallback)",
+      "cookiePolicy": {
+        "title": "Cookie Policy",
+        "desc": "Per-locale cookie policy URLs and optional inline HTML pages.",
+        "url": "Cookie policy URL"
+      },
+      "html": {
+        "title": "HTML Injections",
+        "desc": "HTML snippets injected into generated pages. Use these for global layout additions: meta tags, link elements, navigation wrappers, footer markup.",
+        "head": "Common <head> HTML",
+        "headHint": "Appended inside the <head> tag of every generated page.",
+        "header": "Global Header HTML",
+        "headerHint": "Inserted at the top of the <body>.",
+        "footer": "Global Footer HTML",
+        "footerHint": "Inserted before </body>, after the page content."
+      },
+      "js": {
+        "title": "JavaScript Injections",
+        "desc": "JavaScript injected into generated pages. Place initialisation code (analytics, consent management, feature flags) in the head script. Place non-critical scripts before the closing body tag for performance.",
+        "head": "Script in <head>",
+        "headHint": "Wrapped in a <script> tag and placed inside <head>.",
+        "body": "Script before </body>",
+        "bodyHint": "Wrapped in a <script> tag, placed just before </body>."
+      },
+      "css": {
+        "title": "Global CSS Injection",
+        "desc": "CSS injected into generated pages. Wrapped in a <style> tag in the <head>. Use for global typography overrides, brand colours, or utility classes common to all products."
+      }
     }
   }
 }
