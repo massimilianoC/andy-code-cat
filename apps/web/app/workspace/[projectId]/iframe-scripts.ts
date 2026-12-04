@@ -212,11 +212,13 @@ function _doScan(){
     if(/^data:|^blob:/i.test(value))return value;
     return value.slice(0,1500);
   }
+  /* One entry per image slot: the same picture used twice is listed once, but slots with their own
+     media key (e.g. the neutral placeholders of images not found) are listed one by one. */
   var items=[];var seen=new Set();
   /* foreground images */
   document.querySelectorAll('img').forEach(function(img){
     if(!img.src||img.closest('#__pf_tb,[data-pf-injected]'))return;
-    var src=safeMediaSrc(img.src);if(!src||seen.has(src))return;seen.add(src);
+    var src=safeMediaSrc(img.src);if(!src)return;var mk=img.getAttribute('data-media-key');var dk=mk?'mk:'+mk:src;if(seen.has(dk))return;seen.add(dk);
     ensurePfId(img);
     var cls=cleanClasses(img);var sel=selectorFor(img,cls);var stable=nodeId(img);
     if(!sel||!stable)return;
@@ -231,7 +233,7 @@ function _doScan(){
     if(!hasBgEdit(el))return;
     var bg=window.getComputedStyle(el).backgroundImage||'';
     var m=bg.match(/url\\((['"]?)(.*?)\\1\\)/);if(!m||!m[2])return;
-    var bgUrl=safeMediaSrc(m[2]);if(!bgUrl||seen.has(bgUrl))return;seen.add(bgUrl);
+    var bgUrl=safeMediaSrc(m[2]);if(!bgUrl)return;var bmk=el.getAttribute('data-media-key');var bdk=bmk?'mk:'+bmk:bgUrl;if(seen.has(bdk))return;seen.add(bdk);
     ensurePfId(el);
     var cls=cleanClasses(el);var sel=selectorFor(el,cls);var stable=nodeId(el);
     if(!sel||!stable)return;
