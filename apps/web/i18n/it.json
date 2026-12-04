@@ -2511,7 +2511,8 @@
       "save": "Salva",
       "delete": "Elimina",
       "default": "Predefinita",
-      "setDefault": "Rendi predefinita"
+      "setDefault": "Rendi predefinita",
+      "loadMore": "Carica altri"
     },
     "config": {
       "eyebrow": "Avanzate",
@@ -2957,6 +2958,51 @@
         "video": "Supporta i video",
         "default": "Rendi predefinita",
         "save": "Salva chiave"
+      }
+    },
+    "records": {
+      "description": "Email in uscita ed esportazioni dei dati dei progetti. Solo metadati: niente testo dei messaggi, niente contenuto esportato, destinatari mascherati.",
+      "tabs": {
+        "emails": "Registro email",
+        "exports": "Registro esportazioni"
+      },
+      "emails": {
+        "loadFailed": "Impossibile caricare il registro.",
+        "requeued": "Rimessa in coda.",
+        "retryRefused": "Nuovo tentativo rifiutato.",
+        "status": {
+          "queued": "In coda",
+          "sending": "In invio",
+          "sent": "Inviata",
+          "failed": "Non riuscita"
+        },
+        "projectId": "Id progetto",
+        "recipient": "Destinatario esatto",
+        "from": "Dal",
+        "to": "Al",
+        "caption": "Email in uscita, dalla più recente",
+        "created": "Creata",
+        "recipientCol": "Destinatario",
+        "project": "Progetto",
+        "attempts": "Tentativi",
+        "provider": "Provider",
+        "empty": "Nessuna email.",
+        "next": " · prossimo {{date}}",
+        "retry": "Riprova"
+      },
+      "exports": {
+        "loadFailed": "Impossibile caricare il registro.",
+        "caption": "Esportazioni dei dati dei progetti, dalla più recente",
+        "when": "Quando",
+        "user": "Utente",
+        "what": "Cosa",
+        "view": "Vista",
+        "rows": "Righe",
+        "empty": "Nessuna esportazione.",
+        "group": "gruppo {{id}}",
+        "search": "ricerca \"{{search}}\"",
+        "subject": "richiesta dell'interessato",
+        "allData": "tutti i dati"
       }
     }
   }

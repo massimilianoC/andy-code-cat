@@ -2511,7 +2511,8 @@
       "save": "Save",
       "delete": "Delete",
       "default": "Default",
-      "setDefault": "Set default"
+      "setDefault": "Set default",
+      "loadMore": "Load more"
     },
     "config": {
       "eyebrow": "Advanced",
@@ -2957,6 +2958,51 @@
         "video": "Supports video",
         "default": "Set as default",
         "save": "Save key"
+      }
+    },
+    "records": {
+      "description": "Outgoing e-mail and exports of project data. Metadata only: no message body, no exported content, recipients masked.",
+      "tabs": {
+        "emails": "E-mail log",
+        "exports": "Export register"
+      },
+      "emails": {
+        "loadFailed": "Could not load the log.",
+        "requeued": "Queued again.",
+        "retryRefused": "Retry refused.",
+        "status": {
+          "queued": "Queued",
+          "sending": "Sending",
+          "sent": "Sent",
+          "failed": "Failed"
+        },
+        "projectId": "Project id",
+        "recipient": "Exact recipient",
+        "from": "From",
+        "to": "To",
+        "caption": "Outgoing e-mail, newest first",
+        "created": "Created",
+        "recipientCol": "Recipient",
+        "project": "Project",
+        "attempts": "Attempts",
+        "provider": "Provider",
+        "empty": "No e-mail.",
+        "next": " · next {{date}}",
+        "retry": "Retry"
+      },
+      "exports": {
+        "loadFailed": "Could not load the register.",
+        "caption": "Exports of project data, newest first",
+        "when": "When",
+        "user": "User",
+        "what": "What",
+        "view": "View",
+        "rows": "Rows",
+        "empty": "No export.",
+        "group": "group {{id}}",
+        "search": "search \"{{search}}\"",
+        "subject": "data-subject request",
+        "allData": "all data"
       }
     }
   }
