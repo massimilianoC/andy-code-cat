@@ -2507,7 +2507,11 @@
       "dangerZone": "Zona pericolosa",
       "refresh": "Aggiorna",
       "clear": "Azzera",
-      "working": "In corso…"
+      "working": "In corso…",
+      "save": "Salva",
+      "delete": "Elimina",
+      "default": "Predefinita",
+      "setDefault": "Rendi predefinita"
     },
     "config": {
       "eyebrow": "Avanzate",
@@ -2891,6 +2895,68 @@
         "focusTemplate": "Template del prompt per modifiche mirate",
         "save": "Salva modello",
         "delete": "Elimina modello"
+      }
+    },
+    "media": {
+      "loading": "Caricamento delle integrazioni…",
+      "description": "Chiavi API dei servizi esterni di immagini, video e LLM, e la politica dei fornitori di foto stock. Le chiavi sono salvate cifrate (AES-256-GCM), mai in chiaro.",
+      "category": {
+        "image": "Immagini",
+        "video": "Video",
+        "llm": "LLM",
+        "other": "Altro"
+      },
+      "stock": {
+        "loremflickr": "LoremFlickr (riserva senza chiave)"
+      },
+      "fallbackOpt": {
+        "picsum": "Picsum (solo segnaposto)"
+      },
+      "seeded": "Importate: {{list}}",
+      "seededSkipped": " | Saltate: {{list}}",
+      "nothingToSeed": "Niente da importare. {{list}}",
+      "confirmDelete": "Eliminare questa chiave API?",
+      "env": {
+        "title": "Chiavi d'ambiente (sola lettura, da .env)",
+        "desc": "Chiavi lette dalle variabili d'ambiente. Le chiavi salvate nel database hanno la precedenza."
+      },
+      "savedOk": "Salvato.",
+      "stored": {
+        "title": "Chiavi salvate ({{count}})",
+        "desc": "Cifrate in MongoDB. Si vede solo un'anteprima mascherata.",
+        "seeding": "Importazione…",
+        "seed": "Importa da env",
+        "add": "+ Aggiungi chiave",
+        "empty": "Ancora nessuna chiave salvata. Aggiungine una per sostituire le chiavi d'ambiente.",
+        "newKeyPlaceholder": "Nuova chiave API…",
+        "enabled": "Attiva",
+        "disabled": "Disattiva",
+        "reKey": "Cambia chiave"
+      },
+      "policy": {
+        "title": "Fornitori di foto stock",
+        "desc": "Quale fornitore di foto stock si usa quando si generano i contenuti. Si usa prima il fornitore principale; quelli di riserva entrano in gioco solo se fallisce (con la riserva attiva). Cambiare il fornitore principale non richiede una nuova chiave API: le chiavi si gestiscono qui sopra.",
+        "primary": "Fornitore principale",
+        "fallbacks": "Fornitori di riserva (conta l'ordine)",
+        "enableFallback": "Usa la riserva (se il principale fallisce, prova il successivo)",
+        "allowPicsum": "Consenti Picsum come ultima riserva",
+        "save": "Salva",
+        "saved": "Salvato.",
+        "note": "Nota: la riserva si usa solo nella generazione completa, non quando si rigenera un'immagine in modalità Modifica. Se in Modifica il fornitore principale fallisce, l'operazione fallisce in modo esplicito."
+      },
+      "form": {
+        "title": "Aggiungi una chiave",
+        "desc": "Compila con un preset o inserisci a mano.",
+        "service": "Identificativo del servizio",
+        "label": "Etichetta",
+        "labelPlaceholder": "Pexels (principale)",
+        "category": "Categoria",
+        "key": "Chiave API (in chiaro, viene cifrata prima del salvataggio)",
+        "keyPlaceholder": "Incolla la chiave API…",
+        "enabled": "Attiva",
+        "video": "Supporta i video",
+        "default": "Rendi predefinita",
+        "save": "Salva chiave"
       }
     }
   }

@@ -2507,7 +2507,11 @@
       "dangerZone": "Danger zone",
       "refresh": "Refresh",
       "clear": "Clear",
-      "working": "Working…"
+      "working": "Working…",
+      "save": "Save",
+      "delete": "Delete",
+      "default": "Default",
+      "setDefault": "Set default"
     },
     "config": {
       "eyebrow": "Advanced",
@@ -2891,6 +2895,68 @@
         "focusTemplate": "Focused-edit prompt template",
         "save": "Save model",
         "delete": "Delete model"
+      }
+    },
+    "media": {
+      "loading": "Loading integrations…",
+      "description": "API keys for external image, video and LLM services, and the stock-image provider policy. Keys are stored AES-256-GCM encrypted — never in plain text.",
+      "category": {
+        "image": "Image",
+        "video": "Video",
+        "llm": "LLM",
+        "other": "Other"
+      },
+      "stock": {
+        "loremflickr": "LoremFlickr (no-key fallback)"
+      },
+      "fallbackOpt": {
+        "picsum": "Picsum (placeholder only)"
+      },
+      "seeded": "Seeded: {{list}}",
+      "seededSkipped": " | Skipped: {{list}}",
+      "nothingToSeed": "Nothing to seed. {{list}}",
+      "confirmDelete": "Delete this API key?",
+      "env": {
+        "title": "Environment keys (read-only, from .env)",
+        "desc": "Keys loaded from environment variables. DB keys take priority over these."
+      },
+      "savedOk": "Saved successfully.",
+      "stored": {
+        "title": "Stored keys ({{count}})",
+        "desc": "Encrypted in MongoDB. Masked preview only.",
+        "seeding": "Seeding…",
+        "seed": "Seed from env",
+        "add": "+ Add key",
+        "empty": "No stored keys yet. Add one to override env keys.",
+        "newKeyPlaceholder": "New API key…",
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "reKey": "Re-key"
+      },
+      "policy": {
+        "title": "Stock provider policy",
+        "desc": "Controls which stock image provider is used when generating artifacts. The primary provider is used first; fallbacks kick in only if it fails (when fallback is enabled). Changing the primary provider does not require a new API key — use Integration Hub above to manage keys.",
+        "primary": "Primary provider",
+        "fallbacks": "Fallback providers (order matters)",
+        "enableFallback": "Enable fallback (if primary fails, try next)",
+        "allowPicsum": "Allow Picsum as last-resort fallback",
+        "save": "Save policy",
+        "saved": "Saved.",
+        "note": "Note: fallback is only used during full artifact generation, not during Edit-mode image regeneration. If the primary provider fails in Edit mode the action fails explicitly."
+      },
+      "form": {
+        "title": "Add new key",
+        "desc": "Quick-fill with a preset or enter manually.",
+        "service": "Service slug",
+        "label": "Label",
+        "labelPlaceholder": "Pexels (main)",
+        "category": "Category",
+        "key": "API key (plain-text — encrypted before storing)",
+        "keyPlaceholder": "Paste your API key…",
+        "enabled": "Enabled",
+        "video": "Supports video",
+        "default": "Set as default",
+        "save": "Save key"
       }
     }
   }
