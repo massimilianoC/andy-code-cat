@@ -5037,9 +5037,11 @@ function WorkspacePageContent() {
                         onCode={() => (previewTab === "html" || previewTab === "css" || previewTab === "js" ? selectPreviewTab("preview") : openCodeView())}
                         aboveCodeDrawer={splitMode && codeLayout === "below"}
                         onPrompt={() => {
-                            // The prompt always opens full width (owner, 2026-12-04), even from side-by-side code.
-                            if (previewTab !== "prompt") setSplitMode(false);
-                            selectPreviewTab(previewTab === "prompt" ? "preview" : "prompt");
+                            // The prompt opens where the code opens — beside the preview by default — so the
+                            // preview stays in sight (owner, 2026-12-04).
+                            if (previewTab === "prompt") { selectPreviewTab("preview"); return; }
+                            selectPreviewTab("prompt");
+                            setSplitMode(preferredCodeLayout !== "full");
                         }}
                         onBackToPreview={() => selectPreviewTab("preview")}
                         previewPending={previewPending}

@@ -41,6 +41,32 @@ export function PreviewFrameBar(props: {
     const { t } = useTranslation();
     const [infoOpen, setInfoOpen] = useState(false);
     const { source } = props;
+    // Where code and prompt open next to the preview: shown in both views (owner, 2026-12-04).
+    const layoutSwitch = props.onCodeLayout ? (
+        <div role="group" aria-label={t("workspaceV2.frame.codeLayout")} className="ml-1 flex items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+            {(
+                [
+                    { key: "below", icon: PanelBottom, label: "workspaceV2.frame.codeBelow", className: "" },
+                    { key: "side", icon: Columns2, label: "workspaceV2.frame.sideBySide", className: "hidden md:inline-flex" },
+                    { key: "full", icon: Maximize2, label: "workspaceV2.frame.codeFull", className: "" },
+                ] as const
+            ).map(({ key, icon: Icon, label, className }) => (
+                <Button
+                    key={key}
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    aria-pressed={props.codeLayout === key}
+                    title={t(label)}
+                    className={cn("h-5 gap-1 px-1.5", className, props.codeLayout === key ? "bg-surface-3 text-foreground" : "bg-transparent text-muted-strong")}
+                    onClick={() => props.onCodeLayout?.(key)}
+                >
+                    <Icon className="h-3.5 w-3.5" aria-hidden />
+                    <span className="hidden lg:inline">{t(label)}</span>
+                </Button>
+            ))}
+            </div>
+    ) : null;
     return (
         <div className="flex h-9 shrink-0 items-center gap-2 rounded-t-lg border-0 border-b border-solid border-border bg-surface-2 px-3">
             <span className="flex gap-1" aria-hidden>
@@ -62,40 +88,19 @@ export function PreviewFrameBar(props: {
                             {tab.toUpperCase()}
                         </Button>
                     ))}
-                    {props.onCodeLayout ? (
-                        <div role="group" aria-label={t("workspaceV2.frame.codeLayout")} className="ml-1 flex items-center gap-0.5 rounded-md bg-background/60 p-0.5">
-                            {(
-                                [
-                                    { key: "below", icon: PanelBottom, label: "workspaceV2.frame.codeBelow", className: "" },
-                                    { key: "side", icon: Columns2, label: "workspaceV2.frame.sideBySide", className: "hidden md:inline-flex" },
-                                    { key: "full", icon: Maximize2, label: "workspaceV2.frame.codeFull", className: "" },
-                                ] as const
-                            ).map(({ key, icon: Icon, label, className }) => (
-                                <Button
-                                    key={key}
-                                    type="button"
-                                    size="xs"
-                                    variant="ghost"
-                                    aria-pressed={props.codeLayout === key}
-                                    title={t(label)}
-                                    className={cn("h-5 gap-1 px-1.5", className, props.codeLayout === key ? "bg-surface-3 text-foreground" : "bg-transparent text-muted-strong")}
-                                    onClick={() => props.onCodeLayout?.(key)}
-                                >
-                                    <Icon className="h-3.5 w-3.5" aria-hidden />
-                                    <span className="hidden lg:inline">{t(label)}</span>
-                                </Button>
-                            ))}
-                        </div>
-                    ) : null}
+                    {layoutSwitch}
                     {props.selectionLabel ? <span className="ml-2 truncate text-caption text-faint">{props.selectionLabel}</span> : null}
                 </div>
             ) : (
+                <>
                 <div className="ml-2 flex min-w-0 flex-1 items-center gap-1.5 rounded-md bg-background/60 px-2.5 py-0.5 text-label text-muted-strong">
                     <Eye className="h-3.5 w-3.5 shrink-0 text-faint" />
                     <span className="font-medium text-foreground">{props.mode === "prompt" ? t("workspaceV2.frame.prompt") : t("workspaceV2.frame.preview")}</span>
                     {props.version != null ? <span>· v{props.version}</span> : null}
                     {props.address ? <span className="truncate">· {props.address}</span> : null}
                 </div>
+                {props.mode === "prompt" ? layoutSwitch : null}
+                </>
             )}
             <div className="ml-auto flex items-center gap-1">
                 {source.exampleCollections.length > 0 ? (
