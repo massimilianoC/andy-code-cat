@@ -126,7 +126,7 @@ interface FilePill {
     id: string;
 }
 
-interface PipelineModelOverride {
+export interface PipelineModelOverride {
     provider: string;
     model: string;
 }
@@ -254,6 +254,21 @@ async function waitForStructuredAssetReadiness(
     }
 }
 
+/**
+ * New interface: what the composer's model chip needs. It drives the same override as the ⚙ panel
+ * (`updatePipelineOverride`, the one path every submit reads) — `null` is the system default.
+ */
+export interface VibeModelControl {
+    override: PipelineModelOverride | null;
+    setOverride: (next: PipelineModelOverride | null) => void;
+    /** Opens the full picker (the existing ProviderModelPicker panel). */
+    openPicker: () => void;
+    providers: LlmProviderCatalogDto[];
+    /** The catalog's active provider: with `providers`, what "Automatico" resolves to. */
+    activeProvider?: string;
+    disabled: boolean;
+}
+
 interface VibeCoreEntryProps {
     token: string;
     /** Controlled mode — owned by the parent (dashboard page). */
@@ -270,9 +285,11 @@ interface VibeCoreEntryProps {
     belowComposerSlot?: ReactNode;
     /** Cmd/Ctrl+K focuses the prompt (classic). The new interface gives the shortcut to its search. */
     cmdKFocus?: boolean;
+    /** New interface: a model chip in the composer row, in place of the ⚙ button. */
+    modelSlot?: (control: VibeModelControl) => ReactNode;
 }
 
-export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowComposerSlot, staticBackground, cmdKFocus = true }: VibeCoreEntryProps) {
+export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowComposerSlot, staticBackground, cmdKFocus = true, modelSlot }: VibeCoreEntryProps) {
     const router = useRouter();
     const { t, i18n } = useTranslation();
     const { add: addNotification, trackBackgroundRun, setPanelOpen, backgroundRunLimits } = useNotifications();
@@ -307,6 +324,9 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
     const [serverWarnings, setServerWarnings] = useState<string[]>([]);
     const [isDragOver, setIsDragOver] = useState(false);
     const [providersCatalog, setProvidersCatalog] = useState<LlmProviderCatalogDto[]>([]);
+    // New interface: the composer row stays on one line (see the bottom row below).
+    const compactRow = Boolean(modelSlot);
+    const [catalogActiveProvider, setCatalogActiveProvider] = useState<string | undefined>(undefined);
     // Interrupted-run recovery (docs/specs/INTERRUPTED_RUN_RECOVERY.md §3). Held here rather than
     // handed to the launch page because the offer must be answered before leaving Vibe: continuing
     // to the empty form is the outcome the modal exists to prevent.
@@ -413,7 +433,10 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
         let cancelled = false;
         void getLlmProviders(token)
             .then((response) => {
-                if (!cancelled) setProvidersCatalog(response.providers ?? []);
+                if (!cancelled) {
+                    setProvidersCatalog(response.providers ?? []);
+                    setCatalogActiveProvider(response.activeProvider);
+                }
             })
             .catch(() => {
                 if (!cancelled) setProvidersCatalog([]);
@@ -1047,13 +1070,15 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                     {/* Divider */}
                     <div className="border-t mt-2 mb-3" style={{ borderColor: "rgba(255,255,255,0.07)" }} />
 
-                    {/* Bottom row: attach · mic · status · send */}
+                    {/* Bottom row: attach · mic · status · send. The new interface keeps it on one
+                        line: every control 36 px high, no wrapping, formats in the tooltip. */}
                     <div className="flex items-center justify-between gap-2">
                         {/* Attach — dashed drop zone with dual click / drag functionality */}
                         <label
                             className={cn(
                                 "flex items-center gap-1.5 cursor-pointer text-xs px-2.5 py-1.5 rounded-lg",
                                 "transition-all duration-150 border border-dashed select-none",
+                                compactRow && "mb-0 h-9 shrink-0 whitespace-nowrap py-0",
                                 (isLoading || files.length >= attachmentPolicy.maxAttachmentsPerPrompt) &&
                                     "opacity-40 pointer-events-none",
                             )}
@@ -1062,10 +1087,10 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                                 borderColor: isDragOver ? `${glowColor}70` : "rgba(255,255,255,0.15)",
                                 background: isDragOver ? `${glowColor}14` : "transparent",
                             }}
-                            title={t(
+                            title={`${t(
                                 "vibecore.attachHint",
                                 "Drag files or click to attach documents and images",
-                            )}
+                            )}${compactRow ? " (PDF · DOCX · XLS · PPT · IMG · TXT)" : ""}`}
                         >
                             {isDragOver ? (
                                 <Upload className="h-3.5 w-3.5" />
@@ -1078,7 +1103,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                                     : t("vibecore.attach", "Attach")}
                             </span>
                             <span
-                                className="hidden md:inline"
+                                className={compactRow ? "hidden" : "hidden md:inline"}
                                 style={{
                                     fontSize: "0.68rem",
                                     color: isDragOver ? `${glowColor}90` : "rgba(255,255,255,0.18)",
@@ -1124,6 +1149,15 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                                 : <Mic className="h-4 w-4" />}
                         </button>
 
+                        {modelSlot ? modelSlot({
+                            override: pipelineOverride,
+                            setOverride: updatePipelineOverride,
+                            openPicker: () => setModelOverrideOpen(true),
+                            providers: providersCatalog,
+                            activeProvider: catalogActiveProvider,
+                            disabled: isLoading,
+                        }) : null}
+
                         {/* Phase status */}
                         <span
                             aria-live="polite"
@@ -1143,7 +1177,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                             onClick={toggleAutoMode}
                             title={autoMode ? t("vibecore.autoMode.onTitle") : t("vibecore.autoMode.reviewTitle")}
                             className={cn(
-                                "h-9 shrink-0 gap-1.5 rounded-lg border px-2.5 text-xs",
+                                "h-9 shrink-0 gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs",
                                 autoMode
                                     ? "border-primary/60 bg-primary/15 text-primary hover:bg-primary/20"
                                     : "border-border text-muted-foreground hover:text-foreground",
@@ -1185,7 +1219,10 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                                 || prompt.trim().length < (autoMode ? MIN_BACKGROUND_PROMPT_CHARS : MIN_PROMPT_CHARS)
                                 || promptOverflow
                                 || (autoMode && prompt.length > BACKGROUND_RUN_PROMPT_MAX_CHARS)}
-                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className={cn(
+                                "flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed",
+                                compactRow && "h-9 shrink-0 whitespace-nowrap py-0",
+                            )}
                             style={{
                                 background: isLoading
                                     ? "rgba(255,255,255,0.08)"
@@ -1234,12 +1271,29 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                                         {t("vibecore.modelOverrideReset", "Default")}
                                     </Button>
                                 ) : null}
+                                {/* New interface: the ⚙ toggle is gone, the panel closes itself. */}
+                                {modelSlot ? (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => setModelOverrideOpen(false)}
+                                        aria-label={t("dashboardV2.model.closePicker")}
+                                        title={t("dashboardV2.model.closePicker")}
+                                        className="h-8 w-8 shrink-0 bg-transparent"
+                                    >
+                                        <X className="h-4 w-4" />
+                                    </Button>
+                                ) : null}
                             </div>
                             <ProviderModelPicker
                                 providers={providersCatalog}
                                 valueProvider={pipelineOverride?.provider}
                                 valueModel={pipelineOverride?.model}
-                                onChange={({ provider, model }) => updatePipelineOverride({ provider, model })}
+                                onChange={({ provider, model }) => {
+                                    updatePipelineOverride({ provider, model });
+                                    if (modelSlot) setModelOverrideOpen(false);
+                                }}
                                 preferredCapability="chat"
                                 disabled={providersCatalog.length === 0 || isLoading}
                                 placeholder={t("vibecore.modelOverridePlaceholder", "Seleziona provider e modello")}

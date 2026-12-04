@@ -1903,6 +1903,18 @@
       "features": "Features",
       "cost": "AI cost",
       "created": "Created"
+    },
+    "model": {
+      "label": "Model",
+      "automatic": "Automatic",
+      "recommended": "recommended",
+      "automaticSubtitle": "Models chosen by the administrator · now {{model}}",
+      "automaticTitle": "Automatic: {{model}}, chosen by the administrator",
+      "automaticHint": "Models chosen by the administrator",
+      "chosenTitle": "Chosen model: {{provider}} · {{model}}",
+      "recent": "Recently used",
+      "all": "All models…",
+      "closePicker": "Close"
     }
   },
   "hubV2": {
@@ -1965,6 +1977,15 @@
         "video_gen": "AI video",
         "compute_task": "Processing"
       }
+    },
+    "guard": {
+      "title": "You have unsaved changes",
+      "body": "If you leave now, the changes in this section will be lost.",
+      "stay": "Stay here",
+      "discard": "Leave without saving",
+      "save": "Save and leave",
+      "saving": "Saving…",
+      "saveFailed": "Could not save. Try again, or stay here to check."
     }
   },
   "workspaceV2": {

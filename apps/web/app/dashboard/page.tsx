@@ -47,6 +47,7 @@ import type { SearchEntry } from "@/components/shell/searchEntries";
 import { useUiBeta } from "@/lib/uiBeta";
 import { AndySprite } from "@/components/brand/AndySprite";
 import { ModeBar } from "@/components/dashboard-v2/ModeBar";
+import { ModelChip } from "@/components/dashboard-v2/ModelChip";
 import { KpiStrip } from "@/components/dashboard-v2/KpiStrip";
 import { DashboardTabs } from "@/components/dashboard-v2/DashboardTabs";
 import { ProjectCardV2 } from "@/components/dashboard-v2/ProjectCardV2";
@@ -615,6 +616,7 @@ export default function DashboardPage() {
                             onModeChange={handleEntryModeChange}
                             staticBackground={uiBeta}
                             cmdKFocus={!uiBeta}
+                            modelSlot={uiBeta ? (control) => <ModelChip control={control} /> : undefined}
                             heroSlot={uiBeta ? (busy) => (
                                 <div className="mb-3 flex justify-center">
                                     <AndySprite state={busy ? "typing" : "idle"} />

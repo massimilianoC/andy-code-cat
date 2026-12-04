@@ -1903,6 +1903,18 @@
       "features": "Funzioni",
       "cost": "Costo AI",
       "created": "Creato"
+    },
+    "model": {
+      "label": "Modello",
+      "automatic": "Automatico",
+      "recommended": "consigliato",
+      "automaticSubtitle": "Modelli scelti dall'amministratore · ora {{model}}",
+      "automaticTitle": "Automatico: {{model}}, scelto dall'amministratore",
+      "automaticHint": "Modelli scelti dall'amministratore",
+      "chosenTitle": "Modello scelto: {{provider}} · {{model}}",
+      "recent": "Usati di recente",
+      "all": "Tutti i modelli…",
+      "closePicker": "Chiudi"
     }
   },
   "hubV2": {
@@ -1965,6 +1977,15 @@
         "video_gen": "Video AI",
         "compute_task": "Elaborazioni"
       }
+    },
+    "guard": {
+      "title": "Hai modifiche non salvate",
+      "body": "Se esci da qui le modifiche di questa sezione andranno perse.",
+      "stay": "Resta qui",
+      "discard": "Esci senza salvare",
+      "save": "Salva ed esci",
+      "saving": "Salvataggio…",
+      "saveFailed": "Non è stato possibile salvare. Riprova o resta qui per controllare."
     }
   },
   "workspaceV2": {

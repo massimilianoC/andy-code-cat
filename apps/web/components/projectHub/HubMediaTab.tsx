@@ -1,5 +1,6 @@
 "use client";
 
+import { useHubDirty } from "@/components/hub-v2/hubDirty";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link2, Upload } from "lucide-react";
@@ -37,6 +38,8 @@ export function HubMediaTab({ projectId, token, active, onPick, onAssetsChanged 
     const [uploading, setUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    // A typed, not yet added address is unsaved input (new interface only).
+    useHubDirty(urlPanelOpen && (urlInput.trim().length > 0 || urlLabel.trim().length > 0));
 
     useEffect(() => {
         if (!active || !token) return;
