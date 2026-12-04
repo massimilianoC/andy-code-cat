@@ -41,6 +41,7 @@ window.addEventListener('message',function(e){if(e.data&&e.data.type==='pf-inspe
  * Messages received from parent:
  *   { type: 'pf-edit', on: bool }         — arm / disarm the script
  *   { type: 'pf-edit-trigger-save' }       — serialise DOM, send pf-edit-save to parent
+ *   → { type: 'pf-edit-dirty' }            — sent on the first text change after edit mode turns on
  *   { type: 'pf-edit-set-img-src', selector, newSrc } — update an img src
  *   { type: 'pf-edit-scroll-to', selector }           — scroll to element + highlight
  *   { type: 'pf-edit-scan-media' }                    — re-scan media assets and send list
@@ -269,8 +270,12 @@ function scrollToSel(selector){
 var _obs=null;
 function startObs(){if(_obs)_obs.disconnect();_obs=new MutationObserver(function(){if(editOn)scanMedia();});
   _obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src','style']});}
+/* Tell the parent once that there is something to save (it keeps "Salva come versione" off until then). */
+var _dirtySent=false;
+document.addEventListener('input',function(e){if(!editOn||_dirtySent)return;var t=e.target;
+  if(t&&t.isContentEditable){_dirtySent=true;try{window.parent.postMessage({type:'pf-edit-dirty'},'*');}catch(x){}}},true);
 window.addEventListener('message',function(e){if(!e.data||typeof e.data!=='object')return;
-  if(e.data.type==='pf-edit'){editOn=e.data.on;if(!editOn){disableAll();if(_obs)_obs.disconnect();}else{scanMedia();startObs();}}
+  if(e.data.type==='pf-edit'){editOn=e.data.on;_dirtySent=false;if(!editOn){disableAll();if(_obs)_obs.disconnect();}else{scanMedia();startObs();}}
   if(e.data.type==='pf-edit-trigger-save'){try{window.parent.postMessage({type:'pf-edit-save',html:cleanHtml()},'*');}catch(x){}}
   if(e.data.type==='pf-edit-set-img-src'){try{var img=document.querySelector(e.data.selector);
   if(img&&img.tagName==='IMG')img.src=e.data.newSrc;}catch(x){}}

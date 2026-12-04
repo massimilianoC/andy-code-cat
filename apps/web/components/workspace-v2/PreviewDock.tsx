@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { Code2, Eye, GripVertical, Hand, Lock, LockOpen, MousePointerClick, Save, ScrollText, Type } from "lucide-react";
+import { AlertTriangle, Check, Code2, Eye, GripVertical, Hand, Lock, LockOpen, MousePointerClick, Save, ScrollText, Type, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { MediaItem } from "@/components/media";
 import { Button } from "@/components/ui/button";
@@ -178,7 +178,11 @@ export function PreviewDock(props: {
     hasArtifacts: boolean;
     canEdit: boolean;
     savingEdit: boolean;
+    /** Something was changed in Modifica since it opened or since the last save. */
+    canSaveEdit?: boolean;
     onSaveEdit: () => void;
+    /** What the last save did, above the dock, with "Aggiorna sito" when the site shows an older version. */
+    notice?: { tone: "ok" | "error"; text: string; action?: { label: string; onClick: () => void }; onClose: () => void } | null;
     viewportSlot: ReactNode;
     onCode: () => void;
     onPrompt: () => void;
@@ -213,6 +217,26 @@ export function PreviewDock(props: {
                 !dock.locked && "outline-dashed outline-1 outline-offset-[3px] outline-primary/70",
             )}
         >
+            {props.notice ? (
+                <div
+                    role="status"
+                    className={cn(
+                        "absolute bottom-full left-1/2 mb-2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-lg border border-solid px-3 py-1.5 text-label shadow-xl",
+                        props.notice.tone === "ok" ? "border-border-strong bg-surface-2 text-foreground" : "border-destructive/50 bg-destructive/15 text-foreground",
+                    )}
+                >
+                    {props.notice.tone === "ok" ? <Check className="h-3.5 w-3.5 text-success" aria-hidden /> : <AlertTriangle className="h-3.5 w-3.5 text-destructive" aria-hidden />}
+                    <span>{props.notice.text}</span>
+                    {props.notice.action ? (
+                        <Button type="button" size="xs" className="h-6" onClick={props.notice.action.onClick}>
+                            {props.notice.action.label}
+                        </Button>
+                    ) : null}
+                    <Button type="button" size="icon-sm" variant="ghost" className="h-6 w-6 bg-transparent" aria-label={t("workspaceV2.dock.noticeClose")} onClick={props.notice.onClose}>
+                        <X className="h-3.5 w-3.5" />
+                    </Button>
+                </div>
+            ) : null}
             {!dock.locked ? (
                 <span
                     role="button"
@@ -278,9 +302,9 @@ export function PreviewDock(props: {
                             type="button"
                             size="xs"
                             className="h-7 gap-1.5"
-                            disabled={props.savingEdit}
+                            disabled={props.savingEdit || props.canSaveEdit === false}
                             onClick={props.onSaveEdit}
-                            title={t("workspace.ui.saveEditTitle")}
+                            title={props.canSaveEdit === false ? t("workspaceV2.dock.saveNothing") : t("workspace.ui.saveEditTitle")}
                             aria-label={props.savingEdit ? t("workspace.ui.saveEditSaving") : t("workspaceV2.dock.save")}
                         >
                             <Save className="h-3.5 w-3.5 sm:hidden" aria-hidden />

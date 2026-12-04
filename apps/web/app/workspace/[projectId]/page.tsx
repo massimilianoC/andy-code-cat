@@ -572,6 +572,12 @@ function WorkspacePageContent() {
     const [autoPromptPending, setAutoPromptPending] = useState(false);
     const [editSessionId, setEditSessionId] = useState<string | null>(null);
     const [isSavingEditVersion, setIsSavingEditVersion] = useState(false);
+    /** Modifica: a text was changed since edit mode turned on or the last save ("Salva come versione" stays off until then). */
+    const [editDirty, setEditDirty] = useState(false);
+    /** The version the open edit session was started from: when another version becomes current (an image applied), the session follows it. */
+    const editSessionOriginRef = useRef<string | null>(null);
+    /** New interface: what the last save did, shown above the dock (the notification panel is not visible in the workspace). */
+    const [dockNotice, setDockNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
     const editAutosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const pendingEditHtmlRef = useRef<string | null>(null);
     const handleCommitEditVersionRef = useRef<(html: string) => Promise<void>>(null as any);
@@ -1353,10 +1359,14 @@ function WorkspacePageContent() {
                 activate: true,
             });
             await persistWorkspaceSnapshot(result.snapshot.id, { html, css: editorCssRef.current, js: editorJsRef.current }, options);
+            // The image change is already a version: say so (nothing left to save for it).
+            if (result.created !== false) setDockNotice({ tone: "ok", text: t("workspaceV2.dock.imageSavedNotice") });
             return true;
         } catch (err) {
             // AL-042 — a refused base is a real answer, not a failed save to swallow silently.
-            await handleStaleArtifactBase(err);
+            if (await handleStaleArtifactBase(err)) {
+                setDockNotice({ tone: "error", text: (err instanceof ApiError && err.userMessage) || t("workspace.notifications.snapshot.staleBase") });
+            }
             return false;
         }
     }, [token, activeConvId, projectId, persistWorkspaceSnapshot, handleStaleArtifactBase]);
@@ -1790,6 +1800,10 @@ function WorkspacePageContent() {
                 setMediaToolsOpen(false);
                 return;
             }
+            if (event.data.type === "pf-edit-dirty") {
+                setEditDirty(true);
+                return;
+            }
             if (event.data.type === "pf-edit-img-click") {
                 const safeElement = sanitizeSelectedElementForFocus((event.data.element ?? event.data) as LlmFocusContext["selectedElement"]);
                 setSelectedElement(safeElement);
@@ -1873,6 +1887,29 @@ function WorkspacePageContent() {
         win.postMessage({ type: "pf-edit", on: editMode }, "*");
     }, [editMode]);
 
+    // A version created while Modifica is open (an image applied from the image tools) becomes the
+    // current one: reopen the edit session on it, or the save would be refused as based on an old
+    // version (owner, 2026-12-04: "Salva come versione" gave no feedback after replacing a photo).
+    useEffect(() => {
+        if (!editMode || !token || !activeConvId || !editSessionId) return;
+        const current = selectedBackendSnapshotId;
+        if (!current || current === editSessionOriginRef.current) return;
+        editSessionOriginRef.current = current;
+        setEditDirty(false);
+        void createWysiwygEditSession(token, projectId, {
+            conversationId: activeConvId,
+            originSnapshotId: current,
+            currentHtml: editorHtmlRef.current,
+            currentCss: editorCssRef.current,
+            currentJs: editorJsRef.current,
+        }).then((res) => setEditSessionId(res.session.id)).catch(() => setEditSessionId(null));
+    }, [editMode, token, activeConvId, editSessionId, selectedBackendSnapshotId, projectId]);
+    useEffect(() => {
+        if (!dockNotice) return;
+        const timer = window.setTimeout(() => setDockNotice(null), 10_000);
+        return () => window.clearTimeout(timer);
+    }, [dockNotice]);
+
     /**
      * Toggle EDIT Light mode.
      * When activating: creates (or resumes) a WysiwygEditSession on the backend
@@ -1882,6 +1919,7 @@ function WorkspacePageContent() {
         if (!token || !activeConvId) return;
         const next = !editMode;
         setEditMode(next);
+        setEditDirty(false);
 
         if (!next) {
             // Turning OFF — cancel any pending autosave
@@ -1909,6 +1947,7 @@ function WorkspacePageContent() {
                 currentJs: editorJs,
             });
             setEditSessionId(res.session.id);
+            editSessionOriginRef.current = snapshotId;
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {
                 window.dispatchEvent(new CustomEvent("session-expired"));
@@ -1976,9 +2015,15 @@ function WorkspacePageContent() {
             addNotification(editProducedVersion
                 ? { label: t("workspace.notifications.snapshot.editSavedLabel"), status: "done", message: t("workspace.notifications.snapshot.editSaved") }
                 : { label: t("workspace.notifications.snapshot.noChangeLabel"), status: "done", message: t("workspace.notifications.snapshot.noChange") });
+            setDockNotice({ tone: "ok", text: editProducedVersion ? t("workspaceV2.dock.savedNotice") : t("workspace.notifications.snapshot.noChange") });
+            setEditDirty(false);
             setEditMode(false);
         } catch (err) {
-            if (await handleStaleArtifactBase(err)) return;
+            if (await handleStaleArtifactBase(err)) {
+                setDockNotice({ tone: "error", text: (err instanceof ApiError && err.userMessage) || t("workspace.notifications.snapshot.staleBase") });
+                return;
+            }
+            setDockNotice({ tone: "error", text: (err instanceof ApiError && err.userMessage) || t("workspace.unsavedEditor.saveFailed") });
             if (err instanceof ApiError && err.status === 401) {
                 window.dispatchEvent(new CustomEvent("session-expired"));
             }
@@ -5034,6 +5079,12 @@ function WorkspacePageContent() {
                         hasArtifacts={hasPreviewArtifacts}
                         canEdit={Boolean(artifacts)}
                         savingEdit={isSavingEditVersion}
+                        canSaveEdit={editDirty}
+                        notice={dockNotice ? {
+                            ...dockNotice,
+                            action: dockNotice.tone === "ok" && isPublishStale ? { label: t("workspaceV2.dock.updateSite"), onClick: () => { setDockNotice(null); void handlePublish(); } } : undefined,
+                            onClose: () => setDockNotice(null),
+                        } : null}
                         onSaveEdit={handleTriggerEditSave}
                         viewportSlot={<ViewportSwitch value={previewViewport} onChange={setPreviewViewport} />}
                         onCode={() => (previewTab === "html" || previewTab === "css" || previewTab === "js" ? selectPreviewTab("preview") : openCodeView())}

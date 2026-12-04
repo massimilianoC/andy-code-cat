@@ -2245,7 +2245,12 @@
         "preview": "Preview",
         "code": "Code",
         "prompt": "Prompt"
-      }
+      },
+      "savedNotice": "Saved as a new version",
+      "saveNothing": "Nothing to save: change a text in Edit",
+      "updateSite": "Update site",
+      "noticeClose": "Close the notice",
+      "imageSavedNotice": "Image applied and saved as a new version"
     },
     "composer": {
       "modelTitle": "Session model",
