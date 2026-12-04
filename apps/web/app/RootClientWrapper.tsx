@@ -16,9 +16,10 @@ export function RootClientWrapper({ children }: { children: ReactNode }) {
     // while playing are announced by the Arcade itself.
     const isArcade = pathname === "/arcade" || (pathname?.startsWith("/arcade/") ?? false);
 
-    // The new interface puts the bell in its global bar (components/shell): no floating trigger there.
+    // The new interface puts the bell in its global bar (components/shell), on the home and in the
+    // Superadmin frame: no floating trigger there (it covered the admin header actions).
     const [uiBeta] = useUiBeta();
-    const hasBarBell = uiBeta && pathname === "/dashboard";
+    const hasBarBell = uiBeta && (pathname === "/dashboard" || pathname === "/admin" || (pathname?.startsWith("/admin/") ?? false));
 
     return (
         <I18nProvider>

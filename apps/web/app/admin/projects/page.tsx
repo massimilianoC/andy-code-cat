@@ -205,7 +205,7 @@ function AdminProjectsContent() {
     useCloseOnEscape(beta && selectedProject !== null, () => setSelectedProject(null));
 
     return (
-        <div className={cn("", selectedProject && "xl:pr-[42rem]")}>
+        <div className={cn("", selectedProject && (beta ? "xl:pr-[33rem]" : "xl:pr-[42rem]"))}>
             <AdminHeader
                 eyebrow={t("adminPages.common.manage")}
                 title={t("adminV2.sections.projects.title")}
@@ -330,7 +330,7 @@ function AdminProjectsContent() {
             {selectedProject && (
                 <>
                     <div className={cn("fixed inset-0 bg-black/40 z-30 xl:hidden", beta && "top-14")} onClick={() => setSelectedProject(null)} />
-                    <aside className={cn("fixed top-0 right-0 h-full w-full max-w-xl bg-background border-l border-border z-40 shadow-xl xl:w-[40rem] flex flex-col", beta && "bottom-0 top-14 h-auto border-0 border-l border-solid border-border-strong")}>
+                    <aside className={cn("fixed top-0 right-0 h-full w-full max-w-xl bg-background border-l border-border z-40 shadow-xl xl:w-[40rem] flex flex-col", beta && "bottom-0 top-14 h-auto border-0 border-l border-solid border-border-strong xl:w-[32rem]")}>
 
                         {/* Sidebar header */}
                         <div className="shrink-0 px-5 py-4 border-b border-border">

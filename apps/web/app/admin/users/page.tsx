@@ -297,7 +297,7 @@ export default function AdminUsersPage() {
     const sidebarTabs = SIDEBAR_TABS.map((tab) => ({ ...tab, label: t(`adminPages.users.tabs.${tab.id}`) }));
 
     return (
-        <div className={cn("relative space-y-6", selectedUserId && "xl:pr-[42rem]")}>
+        <div className={cn("relative space-y-6", selectedUserId && (beta ? "xl:pr-[33rem]" : "xl:pr-[42rem]"))}>
             <AdminHeader
                 eyebrow={t("adminPages.common.manage")}
                 title={t("adminV2.sections.users.title")}
@@ -348,7 +348,7 @@ export default function AdminUsersPage() {
             {error && <p className="text-destructive text-sm">{error}</p>}
             {!loading && result && (
                 <>
-                    <div className="rounded-md border border-border overflow-hidden">
+                    <div className={cn("rounded-md border border-border", beta ? "overflow-x-auto" : "overflow-hidden")}>
                         <table className="w-full text-sm">
                             <thead className="bg-card text-muted-foreground">
                                 <tr>
@@ -440,7 +440,7 @@ export default function AdminUsersPage() {
             {selectedUserId && (
                 <>
                     <div className={cn("fixed inset-0 z-30 bg-background/60 backdrop-blur-sm xl:hidden", beta && "top-14")} onClick={closeSidebar} />
-                    <aside className={cn("fixed right-0 top-0 z-40 h-full w-full max-w-xl border-l border-border bg-background shadow-2xl xl:w-[40rem]", beta && "!mt-0 bottom-0 top-14 h-auto border-0 border-l border-solid border-border-strong")}>
+                    <aside className={cn("fixed right-0 top-0 z-40 h-full w-full max-w-xl border-l border-border bg-background shadow-2xl xl:w-[40rem]", beta && "!mt-0 bottom-0 top-14 h-auto border-0 border-l border-solid border-border-strong xl:w-[32rem]")}>
                         <div className="flex h-full flex-col">
 
                             {/* Sidebar header */}
