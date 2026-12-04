@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -30,6 +31,7 @@ export function PromptWorkbenchPanel({
     helperText,
     statusText,
 }: PromptWorkbenchPanelProps) {
+    const { t } = useTranslation();
     return (
         <Card>
             <CardHeader>
@@ -52,7 +54,7 @@ export function PromptWorkbenchPanel({
 
                 <div className="flex flex-wrap gap-3">
                     <Button type="button" onClick={onRun} disabled={running || !value.trim()}>
-                        {running ? "Working…" : runLabel}
+                        {running ? t("adminPages.common.working") : runLabel}
                     </Button>
                 </div>
             </CardContent>

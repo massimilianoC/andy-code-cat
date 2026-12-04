@@ -3004,6 +3004,75 @@
         "subject": "data-subject request",
         "allData": "all data"
       }
+    },
+    "presets": {
+      "loading": "Loading preset registry…",
+      "description": "Project types (landing, website, game, slides…): the categories users start from and the template each one brings to the prompt.",
+      "err": {
+        "load": "Failed to load preset registry",
+        "seed": "Failed to sync preset seed",
+        "idRequired": "Preset id is required",
+        "save": "Failed to save preset",
+        "delete": "Failed to delete preset",
+        "draft": "Failed to generate AI draft for the template model"
+      },
+      "confirmDelete": "Delete preset {{id}}?",
+      "draftApplied": "AI draft applied · {{provider}} · {{model}}",
+      "source": {
+        "title": "Template Model Source",
+        "desc": "Source: {{source}}. Sync imports or updates the starter catalog in Mongo without resetting the existing database.",
+        "syncing": "Syncing…",
+        "sync": "Sync template models → Mongo",
+        "new": "New template model",
+        "saved": "✓ Saved"
+      },
+      "library": {
+        "title": "Template Model Library",
+        "desc": "These are project-type models, not LLMs. Filter by category and control the start experience order.",
+        "custom": "Custom"
+      },
+      "workbench": {
+        "title": "AI Template Workbench",
+        "desc": "Draft assistant for the current template model. Write a short brief, run it, and the generated draft is applied automatically to the fields below for review and save.",
+        "editor": "Draft instructions",
+        "run": "Apply AI draft to form",
+        "helper": "This is a guided draft editor: no manual copy-paste is required. Example: neon free runner mobile-first, or VR museum experience in A-Frame for education."
+      },
+      "editor": {
+        "title": "Template Model Editor",
+        "desc": "Edit the project-type template, its category, its start copy, and the optimized preprompt module that guides generation.",
+        "id": "Preset ID",
+        "sortOrder": "Sort order",
+        "labelIt": "Label IT",
+        "labelEn": "Label EN",
+        "categoryKey": "Category key",
+        "categoryLabel": "Category label",
+        "categoryHint": "Category hint",
+        "categoryHintPlaceholder": "Sites & forms",
+        "hint": "Short description",
+        "hintPlaceholder": "Very short UX-first help text",
+        "tags": "Tags",
+        "icon": "Icon name",
+        "provider": "Suggested runtime provider",
+        "none": "None",
+        "modelId": "Suggested runtime model ID",
+        "badge": "Start badge",
+        "badgePlaceholder": "Fast start",
+        "pageModel": "Page model",
+        "sectionModel": "Section model",
+        "printReady": "Print ready",
+        "viewportModel": "Viewport model",
+        "published": "Published",
+        "hidden": "Hidden",
+        "status": "Status: {{status}}",
+        "briefTemplate": "Brief starter template",
+        "styleTemplate": "Style direction template",
+        "questions": "Guide questions",
+        "preprompt": "Optimized preprompt module",
+        "css": "CSS constraints",
+        "save": "Save preset",
+        "delete": "Delete preset"
+      }
     }
   }
 }

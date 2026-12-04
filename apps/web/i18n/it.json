@@ -3004,6 +3004,75 @@
         "subject": "richiesta dell'interessato",
         "allData": "tutti i dati"
       }
+    },
+    "presets": {
+      "loading": "Caricamento dei preset…",
+      "description": "Tipi di progetto (landing, sito, gioco, slide…): le categorie da cui partono gli utenti e il template che ognuna porta nel prompt.",
+      "err": {
+        "load": "Impossibile caricare i preset",
+        "seed": "Impossibile sincronizzare il seed dei preset",
+        "idRequired": "L'ID del preset è obbligatorio",
+        "save": "Impossibile salvare il preset",
+        "delete": "Impossibile eliminare il preset",
+        "draft": "Impossibile generare la bozza AI del template"
+      },
+      "confirmDelete": "Eliminare il preset {{id}}?",
+      "draftApplied": "Bozza AI applicata · {{provider}} · {{model}}",
+      "source": {
+        "title": "Origine dei template",
+        "desc": "Origine: {{source}}. La sincronizzazione importa o aggiorna il catalogo iniziale in Mongo senza azzerare il database esistente.",
+        "syncing": "Sincronizzazione…",
+        "sync": "Sincronizza template → Mongo",
+        "new": "Nuovo template",
+        "saved": "✓ Salvato"
+      },
+      "library": {
+        "title": "Libreria dei template",
+        "desc": "Sono modelli di tipo di progetto, non LLM. Filtra per categoria e decidi l'ordine con cui compaiono all'avvio.",
+        "custom": "Personalizzato"
+      },
+      "workbench": {
+        "title": "Bozza del template con AI",
+        "desc": "Assistente per scrivere la bozza del template corrente. Scrivi una breve richiesta, avviala, e la bozza generata viene inserita nei campi sotto, da rivedere e salvare.",
+        "editor": "Istruzioni per la bozza",
+        "run": "Applica la bozza AI al modulo",
+        "helper": "Editor guidato della bozza: non serve copiare e incollare. Esempio: corsa infinita al neon per mobile, oppure esperienza museale VR in A-Frame per la didattica."
+      },
+      "editor": {
+        "title": "Modifica template",
+        "desc": "Modifica il template del tipo di progetto, la categoria, i testi di avvio e il modulo di preprompt che guida la generazione.",
+        "id": "ID del preset",
+        "sortOrder": "Ordine",
+        "labelIt": "Etichetta IT",
+        "labelEn": "Etichetta EN",
+        "categoryKey": "Chiave della categoria",
+        "categoryLabel": "Nome della categoria",
+        "categoryHint": "Descrizione della categoria",
+        "categoryHintPlaceholder": "Siti e moduli",
+        "hint": "Descrizione breve",
+        "hintPlaceholder": "Testo di aiuto molto breve",
+        "tags": "Tag",
+        "icon": "Nome dell'icona",
+        "provider": "Provider consigliato",
+        "none": "Nessuno",
+        "modelId": "ID del modello consigliato",
+        "badge": "Etichetta di avvio",
+        "badgePlaceholder": "Avvio rapido",
+        "pageModel": "Modello di pagina",
+        "sectionModel": "Modello delle sezioni",
+        "printReady": "Pronto per la stampa",
+        "viewportModel": "Modello di visualizzazione",
+        "published": "Pubblicato",
+        "hidden": "Nascosto",
+        "status": "Stato: {{status}}",
+        "briefTemplate": "Template iniziale del brief",
+        "styleTemplate": "Template di stile",
+        "questions": "Domande guida",
+        "preprompt": "Modulo di preprompt ottimizzato",
+        "css": "Vincoli CSS",
+        "save": "Salva preset",
+        "delete": "Elimina preset"
+      }
     }
   }
 }
