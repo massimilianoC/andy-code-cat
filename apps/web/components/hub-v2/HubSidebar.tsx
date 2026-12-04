@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { BarChart3, Download, Euro, FileText, Gamepad2, Image, Inbox, Info, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -104,12 +104,18 @@ export function HubSidebar({
         },
     ];
 
+    // Phone: the sections are one scrolling row; keep the open one in view.
+    const navRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        navRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ block: "nearest", inline: "center" });
+    }, [location.tab, location.sub]);
+
     const labelOf = (item: NavItem) =>
         item.location.tab === "dati" ? t(`hub.data.sub.${item.location.sub}`) : t(`hubV2.nav.${item.location.tab as HubTab}`);
 
     return (
-        <aside className="flex min-h-0 w-56 shrink-0 flex-col gap-1 border-0 border-r border-solid border-border bg-card px-2.5 py-3">
-            <div className="mb-2 flex items-center gap-2.5 px-1.5">
+        <aside className="flex min-h-0 w-full min-w-0 max-w-full shrink-0 flex-col gap-1 border-0 border-b border-solid border-border bg-card px-2.5 py-2 md:w-56 md:border-b-0 md:border-r md:py-3">
+            <div className="mb-1 flex items-center gap-2.5 px-1.5 pr-12 md:mb-2 md:pr-1.5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-section-media to-section-arcade text-title-sm font-bold text-white">
                     {(title ?? "?").charAt(0).toUpperCase()}
                 </span>
@@ -118,13 +124,13 @@ export function HubSidebar({
                     {status ? <div className="truncate text-caption">{status}</div> : null}
                 </div>
             </div>
-            <div className="mb-2 px-0.5">
+            <div className="mb-2 hidden px-0.5 md:block">
                 <HubFind panelId={panelId} sectionKey={`${location.tab}.${location.sub ?? ""}`} />
             </div>
-            <div role="navigation" className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
+            <div ref={navRef} role="navigation" className="flex min-h-0 flex-1 flex-row gap-0.5 overflow-x-auto md:flex-col md:overflow-y-auto md:overflow-x-visible">
                 {groups.map((group, gi) => (
-                    <div key={gi} className="flex flex-col gap-0.5">
-                        {group.label ? <div className="mt-3 px-2 pb-1 text-caption font-semibold uppercase tracking-wide text-faint">{group.label}</div> : null}
+                    <div key={gi} className="flex shrink-0 flex-row gap-0.5 md:flex-col">
+                        {group.label ? <div className="mt-3 hidden px-2 pb-1 text-caption md:block font-semibold uppercase tracking-wide text-faint">{group.label}</div> : null}
                         {group.items.map((item) => {
                             const active = isActiveItem(item.location, location);
                             const count = item.key === "costi" ? costLabel : item.count;
@@ -135,16 +141,16 @@ export function HubSidebar({
                                     variant="ghost"
                                     aria-current={active ? "page" : undefined}
                                     className={cn(
-                                        "relative h-9 w-full justify-start gap-2.5 px-1.5 text-body font-normal",
+                                        "relative h-9 w-auto shrink-0 justify-start gap-2 px-1.5 text-body font-normal md:w-full md:gap-2.5",
                                         active ? "bg-primary/15 text-foreground hover:bg-primary/20" : "bg-transparent text-muted-strong hover:bg-surface-2 hover:text-foreground",
                                     )}
                                     onClick={() => onNavigate(item.location)}
                                 >
-                                    {active ? <span className="absolute -left-2.5 top-1.5 h-6 w-0.5 rounded-full bg-primary" /> : null}
+                                    {active ? <span className="absolute -left-2.5 top-1.5 hidden h-6 w-0.5 rounded-full bg-primary md:block" /> : null}
                                     <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md", active ? "bg-primary text-primary-foreground" : item.tile)}>
                                         {item.icon}
                                     </span>
-                                    <span className="flex-1 truncate text-left">{labelOf(item)}</span>
+                                    <span className="flex-1 whitespace-nowrap text-left md:truncate">{labelOf(item)}</span>
                                     {count !== undefined && count !== 0 ? (
                                         <span className={cn("rounded-full px-1.5 text-caption tabular-nums", active ? "bg-primary text-primary-foreground" : "bg-surface-3 text-muted-strong")}>
                                             {count}

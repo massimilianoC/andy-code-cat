@@ -56,7 +56,7 @@ export function ProjectHubDialog({ open, projectId, projectName, location, onNav
             <DialogContent className={layout === "sidebar" ? "w-[min(1260px,calc(100vw-2rem))] max-w-none gap-0 overflow-hidden rounded-xl border border-solid border-border-strong bg-background p-0 shadow-2xl" : "max-w-[min(96vw,90rem)] w-[calc(100vw-2rem)] p-0 overflow-hidden rounded-2xl border border-primary/50 bg-background shadow-[0_0_0_1px_rgba(99,102,241,0.35),0_0_60px_-10px_rgba(99,102,241,0.65),0_24px_80px_-20px_rgba(0,0,0,0.8)]"}>
                 <DialogTitle className="sr-only">{projectName}</DialogTitle>
                 {open ? (
-                    <div className={layout === "sidebar" ? "flex h-[min(860px,calc(100dvh-3rem))] flex-col" : "flex flex-col h-[88vh]"}>
+                    <div className={layout === "sidebar" ? "flex h-[min(860px,calc(100dvh-3rem))] min-w-0 flex-col" : "flex flex-col h-[88vh]"}>
                         {guarded ? <HubDirtyScope state={dirtyState}>{hub}</HubDirtyScope> : hub}
                     </div>
                 ) : null}

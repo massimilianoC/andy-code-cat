@@ -106,7 +106,7 @@ export function ProjectHub({
         const siteHref = facts.publishedUrl ? ownerSiteLink(facts.publishedUrl) : null;
         const sectionTitle = tab === "dati" ? `${t("hubV2.nav.data")} · ${t(`hub.data.sub.${sub ?? "moduli"}`)}` : t(`hubV2.nav.${tab}`);
         return (
-            <div className={cn("flex min-h-0 h-full bg-background text-foreground", className)}>
+            <div className={cn("flex min-h-0 h-full min-w-0 flex-col bg-background text-foreground md:flex-row", className)}>
                 <HubSidebar
                     projectId={projectId}
                     token={token}
@@ -118,7 +118,7 @@ export function ProjectHub({
                     costLabel={facts.totalCostEur ? `€${facts.totalCostEur.toFixed(2)}` : undefined}
                 />
                 <div className="flex min-w-0 flex-1 flex-col">
-                    <div className="flex h-14 shrink-0 items-center gap-3 border-0 border-b border-solid border-border pl-6 pr-20">
+                    <div className="flex h-12 shrink-0 items-center gap-3 border-0 border-b border-solid border-border px-4 md:h-14 md:pl-6 md:pr-20">
                         <h2 className="m-0 truncate text-title font-semibold">{sectionTitle}</h2>
                         <div className="ml-auto flex items-center gap-2">
                             {refreshable && ready ? <LiveRefreshControl live={live} onLiveChange={setLive} onRefresh={refresh} updatedAt={updatedAt} /> : null}
@@ -126,13 +126,13 @@ export function ProjectHub({
                                 <Button asChild variant="ghost" size="bar" className="text-muted-strong">
                                     <a href={siteHref} target="_blank" rel="noopener noreferrer" title={t("hubV2.openSiteTitle")}>
                                         <ExternalLink className="h-4 w-4" />
-                                        {t("hubV2.openSite")}
+                                        <span className="hidden sm:inline">{t("hubV2.openSite")}</span>
                                     </a>
                                 </Button>
                             ) : null}
                         </div>
                     </div>
-                    <div id="hub-panel" className="flex min-h-0 flex-1 flex-col overflow-auto px-6 py-5">
+                    <div id="hub-panel" className="flex min-h-0 flex-1 flex-col overflow-auto px-4 py-4 md:px-6 md:py-5">
                         {panel}
                     </div>
                 </div>
