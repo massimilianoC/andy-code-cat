@@ -265,8 +265,8 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
             throw new BackgroundRunStepError(
                 "BACKGROUND_RUN_BRIEF_UNAVAILABLE",
                 result.warnings?.length
-                    ? `The brief could not be drafted automatically: ${result.warnings.join(" ")}`
-                    : "The brief could not be drafted automatically.",
+                    ? `Il brief non è stato scritto: ${result.warnings.join(" ")}`
+                    : "Il brief non è stato scritto: il modello non ha risposto.",
             );
         }
 

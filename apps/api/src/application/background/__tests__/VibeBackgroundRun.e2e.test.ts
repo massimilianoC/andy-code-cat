@@ -153,6 +153,12 @@ describe("background run — the Vibe flow carried by the worker", () => {
         runId = run.id;
         projectId = run.projectId;
 
+        // "Automatico": the run is pinned at start to the platform default the box shows, so the
+        // brief and the classification run on the same model as the generation (owner, 2026-12-04).
+        const stored = await (await getDb()).collection("background_runs").findOne({ _id: runId as never });
+        expect(stored?.input.provider).toEqual(expect.any(String));
+        expect(stored?.input.model).toEqual(expect.any(String));
+
         const project = await request(app).get(`/v1/projects/${projectId}`)
             .set("Authorization", `Bearer ${token(owner)}`).set("x-project-id", projectId);
         expect(project.status).toBe(200);
@@ -186,7 +192,7 @@ describe("background run — the Vibe flow carried by the worker", () => {
         expect(calls.vibe).toBe(2); // classify + prefill
 
         const db = await getDb();
-        const stored = await db.collection("background_runs").findOne({ _id: runId as never });
+        const stored = await (await getDb()).collection("background_runs").findOne({ _id: runId as never });
         // The run launched through the one launch path, with the brief the prefill drafted.
         // Classification applied the preset it picked, as the home does.
         const project = await db.collection("projects").findOne({ _id: new ObjectId(projectId) });
@@ -273,7 +279,7 @@ describe("background run — the Vibe flow carried by the worker", () => {
         const db = await getDb();
         const admin = await db.collection("users").findOne({ email: "admin@example.com" });
         const adminToken = jwt.sign({ sub: admin!._id.toHexString(), roles: ["superadmin"] }, TEST_JWT_ACCESS_SECRET, { expiresIn: "1h" });
-        const stored = await db.collection("background_runs").findOne({ _id: runId as never });
+        const stored = await (await getDb()).collection("background_runs").findOne({ _id: runId as never });
         const snapshotId = stored!.outputs.snapshot.snapshotId as string;
 
         const res = await request(app)
@@ -302,7 +308,7 @@ describe("background run — the Vibe flow carried by the worker", () => {
 
     it("a site whose data waits for approval ends the run done, unpublished, with a notice to approve — never failed", async () => {
         const db = await getDb();
-        const stored = await db.collection("background_runs").findOne({ _id: runId as never });
+        const stored = await (await getDb()).collection("background_runs").findOne({ _id: runId as never });
         const snapshotId = stored!.outputs.snapshot.snapshotId as string;
         // The generated version reads a data collection the owner has not approved yet.
         await db.collection("preview_snapshots").updateOne({ _id: snapshotId as never }, {

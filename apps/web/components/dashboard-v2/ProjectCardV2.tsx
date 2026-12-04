@@ -55,7 +55,7 @@ export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpe
     const siteHref = project.publishedUrl ? ownerSiteLink(project.publishedUrl) : null;
 
     return (
-        <div className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-border-strong bg-card transition-colors hover:border-primary/60 border-solid">
+        <div data-project-id={project.id} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-border-strong bg-card transition-colors hover:border-primary/60 border-solid data-[returned=true]:ring-2 data-[returned=true]:ring-primary data-[returned=true]:ring-offset-2 data-[returned=true]:ring-offset-background">
             {/* Picture: the whole card is the open target */}
             <Button
                 type="button"
