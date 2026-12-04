@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AdminPageHeader } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/token-store";
 import {
@@ -231,7 +231,7 @@ export default function AdminPresetsPage() {
 
     return (
         <div className="flex flex-col gap-6 max-w-[1460px]">
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="Advanced"
                 title="Presets"
                 description="Project types (landing, website, game, slides…): the categories users start from and the template each one brings to the prompt."

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AdminPageHeader } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/token-store";
 import {
@@ -229,7 +229,7 @@ export default function AdminIntegrationsPage() {
 
     return (
         <div className="max-w-4xl space-y-6">
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="Advanced"
                 title="Media providers"
                 description="API keys for external image, video and LLM services, and the stock-image provider policy. Keys are stored AES-256-GCM encrypted — never in plain text."

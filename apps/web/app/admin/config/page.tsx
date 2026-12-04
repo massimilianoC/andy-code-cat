@@ -11,73 +11,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { AdminPageHeader, NotEnforcedNotice } from "@/components/admin/AdminUi";
-
-// ── Cost policy groups ─────────────────────────────────────────────────────────
-const COST_TYPE_GROUPS: Array<{
-    label: string;
-    note: string;
-    rateField: "tokenRateEurPer1k" | "assetRateEur" | null;
-    rateLabel: string | null;
-    types: Array<{ key: string; label: string }>;
-}> = [
-    {
-        label: "LLM Calls",
-        note: "Token-based cost. OpenRouter reports actual USD cost and it is used directly; SiliconFlow uses token-count estimate.",
-        rateField: "tokenRateEurPer1k",
-        rateLabel: "\u20ac/1k tokens",
-        types: [
-            { key: "llm.chat",           label: "Chat" },
-            { key: "llm.preprompt",      label: "Pre-prompt" },
-            { key: "llm.prompt_opt",     label: "Prompt optimizer" },
-            { key: "llm.template_draft", label: "Template draft" },
-            { key: "llm.embedding",      label: "Embedding" },
-            { key: "llm.background",     label: "Background task" },
-        ],
-    },
-    {
-        label: "Image Generation",
-        note: "Per-asset billing. Provider reports USD per image where available.",
-        rateField: "assetRateEur",
-        rateLabel: "\u20ac/asset",
-        types: [
-            { key: "image.gen",        label: "Image generation" },
-            { key: "image.prompt_opt", label: "Image prompt opt." },
-            { key: "image.suggest",    label: "Image suggestion" },
-        ],
-    },
-    {
-        label: "Video",
-        note: "Per-asset billing.",
-        rateField: "assetRateEur",
-        rateLabel: "\u20ac/asset",
-        types: [{ key: "video.gen", label: "Video generation" }],
-    },
-    {
-        label: "Compute",
-        note: "Internal tasks \u2014 no provider cost. Use fixedFeeEur for a flat charge per execution.",
-        rateField: null,
-        rateLabel: null,
-        types: [
-            { key: "compute.task",    label: "Compute task" },
-            { key: "compute.gpu",     label: "GPU compute" },
-            { key: "compute.lambda",  label: "Lambda" },
-            { key: "compute.storage", label: "Storage" },
-        ],
-    },
-    {
-        label: "Platform Fees",
-        note: "Fixed platform charges. Set fixedFeeEur to the amount billed per transaction.",
-        rateField: null,
-        rateLabel: null,
-        types: [
-            { key: "platform.export", label: "Export" },
-            { key: "platform.domain", label: "Domain" },
-            { key: "platform.event",  label: "Event" },
-            { key: "platform.fixed",  label: "Fixed" },
-        ],
-    },
-];
+import { NotEnforcedNotice } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
+import { COST_TYPE_GROUPS } from "@/components/admin-v2/costPolicy";
+import { useAdminV2 } from "@/components/admin-v2/AdminV2Context";
+import { SaveBar } from "@/components/admin-v2/SaveBar";
+import Link from "next/link";
 
 /** "a, b\nc" → ["a", "b", "c"]: lowercase DNS labels, empty entries dropped. */
 function labelsOf(text: string): string[] {
@@ -139,6 +78,26 @@ export default function AdminConfigPage() {
     const [savedRates, setSavedRates] = useState(false);
     const [ratesError, setRatesError] = useState<string | null>(null);
 
+    // New interface: one save bar for the whole page (it saves only the groups that changed); the
+    // cost policy lives in its own section (Costi e tariffe).
+    const { beta } = useAdminV2();
+    const [savingAll, setSavingAll] = useState(false);
+    const [savedAll, setSavedAll] = useState(false);
+
+    function applyConfig(c: PlatformConfigDto) {
+        setUrlMode(c.publicSites?.urlMode ?? "path");
+        setPublicDomain(c.publicSites?.publicDomain ?? "");
+        setPublicPort(c.publicSites?.publicPort ? String(c.publicSites.publicPort) : "");
+        setShortLinkLabels((c.publicSites?.shortLinkLabels ?? []).join(", "));
+        setReservedLabels((c.publicSites?.reservedLabels ?? []).join(", "));
+        setSitesOrigin(c.publicSites?.sitesOrigin ?? "");
+        applyRunLimits(c);
+        if (c.accessibility) setA11y(c.accessibility);
+        setRegistrationOpen(c.registrationOpen);
+        setEmailVerificationRequired(c.emailVerificationRequired);
+        setDefaultLimits(c.defaultUserLimits ?? {});
+    }
+
     useEffect(() => {
         const token = getToken();
         if (!token) { router.replace("/login"); return; }
@@ -151,17 +110,7 @@ export default function AdminConfigPage() {
             if (configResult.status === "fulfilled") {
                 const c = configResult.value;
                 setConfig(c);
-                setUrlMode(c.publicSites?.urlMode ?? "path");
-                setPublicDomain(c.publicSites?.publicDomain ?? "");
-                setPublicPort(c.publicSites?.publicPort ? String(c.publicSites.publicPort) : "");
-                setShortLinkLabels((c.publicSites?.shortLinkLabels ?? []).join(", "));
-                setReservedLabels((c.publicSites?.reservedLabels ?? []).join(", "));
-                setSitesOrigin(c.publicSites?.sitesOrigin ?? "");
-                applyRunLimits(c);
-                if (c.accessibility) setA11y(c.accessibility);
-                setRegistrationOpen(c.registrationOpen);
-                setEmailVerificationRequired(c.emailVerificationRequired);
-                setDefaultLimits(c.defaultUserLimits ?? {});
+                applyConfig(c);
             } else {
                 setError(configResult.reason instanceof Error ? configResult.reason.message : "Failed to load config");
             }
@@ -307,6 +256,55 @@ export default function AdminConfigPage() {
         }
     }
 
+    // Unsaved groups, compared with the configuration last loaded or saved (new interface only).
+    const sitesDirty = Boolean(config) && (
+        urlMode !== (config?.publicSites?.urlMode ?? "path")
+        || publicDomain !== (config?.publicSites?.publicDomain ?? "")
+        || publicPort !== (config?.publicSites?.publicPort ? String(config.publicSites.publicPort) : "")
+        || shortLinkLabels !== (config?.publicSites?.shortLinkLabels ?? []).join(", ")
+        || reservedLabels !== (config?.publicSites?.reservedLabels ?? []).join(", ")
+        || sitesOrigin !== (config?.publicSites?.sitesOrigin ?? "")
+    );
+    const runsDirty = Boolean(config?.backgroundRuns) && (
+        runLimits.maxPerUser !== String(config?.backgroundRuns?.maxPerUser)
+        || runLimits.poolSize !== String(config?.backgroundRuns?.poolSize)
+        || runLimits.maxCostEur !== String(config?.backgroundRuns?.maxCostEur)
+    );
+    const accessDirty = Boolean(config) && (
+        registrationOpen !== config?.registrationOpen || emailVerificationRequired !== config?.emailVerificationRequired
+    );
+    const a11yDirty = Boolean(config?.accessibility) && JSON.stringify(a11y) !== JSON.stringify(config?.accessibility);
+    const dirtyGroups = [
+        sitesDirty && "Published sites",
+        runsDirty && "Background runs",
+        accessDirty && "Access Control",
+        a11yDirty && "Accessibility",
+    ].filter((group): group is string => Boolean(group));
+
+    async function handleSaveAll() {
+        setSavingAll(true);
+        setSavedAll(false);
+        try {
+            if (sitesDirty) await handleSaveSites();
+            if (runsDirty) await handleSaveRunLimits();
+            if (accessDirty) await handleSave();
+            if (a11yDirty) await handleSaveAccessibility();
+            setSavedAll(true);
+            setTimeout(() => setSavedAll(false), 3000);
+        } finally {
+            setSavingAll(false);
+        }
+    }
+
+    function handleDiscardAll() {
+        if (!config) return;
+        applyConfig(config);
+        setSitesError(null);
+        setRunsError(null);
+        setA11yError(null);
+        setError(null);
+    }
+
     if (loading) return <p className="text-muted-foreground text-sm">Loading…</p>;
 
     function ToggleField({
@@ -342,7 +340,7 @@ export default function AdminConfigPage() {
 
     return (
         <div className="space-y-6">
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="Advanced"
                 title="Platform"
                 description="Installation-wide settings: where published sites live, background-run limits, sign-up and verification, cost policy."
@@ -441,12 +439,14 @@ export default function AdminConfigPage() {
                             </p>
                         </div>
                         {sitesError && <p className="text-destructive text-xs">{sitesError}</p>}
+                        {!beta && (
                         <div className="flex items-center gap-3">
                             <Button size="sm" onClick={handleSaveSites} disabled={savingSites}>
                                 {savingSites ? "Saving…" : "Save published sites"}
                             </Button>
                             {savedSites && <span className="text-xs text-emerald-500">Saved</span>}
                         </div>
+                        )}
                     </CardContent>
                 </Card>
 
@@ -486,12 +486,14 @@ export default function AdminConfigPage() {
                             </div>
                         </div>
                         {runsError && <p className="text-destructive text-xs">{runsError}</p>}
+                        {!beta && (
                         <div className="flex items-center gap-3">
                             <Button size="sm" onClick={handleSaveRunLimits} disabled={savingRuns}>
                                 {savingRuns ? "Saving…" : "Save background runs"}
                             </Button>
                             {savedRuns && <span className="text-xs text-success">Saved</span>}
                         </div>
+                        )}
                     </CardContent>
                 </Card>
 
@@ -562,6 +564,7 @@ export default function AdminConfigPage() {
                             checked={a11y.defaultOnNewProjects}
                             onToggle={() => setA11y((v) => ({ ...v, defaultOnNewProjects: !v.defaultOnNewProjects }))}
                         />
+                        {!beta ? (
                         <div className="flex items-center gap-3">
                             <Button size="sm" onClick={handleSaveAccessibility} disabled={savingA11y}>
                                 {savingA11y ? "Saving…" : "Save accessibility"}
@@ -569,6 +572,7 @@ export default function AdminConfigPage() {
                             {savedA11y && <span className="text-xs text-muted-foreground">Saved</span>}
                             {a11yError && <span className="text-xs text-destructive">{a11yError}</span>}
                         </div>
+                        ) : a11yError ? <p className="text-xs text-destructive">{a11yError}</p> : null}
                     </CardContent>
                 </Card>
 
@@ -643,6 +647,22 @@ export default function AdminConfigPage() {
                 </p>
             )}
 
+            {beta ? (
+                <>
+                    <p className="text-xs text-muted-foreground">
+                        Cost policy (markup, infra share, fees per type): <Link href="/admin/costs" className="text-primary">Costi e tariffe →</Link>
+                    </p>
+                    <SaveBar
+                        dirty={dirtyGroups.length > 0}
+                        saving={savingAll}
+                        saved={savedAll}
+                        detail={dirtyGroups.join(", ")}
+                        onDiscard={handleDiscardAll}
+                        onSave={() => void handleSaveAll()}
+                    />
+                </>
+            ) : (
+            <>
             <div className="flex items-center gap-3">
                 <Button onClick={handleSave} disabled={saving}>
                     {saving ? "Saving…" : "Save Configuration"}
@@ -765,6 +785,8 @@ export default function AdminConfigPage() {
                     {savedRates && <span className="text-sm text-green-400">Saved!</span>}
                 </div>
             </div>
+            </>
+            )}
         </div>
     );
 }

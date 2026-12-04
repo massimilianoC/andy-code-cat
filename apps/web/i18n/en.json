@@ -2152,5 +2152,213 @@
       "chat": "Chat",
       "preview": "Preview"
     }
+  },
+  "adminV2": {
+    "title": "Superadmin",
+    "backToApp": "Back to the app",
+    "loading": "Loading…",
+    "sidebar": {
+      "collapse": "Collapse to icons",
+      "expand": "Expand the sidebar",
+      "openMenu": "Open the superadmin menu",
+      "closeMenu": "Close the menu"
+    },
+    "find": {
+      "placeholder": "Find a function…",
+      "none": "none here",
+      "here": "{{count}} here"
+    },
+    "groups": {
+      "overview": "Overview",
+      "people": "Users and projects",
+      "ai": "AI",
+      "platform": "Platform",
+      "records": "Records"
+    },
+    "sections": {
+      "overview": {
+        "nav": "Overview",
+        "title": "Overview",
+        "hint": "Users, projects, published sites, token use and costs across the installation.",
+        "keywords": "kpi stats roles ai usage recent requests tokens"
+      },
+      "users": {
+        "nav": "Users",
+        "title": "Users",
+        "hint": "Accounts, roles and blocks. Open a user to see their projects, published or not, and their usage.",
+        "keywords": "account roles password block unblock verify email create user limits analytics"
+      },
+      "projects": {
+        "nav": "Projects",
+        "title": "Projects",
+        "hint": "Every project, published or not. Open a project to inspect its content, AI usage and site.",
+        "keywords": "owner site published block site inspect content versions delete project"
+      },
+      "models": {
+        "nav": "Models",
+        "title": "Models",
+        "hint": "Which models the platform may use: providers, activation, defaults and fallbacks per role, generation templates.",
+        "keywords": "llm provider active default fallback template sync seed live"
+      },
+      "prompts": {
+        "nav": "Prompts and pipeline",
+        "title": "Prompts and pipeline",
+        "hint": "What reaches the model at each stage: the model and budget of every pipeline task, the system prompts layered on top, and the attachment limits.",
+        "keywords": "task pipeline system prompt governance layer attachments context temperature tokens"
+      },
+      "presets": {
+        "nav": "Project presets",
+        "title": "Project presets",
+        "hint": "The project templates offered to users: labels, category, output, brief and style templates, AI draft.",
+        "keywords": "template preset category brief style guide questions ai draft"
+      },
+      "settings": {
+        "nav": "Settings",
+        "title": "Settings",
+        "hint": "Installation-wide settings: address of published sites, background-run limits, sign-up and verification, accessibility.",
+        "keywords": "published sites domain subdomain port registration email verification accessibility background limits"
+      },
+      "costs": {
+        "nav": "Costs and rates",
+        "title": "Costs and rates",
+        "hint": "The platform cost ledger and the rates: markup, infra share and fees per transaction type.",
+        "keywords": "ledger costs rates markup infra fees euro tokens images"
+      },
+      "publishing": {
+        "nav": "Publishing",
+        "title": "Publishing",
+        "hint": "What is added to every published site: analytics tags, HTML and JavaScript injections, the cookie banner and the legal pages.",
+        "keywords": "analytics gtm matomo html javascript script cookie banner privacy legal"
+      },
+      "media": {
+        "nav": "Media and API keys",
+        "title": "Media and API keys",
+        "hint": "Keys of the image and video providers and the stock photo policy (primary provider and fallbacks).",
+        "keywords": "api keys pexels pixabay unsplash stock fallback picsum env"
+      },
+      "brand": {
+        "nav": "Platform brand",
+        "title": "Platform brand",
+        "hint": "Platform brand assets, added to every project prompt. Assets marked “Must use” are mandatory in all generations; they apply to all users and come before user and project scope.",
+        "keywords": "asset logo colours document brand upload file"
+      },
+      "emails": {
+        "nav": "Outgoing email",
+        "title": "Outgoing email",
+        "hint": "The log of sent email: status, provider code, masked recipient. Never the message body.",
+        "keywords": "email log failed retry recipient message-id"
+      },
+      "exports": {
+        "nav": "Data exports",
+        "title": "Data exports",
+        "hint": "The register of project data exports: who downloaded which view. Never the content.",
+        "keywords": "export register sha-256 rows download"
+      }
+    },
+    "saveBar": {
+      "unsaved": "Unsaved changes",
+      "discard": "Discard",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Changes saved"
+    },
+    "overview": {
+      "aiTitle": "Platform AI usage",
+      "aiSubtitle": "Spend and recent LLM or image-generation requests.",
+      "roles": "Roles",
+      "kpi": {
+        "users": "Users",
+        "usersSub": "registered accounts",
+        "blocked": "Blocked",
+        "blockedAttention": "needs attention",
+        "blockedClear": "all clear",
+        "projects": "Projects",
+        "projectsSub": "all users",
+        "live": "Sites online",
+        "liveSub": "published",
+        "tokens": "Total tokens",
+        "tokensSub": "all users",
+        "cost": "Cost (ledger)",
+        "costSub_one": "{{count}} transaction ›",
+        "costSub_other": "{{count}} transactions ›"
+      }
+    },
+    "costs": {
+      "loadFailed": "Could not load costs",
+      "ledger": {
+        "title": "Cost ledger",
+        "hint": "single source of truth · all time",
+        "total": "Total cost",
+        "provider": "Provider cost",
+        "infra": "Infra cost",
+        "markup": "Platform markup",
+        "transactions_one": "{{count}} transaction",
+        "transactions_other": "{{count}} transactions",
+        "byType": "By type",
+        "topProjects": "Top projects by cost",
+        "tx_one": "{{count}} tx",
+        "tx_other": "{{count}} tx",
+        "prov": "prov.",
+        "empty": "No costs recorded."
+      },
+      "policy": {
+        "title": "Rates and markup",
+        "hint": "Markup, infra share and fixed fees per transaction type. An empty field inherits the global value. Where the provider reports the actual cost (e.g. OpenRouter) that is the base; for others (e.g. SiliconFlow) cost is estimated from tokens with the configured rate.",
+        "global": "Global values",
+        "globalHint": "Applied to every transaction type unless the table below sets a specific value.",
+        "fields": {
+          "usdToEurRate": "USD → EUR rate",
+          "platformMarkupPct": "Platform markup",
+          "infraCostPct": "Infra share",
+          "textEurPer1kTokens": "€ / 1k tokens (LLM)",
+          "imageEurPerAsset": "€ / image",
+          "videoEurPerAsset": "€ / video"
+        },
+        "col": {
+          "type": "Type",
+          "markup": "Markup %",
+          "infra": "Infra %",
+          "fixed": "Fixed €",
+          "rate": "Rate"
+        },
+        "rateIs": "rate",
+        "inherit": "global",
+        "saveFailed": "Could not save the rates"
+      },
+      "groups": {
+        "llm": "LLM calls",
+        "image": "Image generation",
+        "video": "Video",
+        "compute": "Compute",
+        "platform": "Platform fees"
+      },
+      "groupNotes": {
+        "llm": "Token-based cost. OpenRouter reports actual USD cost and it is used directly; SiliconFlow uses a token-count estimate.",
+        "image": "Per-asset billing. Provider reports USD per image where available.",
+        "video": "Per-asset billing.",
+        "compute": "Internal tasks, no provider cost. Use Fixed € for a flat charge per execution.",
+        "platform": "Fixed platform charges. Fixed € is the amount billed per transaction."
+      },
+      "types": {
+        "llm_chat": "Chat",
+        "llm_preprompt": "Pre-prompt",
+        "llm_prompt_opt": "Prompt optimizer",
+        "llm_template_draft": "Template draft",
+        "llm_embedding": "Embedding",
+        "llm_background": "Background task",
+        "image_gen": "Image generation",
+        "image_prompt_opt": "Image prompt opt.",
+        "image_suggest": "Image suggestion",
+        "video_gen": "Video generation",
+        "compute_task": "Compute task",
+        "compute_gpu": "GPU compute",
+        "compute_lambda": "Lambda",
+        "compute_storage": "Storage",
+        "platform_export": "Export",
+        "platform_domain": "Domain",
+        "platform_event": "Event",
+        "platform_fixed": "Fixed"
+      }
+    }
   }
 }

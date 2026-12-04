@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AdminPageHeader } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
@@ -9,6 +9,8 @@ import { getAdminAiAnalytics, getAdminStats, type PlatformStatsDto } from "@/lib
 import type { AiUsageAnalyticsDto } from "@/lib/api/assets";
 import { getAdminCostDashboard, type AdminCostDashboardDto } from "@/lib/api/cost";
 import AiUsageSummaryPanel from "@/components/AiUsageSummaryPanel";
+import { useAdminV2 } from "@/components/admin-v2/AdminV2Context";
+import { AdminOverview } from "@/components/admin-v2/AdminOverview";
 
 // ── Stat card ──────────────────────────────────────────────────────────────────
 
@@ -120,6 +122,7 @@ export default function AdminDashboardPage() {
     const [costDashboard, setCostDashboard] = useState<AdminCostDashboardDto | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
+    const { beta } = useAdminV2();
 
     useEffect(() => {
         const token = getToken();
@@ -160,12 +163,17 @@ export default function AdminDashboardPage() {
 
     if (!stats) return null;
 
+    // New interface: KPI tiles + AI usage + roles; the cost ledger moves to Costi e tariffe.
+    if (beta) {
+        return <AdminOverview stats={stats} aiAnalytics={aiAnalytics} costDashboard={costDashboard} loading={loading} />;
+    }
+
     const tokenK = ((stats.totalTokensConsumedLifetime ?? 0) / 1000).toFixed(1);
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "2rem", maxWidth: "1400px" }}>
             {/* ── Header ───────────────────────────────────────────────────── */}
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="Manage"
                 title="Overview"
                 description="Users, projects, published sites, token use and costs across the installation."

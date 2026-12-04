@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AdminPageHeader } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { getToken } from "@/lib/token-store";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BrandAssetsManager } from "@/components/brand/BrandAssetsManager";
@@ -17,7 +17,7 @@ export default function AdminBrandPage() {
 
     return (
         <div className="max-w-3xl">
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="Advanced"
                 title="Brand"
                 description={<>Platform brand assets, added to every project prompt as platform-level identity. Assets marked <strong>Must Use</strong> are mandatory in all generations.</>}

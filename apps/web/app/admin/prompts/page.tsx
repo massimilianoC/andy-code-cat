@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense } from "react";
-import { AdminPageHeader, AdminTabs, useTabParam } from "@/components/admin/AdminUi";
+import { AdminTabs, useTabParam } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { GovernanceEditor } from "@/components/admin/governance/GovernanceEditor";
 import { PipelineTasksEditor } from "@/components/admin/prompts/PipelineTasksEditor";
 
@@ -12,7 +13,7 @@ function PromptsContent() {
     const [section, setSection] = useTabParam<Section>(SECTIONS, "tasks");
     return (
         <>
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="AI"
                 title="Prompts"
                 description="What reaches the model at each stage: the model and budget of every pipeline task, the system prompts layered on top of them, and the attachment limits that bound the document context."

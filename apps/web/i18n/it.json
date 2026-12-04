@@ -2152,5 +2152,213 @@
       "chat": "Chat",
       "preview": "Anteprima"
     }
+  },
+  "adminV2": {
+    "title": "Superadmin",
+    "backToApp": "Torna all'app",
+    "loading": "Caricamento…",
+    "sidebar": {
+      "collapse": "Riduci a icone",
+      "expand": "Espandi la barra",
+      "openMenu": "Apri il menu del superadmin",
+      "closeMenu": "Chiudi il menu"
+    },
+    "find": {
+      "placeholder": "Cerca una funzione…",
+      "none": "nessuna qui",
+      "here": "{{count}} qui"
+    },
+    "groups": {
+      "overview": "Panoramica",
+      "people": "Utenti e progetti",
+      "ai": "AI",
+      "platform": "Piattaforma",
+      "records": "Registri"
+    },
+    "sections": {
+      "overview": {
+        "nav": "Panoramica",
+        "title": "Panoramica",
+        "hint": "Utenti, progetti, siti pubblicati, consumo di token e costi di tutta l'installazione.",
+        "keywords": "kpi statistiche ruoli uso ai richieste recenti token"
+      },
+      "users": {
+        "nav": "Utenti",
+        "title": "Utenti",
+        "hint": "Account, ruoli e blocchi. Apri un utente per vedere i suoi progetti, pubblicati o no, e i suoi consumi.",
+        "keywords": "account ruoli password blocca sblocca verifica email crea utente limiti analytics"
+      },
+      "projects": {
+        "nav": "Progetti",
+        "title": "Progetti",
+        "hint": "Tutti i progetti, pubblicati o no. Apri un progetto per ispezionarne il contenuto, l'uso AI e il sito.",
+        "keywords": "proprietario sito pubblicato blocca sito ispeziona contenuto versioni elimina progetto"
+      },
+      "models": {
+        "nav": "Modelli",
+        "title": "Modelli",
+        "hint": "Quali modelli può usare la piattaforma: provider, attivazione, predefiniti e fallback per ruolo, template di generazione.",
+        "keywords": "llm provider attivo predefinito fallback template sync seed live"
+      },
+      "prompts": {
+        "nav": "Prompt e pipeline",
+        "title": "Prompt e pipeline",
+        "hint": "Cosa arriva al modello in ogni fase: modello e budget di ogni task della pipeline, i prompt di sistema sopra di essi e i limiti degli allegati.",
+        "keywords": "task pipeline prompt di sistema governance layer allegati contesto temperatura token"
+      },
+      "presets": {
+        "nav": "Preset di progetto",
+        "title": "Preset di progetto",
+        "hint": "I modelli di progetto offerti agli utenti: etichette, categoria, output, template di brief e stile, bozza con AI.",
+        "keywords": "template preset categoria brief stile domande guida bozza ai"
+      },
+      "settings": {
+        "nav": "Impostazioni",
+        "title": "Impostazioni",
+        "hint": "Impostazioni dell'installazione: indirizzo dei siti pubblicati, limiti delle esecuzioni in background, registrazione e verifica, accessibilità.",
+        "keywords": "siti pubblicati dominio sottodominio porta registrazione verifica email accessibilità background limiti"
+      },
+      "costs": {
+        "nav": "Costi e tariffe",
+        "title": "Costi e tariffe",
+        "hint": "Il registro dei costi della piattaforma e le tariffe: ricarico, quota infrastruttura e commissioni per tipo di transazione.",
+        "keywords": "registro costi tariffe ricarico markup infra commissioni euro token immagini"
+      },
+      "publishing": {
+        "nav": "Pubblicazione",
+        "title": "Pubblicazione",
+        "hint": "Cosa si aggiunge a ogni sito pubblicato: tag di analytics, HTML e JavaScript iniettati, banner cookie e pagine legali.",
+        "keywords": "analytics gtm matomo html javascript script cookie banner privacy legale"
+      },
+      "media": {
+        "nav": "Media e chiavi API",
+        "title": "Media e chiavi API",
+        "hint": "Chiavi dei fornitori di immagini e video e politica delle foto stock (fornitore principale e fallback).",
+        "keywords": "chiavi api pexels pixabay unsplash stock fallback picsum env"
+      },
+      "brand": {
+        "nav": "Brand di piattaforma",
+        "title": "Brand di piattaforma",
+        "hint": "Asset del brand della piattaforma, aggiunti al prompt di ogni progetto. Quelli “Da usare sempre” sono obbligatori in tutte le generazioni; valgono per tutti gli utenti e vengono prima di utente e progetto.",
+        "keywords": "asset logo colori documento brand carica file"
+      },
+      "emails": {
+        "nav": "Email in uscita",
+        "title": "Email in uscita",
+        "hint": "Il registro delle email inviate: stato, codice del provider, destinatario mascherato. Mai il testo del messaggio.",
+        "keywords": "email log registro fallite riprova destinatario message-id"
+      },
+      "exports": {
+        "nav": "Esportazioni dati",
+        "title": "Esportazioni dati",
+        "hint": "Il registro delle esportazioni dei dati dei progetti: chi ha scaricato quale vista. Mai il contenuto.",
+        "keywords": "export esportazioni registro sha-256 righe download"
+      }
+    },
+    "saveBar": {
+      "unsaved": "Modifiche non salvate",
+      "discard": "Annulla",
+      "save": "Salva",
+      "saving": "Salvataggio…",
+      "saved": "Modifiche salvate"
+    },
+    "overview": {
+      "aiTitle": "Uso AI della piattaforma",
+      "aiSubtitle": "Spesa e ultime richieste LLM o di generazione immagini.",
+      "roles": "Ruoli",
+      "kpi": {
+        "users": "Utenti",
+        "usersSub": "account registrati",
+        "blocked": "Bloccati",
+        "blockedAttention": "da controllare",
+        "blockedClear": "nessuno",
+        "projects": "Progetti",
+        "projectsSub": "tutti gli utenti",
+        "live": "Siti online",
+        "liveSub": "pubblicati",
+        "tokens": "Token totali",
+        "tokensSub": "tutti gli utenti",
+        "cost": "Costo (registro)",
+        "costSub_one": "{{count}} transazione ›",
+        "costSub_other": "{{count}} transazioni ›"
+      }
+    },
+    "costs": {
+      "loadFailed": "Impossibile caricare i costi",
+      "ledger": {
+        "title": "Registro costi",
+        "hint": "fonte unica · da sempre",
+        "total": "Costo totale",
+        "provider": "Costo provider",
+        "infra": "Costo infrastruttura",
+        "markup": "Ricarico piattaforma",
+        "transactions_one": "{{count}} transazione",
+        "transactions_other": "{{count}} transazioni",
+        "byType": "Per tipo",
+        "topProjects": "Progetti più costosi",
+        "tx_one": "{{count}} tx",
+        "tx_other": "{{count}} tx",
+        "prov": "prov.",
+        "empty": "Nessun costo registrato."
+      },
+      "policy": {
+        "title": "Tariffe e ricarichi",
+        "hint": "Ricarico, quota infrastruttura e commissioni fisse per tipo di transazione. Un campo vuoto eredita il valore globale. Dove il provider comunica il costo reale (es. OpenRouter) quello è la base; per gli altri (es. SiliconFlow) il costo è stimato dai token con la tariffa configurata.",
+        "global": "Valori globali",
+        "globalHint": "Valgono per tutti i tipi di transazione, salvo un valore specifico nella tabella sotto.",
+        "fields": {
+          "usdToEurRate": "Cambio USD → EUR",
+          "platformMarkupPct": "Ricarico piattaforma",
+          "infraCostPct": "Quota infrastruttura",
+          "textEurPer1kTokens": "€ / 1k token (LLM)",
+          "imageEurPerAsset": "€ / immagine",
+          "videoEurPerAsset": "€ / video"
+        },
+        "col": {
+          "type": "Tipo",
+          "markup": "Ricarico %",
+          "infra": "Infra %",
+          "fixed": "Fisso €",
+          "rate": "Tariffa"
+        },
+        "rateIs": "tariffa",
+        "inherit": "globale",
+        "saveFailed": "Impossibile salvare le tariffe"
+      },
+      "groups": {
+        "llm": "Chiamate LLM",
+        "image": "Generazione immagini",
+        "video": "Video",
+        "compute": "Compute",
+        "platform": "Commissioni di piattaforma"
+      },
+      "groupNotes": {
+        "llm": "Costo a token. OpenRouter comunica il costo reale in USD, usato direttamente; SiliconFlow è stimato dal numero di token.",
+        "image": "Addebito per immagine. Il provider comunica il costo in USD dove disponibile.",
+        "video": "Addebito per video.",
+        "compute": "Task interni, senza costo del provider. Usa il fisso € per un addebito per esecuzione.",
+        "platform": "Commissioni fisse della piattaforma. Il fisso € è l'importo per transazione."
+      },
+      "types": {
+        "llm_chat": "Chat",
+        "llm_preprompt": "Pre-prompt",
+        "llm_prompt_opt": "Ottimizzatore del prompt",
+        "llm_template_draft": "Bozza di template",
+        "llm_embedding": "Embedding",
+        "llm_background": "Task in background",
+        "image_gen": "Generazione immagine",
+        "image_prompt_opt": "Ottimizzazione prompt immagine",
+        "image_suggest": "Suggerimento immagine",
+        "video_gen": "Generazione video",
+        "compute_task": "Task di calcolo",
+        "compute_gpu": "Calcolo GPU",
+        "compute_lambda": "Lambda",
+        "compute_storage": "Archiviazione",
+        "platform_export": "Esportazione",
+        "platform_domain": "Dominio",
+        "platform_event": "Evento",
+        "platform_fixed": "Fisso"
+      }
+    }
   }
 }

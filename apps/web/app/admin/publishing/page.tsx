@@ -1,12 +1,13 @@
 "use client";
 
-import { AdminPageHeader, NotEnforcedNotice } from "@/components/admin/AdminUi";
+import { NotEnforcedNotice } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { GovernanceEditor } from "@/components/admin/governance/GovernanceEditor";
 
 export default function AdminPublishingPage() {
     return (
         <>
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="Advanced"
                 title="Publishing"
                 description="What is added to every published site: analytics tags, HTML and JavaScript injections, the cookie banner and the legal pages."

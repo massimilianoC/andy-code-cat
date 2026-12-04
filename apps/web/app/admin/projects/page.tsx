@@ -31,7 +31,10 @@ import {
 import { cn } from "@/lib/utils";
 import AiUsageSummaryPanel from "@/components/AiUsageSummaryPanel";
 import ProjectVersionsPanel from "@/components/admin/ProjectVersionsPanel";
-import { AdminPageHeader, AdminTabs } from "@/components/admin/AdminUi";
+import { AdminTabs } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
+import { useAdminV2 } from "@/components/admin-v2/AdminV2Context";
+import { useCloseOnEscape } from "@/components/admin-v2/useCloseOnEscape";
 
 type ConfirmAction = "delete-project" | "block-deployment" | "unblock-deployment";
 
@@ -194,10 +197,13 @@ function AdminProjectsContent() {
     }
 
     const totalPages = Math.max(1, Math.ceil(total / limit));
+    // New interface: the panel sits below the global bar and Esc closes it (manual §7).
+    const { beta } = useAdminV2();
+    useCloseOnEscape(beta && selectedProject !== null, () => setSelectedProject(null));
 
     return (
         <div className={cn("", selectedProject && "xl:pr-[42rem]")}>
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="Manage"
                 title="Projects"
                 description={loading
@@ -318,8 +324,8 @@ function AdminProjectsContent() {
             {/* ── Wide project sidebar ─────────────────────────────────────────── */}
             {selectedProject && (
                 <>
-                    <div className="fixed inset-0 bg-black/40 z-30 xl:hidden" onClick={() => setSelectedProject(null)} />
-                    <aside className="fixed top-0 right-0 h-full w-full max-w-xl bg-background border-l border-border z-40 shadow-xl xl:w-[40rem] flex flex-col">
+                    <div className={cn("fixed inset-0 bg-black/40 z-30 xl:hidden", beta && "top-14")} onClick={() => setSelectedProject(null)} />
+                    <aside className={cn("fixed top-0 right-0 h-full w-full max-w-xl bg-background border-l border-border z-40 shadow-xl xl:w-[40rem] flex flex-col", beta && "bottom-0 top-14 h-auto border-0 border-l border-solid border-border-strong")}>
 
                         {/* Sidebar header */}
                         <div className="shrink-0 px-5 py-4 border-b border-border">

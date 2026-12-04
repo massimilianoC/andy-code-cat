@@ -6,7 +6,9 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import type { EmailLogEntryDto, EmailLogSearchInput, ProjectDataExportEntryDto } from "@andy-code-cat/contracts";
-import { AdminPageHeader, AdminTabs, useTabParam } from "@/components/admin/AdminUi";
+import { AdminTabs, useTabParam } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
+import { useAdminV2 } from "@/components/admin-v2/AdminV2Context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,18 +33,22 @@ function when(iso?: string): string {
 
 export default function AdminRecordsPage() {
     const [tab, setTab] = useTabParam<Tab>(TABS, "emails");
+    // New interface: the two tabs are two sidebar sections (Email in uscita, Esportazioni dati).
+    const { beta } = useAdminV2();
     return (
         <>
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="Advanced"
                 title="Records"
                 description="Outgoing e-mail and exports of project data. Metadata only: no message body, no exported content, recipients masked."
             />
-            <AdminTabs<Tab>
-                tabs={[{ id: "emails", label: "E-mail log" }, { id: "exports", label: "Export register" }]}
-                value={tab}
-                onChange={setTab}
-            />
+            {!beta && (
+                <AdminTabs<Tab>
+                    tabs={[{ id: "emails", label: "E-mail log" }, { id: "exports", label: "Export register" }]}
+                    value={tab}
+                    onChange={setTab}
+                />
+            )}
             {tab === "emails" ? <EmailLogPanel /> : <ExportRegisterPanel />}
         </>
     );

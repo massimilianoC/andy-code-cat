@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AdminPageHeader } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/token-store";
 import {
@@ -332,7 +332,7 @@ export default function AdminModelsPage() {
 
     return (
         <div className="flex w-full max-w-none flex-col gap-6">
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="AI"
                 title="Models"
                 description="The providers and models the platform may dispatch to. A model switched off here is refused everywhere (MODEL_NOT_AVAILABLE); which task uses which model is set in Prompts."

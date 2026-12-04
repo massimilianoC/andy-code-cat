@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { AdminPageHeader, AdminTabs, NotEnforcedNotice } from "@/components/admin/AdminUi";
+import { AdminTabs, NotEnforcedNotice } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
+import { useAdminV2 } from "@/components/admin-v2/AdminV2Context";
+import { useCloseOnEscape } from "@/components/admin-v2/useCloseOnEscape";
 import UserAnalyticsPanel from "@/components/admin/UserAnalyticsPanel";
 
 import { useEffect, useState } from "react";
@@ -119,8 +122,11 @@ export default function AdminUsersPage() {
     // "View owner in Users" on /admin/projects links here with ?highlight=<userId>: open that
     // user's detail directly instead of leaving the superadmin to search for them.
     useEffect(() => {
-        const highlighted = new URLSearchParams(window.location.search).get("highlight")?.trim();
+        const params = new URLSearchParams(window.location.search);
+        const highlighted = params.get("highlight")?.trim();
         if (highlighted && /^[A-Za-z0-9_-]{1,64}$/.test(highlighted)) void loadUserDetail(highlighted);
+        // The overview's "Bloccati" tile (new interface) opens the list filtered on blocked users.
+        if (params.get("blocked") === "true") setBlockedFilter("true");
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -279,12 +285,16 @@ export default function AdminUsersPage() {
         }
     }
 
+    // New interface: the panel sits below the global bar and Esc closes it (manual §7).
+    const { beta } = useAdminV2();
+    useCloseOnEscape(beta && selectedUserId !== null, closeSidebar);
+
     const totalPages = result ? Math.ceil(result.total / PAGE_SIZE) : 1;
     const confirmCopy = confirmAction ? getConfirmCopy(confirmAction) : null;
 
     return (
         <div className={cn("relative space-y-6", selectedUserId && "xl:pr-[42rem]")}>
-            <AdminPageHeader
+            <AdminHeader
                 eyebrow="Manage"
                 title="Users"
                 description="Accounts, roles and blocks. Open a user to see their projects — published or not — and their usage."
@@ -425,8 +435,8 @@ export default function AdminUsersPage() {
             {/* ── Wide user sidebar ─────────────────────────────────────────────── */}
             {selectedUserId && (
                 <>
-                    <div className="fixed inset-0 z-30 bg-background/60 backdrop-blur-sm xl:hidden" onClick={closeSidebar} />
-                    <aside className="fixed right-0 top-0 z-40 h-full w-full max-w-xl border-l border-border bg-background shadow-2xl xl:w-[40rem]">
+                    <div className={cn("fixed inset-0 z-30 bg-background/60 backdrop-blur-sm xl:hidden", beta && "top-14")} onClick={closeSidebar} />
+                    <aside className={cn("fixed right-0 top-0 z-40 h-full w-full max-w-xl border-l border-border bg-background shadow-2xl xl:w-[40rem]", beta && "!mt-0 bottom-0 top-14 h-auto border-0 border-l border-solid border-border-strong")}>
                         <div className="flex h-full flex-col">
 
                             {/* Sidebar header */}
