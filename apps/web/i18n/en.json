@@ -795,7 +795,8 @@
       "startFailed": "Could not start the background generation.",
       "reviewLabel": "Review",
       "reviewTitle": "Review: check and confirm the brief before the generation (guided flow). Click to go back to Auto.",
-      "atLimit": "You have {{count}} background generations running (max {{max}}): \"Create with AI\" unlocks as soon as one finishes. In Review you can go on right away."
+      "atLimit": "You have {{count}} background generations running (max {{max}}): \"Create with AI\" unlocks as soon as one finishes. In Review you can go on right away.",
+      "dismiss": "Close"
     }
   },
   "workspace": {
@@ -1864,6 +1865,10 @@
     "beta": {
       "try": "Try the new interface",
       "back": "Back to the classic interface"
+    },
+    "andy": {
+      "working": "Andy is typing",
+      "idle": "Andy"
     }
   },
   "dashboardV2": {

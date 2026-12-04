@@ -795,7 +795,8 @@
       "startFailed": "Non sono riuscito ad avviare la generazione in background.",
       "reviewLabel": "Review",
       "reviewTitle": "Review: rivedi e conferma il brief prima della generazione (flusso guidato). Clicca per tornare ad Auto.",
-      "atLimit": "Hai {{count}} generazioni in background in corso (massimo {{max}}): «Crea con AI» si sblocca appena una finisce. In Review puoi continuare subito."
+      "atLimit": "Hai {{count}} generazioni in background in corso (massimo {{max}}): «Crea con AI» si sblocca appena una finisce. In Review puoi continuare subito.",
+      "dismiss": "Chiudi"
     }
   },
   "workspace": {
@@ -1864,6 +1865,10 @@
     "beta": {
       "try": "Prova la nuova interfaccia",
       "back": "Torna all'interfaccia classica"
+    },
+    "andy": {
+      "working": "Andy sta scrivendo",
+      "idle": "Andy"
     }
   },
   "dashboardV2": {

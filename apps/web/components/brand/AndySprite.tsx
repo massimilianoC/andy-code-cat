@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { TYPING_FRAME_MS, typingHoldMs } from "@/lib/andy/andyTiming";
 
 /**
  * Andy, the 8-bit cat of the home (UI_DESIGN_SYSTEM.md §5 AndySprite). Drawn in code as a stand-in
@@ -97,6 +99,24 @@ function draw(ctx: CanvasRenderingContext2D, scale: number, state: "idle" | "typ
 
 export function AndySprite({ state = "idle", scale = 3, className }: { state?: "idle" | "typing"; scale?: number; className?: string }) {
     const ref = useRef<HTMLCanvasElement>(null);
+    const { t: tr } = useTranslation();
+    // What Andy shows: he starts typing with the run and, when it ends, finishes at least four
+    // pages (owner, 2026-12-04) before going back to licking his paw.
+    const [shown, setShown] = useState<"idle" | "typing">(state);
+    const typingSince = useRef<number | null>(state === "typing" ? Date.now() : null);
+    useEffect(() => {
+        if (state === "typing") {
+            if (typingSince.current === null) typingSince.current = Date.now();
+            setShown("typing");
+            return;
+        }
+        if (typingSince.current === null) { setShown("idle"); return; }
+        const timer = window.setTimeout(() => {
+            typingSince.current = null;
+            setShown("idle");
+        }, typingHoldMs(typingSince.current, Date.now()));
+        return () => window.clearTimeout(timer);
+    }, [state]);
 
     useEffect(() => {
         const canvas = ref.current;
@@ -105,11 +125,11 @@ export function AndySprite({ state = "idle", scale = 3, className }: { state?: "
         ctx.imageSmoothingEnabled = false;
         const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
         let t = 0;
-        draw(ctx, scale, state, t);
+        draw(ctx, scale, shown, t);
         if (reduced) return;
-        const timer = window.setInterval(() => draw(ctx, scale, state, ++t), state === "typing" ? 110 : 140);
+        const timer = window.setInterval(() => draw(ctx, scale, shown, ++t), shown === "typing" ? TYPING_FRAME_MS : 140);
         return () => window.clearInterval(timer);
-    }, [state, scale]);
+    }, [shown, scale]);
 
     return (
         <canvas
@@ -118,7 +138,7 @@ export function AndySprite({ state = "idle", scale = 3, className }: { state?: "
             height={H * scale}
             className={className}
             role="img"
-            aria-label={state === "typing" ? "Andy sta scrivendo" : "Andy"}
+            aria-label={shown === "typing" ? tr("shell.andy.working") : tr("shell.andy.idle")}
         />
     );
 }

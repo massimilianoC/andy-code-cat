@@ -342,6 +342,12 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
     // auto-approved, generation, publish — and the notification manager follows it.
     const [autoMode, setAutoMode] = useState(true);
     const [backgroundStarted, setBackgroundStarted] = useState<string | null>(null);
+    // The "started in background" notice is a confirmation, not a state: it closes itself after 10 s.
+    useEffect(() => {
+        if (!backgroundStarted) return;
+        const timer = setTimeout(() => setBackgroundStarted(null), 10_000);
+        return () => clearTimeout(timer);
+    }, [backgroundStarted]);
 
     useEffect(() => {
         setAutoMode(readAutoModePreference());
@@ -1365,9 +1371,20 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                 {backgroundStarted && (
                     <div
                         role="status"
-                        className="mt-3 rounded-lg border border-primary/40 bg-primary/10 p-3 text-center text-sm text-foreground"
+                        className="mt-3 flex items-start gap-2 rounded-lg border border-solid border-primary/40 bg-primary/10 p-3 text-sm text-foreground"
                     >
-                        {t("vibecore.autoMode.started", { prompt: backgroundStarted })}
+                        <span className="flex-1 text-center">{t("vibecore.autoMode.started", { prompt: backgroundStarted })}</span>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setBackgroundStarted(null)}
+                            aria-label={t("vibecore.autoMode.dismiss")}
+                            title={t("vibecore.autoMode.dismiss")}
+                            className="-m-1 h-7 w-7 shrink-0 bg-transparent text-muted-foreground hover:text-foreground"
+                        >
+                            <X className="h-4 w-4" />
+                        </Button>
                     </div>
                 )}
 
