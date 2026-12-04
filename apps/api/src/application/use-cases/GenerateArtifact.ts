@@ -54,6 +54,7 @@ import {
     tryBuildSectionContextOpts,
 } from "../llm/llmMessageBuilder";
 import { buildFormattedReply, tryParseStructuredJson } from "../llm/llmParser";
+import { fillMissingMedia } from "../media/missingMediaPlaceholder";
 import { applyFocusPatch } from "../llm/llmPatchMerger";
 import { assertPromptTraceParity } from "../llm/promptTraceParity";
 import {
@@ -1174,6 +1175,23 @@ export class GenerateArtifact {
                     level: "error",
                     status: "failure",
                     metadata: { error: mediaError instanceof Error ? mediaError.message : String(mediaError) },
+                });
+            }
+        }
+        // Images no source could fill become a neutral placeholder: a missing photo must never cost
+        // the whole generation (the version could not be activated with asset://media/* left in it).
+        if (!generationParseError && (structured.artifacts?.html || structured.artifacts?.css)) {
+            const missing = fillMissingMedia(structured.artifacts);
+            if (missing.filledKeys.length > 0) {
+                structured = { ...structured, artifacts: missing.artifacts };
+                console.warn(`[llm] ${missing.filledKeys.length} image(s) not found, neutral placeholder used: ${missing.filledKeys.join(", ")}`);
+                ExecutionLogger.instance.emit({
+                    projectId: input.projectId,
+                    domain: "system",
+                    eventType: "artifact_media_placeholder_used",
+                    level: "warn",
+                    status: "success",
+                    metadata: { mediaKeys: missing.filledKeys },
                 });
             }
         }

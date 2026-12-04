@@ -11,6 +11,7 @@ export interface AdminSnapshotSummary {
     conversationId: string;
     sourceMessageId?: string;
     parentSnapshotId?: string;
+    versionNumber?: number;
     isActive: boolean;
     createdAt: Date;
     activatedAt?: Date;
@@ -26,6 +27,7 @@ export class AdminListProjectSnapshots {
             conversationId: s.conversationId,
             sourceMessageId: s.sourceMessageId,
             parentSnapshotId: s.parentSnapshotId,
+            versionNumber: s.versionNumber,
             isActive: s.isActive,
             createdAt: s.createdAt,
             activatedAt: s.activatedAt,

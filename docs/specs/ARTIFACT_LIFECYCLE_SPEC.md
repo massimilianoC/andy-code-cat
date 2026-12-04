@@ -105,9 +105,17 @@ payloads that were not authored by the model is a defect.
 is saved, the active version is unchanged, and the failure is surfaced as an error (not as an
 assistant reply).
 
-**AL-011** — Version numbering is derived from the **seed chain**, never from list position or
-creation order. Position-based numbering misrepresents history the moment a branch exists, and
-renumbers surviving versions when one is deleted.
+**AL-011** — Version numbering is never derived from list position: position-based numbering
+misrepresents history the moment a branch exists, and renumbers surviving versions when one is
+deleted.
+
+*Revised 2026-12-04 (owner): two versions never share a number.* Chain depth gave a branch from an
+old version the same number as the version it diverged from ("v2" twice). The number is now
+`versionNumber`, given by the server when the version is saved: the project's next number from an
+atomic counter (`project_version_counters`), unique, increasing, never reused or renumbered (a
+deleted version leaves a gap). Versions saved before it are numbered once, in creation order,
+on the project's first list or save. The lineage stays in `parentSnapshotId`; the chain depth is
+only the display fallback for a response without numbers.
 
 ---
 

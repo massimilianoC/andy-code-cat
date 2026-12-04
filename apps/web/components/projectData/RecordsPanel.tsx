@@ -28,6 +28,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useHubDirty, useHubGuardedClose } from "@/components/hub-v2/hubDirty";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -438,6 +439,10 @@ function RecordEditorDialog({
     const definition = collection.definition;
     const [values, setValues] = useState<RecordFormValues>(() => formValuesOf(definition, record ?? undefined));
     const [status, setStatus] = useState<RecordStatus>(record?.status ?? "draft");
+    // Inside the new Project Hub, a dismiss (Esc, outside click) with edits asks first.
+    const [initial] = useState(() => JSON.stringify([values, status]));
+    useHubDirty(JSON.stringify([values, status]) !== initial);
+    const dismiss = useHubGuardedClose(onClose);
     const [issues, setIssues] = useState<FieldIssues>({});
     const [formError, setFormError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
@@ -509,7 +514,7 @@ function RecordEditorDialog({
     const set = (key: string, value: string | boolean) => setValues((current) => ({ ...current, [key]: value }));
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <Dialog open onOpenChange={(open) => !open && dismiss()}>
             <DialogContent className="max-w-2xl w-[calc(100vw-2rem)]">
                 <form className="grid gap-4" onSubmit={(event) => void save(event)} noValidate>
                     <DialogHeader>
@@ -648,6 +653,10 @@ function CollectionDialog({
     const [mode, setMode] = useState<"blueprint" | "custom">(editing ? "custom" : "blueprint");
     const [blueprint, setBlueprint] = useState<RecordBlueprintId | null>(null);
     const [draft, setDraft] = useState(() => draftOf(editing?.definition, t("projectRecords.defaultTitleField")));
+    // Inside the new Project Hub, a dismiss (Esc, outside click) with edits asks first.
+    const [initialDraft] = useState(() => JSON.stringify(draft));
+    useHubDirty(JSON.stringify(draft) !== initialDraft || blueprint !== null);
+    const dismiss = useHubGuardedClose(onClose);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const takenIds = collections.map((collection) => collection.definition.id);
@@ -732,7 +741,7 @@ function CollectionDialog({
     const titleCandidates = draft.fields.filter((field) => field.type === "text" && field.required);
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <Dialog open onOpenChange={(open) => !open && dismiss()}>
             <DialogContent className="max-w-3xl w-[calc(100vw-2rem)]">
                 <form className="grid gap-4" onSubmit={(event) => void save(event)} noValidate>
                     <DialogHeader>

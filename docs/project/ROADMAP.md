@@ -359,6 +359,30 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
 - Superadmin backend fixes ([SUPER_ADMIN_SPEC.md](../specs/SUPER_ADMIN_SPEC.md) TODO list); real-cost ledger.
 - Container hardening (non-root, `cap_drop`, `no-new-privileges`).
 - Artifact scanner stress batch (not a priority); site-mirror to Hostinger (last).
+- TODO (owner 2026-12-04): **the contact form does not work** (found on a local background-run
+  site, "Dolci Stelle"). First findings: the generated page has the platform slot
+  `<div data-andy-form="contact">`, but in the workspace preview `window.Andy` is undefined — the
+  platform runtime is not injected, so the slot stays empty (no fields); one resource answers 404.
+  The runtime is meant to be delivered in the preview too ([ANDY_RUNTIME.md](../specs/ANDY_RUNTIME.md)).
+  To check: preview injection path (both interfaces), the published site and the ZIP, and whether
+  it is local-only (the local publish origin on port 80 does not answer) or also on office-01.
+- TODO (owner 2026-12-04): **Arcade graphic review** — a more 8/16-bit look for casual games, with a nod
+  to retro consoles and the open-source Raspberry Pi retro-console projects (RetroPie, Batocera,
+  Recalbox, EmulationStation themes). First step: two or three HTML mockup proposals of the shelf, the
+  game card and the pause menu, before any code. References collected: EmulationStation themes
+  (Batocera wiki "Themes"; RetroPie `es-theme-pixel`; "Art Book Next" for RetroPie/Batocera/ES-DE);
+  NES.css (MIT, CSS only; its pixel icons are Nintendo-owned, so not reusable; Press Start 2P covers
+  Latin only). Constraint: own art and names only, no recreation of an existing console UI.
+- TODO (owner 2026-12-04): **KIOSK mode** — a branded Arcade for in-store or trade-fair experiences.
+  Same dynamics as the Arcade (shelf, gamepad/touch runtime, leaderboard), but every game carries the
+  customer's brand: characters, PNG assets, colours, template, phrases, product and character names,
+  themes. Game types to be defined (short casual formats suited to a stand). Game development stays
+  free-form, but the brand kit overrides the generated theme and is protected against prompt
+  injection: brand values are data the platform applies after generation, never instructions the
+  model may rewrite. A KIOSK configuration panel per signed-in user (each user owns their kiosk:
+  brand kit, game list, kiosk lock/attract screen). Spec to write before code
+  (`docs/specs/KIOSK_MODE.md`). Market references: white-label trade-show game vendors (Interacty,
+  Peek & Poke, Made for Arcade, BeeLiked) and the Rive/Blynk airport kiosk case.
 
 ## Future Candidate Backlog
 

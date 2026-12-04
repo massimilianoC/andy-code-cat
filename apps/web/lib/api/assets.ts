@@ -269,6 +269,8 @@ export interface RegenerateMediaByKeyInput {
     targetSelector?: string;
     targetMode?: "foreground" | "background";
     scope?: "project" | "user";
+    /** Search to use when the key has no stored request (a placeholder of an image never found). */
+    fallbackQuery?: string;
 }
 
 export interface RegenerateMediaByKeyResult extends RegenerateStockProjectImageResult {

@@ -1,21 +1,22 @@
 "use client";
 
-import { AdminPageHeader, NotEnforcedNotice } from "@/components/admin/AdminUi";
+import { useTranslation } from "react-i18next";
+import { NotEnforcedNotice } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { GovernanceEditor } from "@/components/admin/governance/GovernanceEditor";
 
 export default function AdminPublishingPage() {
+    const { t } = useTranslation();
     return (
         <>
-            <AdminPageHeader
-                eyebrow="Advanced"
-                title="Publishing"
-                description="What is added to every published site: analytics tags, HTML and JavaScript injections, the cookie banner and the legal pages."
+            <AdminHeader
+                eyebrow={t("adminPages.config.eyebrow")}
+                title={t("adminV2.sections.publishing.title")}
+                description={t("adminPages.publishing.description")}
             />
             <div className="mb-5">
-                <NotEnforcedNotice label="To do">
-                    Cookie banner and legal pages are kept as they are. To be reviewed for GDPR compliance (consent
-                    before any tracking tag, records of consent) together with the superadmin inspections of user
-                    projects — see the TODO list in SUPER_ADMIN_SPEC.md.
+                <NotEnforcedNotice label={t("adminPages.publishing.todo")}>
+                    {t("adminPages.publishing.notice")}
                 </NotEnforcedNotice>
             </div>
             <GovernanceEditor tabs={["analytics", "html", "scripts", "legal"]} scope="publishing" />

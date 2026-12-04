@@ -1,4 +1,5 @@
 import type { ZodError } from "zod";
+import { validationUserMessage } from "./validationMessage";
 
 export interface HttpErrorOptions {
     statusCode: number;
@@ -51,7 +52,7 @@ export function normalizeHttpError(error: unknown): NormalizedHttpError {
             statusCode: 400,
             code: "VALIDATION_ERROR",
             message: "Request validation failed",
-            userMessage: "Alcuni campi della richiesta non sono validi.",
+            userMessage: validationUserMessage(error.issues),
             details: error.flatten(),
         };
     }

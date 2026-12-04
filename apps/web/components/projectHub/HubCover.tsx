@@ -1,5 +1,6 @@
 "use client";
 
+import { useHubDirty } from "@/components/hub-v2/hubDirty";
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ImageIcon, RotateCcw, Sparkles, Upload, Images } from "lucide-react";
@@ -43,6 +44,8 @@ export function HubCover({ projectId, token, active, projectName, coverAssetId, 
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
     const fileRef = useRef<HTMLInputElement>(null);
+    // A typed, not yet generated cover prompt is unsaved input (new interface only).
+    useHubDirty(mode === "generate" && prompt.trim().length > 0);
 
     // The image shown: the chosen asset, else the automatic screenshot.
     useEffect(() => {

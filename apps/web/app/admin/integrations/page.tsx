@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AdminPageHeader } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import {
     listServiceKeys,
@@ -65,6 +66,7 @@ const FALLBACK_PROVIDER_OPTIONS: { value: StockProviderId; label: string }[] = [
 ];
 
 export default function AdminIntegrationsPage() {
+    const { t } = useTranslation();
     const router = useRouter();
     const [keys, setKeys] = useState<ServiceApiKeyDto[]>([]);
     const [envStatus, setEnvStatus] = useState<EnvKeyStatusDto | null>(null);
@@ -113,8 +115,8 @@ export default function AdminIntegrationsPage() {
             const [ks] = await Promise.all([listServiceKeys(token)]);
             setKeys(ks.keys);
             const msg = result.seeded.length > 0
-                ? `Seeded: ${result.seeded.join(", ")}${result.skipped.length > 0 ? ` | Skipped: ${result.skipped.join(", ")}` : ""}`
-                : `Nothing to seed. ${result.skipped.join(", ")}`;
+                ? t("adminPages.media.seeded", { list: result.seeded.join(", ") }) + (result.skipped.length > 0 ? t("adminPages.media.seededSkipped", { list: result.skipped.join(", ") }) : "")
+                : t("adminPages.media.nothingToSeed", { list: result.skipped.join(", ") });
             setSeedResult(msg);
             setTimeout(() => setSeedResult(null), 5000);
         } catch (e) {
@@ -185,7 +187,7 @@ export default function AdminIntegrationsPage() {
     async function handleDelete(id: string) {
         const token = getToken();
         if (!token) return;
-        if (!confirm("Delete this API key?")) return;
+        if (!confirm(t("adminPages.media.confirmDelete"))) return;
         try {
             await deleteServiceKey(token, id);
             setKeys((prev) => prev.filter((k) => k.id !== id));
@@ -223,25 +225,25 @@ export default function AdminIntegrationsPage() {
 
     if (loading) {
         return (
-            <div className="p-8 text-muted-foreground text-sm">Loading integrations…</div>
+            <div className="p-8 text-muted-foreground text-sm">{t("adminPages.media.loading")}</div>
         );
     }
 
     return (
         <div className="max-w-4xl space-y-6">
-            <AdminPageHeader
-                eyebrow="Advanced"
-                title="Media providers"
-                description="API keys for external image, video and LLM services, and the stock-image provider policy. Keys are stored AES-256-GCM encrypted — never in plain text."
+            <AdminHeader
+                eyebrow={t("adminPages.config.eyebrow")}
+                title={t("adminV2.sections.media.title")}
+                description={t("adminPages.media.description")}
             />
 
             {/* Env status strip */}
             {envStatus && (
                 <Card>
                     <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-medium">Environment keys (read-only, from .env)</CardTitle>
+                        <CardTitle className="text-sm font-medium">{t("adminPages.media.env.title")}</CardTitle>
                         <CardDescription className="text-xs">
-                            Keys loaded from environment variables. DB keys take priority over these.
+                            {t("adminPages.media.env.desc")}
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -268,7 +270,7 @@ export default function AdminIntegrationsPage() {
 
             {saved && (
                 <div className="rounded-md bg-primary/10 border border-primary/30 px-4 py-2 text-sm text-foreground">
-                    Saved successfully.
+                    {t("adminPages.media.savedOk")}
                 </div>
             )}
 
@@ -282,21 +284,21 @@ export default function AdminIntegrationsPage() {
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-3">
                     <div>
-                        <CardTitle className="text-sm font-medium">Stored keys ({keys.length})</CardTitle>
-                        <CardDescription className="text-xs">Encrypted in MongoDB. Masked preview only.</CardDescription>
+                        <CardTitle className="text-sm font-medium">{t("adminPages.media.stored.title", { count: keys.length })}</CardTitle>
+                        <CardDescription className="text-xs">{t("adminPages.media.stored.desc")}</CardDescription>
                     </div>
                     <div className="flex gap-2">
                         <Button size="sm" variant="outline" disabled={seeding} onClick={handleSeedFromEnv}>
-                            {seeding ? "Seeding…" : "Seed from env"}
+                            {seeding ? t("adminPages.media.stored.seeding") : t("adminPages.media.stored.seed")}
                         </Button>
                         <Button size="sm" onClick={() => { setShowForm(true); setDraft(EMPTY_DRAFT); }}>
-                            + Add key
+                            {t("adminPages.media.stored.add")}
                         </Button>
                     </div>
                 </CardHeader>
                 <CardContent>
                     {keys.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">No stored keys yet. Add one to override env keys.</p>
+                        <p className="text-sm text-muted-foreground">{t("adminPages.media.stored.empty")}</p>
                     ) : (
                         <div className="space-y-2">
                             {keys.map((key) => (
@@ -319,15 +321,15 @@ export default function AdminIntegrationsPage() {
                                         <div className="flex items-center gap-2 w-full mt-1">
                                             <Input
                                                 className="h-7 text-xs font-mono flex-1"
-                                                placeholder="New API key…"
+                                                placeholder={t("adminPages.media.stored.newKeyPlaceholder")}
                                                 value={newKeyValue}
                                                 onChange={(e) => setNewKeyValue(e.target.value)}
                                             />
                                             <Button size="sm" disabled={saving || !newKeyValue.trim()} onClick={() => handleReKey(key.id)}>
-                                                {saving ? "…" : "Save"}
+                                                {saving ? "…" : t("adminPages.common.save")}
                                             </Button>
                                             <Button size="sm" variant="ghost" onClick={() => { setReKeyId(null); setNewKeyValue(""); }}>
-                                                Cancel
+                                                {t("adminPages.common.cancel")}
                                             </Button>
                                         </div>
                                     ) : (
@@ -338,7 +340,7 @@ export default function AdminIntegrationsPage() {
                                                 className="text-xs h-7"
                                                 onClick={() => handleToggleDefault(key)}
                                             >
-                                                {key.isDefault ? "Default" : "Set default"}
+                                                {key.isDefault ? t("adminPages.common.default") : t("adminPages.common.setDefault")}
                                             </Button>
                                             <Button
                                                 size="sm"
@@ -346,13 +348,13 @@ export default function AdminIntegrationsPage() {
                                                 className="text-xs h-7"
                                                 onClick={() => handleToggleEnabled(key)}
                                             >
-                                                {key.enabled ? "Enabled" : "Disabled"}
+                                                {key.enabled ? t("adminPages.media.stored.enabled") : t("adminPages.media.stored.disabled")}
                                             </Button>
                                             <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => { setReKeyId(key.id); setNewKeyValue(""); }}>
-                                                Re-key
+                                                {t("adminPages.media.stored.reKey")}
                                             </Button>
                                             <Button size="sm" variant="destructive" className="text-xs h-7" onClick={() => handleDelete(key.id)}>
-                                                Delete
+                                                {t("adminPages.common.delete")}
                                             </Button>
                                         </div>
                                     )}
@@ -367,29 +369,27 @@ export default function AdminIntegrationsPage() {
             {mediaPolicy && (
                 <Card>
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-medium">Stock provider policy</CardTitle>
+                        <CardTitle className="text-sm font-medium">{t("adminPages.media.policy.title")}</CardTitle>
                         <CardDescription className="text-xs">
-                            Controls which stock image provider is used when generating artifacts.
-                            The primary provider is used first; fallbacks kick in only if it fails (when fallback is enabled).
-                            Changing the primary provider does not require a new API key — use Integration Hub above to manage keys.
+                            {t("adminPages.media.policy.desc")}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div className="space-y-1.5">
-                                <Label className="text-xs">Primary provider</Label>
+                                <Label className="text-xs">{t("adminPages.media.policy.primary")}</Label>
                                 <select
                                     className="w-full h-8 rounded-md border border-input bg-background px-3 text-sm text-foreground"
                                     value={mediaPolicy.primaryProvider}
                                     onChange={(e) => setMediaPolicy((p) => p ? { ...p, primaryProvider: e.target.value as StockProviderId } : p)}
                                 >
                                     {STOCK_PROVIDER_OPTIONS.map((opt) => (
-                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                        <option key={opt.value} value={opt.value}>{t(`adminPages.media.stock.${opt.value}`, { defaultValue: opt.label })}</option>
                                     ))}
                                 </select>
                             </div>
                             <div className="space-y-1.5">
-                                <Label className="text-xs">Fallback providers (order matters)</Label>
+                                <Label className="text-xs">{t("adminPages.media.policy.fallbacks")}</Label>
                                 <div className="flex flex-wrap gap-2">
                                     {FALLBACK_PROVIDER_OPTIONS
                                         .filter((opt) => opt.value !== mediaPolicy.primaryProvider)
@@ -408,7 +408,7 @@ export default function AdminIntegrationsPage() {
                                                             return { ...p, fallbackProviders: next };
                                                         })}
                                                     />
-                                                    {opt.label}
+                                                    {t(`adminPages.media.fallbackOpt.${opt.value}`, { defaultValue: opt.label })}
                                                 </label>
                                             );
                                         })}
@@ -422,7 +422,7 @@ export default function AdminIntegrationsPage() {
                                     checked={mediaPolicy.fallbackEnabled}
                                     onChange={(e) => setMediaPolicy((p) => p ? { ...p, fallbackEnabled: e.target.checked } : p)}
                                 />
-                                <span className="text-xs">Enable fallback (if primary fails, try next)</span>
+                                <span className="text-xs">{t("adminPages.media.policy.enableFallback")}</span>
                             </label>
                             <label className="flex items-center gap-2 cursor-pointer">
                                 <input
@@ -430,20 +430,19 @@ export default function AdminIntegrationsPage() {
                                     checked={mediaPolicy.allowPicsumFallback}
                                     onChange={(e) => setMediaPolicy((p) => p ? { ...p, allowPicsumFallback: e.target.checked } : p)}
                                 />
-                                <span className="text-xs">Allow Picsum as last-resort fallback</span>
+                                <span className="text-xs">{t("adminPages.media.policy.allowPicsum")}</span>
                             </label>
                         </div>
                         <div className="flex items-center gap-3 pt-1">
                             <Button size="sm" disabled={savingPolicy} onClick={handleSaveMediaPolicy}>
-                                {savingPolicy ? "Saving…" : "Save policy"}
+                                {savingPolicy ? t("adminPages.common.saving") : t("adminPages.media.policy.save")}
                             </Button>
                             {policySaved && (
-                                <span className="text-xs text-muted-foreground">Saved.</span>
+                                <span className="text-xs text-muted-foreground">{t("adminPages.media.policy.saved")}</span>
                             )}
                         </div>
                         <p className="text-[11px] text-muted-foreground">
-                            Note: fallback is only used during full artifact generation, not during Edit-mode image regeneration.
-                            If the primary provider fails in Edit mode the action fails explicitly.
+                            {t("adminPages.media.policy.note")}
                         </p>
                     </CardContent>
                 </Card>
@@ -453,9 +452,9 @@ export default function AdminIntegrationsPage() {
             {showForm && (
                 <Card>
                     <CardHeader className="pb-3">
-                        <CardTitle className="text-sm font-medium">Add new key</CardTitle>
+                        <CardTitle className="text-sm font-medium">{t("adminPages.media.form.title")}</CardTitle>
                         <CardDescription className="text-xs">
-                            Quick-fill with a preset or enter manually.
+                            {t("adminPages.media.form.desc")}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -476,7 +475,7 @@ export default function AdminIntegrationsPage() {
                         <Separator />
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
-                                <Label className="text-xs">Service slug</Label>
+                                <Label className="text-xs">{t("adminPages.media.form.service")}</Label>
                                 <Input
                                     className="h-8 text-sm"
                                     placeholder="pexels"
@@ -485,10 +484,10 @@ export default function AdminIntegrationsPage() {
                                 />
                             </div>
                             <div className="space-y-1">
-                                <Label className="text-xs">Label</Label>
+                                <Label className="text-xs">{t("adminPages.media.form.label")}</Label>
                                 <Input
                                     className="h-8 text-sm"
-                                    placeholder="Pexels (main)"
+                                    placeholder={t("adminPages.media.form.labelPlaceholder")}
                                     value={draft.label}
                                     onChange={(e) => setDraft((d) => ({ ...d, label: e.target.value }))}
                                 />
@@ -496,23 +495,23 @@ export default function AdminIntegrationsPage() {
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
-                                <Label className="text-xs">Category</Label>
+                                <Label className="text-xs">{t("adminPages.media.form.category")}</Label>
                                 <select
                                     className="w-full h-8 rounded-md border border-input bg-background px-3 text-sm text-foreground"
                                     value={draft.category}
                                     onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value as ServiceCategory }))}
                                 >
                                     {CATEGORY_OPTIONS.map((c) => (
-                                        <option key={c.value} value={c.value}>{c.label}</option>
+                                        <option key={c.value} value={c.value}>{t(`adminPages.media.category.${c.value}`, { defaultValue: c.label })}</option>
                                     ))}
                                 </select>
                             </div>
                             <div className="space-y-1 col-span-1">
-                                <Label className="text-xs">API key (plain-text — encrypted before storing)</Label>
+                                <Label className="text-xs">{t("adminPages.media.form.key")}</Label>
                                 <Input
                                     className="h-8 text-sm font-mono"
                                     type="password"
-                                    placeholder="Paste your API key…"
+                                    placeholder={t("adminPages.media.form.keyPlaceholder")}
                                     value={draft.plaintextKey}
                                     onChange={(e) => setDraft((d) => ({ ...d, plaintextKey: e.target.value }))}
                                 />
@@ -525,7 +524,7 @@ export default function AdminIntegrationsPage() {
                                     checked={draft.enabled}
                                     onChange={(e) => setDraft((d) => ({ ...d, enabled: e.target.checked }))}
                                 />
-                                Enabled
+                                {t("adminPages.media.form.enabled")}
                             </label>
                             <label className="flex items-center gap-2 cursor-pointer">
                                 <input
@@ -533,7 +532,7 @@ export default function AdminIntegrationsPage() {
                                     checked={draft.supportsVideo}
                                     onChange={(e) => setDraft((d) => ({ ...d, supportsVideo: e.target.checked }))}
                                 />
-                                Supports video
+                                {t("adminPages.media.form.video")}
                             </label>
                             <label className="flex items-center gap-2 cursor-pointer">
                                 <input
@@ -541,7 +540,7 @@ export default function AdminIntegrationsPage() {
                                     checked={draft.isDefault}
                                     onChange={(e) => setDraft((d) => ({ ...d, isDefault: e.target.checked }))}
                                 />
-                                Set as default
+                                {t("adminPages.media.form.default")}
                             </label>
                         </div>
                         <div className="flex gap-3 pt-1">
@@ -550,10 +549,10 @@ export default function AdminIntegrationsPage() {
                                 disabled={saving || !draft.service || !draft.label || !draft.plaintextKey}
                                 onClick={handleCreate}
                             >
-                                {saving ? "Saving…" : "Save key"}
+                                {saving ? t("adminPages.common.saving") : t("adminPages.media.form.save")}
                             </Button>
                             <Button size="sm" variant="ghost" onClick={() => setShowForm(false)}>
-                                Cancel
+                                {t("adminPages.common.cancel")}
                             </Button>
                         </div>
                     </CardContent>

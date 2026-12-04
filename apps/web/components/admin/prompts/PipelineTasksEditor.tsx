@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import {
     getAdminConfig,
@@ -58,6 +59,7 @@ function emptyTask(key: string): PromptTaskSettingDto {
  * what the System prompts editor saves (docs/specs/SUPER_ADMIN_SPEC.md, "Information architecture").
  */
 export function PipelineTasksEditor() {
+    const { t } = useTranslation();
     const router = useRouter();
     const [token, setToken] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
@@ -106,13 +108,13 @@ export function PipelineTasksEditor() {
     const hasChanges = JSON.stringify(currentTasks()) !== savedSnapshot;
 
     useEffect(() => {
-        const t = getToken();
-        if (!t) { router.replace("/login"); return; }
-        setToken(t);
+        const authToken = getToken();
+        if (!authToken) { router.replace("/login"); return; }
+        setToken(authToken);
         void Promise.all([
-            getAdminConfig(t),
-            getAdminLlmRegistry(t),
-            getAdminPromptRegistry(t),
+            getAdminConfig(authToken),
+            getAdminLlmRegistry(authToken),
+            getAdminPromptRegistry(authToken),
         ]).then(([cfg, registry, promptRegistry]) => {
             const productSettings = cfg.governanceByProduct?.[DEFAULT_PRODUCT_KEY]?.promptTaskSettings ?? {};
             const nextProviders = registry.providers ?? [];
@@ -142,7 +144,7 @@ export function PipelineTasksEditor() {
                 [PROJECT_MODE_GENERATE_TASK_KEY]: nextProjectModeGenerate,
             }));
         })
-        .catch(() => setError("Unable to load the configuration."))
+        .catch(() => setError(t("adminPages.prompts.tasks.loadFailed")))
         .finally(() => setLoading(false));
     }, [router]);
 
@@ -171,7 +173,7 @@ export function PipelineTasksEditor() {
             setSavedSnapshot(JSON.stringify(payload));
             setTimeout(() => setSuccess(false), 3000);
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Save failed.");
+            setError(err instanceof Error ? err.message : t("adminPages.prompts.tasks.saveFailed"));
         } finally {
             setSaving(false);
         }
@@ -190,16 +192,16 @@ export function PipelineTasksEditor() {
             {/* ── VibeCore section ─────────────────────────────────────────── */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-base">Vibe — prompt analysis</CardTitle>
+                    <CardTitle className="text-base">{t("adminPages.prompts.tasks.vibe.title")}</CardTitle>
                     <CardDescription>
-                        The two stages that read the user's prompt before anything is generated.
+                        {t("adminPages.prompts.tasks.vibe.desc")}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-0">
                     <PromptTaskSettingsCard
-                        title="Layer Φ — intent classification (vibe_intent_classify)"
-                        description="Picks the template (templateId) and the format hint. A fast model, temperature 0."
-                        helperText="Use a fast, instruction-following model. The canonical preset-selection contract (procedure + annotated catalog) is always appended by the backend after this template and cannot be overridden."
+                        title={t("adminPages.prompts.tasks.classify.title")}
+                        description={t("adminPages.prompts.tasks.classify.desc")}
+                        helperText={t("adminPages.prompts.tasks.classify.help")}
                         value={classifyTask}
                         providers={providers}
                         onFieldChange={(field, value) =>
@@ -210,9 +212,9 @@ export function PipelineTasksEditor() {
                         routingOnly={registryTasks[CLASSIFY_TASK_KEY]?.operatorSlotId === undefined}
                     />
                     <PromptTaskSettingsCard
-                        title="Brief prefill (vibe_intent_prefill)"
-                        description="Chooses the preset from the same catalog as Vibe and drafts the whole Guided brief: structure, content, features, interactions, visuals, constraints and success criteria."
-                        helperText="The backend always prepends the current contract and catalog: this override is advisory and cannot narrow the schema. Keep at least 6,000 tokens — the full 19-field brief needs ~2,100–5,800 output tokens, and below that the descriptive fields are cut short."
+                        title={t("adminPages.prompts.tasks.prefill.title")}
+                        description={t("adminPages.prompts.tasks.prefill.desc")}
+                        helperText={t("adminPages.prompts.tasks.prefill.help")}
                         value={prefillTask}
                         providers={providers}
                         onFieldChange={(field, value) =>
@@ -228,16 +230,16 @@ export function PipelineTasksEditor() {
             {/* ── Guided Mode pipeline section ─────────────────────────────── */}
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-base">Guided and Project generation</CardTitle>
+                    <CardTitle className="text-base">{t("adminPages.prompts.tasks.guided.title")}</CardTitle>
                     <CardDescription>
-                        The stages that turn the brief into a structured prompt and generate the site.
+                        {t("adminPages.prompts.tasks.guided.desc")}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-0">
                     <PromptTaskSettingsCard
-                        title="Brief optimization (zero_effort_optimize)"
-                        description="Turns the normalized brief into a detailed, structured generation prompt."
-                        helperText="Use a model that follows complex instructions. Moderate temperature (0.6–0.8). 32,000 tokens by default so optimized prompts are not cut short."
+                        title={t("adminPages.prompts.tasks.optimize.title")}
+                        description={t("adminPages.prompts.tasks.optimize.desc")}
+                        helperText={t("adminPages.prompts.tasks.optimize.help")}
                         value={optimizeTask}
                         providers={providers}
                         onFieldChange={(field, value) =>
@@ -248,9 +250,9 @@ export function PipelineTasksEditor() {
                         routingOnly={registryTasks[OPTIMIZE_TASK_KEY]?.operatorSlotId === undefined}
                     />
                     <PromptTaskSettingsCard
-                        title="Guided generation (zero_effort_generate)"
-                        description="Generates the full HTML/CSS/JS site from the optimized prompt (direct Guided flow)."
-                        helperText="Use a long-context model. Low temperature (0.3–0.6). Suggested token budget: 10,000–16,000."
+                        title={t("adminPages.prompts.tasks.generate.title")}
+                        description={t("adminPages.prompts.tasks.generate.desc")}
+                        helperText={t("adminPages.prompts.tasks.generate.help")}
                         value={generateTask}
                         providers={providers}
                         onFieldChange={(field, value) =>
@@ -261,9 +263,9 @@ export function PipelineTasksEditor() {
                         routingOnly={registryTasks[GENERATE_TASK_KEY]?.operatorSlotId === undefined}
                     />
                     <PromptTaskSettingsCard
-                        title="Vibe generation (vibe_mode_generate)"
-                        description="Generates the site for projects started from Vibe (including Auto background runs and the launch page)."
-                        helperText="Use a long-context model. Low temperature. Suggested token budget: 10,000–16,000."
+                        title={t("adminPages.prompts.tasks.vibeGenerate.title")}
+                        description={t("adminPages.prompts.tasks.vibeGenerate.desc")}
+                        helperText={t("adminPages.prompts.tasks.longContextHelp")}
                         value={vibeGenerateTask}
                         providers={providers}
                         onFieldChange={(field, value) =>
@@ -274,9 +276,9 @@ export function PipelineTasksEditor() {
                         routingOnly={registryTasks[VIBE_GENERATE_TASK_KEY]?.operatorSlotId === undefined}
                     />
                     <PromptTaskSettingsCard
-                        title="Project generation (god_mode_generate)"
-                        description="Generates the site for projects started from Project mode or from the workspace with auto-templating."
-                        helperText="Use a long-context model. Low temperature. Suggested token budget: 10,000–16,000."
+                        title={t("adminPages.prompts.tasks.projectGenerate.title")}
+                        description={t("adminPages.prompts.tasks.projectGenerate.desc")}
+                        helperText={t("adminPages.prompts.tasks.longContextHelp")}
                         value={projectModeGenerateTask}
                         providers={providers}
                         onFieldChange={(field, value) =>
@@ -296,14 +298,14 @@ export function PipelineTasksEditor() {
             )}
             {success && (
                 <div className="rounded-md border border-success/40 bg-success/10 px-4 py-2 text-sm text-success">
-                    Pipeline tasks saved.
+                    {t("adminPages.prompts.tasks.saved")}
                 </div>
             )}
 
             <div className="sticky bottom-0 z-10 -mx-1 flex items-center justify-end gap-3 border-t border-border bg-background/95 px-1 py-3 backdrop-blur">
-                {hasChanges && <span className="text-xs text-muted-foreground">Unsaved changes</span>}
+                {hasChanges && <span className="text-xs text-muted-foreground">{t("adminPages.common.unsavedChanges")}</span>}
                 <Button onClick={handleSave} disabled={saving || !hasChanges}>
-                    {saving ? "Saving…" : "Save pipeline tasks"}
+                    {saving ? t("adminPages.common.saving") : t("adminPages.prompts.tasks.save")}
                 </Button>
             </div>
         </div>

@@ -39,6 +39,7 @@ exports[`POST /preview-snapshots — characterisation > 201 a second version con
   },
   "serviceManifest": null,
   "updatedAt": "undefined",
+  "versionNumber": 2,
 }
 `;
 
@@ -90,5 +91,6 @@ exports[`POST /preview-snapshots — characterisation > 201 creates, normalises,
     "structuredParseValid": true,
   },
   "updatedAt": "undefined",
+  "versionNumber": 1,
 }
 `;

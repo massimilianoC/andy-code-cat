@@ -1,7 +1,9 @@
 "use client";
 
 import { Suspense } from "react";
-import { AdminPageHeader, AdminTabs, useTabParam } from "@/components/admin/AdminUi";
+import { useTranslation } from "react-i18next";
+import { AdminTabs, useTabParam } from "@/components/admin/AdminUi";
+import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { GovernanceEditor } from "@/components/admin/governance/GovernanceEditor";
 import { PipelineTasksEditor } from "@/components/admin/prompts/PipelineTasksEditor";
 
@@ -9,19 +11,20 @@ const SECTIONS = ["tasks", "system", "attachments"] as const;
 type Section = (typeof SECTIONS)[number];
 
 function PromptsContent() {
+    const { t } = useTranslation();
     const [section, setSection] = useTabParam<Section>(SECTIONS, "tasks");
     return (
         <>
-            <AdminPageHeader
-                eyebrow="AI"
-                title="Prompts"
-                description="What reaches the model at each stage: the model and budget of every pipeline task, the system prompts layered on top of them, and the attachment limits that bound the document context."
+            <AdminHeader
+                eyebrow={t("adminV2.groups.ai")}
+                title={t("adminV2.sections.prompts.title")}
+                description={t("adminPages.prompts.description")}
             />
             <AdminTabs<Section>
                 tabs={[
-                    { id: "tasks", label: "Pipeline tasks" },
-                    { id: "system", label: "System prompts" },
-                    { id: "attachments", label: "Attachments & context" },
+                    { id: "tasks", label: t("adminPages.prompts.tabs.tasks") },
+                    { id: "system", label: t("adminPages.prompts.tabs.system") },
+                    { id: "attachments", label: t("adminPages.prompts.tabs.attachments") },
                 ]}
                 value={section}
                 onChange={setSection}

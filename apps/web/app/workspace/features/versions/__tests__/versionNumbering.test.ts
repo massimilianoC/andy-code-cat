@@ -81,3 +81,14 @@ describe("buildVersionIndex — AL-011", () => {
         expect(index.get("s2")).toBe(2);
     });
 });
+
+describe("buildVersionIndex with server numbers (owner, 2026-12-04)", () => {
+    it("uses the server's number, so a branch from an old version is not a second v2", () => {
+        const index = buildVersionIndex([
+            { id: "a", createdAt: "2026-12-01T10:00:00Z", versionNumber: 1 },
+            { id: "b", parentSnapshotId: "a", createdAt: "2026-12-01T11:00:00Z", versionNumber: 2 },
+            { id: "c", parentSnapshotId: "a", createdAt: "2026-12-01T12:00:00Z", versionNumber: 3 },
+        ]);
+        expect([index.get("a"), index.get("b"), index.get("c")]).toEqual([1, 2, 3]);
+    });
+});

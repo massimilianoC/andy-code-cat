@@ -4,7 +4,7 @@
  * storage, and the model rewrites the artifact as before. A version that does not fit the selected
  * model's context is refused before the provider is called, with the numbers the workspace needs.
  */
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -88,6 +88,11 @@ async function activeSnapshot() {
 }
 
 describe("whole-version context for follow-ups", () => {
+    // A worker is "running" for the API (heartbeat), as in a deployed stack.
+    beforeEach(async () => {
+        const { MongoWorkerHeartbeat } = await import("../../../../infra/repositories/MongoWorkerHeartbeat");
+        await new MongoWorkerHeartbeat().beat("test-worker");
+    });
     beforeAll(async () => {
         mongod = await MongoMemoryServer.create();
         process.env.MONGODB_URI = mongod.getUri();

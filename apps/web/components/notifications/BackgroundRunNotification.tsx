@@ -104,7 +104,7 @@ export function BackgroundRunNotificationBody({ run }: { run: BackgroundRunDto }
             <div className="mt-1 space-y-1.5">
                 <div className="text-xs text-muted-foreground">
                     {run.status === "queued"
-                        ? t("notifications.backgroundRun.queued")
+                        ? t(run.waitingForWorker ? "notifications.backgroundRun.waitingForWorker" : "notifications.backgroundRun.queued")
                         : t("notifications.backgroundRun.step", { number: progress.stepNumber, total: backgroundRunStepCount(run.kind), label: stepLabel })}
                     {run.cancelRequested ? ` · ${t("notifications.backgroundRun.cancelling")}` : ""}
                 </div>
