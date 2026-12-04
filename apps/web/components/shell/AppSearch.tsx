@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderOpen, LayoutTemplate, Search } from "lucide-react";
+import { FolderOpen, LayoutTemplate, Search, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { searchEntries, type SearchEntry } from "./searchEntries";
@@ -102,12 +102,14 @@ export function AppSearch({ entries, onPick }: AppSearchProps) {
                             >
                                 {entry.kind === "project" ? (
                                     <FolderOpen className="h-4 w-4 text-faint" />
+                                ) : entry.kind === "admin" ? (
+                                    <ShieldCheck className="h-4 w-4 text-faint" />
                                 ) : (
                                     <LayoutTemplate className="h-4 w-4 text-faint" />
                                 )}
                                 <span className="flex-1 truncate text-left">{entry.label}</span>
                                 <span className="text-caption text-faint">
-                                    {entry.kind === "project" ? t("shell.search.project") : t("shell.search.template")}
+                                    {t(`shell.search.${entry.kind}`)}
                                 </span>
                             </Button>
                         ))

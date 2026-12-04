@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeSection, ADMIN_SECTIONS } from "../adminSections";
+import { activeSection, ADMIN_SECTIONS, adminSearchEntries } from "../adminSections";
 import { cleanPerType } from "../costPolicy";
 
 describe("admin sections", () => {
@@ -34,3 +34,14 @@ describe("cost policy", () => {
         expect(cleanPerType({ "llm.chat": { markupPct: 0.1, infraPct: undefined }, "image.gen": {} })).toEqual({ "llm.chat": { markupPct: 0.1 } });
     });
 });
+
+describe("adminSearchEntries", () => {
+    it("turns every section into an admin search entry pointing at its page", () => {
+        const entries = adminSearchEntries((key) => `L:${key}`, (key) => `K:${key}`);
+        expect(entries).toHaveLength(ADMIN_SECTIONS.length);
+        expect(entries.every((e) => e.kind === "admin")).toBe(true);
+        expect(entries.find((e) => e.label === "L:users")).toMatchObject({ id: "/admin/users", keywords: "K:users" });
+        expect(entries.find((e) => e.label === "L:exports")?.id).toBe("/admin/records?tab=exports");
+    });
+});
+

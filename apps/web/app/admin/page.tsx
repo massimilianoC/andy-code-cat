@@ -5,7 +5,10 @@ import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
-import { getAdminAiAnalytics, getAdminStats, type PlatformStatsDto } from "@/lib/api/admin";
+import { getAdminAiAnalytics, getAdminStats, listAdminDeployments, type PlatformStatsDto } from "@/lib/api/admin";
+import { getLlmProviders } from "@/lib/api/llm";
+import { searchEmailLog } from "@/lib/api/adminRecords";
+import { costPeriodFrom, pagedCount, type CostPeriod, type WatchInput } from "@/components/admin-v2/overviewWatch";
 import type { AiUsageAnalyticsDto } from "@/lib/api/assets";
 import { getAdminCostDashboard, type AdminCostDashboardDto } from "@/lib/api/cost";
 import AiUsageSummaryPanel from "@/components/AiUsageSummaryPanel";
@@ -123,6 +126,38 @@ export default function AdminDashboardPage() {
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const { beta } = useAdminV2();
+    // New interface only: cost period of the overview and the "Da guardare" sources.
+    const [costPeriod, setCostPeriod] = useState<CostPeriod>("all");
+    const [watch, setWatch] = useState<Omit<WatchInput, "blockedUsers" | "failedImages"> | null>(null);
+
+    useEffect(() => {
+        const token = getToken();
+        if (!beta || !token) return;
+        let live = true;
+        Promise.allSettled([
+            searchEmailLog(token, { status: "failed", limit: 100 }),
+            listAdminDeployments(token, { page: 1, limit: 100 }),
+            // The provider status the generation itself uses (key configured or not).
+            getLlmProviders(token),
+        ]).then(([emails, deployments, registry]) => {
+            if (!live) return;
+            setWatch({
+                failedEmails: emails.status === "fulfilled" ? pagedCount(emails.value.items.length, Boolean(emails.value.nextBefore)) : null,
+                blockedSites: deployments.status === "fulfilled"
+                    ? pagedCount(deployments.value.deployments.filter((d) => d.isAdminBlocked).length, deployments.value.total > deployments.value.deployments.length)
+                    : null,
+                providersWithoutKey: registry.status === "fulfilled"
+                    ? registry.value.providers.filter((p) => p.isActive && p.requiresKey && !p.hasApiKeyConfigured).map((p) => p.provider)
+                    : null,
+            });
+        });
+        return () => { live = false; };
+    }, [beta]);
+
+    const changeCostPeriod = (period: CostPeriod) => {
+        setCostPeriod(period);
+        getAdminCostDashboard(costPeriodFrom(period)).then(setCostDashboard).catch(() => setCostDashboard(null));
+    };
 
     useEffect(() => {
         const token = getToken();
@@ -165,7 +200,17 @@ export default function AdminDashboardPage() {
 
     // New interface: KPI tiles + AI usage + roles; the cost ledger moves to Costi e tariffe.
     if (beta) {
-        return <AdminOverview stats={stats} aiAnalytics={aiAnalytics} costDashboard={costDashboard} loading={loading} />;
+        return (
+            <AdminOverview
+                stats={stats}
+                aiAnalytics={aiAnalytics}
+                costDashboard={costDashboard}
+                loading={loading}
+                costPeriod={costPeriod}
+                onCostPeriod={changeCostPeriod}
+                watch={watch ? { ...watch, blockedUsers: stats.blockedUsers, failedImages: aiAnalytics?.totals.failedImages ?? null } : null}
+            />
+        );
     }
 
     const tokenK = ((stats.totalTokensConsumedLifetime ?? 0) / 1000).toFixed(1);

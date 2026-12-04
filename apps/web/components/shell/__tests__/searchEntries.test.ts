@@ -24,4 +24,14 @@ describe("searchEntries", () => {
         ];
         expect(searchEntries(list, "studio").map((e) => e.id)).toEqual(["b", "a"]);
     });
+
+    it("ranks admin sections with templates and finds them by keyword after name matches", () => {
+        const list: SearchEntry[] = [
+            { kind: "admin", id: "/admin/users", label: "Utenti", keywords: "account ruoli password" },
+            { kind: "project", id: "p", label: "Utenti felici" },
+            { kind: "admin", id: "/admin/config", label: "Impostazioni", keywords: "utenti limiti" },
+        ];
+        expect(searchEntries(list, "utenti").map((e) => e.id)).toEqual(["p", "/admin/users", "/admin/config"]);
+        expect(searchEntries(list, "password").map((e) => e.id)).toEqual(["/admin/users"]);
+    });
 });

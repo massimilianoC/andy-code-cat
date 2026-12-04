@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { SearchEntry } from "@/components/shell/searchEntries";
 import {
     Cpu,
     Download,
@@ -101,4 +102,9 @@ export function isSectionActive(section: AdminSection, pathname: string, tab: st
 
 export function activeSection(pathname: string, tab: string | null): AdminSection | undefined {
     return ADMIN_SECTIONS.find((section) => isSectionActive(section, pathname, tab));
+}
+
+/** The sections as entries of the global search (⌘K), for superadmins. */
+export function adminSearchEntries(label: (key: AdminSectionKey) => string, keywords?: (key: AdminSectionKey) => string): SearchEntry[] {
+    return ADMIN_SECTIONS.map((section) => ({ kind: "admin" as const, id: section.href, label: label(section.key), keywords: keywords?.(section.key) }));
 }

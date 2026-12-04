@@ -1847,7 +1847,8 @@
       "placeholder": "Cerca progetti e template…",
       "empty": "Nessun risultato",
       "project": "Progetto",
-      "template": "Template"
+      "template": "Template",
+      "admin": "Superadmin"
     },
     "expert": {
       "title": "Esperto",
@@ -2369,7 +2370,30 @@
         "tokensSub": "tutti gli utenti",
         "cost": "Costo (registro)",
         "costSub_one": "{{count}} transazione ›",
-        "costSub_other": "{{count}} transazioni ›"
+        "costSub_other": "{{count}} transazioni ›",
+        "costSubPeriod_one": "{{count}} transazione · {{period}} ›",
+        "costSubPeriod_other": "{{count}} transazioni · {{period}} ›"
+      },
+      "period": {
+        "label": "Periodo dei costi",
+        "7d": "7 giorni",
+        "30d": "30 giorni",
+        "all": "Sempre"
+      },
+      "watch": {
+        "title": "Da guardare",
+        "none": "Niente da segnalare.",
+        "atLeast": "almeno {{count}}",
+        "keys_one": "Un provider attivo senza chiave API: {{names}}",
+        "keys_other": "{{count}} provider attivi senza chiave API: {{names}}",
+        "emails_one": "{{shown}} email non consegnata",
+        "emails_other": "{{shown}} email non consegnate",
+        "users_one": "{{shown}} utente bloccato",
+        "users_other": "{{shown}} utenti bloccati",
+        "sites_one": "{{shown}} sito bloccato dall'amministratore",
+        "sites_other": "{{shown}} siti bloccati dall'amministratore",
+        "images_one": "{{shown}} immagine non generata",
+        "images_other": "{{shown}} immagini non generate"
       }
     },
     "costs": {

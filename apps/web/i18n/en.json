@@ -1847,7 +1847,8 @@
       "placeholder": "Search projects and templates…",
       "empty": "No results",
       "project": "Project",
-      "template": "Template"
+      "template": "Template",
+      "admin": "Superadmin"
     },
     "expert": {
       "title": "Expert",
@@ -2369,7 +2370,30 @@
         "tokensSub": "all users",
         "cost": "Cost (ledger)",
         "costSub_one": "{{count}} transaction ›",
-        "costSub_other": "{{count}} transactions ›"
+        "costSub_other": "{{count}} transactions ›",
+        "costSubPeriod_one": "{{count}} transaction · {{period}} ›",
+        "costSubPeriod_other": "{{count}} transactions · {{period}} ›"
+      },
+      "period": {
+        "label": "Cost period",
+        "7d": "7 days",
+        "30d": "30 days",
+        "all": "All time"
+      },
+      "watch": {
+        "title": "Needs a look",
+        "none": "Nothing to report.",
+        "atLeast": "at least {{count}}",
+        "keys_one": "One active provider without an API key: {{names}}",
+        "keys_other": "{{count}} active providers without an API key: {{names}}",
+        "emails_one": "{{shown}} e-mail not delivered",
+        "emails_other": "{{shown}} e-mails not delivered",
+        "users_one": "{{shown}} blocked user",
+        "users_other": "{{shown}} blocked users",
+        "sites_one": "{{shown}} site blocked by the admin",
+        "sites_other": "{{shown}} sites blocked by the admin",
+        "images_one": "{{shown}} image not generated",
+        "images_other": "{{shown}} images not generated"
       }
     },
     "costs": {

@@ -3,12 +3,14 @@
 import Link from "next/link";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
-import { Ban, Euro, FolderKanban, Globe, Users, Zap } from "lucide-react";
+import { AlertTriangle, Ban, ChevronRight, Euro, FolderKanban, Globe, ImageOff, KeyRound, Mail, Users, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import AiUsageSummaryPanel from "@/components/AiUsageSummaryPanel";
 import type { PlatformStatsDto } from "@/lib/api/admin";
 import type { AiUsageAnalyticsDto } from "@/lib/api/assets";
 import type { AdminCostDashboardDto } from "@/lib/api/cost";
 import { cn } from "@/lib/utils";
+import { buildWatchItems, COST_PERIODS, type CostPeriod, type WatchInput, type WatchKey } from "./overviewWatch";
 
 interface Kpi {
     key: string;
@@ -54,19 +56,28 @@ function KpiTile({ kpi, label }: { kpi: Kpi; label: string }) {
 /**
  * Panoramica of the new console: one row of clickable KPI tiles (the full cost ledger lives in
  * Costi e tariffe; here only its total, linked), the platform AI usage panel (same component as
- * the classic overview) and the role distribution. The quick-access cards of the classic overview
- * are not repeated: the sidebar and the find box reach every section.
+ * the classic overview), the role distribution and "Da guardare" (things that need a look, from
+ * the existing APIs only). The cost period applies to the cost ledger, the only source with a date
+ * range. The quick-access cards of the classic overview are not repeated: the sidebar, the find box
+ * and ⌘K reach every section.
  */
 export function AdminOverview({
     stats,
     aiAnalytics,
     costDashboard,
     loading,
+    costPeriod = "all",
+    onCostPeriod,
+    watch,
 }: {
     stats: PlatformStatsDto;
     aiAnalytics: AiUsageAnalyticsDto | null;
     costDashboard: AdminCostDashboardDto | null;
     loading: boolean;
+    costPeriod?: CostPeriod;
+    onCostPeriod?: (period: CostPeriod) => void;
+    /** Null while the sources load. */
+    watch?: WatchInput | null;
 }) {
     const { t } = useTranslation();
     const tokens = stats.totalTokensConsumedLifetime ?? 0;
@@ -89,7 +100,9 @@ export function AdminOverview({
             key: "cost",
             icon: Euro,
             value: `€ ${costDashboard.summary.totalEur.toFixed(2)}`,
-            sub: t("adminV2.overview.kpi.costSub", { count: costDashboard.summary.txCount }),
+            sub: costPeriod === "all"
+                ? t("adminV2.overview.kpi.costSub", { count: costDashboard.summary.txCount })
+                : t("adminV2.overview.kpi.costSubPeriod", { count: costDashboard.summary.txCount, period: t(`adminV2.overview.period.${costPeriod}`) }),
             href: "/admin/costs",
         });
     }
@@ -98,6 +111,26 @@ export function AdminOverview({
 
     return (
         <div className="flex max-w-[1400px] flex-col gap-6">
+            {onCostPeriod ? (
+                <div className="-mb-3 flex items-center justify-end gap-2">
+                    <span className="text-caption text-faint">{t("adminV2.overview.period.label")}</span>
+                    <div role="group" aria-label={t("adminV2.overview.period.label")} className="flex rounded-md border border-solid border-border-strong bg-card p-0.5">
+                        {COST_PERIODS.map((period) => (
+                            <Button
+                                key={period}
+                                type="button"
+                                size="xs"
+                                variant="ghost"
+                                aria-pressed={costPeriod === period}
+                                className={cn("h-6 px-2.5", costPeriod === period ? "bg-surface-3 text-foreground" : "bg-transparent text-muted-strong")}
+                                onClick={() => onCostPeriod(period)}
+                            >
+                                {t(`adminV2.overview.period.${period}`)}
+                            </Button>
+                        ))}
+                    </div>
+                </div>
+            ) : null}
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
                 {kpis.map((kpi) => (
                     <KpiTile key={kpi.key} kpi={kpi} label={t(`adminV2.overview.kpi.${kpi.key}`)} />
@@ -110,6 +143,8 @@ export function AdminOverview({
                 analytics={aiAnalytics}
                 loading={loading}
             />
+
+            {watch !== undefined ? <WatchBox input={watch} /> : null}
 
             <section className="rounded-lg border border-solid border-border-strong bg-card px-4 py-3">
                 <h2 className="m-0 mb-2 text-caption font-semibold uppercase tracking-wide text-faint">{t("adminV2.overview.roles")}</h2>
@@ -127,5 +162,58 @@ export function AdminOverview({
                 </div>
             </section>
         </div>
+    );
+}
+
+const WATCH_ICON: Record<WatchKey, ComponentType<{ className?: string }>> = {
+    keys: KeyRound,
+    emails: Mail,
+    users: Ban,
+    sites: AlertTriangle,
+    images: ImageOff,
+};
+
+/** "Da guardare": each line says what and how many, and opens the section where it is handled. */
+function WatchBox({ input }: { input: WatchInput | null }) {
+    const { t } = useTranslation();
+    const items = input ? buildWatchItems(input) : null;
+    return (
+        <section className="rounded-lg border border-solid border-border-strong bg-card px-4 py-3">
+            <h2 className="m-0 mb-2 text-caption font-semibold uppercase tracking-wide text-faint">{t("adminV2.overview.watch.title")}</h2>
+            {items === null ? (
+                <p className="m-0 text-label text-muted-foreground">{t("adminV2.loading")}</p>
+            ) : items.length === 0 ? (
+                <p className="m-0 text-label text-muted-foreground">{t("adminV2.overview.watch.none")}</p>
+            ) : (
+                <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                    {items.map((item) => {
+                        const Icon = WATCH_ICON[item.key];
+                        const text = t(`adminV2.overview.watch.${item.key}`, {
+                            count: item.count,
+                            shown: item.more ? t("adminV2.overview.watch.atLeast", { count: item.count }) : String(item.count),
+                            names: item.names?.join(", ") ?? "",
+                        });
+                        const body = (
+                            <>
+                                <Icon className="h-4 w-4 shrink-0 text-warning" />
+                                <span className="flex-1">{text}</span>
+                                {item.href ? <ChevronRight className="h-4 w-4 shrink-0 text-faint" /> : null}
+                            </>
+                        );
+                        return (
+                            <li key={item.key}>
+                                {item.href ? (
+                                    <Link href={item.href} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-label text-foreground no-underline hover:bg-surface-2">
+                                        {body}
+                                    </Link>
+                                ) : (
+                                    <div className="flex items-center gap-2 px-2 py-1.5 text-label text-foreground">{body}</div>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </section>
     );
 }

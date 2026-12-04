@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { MouseEvent } from "react";
+import { useMemo, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Gamepad2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { VersionBadge } from "@/components/VersionBadge";
+import { adminSearchEntries } from "@/components/admin-v2/adminSections";
 import { AccountMenu } from "./AccountMenu";
 import { AppSearch } from "./AppSearch";
 import { ExpertMenu } from "./ExpertMenu";
@@ -43,6 +44,25 @@ export function AppBar(props: AppBarProps) {
         event.preventDefault();
         guard(() => router.push(href));
     };
+    // Superadmins also find the console sections; picking one navigates here (through the guard).
+    const entries = useMemo(
+        () =>
+            props.canAccessSuperadmin
+                ? [
+                      ...props.searchEntries,
+                      ...adminSearchEntries(
+                          (key) => t(`adminV2.sections.${key}.nav`),
+                          (key) => t(`adminV2.sections.${key}.keywords`, { defaultValue: "" }),
+                      ),
+                  ]
+                : props.searchEntries,
+        [props.canAccessSuperadmin, props.searchEntries, t],
+    );
+    const onPick = (entry: SearchEntry) => {
+        if (entry.kind !== "admin") return props.onSearchPick(entry);
+        if (guard) guard(() => router.push(entry.id));
+        else router.push(entry.id);
+    };
     return (
         <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-2 border-0 border-b border-solid border-border bg-card px-3 sm:gap-4 sm:px-4">
             <Link href="/dashboard" onClick={guarded("/dashboard")} className="flex shrink-0 items-center gap-2 whitespace-nowrap text-foreground no-underline">
@@ -51,7 +71,7 @@ export function AppBar(props: AppBarProps) {
                 <span className="hidden md:inline-flex"><VersionBadge /></span>
             </Link>
             <div className="flex min-w-0 flex-1 justify-center">
-                <AppSearch entries={props.searchEntries} onPick={props.onSearchPick} />
+                <AppSearch entries={entries} onPick={onPick} />
             </div>
             <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
                 <Button asChild variant="ghost" size="bar">
