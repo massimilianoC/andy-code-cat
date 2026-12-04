@@ -2221,7 +2221,16 @@
       "gripTitle": "Drag to move · double-click to put it back",
       "lockLabel": "Lock the toolbar",
       "lockedTitle": "Locked in place · click to unlock and move it",
-      "unlockedTitle": "Unlocked · drag it by the dots; click to lock it bottom-centre"
+      "unlockedTitle": "Unlocked · drag it by the dots; click to lock it bottom-centre",
+      "images": "Images",
+      "imagesTitle": "Images on this page: pick one to change it",
+      "imagesNone": "No images on this page",
+      "imagesHeading": "Images on this page · {{count}}",
+      "imageEmbedded": "Embedded image",
+      "imageKindImage": "Image",
+      "imageKindBackground": "Background",
+      "imagesRescan": "Refresh the list",
+      "imagesLabel": "Images on this page: {{count}}"
     },
     "composer": {
       "modelTitle": "Session model",

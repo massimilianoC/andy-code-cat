@@ -1826,6 +1826,24 @@ function WorkspacePageContent() {
         return () => window.removeEventListener("message", onMessage);
     }, [resolveSidebarMediaSrc]);
 
+    // Picking an image from the page's list (classic side grid, beta dock): the iframe scrolls to it
+    // and answers with pf-edit-img-click — the same flow as clicking the image in the preview.
+    const selectEditMediaItem = useCallback((item: MediaItem) => {
+        const selector = item.meta?.selector as string | undefined;
+        const pfId = item.meta?.stableNodeId as string | undefined;
+        iframeRef.current?.contentWindow?.postMessage({
+            type: "pf-edit-scroll-to",
+            selector: selector || "",
+            pfId: pfId?.startsWith("pf:") ? pfId.slice(3) : undefined,
+        }, "*");
+    }, []);
+    const rescanEditMedia = useCallback(() => {
+        iframeRef.current?.contentWindow?.postMessage({ type: "pf-edit-scan-media" }, "*");
+    }, []);
+    const editMediaSelectedId = selectedElement?.selector
+        ? editMediaList.find((m) => m.meta?.selector === selectedElement.selector)?.id ?? null
+        : null;
+
     useEffect(() => {
         if (!hasPreviewArtifacts && inspectMode) {
             setInspectMode(false);
@@ -3331,23 +3349,12 @@ function WorkspacePageContent() {
                     />
                 </div>
             </div>
-            {editMode && editMediaList.length > 0 && (
+            {/* The new interface lists these images from the dock ("Immagini"), same handlers. */}
+            {!uiBeta && editMode && editMediaList.length > 0 && (
                 <MediaGrid
                     items={editMediaList}
-                    selectedId={
-                        selectedElement?.selector
-                            ? editMediaList.find((m) => m.meta?.selector === selectedElement.selector)?.id ?? null
-                            : null
-                    }
-                    onSelect={(item) => {
-                        const selector = item.meta?.selector as string | undefined;
-                        const pfId = item.meta?.stableNodeId as string | undefined;
-                        iframeRef.current?.contentWindow?.postMessage({
-                            type: "pf-edit-scroll-to",
-                            selector: selector || "",
-                            pfId: pfId?.startsWith("pf:") ? pfId.slice(3) : undefined,
-                        }, "*");
-                    }}
+                    selectedId={editMediaSelectedId}
+                    onSelect={selectEditMediaItem}
                     title="🖼 Assets"
                     columns={1}
                     filters={[
@@ -3357,7 +3364,7 @@ function WorkspacePageContent() {
                     headerActions={
                         <button
                             type="button"
-                            onClick={() => iframeRef.current?.contentWindow?.postMessage({ type: "pf-edit-scan-media" }, "*")}
+                            onClick={rescanEditMedia}
                             className="bg-transparent border-none cursor-pointer text-muted-foreground text-[0.7rem] px-1 hover:text-foreground transition-colors"
                             title={t("workspace.ui.rescanImages")}
                         >↻</button>
@@ -5011,6 +5018,7 @@ function WorkspacePageContent() {
                         onPrompt={() => selectPreviewTab(previewTab === "prompt" ? "preview" : "prompt")}
                         onBackToPreview={() => selectPreviewTab("preview")}
                         previewPending={previewPending}
+                        images={{ items: editMode ? editMediaList : [], selectedId: editMediaSelectedId, onPick: selectEditMediaItem, onRescan: rescanEditMedia }}
                     />
                 ) : null}
             </section>

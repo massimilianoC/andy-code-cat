@@ -2221,7 +2221,16 @@
       "gripTitle": "Trascina per spostare · doppio clic per riportarla al suo posto",
       "lockLabel": "Blocca la barra degli strumenti",
       "lockedTitle": "Bloccata in posizione · clic per sbloccarla e spostarla",
-      "unlockedTitle": "Sbloccata · trascinala dai puntini; clic per bloccarla in basso al centro"
+      "unlockedTitle": "Sbloccata · trascinala dai puntini; clic per bloccarla in basso al centro",
+      "images": "Immagini",
+      "imagesTitle": "Immagini della pagina: scegline una per cambiarla",
+      "imagesNone": "Nessuna immagine in questa pagina",
+      "imagesHeading": "Immagini della pagina · {{count}}",
+      "imageEmbedded": "Immagine incorporata",
+      "imageKindImage": "Immagine",
+      "imageKindBackground": "Sfondo",
+      "imagesRescan": "Aggiorna l'elenco",
+      "imagesLabel": "Immagini della pagina: {{count}}"
     },
     "composer": {
       "modelTitle": "Modello della sessione",

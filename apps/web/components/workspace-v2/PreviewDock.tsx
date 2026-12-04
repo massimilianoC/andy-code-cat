@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { Code2, Eye, GripVertical, Hand, Lock, LockOpen, MousePointerClick, ScrollText, Type } from "lucide-react";
+import { Code2, Eye, GripVertical, Hand, Lock, LockOpen, MousePointerClick, Save, ScrollText, Type } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import type { MediaItem } from "@/components/media";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -14,6 +15,7 @@ import {
     serializeDockPlacement,
     type DockPlacement,
 } from "./dockPosition";
+import { DockImagesPanel } from "./DockImagesPanel";
 
 export type CanvasMode = "nav" | "select" | "edit";
 
@@ -166,6 +168,8 @@ export function PreviewDock(props: {
     onPrompt: () => void;
     onBackToPreview: () => void;
     previewPending: boolean;
+    /** Images of the page in Modifica, and the workspace's own "image clicked in the preview" flow. */
+    images?: { items: MediaItem[]; selectedId: string | null; onPick: (item: MediaItem) => void; onRescan: () => void };
 }) {
     const { t } = useTranslation();
     const modes: Array<{ key: CanvasMode; icon: typeof Hand }> = [
@@ -220,9 +224,21 @@ export function PreviewDock(props: {
                             );
                         })}
                     </div>
+                    {props.mode === "edit" && props.images ? (
+                        <DockImagesPanel items={props.images.items} selectedId={props.images.selectedId} onPick={props.images.onPick} onRescan={props.images.onRescan} />
+                    ) : null}
                     {props.mode === "edit" ? (
-                        <Button type="button" size="xs" className="h-7" disabled={props.savingEdit} onClick={props.onSaveEdit} title={t("workspace.ui.saveEditTitle")}>
-                            {props.savingEdit ? t("workspace.ui.saveEditSaving") : t("workspaceV2.dock.save")}
+                        <Button
+                            type="button"
+                            size="xs"
+                            className="h-7 gap-1.5"
+                            disabled={props.savingEdit}
+                            onClick={props.onSaveEdit}
+                            title={t("workspace.ui.saveEditTitle")}
+                            aria-label={props.savingEdit ? t("workspace.ui.saveEditSaving") : t("workspaceV2.dock.save")}
+                        >
+                            <Save className="h-3.5 w-3.5 sm:hidden" aria-hidden />
+                            <span className="hidden sm:inline">{props.savingEdit ? t("workspace.ui.saveEditSaving") : t("workspaceV2.dock.save")}</span>
                         </Button>
                     ) : null}
                     {sep}
