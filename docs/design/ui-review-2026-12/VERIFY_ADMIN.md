@@ -68,22 +68,26 @@ browser · ✓ code = same component, unchanged, not exercised with data · new 
 
 ## Open
 
-- **Pages not restyled yet.** The section contents are the classic components inside the new frame
-  (English copy, cards). Still to do per the mockup: users and projects tables at 32 px rows with row
-  ⋯ menus and chip filters; user/project panels with settings rows, ⋯ menu for delete, toast
-  instead of the message box; models as list + editor with Tutti/Attivi/Spenti filter; prompts as a
-  task table with expandable rows and a save bar; presets with a tabbed editor and "Bozza con AI"
-  dialog; publishing with a language selector; media keys as a table with ⋯ menu; brand assets as a
-  table; records with chip filters and 32 px rows.
+- **Pages not restyled yet.** The section contents are the classic components inside the new frame,
+  now in Italian (i18n `adminPages.*`, 2026-12-04; the classic console shows the same texts). Still
+  in English: the classic admin sidebar, the shared `BrandAssetsManager` and `ProviderModelPicker`
+  empty state. Still to do per the mockup: users and projects tables at 32 px rows with row
+  ⋯ menus and chip filters (today they are squeezed when a side panel is open and overflow at 390 px);
+  user/project panels with settings rows, ⋯ menu for delete, toast instead of the message box; models
+  as list + editor with Tutti/Attivi/Spenti filter; prompts as a task table with expandable rows and a
+  save bar; presets with a tabbed editor and "Bozza con AI" dialog; publishing with a language
+  selector; media keys as a table with ⋯ menu; brand assets as a table; records with chip filters and
+  32 px rows.
 - **Single save bar** done for Impostazioni and Costi e tariffe only. Pipeline tasks, system prompts,
   publishing, presets, models and media policy keep their own save buttons.
-- **⌘K** opens the global search of the app bar (projects and templates). The mockup's ⌘K over admin
-  pages, settings, users and projects needs an admin search source in `AppSearch` (shared shell
-  component, not touched here); "Cerca una funzione" covers pages and settings meanwhile.
+- **⌘K** (done 2026-12-04): for superadmins the global search also lists the console sections (name
+  and keywords). Settings and single users/projects are not indexed yet.
 - **Counters** for "Modelli N attivi" and "Email 3 fallite": need a count from the API (the e-mail
   search is paged, the registry is loaded only by its page).
-- **Overview extras** from the mockup not built: period 7 g / 30 g / Sempre, "Da guardare" box
-  (failed e-mails, blocked users, blocked sites), recent requests as a dense table.
+- **Overview extras** (done 2026-12-04): cost period 7 g / 30 g / Sempre — applies to the cost ledger
+  only, the one overview source with a date range (stats and AI usage have none); "Da guardare" with
+  real data only: active providers without an API key, failed e-mails, blocked users, sites blocked by
+  the admin, failed image runs. Not built: recent requests as a dense table.
 - **Top projects by cost** shows the project id only (the API returns no name) — as in the classic.
 - **Classic → beta entry point**: the classic console has no "Prova la nuova interfaccia" link; the
   switch is in the account menu of the new interface and `?ui=beta`.

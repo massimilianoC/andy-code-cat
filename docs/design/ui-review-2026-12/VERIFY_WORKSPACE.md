@@ -32,7 +32,11 @@ with CSS scoped to `.ws-v2`, and shares every handler with the classic one.
 | Model picker above the chat | Model chip inside the composer, same picker | new ✓ |
 | Status chip | Opens the Pubblica menu | new ✓ |
 
-Open: Immagini in the dock (image side panel of Modifica); code drawer positions (below / side /
-full, undock) — today code replaces the preview, Affiancato is the split view; "Auto" chip in place
-of the Auto-ottimizza switch; dock drag / lock; `page.tsx` (≈5.9k lines) still to be split into
-feature hooks and components at the cutover.
+Done 2026-12-04: Immagini (n) in the dock while in Modifica (same `pf-edit-scroll-to` → `pf-edit-img-click`
+flow as clicking the image; replaces the side image grid in the new interface); code positions Sotto
+(drawer with splitter) / Affiancato / Tutto schermo, remembered (same `splitMode` state); "Auto" chip;
+dock drag / lock (position remembered, double-click or Home resets).
+
+Open: undocking the code into a separate window; `page.tsx` (≈5.9k lines) still to be split into
+feature hooks and components at the cutover. On phones, image tools open in the Chat pane (as when
+the image is clicked in the preview).
