@@ -2235,7 +2235,16 @@
       "imageKindImage": "Image",
       "imageKindBackground": "Background",
       "imagesRescan": "Refresh the list",
-      "imagesLabel": "Images on this page: {{count}}"
+      "imagesLabel": "Images on this page: {{count}}",
+      "viewLabel": "What the panel shows",
+      "previewTitle": "Site preview",
+      "codeTitle": "HTML / CSS / JS code",
+      "promptTitle": "Prompt sent to the model",
+      "view": {
+        "preview": "Preview",
+        "code": "Code",
+        "prompt": "Prompt"
+      }
     },
     "composer": {
       "modelTitle": "Session model",

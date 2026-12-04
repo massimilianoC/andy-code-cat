@@ -2235,7 +2235,16 @@
       "imageKindImage": "Immagine",
       "imageKindBackground": "Sfondo",
       "imagesRescan": "Aggiorna l'elenco",
-      "imagesLabel": "Immagini della pagina: {{count}}"
+      "imagesLabel": "Immagini della pagina: {{count}}",
+      "viewLabel": "Cosa mostra il pannello",
+      "previewTitle": "Anteprima del sito",
+      "codeTitle": "Codice HTML / CSS / JS",
+      "promptTitle": "Prompt inviato al modello",
+      "view": {
+        "preview": "Anteprima",
+        "code": "Codice",
+        "prompt": "Prompt"
+      }
     },
     "composer": {
       "modelTitle": "Modello della sessione",

@@ -166,8 +166,8 @@ function useDockPlacement(aboveCodeDrawer: boolean) {
 
 /**
  * The floating tool dock over the canvas (mockup, Framer-style): Naviga / Seleziona / Modifica,
- * Salva come versione while editing, device width, code and prompt — and the way back to the
- * preview when code or prompt are open.
+ * Salva come versione while editing, device width — after a switch Anteprima | Codice | Prompt that
+ * always says what the panel shows.
  */
 export function PreviewDock(props: {
     view: "preview" | "code" | "prompt";
@@ -195,6 +195,12 @@ export function PreviewDock(props: {
         { key: "select", icon: MousePointerClick },
         { key: "edit", icon: Type },
     ];
+    // What the panel shows: one always-visible switch, like the HTML / CSS / JS tabs (owner, 2026-12-04).
+    const views: Array<{ key: "preview" | "code" | "prompt"; icon: typeof Hand; onClick: () => void }> = [
+        { key: "preview", icon: Eye, onClick: props.onBackToPreview },
+        { key: "code", icon: Code2, onClick: props.onCode },
+        { key: "prompt", icon: ScrollText, onClick: props.onPrompt },
+    ];
     const sep = <span className="mx-0.5 h-5 w-px bg-border-strong" aria-hidden />;
     const dock = useDockPlacement(Boolean(props.aboveCodeDrawer));
     return (
@@ -220,6 +226,28 @@ export function PreviewDock(props: {
                     <GripVertical className="h-4 w-4" aria-hidden />
                 </span>
             ) : null}
+            <div className="flex rounded-lg bg-background/60 p-0.5" role="group" aria-label={t("workspaceV2.dock.viewLabel")}>
+                {views.map(({ key, icon: Icon, onClick }) => {
+                    const active = props.view === key;
+                    return (
+                        <Button
+                            key={key}
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            aria-pressed={active}
+                            className={cn("relative h-7 gap-1.5 px-2.5", active ? "bg-primary/15 text-foreground" : "bg-transparent text-muted-strong")}
+                            title={t(`workspaceV2.dock.${key}Title`)}
+                            onClick={() => { if (!active) onClick(); }}
+                        >
+                            <Icon className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">{t(`workspaceV2.dock.view.${key}`)}</span>
+                            {key === "preview" && props.previewPending && !active ? <span className="absolute right-1 top-1 h-1.5 w-1.5 animate-pulse rounded-full bg-primary" /> : null}
+                        </Button>
+                    );
+                })}
+            </div>
+            {props.view === "preview" || props.split ? sep : null}
             {props.view === "preview" || props.split ? (
                 <>
                     <div className="flex rounded-lg bg-background/60 p-0.5">
@@ -259,40 +287,10 @@ export function PreviewDock(props: {
                             <span className="hidden sm:inline">{props.savingEdit ? t("workspace.ui.saveEditSaving") : t("workspaceV2.dock.save")}</span>
                         </Button>
                     ) : null}
-                    {sep}
-                    <div className="hidden md:block">{props.viewportSlot}</div>
                     <span className="hidden md:block">{sep}</span>
+                    <div className="hidden md:block">{props.viewportSlot}</div>
                 </>
-            ) : (
-                <>
-                    <Button type="button" size="xs" variant="ghost" className="relative h-7 bg-transparent" onClick={props.onBackToPreview}>
-                        <Eye className="h-3.5 w-3.5" />
-                        {t("workspaceV2.dock.backToPreview")}
-                        {props.previewPending ? <span className="absolute right-1 top-1 h-1.5 w-1.5 animate-pulse rounded-full bg-primary" /> : null}
-                    </Button>
-                    {sep}
-                </>
-            )}
-            <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                className={cn("h-7 w-7", props.view === "code" ? "bg-surface-3 text-foreground" : "bg-transparent text-muted-strong")}
-                title={t("workspaceV2.dock.code")}
-                onClick={props.onCode}
-            >
-                <Code2 className="h-4 w-4" />
-            </Button>
-            <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                className={cn("h-7 w-7", props.view === "prompt" ? "bg-surface-3 text-foreground" : "bg-transparent text-muted-strong")}
-                title={t("workspaceV2.dock.prompt")}
-                onClick={props.onPrompt}
-            >
-                <ScrollText className="h-4 w-4" />
-            </Button>
+            ) : null}
             {sep}
             <Button
                 type="button"
