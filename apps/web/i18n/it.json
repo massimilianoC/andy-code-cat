@@ -2819,6 +2819,79 @@
         "previewDesc": "Visualizzazione in sola lettura, isolata dall'app. Questa visita è stata salvata nel registro di controllo",
         "previewReason": " — motivo: “{{reason}}”"
       }
+    },
+    "models": {
+      "loading": "Caricamento dei modelli…",
+      "description": "I provider e i modelli che la piattaforma può usare. Un modello spento qui viene rifiutato ovunque (MODEL_NOT_AVAILABLE); quale task usa quale modello si sceglie in Prompt e pipeline.",
+      "openPrompts": "Apri Prompt e pipeline",
+      "notice_one": "{{count}} modello impostato su {{state}}.",
+      "notice_other": "{{count}} modelli impostati su {{state}}.",
+      "skipped": "{{count}} modelli non trovati nel catalogo del provider.",
+      "err": {
+        "activation": "Impossibile cambiare l'attivazione dei modelli",
+        "load": "Impossibile caricare i modelli",
+        "seed": "Impossibile sincronizzare il seed in MongoDB",
+        "refresh": "Impossibile aggiornare i modelli dei provider",
+        "required": "Provider e id del modello sono obbligatori",
+        "save": "Impossibile salvare il modello",
+        "delete": "Impossibile eliminare il modello"
+      },
+      "confirmDelete": "Eliminare il modello {{id}}?",
+      "source": {
+        "title": "Origine del catalogo (avanzato)",
+        "desc": "Origine in uso: {{source}}. Questo catalogo facoltativo controlla i provider a basso livello e non è il punto principale per governare i modelli dei template.",
+        "syncing": "Sincronizzazione…",
+        "sync": "Sincronizza seed → Mongo",
+        "refreshing": "Aggiornamento…",
+        "refresh": "Aggiorna modelli dai provider",
+        "newModel": "Nuovo modello",
+        "refreshedAt": "Aggiornati dai provider alle {{time}}",
+        "saved": "✓ Salvato"
+      },
+      "list": {
+        "title": "Provider e modelli",
+        "desc": "I modelli disponibili si controllano con l'interruttore attivo. I predefiniti guidano la scelta automatica.",
+        "picker": "Provider e modello",
+        "pickerPlaceholder": "Scegli provider e modello",
+        "pickerSearch": "Cerca provider o modello",
+        "providerCount": "{{active}} attivi su {{total}}",
+        "deprecated": " · {{count}} non più offerti",
+        "allOn": "Tutti accesi",
+        "allOff": "Tutti spenti",
+        "groupCount": "{{active}}/{{total}} attivi",
+        "on": "accendi",
+        "off": "spegni",
+        "gone": "non più offerto",
+        "noLongerOffered": " · non più offerto",
+        "defaultFor": "★ Predefinito per {{role}}",
+        "goneTitle": "Il provider non offre più questo modello",
+        "deactivate": "Disattiva",
+        "activate": "Attiva",
+        "empty": "Ancora nessun modello per questo provider."
+      },
+      "editor": {
+        "title": "Modifica modello",
+        "desc": "Modifica i livelli di prompt di ogni modello e pubblica le modifiche direttamente da qui.",
+        "provider": "Provider",
+        "modelId": "ID del modello",
+        "displayName": "Nome visualizzato",
+        "displayNamePlaceholder": "Nome leggibile",
+        "role": "Ruolo",
+        "description": "Descrizione",
+        "descriptionPlaceholder": "Quando usare questo modello",
+        "capabilities": "Capacità",
+        "published": "Pubblicato",
+        "unpublished": "Non pubblicato",
+        "onlyActive": "È l'unico modello {{role}} attivo per {{provider}}: attivane un altro o impostane un altro come predefinito prima",
+        "default": "Predefinito",
+        "setDefault": "Rendi predefinito",
+        "fallback": "Di riserva",
+        "setFallback": "Usa come riserva",
+        "promptTemplate": "Template del prompt di generazione",
+        "focusTemplate": "Template del prompt per modifiche mirate",
+        "save": "Salva modello",
+        "delete": "Elimina modello"
+      }
     }
   }
 }

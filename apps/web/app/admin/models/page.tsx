@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import {
     getAdminLlmRegistry,
@@ -51,6 +52,7 @@ const EMPTY_MODEL: AdminLlmModelDto = {
 };
 
 export default function AdminModelsPage() {
+    const { t } = useTranslation();
     const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -167,13 +169,13 @@ export default function AdminModelsPage() {
             const result = await setAdminLlmModelsActive(token, selectedProvider, modelIds, isActive);
             setProviders(result.providers ?? []);
             setSource(result.source ?? "env");
-            setActivationNotice(`${result.applied.length} model${result.applied.length === 1 ? "" : "s"} set ${isActive ? "ON" : "OFF"}.`);
+            setActivationNotice(t("adminPages.models.notice", { count: result.applied.length, state: isActive ? "ON" : "OFF" }));
             const skipped = (result.unknown?.length ?? 0) + (result.deprecated?.length ?? 0);
             if (skipped > 0) {
-                setError(`${skipped} model(s) were not found in the provider catalog.`);
+                setError(t("adminPages.models.skipped", { count: skipped }));
             }
         } catch (e) {
-            setError(e instanceof Error ? e.message : "Could not change model activation");
+            setError(e instanceof Error ? e.message : t("adminPages.models.err.activation"));
         } finally {
             setActivating(null);
         }
@@ -201,7 +203,7 @@ export default function AdminModelsPage() {
                 setDraft({ ...EMPTY_MODEL });
             }
         } catch (e: unknown) {
-            setError(e instanceof Error ? e.message : "Failed to load model registry");
+            setError(e instanceof Error ? e.message : t("adminPages.models.err.load"));
         } finally {
             setLoading(false);
         }
@@ -238,7 +240,7 @@ export default function AdminModelsPage() {
                 setDraft(firstProvider.models[0] ?? { ...EMPTY_MODEL, provider: firstProvider.provider });
             }
         } catch (e: unknown) {
-            setError(e instanceof Error ? e.message : "Failed to sync the seed into MongoDB");
+            setError(e instanceof Error ? e.message : t("adminPages.models.err.seed"));
         } finally {
             setSyncing(false);
         }
@@ -266,7 +268,7 @@ export default function AdminModelsPage() {
             setDraft(currentModel ? { ...currentModel } : { ...EMPTY_MODEL, provider: provider.provider });
         } catch (e: unknown) {
             if (!options?.quiet) {
-                setError(e instanceof Error ? e.message : "Failed to refresh live provider models");
+                setError(e instanceof Error ? e.message : t("adminPages.models.err.refresh"));
             }
         } finally {
             if (!options?.quiet) {
@@ -279,7 +281,7 @@ export default function AdminModelsPage() {
         const token = getToken();
         if (!token) return;
         if (!draft.provider.trim() || !draft.id.trim()) {
-            setError("Provider and model id are required");
+            setError(t("adminPages.models.err.required"));
             return;
         }
 
@@ -303,7 +305,7 @@ export default function AdminModelsPage() {
             setSaved(true);
             setTimeout(() => setSaved(false), 2200);
         } catch (e: unknown) {
-            setError(e instanceof Error ? e.message : "Failed to save the model");
+            setError(e instanceof Error ? e.message : t("adminPages.models.err.save"));
         } finally {
             setSaving(false);
         }
@@ -312,7 +314,7 @@ export default function AdminModelsPage() {
     async function removeModel() {
         const token = getToken();
         if (!token || !draft.id || !draft.provider) return;
-        if (!window.confirm(`Delete model ${draft.id}?`)) return;
+        if (!window.confirm(t("adminPages.models.confirmDelete", { id: draft.id }))) return;
 
         setSaving(true);
         setError(null);
@@ -320,23 +322,23 @@ export default function AdminModelsPage() {
             await deleteAdminLlmModel(token, draft.provider, draft.id);
             await loadRegistry(token);
         } catch (e: unknown) {
-            setError(e instanceof Error ? e.message : "Failed to delete the model");
+            setError(e instanceof Error ? e.message : t("adminPages.models.err.delete"));
         } finally {
             setSaving(false);
         }
     }
 
     if (loading) {
-        return <p className="text-sm text-muted-foreground">Loading model registry…</p>;
+        return <p className="text-sm text-muted-foreground">{t("adminPages.models.loading")}</p>;
     }
 
     return (
         <div className="flex w-full max-w-none flex-col gap-6">
             <AdminHeader
-                eyebrow="AI"
-                title="Models"
-                description="The providers and models the platform may dispatch to. A model switched off here is refused everywhere (MODEL_NOT_AVAILABLE); which task uses which model is set in Prompts."
-                actions={<Button type="button" variant="outline" size="sm" onClick={() => router.push("/admin/prompts")}>Open Prompts</Button>}
+                eyebrow={t("adminV2.groups.ai")}
+                title={t("adminV2.sections.models.title")}
+                description={t("adminPages.models.description")}
+                actions={<Button type="button" variant="outline" size="sm" onClick={() => router.push("/admin/prompts")}>{t("adminPages.models.openPrompts")}</Button>}
             />
 
             {error ? (
@@ -352,47 +354,49 @@ export default function AdminModelsPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-base">Advanced Runtime Source</CardTitle>
+                    <CardTitle className="text-base">{t("adminPages.models.source.title")}</CardTitle>
                     <CardDescription className="text-xs">
-                        Effective source: {source.toUpperCase()}. This optional catalog controls low-level runtime providers and is not the primary template-model governance surface.
+                        {t("adminPages.models.source.desc", { source: source.toUpperCase() })}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-3 items-center">
                     <Button onClick={syncSeed} disabled={syncing}>
-                        {syncing ? "Syncing…" : "Sync seed → Mongo"}
+                        {syncing ? t("adminPages.models.source.syncing") : t("adminPages.models.source.sync")}
                     </Button>
                     <Button type="button" variant="outline" onClick={() => void refreshLiveModels()} disabled={refreshingLive}>
-                        {refreshingLive ? "Refreshing…" : "Refresh live models"}
+                        {refreshingLive ? t("adminPages.models.source.refreshing") : t("adminPages.models.source.refresh")}
                     </Button>
                     <Button type="button" variant="outline" onClick={createNewModel}>
-                        New model
+                        {t("adminPages.models.source.newModel")}
                     </Button>
                     {lastLiveRefreshAt ? (
                         <span className="text-xs text-muted-foreground">
-                            Live refreshed {new Date(lastLiveRefreshAt).toLocaleTimeString()}
+                            {t("adminPages.models.source.refreshedAt", { time: new Date(lastLiveRefreshAt).toLocaleTimeString() })}
                         </span>
                     ) : null}
-                    {saved ? <span className="text-sm text-green-400">✓ Saved</span> : null}
+                    {saved ? <span className="text-sm text-green-400">{t("adminPages.models.source.saved")}</span> : null}
                 </CardContent>
             </Card>
 
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(480px,0.95fr)_minmax(0,1.05fr)]">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-base">Providers & Models</CardTitle>
+                        <CardTitle className="text-base">{t("adminPages.models.list.title")}</CardTitle>
                         <CardDescription className="text-xs">
-                            Published models are controlled by the active toggle. Defaults drive automatic runtime selection.
+                            {t("adminPages.models.list.desc")}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="space-y-1">
-                            <Label>Provider & model</Label>
+                            <Label>{t("adminPages.models.list.picker")}</Label>
                             <ProviderModelPicker
                                 providers={providers}
                                 valueProvider={selectedProvider}
                                 valueModel={draft.id}
                                 onChange={({ provider, model }) => selectProviderModel(provider, model)}
                                 includeInactive
+                                placeholder={t("adminPages.models.list.pickerPlaceholder")}
+                                searchPlaceholder={t("adminPages.models.list.pickerSearch")}
                             />
                         </div>
 
@@ -404,9 +408,9 @@ export default function AdminModelsPage() {
                                     <div className="min-w-0">
                                         <div className="text-sm font-medium text-foreground truncate">{selectedProvider}</div>
                                         <div className="text-[11px] text-muted-foreground">
-                                            {providerActiveCount} of {providerActivatableIds.length} active
+                                            {t("adminPages.models.list.providerCount", { active: providerActiveCount, total: providerActivatableIds.length })}
                                             {providerTotalCount > providerActivatableIds.length
-                                                ? ` · ${providerTotalCount - providerActivatableIds.length} deprecated`
+                                                ? t("adminPages.models.list.deprecated", { count: providerTotalCount - providerActivatableIds.length })
                                                 : ""}
                                         </div>
                                     </div>
@@ -418,7 +422,7 @@ export default function AdminModelsPage() {
                                             disabled={activating !== null || providerActiveCount === providerActivatableIds.length}
                                             onClick={() => applyActivation("provider", providerActivatableIds, true)}
                                         >
-                                            {activating === "provider" ? "…" : "All on"}
+                                            {activating === "provider" ? "…" : t("adminPages.models.list.allOn")}
                                         </Button>
                                         <Button
                                             type="button"
@@ -431,7 +435,7 @@ export default function AdminModelsPage() {
                                                 false,
                                             )}
                                         >
-                                            All off
+                                            {t("adminPages.models.list.allOff")}
                                         </Button>
                                     </div>
                                 </div>
@@ -443,8 +447,8 @@ export default function AdminModelsPage() {
                                         <div className="min-w-0">
                                             <div className="text-xs font-semibold text-foreground truncate">{group.family}</div>
                                             <div className="text-[10px] text-muted-foreground">
-                                                {group.activeCount}/{group.activatableCount} active
-                                                {group.deprecatedCount > 0 ? " · " + group.deprecatedCount + " deprecated" : ""}
+                                                {t("adminPages.models.list.groupCount", { active: group.activeCount, total: group.activatableCount })}
+                                                {group.deprecatedCount > 0 ? t("adminPages.models.list.deprecated", { count: group.deprecatedCount }) : ""}
                                             </div>
                                         </div>
                                         <div className="flex gap-1 shrink-0">
@@ -460,7 +464,7 @@ export default function AdminModelsPage() {
                                                     true,
                                                 )}
                                             >
-                                                {activating === "family:" + group.family ? "…" : "on"}
+                                                {activating === "family:" + group.family ? "…" : t("adminPages.models.list.on")}
                                             </Button>
                                             <Button
                                                 type="button"
@@ -474,7 +478,7 @@ export default function AdminModelsPage() {
                                                     false,
                                                 )}
                                             >
-                                                off
+                                                {t("adminPages.models.list.off")}
                                             </Button>
                                         </div>
                                     </div>
@@ -494,14 +498,14 @@ export default function AdminModelsPage() {
                                                         </div>
                                                         <div className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
                                                             {model.id}
-                                                            {model.availability === "deprecated" ? " · no longer offered" : ""}
+                                                            {model.availability === "deprecated" ? t("adminPages.models.list.noLongerOffered") : ""}
                                                         </div>
                                                         {model.isDefault ? (
                                                             // One default per (provider, role) is enforced server-side and is
                                                             // otherwise invisible here — this is the only place an operator can
                                                             // see, at a glance, which model currently holds it for its role.
                                                             <div className="mt-0.5 text-[10px] font-medium text-primary">
-                                                                ★ Default for {model.role}
+                                                                {t("adminPages.models.list.defaultFor", { role: model.role })}
                                                             </div>
                                                         ) : null}
                                                     </div>
@@ -515,12 +519,12 @@ export default function AdminModelsPage() {
                                                     onClick={() => applyActivation("model:" + model.id, [model.id], !model.isActive)}
                                                     aria-pressed={model.isActive}
                                                     title={model.availability === "deprecated"
-                                                        ? "The provider no longer offers this model"
-                                                        : model.isActive ? "Deactivate" : "Activate"}
+                                                        ? t("adminPages.models.list.goneTitle")
+                                                        : model.isActive ? t("adminPages.models.list.deactivate") : t("adminPages.models.list.activate")}
                                                 >
                                                     {activating === "model:" + model.id
                                                         ? "…"
-                                                        : model.availability === "deprecated" ? "gone"
+                                                        : model.availability === "deprecated" ? t("adminPages.models.list.gone")
                                                             : model.isActive ? "ON" : "OFF"}
                                                 </Button>
                                             </div>
@@ -530,7 +534,7 @@ export default function AdminModelsPage() {
                             ))}
 
                             {providerTotalCount === 0 ? (
-                                <p className="text-xs text-muted-foreground">No models found for this provider yet.</p>
+                                <p className="text-xs text-muted-foreground">{t("adminPages.models.list.empty")}</p>
                             ) : null}
                         </div>
                     </CardContent>
@@ -538,15 +542,15 @@ export default function AdminModelsPage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-base">Model Editor</CardTitle>
+                        <CardTitle className="text-base">{t("adminPages.models.editor.title")}</CardTitle>
                         <CardDescription className="text-xs">
-                            Edit prompt layers per model and publish changes directly from the superadmin area.
+                            {t("adminPages.models.editor.desc")}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-5">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="space-y-1">
-                                <Label>Provider</Label>
+                                <Label>{t("adminPages.models.editor.provider")}</Label>
                                 <Input
                                     value={draft.provider}
                                     onChange={(e) => setDraft((prev) => ({ ...prev, provider: e.target.value }))}
@@ -554,7 +558,7 @@ export default function AdminModelsPage() {
                                 />
                             </div>
                             <div className="space-y-1">
-                                <Label>Model ID</Label>
+                                <Label>{t("adminPages.models.editor.modelId")}</Label>
                                 <Input
                                     value={draft.id}
                                     onChange={(e) => setDraft((prev) => ({ ...prev, id: e.target.value }))}
@@ -562,15 +566,15 @@ export default function AdminModelsPage() {
                                 />
                             </div>
                             <div className="space-y-1">
-                                <Label>Display name</Label>
+                                <Label>{t("adminPages.models.editor.displayName")}</Label>
                                 <Input
                                     value={draft.displayName ?? ""}
                                     onChange={(e) => setDraft((prev) => ({ ...prev, displayName: e.target.value }))}
-                                    placeholder="Friendly label"
+                                    placeholder={t("adminPages.models.editor.displayNamePlaceholder")}
                                 />
                             </div>
                             <div className="space-y-1">
-                                <Label>Role</Label>
+                                <Label>{t("adminPages.models.editor.role")}</Label>
                                 <select
                                     value={draft.role}
                                     onChange={(e) => setDraft((prev) => ({ ...prev, role: e.target.value }))}
@@ -584,16 +588,16 @@ export default function AdminModelsPage() {
                         </div>
 
                         <div className="space-y-1">
-                            <Label>Description</Label>
+                            <Label>{t("adminPages.models.editor.description")}</Label>
                             <Input
                                 value={draft.description ?? ""}
                                 onChange={(e) => setDraft((prev) => ({ ...prev, description: e.target.value }))}
-                                placeholder="When to use this model"
+                                placeholder={t("adminPages.models.editor.descriptionPlaceholder")}
                             />
                         </div>
 
                         <div className="space-y-1">
-                            <Label>Capabilities</Label>
+                            <Label>{t("adminPages.models.editor.capabilities")}</Label>
                             <Input
                                 value={draft.capabilities.join(", ")}
                                 onChange={(e) => setDraft((prev) => ({
@@ -606,26 +610,26 @@ export default function AdminModelsPage() {
 
                         <div className="flex flex-wrap gap-2">
                             <Button type="button" variant={draft.isActive ? "default" : "outline"} onClick={() => setDraft((prev) => ({ ...prev, isActive: !prev.isActive }))}>
-                                {draft.isActive ? "Published" : "Unpublished"}
+                                {draft.isActive ? t("adminPages.models.editor.published") : t("adminPages.models.editor.unpublished")}
                             </Button>
                             <Button
                                 type="button"
                                 variant={draft.isDefault ? "default" : "outline"}
                                 disabled={draft.isDefault && !canUnsetDefault}
                                 title={draft.isDefault && !canUnsetDefault
-                                    ? `The only active ${draft.role} model for ${draft.provider} — activate or set another as default first`
+                                    ? t("adminPages.models.editor.onlyActive", { role: draft.role, provider: draft.provider })
                                     : undefined}
                                 onClick={() => setDraft((prev) => ({ ...prev, isDefault: !prev.isDefault }))}
                             >
-                                {draft.isDefault ? "Default" : "Set default"}
+                                {draft.isDefault ? t("adminPages.models.editor.default") : t("adminPages.models.editor.setDefault")}
                             </Button>
                             <Button type="button" variant={draft.isFallback ? "secondary" : "outline"} onClick={() => setDraft((prev) => ({ ...prev, isFallback: !prev.isFallback }))}>
-                                {draft.isFallback ? "Fallback" : "Set fallback"}
+                                {draft.isFallback ? t("adminPages.models.editor.fallback") : t("adminPages.models.editor.setFallback")}
                             </Button>
                         </div>
 
                         <div className="space-y-1">
-                            <Label>Generation prompt template</Label>
+                            <Label>{t("adminPages.models.editor.promptTemplate")}</Label>
                             <MonacoCodeEditor
                                 language="markdown"
                                 height="220px"
@@ -635,7 +639,7 @@ export default function AdminModelsPage() {
                         </div>
 
                         <div className="space-y-1">
-                            <Label>Focused-edit prompt template</Label>
+                            <Label>{t("adminPages.models.editor.focusTemplate")}</Label>
                             <MonacoCodeEditor
                                 language="markdown"
                                 height="180px"
@@ -646,10 +650,10 @@ export default function AdminModelsPage() {
 
                         <div className="flex flex-wrap gap-3">
                             <Button onClick={saveModel} disabled={saving}>
-                                {saving ? "Saving…" : "Save model"}
+                                {saving ? t("adminPages.common.saving") : t("adminPages.models.editor.save")}
                             </Button>
                             <Button type="button" variant="destructive" onClick={removeModel} disabled={saving || !draft.id}>
-                                Delete model
+                                {t("adminPages.models.editor.delete")}
                             </Button>
                         </div>
                     </CardContent>

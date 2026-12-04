@@ -2819,6 +2819,79 @@
         "previewDesc": "Read-only render, isolated from the app. This view was recorded in the audit log",
         "previewReason": " — reason: “{{reason}}”"
       }
+    },
+    "models": {
+      "loading": "Loading model registry…",
+      "description": "The providers and models the platform may dispatch to. A model switched off here is refused everywhere (MODEL_NOT_AVAILABLE); which task uses which model is set in Prompts.",
+      "openPrompts": "Open Prompts",
+      "notice_one": "{{count}} model set {{state}}.",
+      "notice_other": "{{count}} models set {{state}}.",
+      "skipped": "{{count}} model(s) were not found in the provider catalog.",
+      "err": {
+        "activation": "Could not change model activation",
+        "load": "Failed to load model registry",
+        "seed": "Failed to sync the seed into MongoDB",
+        "refresh": "Failed to refresh live provider models",
+        "required": "Provider and model id are required",
+        "save": "Failed to save the model",
+        "delete": "Failed to delete the model"
+      },
+      "confirmDelete": "Delete model {{id}}?",
+      "source": {
+        "title": "Advanced Runtime Source",
+        "desc": "Effective source: {{source}}. This optional catalog controls low-level runtime providers and is not the primary template-model governance surface.",
+        "syncing": "Syncing…",
+        "sync": "Sync seed → Mongo",
+        "refreshing": "Refreshing…",
+        "refresh": "Refresh live models",
+        "newModel": "New model",
+        "refreshedAt": "Live refreshed {{time}}",
+        "saved": "✓ Saved"
+      },
+      "list": {
+        "title": "Providers & Models",
+        "desc": "Published models are controlled by the active toggle. Defaults drive automatic runtime selection.",
+        "picker": "Provider & model",
+        "pickerPlaceholder": "Select provider and model",
+        "pickerSearch": "Search provider or model",
+        "providerCount": "{{active}} of {{total}} active",
+        "deprecated": " · {{count}} deprecated",
+        "allOn": "All on",
+        "allOff": "All off",
+        "groupCount": "{{active}}/{{total}} active",
+        "on": "on",
+        "off": "off",
+        "gone": "gone",
+        "noLongerOffered": " · no longer offered",
+        "defaultFor": "★ Default for {{role}}",
+        "goneTitle": "The provider no longer offers this model",
+        "deactivate": "Deactivate",
+        "activate": "Activate",
+        "empty": "No models found for this provider yet."
+      },
+      "editor": {
+        "title": "Model Editor",
+        "desc": "Edit prompt layers per model and publish changes directly from the superadmin area.",
+        "provider": "Provider",
+        "modelId": "Model ID",
+        "displayName": "Display name",
+        "displayNamePlaceholder": "Friendly label",
+        "role": "Role",
+        "description": "Description",
+        "descriptionPlaceholder": "When to use this model",
+        "capabilities": "Capabilities",
+        "published": "Published",
+        "unpublished": "Unpublished",
+        "onlyActive": "The only active {{role}} model for {{provider}} — activate or set another as default first",
+        "default": "Default",
+        "setDefault": "Set default",
+        "fallback": "Fallback",
+        "setFallback": "Set fallback",
+        "promptTemplate": "Generation prompt template",
+        "focusTemplate": "Focused-edit prompt template",
+        "save": "Save model",
+        "delete": "Delete model"
+      }
     }
   }
 }
