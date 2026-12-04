@@ -1221,6 +1221,7 @@ a.link:hover {
     margin-top: 0.5rem;
     min-height: 0;
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    overflow: visible;
 }
 .ws-v2 .workspace-input-form:focus-within { border-color: #6366f1; }
 .ws-v2 .workspace-input-textarea {
@@ -1236,6 +1237,14 @@ a.link:hover {
 .ws-v2 .workspace-preview-panel { padding: 0; }
 .ws-v2 .workspace-preview-canvas { border: 0; border-radius: 0; background: #0b0e16; padding: 0.75rem; }
 .ws-v2 .workspace-resizer { background: transparent; border-left: 1px solid var(--border); border-right: 0; }
+.ws-v2 .workspace-shell { height: auto; }
+.ws-v2 .workspace-shell[data-collapsed] .workspace-chat-panel { overflow: hidden; padding: 0; border: 0; }
+.ws-v2 .workspace-shell[data-collapsed] .workspace-resizer { visibility: hidden; border: 0; }
+.ws-v2 .workspace-chat-panel[data-side="versions"] > :not(.ws-versions) { display: none; }
+.ws-v2 .workspace-preview-panel { position: relative; }
+.ws-v2 .workspace-chat-messages { flex: 1 1 auto !important; height: auto !important; min-height: 0; }
+.ws-v2 .workspace-chat-vresizer { display: none; }
+.ws-v2 .workspace-preview-canvas { padding: 0.75rem 0.75rem 4.5rem; }
 @media (max-width: 1024px) {
     /* The new workspace keeps the full-height layout on tablets and phones (one scroll per pane). */
     .ws-v2.workspace-outer { height: 100dvh; min-height: 0; }

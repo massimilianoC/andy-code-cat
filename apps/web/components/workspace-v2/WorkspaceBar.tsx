@@ -21,8 +21,11 @@ export interface WorkspaceBarProps {
     onOpenHub: (location: HubLocation) => void;
     /** Publication status for the chip next to the name. */
     live: { online: boolean; version: number | null; stale: boolean };
-    workMode: "build" | "didactic";
-    onWorkModeChange: (mode: "build" | "didactic") => void;
+    /** Build / Impara switch: absent when the rail carries it. */
+    workMode?: "build" | "didactic";
+    onWorkModeChange?: (mode: "build" | "didactic") => void;
+    /** Clicking the publication status opens the publish menu. */
+    onStatusClick?: () => void;
     costEur: number;
     /** Export / capture: absent while there is nothing to export. */
     exporting?: {
@@ -76,10 +79,13 @@ export function WorkspaceBar(props: WorkspaceBarProps) {
                     ))}
                 </DropdownMenuContent>
             </DropdownMenu>
-            <span
+            <Button
+                type="button"
+                variant="ghost"
+                onClick={props.onStatusClick}
                 className={cn(
                     "hidden h-6 items-center gap-1.5 rounded-full sm:inline-flex px-2.5 text-caption font-medium leading-none",
-                    !live.online ? "bg-muted text-muted-foreground" : live.stale ? "bg-warning/15 text-warning" : "bg-success/15 text-success",
+                    !live.online ? "bg-muted text-muted-foreground hover:bg-muted" : live.stale ? "bg-warning/15 text-warning hover:bg-warning/20" : "bg-success/15 text-success hover:bg-success/20",
                 )}
                 title={live.online && live.stale ? t("workspaceV2.bar.staleTitle") : undefined}
             >
@@ -89,8 +95,9 @@ export function WorkspaceBar(props: WorkspaceBarProps) {
                     : live.stale
                         ? t("workspaceV2.bar.onlineStale", { v: live.version ?? "?" })
                         : t("workspaceV2.bar.online", { v: live.version ?? "?" })}
-            </span>
+            </Button>
 
+            {props.workMode && props.onWorkModeChange ? (
             <div className="ml-3 hidden rounded-md border border-solid border-border p-0.5 lg:inline-flex">
                 {(["build", "didactic"] as const).map((mode) => (
                     <Button
@@ -99,7 +106,7 @@ export function WorkspaceBar(props: WorkspaceBarProps) {
                         size="xs"
                         variant="ghost"
                         className={cn("h-6 gap-1 px-2", props.workMode === mode ? "bg-surface-3 text-foreground" : "bg-transparent text-muted-strong")}
-                        onClick={() => props.onWorkModeChange(mode)}
+                        onClick={() => props.onWorkModeChange?.(mode)}
                         title={t(`workspaceV2.bar.mode.${mode}Title`)}
                     >
                         {mode === "build" ? <Hammer className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
@@ -107,6 +114,7 @@ export function WorkspaceBar(props: WorkspaceBarProps) {
                     </Button>
                 ))}
             </div>
+            ) : null}
 
             <div className="ml-auto flex items-center gap-1.5">
                 <div className="hidden md:block">{props.versionSlot}</div>

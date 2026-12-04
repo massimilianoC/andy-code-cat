@@ -26,6 +26,13 @@ with CSS scoped to `.ws-v2`, and shares every handler with the classic one.
 | Leaving with unsaved editor changes: nothing asked | "Stai uscendo dal progetto" (Salva ed esci creates a version / Esci senza salvare / Resta qui) on every in-app exit; browser prompt on tab close / reload | new ✓ |
 | Phone: two columns squeezed | One pane at a time (Chat / Anteprima switch), full height | new ✓ |
 
-Open: the mockup's left rail (Chat / Versioni / Impara / Progetto) and the code drawer positions
-(below / side / full, undock) — they need changes inside the editor area, which UI rule 6 reserves
-for an explicit owner decision; the image side panel of Modifica.
+| Build / Didact switch in the header | Rail: Chat / Versioni / Impara / Progetto, panel can be hidden | new ✓ |
+| Version dropdown (vN) in the header | Rail → Versioni panel: number, time, attiva / online / in visione / vuota badges, Apri, Rendi attiva, Elimina with confirm, Torna all'attiva — same handlers (`useVersionActions`) | new ✓ |
+| Tabs Preview / HTML / CSS / JS / Prompt, Inspect, Edit, viewport row | Browser frame (page, version, address, sample data, ⓘ source, reload) + floating dock (Naviga / Seleziona / Modifica, Salva come versione, devices, code, prompt, back to Anteprima) | new ✓ |
+| Model picker above the chat | Model chip inside the composer, same picker | new ✓ |
+| Status chip | Opens the Pubblica menu | new ✓ |
+
+Open: Immagini in the dock (image side panel of Modifica); code drawer positions (below / side /
+full, undock) — today code replaces the preview, Affiancato is the split view; "Auto" chip in place
+of the Auto-ottimizza switch; dock drag / lock; `page.tsx` (≈5.9k lines) still to be split into
+feature hooks and components at the cutover.

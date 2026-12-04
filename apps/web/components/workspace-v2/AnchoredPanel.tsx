@@ -12,6 +12,7 @@ export function AnchoredPanel({
     onClose,
     keepOpen = false,
     align = "end",
+    side = "bottom",
     trigger,
     className,
     children,
@@ -20,6 +21,7 @@ export function AnchoredPanel({
     onClose: () => void;
     keepOpen?: boolean;
     align?: "start" | "end";
+    side?: "bottom" | "top";
     trigger: ReactNode;
     className?: string;
     children: ReactNode;
@@ -48,8 +50,9 @@ export function AnchoredPanel({
                 <div
                     role="dialog"
                     className={cn(
-                        "absolute top-[calc(100%+6px)] z-[300] rounded-lg border border-solid border-border-strong bg-surface-2 p-3 text-label text-foreground shadow-2xl",
+                        "absolute z-[300] rounded-lg border border-solid border-border-strong bg-surface-2 p-3 text-label text-foreground shadow-2xl",
                         align === "end" ? "right-0" : "left-0",
+                        side === "bottom" ? "top-[calc(100%+6px)]" : "bottom-[calc(100%+6px)]",
                         className,
                     )}
                 >

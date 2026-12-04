@@ -2151,6 +2151,57 @@
     "pane": {
       "chat": "Chat",
       "preview": "Anteprima"
+    },
+    "versions": {
+      "title": "Versioni",
+      "backToActive": "Torna all'attiva",
+      "liveLine": "Online la v{{live}} · attiva la v{{current}}",
+      "loading": "Carico le versioni…",
+      "empty": "Nessuna versione salvata.",
+      "active": "attiva",
+      "online": "online",
+      "viewing": "in visione",
+      "empty1": "vuota",
+      "confirmDelete": "Eliminare la v{{v}}? Non si può annullare.",
+      "cancel": "Annulla",
+      "delete": "Elimina",
+      "open": "Apri",
+      "activate": "Rendi attiva"
+    },
+    "rail": {
+      "label": "Pannelli del workspace",
+      "chat": "Chat",
+      "chatTitle": "Chat con Andy",
+      "versions": "Versioni",
+      "versionsTitle": "Cronologia delle versioni",
+      "learn": "Impara",
+      "learnTitle": "Modalità didattica: Andy spiega il codice",
+      "project": "Progetto",
+      "projectTitle": "Apri il Project Hub",
+      "expand": "Mostra il pannello",
+      "collapse": "Nascondi il pannello"
+    },
+    "frame": {
+      "preview": "Anteprima",
+      "prompt": "Prompt inviato",
+      "reload": "Ricarica l'anteprima",
+      "sideBySide": "Affiancato"
+    },
+    "dock": {
+      "nav": "Naviga",
+      "navTitle": "Naviga il sito come un visitatore",
+      "select": "Seleziona",
+      "selectTitle": "Seleziona un elemento e chiedi una modifica mirata in chat",
+      "edit": "Modifica",
+      "editTitle": "Modifica testi e immagini direttamente",
+      "save": "Salva come versione",
+      "backToPreview": "Anteprima",
+      "code": "Codice HTML / CSS / JS",
+      "prompt": "Prompt inviato al modello"
+    },
+    "composer": {
+      "modelTitle": "Modello della sessione",
+      "modelHint": "Vale per Chat e Impara in questo progetto."
     }
   },
   "adminV2": {

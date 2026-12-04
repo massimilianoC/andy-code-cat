@@ -25,6 +25,9 @@ export interface PublishMenuProps {
     onPublish: () => void;
     onUnpublish: () => void;
     onCopyLink: () => void;
+    /** Controlled open state (the status chip in the bar opens the same menu). */
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
     slug: {
         editMode: boolean;
         input: string;
@@ -44,7 +47,13 @@ export interface PublishMenuProps {
  */
 export function PublishMenu(props: PublishMenuProps) {
     const { t } = useTranslation();
-    const [open, setOpen] = useState(false);
+    const [ownOpen, setOwnOpen] = useState(false);
+    const open = props.open ?? ownOpen;
+    const setOpen = (value: boolean | ((v: boolean) => boolean)) => {
+        const next = typeof value === "function" ? value(open) : value;
+        if (props.onOpenChange) props.onOpenChange(next);
+        else setOwnOpen(next);
+    };
     const { deployment, stale, state, slug } = props;
     const live = deployment?.status === "live";
     const busy = state === "loading";

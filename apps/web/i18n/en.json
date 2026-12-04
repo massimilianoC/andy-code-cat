@@ -2151,6 +2151,57 @@
     "pane": {
       "chat": "Chat",
       "preview": "Preview"
+    },
+    "versions": {
+      "title": "Versions",
+      "backToActive": "Back to active",
+      "liveLine": "Online v{{live}} · active v{{current}}",
+      "loading": "Loading versions…",
+      "empty": "No saved versions.",
+      "active": "active",
+      "online": "online",
+      "viewing": "viewing",
+      "empty1": "empty",
+      "confirmDelete": "Delete v{{v}}? This cannot be undone.",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "open": "Open",
+      "activate": "Make active"
+    },
+    "rail": {
+      "label": "Workspace panels",
+      "chat": "Chat",
+      "chatTitle": "Chat with Andy",
+      "versions": "Versions",
+      "versionsTitle": "Version history",
+      "learn": "Learn",
+      "learnTitle": "Learning mode: Andy explains the code",
+      "project": "Project",
+      "projectTitle": "Open the Project Hub",
+      "expand": "Show the panel",
+      "collapse": "Hide the panel"
+    },
+    "frame": {
+      "preview": "Preview",
+      "prompt": "Sent prompt",
+      "reload": "Reload the preview",
+      "sideBySide": "Side by side"
+    },
+    "dock": {
+      "nav": "Browse",
+      "navTitle": "Browse the site as a visitor",
+      "select": "Select",
+      "selectTitle": "Select an element and ask for a targeted change in chat",
+      "edit": "Edit",
+      "editTitle": "Edit texts and images directly",
+      "save": "Save as version",
+      "backToPreview": "Preview",
+      "code": "HTML / CSS / JS code",
+      "prompt": "Prompt sent to the model"
+    },
+    "composer": {
+      "modelTitle": "Session model",
+      "modelHint": "Applies to Chat and Learn in this project."
     }
   },
   "adminV2": {
