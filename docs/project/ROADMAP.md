@@ -359,6 +359,13 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
 - Superadmin backend fixes ([SUPER_ADMIN_SPEC.md](../specs/SUPER_ADMIN_SPEC.md) TODO list); real-cost ledger.
 - Container hardening (non-root, `cap_drop`, `no-new-privileges`).
 - Artifact scanner stress batch (not a priority); site-mirror to Hostinger (last).
+- TODO (owner 2026-12-04): **the contact form does not work** (found on a local background-run
+  site, "Dolci Stelle"). First findings: the generated page has the platform slot
+  `<div data-andy-form="contact">`, but in the workspace preview `window.Andy` is undefined — the
+  platform runtime is not injected, so the slot stays empty (no fields); one resource answers 404.
+  The runtime is meant to be delivered in the preview too ([ANDY_RUNTIME.md](../specs/ANDY_RUNTIME.md)).
+  To check: preview injection path (both interfaces), the published site and the ZIP, and whether
+  it is local-only (the local publish origin on port 80 does not answer) or also on office-01.
 - TODO (owner 2026-12-04): **Arcade graphic review** — a more 8/16-bit look for casual games, with a nod
   to retro consoles and the open-source Raspberry Pi retro-console projects (RetroPie, Batocera,
   Recalbox, EmulationStation themes). First step: two or three HTML mockup proposals of the shelf, the
