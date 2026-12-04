@@ -2043,6 +2043,10 @@
         "tablet": "Tablet",
         "mobile": "Phone"
       }
+    },
+    "pane": {
+      "chat": "Chat",
+      "preview": "Preview"
     }
   }
 }

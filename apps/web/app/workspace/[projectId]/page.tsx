@@ -144,6 +144,7 @@ import { WorkspaceBar } from "@/components/workspace-v2/WorkspaceBar";
 import { PublishMenu } from "@/components/workspace-v2/PublishMenu";
 import { PreviewToolbar, type PreviewTabKey } from "@/components/workspace-v2/PreviewToolbar";
 import { ViewportSwitch } from "@/components/workspace-v2/ViewportSwitch";
+import { MobilePaneSwitch } from "@/components/workspace-v2/MobilePaneSwitch";
 import { clearSession, getRoles } from "@/lib/token-store";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
@@ -425,6 +426,8 @@ function WorkspacePageContent() {
     const [barProjects, setBarProjects] = useState<Project[]>([]);
     const [leaveTo, setLeaveTo] = useState<(() => void) | null>(null);
     const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
+    // Phone (< md): one pane at a time, chosen with the switch under the workspace bar.
+    const [mobilePane, setMobilePane] = useState<"chat" | "preview">("chat");
     useEffect(() => {
         if (!uiBeta) return;
         const tok = getToken();
@@ -3525,7 +3528,7 @@ function WorkspacePageContent() {
     ) : null;
 
     return (
-        <div className={uiBeta ? "workspace-outer ws-v2 pt-14" : "workspace-outer"}>
+        <div className={uiBeta ? "workspace-outer ws-v2 pt-14" : "workspace-outer"} data-pane={uiBeta ? mobilePane : undefined}>
         {uiBeta ? (
             <AppBar
                 canAccessSuperadmin={getRoles().includes("superadmin")}
@@ -3604,6 +3607,9 @@ function WorkspacePageContent() {
                     />
                 }
             />
+        ) : null}
+        {uiBeta ? (
+            <MobilePaneSwitch value={mobilePane} onChange={setMobilePane} />
         ) : (
     <WorkspaceHeader
                 projectName={projectName}

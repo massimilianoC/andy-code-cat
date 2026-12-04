@@ -59,7 +59,7 @@ export function AppSearch({ entries, onPick }: AppSearchProps) {
                 value={query}
                 placeholder={t("shell.search.placeholder")}
                 aria-label={t("shell.search.placeholder")}
-                className="h-8 border-border-strong bg-background pl-9 pr-14 text-label text-foreground"
+                className="h-8 border-border-strong bg-background pl-9 pr-3 text-label sm:pr-14 text-foreground"
                 onFocus={() => setOpen(true)}
                 onChange={(event) => {
                     setQuery(event.target.value);
@@ -83,7 +83,7 @@ export function AppSearch({ entries, onPick }: AppSearchProps) {
                     }
                 }}
             />
-            <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-border-strong px-1.5 text-caption text-faint border-solid">
+            <kbd className="pointer-events-none absolute right-2.5 hidden sm:block top-1/2 -translate-y-1/2 rounded border border-border-strong px-1.5 text-caption text-faint border-solid">
                 ⌘K
             </kbd>
             {open && query.trim().length > 0 ? (

@@ -33,20 +33,20 @@ export interface AppBarProps {
 export function AppBar(props: AppBarProps) {
     const { t } = useTranslation();
     return (
-        <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-4 border-0 border-b border-solid border-border bg-card px-4">
+        <header className="fixed inset-x-0 top-0 z-50 flex h-14 items-center gap-2 border-0 border-b border-solid border-border bg-card px-3 sm:gap-4 sm:px-4">
             <Link href="/dashboard" className="flex shrink-0 items-center gap-2 whitespace-nowrap text-foreground no-underline">
                 <span className="text-lg leading-none" aria-hidden>🐱</span>
-                <span className="text-title-sm font-semibold tracking-tight">{t("brand.name")}</span>
-                <VersionBadge />
+                <span className="hidden text-title-sm font-semibold tracking-tight sm:inline">{t("brand.name")}</span>
+                <span className="hidden md:inline-flex"><VersionBadge /></span>
             </Link>
-            <div className="flex flex-1 justify-center">
+            <div className="flex min-w-0 flex-1 justify-center">
                 <AppSearch entries={props.searchEntries} onPick={props.onSearchPick} />
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
                 <Button asChild variant="ghost" size="bar">
                     <Link href="/arcade" className="text-foreground no-underline">
                         <Gamepad2 className="h-4 w-4" />
-                        {t("dashboard.arcade")}
+                        <span className="hidden md:inline">{t("dashboard.arcade")}</span>
                     </Link>
                 </Button>
                 <ExpertMenu
@@ -56,7 +56,7 @@ export function AppBar(props: AppBarProps) {
                     onCreateFromTemplate={props.onCreateFromTemplate}
                     onShowAllTemplates={props.onShowAllTemplates}
                 />
-                <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+                <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden />
                 <NotificationBell />
                 <AccountMenu
                     canAccessSuperadmin={props.canAccessSuperadmin}

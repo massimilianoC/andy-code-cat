@@ -31,10 +31,10 @@ export function ExpertMenu({ templates, insideProject, onNewBlankProject, onCrea
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="bar" className="border-border-strong">
+                <Button type="button" variant="outline" size="bar" className="border-border-strong" aria-label={t("shell.expert.title")}>
                     <Code2 className="h-4 w-4" />
-                    {t("shell.expert.title")}
-                    <ChevronDown className="h-3.5 w-3.5 text-faint" />
+                    <span className="hidden sm:inline">{t("shell.expert.title")}</span>
+                    <ChevronDown className="hidden h-3.5 w-3.5 text-faint sm:block" />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72 p-1.5 text-label">

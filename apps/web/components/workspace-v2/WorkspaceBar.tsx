@@ -54,15 +54,15 @@ export function WorkspaceBar(props: WorkspaceBarProps) {
     ];
     const { live } = props;
     return (
-        <div className="flex h-12 shrink-0 items-center gap-2 border-0 border-b border-solid border-border bg-surface px-3">
+        <div className="flex h-12 shrink-0 items-center gap-1.5 border-0 border-b border-solid border-border bg-surface px-2 sm:gap-2 sm:px-3">
             <Button type="button" variant="ghost" size="bar" className="bg-transparent text-muted-strong" onClick={props.onBack} title={t("workspaceV2.bar.backTitle")}>
                 <ArrowLeft className="h-4 w-4" />
-                {t("workspaceV2.bar.projects")}
+                <span className="hidden sm:inline">{t("workspaceV2.bar.projects")}</span>
             </Button>
-            <span className="text-faint">/</span>
+            <span className="hidden text-faint sm:inline">/</span>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="ghost" size="bar" className="max-w-[280px] bg-transparent text-title-sm font-semibold">
+                    <Button type="button" variant="ghost" size="bar" className="max-w-[150px] bg-transparent sm:max-w-[280px] text-title-sm font-semibold">
                         <span className="truncate">{props.projectName}</span>
                         <ChevronDown className="h-3.5 w-3.5 text-faint" />
                     </Button>
@@ -78,7 +78,7 @@ export function WorkspaceBar(props: WorkspaceBarProps) {
             </DropdownMenu>
             <span
                 className={cn(
-                    "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-caption font-medium leading-none",
+                    "hidden h-6 items-center gap-1.5 rounded-full sm:inline-flex px-2.5 text-caption font-medium leading-none",
                     !live.online ? "bg-muted text-muted-foreground" : live.stale ? "bg-warning/15 text-warning" : "bg-success/15 text-success",
                 )}
                 title={live.online && live.stale ? t("workspaceV2.bar.staleTitle") : undefined}
@@ -91,7 +91,7 @@ export function WorkspaceBar(props: WorkspaceBarProps) {
                         : t("workspaceV2.bar.online", { v: live.version ?? "?" })}
             </span>
 
-            <div className="ml-3 inline-flex rounded-md border border-solid border-border p-0.5">
+            <div className="ml-3 hidden rounded-md border border-solid border-border p-0.5 lg:inline-flex">
                 {(["build", "didactic"] as const).map((mode) => (
                     <Button
                         key={mode}
@@ -109,12 +109,12 @@ export function WorkspaceBar(props: WorkspaceBarProps) {
             </div>
 
             <div className="ml-auto flex items-center gap-1.5">
-                {props.versionSlot}
+                <div className="hidden md:block">{props.versionSlot}</div>
                 <Button
                     type="button"
                     variant="ghost"
                     size="bar"
-                    className="bg-transparent tabular-nums text-muted-strong"
+                    className="hidden bg-transparent tabular-nums text-muted-strong sm:inline-flex"
                     title={t("workspaceV2.bar.costTitle")}
                     onClick={() => props.onOpenHub({ tab: "costi" })}
                 >

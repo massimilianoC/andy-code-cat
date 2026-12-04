@@ -1236,3 +1236,17 @@ a.link:hover {
 .ws-v2 .workspace-preview-panel { padding: 0; }
 .ws-v2 .workspace-preview-canvas { border: 0; border-radius: 0; background: #0b0e16; padding: 0.75rem; }
 .ws-v2 .workspace-resizer { background: transparent; border-left: 1px solid var(--border); border-right: 0; }
+@media (max-width: 1024px) {
+    /* The new workspace keeps the full-height layout on tablets and phones (one scroll per pane). */
+    .ws-v2.workspace-outer { height: 100dvh; min-height: 0; }
+    .ws-v2 .workspace-shell { flex: 1; height: auto; min-height: 0; overflow: hidden; }
+    .ws-v2 .workspace-chat-panel { min-height: 0; border-bottom: 0; }
+    .ws-v2 .workspace-chat-body { min-height: 0; }
+}
+@media (max-width: 767px) {
+    .ws-v2 .workspace-shell { grid-template-columns: minmax(0, 1fr) !important; }
+    .ws-v2 .workspace-resizer { display: none; }
+    .ws-v2[data-pane="preview"] .workspace-chat-panel { display: none; }
+    .ws-v2[data-pane="chat"] .workspace-preview-panel { display: none; }
+    .ws-v2 .workspace-chat-panel { border-right: 0; }
+}
