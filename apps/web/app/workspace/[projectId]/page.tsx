@@ -149,7 +149,7 @@ import { WorkspaceRail, type SidePanel } from "@/components/workspace-v2/Workspa
 import { VersionsPanel } from "@/components/workspace-v2/VersionsPanel";
 import { PreviewFrameBar, type CodeTab, type PreviewTabKey } from "@/components/workspace-v2/PreviewFrameBar";
 import { PreviewDock, type CanvasMode } from "@/components/workspace-v2/PreviewDock";
-import { CODE_LAYOUT_STORAGE_KEY, currentCodeLayout, parseCodeLayout, splitOrientation, type CodeLayout } from "@/components/workspace-v2/codeLayout";
+import { CODE_LAYOUT_DEFAULT, CODE_LAYOUT_STORAGE_KEY, currentCodeLayout, parseCodeLayout, splitOrientation, type CodeLayout } from "@/components/workspace-v2/codeLayout";
 import { ComposerModelChip } from "@/components/workspace-v2/ComposerModelChip";
 import { OpenSiteButton } from "@/components/workspace-v2/OpenSiteButton";
 import { clearSession, getRoles } from "@/lib/token-store";
@@ -429,7 +429,7 @@ function WorkspacePageContent() {
     // New interface (UI beta): the hub opens with the sidebar layout; costs live in its Costi section.
     const [uiBeta] = useUiBeta();
     // New interface: where the code opens (below / side / full), remembered — see chooseCodeLayout.
-    const [preferredCodeLayout, setPreferredCodeLayout] = useState<CodeLayout>("full");
+    const [preferredCodeLayout, setPreferredCodeLayout] = useState<CodeLayout>(CODE_LAYOUT_DEFAULT);
     useEffect(() => {
         try { setPreferredCodeLayout(parseCodeLayout(window.localStorage.getItem(CODE_LAYOUT_STORAGE_KEY))); } catch { /* keep the default */ }
     }, []);
@@ -5036,7 +5036,11 @@ function WorkspacePageContent() {
                         viewportSlot={<ViewportSwitch value={previewViewport} onChange={setPreviewViewport} />}
                         onCode={() => (previewTab === "html" || previewTab === "css" || previewTab === "js" ? selectPreviewTab("preview") : openCodeView())}
                         aboveCodeDrawer={splitMode && codeLayout === "below"}
-                        onPrompt={() => selectPreviewTab(previewTab === "prompt" ? "preview" : "prompt")}
+                        onPrompt={() => {
+                            // The prompt always opens full width (owner, 2026-12-04), even from side-by-side code.
+                            if (previewTab !== "prompt") setSplitMode(false);
+                            selectPreviewTab(previewTab === "prompt" ? "preview" : "prompt");
+                        }}
                         onBackToPreview={() => selectPreviewTab("preview")}
                         previewPending={previewPending}
                         images={{ items: editMode ? editMediaList : [], selectedId: editMediaSelectedId, onPick: selectEditMediaItem, onRescan: rescanEditMedia }}

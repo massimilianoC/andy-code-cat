@@ -6,8 +6,8 @@ describe("code layout", () => {
         expect(parseCodeLayout("below")).toBe("below");
         expect(parseCodeLayout("side")).toBe("side");
         expect(parseCodeLayout("full")).toBe("full");
-        expect(parseCodeLayout(null)).toBe("full");
-        expect(parseCodeLayout("diagonal")).toBe("full");
+        expect(parseCodeLayout(null)).toBe("side");
+        expect(parseCodeLayout("diagonal")).toBe("side");
     });
     it("derives the layout on screen from the split flag", () => {
         expect(currentCodeLayout(false, "below")).toBe("full");

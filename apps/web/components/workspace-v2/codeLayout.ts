@@ -7,7 +7,8 @@ export type CodeLayout = "below" | "side" | "full";
 
 export const CODE_LAYOUTS: readonly CodeLayout[] = ["below", "side", "full"];
 export const CODE_LAYOUT_STORAGE_KEY = "andy.workspace.codeLayout.v1";
-export const CODE_LAYOUT_DEFAULT: CodeLayout = "full";
+/** Code opens next to the preview until the person picks another position (owner, 2026-12-04). */
+export const CODE_LAYOUT_DEFAULT: CodeLayout = "side";
 
 export function parseCodeLayout(raw: string | null | undefined): CodeLayout {
     return CODE_LAYOUTS.includes(raw as CodeLayout) ? (raw as CodeLayout) : CODE_LAYOUT_DEFAULT;
