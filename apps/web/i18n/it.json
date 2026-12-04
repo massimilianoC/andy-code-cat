@@ -3313,6 +3313,15 @@
         "title": "CSS globale iniettato",
         "desc": "CSS inserito nelle pagine generate, in un tag <style> nel <head>. Usalo per ritocchi globali alla tipografia, colori del brand o classi di utilità comuni a tutti i prodotti."
       }
+    },
+    "brand": {
+      "descBefore": "Asset del brand della piattaforma, aggiunti al prompt di ogni progetto come identità della piattaforma. Gli asset segnati",
+      "mustUse": "Da usare sempre",
+      "descAfter": "sono obbligatori in tutte le generazioni.",
+      "assets": {
+        "title": "Asset della piattaforma",
+        "desc": "Valgono per tutti gli utenti e i progetti. Vengono prima di quelli dell'utente e del progetto."
+      }
     }
   }
 }

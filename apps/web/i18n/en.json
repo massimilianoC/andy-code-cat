@@ -3313,6 +3313,15 @@
         "title": "Global CSS Injection",
         "desc": "CSS injected into generated pages. Wrapped in a <style> tag in the <head>. Use for global typography overrides, brand colours, or utility classes common to all products."
       }
+    },
+    "brand": {
+      "descBefore": "Platform brand assets, added to every project prompt as platform-level identity. Assets marked",
+      "mustUse": "Must Use",
+      "descAfter": "are mandatory in all generations.",
+      "assets": {
+        "title": "Platform Assets",
+        "desc": "Applies to all users and projects. Ordered before user and project scope."
+      }
     }
   }
 }

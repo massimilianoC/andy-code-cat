@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { getToken } from "@/lib/token-store";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BrandAssetsManager } from "@/components/brand/BrandAssetsManager";
 
 export default function AdminBrandPage() {
+    const { t } = useTranslation();
     const [token, setToken] = useState<string | null>(null);
 
     useEffect(() => {
@@ -18,16 +20,16 @@ export default function AdminBrandPage() {
     return (
         <div className="max-w-3xl">
             <AdminHeader
-                eyebrow="Advanced"
-                title="Brand"
-                description={<>Platform brand assets, added to every project prompt as platform-level identity. Assets marked <strong>Must Use</strong> are mandatory in all generations.</>}
+                eyebrow={t("adminPages.config.eyebrow")}
+                title={t("adminV2.sections.brand.title")}
+                description={<>{t("adminPages.brand.descBefore")} <strong>{t("adminPages.brand.mustUse")}</strong> {t("adminPages.brand.descAfter")}</>}
             />
 
             <Card>
                 <CardHeader>
-                    <CardTitle className="text-base">Platform Assets</CardTitle>
+                    <CardTitle className="text-base">{t("adminPages.brand.assets.title")}</CardTitle>
                     <CardDescription className="text-xs">
-                        Applies to all users and projects. Ordered before user and project scope.
+                        {t("adminPages.brand.assets.desc")}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
