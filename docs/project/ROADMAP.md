@@ -365,6 +365,12 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   leniently and the slot is paired with its form ([FORM_RUNTIME_MAILTO_FOUNDATION.md](../specs/FORM_RUNTIME_MAILTO_FOUNDATION.md)).
   A local stack without an https app origin cannot build the default form settings (privacy page
   URL), so locally the form activates only with an https origin in `CORS_ORIGIN`.
+- TODO (owner 2026-12-04): **leave SiliconFlow entirely.** Since 2026.12.04.2 every text and vision
+  task runs on OpenRouter (Gemini 3.8 Flash, Qwen 3.8) and the SiliconFlow text models are off; AI
+  image generation still goes through SiliconFlow FLUX (`generateImageWithSiliconFlow`). Next: an
+  OpenRouter image path (e.g. Gemini 3.1 Flash Image via chat completions with image output), then
+  switch SiliconFlow off. Embeddings: Gemini Embedding 2 is in the catalog, but no feature calls
+  embeddings yet — a semantic search over attachments/brand documents would be the first consumer.
 - TODO (owner 2026-12-04): **Arcade graphic review** — a more 8/16-bit look for casual games, with a nod
   to retro consoles and the open-source Raspberry Pi retro-console projects (RetroPie, Batocera,
   Recalbox, EmulationStation themes). First step: two or three HTML mockup proposals of the shelf, the
