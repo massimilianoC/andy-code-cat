@@ -2204,7 +2204,11 @@
       "preview": "Preview",
       "prompt": "Sent prompt",
       "reload": "Reload the preview",
-      "sideBySide": "Side by side"
+      "sideBySide": "Side by side",
+      "codeLayout": "Code position",
+      "codeBelow": "Below",
+      "codeFull": "Full screen",
+      "codeSplitter": "Drag to resize preview and code"
     },
     "dock": {
       "nav": "Browse",

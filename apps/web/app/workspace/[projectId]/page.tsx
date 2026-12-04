@@ -149,6 +149,7 @@ import { WorkspaceRail, type SidePanel } from "@/components/workspace-v2/Workspa
 import { VersionsPanel } from "@/components/workspace-v2/VersionsPanel";
 import { PreviewFrameBar, type CodeTab, type PreviewTabKey } from "@/components/workspace-v2/PreviewFrameBar";
 import { PreviewDock, type CanvasMode } from "@/components/workspace-v2/PreviewDock";
+import { CODE_LAYOUT_STORAGE_KEY, currentCodeLayout, parseCodeLayout, splitOrientation, type CodeLayout } from "@/components/workspace-v2/codeLayout";
 import { ComposerModelChip } from "@/components/workspace-v2/ComposerModelChip";
 import { OpenSiteButton } from "@/components/workspace-v2/OpenSiteButton";
 import { clearSession, getRoles } from "@/lib/token-store";
@@ -427,6 +428,11 @@ function WorkspacePageContent() {
     const [hubOpen, setHubOpen] = useState(() => Boolean(searchParams?.get("hub")));
     // New interface (UI beta): the hub opens with the sidebar layout; costs live in its Costi section.
     const [uiBeta] = useUiBeta();
+    // New interface: where the code opens (below / side / full), remembered — see chooseCodeLayout.
+    const [preferredCodeLayout, setPreferredCodeLayout] = useState<CodeLayout>("full");
+    useEffect(() => {
+        try { setPreferredCodeLayout(parseCodeLayout(window.localStorage.getItem(CODE_LAYOUT_STORAGE_KEY))); } catch { /* keep the default */ }
+    }, []);
     // New interface: the global bar needs the user's projects (search, top templates), and every
     // exit asks first when the editor holds changes not saved as a version.
     const [barProjects, setBarProjects] = useState<Project[]>([]);
@@ -3497,6 +3503,19 @@ function WorkspacePageContent() {
             if (splitMode) setSplitMode(false);
         }
     };
+    // New interface: where the code opens (below / side / full), remembered. Below and side are the
+    // same split mode as the classic split button, with a vertical or horizontal orientation.
+    const codeLayout = currentCodeLayout(splitMode, preferredCodeLayout);
+    const chooseCodeLayout = (layout: CodeLayout) => {
+        setPreferredCodeLayout(layout);
+        try { window.localStorage.setItem(CODE_LAYOUT_STORAGE_KEY, layout); } catch { /* not remembered */ }
+        setSplitMode(layout !== "full");
+    };
+    /** Opens the code (dock) in the remembered position. */
+    const openCodeView = () => {
+        selectPreviewTab("html");
+        setSplitMode(preferredCodeLayout !== "full");
+    };
     /** Inspect on/off: clears the selection and turns EDIT off (shared by both interfaces). */
     const toggleInspectMode = () => {
         if (!hasPreviewArtifacts) return;
@@ -4429,8 +4448,8 @@ function WorkspacePageContent() {
                         onReload={() => setPreviewForceKey((k) => k + 1)}
                         codeTab={previewTab === "css" || previewTab === "js" ? previewTab : "html"}
                         onCodeTab={(tab: CodeTab) => selectPreviewTab(tab)}
-                        splitMode={splitMode}
-                        onToggleSplit={() => setSplitMode((v) => !v)}
+                        codeLayout={codeLayout}
+                        onCodeLayout={chooseCodeLayout}
                         selectionLabel={editorSelectionLabel || undefined}
                     />
                 ) : (
@@ -4887,6 +4906,7 @@ function WorkspacePageContent() {
 
                     {artifacts && splitMode && (
                         <DualView
+                            orientation={uiBeta ? splitOrientation(codeLayout) : "horizontal"}
                             leftPane={
                                 <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
                                     {PreviewCanvas()}
@@ -5014,7 +5034,8 @@ function WorkspacePageContent() {
                         savingEdit={isSavingEditVersion}
                         onSaveEdit={handleTriggerEditSave}
                         viewportSlot={<ViewportSwitch value={previewViewport} onChange={setPreviewViewport} />}
-                        onCode={() => selectPreviewTab(previewTab === "html" || previewTab === "css" || previewTab === "js" ? "preview" : "html")}
+                        onCode={() => (previewTab === "html" || previewTab === "css" || previewTab === "js" ? selectPreviewTab("preview") : openCodeView())}
+                        aboveCodeDrawer={splitMode && codeLayout === "below"}
                         onPrompt={() => selectPreviewTab(previewTab === "prompt" ? "preview" : "prompt")}
                         onBackToPreview={() => selectPreviewTab("preview")}
                         previewPending={previewPending}

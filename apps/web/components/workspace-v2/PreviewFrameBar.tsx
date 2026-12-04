@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Eye, Info, RotateCw } from "lucide-react";
+import { Columns2, Eye, Info, Maximize2, PanelBottom, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AnchoredPanel } from "./AnchoredPanel";
+import type { CodeLayout } from "./codeLayout";
 
 export type CodeTab = "html" | "css" | "js";
 export type PreviewTabKey = "preview" | CodeTab | "prompt";
@@ -23,7 +24,7 @@ export interface PreviewSource {
 /**
  * The browser frame over the canvas (mockup): what you are looking at — page, version, address,
  * sample data — with "where this version comes from" behind ⓘ and a reload. In code view the same
- * bar holds the HTML / CSS / JS tabs and the side-by-side switch.
+ * bar holds the HTML / CSS / JS tabs and where the code sits: below, side by side or full screen.
  */
 export function PreviewFrameBar(props: {
     mode: "preview" | "code" | "prompt";
@@ -33,8 +34,8 @@ export function PreviewFrameBar(props: {
     onReload: () => void;
     codeTab?: CodeTab;
     onCodeTab?: (tab: CodeTab) => void;
-    splitMode?: boolean;
-    onToggleSplit?: () => void;
+    codeLayout?: CodeLayout;
+    onCodeLayout?: (layout: CodeLayout) => void;
     selectionLabel?: string;
 }) {
     const { t } = useTranslation();
@@ -61,16 +62,30 @@ export function PreviewFrameBar(props: {
                             {tab.toUpperCase()}
                         </Button>
                     ))}
-                    {props.onToggleSplit ? (
-                        <Button
-                            type="button"
-                            size="xs"
-                            variant="ghost"
-                            className={cn("ml-1 hidden h-6 px-2.5 md:inline-flex", props.splitMode ? "bg-surface-3 text-foreground" : "bg-transparent text-muted-strong")}
-                            onClick={props.onToggleSplit}
-                        >
-                            {t("workspaceV2.frame.sideBySide")}
-                        </Button>
+                    {props.onCodeLayout ? (
+                        <div role="group" aria-label={t("workspaceV2.frame.codeLayout")} className="ml-1 flex items-center gap-0.5 rounded-md bg-background/60 p-0.5">
+                            {(
+                                [
+                                    { key: "below", icon: PanelBottom, label: "workspaceV2.frame.codeBelow", className: "" },
+                                    { key: "side", icon: Columns2, label: "workspaceV2.frame.sideBySide", className: "hidden md:inline-flex" },
+                                    { key: "full", icon: Maximize2, label: "workspaceV2.frame.codeFull", className: "" },
+                                ] as const
+                            ).map(({ key, icon: Icon, label, className }) => (
+                                <Button
+                                    key={key}
+                                    type="button"
+                                    size="xs"
+                                    variant="ghost"
+                                    aria-pressed={props.codeLayout === key}
+                                    title={t(label)}
+                                    className={cn("h-5 gap-1 px-1.5", className, props.codeLayout === key ? "bg-surface-3 text-foreground" : "bg-transparent text-muted-strong")}
+                                    onClick={() => props.onCodeLayout?.(key)}
+                                >
+                                    <Icon className="h-3.5 w-3.5" aria-hidden />
+                                    <span className="hidden lg:inline">{t(label)}</span>
+                                </Button>
+                            ))}
+                        </div>
                     ) : null}
                     {props.selectionLabel ? <span className="ml-2 truncate text-caption text-faint">{props.selectionLabel}</span> : null}
                 </div>

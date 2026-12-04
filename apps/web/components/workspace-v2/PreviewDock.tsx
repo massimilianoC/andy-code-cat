@@ -25,7 +25,7 @@ type Point = { x: number; y: number };
  * Lock / drag state of the dock. The position is applied through CSS custom properties set on the
  * element (no inline style in JSX), clamped to the preview panel and re-clamped when it resizes.
  */
-function useDockPlacement() {
+function useDockPlacement(aboveCodeDrawer: boolean) {
     const dockRef = useRef<HTMLDivElement>(null);
     const [placement, setPlacement] = useState<DockPlacement>(DOCK_DEFAULT);
     const [livePos, setLivePos] = useState<Point | null>(null);
@@ -74,8 +74,24 @@ function useDockPlacement() {
         const observer = new ResizeObserver(() => setLayoutTick((n) => n + 1));
         observer.observe(dock);
         observer.observe(panel);
+        const drawer = aboveCodeDrawer ? panel.querySelector("[data-code-drawer]") : null;
+        if (drawer) observer.observe(drawer);
         return () => observer.disconnect();
-    }, []);
+    }, [aboveCodeDrawer]);
+
+    // With the code drawer below the preview, the docked position sits just above the drawer.
+    useLayoutEffect(() => {
+        const dock = dockRef.current;
+        const panel = dock?.offsetParent as HTMLElement | null;
+        if (!dock) return;
+        const drawer = aboveCodeDrawer ? panel?.querySelector("[data-code-drawer]") : null;
+        if (!panel || !drawer) {
+            dock.style.removeProperty("--dock-bottom");
+            return;
+        }
+        const inset = panel.getBoundingClientRect().bottom - drawer.getBoundingClientRect().top + 18;
+        dock.style.setProperty("--dock-bottom", `${Math.max(16, Math.round(inset))}px`);
+    }, [aboveCodeDrawer, layoutTick]);
 
     const onGripPointerDown = (event: PointerEvent<HTMLElement>) => {
         const dock = dockRef.current;
@@ -168,6 +184,8 @@ export function PreviewDock(props: {
     onPrompt: () => void;
     onBackToPreview: () => void;
     previewPending: boolean;
+    /** The code drawer is open below the preview: the docked position moves above it. */
+    aboveCodeDrawer?: boolean;
     /** Images of the page in Modifica, and the workspace's own "image clicked in the preview" flow. */
     images?: { items: MediaItem[]; selectedId: string | null; onPick: (item: MediaItem) => void; onRescan: () => void };
 }) {
@@ -178,14 +196,14 @@ export function PreviewDock(props: {
         { key: "edit", icon: Type },
     ];
     const sep = <span className="mx-0.5 h-5 w-px bg-border-strong" aria-hidden />;
-    const dock = useDockPlacement();
+    const dock = useDockPlacement(Boolean(props.aboveCodeDrawer));
     return (
         <div
             ref={dock.dockRef}
             data-dock-locked={dock.locked ? "true" : "false"}
             className={cn(
                 "ws-dock pointer-events-auto absolute z-20 flex items-center gap-1 rounded-xl border border-solid border-border-strong bg-surface-2/95 p-1.5 shadow-2xl backdrop-blur",
-                dock.free ? "left-[var(--dock-x)] top-[var(--dock-y)]" : "bottom-4 left-1/2 -translate-x-1/2",
+                dock.free ? "left-[var(--dock-x)] top-[var(--dock-y)]" : "bottom-[var(--dock-bottom,1rem)] left-1/2 -translate-x-1/2",
                 !dock.locked && "outline-dashed outline-1 outline-offset-[3px] outline-primary/70",
             )}
         >
