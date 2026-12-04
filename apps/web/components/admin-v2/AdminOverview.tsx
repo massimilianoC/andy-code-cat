@@ -8,7 +8,7 @@ import AiUsageSummaryPanel from "@/components/AiUsageSummaryPanel";
 import type { PlatformStatsDto } from "@/lib/api/admin";
 import type { AiUsageAnalyticsDto } from "@/lib/api/assets";
 import type { AdminCostDashboardDto } from "@/lib/api/cost";
-import { cx } from "./cx";
+import { cn } from "@/lib/utils";
 
 interface Kpi {
     key: string;
@@ -28,7 +28,7 @@ function KpiTile({ kpi, label }: { kpi: Kpi; label: string }) {
                 {label}
             </div>
             <div
-                className={cx(
+                className={cn(
                     "mt-1 text-title font-semibold tabular-nums",
                     kpi.tone === "bad" ? "text-destructive" : kpi.tone === "ok" ? "text-success" : "text-foreground",
                 )}
@@ -38,12 +38,12 @@ function KpiTile({ kpi, label }: { kpi: Kpi; label: string }) {
             <div className="text-caption text-muted-foreground">{kpi.sub}</div>
         </>
     );
-    const box = cx(
+    const box = cn(
         "block rounded-lg border border-solid bg-card px-4 py-3 no-underline transition-colors",
         kpi.tone === "bad" ? "border-destructive/50" : "border-border-strong",
     );
     return kpi.href ? (
-        <Link href={kpi.href} className={cx(box, "text-foreground hover:border-primary/60 hover:bg-surface-2")}>
+        <Link href={kpi.href} className={cn(box, "text-foreground hover:border-primary/60 hover:bg-surface-2")}>
             {body}
         </Link>
     ) : (
@@ -117,7 +117,7 @@ export function AdminOverview({
                     {roles.map(([role, count], index) => (
                         <span key={role} className="flex items-center gap-2 rounded-md bg-surface-2 px-2.5 py-1 text-label">
                             <span
-                                className={cx("h-2 w-2 rounded-full", role === "superadmin" ? "bg-primary" : index % 2 ? "bg-section-info" : "bg-section-data")}
+                                className={cn("h-2 w-2 rounded-full", role === "superadmin" ? "bg-primary" : index % 2 ? "bg-section-info" : "bg-section-data")}
                                 aria-hidden
                             />
                             <span className="text-muted-strong">{role}</span>

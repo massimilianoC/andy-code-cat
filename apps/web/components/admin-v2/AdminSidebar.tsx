@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { matches } from "@/components/hub-v2/findInPage";
-import { cx } from "./cx";
+import { cn } from "@/lib/utils";
 import { ADMIN_GROUPS, ADMIN_SECTIONS, isSectionActive, type AdminSection } from "./adminSections";
 import { AdminFind } from "./AdminFind";
 
@@ -35,12 +35,12 @@ export function AdminSidebar(props: AdminSidebarProps) {
 
     return (
         <aside
-            className={cx(
+            className={cn(
                 "flex min-h-0 shrink-0 flex-col gap-1 border-0 border-r border-solid border-border bg-card py-3 transition-[width]",
                 collapsed ? "w-16 px-2" : "w-60 px-2.5",
             )}
         >
-            <div className={cx("mb-2 flex items-center gap-2", collapsed ? "justify-center" : "px-1.5")}>
+            <div className={cn("mb-2 flex items-center gap-2", collapsed ? "justify-center" : "px-1.5")}>
                 {collapsed ? null : (
                     <>
                         <Shield className="h-4 w-4 shrink-0 text-primary" />
@@ -101,7 +101,7 @@ export function AdminSidebar(props: AdminSidebarProps) {
                                         aria-current={active ? "page" : undefined}
                                         aria-label={collapsed ? label : undefined}
                                         title={collapsed ? label : undefined}
-                                        className={cx(
+                                        className={cn(
                                             "relative flex h-9 items-center gap-2.5 rounded-md text-body no-underline transition-colors",
                                             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                                             collapsed ? "justify-center px-0" : "px-1.5",
@@ -111,14 +111,14 @@ export function AdminSidebar(props: AdminSidebarProps) {
                                         )}
                                     >
                                         {active ? <span className="absolute -left-2.5 top-1.5 h-6 w-0.5 rounded-full bg-primary" /> : null}
-                                        <span className={cx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md", active ? "bg-primary text-primary-foreground" : section.tile)}>
+                                        <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md", active ? "bg-primary text-primary-foreground" : section.tile)}>
                                             <Icon className="h-4 w-4" />
                                         </span>
                                         {collapsed ? null : (
                                             <>
                                                 <span className="flex-1 truncate font-medium">{label}</span>
                                                 {count !== undefined && count > 0 ? (
-                                                    <span className={cx("rounded-full px-1.5 text-caption tabular-nums", active ? "bg-primary text-primary-foreground" : "bg-surface-3 text-muted-strong")}>
+                                                    <span className={cn("rounded-full px-1.5 text-caption tabular-nums", active ? "bg-primary text-primary-foreground" : "bg-surface-3 text-muted-strong")}>
                                                         {count.toLocaleString()}
                                                     </span>
                                                 ) : null}
@@ -137,7 +137,7 @@ export function AdminSidebar(props: AdminSidebarProps) {
                     href="/dashboard"
                     aria-label={collapsed ? t("adminV2.backToApp") : undefined}
                     title={collapsed ? t("adminV2.backToApp") : undefined}
-                    className={cx(
+                    className={cn(
                         "flex h-9 items-center gap-2.5 rounded-md text-label text-muted-strong no-underline hover:bg-surface-2 hover:text-foreground",
                         collapsed ? "justify-center" : "px-2",
                     )}

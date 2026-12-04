@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { updateCostRates, type CostRatesDto, type ResourceTypeCostPolicyDto } from "@/lib/api/cost";
-import { cx } from "./cx";
+import { cn } from "@/lib/utils";
 import { COST_TYPE_GROUPS, cleanPerType } from "./costPolicy";
 import { SaveBar } from "./SaveBar";
 
@@ -162,7 +162,7 @@ export function CostPolicyEditor({ rates }: { rates: CostRatesDto | null }) {
                                                 <Input type="number" step="any" className={cell} aria-label={`${label} · ${t("adminV2.costs.policy.col.fixed")}`}
                                                     placeholder="0.000" value={asText(policy.fixedFeeEur)} onChange={update("fixedFeeEur")} />
                                             </td>
-                                            <td className={cx("px-2 py-1.5 pr-4", !group.rateField && "text-center text-faint")}>
+                                            <td className={cn("px-2 py-1.5 pr-4", !group.rateField && "text-center text-faint")}>
                                                 {group.rateField ? (
                                                     <Input type="number" step="any" className={cell} aria-label={`${label} · ${group.rateLabel ?? ""}`}
                                                         placeholder={t("adminV2.costs.policy.inherit")}
