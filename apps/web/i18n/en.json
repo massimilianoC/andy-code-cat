@@ -2504,7 +2504,10 @@
       "manage": "Manage",
       "createdAt": "Created {{date}}",
       "noProjects": "No projects.",
-      "dangerZone": "Danger zone"
+      "dangerZone": "Danger zone",
+      "refresh": "Refresh",
+      "clear": "Clear",
+      "working": "Working…"
     },
     "config": {
       "eyebrow": "Advanced",
@@ -2729,6 +2732,92 @@
         "rowSubmissions_other": "{{count}} submissions",
         "live": "live",
         "rowLast": "last {{date}}"
+      }
+    },
+    "projects": {
+      "loadFailed": "Failed to load projects.",
+      "actionFailed": "Action failed.",
+      "msg": {
+        "deleted": "Project deleted.",
+        "blocked": "Deployment blocked.",
+        "unblocked": "Deployment unblocked."
+      },
+      "tabs": {
+        "overview": "Overview",
+        "versions": "Content",
+        "ai": "AI usage",
+        "deployment": "Site",
+        "danger": "Danger zone"
+      },
+      "confirm": {
+        "deleteTitle": "Delete project?",
+        "deleteDesc": "This will block all published deployments for this project and permanently delete the project record. This cannot be undone.",
+        "blockTitle": "Block deployment?",
+        "blockDesc": "The published site will return HTTP 403 until unblocked.",
+        "unblockTitle": "Unblock deployment?",
+        "unblockDesc": "The published site will be accessible again."
+      },
+      "summaryAll_one": "{{count}} project across all users, published or not. Open one to inspect its content, its AI usage and its site.",
+      "summaryAll_other": "{{count}} projects across all users, published or not. Open one to inspect its content, its AI usage and its site.",
+      "summaryOwner_one": "{{count}} project owned by {{email}}, published or not. Open one to inspect its content, its AI usage and its site.",
+      "summaryOwner_other": "{{count}} projects owned by {{email}}, published or not. Open one to inspect its content, its AI usage and its site.",
+      "searchPlaceholder": "Search by project name…",
+      "owner": "Owner",
+      "ownerFilter": "Owner:",
+      "col": {
+        "project": "Project",
+        "preset": "Preset",
+        "site": "Site",
+        "created": "Created"
+      },
+      "blocked": "Blocked",
+      "published": "Published",
+      "notPublished": "Not published",
+      "noMatch": "No projects match your search.",
+      "empty": "No projects found in the database. Projects appear here once users start creating them.",
+      "panel": {
+        "eyebrow": "Project",
+        "deploymentBlocked": "Deployment blocked",
+        "live": "Live",
+        "inspect": "Inspect content",
+        "emailLabel": "Email:",
+        "nameLabel": "Name:",
+        "userIdLabel": "User ID:",
+        "viewOwner": "View owner in Users →",
+        "metadata": "Project metadata",
+        "projectId": "Project ID",
+        "none": "none",
+        "liveUrl": "Live URL",
+        "aiTitle": "Project AI analytics",
+        "aiSubtitle": "Incremental LLM and image-generation cost for this project.",
+        "activeDeployment": "Active deployment",
+        "slug": "Slug:",
+        "url": "URL:",
+        "unblockSite": "Unblock site",
+        "blockSite": "Block site",
+        "noDeployment": "No active deployment for this project.",
+        "deleteHint": "Deletes the project and blocks all its published deployments. This action is permanent and cannot be undone.",
+        "delete": "Delete project"
+      },
+      "versions": {
+        "title": "Content",
+        "hint": "Every version of the site, published or not. Opening one is recorded in the audit log.",
+        "empty": "No versions yet: nothing has been generated in this project.",
+        "inspectActive": "Inspect the active version",
+        "active": "Active",
+        "activated": " · activated {{date}}",
+        "inspect": "Inspect",
+        "notAuthenticated": "Not authenticated.",
+        "loadFailed": "Failed to load this version.",
+        "reasonTitle": "Inspect a user's content",
+        "reasonDesc": "You are about to view content that belongs to another user and may not be published. Your account, the version and the time are recorded in the audit log.",
+        "reason": "Reason (optional)",
+        "reasonPlaceholder": "e.g. support request, content report, quality check",
+        "reasonHint": "Recorded with the audit entry.",
+        "openContent": "Open content",
+        "previewTitle": "Version preview",
+        "previewDesc": "Read-only render, isolated from the app. This view was recorded in the audit log",
+        "previewReason": " — reason: “{{reason}}”"
       }
     }
   }

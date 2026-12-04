@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Eye, ShieldCheck } from "lucide-react";
 import { getToken } from "@/lib/token-store";
 import { adminGetProjectSnapshot, type AdminSnapshotSummaryDto } from "@/lib/api/admin";
@@ -29,6 +30,7 @@ type InspectStep = { snapshotId: string; stage: "reason" } | { snapshotId: strin
  * a sandboxed frame without the app's origin, so the project's code cannot reach the session.
  */
 export default function ProjectVersionsPanel({ projectId, snapshots, loading = false }: ProjectVersionsPanelProps) {
+    const { t } = useTranslation();
     const [step, setStep] = useState<InspectStep | null>(null);
     const [reason, setReason] = useState("");
     const [previewDoc, setPreviewDoc] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export default function ProjectVersionsPanel({ projectId, snapshots, loading = f
         setStep({ snapshotId, stage: "preview" });
         const token = getToken();
         if (!token) {
-            setPreviewError("Not authenticated.");
+            setPreviewError(t("adminPages.projects.versions.notAuthenticated"));
             return;
         }
         setPreviewLoading(true);
@@ -55,7 +57,7 @@ export default function ProjectVersionsPanel({ projectId, snapshots, loading = f
             const { snapshot } = await adminGetProjectSnapshot(token, projectId, snapshotId, reason);
             setPreviewDoc(buildPreviewDoc(snapshot.artifacts.html, snapshot.artifacts.css, snapshot.artifacts.js).doc);
         } catch (err: unknown) {
-            setPreviewError(err instanceof Error ? err.message : "Failed to load this version.");
+            setPreviewError(err instanceof Error ? err.message : t("adminPages.projects.versions.loadFailed"));
         } finally {
             setPreviewLoading(false);
         }
@@ -71,22 +73,22 @@ export default function ProjectVersionsPanel({ projectId, snapshots, loading = f
         <>
             <Card>
                 <CardHeader className="pb-2">
-                    <CardTitle className="text-sm">Content</CardTitle>
+                    <CardTitle className="text-sm">{t("adminPages.projects.versions.title")}</CardTitle>
                     <p className="mb-0 text-xs text-muted-foreground">
-                        Every version of the site, published or not. Opening one is recorded in the audit log.
+                        {t("adminPages.projects.versions.hint")}
                     </p>
                 </CardHeader>
                 <CardContent className="space-y-3">
                     {loading ? (
-                        <p className="text-sm text-muted-foreground">Loading…</p>
+                        <p className="text-sm text-muted-foreground">{t("adminPages.common.loading")}</p>
                     ) : snapshots.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">No versions yet: nothing has been generated in this project.</p>
+                        <p className="text-sm text-muted-foreground">{t("adminPages.projects.versions.empty")}</p>
                     ) : (
                         <>
                             {active && (
                                 <Button className="w-full gap-2" onClick={() => askReason(active.id)}>
                                     <Eye className="size-4" />
-                                    Inspect the active version
+                                    {t("adminPages.projects.versions.inspectActive")}
                                 </Button>
                             )}
                             <ol className="m-0 list-none space-y-2 p-0">
@@ -97,16 +99,16 @@ export default function ProjectVersionsPanel({ projectId, snapshots, loading = f
                                     >
                                         <div className="min-w-0">
                                             <div className="flex items-center gap-2">
-                                                {s.isActive && <Badge variant="success" className="text-[10px] uppercase">Active</Badge>}
+                                                {s.isActive && <Badge variant="success" className="text-[10px] uppercase">{t("adminPages.projects.versions.active")}</Badge>}
                                                 <span className="truncate font-mono text-xs text-muted-foreground">{s.id}</span>
                                             </div>
                                             <p className="mb-0 mt-1 text-xs text-muted-foreground">
                                                 {new Date(s.createdAt).toLocaleString()}
-                                                {s.activatedAt ? ` · activated ${new Date(s.activatedAt).toLocaleString()}` : ""}
+                                                {s.activatedAt ? t("adminPages.projects.versions.activated", { date: new Date(s.activatedAt).toLocaleString() }) : ""}
                                             </p>
                                         </div>
                                         <Button variant="outline" size="sm" onClick={() => askReason(s.id)}>
-                                            Inspect
+                                            {t("adminPages.projects.versions.inspect")}
                                         </Button>
                                     </li>
                                 ))}
@@ -121,31 +123,30 @@ export default function ProjectVersionsPanel({ projectId, snapshots, loading = f
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                             <ShieldCheck className="size-4 text-primary" />
-                            Inspect a user&apos;s content
+                            {t("adminPages.projects.versions.reasonTitle")}
                         </DialogTitle>
                         <DialogDescription>
-                            You are about to view content that belongs to another user and may not be published.
-                            Your account, the version and the time are recorded in the audit log.
+                            {t("adminPages.projects.versions.reasonDesc")}
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-1.5">
-                        <Label htmlFor="inspect-reason">Reason (optional)</Label>
+                        <Label htmlFor="inspect-reason">{t("adminPages.projects.versions.reason")}</Label>
                         <Input
                             id="inspect-reason"
                             value={reason}
                             maxLength={500}
-                            placeholder="e.g. support request, content report, quality check"
+                            placeholder={t("adminPages.projects.versions.reasonPlaceholder")}
                             onChange={(event) => setReason(event.target.value)}
                             onKeyDown={(event) => {
                                 if (event.key === "Enter" && step) void inspect(step.snapshotId);
                             }}
                             autoFocus
                         />
-                        <p className="mb-0 text-xs text-muted-foreground">Recorded with the audit entry.</p>
+                        <p className="mb-0 text-xs text-muted-foreground">{t("adminPages.projects.versions.reasonHint")}</p>
                     </div>
                     <DialogFooter>
-                        <Button variant="ghost" onClick={close}>Cancel</Button>
-                        <Button onClick={() => step && void inspect(step.snapshotId)}>Open content</Button>
+                        <Button variant="ghost" onClick={close}>{t("adminPages.common.cancel")}</Button>
+                        <Button onClick={() => step && void inspect(step.snapshotId)}>{t("adminPages.projects.versions.openContent")}</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -153,20 +154,20 @@ export default function ProjectVersionsPanel({ projectId, snapshots, loading = f
             <Dialog open={step?.stage === "preview"} onOpenChange={(open) => !open && close()}>
                 <DialogContent className="flex h-[85vh] max-w-5xl flex-col">
                     <DialogHeader>
-                        <DialogTitle>Version preview</DialogTitle>
+                        <DialogTitle>{t("adminPages.projects.versions.previewTitle")}</DialogTitle>
                         <DialogDescription>
-                            Read-only render, isolated from the app. This view was recorded in the audit log
-                            {reason.trim() ? ` — reason: “${reason.trim()}”` : ""}.
+                            {t("adminPages.projects.versions.previewDesc")}
+                            {reason.trim() ? t("adminPages.projects.versions.previewReason", { reason: reason.trim() }) : ""}.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-border bg-white">
                         {previewLoading ? (
-                            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Loading…</div>
+                            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{t("adminPages.common.loading")}</div>
                         ) : previewError ? (
                             <div className="flex h-full items-center justify-center text-sm text-destructive">{previewError}</div>
                         ) : previewDoc ? (
                             <iframe
-                                title="Version preview"
+                                title={t("adminPages.projects.versions.previewTitle")}
                                 srcDoc={previewDoc}
                                 sandbox="allow-scripts"
                                 className="h-full w-full border-0"

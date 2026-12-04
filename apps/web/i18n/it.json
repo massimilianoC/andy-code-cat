@@ -2504,7 +2504,10 @@
       "manage": "Gestione",
       "createdAt": "Creato il {{date}}",
       "noProjects": "Nessun progetto.",
-      "dangerZone": "Zona pericolosa"
+      "dangerZone": "Zona pericolosa",
+      "refresh": "Aggiorna",
+      "clear": "Azzera",
+      "working": "In corso…"
     },
     "config": {
       "eyebrow": "Avanzate",
@@ -2729,6 +2732,92 @@
         "rowSubmissions_other": "{{count}} invii",
         "live": "online",
         "rowLast": "ultima {{date}}"
+      }
+    },
+    "projects": {
+      "loadFailed": "Impossibile caricare i progetti.",
+      "actionFailed": "Operazione non riuscita.",
+      "msg": {
+        "deleted": "Progetto eliminato.",
+        "blocked": "Sito bloccato.",
+        "unblocked": "Sito sbloccato."
+      },
+      "tabs": {
+        "overview": "Riepilogo",
+        "versions": "Contenuto",
+        "ai": "Uso AI",
+        "deployment": "Sito",
+        "danger": "Zona pericolosa"
+      },
+      "confirm": {
+        "deleteTitle": "Eliminare il progetto?",
+        "deleteDesc": "Blocca tutti i siti pubblicati di questo progetto ed elimina definitivamente il progetto. Non si può annullare.",
+        "blockTitle": "Bloccare il sito?",
+        "blockDesc": "Il sito pubblicato risponderà HTTP 403 finché non viene sbloccato.",
+        "unblockTitle": "Sbloccare il sito?",
+        "unblockDesc": "Il sito pubblicato tornerà raggiungibile."
+      },
+      "summaryAll_one": "{{count}} progetto di tutti gli utenti, pubblicato o no. Aprilo per ispezionarne il contenuto, l'uso AI e il sito.",
+      "summaryAll_other": "{{count}} progetti di tutti gli utenti, pubblicati o no. Aprine uno per ispezionarne il contenuto, l'uso AI e il sito.",
+      "summaryOwner_one": "{{count}} progetto di {{email}}, pubblicato o no. Aprilo per ispezionarne il contenuto, l'uso AI e il sito.",
+      "summaryOwner_other": "{{count}} progetti di {{email}}, pubblicati o no. Aprine uno per ispezionarne il contenuto, l'uso AI e il sito.",
+      "searchPlaceholder": "Cerca per nome del progetto…",
+      "owner": "Proprietario",
+      "ownerFilter": "Proprietario:",
+      "col": {
+        "project": "Progetto",
+        "preset": "Preset",
+        "site": "Sito",
+        "created": "Creato"
+      },
+      "blocked": "Bloccato",
+      "published": "Pubblicato",
+      "notPublished": "Non pubblicato",
+      "noMatch": "Nessun progetto corrisponde alla ricerca.",
+      "empty": "Nessun progetto nel database. I progetti compaiono qui quando gli utenti iniziano a crearli.",
+      "panel": {
+        "eyebrow": "Progetto",
+        "deploymentBlocked": "Sito bloccato",
+        "live": "Online",
+        "inspect": "Ispeziona il contenuto",
+        "emailLabel": "Email:",
+        "nameLabel": "Nome:",
+        "userIdLabel": "ID utente:",
+        "viewOwner": "Vedi il proprietario in Utenti →",
+        "metadata": "Dati del progetto",
+        "projectId": "ID progetto",
+        "none": "nessuno",
+        "liveUrl": "Indirizzo online",
+        "aiTitle": "Uso AI del progetto",
+        "aiSubtitle": "Costo LLM e di generazione immagini di questo progetto.",
+        "activeDeployment": "Sito pubblicato",
+        "slug": "Slug:",
+        "url": "Indirizzo:",
+        "unblockSite": "Sblocca sito",
+        "blockSite": "Blocca sito",
+        "noDeployment": "Questo progetto non ha un sito pubblicato.",
+        "deleteHint": "Elimina il progetto e blocca tutti i suoi siti pubblicati. L'operazione è definitiva e non si può annullare.",
+        "delete": "Elimina progetto"
+      },
+      "versions": {
+        "title": "Contenuto",
+        "hint": "Tutte le versioni del sito, pubblicate o no. Aprirne una viene registrato nel registro di controllo.",
+        "empty": "Ancora nessuna versione: in questo progetto non è stato generato niente.",
+        "inspectActive": "Ispeziona la versione attiva",
+        "active": "Attiva",
+        "activated": " · attivata il {{date}}",
+        "inspect": "Ispeziona",
+        "notAuthenticated": "Accesso non effettuato.",
+        "loadFailed": "Impossibile caricare questa versione.",
+        "reasonTitle": "Ispeziona il contenuto di un utente",
+        "reasonDesc": "Stai per vedere contenuti di un altro utente, forse non pubblicati. Il tuo account, la versione e l'ora vengono salvati nel registro di controllo.",
+        "reason": "Motivo (facoltativo)",
+        "reasonPlaceholder": "es. richiesta di assistenza, segnalazione, controllo qualità",
+        "reasonHint": "Salvato insieme alla voce del registro.",
+        "openContent": "Apri il contenuto",
+        "previewTitle": "Anteprima della versione",
+        "previewDesc": "Visualizzazione in sola lettura, isolata dall'app. Questa visita è stata salvata nel registro di controllo",
+        "previewReason": " — motivo: “{{reason}}”"
       }
     }
   }
