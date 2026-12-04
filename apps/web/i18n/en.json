@@ -724,8 +724,8 @@
     "error": "An error occurred. Please try again.",
     "attachLimitError": "Some files are unsupported or exceed the allowed limits.",
     "removeFile": "Remove",
-    "modelOverrideLabel": "Pipeline model",
-    "modelOverrideTitle": "Choose one model for the full pipeline",
+    "modelOverrideLabel": "Model",
+    "modelOverrideTitle": "Choose the model for the whole generation",
     "modelOverrideActiveTitle": "Pipeline forced to {{provider}} · {{model}}",
     "modelOverrideDefault": "Use system-configured models",
     "modelOverrideReset": "Default",
@@ -2212,7 +2212,8 @@
     },
     "composer": {
       "modelTitle": "Session model",
-      "modelHint": "Applies to Chat and Learn in this project."
+      "modelHint": "Applies to Chat and Learn in this project.",
+      "auto": "Auto"
     }
   },
   "adminV2": {

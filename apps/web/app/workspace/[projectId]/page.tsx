@@ -79,7 +79,7 @@ import {
     runWorkspaceTurn,
     type BackgroundTurnApi,
 } from "../../../lib/workspace/backgroundTurn";
-import { ChevronDown, Columns2, FileText, ImageIcon, Loader2, Mic, Paperclip, RefreshCw, Settings, Square, X } from "lucide-react";
+import { ChevronDown, Columns2, FileText, ImageIcon, Loader2, Mic, Paperclip, RefreshCw, Settings, Square, X, Sparkles } from "lucide-react";
 import { uploadProjectAsset, getProjectAsset, updateProjectAsset } from "../../../lib/api/assets";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { Button } from "@/components/ui/button";
@@ -4293,7 +4293,21 @@ function WorkspacePageContent() {
                             )}
                         </div>
                         <div className="row" style={{ gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-                            {/* Auto-optimize toggle */}
+                            {/* Auto-optimize: a chip in the new interface (mockup «Auto»), the switch in the classic one. */}
+                            {uiBeta ? (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="xs"
+                                    aria-pressed={autoOptimize}
+                                    title={autoOptimize ? t("workspace.ui.autoOptimizeOnTitle") : t("workspace.ui.autoOptimizeOffTitle")}
+                                    onClick={() => setUserAutoOptimize((v) => !v)}
+                                    className={autoOptimize ? "h-8 gap-1 bg-primary/15 px-2 text-primary hover:bg-primary/20" : "h-8 gap-1 bg-transparent px-2 text-muted-strong"}
+                                >
+                                    <Sparkles className="h-3.5 w-3.5" />
+                                    {t("workspaceV2.composer.auto")}
+                                </Button>
+                            ) : (<>
                             <button
                                 type="button"
                                 role="switch"
@@ -4319,6 +4333,7 @@ function WorkspacePageContent() {
                             <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                                 {autoOptimize ? t("workspace.ui.autoOptimizeOn") : t("workspace.ui.autoOptimizeOff")}
                             </span>
+                            </>)}
                             {/* Manual optimize only when auto is OFF */}
                             {!autoOptimize && (
                                 <Button

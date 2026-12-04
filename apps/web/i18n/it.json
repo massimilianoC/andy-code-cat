@@ -724,8 +724,8 @@
     "error": "Si è verificato un errore. Riprova.",
     "attachLimitError": "Alcuni file non sono supportati o superano i limiti consentiti.",
     "removeFile": "Rimuovi",
-    "modelOverrideLabel": "Modello pipeline",
-    "modelOverrideTitle": "Scegli un modello per tutta la pipeline",
+    "modelOverrideLabel": "Modello",
+    "modelOverrideTitle": "Scegli il modello per tutta la generazione",
     "modelOverrideActiveTitle": "Pipeline forzata su {{provider}} · {{model}}",
     "modelOverrideDefault": "Usa i modelli configurati dal sistema",
     "modelOverrideReset": "Default",
@@ -2212,7 +2212,8 @@
     },
     "composer": {
       "modelTitle": "Modello della sessione",
-      "modelHint": "Vale per Chat e Impara in questo progetto."
+      "modelHint": "Vale per Chat e Impara in questo progetto.",
+      "auto": "Auto"
     }
   },
   "adminV2": {

@@ -23,6 +23,7 @@ import { getRecoveryStatus, discardPendingProject } from "@/lib/api/recovery";
 import { ZeroEffortRecoveryModal } from "@/components/recovery/ZeroEffortRecoveryModal";
 import { shouldOfferRecovery, buildResumeHandoff, RESUME_STORAGE_KEY } from "@/lib/recovery/resumeHandoff";
 import type { ZeroEffortRecoveryStatus } from "@andy-code-cat/contracts";
+import { platformDefaultModel } from "@/components/dashboard-v2/modelChoice";
 
 const DEFAULT_ATTACHMENT_POLICY = {
     maxAttachmentsPerPrompt: 10,
@@ -1191,14 +1192,14 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                             type="button"
                             disabled={isLoading}
                             onClick={() => setModelOverrideOpen((open) => !open)}
-                            aria-label={t("vibecore.modelOverrideLabel", "Modello pipeline")}
+                            aria-label={t("vibecore.modelOverrideLabel", "Modello")}
                             title={pipelineOverride
                                 ? t("vibecore.modelOverrideActiveTitle", {
                                     provider: pipelineOverride.provider,
                                     model: pipelineOverride.model,
                                     defaultValue: "Pipeline forzata su {{provider}} · {{model}}",
                                 })
-                                : t("vibecore.modelOverrideTitle", "Scegli un modello per tutta la pipeline")}
+                                : t("vibecore.modelOverrideTitle", "Scegli il modello per tutta la generazione")}
                             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-all duration-150"
                             style={{
                                 padding: 0,
@@ -1252,7 +1253,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                             <div className="mb-2 flex items-center justify-between gap-3">
                                 <div className="min-w-0">
                                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                                        {t("vibecore.modelOverrideLabel", "Modello pipeline")}
+                                        {t("vibecore.modelOverrideLabel", "Modello")}
                                     </p>
                                     <p className="mt-0.5 truncate text-xs text-muted-foreground">
                                         {pipelineOverride
@@ -1288,8 +1289,10 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                             </div>
                             <ProviderModelPicker
                                 providers={providersCatalog}
-                                valueProvider={pipelineOverride?.provider}
-                                valueModel={pipelineOverride?.model}
+                                // No choice = Automatico: show the model the server will lock, not the
+                                // picker's first entry (which named a different model).
+                                valueProvider={(pipelineOverride ?? platformDefaultModel(providersCatalog, catalogActiveProvider))?.provider}
+                                valueModel={(pipelineOverride ?? platformDefaultModel(providersCatalog, catalogActiveProvider))?.model}
                                 onChange={({ provider, model }) => {
                                     updatePipelineOverride({ provider, model });
                                     if (modelSlot) setModelOverrideOpen(false);
