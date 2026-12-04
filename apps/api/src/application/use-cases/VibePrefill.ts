@@ -1,4 +1,5 @@
 import type { DataDashboardDraft, VibeGenerationMode, VibePrefillResponse, AttachmentMeta, FormatHint, GuidedDraft } from "@andy-code-cat/contracts";
+import { alternativeModels, describeProviderFailure, isTransientProviderStatus, proposeAlternatives } from "../llm/providerFailure";
 import { guidedLaunchSchema } from "@andy-code-cat/contracts";
 import { resolvePromptTaskSettingFromConfig } from "../../domain/entities/PlatformConfig";
 import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
@@ -757,7 +758,7 @@ export class VibePrefill {
             : null;
 
         try {
-            const response = await fetch(endpoint, {
+            const send = () => fetch(endpoint, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -775,12 +776,21 @@ export class VibePrefill {
                 })),
                 signal: providerAbort.signal,
             });
+            // A provider-side failure (5xx) gets one more attempt on the SAME model: a different
+            // model is the user's choice, proposed in the error, never substituted here.
+            let response = await send();
+            if (isTransientProviderStatus(response.status)) {
+                await response.text().catch(() => undefined);
+                await new Promise((resolve) => setTimeout(resolve, 1500));
+                response = await send();
+            }
 
             if (!response.ok) {
                 // The provider's own words are the only thing that explains a model that worked
                 // yesterday and fails today (rate limit, context overflow, decommissioned id).
                 // Read it before discarding the response — without this the failure is unknowable.
                 const errorBody = await response.text().catch(() => "<body non leggibile>");
+                const alternatives = alternativeModels(activeProviders, { provider: providerCatalog.provider, model: modelId });
                 if (pendingLogId) {
                     await this.promptExecutionLogRepository!.complete(pendingLogId, {
                         status: "failed",
@@ -795,13 +805,15 @@ export class VibePrefill {
                     attachmentMeta: input.attachmentMeta,
                     echoProject,
                     reason: "provider-http-error",
-                    userMessage: `Il modello ${providerCatalog.provider}/${modelId} ha rifiutato la richiesta (HTTP ${response.status}): il modulo va compilato manualmente o riprovato con un altro modello.`,
+                    userMessage: describeProviderFailure(providerCatalog.provider, modelId, response.status, errorBody)
+                        + proposeAlternatives(alternatives),
                     detail: {
                         provider: providerCatalog.provider,
                         model: modelId,
                         providerStatus: response.status,
                         providerStatusText: response.statusText,
                         providerBody: errorBody.slice(0, 2000),
+                        alternatives,
                     },
                 });
             }

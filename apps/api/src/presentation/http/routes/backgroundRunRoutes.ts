@@ -39,6 +39,7 @@ import { authMiddleware } from "../middlewares/authMiddleware";
 import { MongoWorkerHeartbeat } from "../../../infra/repositories/MongoWorkerHeartbeat";
 import { assertProviderReady, isWorkerOnline, workerOfflineError } from "../../../application/background/backgroundReadiness";
 import { composeGetLlmCatalog } from "../../../composition/composeGenerationEngine";
+import { resolvePlatformDefault } from "../../../application/llm/catalogModels";
 import type { RequestWithContext } from "../types";
 
 /** Same rule as the home: the project is named after the start of the prompt until the brief renames it. */
@@ -125,8 +126,17 @@ export function createBackgroundRunRoutes(): Router {
 
     router.post("/background-runs", writeLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
         try {
-            const input = createBackgroundRunSchema.parse(req.body);
+            const parsed = createBackgroundRunSchema.parse(req.body);
             const userId = req.auth!.userId;
+            // "Automatico" (no model named): the run is pinned now to the platform default the
+            // pickers show, and every step — classification, brief, generation — runs on it. Left
+            // empty, the early steps answered on their own task settings, another model than the
+            // one the box named (owner, 2026-12-04: one selected model for the whole pipeline).
+            const input = parsed.provider || parsed.model ? parsed : await (async () => {
+                const catalog = await getLlmCatalog.execute();
+                const fallback = resolvePlatformDefault(catalog.providers, catalog.activeProvider);
+                return fallback ? { ...parsed, provider: fallback.provider, model: fallback.model } : parsed;
+            })();
             await assertCanStart({ provider: input.provider, model: input.model });
 
             const { maxPerUser } = await limits();
