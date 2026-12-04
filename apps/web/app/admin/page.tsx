@@ -127,7 +127,8 @@ export default function AdminDashboardPage() {
     const [loading, setLoading] = useState(true);
     const { beta } = useAdminV2();
     // New interface only: cost period of the overview and the "Da guardare" sources.
-    const [costPeriod, setCostPeriod] = useState<CostPeriod>("all");
+    // Owner, 2026-12-04: the overview opens on the last month of costs.
+    const [costPeriod, setCostPeriod] = useState<CostPeriod>("30d");
     const [watch, setWatch] = useState<Omit<WatchInput, "blockedUsers" | "failedImages"> | null>(null);
 
     useEffect(() => {
@@ -154,17 +155,25 @@ export default function AdminDashboardPage() {
         return () => { live = false; };
     }, [beta]);
 
-    const changeCostPeriod = (period: CostPeriod) => {
-        setCostPeriod(period);
-        getAdminCostDashboard(costPeriodFrom(period)).then(setCostDashboard).catch(() => setCostDashboard(null));
-    };
+    const changeCostPeriod = (period: CostPeriod) => setCostPeriod(period);
+
+    // The cost dashboard of the chosen period (the classic interface keeps every period). The last
+    // answer wins: a slower earlier request never overwrites the period chosen after it.
+    useEffect(() => {
+        if (!getToken()) return;
+        let live = true;
+        getAdminCostDashboard(beta ? costPeriodFrom(costPeriod) : undefined)
+            .then((dashboard) => { if (live) setCostDashboard(dashboard); })
+            .catch(() => { if (live) setCostDashboard(null); });
+        return () => { live = false; };
+    }, [beta, costPeriod]);
 
     useEffect(() => {
         const token = getToken();
         if (!token) { router.replace("/login"); return; }
-        Promise.allSettled([getAdminStats(token), getAdminAiAnalytics(token), getAdminCostDashboard()])
+        Promise.allSettled([getAdminStats(token), getAdminAiAnalytics(token)])
             .then((results) => {
-                const [statsResult, aiResult, costResult] = results;
+                const [statsResult, aiResult] = results;
                 if (statsResult.status === "fulfilled") {
                     setStats(statsResult.value);
                 } else {
@@ -175,9 +184,6 @@ export default function AdminDashboardPage() {
                     setAiAnalytics(aiResult.value);
                 }
 
-                if (costResult.status === "fulfilled") {
-                    setCostDashboard(costResult.value);
-                }
             })
             .finally(() => setLoading(false));
     }, [router]);

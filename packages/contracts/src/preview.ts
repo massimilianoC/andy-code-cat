@@ -140,6 +140,11 @@ export interface PreviewSnapshotDto {
     conversationId: string;
     sourceMessageId?: string;
     parentSnapshotId?: string;
+    /**
+     * The version's number in its project, given by the server when it is saved: unique,
+     * increasing, never reused or renumbered (a deleted version leaves a gap).
+     */
+    versionNumber?: number;
     isActive: boolean;
     artifacts: PreviewArtifactsDto;
     serviceManifest?: ServiceManifest;

@@ -726,6 +726,7 @@ export interface AdminSnapshotSummaryDto {
     conversationId: string;
     sourceMessageId?: string;
     parentSnapshotId?: string;
+    versionNumber?: number;
     isActive: boolean;
     createdAt: string;
     activatedAt?: string;

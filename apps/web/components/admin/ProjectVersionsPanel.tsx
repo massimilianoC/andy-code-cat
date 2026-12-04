@@ -99,6 +99,7 @@ export default function ProjectVersionsPanel({ projectId, snapshots, loading = f
                                     >
                                         <div className="min-w-0">
                                             <div className="flex items-center gap-2">
+                                                {typeof s.versionNumber === "number" && <span className="font-mono text-xs font-semibold text-foreground">v{s.versionNumber}</span>}
                                                 {s.isActive && <Badge variant="success" className="text-[10px] uppercase">{t("adminPages.projects.versions.active")}</Badge>}
                                                 <span className="truncate font-mono text-xs text-muted-foreground">{s.id}</span>
                                             </div>

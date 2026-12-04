@@ -31,6 +31,7 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | `project_moodboards` | `MongoProjectMoodboardRepository` | per-project style and brief | `docs/specs/ONBOARDING_AND_STYLE_PROFILING_SPEC.md` |
 | `conversations` | `MongoConversationRepository` | workspace chat and its messages | `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md` |
 | `preview_snapshots` | `MongoPreviewSnapshotRepository` | artifact versions, their lineage and profile | `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md`, `docs/specs/ARTIFACT_SCANNER.md` |
+| `project_version_counters` | `MongoPreviewSnapshotRepository` | one document per project: the last version number given (`seq`); every version gets the next one atomically (`versionNumber`), unique and never reused | `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md` |
 | `pipeline_runs` | `MongoPipelineRunRepository` | generation pipeline runs, model lock, canonical brief | `docs/specs/PROMPT_LAYER_SSOT_SPEC.md` |
 | `work_sessions` | `MongoWorkSessionRepository` | work sessions that group model calls | `docs/specs/WORK_SESSION_TRACING_SPEC.md` |
 | `vibe_intakes` | `MongoVibeIntakeRepository` | Vibe entries and their classification | `docs/specs/GUIDED_MODE_PREFILL_SPEC.md` |

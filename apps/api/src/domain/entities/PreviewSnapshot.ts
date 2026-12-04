@@ -21,6 +21,8 @@ export interface PreviewSnapshot {
     conversationId: string;
     sourceMessageId?: string;
     parentSnapshotId?: string;
+    /** Unique, increasing number of the version in its project (never reused or renumbered). */
+    versionNumber?: number;
     isActive: boolean;
     artifacts: PreviewSnapshotArtifacts;
     /** Immutable declarative service definition paired with this artifact version. */

@@ -2,10 +2,13 @@ export interface VersionChainNode {
     id: string;
     parentSnapshotId?: string;
     createdAt: string;
+    /** The number the server gave the version (unique in the project, never renumbered). */
+    versionNumber?: number;
 }
 
 /**
- * AL-011 — version numbers must derive from the seed chain, never from list position.
+ * AL-011 — version numbers never derive from list position. Since 2026-12-04 they are the server's
+ * `versionNumber` (unique per project); the chain depth below is the fallback without it.
  * `SnapshotHistoryPanel` used to compute `snapshots.length - i`, which misrepresents history
  * the moment a branch exists (AL-013) and renumbers every surviving version when one is
  * deleted (AL-015). This computes, for each snapshot, its depth along the
@@ -22,6 +25,13 @@ export interface VersionChainNode {
 export function buildVersionIndex(snapshots: VersionChainNode[]): Map<string, number> {
     const result = new Map<string, number>();
     if (snapshots.length === 0) return result;
+    // Owner, 2026-12-04: two versions never share a number. The server numbers every version of a
+    // project once, in creation order (older ones on first read); the chain depth below is only
+    // for a response that predates it.
+    if (snapshots.every((s) => typeof s.versionNumber === "number")) {
+        for (const s of snapshots) result.set(s.id, s.versionNumber!);
+        return result;
+    }
 
     const byId = new Map(snapshots.map((s) => [s.id, s]));
     const chronological = [...snapshots].sort(
