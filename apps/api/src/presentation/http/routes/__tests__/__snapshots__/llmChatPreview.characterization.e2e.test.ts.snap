@@ -301,7 +301,7 @@ Keep outputs compact and parse-safe — but COMPLETENESS COMES FIRST: always shi
 - In HTML/CSS reference it ONLY as asset://media/<lowercase-kebab-key> and add data-media-key="<same-key>" to the owning element; for a CSS background, put data-media-key on the element the background rule targets. The backend replaces the placeholder with a persisted image URL.
 - Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com, pixabay.com, or unsplash.com in new artifacts.
 - Add ONE matching entry per key in the top-level mediaManifest (a sibling of chat and artifacts, never inside artifacts). mediaManifest.version must be media-manifest-v1.
-- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch; alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
+- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch, ALWAYS in English whatever the site language (stock libraries search best in English); alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
 - Prefer a few strong, intentful images over many vague ones; no text-in-image; use object-fit: cover on <img> inside fixed containers.
 Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "kind": "background", "role": "hero", "sourceStrategy": "stock", "semanticQuery": "bright modern design studio workspace", "alt": "Bright modern design studio", "priority": 10, "width": 1600, "height": 900 } ] }
 
@@ -459,14 +459,14 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         ],
       },
       {
-        "chars": 2749,
+        "chars": 2836,
         "id": "P",
         "key": "output-budget-policy",
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
           19049,
-          21870,
+          21957,
         ],
       },
       {
@@ -476,8 +476,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          21870,
-          21870,
+          21957,
+          21957,
         ],
       },
       {
@@ -487,8 +487,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          21870,
-          21870,
+          21957,
+          21957,
         ],
       },
     ],
@@ -774,7 +774,7 @@ Keep outputs compact and parse-safe — but COMPLETENESS COMES FIRST: always shi
 - In HTML/CSS reference it ONLY as asset://media/<lowercase-kebab-key> and add data-media-key="<same-key>" to the owning element; for a CSS background, put data-media-key on the element the background rule targets. The backend replaces the placeholder with a persisted image URL.
 - Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com, pixabay.com, or unsplash.com in new artifacts.
 - Add ONE matching entry per key in the top-level mediaManifest (a sibling of chat and artifacts, never inside artifacts). mediaManifest.version must be media-manifest-v1.
-- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch; alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
+- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch, ALWAYS in English whatever the site language (stock libraries search best in English); alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
 - Prefer a few strong, intentful images over many vague ones; no text-in-image; use object-fit: cover on <img> inside fixed containers.
 Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "kind": "background", "role": "hero", "sourceStrategy": "stock", "semanticQuery": "bright modern design studio workspace", "alt": "Bright modern design studio", "priority": 10, "width": 1600, "height": 900 } ] }
 
@@ -1182,7 +1182,7 @@ Keep outputs compact and parse-safe — but COMPLETENESS COMES FIRST: always shi
 - In HTML/CSS reference it ONLY as asset://media/<lowercase-kebab-key> and add data-media-key="<same-key>" to the owning element; for a CSS background, put data-media-key on the element the background rule targets. The backend replaces the placeholder with a persisted image URL.
 - Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com, pixabay.com, or unsplash.com in new artifacts.
 - Add ONE matching entry per key in the top-level mediaManifest (a sibling of chat and artifacts, never inside artifacts). mediaManifest.version must be media-manifest-v1.
-- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch; alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
+- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch, ALWAYS in English whatever the site language (stock libraries search best in English); alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
 - Prefer a few strong, intentful images over many vague ones; no text-in-image; use object-fit: cover on <img> inside fixed containers.
 Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "kind": "background", "role": "hero", "sourceStrategy": "stock", "semanticQuery": "bright modern design studio workspace", "alt": "Bright modern design studio", "priority": 10, "width": 1600, "height": 900 } ] }
 
@@ -1340,14 +1340,14 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         ],
       },
       {
-        "chars": 2749,
+        "chars": 2836,
         "id": "P",
         "key": "output-budget-policy",
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
           19049,
-          21870,
+          21957,
         ],
       },
       {
@@ -1357,8 +1357,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          21870,
-          21870,
+          21957,
+          21957,
         ],
       },
       {
@@ -1368,8 +1368,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          21870,
-          21870,
+          21957,
+          21957,
         ],
       },
     ],
@@ -1655,7 +1655,7 @@ Keep outputs compact and parse-safe — but COMPLETENESS COMES FIRST: always shi
 - In HTML/CSS reference it ONLY as asset://media/<lowercase-kebab-key> and add data-media-key="<same-key>" to the owning element; for a CSS background, put data-media-key on the element the background rule targets. The backend replaces the placeholder with a persisted image URL.
 - Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com, pixabay.com, or unsplash.com in new artifacts.
 - Add ONE matching entry per key in the top-level mediaManifest (a sibling of chat and artifacts, never inside artifacts). mediaManifest.version must be media-manifest-v1.
-- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch; alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
+- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch, ALWAYS in English whatever the site language (stock libraries search best in English); alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
 - Prefer a few strong, intentful images over many vague ones; no text-in-image; use object-fit: cover on <img> inside fixed containers.
 Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "kind": "background", "role": "hero", "sourceStrategy": "stock", "semanticQuery": "bright modern design studio workspace", "alt": "Bright modern design studio", "priority": 10, "width": 1600, "height": 900 } ] }
 
@@ -2070,7 +2070,7 @@ Keep outputs compact and parse-safe — but COMPLETENESS COMES FIRST: always shi
 - In HTML/CSS reference it ONLY as asset://media/<lowercase-kebab-key> and add data-media-key="<same-key>" to the owning element; for a CSS background, put data-media-key on the element the background rule targets. The backend replaces the placeholder with a persisted image URL.
 - Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com, pixabay.com, or unsplash.com in new artifacts.
 - Add ONE matching entry per key in the top-level mediaManifest (a sibling of chat and artifacts, never inside artifacts). mediaManifest.version must be media-manifest-v1.
-- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch; alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
+- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch, ALWAYS in English whatever the site language (stock libraries search best in English); alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
 - Prefer a few strong, intentful images over many vague ones; no text-in-image; use object-fit: cover on <img> inside fixed containers.
 Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "kind": "background", "role": "hero", "sourceStrategy": "stock", "semanticQuery": "bright modern design studio workspace", "alt": "Bright modern design studio", "priority": 10, "width": 1600, "height": 900 } ] }
 
@@ -2228,14 +2228,14 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         ],
       },
       {
-        "chars": 2749,
+        "chars": 2836,
         "id": "P",
         "key": "output-budget-policy",
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
           19049,
-          21870,
+          21957,
         ],
       },
       {
@@ -2245,8 +2245,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          21870,
-          21870,
+          21957,
+          21957,
         ],
       },
       {
@@ -2256,8 +2256,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          21870,
-          21870,
+          21957,
+          21957,
         ],
       },
     ],
@@ -2543,7 +2543,7 @@ Keep outputs compact and parse-safe — but COMPLETENESS COMES FIRST: always shi
 - In HTML/CSS reference it ONLY as asset://media/<lowercase-kebab-key> and add data-media-key="<same-key>" to the owning element; for a CSS background, put data-media-key on the element the background rule targets. The backend replaces the placeholder with a persisted image URL.
 - Never emit random/provider image URLs such as loremflickr.com, picsum.photos, pexels.com, pixabay.com, or unsplash.com in new artifacts.
 - Add ONE matching entry per key in the top-level mediaManifest (a sibling of chat and artifacts, never inside artifacts). mediaManifest.version must be media-manifest-v1.
-- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch; alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
+- Request fields: key; kind (image | background | logo | icon | avatar | decorative); role (hero | section | card | gallery | testimonial | avatar | background | logo | icon | decorative); sourceStrategy "stock"; semanticQuery — a short provider-agnostic phrase describing the subject, the field that drives the fetch, ALWAYS in English whatever the site language (stock libraries search best in English); alt; priority (higher = more important, hero first); width/height or aspectRatio when the layout implies a shape; optional context { pageSection, nearbyHeading, nearbyText, brandTone }.
 - Prefer a few strong, intentful images over many vague ones; no text-in-image; use object-fit: cover on <img> inside fixed containers.
 Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "kind": "background", "role": "hero", "sourceStrategy": "stock", "semanticQuery": "bright modern design studio workspace", "alt": "Bright modern design studio", "priority": 10, "width": 1600, "height": 900 } ] }
 

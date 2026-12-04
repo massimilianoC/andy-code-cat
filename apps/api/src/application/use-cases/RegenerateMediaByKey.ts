@@ -45,6 +45,11 @@ export class RegenerateMediaByKey {
     constructor(
         private readonly traceRepository: MediaResolutionTraceRepository,
         private readonly stockRegenerator: StockRegenerator,
+        /**
+         * The search the model wrote for the key (its media manifest, in English), as the version
+         * that generated it recorded it even when no image was found (mediaResolution.directives).
+         */
+        private readonly findRequestedQuery: (projectId: string, mediaKey: string) => Promise<string | undefined> = async () => undefined,
     ) { }
 
     async execute(input: {
@@ -68,11 +73,13 @@ export class RegenerateMediaByKey {
             snapshotId: input.snapshotId,
         });
 
-        // An image no source could fill during the generation became a neutral placeholder and may
-        // have no stored search: build one from the element's description (or the key's words), so
-        // "regenerate" fills the placeholder instead of answering 404 (owner, 2026-12-04).
+        // An image no source could fill during the generation became a neutral placeholder and has
+        // no trace: search with what the model asked for (English, stock libraries answer best in
+        // English), else the element's description, else the key's words, so "regenerate" fills
+        // the placeholder instead of answering 404 (owner, 2026-12-04).
         if (!previousTrace) {
-            const query = input.fallbackQuery?.trim() || input.mediaKey.replace(/-/g, " ");
+            const requested = (await this.findRequestedQuery(input.projectId, input.mediaKey).catch(() => undefined))?.trim();
+            const query = requested || input.fallbackQuery?.trim() || input.mediaKey.replace(/-/g, " ");
             return this.searchAndRecord(input, {
                 request: {
                     key: input.mediaKey,

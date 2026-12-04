@@ -159,4 +159,13 @@ describe("RegenerateMediaByKey", () => {
         await useCase.execute({ projectId: "p", userId: "u", mediaKey: "laboratorio-dolci-stelle" });
         expect(stockRegenerator.execute).toHaveBeenCalledWith(expect.objectContaining({ query: "laboratorio dolci stelle" }));
     });
+
+    it("prefers the English search the model wrote for the key over the element's description", async () => {
+        const stockRegenerator = { execute: vi.fn(async () => ({ asset: { id: "a" } as any, assetUrl: "/a", provider: "pexels", fallbackUsed: false, attribution: "", attemptedProviders: [] })) };
+        const findRequestedQuery = vi.fn(async () => "rum baba soaked sponge cake on marble");
+        const useCase = new RegenerateMediaByKey({ findLatestByMediaKey: vi.fn(async () => null), createMany: vi.fn(async () => []), attachSnapshot: vi.fn() } as any, stockRegenerator, findRequestedQuery);
+        await useCase.execute({ projectId: "p", userId: "u", mediaKey: "dolce-baba-cometa", fallbackQuery: "Babà al rum con crema" });
+        expect(findRequestedQuery).toHaveBeenCalledWith("p", "dolce-baba-cometa");
+        expect(stockRegenerator.execute).toHaveBeenCalledWith(expect.objectContaining({ query: "rum baba soaked sponge cake on marble" }));
+    });
 });
