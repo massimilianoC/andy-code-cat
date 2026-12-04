@@ -416,7 +416,8 @@
       "turnDone": "Answer ready in the Workspace.",
       "heldForApproval": "Ready, waiting for data approval ({{collections}}): approve it and the site is published. Nothing was published yet.",
       "heldForConflict": "Ready, but the site would change fields that already hold data ({{collections}}): fix them in the data panel, then publish.",
-      "approveData": "Approve the data to publish"
+      "approveData": "Approve the data to publish",
+      "waitingForWorker": "Waiting: the background generation service is not running; it will start when it is back."
     }
   },
   "launch": {

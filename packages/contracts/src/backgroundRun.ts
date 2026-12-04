@@ -147,6 +147,8 @@ export function backgroundRunWorkspacePath(projectId: string, conversationId: st
 
 export interface BackgroundRunDto {
     id: string;
+    /** Queued while no worker is running: it will not start until one is (shown to the person). */
+    waitingForWorker?: boolean;
     kind: BackgroundRunKind;
     projectId: string;
     /** The project's name as it is now (it is renamed from the brief during the run). */

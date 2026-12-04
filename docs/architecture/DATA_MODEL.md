@@ -36,6 +36,7 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | `vibe_intakes` | `MongoVibeIntakeRepository` | Vibe entries and their classification | `docs/specs/GUIDED_MODE_PREFILL_SPEC.md` |
 | `zero_effort_form_proposals` | `MongoZeroEffortFormProposalRepository` | Zero Effort guided forms | `docs/specs/GUIDED_MODE_PREFILL_SPEC.md` |
 | `background_runs` | `MongoBackgroundRunRepository` | the worker's queue: Vibe runs and workspace turns | `docs/specs/BACKGROUND_RUNS.md` |
+| `worker_heartbeats` | `MongoWorkerHeartbeat` | one document: the background worker's last sign of life; the API refuses new runs while it is stale (90 s) | `docs/specs/BACKGROUND_RUNS.md` |
 | `wysiwyg_edit_sessions` | `MongoWysiwygEditSessionRepository` | visual edit sessions | `docs/specs/WYSIWYG_EDIT_MODE_SPEC.md` |
 | `llm_providers` | `MongoLlmCatalogRepository` | dispatchable providers and models | `docs/specs/SUPER_ADMIN_SPEC.md` |
 | `llm_prompt_configs` | `MongoLlmPromptConfigRepository` | per-project prompt template overrides | `docs/specs/PROMPT_LAYER_SSOT_SPEC.md` |

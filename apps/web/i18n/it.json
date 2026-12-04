@@ -416,7 +416,8 @@
       "turnDone": "Risposta pronta nel Workspace.",
       "heldForApproval": "Pronto, in attesa di approvazione dati ({{collections}}): approvali e il sito viene pubblicato. Ancora nulla è stato pubblicato.",
       "heldForConflict": "Pronto, ma il sito cambierebbe campi che contengono già dei dati ({{collections}}): sistemali nel pannello dati, poi pubblica.",
-      "approveData": "Approva i dati per pubblicare"
+      "approveData": "Approva i dati per pubblicare",
+      "waitingForWorker": "In attesa: il servizio di generazione in background non è attivo, la generazione partirà quando torna disponibile."
     }
   },
   "launch": {

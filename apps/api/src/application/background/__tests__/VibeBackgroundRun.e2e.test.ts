@@ -10,7 +10,7 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import request from "supertest";
 import jwt from "jsonwebtoken";
@@ -123,6 +123,12 @@ describe("background run — the Vibe flow carried by the worker", () => {
     }, 60_000);
 
     afterEach(() => vi.restoreAllMocks());
+    // A worker is "running" for the API (heartbeat), as in a deployed stack.
+    beforeEach(async () => {
+        const { MongoWorkerHeartbeat } = await import("../../../infra/repositories/MongoWorkerHeartbeat");
+        await new MongoWorkerHeartbeat().beat("test-worker");
+    });
+
 
     afterAll(async () => {
         const db = await getDb();
@@ -216,6 +222,15 @@ describe("background run — the Vibe flow carried by the worker", () => {
         await runWorkerOnce();
         expect(calls.generation).toBe(before);
         expect((await getRun(runId)).body.run.status).toBe("done");
+    });
+
+    it("refuses a start with the reason when no worker is running, instead of queuing it for nobody", async () => {
+        const { getDb } = await import("../../../infra/db/mongo");
+        await (await getDb()).collection("worker_heartbeats").updateOne({ _id: "background-worker" as never }, { $set: { seenAt: new Date(Date.now() - 10 * 60_000) } });
+        const res = await request(app).post("/v1/background-runs").set("Authorization", `Bearer ${token(owner)}`).send({ prompt: "Un sito per una libreria di quartiere" });
+        expect(res.status).toBe(503);
+        expect(res.body.code).toBe("BACKGROUND_WORKER_OFFLINE");
+        expect(res.body.userMessage).toMatch(/non è attivo/);
     });
 
     it("refuses a start beyond the per-user limit of active runs", async () => {

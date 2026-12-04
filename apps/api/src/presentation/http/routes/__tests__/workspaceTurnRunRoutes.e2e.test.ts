@@ -1,9 +1,9 @@
 /**
  * E2E: workspace chat turns carried by the worker (BACKGROUND_RUNS.md §8). Real app, real MongoDB;
- * the worker is not running, so runs stay queued — this tests the HTTP surface: who may start a
+ * no worker process runs (only its heartbeat is written), so runs stay queued — this tests the HTTP surface: who may start a
  * turn, on what, one per conversation, re-attach and the kept result.
  */
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import request from "supertest";
 import { ObjectId } from "mongodb";
@@ -16,6 +16,8 @@ process.env.JWT_REFRESH_SECRET = "test-refresh-secret-min-32-chars-!!xy";
 process.env.EXPORT_JWT_SECRET = "test-export-secret-min-32-chars-!!xyz";
 process.env.MONGODB_URI = "mongodb://127.0.0.1:27017/placeholder";
 process.env.STORAGE_ADAPTER = "local";
+process.env.OPEN_ROUTER_API_KEY = "test-openrouter-key";
+process.env.SILICONFLOW_API_KEY = "test-siliconflow-key";
 
 let mongod: MongoMemoryServer;
 let app: Express;
@@ -32,6 +34,11 @@ const turn = (message = "Rendi il titolo più grande", userMessageId = "m-user")
 });
 
 describe("workspace turns in the background", () => {
+    // A worker is "running" for the API (heartbeat), as in a deployed stack.
+    beforeEach(async () => {
+        const { MongoWorkerHeartbeat } = await import("../../../../infra/repositories/MongoWorkerHeartbeat");
+        await new MongoWorkerHeartbeat().beat("test-worker");
+    });
     beforeAll(async () => {
         mongod = await MongoMemoryServer.create();
         process.env.MONGODB_URI = mongod.getUri();
