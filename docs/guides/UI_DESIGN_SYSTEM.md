@@ -360,13 +360,25 @@ optimiser is called *Ottimizzatore*). Counters and hints live in tooltips, not u
 
 ## 9. Open items
 
-- **Mobile:** to be designed as its own pass (owner decision 2026-12-03).
+- **Mobile:** first pass done behind the switch (2026-12-04: app bar, dashboard, Project Hub, workspace
+  one pane at a time, Superadmin drawer); a dedicated design review is still open.
 - **Andy sprite:** final art as a transparent PNG sprite sheet — 64×64 frames, flat colours, `idle`
   strip 12–16 frames (first = last, sitting), `working` strip 6–8 frames (typewriter), same pose at
   frame 0. Reference look: [`docs/brand/andy.jpg`](../brand/andy.jpg) (orange tabby, grey inner ears and
   paws, half-closed eyes, cream muzzle and chest, teal neckerchief, tail on the left).
 - **Image engines:** ComfyUI cloud and a local engine are shown in the mockup as *nuovo*; they need a
   backend connector before they appear in the product. Hide engines that are not configured.
+- **Guide and tutorials (owner, 2026-12-04):** "Consigli & Novità" moved into the dashboard *Guida*
+  tab (tutorial video, four steps, tips / shortcuts / news). Next: the tutorials become **links to
+  short videos or step-by-step guides captured from the real UI**, not an interactive tutorial mode
+  built into the app. Pick a lightweight tool that is easy to set up. Candidates found:
+  - *Captured guides shared as a link/embed* (no code in the app): Supademo, Arcade, Scribe, Tango,
+    Guidde — free or low tiers; vendor-published comparisons, prices to verify.
+  - *In-app tours on the live UI* (only if wanted later): Driver.js (MIT, ~5 KB, tours + hints +
+    checklists), React Joyride (MIT), Shepherd.js (AGPL / commercial); no-code and self-hosted:
+    Usertour (AGPL, Docker); SaaS: Userflow, Product Fruits, Usetiful.
+  Constraint for in-app tours: a third-party widget is a security and maintenance risk (same
+  reasoning as the accessibility decision of 2026-12-02); prefer a small MIT library in our bundle.
 - **Last-modified date for projects:** the API exposes only `createdAt`; sorting by last change needs
   an `updatedAt`.
 
