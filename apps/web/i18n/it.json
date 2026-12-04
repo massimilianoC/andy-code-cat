@@ -2097,7 +2097,7 @@
       "draft": "Bozza",
       "online": "Online v{{v}}",
       "onlineStale": "Online v{{v}} · da aggiornare",
-      "staleTitle": "Il sito online non è la versione su cui stai lavorando",
+      "staleTitle": "Online c'è una versione più vecchia",
       "mode": {
         "build": "Build",
         "buildTitle": "Costruisci con la chat",
@@ -2109,7 +2109,11 @@
       "exportZip": "Esporta ZIP…",
       "capture": "Cattura l'anteprima",
       "captureJpg": "Immagine JPG",
-      "capturePdf": "Documento PDF"
+      "capturePdf": "Documento PDF",
+      "openLive": "Apri il sito online in una nuova scheda",
+      "staleOpenHint": "Il link apre la v{{v}}, quella pubblicata.",
+      "updateTo": "Aggiorna alla v{{v}}",
+      "openOnline": "Apri la v{{v}}"
     },
     "publish": {
       "title": "Pubblicazione",

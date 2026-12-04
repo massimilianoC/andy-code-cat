@@ -150,6 +150,7 @@ import { VersionsPanel } from "@/components/workspace-v2/VersionsPanel";
 import { PreviewFrameBar, type CodeTab, type PreviewTabKey } from "@/components/workspace-v2/PreviewFrameBar";
 import { PreviewDock, type CanvasMode } from "@/components/workspace-v2/PreviewDock";
 import { ComposerModelChip } from "@/components/workspace-v2/ComposerModelChip";
+import { OpenSiteButton } from "@/components/workspace-v2/OpenSiteButton";
 import { clearSession, getRoles } from "@/lib/token-store";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
@@ -3588,6 +3589,14 @@ function WorkspacePageContent() {
                 onOpenHub={openProjectHub}
                 live={{ online: publishDeployment?.status === "live", version: publishedVersionNumber, stale: isPublishStale }}
                 onStatusClick={() => setPublishMenuOpen(true)}
+                openSite={publishDeployment?.status === "live" ? (
+                    <OpenSiteButton
+                        href={ownerSiteLink(publishUrl || publishDeployment.betaUrl || `/p/${publishDeployment.publishId}/`)}
+                        stale={isPublishStale ? { published: publishedVersionNumber ?? null, current: activeVersionNumber ?? null } : null}
+                        onUpdate={() => void handlePublish()}
+                        updating={publishState === "loading"}
+                    />
+                ) : undefined}
                 costEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
                 exporting={artifacts ? {
                     zipBusy: exportState === "loading",

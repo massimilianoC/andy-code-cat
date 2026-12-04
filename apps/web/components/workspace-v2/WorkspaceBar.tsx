@@ -38,6 +38,8 @@ export interface WorkspaceBarProps {
     versionSlot?: ReactNode;
     /** Publish menu. */
     publishSlot: ReactNode;
+    /** The open-the-site icon (OpenSiteButton), shown when the site is online. */
+    openSite?: ReactNode;
 }
 
 /**
@@ -153,6 +155,7 @@ export function WorkspaceBar(props: WorkspaceBarProps) {
                         </DropdownMenuContent>
                     </DropdownMenu>
                 ) : null}
+                {props.openSite}
                 {props.publishSlot}
             </div>
         </div>

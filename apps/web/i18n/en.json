@@ -2097,7 +2097,7 @@
       "draft": "Draft",
       "online": "Online v{{v}}",
       "onlineStale": "Online v{{v}} · needs update",
-      "staleTitle": "The live site is not the version you are working on",
+      "staleTitle": "An older version is online",
       "mode": {
         "build": "Build",
         "buildTitle": "Build with the chat",
@@ -2109,7 +2109,11 @@
       "exportZip": "Export ZIP…",
       "capture": "Capture the preview",
       "captureJpg": "JPG image",
-      "capturePdf": "PDF document"
+      "capturePdf": "PDF document",
+      "openLive": "Open the live site in a new tab",
+      "staleOpenHint": "The link opens v{{v}}, the published one.",
+      "updateTo": "Update to v{{v}}",
+      "openOnline": "Open v{{v}}"
     },
     "publish": {
       "title": "Publication",
