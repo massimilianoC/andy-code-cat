@@ -189,9 +189,13 @@ export async function captureHtml(
         await page.setViewport({ width: 1280, height: 800 });
         await page.emulateMediaType(pdfPolicy?.emulateMedia ?? "screen");
 
+        // A resource that never answers keeps the network busy: the page is there all the same,
+        // so it is captured as it stands rather than not at all.
         await page.setContent(html, {
             waitUntil: "networkidle0",
             timeout: 30_000,
+        }).catch((error: unknown) => {
+            if (!(error instanceof Error) || !/timeout/i.test(error.message)) throw error;
         });
 
         if (pdfPolicy?.injectPrintStyles) {
@@ -205,16 +209,21 @@ export async function captureHtml(
         // NOTE: callbacks are passed as strings to avoid esbuild (tsx) injecting
         // __name() helpers that are defined only in the Node.js module scope and
         // would cause ReferenceError inside Puppeteer's browser context.
+        // Images the page loads lazily never start in a headless page that is not scrolled yet:
+        // waiting for them failed every capture of such a page ("Waiting failed: 15000ms"), so
+        // the project had no preview. Load them now, and never let a slow image cost the
+        // capture: after the wait the page is captured with whatever has arrived.
+        await page.evaluate(`Array.from(document.querySelectorAll('img[loading="lazy"]')).forEach(function(img){ img.loading = "eager"; })`);
         await page.waitForFunction(
             `document.readyState === "complete" &&
              !Array.from(document.images).some(
                function(img){ return !img.complete && img.naturalWidth === 0 && img.src; }
              )`,
             { timeout: 15_000 }
-        );
+        ).catch(() => { /* captured with the images that arrived */ });
 
         // Wait for web fonts
-        await page.evaluate(`document.fonts.ready`);
+        await page.evaluate(`Promise.race([document.fonts.ready, new Promise(function(r){ setTimeout(r, 5000); })])`);
 
         // Auto-scroll to trigger IntersectionObserver / lazy-load sections.
         // Half-viewport steps with 300ms per step allows CSS transitions to settle.
