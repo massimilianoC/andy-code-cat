@@ -69,7 +69,8 @@
       "cancel": "Cancel",
       "create": "Create",
       "creating": "Creating...",
-      "startGuided": "Start Guided Mode"
+      "startGuided": "Start Guided Mode",
+      "nameTooShort": "The name needs at least {{min}} characters."
     },
     "confirm": {
       "delete": "Delete project \"{{name}}\"? This operation is irreversible."
@@ -796,8 +797,10 @@
       "reviewLabel": "Review",
       "reviewTitle": "Review: check and confirm the brief before the generation (guided flow). Click to go back to Auto.",
       "atLimit": "You have {{count}} background generations running (max {{max}}): \"Create with AI\" unlocks as soon as one finishes. In Review you can go on right away.",
-      "dismiss": "Close"
-    }
+      "dismiss": "Close",
+      "tooShort": "Tell a bit more about the site: at least {{min}} characters are needed (now {{count}})."
+    },
+    "tooShortHint": "Write at least {{min}} characters to start (now {{count}})."
   },
   "workspace": {
     "selectionNone": "No selection",

@@ -46,11 +46,14 @@ export type BackgroundRunStatus = z.infer<typeof backgroundRunStatusSchema>;
 /** Same ceiling as the Vibe prompt (vibecoreRoutes VIBE_PROMPT_MAX_CHARS). */
 export const BACKGROUND_RUN_PROMPT_MAX_CHARS = 12000;
 
+/** Shortest description an auto-mode run accepts (trimmed): the home checks it before sending. */
+export const BACKGROUND_RUN_PROMPT_MIN_CHARS = 10;
+
 /** Attachments one auto-mode run carries (the Vibe attachment policy allows at most this). */
 export const BACKGROUND_RUN_MAX_ATTACHMENTS = 10;
 
 export const createBackgroundRunSchema = z.object({
-    prompt: z.string().trim().min(10).max(BACKGROUND_RUN_PROMPT_MAX_CHARS),
+    prompt: z.string().trim().min(BACKGROUND_RUN_PROMPT_MIN_CHARS).max(BACKGROUND_RUN_PROMPT_MAX_CHARS),
     /** BCP-47 UI language, as Vibe sends it. */
     uiLanguage: z.string().min(2).max(10).optional(),
     /** Pipeline model override, as Vibe sends it; resolved against the catalog like any other request. */

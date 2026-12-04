@@ -22,7 +22,8 @@ import { useNotifications } from "@/lib/notifications";
 import { getRecoveryStatus, discardPendingProject } from "@/lib/api/recovery";
 import { ZeroEffortRecoveryModal } from "@/components/recovery/ZeroEffortRecoveryModal";
 import { shouldOfferRecovery, buildResumeHandoff, RESUME_STORAGE_KEY } from "@/lib/recovery/resumeHandoff";
-import type { ZeroEffortRecoveryStatus } from "@andy-code-cat/contracts";
+import { BACKGROUND_RUN_PROMPT_MIN_CHARS, type ZeroEffortRecoveryStatus } from "@andy-code-cat/contracts";
+import { projectNameFrom } from "@/lib/projectName";
 import { platformDefaultModel } from "@/components/dashboard-v2/modelChoice";
 
 const DEFAULT_ATTACHMENT_POLICY = {
@@ -89,7 +90,8 @@ const PHASE_LABEL_KEYS: Record<EntryPhase, string> = {
 };
 
 /** Same floor as the background-run contract (createBackgroundRunSchema). */
-const MIN_BACKGROUND_PROMPT_CHARS = 10;
+/** The server rule for auto-mode runs (createBackgroundRunSchema), not a second number. */
+const MIN_BACKGROUND_PROMPT_CHARS = BACKGROUND_RUN_PROMPT_MIN_CHARS;
 const AUTO_MODE_STORAGE_KEY = "andy.vibe.autoMode";
 
 /** Auto-mode is the default; "Review" (the guided flow with the brief to confirm) is the opt-out. */
@@ -369,6 +371,11 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
         setErrorDetails(null);
         setServerWarnings([]);
         setBackgroundStarted(null);
+        // Same rule as the server (createBackgroundRunSchema): say it here, plainly, before sending.
+        if (trimmed.length < BACKGROUND_RUN_PROMPT_MIN_CHARS) {
+            setError(t("vibecore.autoMode.tooShort", { min: BACKGROUND_RUN_PROMPT_MIN_CHARS, count: trimmed.length }));
+            return;
+        }
         setEntryPhase("queuing");
         // With files: the project is created here and the files uploaded to it (their analysis
         // starts at once, on the server); the run waits for it before writing the brief.
@@ -376,7 +383,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
         try {
             let attachmentAssetIds: string[] | undefined;
             if (files.length > 0) {
-                const projectResult = await createProject(token, trimmed.slice(0, 64) || t("vibecore.newProject", "New project"));
+                const projectResult = await createProject(token, projectNameFrom(trimmed, t("vibecore.newProject", "New project")));
                 attachmentProjectId = projectResult.project.id;
                 setEntryPhase("uploading");
                 const uploads = await Promise.allSettled(files.map((pill) =>
@@ -509,9 +516,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
         let createdProjectId: string | null = null;
         let handoffCompleted = false;
         try {
-            const projectName = prompt.trim()
-                ? prompt.trim().slice(0, 64)
-                : t("vibecore.newProject", "Nuovo progetto");
+            const projectName = projectNameFrom(prompt, t("vibecore.newProject", "Nuovo progetto"));
             const projectResult = await createProject(token, projectName);
             const projectId = projectResult.project.id;
             createdProjectId = projectId;
@@ -703,7 +708,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
             // Create project early so files (and their Layer D enrichment) can be uploaded
             // before the LLM prefill pass runs
             setEntryPhase("creating");
-            const projectName = prompt.trim().slice(0, 64) || t("vibecore.newProject", "New project");
+            const projectName = projectNameFrom(prompt, t("vibecore.newProject", "New project"));
             const presetId = classification?.templateId ?? undefined;
             let projectId = classification?.projectId;
             if (projectId) {
@@ -1006,6 +1011,16 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                     />
 
                     {/* Character counter: informational, only near the ceiling. */}
+                    {(() => {
+                        // The launch button is off below the minimum: say why instead of leaving it grey.
+                        const min = autoMode ? MIN_BACKGROUND_PROMPT_CHARS : MIN_PROMPT_CHARS;
+                        const count = prompt.trim().length;
+                        return count > 0 && count < min && !isLoading ? (
+                            <p aria-live="polite" className="m-0 px-2 pt-0.5 text-right text-xs text-muted-foreground">
+                                {t("vibecore.tooShortHint", { min, count })}
+                            </p>
+                        ) : null;
+                    })()}
                     {showPromptCounter && (
                         <div
                             aria-live="polite"

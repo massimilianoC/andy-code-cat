@@ -1,5 +1,6 @@
 "use client";
 
+import { isValidProjectName } from "@/lib/projectName";
 import { useRouter } from "next/navigation";
 import { getProjectSessionSummary } from "@/lib/api/projects";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -231,7 +232,7 @@ export default function DashboardPage() {
 
     async function handleCreateProject(e: React.FormEvent) {
         e.preventDefault();
-        if (!token || !newProjectName.trim()) return;
+        if (!token || !isValidProjectName(newProjectName)) return;
         setCreating(true);
         try {
             const res = await createProject(token, newProjectName.trim(), selectedPresetId);
@@ -829,16 +830,20 @@ export default function DashboardPage() {
                             onChange={(e) => setNewProjectName(e.target.value)}
                             onInput={(e) => setNewProjectName((e.target as HTMLInputElement).value)}
                             minLength={3}
+                            maxLength={80}
                             required
                         />
+                        {newProjectName.trim().length > 0 && !isValidProjectName(newProjectName) ? (
+                            <p role="status" className="m-0 text-xs text-muted-foreground">{t("dashboard.modal.nameTooShort", { min: 3 })}</p>
+                        ) : null}
                         <DialogFooter>
                             <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
                                 {t("dashboard.modal.cancel")}
                             </Button>
-                            <Button type="submit" variant="outline" disabled={creating} onClick={() => setCreateDestination("launch")}>
+                            <Button type="submit" variant="outline" disabled={creating || !isValidProjectName(newProjectName)} onClick={() => setCreateDestination("launch")}>
                                 {creating ? t("dashboard.modal.creating") : t("dashboard.modal.startGuided")}
                             </Button>
-                            <Button type="submit" disabled={creating} onClick={() => setCreateDestination("workspace")}>
+                            <Button type="submit" disabled={creating || !isValidProjectName(newProjectName)} onClick={() => setCreateDestination("workspace")}>
                                 {creating ? t("dashboard.modal.creating") : t("dashboard.modal.create")}
                             </Button>
                         </DialogFooter>

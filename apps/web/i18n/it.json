@@ -69,7 +69,8 @@
       "cancel": "Annulla",
       "create": "Crea",
       "creating": "Creazione...",
-      "startGuided": "Avvia Modalità Guidata"
+      "startGuided": "Avvia Modalità Guidata",
+      "nameTooShort": "Il nome deve avere almeno {{min}} caratteri."
     },
     "confirm": {
       "delete": "Eliminare il progetto \"{{name}}\"? Questa operazione è irreversibile."
@@ -796,8 +797,10 @@
       "reviewLabel": "Review",
       "reviewTitle": "Review: rivedi e conferma il brief prima della generazione (flusso guidato). Clicca per tornare ad Auto.",
       "atLimit": "Hai {{count}} generazioni in background in corso (massimo {{max}}): «Crea con AI» si sblocca appena una finisce. In Review puoi continuare subito.",
-      "dismiss": "Chiudi"
-    }
+      "dismiss": "Chiudi",
+      "tooShort": "Descrivi un po' di più il sito: servono almeno {{min}} caratteri (ora {{count}})."
+    },
+    "tooShortHint": "Scrivi almeno {{min}} caratteri per iniziare (ora {{count}})."
   },
   "workspace": {
     "selectionNone": "Nessuna selezione",
