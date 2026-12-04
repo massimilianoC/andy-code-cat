@@ -1915,6 +1915,89 @@
       "recent": "Recently used",
       "all": "All models…",
       "closePicker": "Close"
+    },
+    "guide": {
+      "tutorialTitle": "Tutorial",
+      "tipsTitle": "Tips and tricks",
+      "new": "new",
+      "kind": {
+        "all": "All",
+        "tip": "Tips",
+        "shortcut": "Shortcuts",
+        "news": "News"
+      },
+      "steps": {
+        "describe": {
+          "title": "Describe the idea",
+          "body": "Write in the home box what you want to build, also by voice or by attaching a document. In Vibe the AI prepares the brief and the site on its own."
+        },
+        "refine": {
+          "title": "Refine in the workspace",
+          "body": "Ask for changes in the chat, or use Inspect to change one element and Edit to fix texts directly."
+        },
+        "publish": {
+          "title": "Publish",
+          "body": "Press Publish: the site goes online with an address to share. You can choose a custom address (slug)."
+        },
+        "data": {
+          "title": "Follow the results",
+          "body": "The Project Hub holds received forms, collected data, visits, media and the cost of every request."
+        }
+      },
+      "items": {
+        "inspect": {
+          "title": "Targeted edits with Inspect",
+          "body": "Click Inspect, then an element of the page: the next request changes only that, leaving the rest alone."
+        },
+        "edit": {
+          "title": "Fix texts without AI",
+          "body": "With Edit you type directly on the page, then Save version. Handy for typos and small touches: free and instant."
+        },
+        "natural": {
+          "title": "Talk as to a designer",
+          "body": "\"More minimal\", \"add a pricing section\", \"warmer colours\": describe the result, not the code."
+        },
+        "duplicate": {
+          "title": "Duplicate before experimenting",
+          "body": "From the card's ⋯ menu you duplicate the project and try different directions safely."
+        },
+        "versions": {
+          "title": "Every step is a version",
+          "body": "From the versions menu you go back to an earlier version or make it active: nothing is lost."
+        },
+        "attach": {
+          "title": "Attach material",
+          "body": "Drop PDFs, documents, sheets or images in the box: the AI uses them as content and reference for the site."
+        },
+        "voice": {
+          "title": "Dictate the prompt",
+          "body": "Press the microphone and speak: the text appears in the box, ready to send."
+        },
+        "slug": {
+          "title": "An address people remember",
+          "body": "In the Publish menu set the slug (e.g. my-pizzeria) for a short link to share."
+        },
+        "search": {
+          "title": "⌘K / Ctrl+K",
+          "body": "Opens search from any page: projects and templates in a moment, also from the workspace."
+        },
+        "send": {
+          "title": "Enter to send",
+          "body": "In the workspace Enter sends the message, Shift+Enter adds a new line."
+        },
+        "newUi": {
+          "title": "New interface",
+          "body": "Cleaner home, cards with previews, Project Hub with a sidebar and feature search. Turn it on from the account menu."
+        },
+        "costs": {
+          "title": "Costs in one place",
+          "body": "The Costs section of the Project Hub shows the total, the split by kind and the detail of every request."
+        },
+        "a11y": {
+          "title": "More accessible sites",
+          "body": "Generated sites follow accessibility rules and include a visitor panel (larger text, contrast, reduced motion)."
+        }
+      }
     }
   },
   "hubV2": {

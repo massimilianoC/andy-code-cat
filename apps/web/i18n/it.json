@@ -1915,6 +1915,89 @@
       "recent": "Usati di recente",
       "all": "Tutti i modelli…",
       "closePicker": "Chiudi"
+    },
+    "guide": {
+      "tutorialTitle": "Tutorial",
+      "tipsTitle": "Consigli e trucchi",
+      "new": "nuovo",
+      "kind": {
+        "all": "Tutti",
+        "tip": "Consigli",
+        "shortcut": "Scorciatoie",
+        "news": "Novità"
+      },
+      "steps": {
+        "describe": {
+          "title": "Descrivi l'idea",
+          "body": "Scrivi nel box della home cosa vuoi realizzare, anche a voce o allegando un documento. In Vibe l'AI prepara brief e sito da sola."
+        },
+        "refine": {
+          "title": "Rifinisci nel workspace",
+          "body": "Chiedi le modifiche in chat, oppure usa Ispeziona per cambiare un solo elemento e Modifica per correggere i testi direttamente."
+        },
+        "publish": {
+          "title": "Pubblica",
+          "body": "Premi Pubblica: il sito va online con un indirizzo da condividere. Puoi scegliere un indirizzo personalizzato (slug)."
+        },
+        "data": {
+          "title": "Segui i risultati",
+          "body": "Nel Project Hub trovi moduli ricevuti, dati raccolti, visite, media e i costi di ogni richiesta."
+        }
+      },
+      "items": {
+        "inspect": {
+          "title": "Modifiche mirate con Ispeziona",
+          "body": "Clicca Ispeziona, poi un elemento della pagina: la prossima richiesta cambia solo quello, senza toccare il resto."
+        },
+        "edit": {
+          "title": "Correggi i testi senza AI",
+          "body": "Con Modifica scrivi direttamente sulla pagina, poi Salva versione. Utile per refusi e piccoli ritocchi: gratis e immediato."
+        },
+        "natural": {
+          "title": "Parla come a un grafico",
+          "body": "\"Più minimal\", \"aggiungi una sezione prezzi\", \"colori più caldi\": descrivi il risultato, non il codice."
+        },
+        "duplicate": {
+          "title": "Duplica prima di sperimentare",
+          "body": "Dal menu ⋯ della card duplichi il progetto e provi strade diverse senza rischi."
+        },
+        "versions": {
+          "title": "Ogni passo è una versione",
+          "body": "Dal menu versioni torni a una versione precedente o la rendi attiva: niente va perso."
+        },
+        "attach": {
+          "title": "Allega materiale",
+          "body": "Trascina nel box PDF, documenti, fogli o immagini: l'AI li usa come contenuto e riferimento per il sito."
+        },
+        "voice": {
+          "title": "Detta il prompt",
+          "body": "Premi il microfono e parla: il testo compare nel box, pronto da inviare."
+        },
+        "slug": {
+          "title": "Un indirizzo che si ricorda",
+          "body": "Nel menu Pubblica imposta lo slug (es. mia-pizzeria) per un link breve da condividere."
+        },
+        "search": {
+          "title": "⌘K / Ctrl+K",
+          "body": "Apre la ricerca da qualunque pagina: progetti e template in un attimo, anche dal workspace."
+        },
+        "send": {
+          "title": "Invio per inviare",
+          "body": "Nel workspace Invio manda il messaggio, Maiusc+Invio va a capo."
+        },
+        "newUi": {
+          "title": "Nuova interfaccia",
+          "body": "Home più pulita, card con anteprima, Project Hub con barra laterale e ricerca delle funzioni. Si attiva dal menu account."
+        },
+        "costs": {
+          "title": "Costi in un unico posto",
+          "body": "La sezione Costi del Project Hub mostra il totale, la divisione per tipo e il dettaglio di ogni richiesta."
+        },
+        "a11y": {
+          "title": "Siti più accessibili",
+          "body": "I siti generati seguono regole di accessibilità e includono un pannello per chi visita (testo grande, contrasto, movimento ridotto)."
+        }
+      }
     }
   },
   "hubV2": {

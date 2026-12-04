@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { getProjectSessionSummary } from "@/lib/api/projects";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Sparkles, LayoutTemplate, Files, FileImage, Presentation, FormInput, GalleryVertical, RectangleEllipsis, Plus, BarChart3, Rocket, ChevronDown, FolderOpen, Gauge, PlayCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -23,6 +23,7 @@ import { ProjectHubDialog } from "@/components/projectHub/ProjectHubDialog";
 import type { HubLocation } from "@/components/projectHub/projectHubNav";
 import { TipsFab } from "../../components/TipsPanel";
 import GuideBanner from "../../components/GuideBanner";
+import { GuideTab, unseenGuideNews } from "@/components/dashboard-v2/GuideTab";
 import { LanguageSwitcher } from "../../components/LanguageSwitcher";
 import { VersionBadge } from "@/components/VersionBadge";
 import { Button } from "@/components/ui/button";
@@ -135,6 +136,10 @@ export default function DashboardPage() {
     const createInputRef = useRef<HTMLInputElement>(null);
     const [uiBeta, setUiBeta] = useUiBeta();
     const [dashTab, setDashTab] = useState<DashTab>("projects");
+    // "Consigli & Novità" live in the Guide tab (new interface): its count = news not seen yet.
+    const [guideNews, setGuideNews] = useState(0);
+    useEffect(() => { setGuideNews(unseenGuideNews()); }, []);
+    const markGuideSeen = useCallback(() => setGuideNews(0), []);
     const tabsRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -647,7 +652,7 @@ export default function DashboardPage() {
                                     { id: "projects", label: t("dashboard.projects.title"), icon: <FolderOpen className="h-4 w-4" />, count: projects.length },
                                     { id: "templates", label: t("dashboardV2.tabs.templates"), icon: <LayoutTemplate className="h-4 w-4" /> },
                                     { id: "usage", label: t("dashboardV2.tabs.usage"), icon: <Gauge className="h-4 w-4" /> },
-                                    { id: "guide", label: t("dashboardV2.tabs.guide"), icon: <PlayCircle className="h-4 w-4" /> },
+                                    { id: "guide", label: t("dashboardV2.tabs.guide"), icon: <PlayCircle className="h-4 w-4" />, count: guideNews > 0 ? guideNews : undefined },
                                 ]}
                             />
                         </div>
@@ -668,7 +673,7 @@ export default function DashboardPage() {
                         {dashTab === "templates" ? <div className="space-y-4">{presetCatalogView}</div> : null}
                         {dashTab === "usage" ? <UsageDashboard token={token} /> : null}
                         {dashTab === "guide" ? (
-                            <GuideBanner videoUrl="https://youtu.be/TQqWJOub7gQ" title={t("guide.title")} subtitle={t("guide.subtitle")} ctaLabel={t("guide.cta")} />
+                            <GuideTab onSeen={markGuideSeen} />
                         ) : null}
                     </main>
                 ) : (
@@ -791,7 +796,7 @@ export default function DashboardPage() {
             )}
 
             {/* Tips FAB — rendered outside the footer to avoid backdrop-filter containment */}
-            <TipsFab />
+            {uiBeta ? null : <TipsFab />}
 
             {/* Create project modal */}
             <Dialog open={createOpen} onOpenChange={(open) => {
