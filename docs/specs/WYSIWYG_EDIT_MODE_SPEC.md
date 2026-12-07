@@ -6,6 +6,24 @@
 
 ---
 
+## 0. Edits are operations (binding, 2026-12-07)
+
+The EDIT Light editor never sends a document. The preview it shows has been through the platform
+runtime and the site's own scripts, and a serialised copy of it is not a source: on 2026-12-07 one
+save stored the inlined CSS, a compiled and mounted form, and the page state as the version.
+
+- The iframe script (`packages/contracts/src/workspaceIframeScripts.ts`) records, for each edited
+  element, `{ target: { anchor, path, tag }, before, html }`. The anchor is the nearest stable
+  `data-pf-id` given by the platform, ignoring the temporary ids the media scan assigns. `before`
+  is the element's text when edit mode opened.
+- Regions the platform renders (form slots, data lists) are not editable; a click there says so.
+- `PATCH /wysiwyg/sessions/:id/state` takes `{ ops }`. The server recomputes the working copy as
+  `applyEditOps(origin's stored source, ops)` and returns the operations it refused, with a reason.
+- Commit goes through `CommitArtifactVersion`, the one version pipeline (AL-047, AL-050).
+- There is no degraded path: without a session the save opens one, or fails visibly.
+
+See [ARTIFACT_SOURCE_DELIVERY_SSOT.md](ARTIFACT_SOURCE_DELIVERY_SSOT.md).
+
 ## 1. Current Architectural Context
 
 The workspace currently provides:

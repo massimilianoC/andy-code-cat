@@ -1,4 +1,4 @@
-import { composeDefaultFormSettings } from "../../../composition/composeDefaultFormSettings";
+import { composeCommitArtifactVersion } from "../../../composition/composeCommitArtifactVersion";
 import { Router } from "express";
 import { pipeFileToResponse } from "../pipeFileToResponse";
 import {
@@ -12,9 +12,7 @@ import { MongoProjectRepository } from "../../../infra/repositories/MongoProject
 import { MongoProjectPresetRepository } from "../../../infra/repositories/MongoProjectPresetRepository";
 import { MongoConversationRepository } from "../../../infra/repositories/MongoConversationRepository";
 import { MongoPreviewSnapshotRepository } from "../../../infra/repositories/MongoPreviewSnapshotRepository";
-import { MongoMediaResolutionTraceRepository } from "../../../infra/repositories/MongoMediaResolutionTraceRepository";
-import { CreatePreviewSnapshot } from "../../../application/use-cases/CreatePreviewSnapshot";
-import { CommitArtifactVersion, withConfiguredFormRuntime } from "../../../application/use-cases/CommitArtifactVersion";
+import { withConfiguredFormRuntime } from "../../../application/use-cases/CommitArtifactVersion";
 import { ListPreviewSnapshots } from "../../../application/use-cases/ListPreviewSnapshots";
 import { ActivatePreviewSnapshot } from "../../../application/use-cases/ActivatePreviewSnapshot";
 import { GetPreviewSnapshot } from "../../../application/use-cases/GetPreviewSnapshot";
@@ -32,21 +30,9 @@ export function createPreviewSnapshotRoutes(): Router {
     const projectPresetRepository = new MongoProjectPresetRepository();
     const conversationRepository = new MongoConversationRepository();
     const previewSnapshotRepository = new MongoPreviewSnapshotRepository();
-    const mediaResolutionTraceRepository = new MongoMediaResolutionTraceRepository();
     const sandboxMiddleware = createSandboxMiddleware(projectRepository);
 
-    const createPreviewSnapshot = new CreatePreviewSnapshot(
-        previewSnapshotRepository,
-        mediaResolutionTraceRepository,
-        conversationRepository,
-    );
-    const commitArtifactVersion = new CommitArtifactVersion(
-        conversationRepository,
-        projectRepository,
-        previewSnapshotRepository,
-        createPreviewSnapshot,
-        composeDefaultFormSettings(),
-    );
+    const commitArtifactVersion = composeCommitArtifactVersion();
     const listPreviewSnapshots = new ListPreviewSnapshots(previewSnapshotRepository);
     const activatePreviewSnapshot = new ActivatePreviewSnapshot(previewSnapshotRepository);
     const getPreviewSnapshot = new GetPreviewSnapshot(previewSnapshotRepository);

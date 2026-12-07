@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { decompilePlatformForms, stripAndyRuntime } from "@andy-code-cat/contracts";
+import { stripPlatformDelivery } from "@andy-code-cat/contracts";
 import type { PreviewSnapshotArtifacts } from "../../domain/entities/PreviewSnapshot";
 
 /**
@@ -57,5 +57,5 @@ export function canonicaliseArtifacts(artifacts: PreviewSnapshotArtifacts): Prev
  * natively by GET with the visitor's answers in the URL. A version holds the empty slot.
  */
 function withoutPlatformDelivery(html: string): string {
-    return decompilePlatformForms(stripAndyRuntime(html)).html;
+    return stripPlatformDelivery(html).html;
 }

@@ -240,6 +240,8 @@ Proposals filed under AL-032:
 
 - [ANDY_RUNTIME_DELIVERY_PROPOSAL.md](ANDY_RUNTIME_DELIVERY_PROPOSAL.md) — "AL-P", one platform
   runtime delivered the same way in preview, publish and ZIP (2026-11-30).
+- [ARTIFACT_SOURCE_DELIVERY_SSOT.md](ARTIFACT_SOURCE_DELIVERY_SSOT.md) — one inverse of delivery,
+  one ingress, visual edits as operations, the conformance gate (2026-12-07, accepted; AL-048–051).
 
 ---
 
@@ -274,6 +276,7 @@ Rows marked ✅ with a date were verified live against the running stack, not on
 | AL-046 the artifact shape is declared once | ✅ 2026-08-27 | Was declared four times and had drifted: the web client sent `promptingTrace.promptConfigId`, which the schema never declared, so zod stripped it from every write. One schema now, everything else infers. Live: the field survives a write |
 | AL-047 one write path | ✅ 2026-08-27 | `CommitWysiwygSession` called the repository directly and produced versions with no hash, no no-op suppression, and two metadata keys smuggled past the contract by an `as` cast. It goes through `CreatePreviewSnapshot` now |
 | AL-047 one write path — chat turns | ✅ 2026-11-24 | The version a generation produces is committed **server-side** by `GenerateArtifact` through `CommitArtifactVersion` (the preparation that lived in the POST /preview-snapshots handler, now one use case) → `CreatePreviewSnapshot`. The workspace no longer writes the assistant message or the version of a chat turn; it declares its base on the generation request (`artifactBase`, AL-040) and receives `result.persisted`. Decided and argued in `BACKGROUND_RUNS.md` §3.1/§6 (AL-031/032): one engine for the workspace and the background worker. Other editing modes still write through POST /preview-snapshots, i.e. the same use case |
+| AL-047–051 source/delivery SSOT | ✅ 2026-12-07 | WYSIWYG commit through `CommitArtifactVersion`; `ingestArtifactSource`; edit operations (`applyEditOps`, browser test in real Chrome); round-trip property for every delivery mode; conformance verdict on store and gate on publish/ZIP. Dry-run on production: 68 active or published versions, 3 blocked (two visual-editor saves of an executed page, one existing JS syntax error). See [ARTIFACT_SOURCE_DELIVERY_SSOT.md](ARTIFACT_SOURCE_DELIVERY_SSOT.md) |
 | AL-046 note — `metadata.artifactProfile` (M1) | ✅ 2026-12-01 | One field added to the one declared shape (`artifactProfileSchema` in `packages/contracts/src/artifactProfile.ts`), written through the one write path: `CreatePreviewSnapshot` computes it with `scanArtifact` over the canonical artifacts, beside `contentHash`; a client value is discarded; not part of the hash; never recomputed. No save path, precedence or activation changes, so no AL proposal (SDK_PLAN_REVIEW_2026-11-30 §7.2). Test: `CreatePreviewSnapshotProfile.test.ts`. See [ARTIFACT_SCANNER.md](ARTIFACT_SCANNER.md) |
 
 ---
@@ -308,6 +311,28 @@ version — chat, focused edit, WYSIWYG (session and degraded), the code editor,
 goes through it, so a rule added there applies everywhere by construction rather than by every call
 site remembering. A second path is how AL-039 and AL-045 came to be true of most versions instead
 of all of them.
+
+*Revised 2026-12-07:* one path that *persists* was not enough. The WYSIWYG commit reached
+`CreatePreviewSnapshot` but skipped the preparation every other path had in `CommitArtifactVersion`,
+which is how a serialised preview became a version. The one path is now `CommitArtifactVersion`,
+composed once (`composeCommitArtifactVersion`).
+
+**AL-048** — Everything a platform delivery writes into a page has its inverse in
+`stripPlatformDelivery` (and `stripPlatformFormCss` for the css field), and delivery is lossless:
+`strip(render(source)) === source` for every delivery mode. A new SDK product that writes into a
+page adds its inverse there and its case to the round-trip test, or the conformance gate fails.
+
+**AL-049** — Every input path becomes a source through one ingress, `ingestArtifactSource`, which
+is pure and idempotent. A delivered page arriving where a source is expected is healed and logged
+(`artifact_delivery_removed`), never stored as it came.
+
+**AL-050** — The visual editor sends edit operations, never a document. The server applies them
+to the origin's stored source (`applyEditOps`) and refuses, with a reason, any operation it cannot
+apply exactly.
+
+**AL-051** — Every stored version carries a conformance verdict computed by the server
+(`metadata.conformance`). Publish, republish and ZIP refuse a version whose verdict has a `block`
+failure (`422 ARTIFACT_NONCONFORMANT`). Saving is never refused for conformance.
 
 ---
 

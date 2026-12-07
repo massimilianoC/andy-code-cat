@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ProjectFormSettingsInput, ServiceManifestV1 } from "@andy-code-cat/contracts";
+import { decompilePlatformForms, stripAndyRuntime, type ProjectFormSettingsInput, type ServiceManifestV1 } from "@andy-code-cat/contracts";
 import { prepareArtifactServices } from "../../platform-runtime/prepareArtifactServices";
 import type { FormRuntimeArtifacts, PlatformRuntimeDelivery } from "../FormRuntimeAdapter";
 import { stripLegacyConcatenatedMailtoRuntime } from "../FormRuntimeCompiler";
@@ -79,7 +79,12 @@ describe("compileMailtoForms", () => {
         const taught = compileMailtoForms({ html: "<main><div data-andy-form=\"contact\"></div></main>", css: "", js: "" }, manifest, settings);
         const older = compileMailtoForms({ html: "<main><div data-pf-form-id='contact'></div></main>", css: "", js: "" }, manifest, settings);
         expect(taught.compiledFormIds).toEqual(["contact"]);
-        expect(taught.artifacts.html).toBe(older.artifacts.html);
+        expect(older.compiledFormIds).toEqual(["contact"]);
+        // Rendered inside the slot, which keeps its own spelling: emptying it gives the source back.
+        expect(taught.artifacts.html).toMatch(/<div data-andy-form="contact"><form class='pf-form'/);
+        expect(older.artifacts.html).toMatch(/<div data-pf-form-id='contact'><form class='pf-form'/);
+        expect(decompilePlatformForms(stripAndyRuntime(taught.artifacts.html)).html).toBe("<main><div data-andy-form=\"contact\"></div></main>");
+        expect(decompilePlatformForms(stripAndyRuntime(older.artifacts.html)).html).toBe("<main><div data-pf-form-id='contact'></div></main>");
     });
 
     it("is idempotent and leaves artifacts without enabled settings untouched", () => {

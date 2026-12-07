@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { artifactProfileSchema } from "./artifactProfile";
+import { artifactConformanceSchema } from "./artifactConformance";
 import { llmFocusContextSchema } from "./llm";
 import { mediaResolutionMetadataSchema } from "./mediaResolution";
 import { serviceManifestAnySchema, type ServiceManifest } from "./serviceManifest";
@@ -98,6 +99,8 @@ export const previewSnapshotMetadataSchema = z.object({
      * replaced. Absent on versions written before M1 (legacy, not analysed).
      */
     artifactProfile: artifactProfileSchema.optional(),
+    /** Computed by the server over the stored source (checkArtifactConformance); a client value is discarded. */
+    conformance: artifactConformanceSchema.optional(),
     /**
      * Why the service manifest the model returned for this version was refused, in full or in
      * part (forms or collections). The next turn on this version hands the reason to the model,

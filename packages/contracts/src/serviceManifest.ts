@@ -546,24 +546,38 @@ export function splitOversizedFormSteps(candidate: unknown): unknown {
 
 const FORM_SLOT_RE = /<([a-z][\w-]*)([^>]*?)\b(data-andy-form|data-pf-form-id)=(['"])([^'"]*)\4([^>]*)>\s*<\/\1>/gi;
 
-const COMPILED_FORM_RE = /<form\b([^>]*\bdata-pf-form-runtime=(['"])service-manifest-v1\2[^>]*)>[\s\S]*?<\/form>/gi;
+/**
+ * A slot (any element but a form) holding exactly one compiled form: what the compiler delivers.
+ * Groups: 1 the slot's opening tag, 2 its tag name.
+ */
+const FILLED_SLOT_RE = /(<(?!form\b)([a-z][\w-]*)\b[^>]*\bdata-(?:andy-form|pf-form-id)=(['"])[^'"]+\3[^>]*>)\s*<form\b[^>]*\bdata-pf-form-runtime=(['"])service-manifest-v1\4[^>]*>[\s\S]*?<\/form>\s*<\/\2>/gi;
+/** A compiled form standing alone (the compiler replaced the slot before 2026.12.07.5). Group 1: its attributes. */
+const BARE_COMPILED_FORM_RE = /<form\b([^>]*\bdata-pf-form-runtime=(['"])service-manifest-v1\2[^>]*)>[\s\S]*?<\/form>/gi;
 
 /**
- * A platform form rendered into the page (by the compiler, then possibly mounted by the runtime in
- * a preview) turned back into its empty slot `<div data-andy-form='id'></div>`. A version must hold
- * the slot, never the compiled form: the form is rendered from the manifest at every delivery.
+ * The source of a delivered page: every platform form (compiled from the manifest, possibly mounted
+ * by the runtime in a preview) turned back into its empty slot. A version holds the slot, never the
+ * compiled form: the form is rendered from the manifest at every delivery.
+ *
+ * - A filled slot is emptied, and keeps its own tag and attributes: source → delivery → source is
+ *   the identity.
+ * - A bare compiled form (delivered before the compiler rendered inside the slot) becomes
+ *   `<div data-andy-form="id"></div>`.
  *
  * Production, 2026-12-07: a visual-editor save stored the preview's DOM — the compiled form already
- * marked `data-pf-mounted="true"` and `data-pf-state="unavailable"`. Publish kept it as compiled,
- * the runtime skipped it as mounted, and the browser submitted it natively, by GET, with the
- * visitor's answers in the URL. The compiled form contains no nested form, so it ends at the first
- * `</form>`.
+ * marked `data-pf-mounted="true"`. Publish kept it as compiled, the runtime skipped it as mounted,
+ * and the browser submitted it natively, by GET. The compiled form contains no nested form, so it
+ * ends at the first `</form>`.
  */
 export function decompilePlatformForms(html: string): { html: string; restored: string[] } {
     const restored: string[] = [];
     if (!html || !/data-pf-form-runtime=/i.test(html)) return { html, restored };
-    const next = html.replace(COMPILED_FORM_RE, (whole, openTag: string) => {
-        const id = openTag.match(/\bdata-pf-form-id=(['"])([^'"]+)\1/i)?.[2];
+    let next = html.replace(FILLED_SLOT_RE, (_whole, openTag: string, tag: string) => {
+        restored.push(openTag.match(/\bdata-(?:andy-form|pf-form-id)=(['"])([^'"]+)\1/i)?.[2] ?? "");
+        return `${openTag}</${tag}>`;
+    });
+    next = next.replace(BARE_COMPILED_FORM_RE, (whole, attrs: string) => {
+        const id = attrs.match(/\bdata-pf-form-id=(['"])([^'"]+)\1/i)?.[2];
         if (!id) return whole;
         restored.push(id);
         return `<div data-andy-form="${id}"></div>`;

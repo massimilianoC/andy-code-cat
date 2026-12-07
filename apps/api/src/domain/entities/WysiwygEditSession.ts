@@ -1,3 +1,5 @@
+import type { WysiwygEditOp } from "@andy-code-cat/contracts";
+
 /**
  * WysiwygEditSession — domain entity.
  *
@@ -17,7 +19,16 @@ export interface WysiwygEditSession {
     /** The PreviewSnapshot this editing session was started from. */
     originSnapshotId: string;
 
-    /** Latest working copy of the three artefacts. */
+    /**
+     * "ops-v1": the working copy is the origin's stored source with `ops` applied by the server
+     * (applyEditOps). A session without it predates that engine; it is never resumed or committed.
+     */
+    engine?: "ops-v1";
+
+    /** The session's edits, one per element: the input of the working copy. */
+    ops?: WysiwygEditOp[];
+
+    /** Latest working copy of the three artefacts (derived from the origin's source and `ops`). */
     currentHtml: string;
     currentCss: string;
     currentJs: string;
