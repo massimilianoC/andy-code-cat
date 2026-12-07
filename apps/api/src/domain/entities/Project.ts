@@ -98,6 +98,12 @@ export interface Project {
     /** Absent until the first version of a project with a brief, or the owner's first edit. */
     siteMeta?: ProjectSiteMeta;
     createdAt: Date;
+    /**
+     * Set when the owner deleted the project (soft delete, owner 2026-12-07): it is gone from every
+     * screen and every read of the owner and the public; its content is purged; the row stays for its
+     * costs and for the superadmin. An account deletion removes it for good.
+     */
+    deletedAt?: Date;
 }
 
 /**

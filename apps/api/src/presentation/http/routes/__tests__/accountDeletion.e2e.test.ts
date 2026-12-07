@@ -182,6 +182,44 @@ describe("account deletion", () => {
         expect(await residue(seeded)).toEqual([]);
     });
 
+    it("an owner's project deletion is soft: gone for the owner, listed for the superadmin, costs kept", async () => {
+        const seeded = await seedAccount("ee");
+        await db.collection("prompt_execution_logs").updateMany({ projectId: seeded.projectId }, {
+            $set: { inputPrompt: "il mio segreto", rawResponse: "<html>segreto</html>", costEstimate: { currency: "EUR", amount: 0.3 }, usage: { totalTokens: 900 } },
+        });
+        const ownerToken = jwt.sign({ sub: seeded.userId, roles: ["user"] }, process.env.JWT_ACCESS_SECRET!, { expiresIn: "1h" });
+        const asOwner = { Authorization: `Bearer ${ownerToken}`, "x-project-id": seeded.projectId };
+
+        expect((await request(app).delete(`/v1/projects/${seeded.projectId}`).set(asOwner)).status).toBe(204);
+
+        // Gone for the owner and the public.
+        const list = await request(app).get("/v1/projects").set({ Authorization: `Bearer ${ownerToken}` });
+        expect(list.status).toBe(200);
+        expect(JSON.stringify(list.body)).not.toContain(seeded.projectId);
+        expect((await request(app).delete(`/v1/projects/${seeded.projectId}`).set(asOwner)).status).toBeGreaterThanOrEqual(400);
+        expect((await request(app).get(`/p/${seeded.publishId}/`)).status).toBe(404);
+        // Content purged.
+        for (const name of ["conversations", "preview_snapshots", "form_submissions", "leaderboard_scores", "site_deployments"]) {
+            expect(await db.collection(name).countDocuments({ projectId: seeded.projectId }), name).toBe(0);
+        }
+        // The row stays, marked; the journal keeps the cost without the words; the ledger stays.
+        const row = await db.collection("projects").findOne({ _id: new ObjectId(seeded.projectId) });
+        expect(row?.deletedAt).toBeInstanceOf(Date);
+        const journal = await db.collection("prompt_execution_logs").find({ projectId: seeded.projectId }).toArray();
+        expect(journal.length).toBeGreaterThan(0);
+        expect(journal.every((entry) => entry.inputPrompt === "" && entry.rawResponse === undefined && entry.costEstimate?.amount === 0.3)).toBe(true);
+        expect(await db.collection("cost_transactions").countDocuments({ projectId: seeded.projectId, userId: seeded.userId })).toBe(1);
+        // The superadmin still sees it, marked deleted.
+        const admin = await request(app).get(`/v1/admin/projects?ownerId=${seeded.userId}`).set("Authorization", `Bearer ${adminToken()}`);
+        expect(admin.status).toBe(200);
+        expect(admin.body.projects.find((project: { id: string }) => project.id === seeded.projectId)?.deletedAt).toBeTruthy();
+
+        // An account deletion then removes it for good.
+        expect((await request(app).delete(`/v1/admin/users/${seeded.userId}`).set("Authorization", `Bearer ${adminToken()}`)).status).toBe(200);
+        expect(await db.collection("projects").countDocuments({ _id: new ObjectId(seeded.projectId) })).toBe(0);
+        expect(await db.collection("prompt_execution_logs").countDocuments({ projectId: seeded.projectId })).toBe(0);
+    });
+
     it("superadmin project deletion runs the same deletion", async () => {
         const seeded = await seedAccount("dd");
         const res = await request(app).delete(`/v1/admin/projects/${seeded.projectId}`).set("Authorization", `Bearer ${adminToken()}`);
@@ -192,6 +230,8 @@ describe("account deletion", () => {
         }
         expect(fs.existsSync(path.join(DATA_DIR, `uploads/${seeded.userId}/${seeded.projectId}`))).toBe(false);
         expect(fs.existsSync(path.join(DATA_DIR, `www/${seeded.publishId}`))).toBe(false);
+        // Soft delete: the superadmin's deletion keeps the row, marked.
+        expect((await db.collection("projects").findOne({ _id: new ObjectId(seeded.projectId) }))?.deletedAt).toBeInstanceOf(Date);
         // The cost ledger outlives the project, still the owner's: the link to the project is broken on purpose.
         expect(await db.collection("cost_transactions").countDocuments({ projectId: seeded.projectId, userId: seeded.userId })).toBe(1);
         // The account itself is not touched by a project deletion.

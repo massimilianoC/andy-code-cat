@@ -41,11 +41,18 @@ export interface UserUsageSources {
     assets: {
         summarizeGenerationByUser(userId: string): Promise<AssetGenerationUsageSummary>;
         listRecentGeneratedByUser(userId: string, limit: number): Promise<ProjectAsset[]>;
-        summarizeGenerationCostsByUser(userId: string): Promise<Record<string, number>>;
     };
+    /**
+     * Image cost per project from the cost ledger, which outlives a deleted project (its assets do
+     * not): the owner's per-project costs stay true after a deletion.
+     */
+    costLedger: { summarizeProjectsByUser(userId: string, resourceTypes?: readonly string[]): Promise<Record<string, number>> };
     backgroundRuns: { countByStatusForUser(userId: string): Promise<Record<string, number>> };
     formSubmissions: { countByProjectForOwner(ownerUserId: string): Promise<Record<string, number>> };
 }
+
+/** The ledger resource types counted as image costs. */
+const IMAGE_COST_TYPES = ["image.gen", "image.prompt_opt", "image.suggest"] as const;
 
 export const USER_ANALYTICS_WINDOW_DAYS = 30;
 
@@ -64,8 +71,10 @@ export interface AdminUserAnalyticsResult extends AiUsageAnalyticsResult {
         byDay: Array<UserGenerationBucket & { day: string }>;
         byProject: Array<UserGenerationBucket & {
             projectId: string;
-            /** Absent when the project was deleted: its journal entries remain. */
+            /** The project's name, also once deleted (soft delete keeps the row); absent for rows older than soft delete. */
             projectName?: string;
+            /** The owner deleted the project: its costs stay. */
+            deleted?: boolean;
             imageCost: number;
             live: boolean;
             formSubmissions: number;
@@ -117,15 +126,18 @@ export class GetAdminUserAnalytics {
                 this.sources.assets.summarizeGenerationByUser(userId),
                 this.sources.assets.listRecentGeneratedByUser(userId, 10),
                 this.sources.promptLogs.summarizeUserActivity(userId, windowStart),
-                this.sources.assets.summarizeGenerationCostsByUser(userId),
+                this.sources.costLedger.summarizeProjectsByUser(userId, IMAGE_COST_TYPES),
                 this.sources.backgroundRuns.countByStatusForUser(userId),
                 this.sources.formSubmissions.countByProjectForOwner(userId),
-                this.projects.listForUser(userId),
+                // Deleted projects too: their costs stay the owner's and need a name.
+                this.projects.listForUser(userId, { includeDeleted: true }),
                 this.deployments.findActivesByUserId(userId),
             ]);
 
         const ai = buildAiUsageAnalytics({ llmSummary, llmRecent, imageSummary, imageRecent }, { recent: 15, topModels: 10 });
         const names = new Map(projects.map((project) => [project.id, project.name]));
+        const deleted = new Set(projects.filter((project) => project.deletedAt).map((project) => project.id));
+        const liveOwned = projects.filter((project) => !project.deletedAt);
         const liveProjects = new Set(live.map((deployment) => deployment.projectId));
 
         // Every project that has generations, image costs or submissions, plus every owned project.
@@ -133,7 +145,7 @@ export class GetAdminUserAnalytics {
             ...activity.byProject.map((row) => row.projectId),
             ...Object.keys(imageCosts),
             ...Object.keys(submissions),
-            ...projects.map((project) => project.id),
+            ...liveOwned.map((project) => project.id),
         ]);
         const generation = new Map(activity.byProject.map((row) => [row.projectId, row]));
         const byProject = [...projectIds].map((projectId) => {
@@ -143,6 +155,7 @@ export class GetAdminUserAnalytics {
             return {
                 projectId,
                 projectName: names.get(projectId),
+                ...(deleted.has(projectId) ? { deleted: true } : {}),
                 runs: row?.runs ?? 0,
                 failedRuns: row?.failedRuns ?? 0,
                 totalTokens: row?.totalTokens ?? 0,
@@ -170,7 +183,7 @@ export class GetAdminUserAnalytics {
                 byProject,
             },
             counts: {
-                projects: projects.length,
+                projects: liveOwned.length,
                 liveSites: live.length,
                 formSubmissions: Object.values(submissions).reduce((sum, n) => sum + n, 0),
                 backgroundRuns: runCounts,

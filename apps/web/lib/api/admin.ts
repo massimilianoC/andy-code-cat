@@ -399,8 +399,10 @@ export interface AdminUserAnalyticsDto extends AiUsageAnalyticsDto {
         byDay?: Array<AdminUserGenerationBucketDto & { day: string }>;
         byProject: Array<AdminUserGenerationBucketDto & {
             projectId: string;
-            /** Absent when the project was deleted. */
+            /** The project's name, also once deleted (soft delete keeps the row); absent for rows older than soft delete. */
             projectName?: string;
+            /** The owner deleted the project: its costs stay. */
+            deleted?: boolean;
             imageCost: number;
             live: boolean;
             formSubmissions: number;
@@ -689,6 +691,8 @@ export interface AdminProjectDto {
     ownerIsBlocked: boolean;
     activeDeployment?: AdminProjectActiveDeploymentDto;
     createdAt: string;
+    /** Deleted by its owner (soft delete): content purged, row and costs kept. */
+    deletedAt?: string;
 }
 
 export interface AdminListProjectsParams {

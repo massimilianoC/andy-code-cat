@@ -56,6 +56,7 @@ class RecordingJournal implements PromptExecutionLogRepository {
     async listRecentAll(): Promise<PromptExecutionLog[]> { return []; }
     async listByWorkSession(): Promise<PromptExecutionLog[]> { return []; }
     async deleteByProject(): Promise<number> { return 0; }
+    async stripContentByProject(): Promise<number> { return 0; }
 }
 
 /** Minimal in-memory stand-in for ProjectAssetRepository — only what GenerateProjectImage calls. */

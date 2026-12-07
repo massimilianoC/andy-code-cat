@@ -264,11 +264,11 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         return { items: docs.map(toEntity), total, page: opts.page, limit: opts.limit };
     }
 
-    async summarizeProjectsByUser(userId: string): Promise<Record<string, number>> {
+    async summarizeProjectsByUser(userId: string, resourceTypes?: readonly string[]): Promise<Record<string, number>> {
         const db = await getDb();
         const col = db.collection<CostTransactionDocument>(COLLECTION);
         const rows = await col.aggregate<{ _id: string; totalEur: number }>([
-            { $match: { userId, status: "settled" } },
+            { $match: { userId, status: "settled", ...(resourceTypes ? { resourceType: { $in: [...resourceTypes] } } : {}) } },
             { $group: { _id: "$projectId", totalEur: { $sum: "$totalEur" } } },
         ]).toArray();
 

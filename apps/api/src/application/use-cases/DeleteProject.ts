@@ -108,8 +108,10 @@ type Step<T> = readonly [name: string, run: () => Promise<T>];
  * Deliberately not removed:
  *
  * - `cost_transactions`, the cost ledger (docs/specs/COST_TRANSACTION_LEDGER_SPEC.md): money spent
- *   stays spent. The rows keep the deleted project's id, a link that no longer resolves (owner,
- *   2026-12-07: the broken link is fine); user and platform totals stay true.
+ *   stays spent. The rows keep the deleted project's id (owner,
+ *   2026-12-07); user and platform totals stay true.
+ * - the project row and its journal rows, unless `purge` (soft delete, owner 2026-12-07): the row is
+ *   marked `deletedAt` and the journal rows lose their prompts and responses but keep their costs.
  * - `sessions` (auth sessions) are user-scoped; the `projectId` on a session is only the project
  *   selected at login. Account deletion removes them.
  * - `execution_logs` is a 90-day TTL audit trail (docs/specs/EXECUTION_LOG_SPEC.md) that exists to
@@ -126,9 +128,17 @@ type Step<T> = readonly [name: string, run: () => Promise<T>];
 export class DeleteProject {
     constructor(private readonly deps: DeleteProjectDependencies) { }
 
-    async execute(projectId: string, userId: string): Promise<DeletedProjectCounts> {
+    /**
+     * Default: soft delete (owner, 2026-12-07) — the content goes, the project row stays marked
+     * deleted (hidden from every read of the owner and the public, listed for the superadmin) and
+     * the journal rows stay without their content, so the owner's costs do not change. `purge`
+     * (account deletion only) also removes the journal and the row, and finds projects already
+     * soft-deleted.
+     */
+    async execute(projectId: string, userId: string, options: { purge?: boolean } = {}): Promise<DeletedProjectCounts> {
         const d = this.deps;
-        const project = await d.projects.findByIdForUser(projectId, userId);
+        const purge = options.purge === true;
+        const project = await d.projects.findByIdForUser(projectId, userId, { includeDeleted: purge });
         if (!project) {
             throw Object.assign(new Error("Project not found"), { statusCode: 404 });
         }
@@ -147,7 +157,10 @@ export class DeleteProject {
         const zero = async () => 0;
         const counts = await this.runAll<unknown>(projectId, [
             ["moodboard", async () => { await d.moodboards.deleteByProjectId(projectId); return 0; }],
-            ["journalRows", () => d.promptExecutionLogs?.deleteByProject(projectId, userId) ?? zero()],
+            // Soft delete keeps the journal rows (their costs) and empties them; purge removes them.
+            ["journalRows", () => (purge
+                ? d.promptExecutionLogs?.deleteByProject(projectId, userId)
+                : d.promptExecutionLogs?.stripContentByProject(projectId, userId).then(() => 0)) ?? zero()],
             ["conversations", () => d.conversations?.deleteByProject(projectId, userId) ?? zero()],
             ["workSessions", () => d.workSessions?.deleteByProject(projectId, userId) ?? zero()],
             ["pipelineRuns", () => d.pipelineRuns?.deleteByProject(projectId, userId) ?? zero()],
@@ -168,7 +181,8 @@ export class DeleteProject {
             ["projectData", () => d.projectData?.purgeProject({ ownerUserId: userId, projectId }) ?? Promise.resolve({})],
         ]);
 
-        await d.projects.deleteById(projectId, userId);
+        if (purge) await d.projects.deleteById(projectId, userId);
+        else await d.projects.softDeleteById(projectId, userId);
 
         const [, journalRows, conversations, workSessions, pipelineRuns, previewSnapshots,
             mediaResolutionTraces, vibeIntakes, publishHistoryEntries, wysiwygEditSessions, zeroEffortFormProposals,

@@ -147,7 +147,8 @@
       "visitsTooltip_other": "{{count}} visits",
       "visitsAria": "External visits to your sites over the last 30 days: {{count}} in total.",
       "visitsHintInternal_one": "external · {{count}} of yours left out",
-      "visitsHintInternal_other": "external · {{count}} of yours left out"
+      "visitsHintInternal_other": "external · {{count}} of yours left out",
+      "deletedNamed": "{{name}} (deleted)"
     }
   },
   "onboarding": {
@@ -2902,7 +2903,8 @@
         "blockSite": "Block site",
         "noDeployment": "No active deployment for this project.",
         "deleteHint": "Deletes the project and blocks all its published deployments. This action is permanent and cannot be undone.",
-        "delete": "Delete project"
+        "delete": "Delete project",
+        "deletedOn": "Deleted by its owner on {{date}}: content purged; the record and its costs remain."
       },
       "versions": {
         "title": "Content",
@@ -2923,7 +2925,8 @@
         "previewTitle": "Version preview",
         "previewDesc": "Read-only render, isolated from the app. This view was recorded in the audit log",
         "previewReason": " — reason: “{{reason}}”"
-      }
+      },
+      "deleted": "Deleted"
     },
     "models": {
       "loading": "Loading model registry…",

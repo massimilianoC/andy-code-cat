@@ -85,9 +85,10 @@ export class DeleteUser {
         await d.users.setBlocked(targetUserId, true);
         await d.sessions.deleteAllByUserId(targetUserId);
 
-        const projects = await d.projects.listForUser(targetUserId);
+        // Every project, also the ones the owner already deleted (soft): an account deletion purges them.
+        const projects = await d.projects.listForUser(targetUserId, { includeDeleted: true });
         for (const project of projects) {
-            await d.deleteProject.execute(project.id, targetUserId);
+            await d.deleteProject.execute(project.id, targetUserId, { purge: true });
         }
 
         await this.runAll(targetUserId, [

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { MongoCostTransactionRepository } from "../../../infra/repositories/MongoCostTransactionRepository";
 import rateLimit from "express-rate-limit";
 import { GetAdminUserAnalytics } from "../../../application/use-cases/admin/GetAdminUserAnalytics";
 import { MongoUserRepository } from "../../../infra/repositories/MongoUserRepository";
@@ -23,6 +24,7 @@ export function createMyUsageRoutes(): Router {
         assets: new MongoProjectAssetRepository(),
         backgroundRuns: new MongoBackgroundRunRepository(),
         formSubmissions: new MongoFormSubmissionRepository(),
+        costLedger: new MongoCostTransactionRepository(),
     });
     const siteVisits = new MongoSiteVisitRepository();
     const limiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
