@@ -546,6 +546,31 @@ export function splitOversizedFormSteps(candidate: unknown): unknown {
 
 const FORM_SLOT_RE = /<([a-z][\w-]*)([^>]*?)\b(data-andy-form|data-pf-form-id)=(['"])([^'"]*)\4([^>]*)>\s*<\/\1>/gi;
 
+const COMPILED_FORM_RE = /<form\b([^>]*\bdata-pf-form-runtime=(['"])service-manifest-v1\2[^>]*)>[\s\S]*?<\/form>/gi;
+
+/**
+ * A platform form rendered into the page (by the compiler, then possibly mounted by the runtime in
+ * a preview) turned back into its empty slot `<div data-andy-form='id'></div>`. A version must hold
+ * the slot, never the compiled form: the form is rendered from the manifest at every delivery.
+ *
+ * Production, 2026-12-07: a visual-editor save stored the preview's DOM — the compiled form already
+ * marked `data-pf-mounted="true"` and `data-pf-state="unavailable"`. Publish kept it as compiled,
+ * the runtime skipped it as mounted, and the browser submitted it natively, by GET, with the
+ * visitor's answers in the URL. The compiled form contains no nested form, so it ends at the first
+ * `</form>`.
+ */
+export function decompilePlatformForms(html: string): { html: string; restored: string[] } {
+    const restored: string[] = [];
+    if (!html || !/data-pf-form-runtime=/i.test(html)) return { html, restored };
+    const next = html.replace(COMPILED_FORM_RE, (whole, openTag: string) => {
+        const id = openTag.match(/\bdata-pf-form-id=(['"])([^'"]+)\1/i)?.[2];
+        if (!id) return whole;
+        restored.push(id);
+        return `<div data-andy-form="${id}"></div>`;
+    });
+    return { html: next, restored };
+}
+
 /** The values of the empty form slots of a page, in document order. */
 export function formSlotIds(html: string): string[] {
     return Array.from(html.matchAll(FORM_SLOT_RE), (match) => match[5] ?? "");
