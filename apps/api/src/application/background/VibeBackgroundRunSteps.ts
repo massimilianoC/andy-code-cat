@@ -19,6 +19,7 @@ import {
     BACKGROUND_RUN_PUBLISH_HELD_CODES,
     classifySlugFormat,
     guidedIntakeFromDraft,
+    isGenericProjectName,
     isPublicSiteSlug,
     launchWorkspacePipelineSchema,
     type AttachmentMeta,
@@ -273,7 +274,7 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
         // The home renames the project after the business the prefill found; so does the run.
         const businessName = result.draft.businessName?.trim();
         let projectName = project?.name;
-        if (businessName && businessName.length >= 3) {
+        if (businessName && businessName.length >= 3 && !isGenericProjectName(businessName)) {
             const renamed = await this.deps.manageProject
                 .update({ projectId: run.projectId, userId: run.userId, name: businessName.slice(0, 80) })
                 .catch(() => null);
