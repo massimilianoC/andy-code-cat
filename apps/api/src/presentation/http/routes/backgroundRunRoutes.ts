@@ -171,7 +171,12 @@ export function createBackgroundRunRoutes(): Router {
                 project = await manageProject.create({
                     userId,
                     name: input.prompt.slice(0, PROJECT_NAME_FROM_PROMPT_CHARS).trim(),
+                    ...(input.presetId ? { presetId: input.presetId } : {}),
                 });
+            }
+            // A pinned preset on a project the caller brought (validated there: unknown → 400).
+            if (input.presetId && input.projectId) {
+                project = await manageProject.update({ projectId: project.id, userId, presetId: input.presetId });
             }
             const run = await runs.create({
                 userId,
@@ -185,6 +190,7 @@ export function createBackgroundRunRoutes(): Router {
                     model: input.model,
                     generationMode: input.generationMode,
                     attachmentAssetIds: input.attachmentAssetIds?.length ? input.attachmentAssetIds : undefined,
+                    presetId: input.presetId,
                 }).filter(([, value]) => value !== undefined)) as typeof input,
             });
             res.status(201).json({ run: await present(run) });

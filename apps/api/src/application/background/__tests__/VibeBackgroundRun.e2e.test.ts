@@ -421,5 +421,47 @@ describe("background run — the Vibe flow carried by the worker", () => {
             expect(vibeCalls.length).toBeGreaterThanOrEqual(2); // classify + prefill both see the file
         }, 120_000);
     });
-});
 
+    describe("a preset pinned at start (a generator's format wheel)", () => {
+        let pinner: string;
+
+        beforeAll(async () => {
+            const oid = new ObjectId();
+            await (await getDb()).collection("users").insertOne({ _id: oid, email: "pinner@example.com", passwordHash: "x", emailVerified: true, isBlocked: false, roles: ["user"], createdAt: new Date() });
+            pinner = oid.toHexString();
+        });
+
+        const start = (body: object) => request(app).post("/v1/background-runs").set("Authorization", `Bearer ${token(pinner)}`)
+            .send({ prompt: "Le slide della serata di gala del Forno Rossi", uiLanguage: "it", ...body });
+
+        it("refuses an unknown preset, and a malformed one", async () => {
+            const unknown = await start({ presetId: "no-such-preset" });
+            expect(unknown.status).toBe(400);
+            expect(unknown.body.code).toBe("UNKNOWN_PRESET");
+            expect((await start({ presetId: "Not A Preset!" })).status).toBe(400);
+        });
+
+        it("sets it on the project and skips the classification call", async () => {
+            const res = await start({ presetId: "slideshow" });
+            expect(res.status).toBe(201);
+            const projectId = res.body.run.projectId as string;
+            const db = await getDb();
+            expect((await db.collection("projects").findOne({ _id: new ObjectId(projectId) }))?.presetId).toBe("slideshow");
+
+            const before = calls.vibe;
+            stubProvider();
+            let run = (await getRun(res.body.run.id, pinner)).body.run as BackgroundRunDto;
+            for (let round = 0; round < 6 && run.status !== "done" && run.status !== "failed"; round += 1) {
+                await runWorkerOnce();
+                run = (await getRun(res.body.run.id, pinner)).body.run as BackgroundRunDto;
+            }
+            expect(run.error).toBeUndefined();
+            expect(run.status).toBe("done");
+            const stored = await db.collection("background_runs").findOne({ _id: res.body.run.id as never });
+            expect(stored?.outputs.classification).toMatchObject({ templateId: "slideshow", skipped: true });
+            // Only the brief asked a model before the generation: no classification call.
+            expect(calls.vibe - before).toBe(1);
+            expect((await db.collection("projects").findOne({ _id: new ObjectId(projectId) }))?.presetId).toBe("slideshow");
+        }, 120_000);
+    });
+});
