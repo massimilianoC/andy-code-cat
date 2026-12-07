@@ -60,8 +60,21 @@ intent is unambiguous, so a declared form is not lost:
   it a select.
 - `alignFormSlots`: a form whose id no slot names takes, in order, an empty slot that names no
   form, and the slot is renamed to the form id (applied by the parser and again by the compiler).
+- `normalizeSiteDataFields` (2026-12-07): the fields of data collections read the same way — a
+  missing `indexed` or `required` is false, `"true"`/`"false"` are booleans, a missing
+  `options`/`collection` is absent, type synonyms (`string` → `text`, `integer` → `number`,
+  `link` → `url`, `select` → `enum`…) are mapped. Ids, labels and seed values are never changed.
+- Forms and collections are independent: when the manifest as a whole is refused, each part is
+  validated alone and the valid one is kept; the refused part's issues (`forms.…`/`collections.…`)
+  go to the notification ("Modulo non valido" / "Raccolta dati non valida") and to the version's
+  `metadata.serviceManifestIssues`, which the next turn hands to the model (FOCUSED_EDIT_SPEC.md,
+  "Platform services in the context"). Production, 2026-12-07: a collection whose fields left out
+  `indexed` dropped a valid contact form twice.
 - Texts are never invented: a form without its labels, submit label or success message is still
   refused, with the reason in the "Modulo non valido" notification.
+- Artifact generation sends no provider-side JSON schema (`structuredOutputMode` exists in
+  chatRequestAdapter but no generation passes it), so this reader is the only enforcement of the
+  shape, for every model.
 - Project settings accept only `mode: "mailto"`, a valid recipient, and an HTTPS privacy notice.
 
 ## Deterministic runtime behaviour

@@ -185,6 +185,52 @@ export const SITE_DATA_COLLECTIONS_JSON_SCHEMA = {
     ],
 } as const;
 
+const SITE_DATA_FIELD_TYPE_SYNONYMS: Record<string, SiteDataFieldType> = {
+    string: "text", textarea: "text", longtext: "text", richtext: "text", email: "text", tel: "text", phone: "text",
+    integer: "number", int: "number", float: "number", decimal: "number", price: "number",
+    bool: "boolean", checkbox: "boolean", flag: "boolean",
+    datetime: "date", timestamp: "date",
+    select: "enum", choice: "enum", radio: "enum",
+    link: "url", uri: "url", image: "url",
+    reference: "ref", relation: "ref",
+};
+
+/**
+ * The fields of the model's collections read leniently, like the forms (applyFormAliases; owner,
+ * 2026-12-04: strict instructions, lenient reading). Only what has one obvious value is filled:
+ * a missing `indexed` or `required` is false (the declaration's own default, as in the store), a
+ * boolean written as a string is a boolean, a missing `options`/`collection` is absent, a known
+ * synonym of a type is that type. Ids, labels and seed values are never changed or invented.
+ *
+ * Production, 2026-12-07: a collection whose fields left out `indexed` made the whole manifest
+ * invalid, and with it a correct contact form, twice in a row.
+ */
+export function normalizeSiteDataFields(collections: unknown): unknown {
+    if (!Array.isArray(collections)) return collections;
+    const asBoolean = (value: unknown): unknown => value === "true" ? true : value === "false" ? false : value ?? false;
+    return collections.map((collection) => {
+        if (!collection || typeof collection !== "object" || Array.isArray(collection)) return collection;
+        const fields = (collection as { fields?: unknown }).fields;
+        if (!Array.isArray(fields)) return collection;
+        return {
+            ...(collection as object),
+            fields: fields.map((raw) => {
+                if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+                const field = { ...(raw as Record<string, unknown>) };
+                field.required = asBoolean(field.required);
+                field.indexed = asBoolean(field.indexed);
+                if (typeof field.type === "string") {
+                    const type = field.type.trim().toLowerCase();
+                    field.type = (SITE_DATA_FIELD_TYPES as readonly string[]).includes(type) ? type : SITE_DATA_FIELD_TYPE_SYNONYMS[type] ?? field.type;
+                }
+                if (field.options === undefined) field.options = null;
+                if (field.collection === undefined) field.collection = null;
+                return field;
+            }),
+        };
+    });
+}
+
 /**
  * What the model may write instead of the pairs: `{ key, title: "…", … }`. Accepted and turned into
  * pairs before validation, like the other lossless manifest repairs; everything else is validated.

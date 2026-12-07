@@ -72,7 +72,7 @@ ${anchorRules}
 6. If the edit requires changes in two different targetTypes, choose the primary one and
    describe the secondary change in chat.nextActions for the user to trigger separately.
 7. If NO code change is needed: omit focusPatch entirely, return empty artifacts, use chat only.
-8. NEVER output the full page — only focusPatch.replacement is needed.
+8. NEVER output the full page — only focusPatch.replacement is needed.${buildFormSlotRule(focusContext)}
 
 ### CRITICAL — JSON encoding inside focusPatch.replacement
 focusPatch.replacement is a JSON string value.
@@ -91,6 +91,29 @@ RIGHT (escaped quotes — valid JSON):
 
 Every " inside an HTML attribute, data-* value, or string literal MUST be \\".
 Failure to escape will cause the entire response to be discarded.${buildPageMapAddendum(pageMap)}`;
+}
+
+const FORM_REF_RE = /\b(?:data-andy-form|data-pf-form-id)=['"]([^'"]+)['"]/g;
+
+/**
+ * When the selected element holds a platform form slot, the form itself is not in the element:
+ * its controls are rendered from serviceManifest. Without this rule a focused "fix the form" edits
+ * the wrapper around an empty slot, or hand-writes a form the contract forbids.
+ */
+function buildFormSlotRule(focusContext: LlmFocusContext): string {
+    // The preview shows a compiled form (<form data-pf-form-id>) or, when it has no valid
+    // definition, the empty slot (<div data-andy-form>): either names the form.
+    const outerHtml = focusContext.selectedElement?.outerHtml ?? "";
+    const slots = [...new Set(Array.from(outerHtml.matchAll(FORM_REF_RE), (match) => match[1]!))];
+    if (slots.length === 0) return "";
+    return `
+9. FORMS: the target holds the platform form slot(s) ${slots.map((id) => `'${id}'`).join(", ")}. The platform renders the
+   form's controls, validation, submission and loading/success/error states from serviceManifest —
+   never write them in HTML or JS. In the source the form is the EMPTY slot
+   <div data-andy-form='id'></div> (the outerHTML above may show it rendered): your replacement
+   keeps exactly that empty slot. To change or fix the form, return
+   serviceManifest whole (see "Platform services" in the user message); if only the form changes,
+   omit focusPatch.`;
 }
 
 /**

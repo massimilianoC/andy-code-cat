@@ -599,6 +599,27 @@ safer first step. It can be reconsidered with the stress-batch measurements.
   schema (80/20/20 K) and by the workspace, so "whole" would first need the server to read the base
   from storage and the merge to stop depending on the browser's copy. Open; same treatment applies.
 
+### Platform services in the context (forms, data) — 2026-12-07
+
+A form is not in the page: the page holds the empty slot `<div data-andy-form='id'></div>` and the
+form (fields, steps, messages) lives in the version's `serviceManifest`. Until this change the
+whole-version block carried html, css and js only, so a follow-up or a focused "fix the form" could
+see neither the form nor why it was missing. Production, 2026-12-07 ("Cooperativa di Assistenti
+Sociali"): the form was refused twice for an unrelated collection error, and the second request had
+no way to know it.
+
+- `buildWholeArtifactBlock` appends `buildServicesBlock` (llmMessageBuilder.ts): the stored
+  manifest, whole, as compact JSON; the reason the manifest of that version was refused
+  (`metadata.serviceManifestIssues`, written by GenerateArtifact when the parser refused all or part
+  of it); the slots that have no form in the manifest. Then the rules: change a form by returning
+  the manifest whole, `null` keeps it. Nothing is added to a version with no slot and no manifest.
+- Focused mode (focusedPrompt.ts) adds rule 9 when the selected element holds a form, as an empty
+  slot or as a rendered `<form data-pf-form-id>`: the form is rendered from the manifest, the
+  replacement keeps the empty slot, and a reply that only changes the form may omit `focusPatch`.
+- A focused reply with a valid manifest and no `focusPatch` is an applied edit on the unchanged
+  page (GenerateArtifact), and CreatePreviewSnapshot treats a different manifest on the same markup
+  as a new version (before, the identical content hash returned the base and dropped the form).
+
 ---
 
 ## File Map
