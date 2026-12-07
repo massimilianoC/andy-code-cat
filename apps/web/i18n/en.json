@@ -1994,7 +1994,9 @@
       "versions": "Versions",
       "features": "Features",
       "cost": "AI cost",
-      "created": "Created"
+      "created": "Created",
+      "improving": "Andy is working on it",
+      "creating": "Andy is creating it"
     },
     "model": {
       "label": "Model",

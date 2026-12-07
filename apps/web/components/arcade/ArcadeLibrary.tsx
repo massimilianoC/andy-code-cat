@@ -428,7 +428,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                     <span className={css.th}>⌨️</span>
                     <span className={css.tx}>
                         <span className={css.t}><span>{runTitle(r.run)}</span></span>
-                        <span className={css.s}>{t("arcade.lib.writing")} · {Math.round(progress.percent)}%</span>
+                        <span className={css.s}><i className={css.spin} aria-hidden /> {t("arcade.lib.writing")} · {Math.round(progress.percent)}%</span>
                     </span>
                     <span className={css.r}>{progress.remainingMs ? `~${Math.max(1, Math.round(progress.remainingMs / 60000))} min` : ""}</span>
                 </div>
@@ -453,7 +453,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                 <Thumb project={game} className={css.th!} />
                 <span className={css.tx}>
                     <span className={css.t}><span>{game.name}</span>{isNewGame(game, recentGames, now) ? <span className={css.nb}>{t("arcade.newBadge")}</span> : null}</span>
-                    <span className={css.s}><i>{fmtDate(game.createdAt)}</i> · {classic ? t("arcade.chip.classic") : t("arcade.chip.sdk", { major: artifact!.sdk })}{improving?.has(game.id) ? <> · <em>✨ {t("arcade.improve.chip")}</em></> : tag ? <> <em>#{tag}</em></> : null}</span>
+                    <span className={css.s}><i>{fmtDate(game.createdAt)}</i> · {classic ? t("arcade.chip.classic") : t("arcade.chip.sdk", { major: artifact!.sdk })}{improving?.has(game.id) ? <> · <em><i className={css.spin} aria-hidden /> {t("arcade.improve.chip")}</em></> : tag ? <> <em>#{tag}</em></> : null}</span>
                 </span>
                 <span className={`${css.r} ${top ? css.gold : ""}`}>{top ? `🏆 ${fmtNum(top.best.score)}` : ""}</span>
                 <button type="button" data-pill className={css.get}>{t("arcade.lib.play")}</button>
@@ -492,7 +492,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                         <h2 className={css.tt}>{game.name}</h2>
                         <div className={css.chips}>
                             {isNewGame(game, recentGames, now) ? <span className={`${css.chip} ${css.chipPk}`}>{t("arcade.newBadge")}</span> : null}
-                            {improving?.has(game.id) ? <span className={`${css.chip} ${css.chipPk}`}>✨ {t("arcade.improve.chip")}</span> : null}
+                            {improving?.has(game.id) ? <span className={`${css.chip} ${css.chipPk}`}><i className={css.spin} aria-hidden /> {t("arcade.improve.chip")}</span> : null}
                             {game.publishedUrl ? <span className={`${css.chip} ${css.chipOk}`}>● {t("arcade.lib.published")}</span> : null}
                             <span className={css.chip}>{classic ? t("arcade.chip.classic") : t("arcade.chip.sdk", { major: artifact!.sdk })}</span>
                             {artifact?.capabilities.includes("saves") ? <span className={css.chip}>💾 {t("arcade.chip.saves")}</span> : null}
@@ -533,7 +533,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                 <div className={css.head}>
                     <div>
                         <h2 className={css.tt}>{runTitle(run)}</h2>
-                        <div className={css.chips}>{failedRun ? <span className={`${css.chip} ${css.chipBad}`}>{t("arcade.lib.failedChip")}</span> : <span className={`${css.chip} ${css.chipPk}`}>{t("arcade.lib.writingChip")}</span>}</div>
+                        <div className={css.chips}>{failedRun ? <span className={`${css.chip} ${css.chipBad}`}>{t("arcade.lib.failedChip")}</span> : <span className={`${css.chip} ${css.chipPk}`}><i className={css.spin} aria-hidden /> {t("arcade.lib.writingChip")}</span>}</div>
                         {failedRun ? null : <div className={css.progress}><i style={{ width: `${Math.round(progress.percent)}%` }} /></div>}
                     </div>
                     <div className={css.acts}>

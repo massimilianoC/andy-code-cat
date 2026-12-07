@@ -1,4 +1,4 @@
-import { backgroundRunWorkspacePath, type BackgroundRunDto } from "@andy-code-cat/contracts";
+import { BACKGROUND_RUN_TERMINAL_STATUSES, backgroundRunWorkspacePath, type BackgroundRunDto } from "@andy-code-cat/contracts";
 
 /** A deep link of a notification. `approve-data`: the Workspace with the data approval of a version open (D3b). */
 export interface NotificationLink {
@@ -34,4 +34,14 @@ export function noticeLinks(metadata: Record<string, unknown>): NotificationLink
     if (workspacePath?.startsWith("/workspace/")) links.push({ kind: "workspace", href: workspacePath });
     if (publicUrl && /^(https?:\/\/|\/)/.test(publicUrl)) links.push({ kind: "site", href: publicUrl });
     return links;
+}
+
+/** The run in flight on each project; with two, the newer one (the list comes newest first). */
+export function activeRunsByProject(runs: readonly BackgroundRunDto[]): Map<string, BackgroundRunDto> {
+    const terminal = new Set<string>(BACKGROUND_RUN_TERMINAL_STATUSES);
+    const byProject = new Map<string, BackgroundRunDto>();
+    for (const run of runs) {
+        if (!terminal.has(run.status) && !byProject.has(run.projectId)) byProject.set(run.projectId, run);
+    }
+    return byProject;
 }

@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import {
-    AlertTriangle, ClipboardCopy, Copy, Database, ExternalLink, FileText, Globe, Info, MoreHorizontal, Settings, Sparkles, Trash2,
+    AlertTriangle, ClipboardCopy, Copy, Database, ExternalLink, FileText, Globe, Info, Loader2, MoreHorizontal, Settings, Sparkles, Trash2,
 } from "lucide-react";
 import type { Project } from "@/lib/api";
 import { ownerSiteLink } from "@/app/workspace/features/header/publishUrl";
@@ -40,6 +40,8 @@ export interface ProjectCardV2Props {
     onCopyPrompt: (project: Project, what: "userPrompt" | "brief") => void;
     /** "Migliora questo gioco" (ARCADE_LIBRARY_REVIEW.md §9): offered on Arcade games with a version. */
     onImprove?: (project: Project) => void;
+    /** A background run in flight on this project: the card says Andy is working on it, with a spinner. */
+    activeRun?: { kind: string } | null;
 }
 
 /**
@@ -48,7 +50,7 @@ export interface ProjectCardV2Props {
  * the classic ProjectCard: open, published site, settings (Hub), data, duplicate, copy prompt,
  * copy brief, delete; details: template, versions, SDK/forms/capabilities, cost, created, prompt.
  */
-export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpenData, onDuplicate, onDelete, onCopyPrompt, onImprove }: ProjectCardV2Props) {
+export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpenData, onDuplicate, onDelete, onCopyPrompt, onImprove, activeRun }: ProjectCardV2Props) {
     const { t, i18n } = useTranslation();
     const { imageUrl, legacyHtml, promptExcerpt, snapCount } = useProjectPreview(project);
     const gradient = GRADIENTS[gradientIndex(project.id)];
@@ -58,7 +60,7 @@ export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpe
     const siteHref = project.publishedUrl ? ownerSiteLink(project.publishedUrl) : null;
 
     return (
-        <div data-project-id={project.id} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-border-strong bg-card transition-colors hover:border-primary/60 border-solid data-[returned=true]:ring-2 data-[returned=true]:ring-primary data-[returned=true]:ring-offset-2 data-[returned=true]:ring-offset-background">
+        <div data-project-id={project.id} data-working={activeRun ? "true" : undefined} className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-border-strong bg-card data-[working=true]:border-primary/70 transition-colors hover:border-primary/60 border-solid data-[returned=true]:ring-2 data-[returned=true]:ring-primary data-[returned=true]:ring-offset-2 data-[returned=true]:ring-offset-background">
             {/* Picture: the whole card is the open target */}
             <Button
                 type="button"
@@ -89,8 +91,13 @@ export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpe
             </Button>
 
             {/* Status */}
-            <span className="pointer-events-none absolute left-3 top-3">
-                {project.publishedUrl ? (
+            <span className="pointer-events-none absolute left-3 top-3" aria-live="polite">
+                {activeRun ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-0.5 text-caption font-medium text-primary-foreground ring-1 ring-primary/70">
+                        <Loader2 className="h-3 w-3 animate-spin text-primary motion-reduce:animate-none" aria-hidden />
+                        {t(activeRun.kind === "turn" ? "dashboardV2.card.improving" : "dashboardV2.card.creating")}
+                    </span>
+                ) : project.publishedUrl ? (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-0.5 text-caption font-medium text-success">
                         <span className="h-1.5 w-1.5 rounded-full bg-success" />
                         {t("dashboardV2.card.online")}

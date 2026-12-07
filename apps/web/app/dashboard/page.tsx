@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { VibeCoreEntry } from "@/components/dashboard/VibeCoreEntry";
 import { UsageDashboard } from "@/components/dashboard/UsageDashboard";
-import { PROJECTS_CHANGED_EVENT } from "@/lib/notifications";
+import { PROJECTS_CHANGED_EVENT, useNotifications } from "@/lib/notifications";
 import type { EntryMode } from "@/components/dashboard/ModeSelector";
 import {
     Dialog,
@@ -115,6 +115,7 @@ function pushRecentId(id: string) {
 export default function DashboardPage() {
     const router = useRouter();
     const { t, i18n } = useTranslation();
+    const { activeRunByProject } = useNotifications();
     const [token, setToken] = useState<string | null>(null);
     const [checkingAuth, setCheckingAuth] = useState(true);
     const [projects, setProjects] = useState<Project[]>([]);
@@ -680,7 +681,7 @@ export default function DashboardPage() {
                             ) : (
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                     {sortedProjects.map((p) => (
-                                        <ProjectCardV2 key={p.id} project={p} template={templateOf(p)} {...projectHandlers} />
+                                        <ProjectCardV2 key={p.id} project={p} template={templateOf(p)} activeRun={activeRunByProject.get(p.id)} {...projectHandlers} />
                                     ))}
                                 </div>
                             )

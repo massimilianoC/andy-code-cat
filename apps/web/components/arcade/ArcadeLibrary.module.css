@@ -194,3 +194,8 @@
     .legend { display: none; }
     .padLegend { display: flex; padding-bottom: env(safe-area-inset-bottom); }
 }
+
+/* Something is moving: a run writing or improving this game. */
+.spin { display: inline-block; width: .85em; height: .85em; vertical-align: -.1em; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; border-right-color: currentColor; opacity: .7; } }
