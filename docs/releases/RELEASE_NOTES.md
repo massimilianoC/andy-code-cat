@@ -10,6 +10,23 @@ database.
 
 ---
 
+## 2026.12.07.2 — README: Andy animated, what's new
+
+### Documentation
+
+- The README opens with Andy animated as on the home (`docs/brand/andy.gif`, rendered from the
+  sprite's own drawing code by `scripts/make-andy-gif.mjs`) and lists the highlights of
+  2026.12.02 – 2026.12.07; release notes for 2026.12.02.2 to 2026.12.07.1 added.
+- `.env.example`: the Pixabay key line had a stray prefix that broke the variable name; it reads
+  `PIXABAY_API_KEY=` again.
+
+### Upgrade notes
+
+- No rebuild needed. If you copied `.env.example` after 2026.06.02, check that your Pixabay line is
+  named `PIXABAY_API_KEY`.
+
+---
+
 ## 2026.12.07.1 — Forms survive the model's mistakes
 
 ### Fixes
