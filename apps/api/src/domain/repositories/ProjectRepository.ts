@@ -1,4 +1,4 @@
-import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectTemplateResolution } from "../entities/Project";
+import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSiteMeta, ProjectTemplateResolution } from "../entities/Project";
 
 export interface AdminProjectFilters {
     search?: string;   // matches project name (case-insensitive)
@@ -29,6 +29,10 @@ export interface ProjectRepository {
     setCover(projectId: string, userId: string, assetId: string | null): Promise<Project | null>;
     /** Owner's accessibility switches (ACCESSIBILITY_LAYER_SPEC.md); fields left undefined are kept. */
     setAccessibility(projectId: string, userId: string, settings: { layer?: boolean; companion?: boolean; byDefault?: boolean }): Promise<Project | null>;
+    /** Writes the synopsis and tags only when the project has none (atomic): true when written. */
+    setSiteMetaIfAbsent(projectId: string, userId: string, meta: ProjectSiteMeta): Promise<boolean>;
+    /** The owner's edit: replaces the synopsis and tags. */
+    setSiteMeta(projectId: string, userId: string, meta: ProjectSiteMeta): Promise<Project | null>;
     /** Records the owner's acceptance of the data export declaration; false when the project is not theirs. */
     recordDataExportResponsibility(projectId: string, userId: string, acceptance: { noticeVersion: string; acceptedAt: Date }): Promise<boolean>;
     // ── Admin ops ─────────────────────────────────────────────────────────────

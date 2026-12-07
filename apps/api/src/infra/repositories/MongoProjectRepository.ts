@@ -1,5 +1,5 @@
 import { ObjectId, type Collection, type Filter } from "mongodb";
-import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectTemplateResolution } from "../../domain/entities/Project";
+import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSiteMeta, ProjectTemplateResolution } from "../../domain/entities/Project";
 import type { ProjectRepository, AdminProjectFilters, AdminProjectListResult } from "../../domain/repositories/ProjectRepository";
 import { getDb } from "../db/mongo";
 
@@ -13,6 +13,7 @@ interface ProjectDocument {
     serviceConfig?: Project["serviceConfig"];
     coverAssetId?: string;
     accessibility?: Project["accessibility"];
+    siteMeta?: ProjectSiteMeta;
     dataExportResponsibility?: { noticeVersion: string; acceptedAt: Date; userId: ObjectId };
     createdAt: Date;
 }
@@ -28,6 +29,7 @@ function mapDocument(doc: ProjectDocument): Project {
         serviceConfig: doc.serviceConfig,
         ...(doc.coverAssetId ? { coverAssetId: doc.coverAssetId } : {}),
         ...(doc.accessibility ? { accessibility: doc.accessibility } : {}),
+        ...(doc.siteMeta ? { siteMeta: doc.siteMeta } : {}),
         ...(doc.dataExportResponsibility ? {
             dataExportResponsibility: { ...doc.dataExportResponsibility, userId: doc.dataExportResponsibility.userId.toHexString() },
         } : {}),
@@ -166,6 +168,25 @@ export class MongoProjectRepository implements ProjectRepository {
             return doc ? mapDocument(doc) : null;
         }
         const result = await collection.findOneAndUpdate(filter, { $set: set }, { returnDocument: "after" });
+        return result ? mapDocument(result) : null;
+    }
+
+    async setSiteMetaIfAbsent(projectId: string, userId: string, meta: ProjectSiteMeta): Promise<boolean> {
+        const collection = await this.collection();
+        const result = await collection.updateOne(
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), siteMeta: { $exists: false } },
+            { $set: { siteMeta: meta } },
+        );
+        return result.modifiedCount === 1;
+    }
+
+    async setSiteMeta(projectId: string, userId: string, meta: ProjectSiteMeta): Promise<Project | null> {
+        const collection = await this.collection();
+        const result = await collection.findOneAndUpdate(
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) },
+            { $set: { siteMeta: meta } },
+            { returnDocument: "after" },
+        );
         return result ? mapDocument(result) : null;
     }
 

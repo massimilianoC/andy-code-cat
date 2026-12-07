@@ -59,6 +59,20 @@ export interface ProjectServiceConfig {
     notifications?: ProjectNotificationSettings;
 }
 
+/**
+ * Synopsis and tags (ARCADE_LIBRARY_REVIEW.md §5): written once after the first version, from the
+ * first run's brief; afterwards only the owner changes them. Never part of a version.
+ */
+export interface ProjectSiteMeta {
+    synopsis: string;
+    tags: string[];
+    audience?: string;
+    language?: string;
+    source: "brief" | "user";
+    fromSnapshotId?: string;
+    updatedAt: Date;
+}
+
 export interface Project {
     id: string;
     ownerUserId: string;
@@ -81,6 +95,8 @@ export interface Project {
     coverAssetId?: string;
     /** The owner's accessibility switches; effective only where the superadmin made them available. */
     accessibility?: { layer?: boolean; companion?: boolean; byDefault?: boolean };
+    /** Absent until the first version of a project with a brief, or the owner's first edit. */
+    siteMeta?: ProjectSiteMeta;
     createdAt: Date;
 }
 
