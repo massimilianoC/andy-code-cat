@@ -3,284 +3,409 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Andy Arcade — mockup UI review 2026-12</title>
-<style>/* token e barra del mockup, copiati da mockup.css (le sue classi .row/.card/… collidono con questa pagina) */
+<title>Andy Arcade — libreria per cabinato (mockup)</title>
+<style>
+/* Mockup della libreria Arcade per un cabinato fisico: schermo 7" (1024×600) o 10" (1280×800),
+   controller USB "legacy" (d-pad + 4 tasti + START/SELECT). Si progetta su un'altezza logica di
+   600 px e si scala: a 10" tutto resta uguale, solo più grande. Tastiera e gamepad funzionano davvero. */
 :root{
-  --bg:#0f1117; --surface:#161922; --surface-2:#1d2130; --surface-3:#252a3c;
-  --border:#2f3448; --border-2:#434a64;
-  --text:#eef0f6; --muted:#a2a8c3; --faint:#7a81a0;
-  --primary:#7c74ff; --primary-2:#9a94ff; --primary-bg:rgba(124,116,255,.14);
-  --ok:#34d399; --ok-bg:rgba(52,211,153,.12);
-  --warn:#fbbf24; --warn-bg:rgba(251,191,36,.12);
-  --bad:#f87171; --bad-bg:rgba(248,113,113,.12);
-  --r:8px; --font:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --bg:#0b0c12; --panel:#151826; --panel-2:#1d2133; --line:#2c3150; --line-2:#434a64;
+  --text:#eef0f6; --muted:#a2a8c3; --faint:#737a99;
+  --pink:#f472b6; --pink-bg:rgba(244,114,182,.14); --primary:#7c74ff; --ok:#34d399; --gold:#fbbf24;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --font:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%}
-body{background:var(--bg);color:var(--text);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+html,body{height:100%;background:#050508;color:var(--text);font:15px/1.4 var(--font);overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-input,textarea,select{font:inherit;color:inherit}
-svg.i{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-svg.i.s{width:13px;height:13px}
-svg.i.xs{width:11px;height:11px}
 
-/* ── mockup chrome (not part of the product) ─────────────────── */
-.mk{position:fixed;inset:0 0 auto 0;height:30px;z-index:1000;background:#2a2410;border-bottom:1px solid #5c4d12;display:flex;align-items:center;gap:4px;padding:0 10px;font-size:12.5px;color:#f5d97a}
-.mk b{margin-right:8px;letter-spacing:.04em}
+/* barra del mockup (non fa parte del prodotto) */
+.mk{position:fixed;inset:0 0 auto 0;height:30px;z-index:100;background:#2a2410;border-bottom:1px solid #5c4d12;display:flex;align-items:center;gap:4px;padding:0 10px;font-size:12.5px;color:#f5d97a}
+.mk b{margin-right:8px}
 .mk button{padding:3px 9px;border-radius:5px;color:#f5d97a;opacity:.75}
 .mk button.on{background:#5c4d12;opacity:1}
-.mk label{margin-left:auto;display:flex;gap:6px;align-items:center;cursor:pointer}
-.view{display:none;position:fixed;inset:30px 0 0 0;overflow:auto}
-.view.on{display:block}
-.note{display:none;position:absolute;z-index:60;max-width:230px;background:#2a2410;border:1px dashed #a88a24;color:#f5d97a;font-size:12px;line-height:1.35;padding:5px 7px;border-radius:6px;pointer-events:none}
+.mk label{display:flex;gap:5px;align-items:center;margin-left:10px;cursor:pointer}
+.mk .sp{flex:1}
+.mk .pad{opacity:.85}
+
+/* lo "schermo" del cabinato */
+#screen-wrap{position:fixed;inset:30px 0 0 0;display:grid;place-items:center}
+#screen{position:relative;height:600px;background:var(--bg);overflow:hidden;transform-origin:center;border-radius:6px;box-shadow:0 0 0 10px #000,0 0 0 11px #222,0 20px 60px rgba(0,0,0,.6)}
+#screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px)}
+
+/* testata */
+.top{position:absolute;inset:0 0 auto 0;height:44px;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid var(--line)}
+.brand{font:700 15px var(--mono);letter-spacing:.14em;color:var(--pink);text-transform:uppercase}
+.top canvas{width:36px;height:30px}
+.top .sp{flex:1}
+.sort{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.sort b{color:var(--text);font-weight:600}
+.k{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:5px;background:var(--panel-2);border:1px solid var(--line-2);font:700 11.5px var(--mono);color:var(--text)}
+.k.a{background:#16a34a;border-color:#16a34a}.k.b{background:#dc2626;border-color:#dc2626}.k.x{background:#2563eb;border-color:#2563eb}.k.y{background:#ca8a04;border-color:#ca8a04}
+
+/* colonna sinistra: selettore verticale */
+.list{position:absolute;top:44px;bottom:34px;left:0;width:39%;overflow:hidden;border-right:1px solid var(--line);
+  -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+.rail{position:absolute;left:0;right:0;top:0;transition:transform .16s ease-out}
+.it{height:58px;display:flex;align-items:center;gap:11px;padding:0 14px 0 18px;transition:opacity .16s}
+.it .th{width:58px;height:36px;border-radius:5px;flex-shrink:0;position:relative;overflow:hidden}
+.it .tx{min-width:0;flex:1}
+.it .t{font-size:16.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .s{font-size:12.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .r{font:600 12.5px var(--mono);color:var(--faint)}
+.it.sel{background:linear-gradient(90deg,var(--pink-bg),transparent);box-shadow:inset 4px 0 0 var(--pink)}
+.it.sel .t{color:#fff}
+.it.new .th{background:var(--panel-2);display:grid;place-items:center;font-size:22px;color:var(--pink)}
+.it.writing .th{background:var(--panel-2);display:grid;place-items:center}
+.it.writing .th canvas{width:48px;height:40px}
+.it.writing .s{color:var(--pink)}
+.sep{height:26px;display:flex;align-items:flex-end;padding:0 18px 4px;font:700 11px var(--mono);letter-spacing:.12em;color:var(--faint);text-transform:uppercase}
+.scrollbar{position:absolute;right:4px;top:60px;bottom:50px;width:3px;border-radius:3px;background:var(--panel-2)}
+.scrollbar i{position:absolute;left:0;right:0;border-radius:3px;background:var(--line-2);transition:top .16s}
+
+/* colonna destra: il gioco a fuoco */
+.det{position:absolute;top:44px;bottom:34px;left:39%;right:0;padding:16px 20px 12px;display:grid;grid-template-rows:auto auto 1fr auto;gap:10px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:14px}
+.pv{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;border:1px solid var(--line-2);background:#000}
+.pv canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.pv .live{position:absolute;left:8px;top:8px;font:700 10.5px var(--mono);letter-spacing:.1em;padding:3px 7px;border-radius:4px;background:rgba(0,0,0,.55);color:var(--muted)}
+.pv .live:empty{display:none}
+.lb{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+.lb h3{font:700 11px var(--mono);letter-spacing:.12em;color:var(--faint);text-transform:uppercase;margin-bottom:5px;display:flex;justify-content:space-between}
+.lr{display:flex;gap:8px;font:600 14px var(--mono);padding:3px 0;font-variant-numeric:tabular-nums}
+.lr .p{width:16px;color:var(--faint)}.lr .n{flex:1;letter-spacing:.08em}
+.lr:first-of-type .p,.lr:first-of-type .n,.lr:first-of-type .v{color:var(--gold)}
+.lb .empty{font-size:13px;color:var(--faint);padding:8px 0}
+.lb .idea{font:500 13.5px var(--font);letter-spacing:0;color:var(--muted)}
+.tt{font-size:25px;line-height:30px;font-weight:800;letter-spacing:-.01em}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--panel-2);color:var(--muted);border:1px solid var(--line)}
+.chip.pk{background:var(--pink-bg);color:var(--pink);border-color:transparent}
+.chip.ok{color:var(--ok);background:rgba(52,211,153,.12);border-color:transparent}
+.syn{font-size:15px;line-height:1.5;color:#cfd3e4;overflow:hidden}
+.meta{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--faint);border-top:1px solid var(--line);padding-top:8px}
+.meta b{color:var(--muted);font-weight:600}
+.meta .cost.off{display:none}
+
+/* legenda tasti */
+.legend{position:absolute;inset:auto 0 0 0;height:34px;display:flex;align-items:center;justify-content:center;gap:18px;font-size:13px;color:var(--muted);border-top:1px solid var(--line);background:#090a10}
+.legend span{display:flex;align-items:center;gap:6px}
+
+/* sovrapposizioni */
+.ov{position:absolute;inset:0;background:rgba(5,6,10,.82);display:none;place-items:center;z-index:10}
+.ov.on{display:grid}
+.box{width:440px;background:var(--panel);border:1px solid var(--line-2);border-radius:12px;padding:18px;text-align:center}
+.box h2{font-size:20px;margin:6px 0 4px}
+.box p{color:var(--muted);font-size:14px}
+.box canvas{width:96px;height:80px}
+.opt{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border-radius:9px;font-size:16px;text-align:left;margin-top:6px;background:var(--panel-2)}
+.opt.sel{background:var(--pink-bg);box-shadow:inset 4px 0 0 var(--pink)}
+.toast{position:absolute;left:50%;top:56px;transform:translateX(-50%);background:var(--panel-2);border:1px solid var(--line-2);border-radius:999px;padding:6px 14px;font-size:13.5px;opacity:0;transition:opacity .2s;z-index:11}
+.toast.on{opacity:1}
+
+/* note di design */
+.note{display:none;position:fixed;z-index:90;max-width:250px;background:#2a2410;border:1px dashed #a88a24;color:#f5d97a;font-size:12px;line-height:1.35;padding:6px 8px;border-radius:6px}
 body.notes .note{display:block}
-</style>
-<style>
-/* Arcade = modalità console: stessi token del manuale (UI_DESIGN_SYSTEM.md §4), accento sezione pink,
-   dimensioni "10-foot" (leggibile dal divano, navigabile col pad). Nessun colore nuovo. */
-:root{--pink:#f472b6;--pink-bg:rgba(244,114,182,.13)}
-.ar{min-height:100%;background:radial-gradient(1200px 500px at 70% -10%,#241a3a 0,transparent 60%),var(--bg)}
-.ab{height:48px;display:flex;align-items:center;gap:8px;padding:0 20px;border-bottom:1px solid var(--border)}
-.ab .logo{display:flex;align-items:center;gap:8px;font-weight:700}
-.tile{width:24px;height:24px;border-radius:7px;background:var(--surface-3);display:grid;place-items:center;color:var(--pink)}
-.ab .sp{flex:1}
-.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:12.5px;color:var(--muted)}
-.chip.ok{color:var(--ok);background:var(--ok-bg);border-color:transparent}
-.chip.warn{color:var(--warn);background:var(--warn-bg);border-color:transparent}
-.chip.bad{color:var(--bad);background:var(--bad-bg);border-color:transparent}
-.chip.pk{color:var(--pink);background:var(--pink-bg);border-color:transparent}
-.btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--border-2);font-size:14px}
-.btn.p{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
-.btn.lg{height:44px;padding:0 18px;font-size:15px}
-.kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:5px;background:var(--surface-3);border:1px solid var(--border-2);font-size:12px;font-weight:600;color:var(--text)}
-.wrap{max-width:1240px;margin:0 auto;padding:22px 24px 80px}
-/* hero */
-.hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;margin-bottom:28px}
-.cover{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:1px solid var(--border-2)}
-.cover .art{position:absolute;inset:0}
-.cover .play{position:absolute;left:18px;bottom:18px;display:flex;gap:8px}
-.cover .tag{position:absolute;right:14px;top:14px;display:flex;gap:6px}
-.hinfo h1{font-size:30px;line-height:36px;font-weight:800;margin:4px 0 6px}
-.hinfo .meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
-.hinfo p{color:var(--muted);font-size:14px;margin-bottom:16px}
-.board{background:var(--surface);border:1px solid var(--border-2);border-radius:12px;padding:12px 14px}
-.board h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin-bottom:8px}
-.brow{display:flex;justify-content:space-between;font-size:14px;padding:5px 0;font-variant-numeric:tabular-nums}
-.brow b{color:var(--pink);width:26px}
-/* rows */
-.row{margin:22px 0}
-.row h2{font-size:15px;font-weight:650;display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.row h2 small{font-weight:400;color:var(--faint);font-size:12.5px}
-.strip{display:grid;grid-auto-flow:column;grid-auto-columns:210px;gap:14px;overflow-x:auto;padding:4px 2px 8px}
-.card{border-radius:12px;background:var(--surface);border:1px solid var(--border);overflow:hidden;cursor:pointer;transition:transform .12s}
-.card .th{aspect-ratio:16/10;position:relative}
-.card .bd{padding:9px 11px}
-.card .t{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .s{font-size:12px;color:var(--faint);display:flex;justify-content:space-between}
-.card.focus{outline:3px solid var(--pink);outline-offset:2px;transform:scale(1.04)}
-.card .badge{position:absolute;left:8px;top:8px}
-.bar{height:6px;border-radius:9px;background:var(--surface-3);overflow:hidden;margin-top:6px}
-.bar i{display:block;height:100%;background:var(--pink)}
-.card.new .th{display:grid;place-items:center;background:repeating-linear-gradient(135deg,var(--surface-2) 0 12px,var(--surface) 12px 24px)}
-/* new game */
-.ng{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:22px}
-.wheels{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
-.wh{min-width:0;background:var(--surface);border:1px solid var(--border-2);border-radius:12px;padding:12px 14px}
-.wh.focus{outline:3px solid var(--pink);outline-offset:2px}
-.wh .hd{display:flex;align-items:center;gap:8px;margin-bottom:9px;font-size:13px;color:var(--muted)}
-.wh .hd b{color:var(--text);font-size:14px}
-.wh .hd .sp{flex:1}
-.opts{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
-.opt{flex:0 0 auto;padding:9px 13px;border-radius:9px;background:var(--surface-2);border:1px solid var(--border);font-size:14px;white-space:nowrap}
-.opt.on{background:var(--pink-bg);border-color:var(--pink);color:#fff;font-weight:600}
-.opt.mine{border-style:dashed}
-.opt.add{color:var(--faint);border-style:dashed}
-.side{display:grid;gap:12px;align-content:start}
-.panel{background:var(--surface);border:1px solid var(--border-2);border-radius:12px;padding:14px}
-.panel h3{font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
-.panel textarea{width:100%;min-height:74px;background:var(--surface-2);border:1px solid var(--border-2);border-radius:8px;padding:9px;resize:vertical}
-.prompt{font:12.5px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap}
-.prompt .u{color:var(--text)}
-.prompt .s{color:var(--pink)}
-.layer{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--border);font-size:13px}
-.layer:first-of-type{border-top:0}
-.layer .n{width:20px;height:20px;border-radius:6px;background:var(--surface-3);display:grid;place-items:center;font-size:12px;flex-shrink:0}
-.layer small{display:block;color:var(--faint);font-size:12px}
-.gates{display:grid;gap:6px;font-size:13px}
-.gates div{display:flex;gap:8px;align-items:center}
-.legend{position:fixed;left:0;right:0;bottom:0;height:42px;background:rgba(15,17,23,.94);border-top:1px solid var(--border);display:flex;gap:18px;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
-/* play overlay */
-.stage{position:relative;max-width:1060px;margin:18px auto;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:1px solid var(--border-2)}
-.dim{position:absolute;inset:0;background:rgba(10,11,16,.72);backdrop-filter:blur(3px);display:grid;place-items:center}
-.menu{width:340px;background:var(--surface);border:1px solid var(--border-2);border-radius:14px;padding:16px}
-.menu h3{font-size:18px;margin-bottom:12px}
-.mi{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;border-radius:9px;font-size:15px}
-.mi.on{background:var(--primary-bg);box-shadow:inset 3px 0 0 var(--primary)}
-.toast{z-index:5;position:absolute;right:16px;top:16px;width:310px;background:var(--surface);border:1px solid var(--border-2);border-radius:12px;padding:12px;display:flex;gap:10px}
-.toast .th{width:64px;height:40px;border-radius:7px;flex-shrink:0}
 </style>
 </head>
 <body class="notes">
 
 <div class="mk">
-  <b>MOCKUP · Andy Arcade</b>
-  <button data-v="shelf" class="on">Scaffale</button>
-  <button data-v="new">Nuovo gioco</button>
-  <button data-v="play">In gioco · menu</button>
-  <label><input type="checkbox" checked id="nt"> note di design</label>
+  <b>MOCKUP · Andy Arcade per cabinato</b>
+  <button data-s="7" class="on">7" · 1024×600</button>
+  <button data-s="10">10" · 1280×800</button>
+  <label><input type="checkbox" id="cost" checked> mostra costo</label>
+  <label><input type="checkbox" id="nt" checked> note</label>
+  <span class="sp"></span>
+  <span class="pad" id="pad">Nessun controller · frecce, Invio, X, Y, Esc</span>
 </div>
 
-<!-- ═════════════ SCAFFALE ═════════════ -->
-<section class="view on" id="v-shelf"><div class="ar">
-  <div class="ab">
-    <div class="logo"><span class="tile">🐱</span> Andy Arcade</div>
-    <span class="chip pk">2 giochi in forgiatura</span>
-    <div class="sp"></div>
-    <span class="chip">🎮 Pad 1 collegato</span>
-    <button class="btn">Comandi</button>
-    <button class="btn">Esci dall'Arcade</button>
+<div class="note" style="left:12px;bottom:14px">Una sola schermata: a sinistra l'elenco, a destra il gioco selezionato. Basta il d-pad (▲▼; ◀▶ salta di una pagina, o di una lettera in ordine A–Z) più quattro tasti. Niente righe orizzontali da esplorare: su un 7" con un controller sono lente.</div>
+<div class="note" style="right:12px;bottom:14px">Mentre Andy genera un gioco, la riga mostra Andy che scrive a macchina e il passo corrente ("In scrittura"). Niente "forgiatura": la voce resta quella del gatto.</div>
+
+<div id="screen-wrap"><div id="screen">
+  <div class="top">
+    <canvas id="andyTop"></canvas>
+    <span class="brand">Andy Arcade</span>
+    <span class="sp"></span>
+    <span class="sort"><span class="k x">X</span> Ordine: <b id="sortName">Più recenti</b></span>
   </div>
-  <div class="wrap">
-    <div class="hero" style="position:relative">
-      <div class="note" style="top:-8px;left:12px">Home immersiva (TODO §6 di ARCADE_MODE_MVP): il gioco a fuoco occupa la scena; la griglia di riquadri tutti uguali diventa righe.</div>
-      <div class="cover">
-        <div class="art" style="background:linear-gradient(160deg,#1e1b4b,#7c3aed 55%,#f472b6)"></div>
-        <svg viewBox="0 0 160 90" style="position:absolute;inset:0;width:100%;height:100%;opacity:.55"><g fill="#fde68a"><rect x="20" y="60" width="30" height="4"/><rect x="62" y="48" width="26" height="4"/><rect x="100" y="36" width="34" height="4"/></g><circle cx="70" cy="40" r="5" fill="#fff"/></svg>
-        <div class="tag"><span class="chip ok">● Pubblicato</span><span class="chip">v4</span></div>
-        <div class="play"><button class="btn p lg">▶ Gioca <span class="kbd">A</span></button><button class="btn lg" style="background:rgba(15,17,23,.6)">Classifica <span class="kbd">Y</span></button><button class="btn lg" style="background:rgba(15,17,23,.6)">Modifica nel workspace</button></div>
-      </div>
-      <div class="hinfo">
-        <span class="chip pk">Platform · Pixel 16-bit</span>
-        <h1>Miagolo e le Torri di Ottone</h1>
-        <div class="meta"><span class="chip">Città a orologeria</span><span class="chip">Gatto astronauta</span><span class="chip">Twist: gravità invertita</span></div>
-        <p>Tre livelli di difficoltà crescente, salvataggi attivi. Ultima partita: ieri, 21:40.</p>
-        <div class="board"><h3>Classifica</h3>
-          <div class="brow"><b>1</b><span style="flex:1">MAX</span><span>48 210</span></div>
-          <div class="brow"><b>2</b><span style="flex:1">ELE</span><span>31 900</span></div>
-          <div class="brow"><b>3</b><span style="flex:1">GIO</span><span>12 450</span></div>
-        </div>
-      </div>
-    </div>
 
-    <div class="row" style="position:relative">
-      <div class="note" style="top:-6px;left:620px;max-width:380px">I giochi in forgiatura hanno una riga loro, con il passo corrente della pipeline: non sono più riquadri grigi mescolati agli altri.</div>
-      <h2><span class="tile">⚒</span> In forgiatura <small>si gioca nel frattempo: ti avvisiamo quando è pronto</small></h2>
-      <div class="strip">
-        <div class="card"><div class="th" style="background:var(--surface-2)"><span class="badge chip pk">Generazione · 3/5</span></div><div class="bd"><div class="t">Sparatutto · Neon vettoriale</div><div class="s"><span>Stazione spaziale</span><span>~2 min</span></div><div class="bar"><i style="width:60%"></i></div></div></div>
-        <div class="card"><div class="th" style="background:var(--surface-2)"><span class="badge chip pk">Controlli · 5/5</span></div><div class="bd"><div class="t">Labirinto · Pixel 8-bit</div><div class="s"><span>Mondo di caramelle</span><span>quasi pronto</span></div><div class="bar"><i style="width:92%"></i></div></div></div>
-      </div>
-    </div>
+  <div class="list"><div class="rail" id="rail"></div><div class="scrollbar"><i id="sb"></i></div></div>
 
-    <div class="row" style="position:relative">
-      <h2><span class="tile">★</span> I tuoi giochi <small>ordinati per ultima partita</small></h2>
-      <div class="strip">
-        <div class="card new"><div class="th"><div style="text-align:center"><div style="font-size:30px">🎲</div><div style="font-weight:650">Nuovo gioco</div><div class="s" style="justify-content:center">ruote o dado</div></div></div><div class="bd"><div class="s"><span>Premi</span><span class="kbd">START</span></div></div></div>
-        <div class="card focus"><div class="th" style="background:linear-gradient(160deg,#1e1b4b,#7c3aed 55%,#f472b6)"><span class="badge chip ok">● Online</span></div><div class="bd"><div class="t">Miagolo e le Torri di Ottone</div><div class="s"><span>Platform</span><span>48 210</span></div></div></div>
-        <div class="card"><div class="th" style="background:linear-gradient(160deg,#052e16,#16a34a 60%,#bef264)"></div><div class="bd"><div class="t">Lumaca Corazzata</div><div class="s"><span>Difesa a torri</span><span>9 300</span></div></div></div>
-        <div class="card" style="position:relative"><div class="th" style="background:linear-gradient(160deg,#1c1917,#b45309 60%,#fde68a)"><span class="badge chip bad">Non pubblicabile</span></div><div class="bd"><div class="t">Corsa del Funghetto</div><div class="s"><span>Corsa infinita</span><span>—</span></div></div>
-          <div class="note" style="top:-74px;left:-40px;max-width:300px">Lo stato del gate di conformità (AL-051) è sul riquadro: chi gioca vede subito che quella versione non si pubblica, e "Correggi" apre il workspace con l'errore già nella chat.</div></div>
-        <div class="card"><div class="th" style="background:linear-gradient(160deg,#0c4a6e,#0ea5e9 60%,#a5f3fc)"></div><div class="bd"><div class="t">Reef Runner</div><div class="s"><span>Sopravvissuto</span><span>22 040</span></div></div></div>
-      </div>
+  <div class="det" id="det">
+    <div class="hero">
+      <div class="pv"><canvas id="pv" width="320" height="180"></canvas><span class="live" id="pvTag">DEMO</span></div>
+      <div class="lb" id="lb"></div>
     </div>
-
-    <div class="row">
-      <h2><span class="tile">◆</span> Per genere <small>Platform · Puzzle · Sparatutto · Corsa</small></h2>
-      <div class="strip">
-        <div class="card"><div class="th" style="background:linear-gradient(160deg,#312e81,#6366f1)"></div><div class="bd"><div class="t">Blocchi del Castello</div><div class="s"><span>Blocchi che cadono</span><span>5 120</span></div></div></div>
-        <div class="card"><div class="th" style="background:linear-gradient(160deg,#4a044e,#c026d3)"></div><div class="bd"><div class="t">Drago in Volo</div><div class="s"><span>Volo a un tasto</span><span>77</span></div></div></div>
-        <div class="card"><div class="th" style="background:linear-gradient(160deg,#422006,#ca8a04)"></div><div class="bd"><div class="t">Minigolf delle Nuvole</div><div class="s"><span>Minigolf</span><span>14 colpi</span></div></div></div>
-      </div>
+    <div>
+      <div class="tt" id="tt"></div>
+      <div class="chips" id="chips"></div>
     </div>
+    <div class="syn" id="syn"></div>
+    <div class="meta" id="meta"></div>
   </div>
-  <div class="legend"><span><span class="kbd">←→</span> scegli</span><span><span class="kbd">A</span> gioca</span><span><span class="kbd">Y</span> classifica</span><span><span class="kbd">START</span> nuovo gioco</span><span><span class="kbd">SELECT</span> comandi</span></div>
-</div></section>
 
-<!-- ═════════════ NUOVO GIOCO ═════════════ -->
-<section class="view" id="v-new"><div class="ar">
-  <div class="ab">
-    <div class="logo"><span class="tile">🐱</span> Andy Arcade <span style="color:var(--faint);font-weight:400">/ Nuovo gioco</span></div>
-    <div class="sp"></div>
-    <button class="btn">🎲 Tira il dado <span class="kbd">X</span></button>
-    <button class="btn">Annulla <span class="kbd">B</span></button>
+  <div class="legend">
+    <span><span class="k">▲▼</span> scegli</span>
+    <span><span class="k a">A</span> gioca</span>
+    <span><span class="k x">X</span> ordine</span>
+    <span><span class="k y">Y</span> classifica</span>
+    <span><span class="k">START</span> nuovo gioco</span>
+    <span><span class="k">SELECT</span> menu</span>
   </div>
-  <div class="wrap">
-    <div class="ng">
-      <div class="wheels" style="position:relative">
-        <div class="note" style="top:-26px;left:260px;max-width:420px">Le ruote restano 5, ma ogni ruota ha anche le opzioni <i>tue</i> (bordo tratteggiato) e "+ Aggiungi": oggi sono costanti nel codice (arcadeRecipe.ts) e cambiarle richiede un rilascio.</div>
-        <div class="wh focus"><div class="hd"><span class="tile">◆</span><b>Genere</b><span>fissa meccaniche e comandi touch</span><span class="sp"></span><span class="kbd">↑↓</span></div>
-          <div class="opts"><span class="opt">Platform</span><span class="opt on">Sparatutto spaziale</span><span class="opt">Labirinto</span><span class="opt">Blocchi che cadono</span><span class="opt">Corsa infinita</span><span class="opt">Sopravvissuto</span><span class="opt">Difesa a torri</span><span class="opt">Minigolf</span><span class="opt mine">Ritmo a 4 corsie</span><span class="opt add">+ Aggiungi</span></div></div>
-        <div class="wh"><div class="hd"><span class="tile">✎</span><b>Stile</b></div>
-          <div class="opts"><span class="opt">Pixel 8-bit</span><span class="opt">Pixel 16-bit</span><span class="opt on">Vettoriale neon</span><span class="opt">Portatile verde</span><span class="opt">3D low-poly</span><span class="opt">Cabinato CRT</span><span class="opt">Carta ritagliata</span><span class="opt mine">Acquerello</span><span class="opt add">+ Aggiungi</span></div></div>
-        <div class="wh"><div class="hd"><span class="tile">⌂</span><b>Mondo</b></div>
-          <div class="opts"><span class="opt">Città al neon</span><span class="opt on">Stazione spaziale</span><span class="opt">Castello stregato</span><span class="opt">Sott'acqua</span><span class="opt">Tempio nella giungla</span><span class="opt">Regno delle nuvole</span><span class="opt add">+ Aggiungi</span></div></div>
-        <div class="wh"><div class="hd"><span class="tile">☺</span><b>Eroe</b><span>il nome lo inventa il modello</span></div>
-          <div class="opts"><span class="opt on">Gatto astronauta</span><span class="opt">Robot cuoco</span><span class="opt">Draghetto</span><span class="opt">Fantasma skater</span><span class="opt">Lumaca cavaliere</span><span class="opt mine">La mia cagnolina Zoe</span><span class="opt add">+ Aggiungi</span></div></div>
-        <div class="wh"><div class="hd"><span class="tile">↻</span><b>Twist</b></div>
-          <div class="opts"><span class="opt">Nessuno</span><span class="opt">Gravità invertita</span><span class="opt on">Il tempo scorre se ti muovi</span><span class="opt">Nebbia</span><span class="opt">Lava che sale</span><span class="opt">Sfida del giorno</span><span class="opt add">+ Aggiungi</span></div></div>
-        <div class="panel"><h3>La tua idea <span class="chip">facoltativa</span></h3><textarea placeholder="Es.: il boss finale è un frigorifero gigante, i power-up sono croccantini">i power-up sono croccantini</textarea></div>
-      </div>
 
-      <div class="side">
-        <div class="panel" style="position:relative">
-          <div class="note" style="top:10px;right:10px;max-width:190px">Trasparenza: si vede esattamente cosa riceve il modello. In bianco ciò che scegli tu, in rosa i blocchi fissi che aggiunge la piattaforma.</div>
-          <h3>Cosa riceve Andy</h3>
-          <div class="layer"><span class="n">1</span><div>Il tuo prompt<small>composto dalle ruote, lato app</small></div></div>
-          <div class="layer"><span class="n">2</span><div>Preset "Videogioco" + blocco Arcade<small>regole di giocabilità, comandi, punteggio (Superadmin → Preset)</small></div></div>
-          <div class="layer"><span class="n">3</span><div>SDK Arcade nella pagina<small>touch, pad, salvataggi, classifica: codice della piattaforma, non del modello</small></div></div>
-          <div class="prompt" style="margin-top:8px"><span class="u">Create an original, complete browser videogame for the Andy Arcade console: a vertical shoot 'em up …
-Visual style: glowing neon vector lines …
-Setting: an abandoned space station. Main character: a cat astronaut, with an original name you invent.
-Twist: enemies and bullets move only while the hero moves.
-Player's own idea: i power-up sono croccantini</span>
-<span class="s">+ ARCADE PLAYABILITY (preset) · comandi · touch: joystick, [a, b]</span></div>
-        </div>
-        <div class="panel">
-          <h3>Prima di arrivare sullo scaffale</h3>
-          <div class="gates">
-            <div><span class="chip ok">✓</span> JavaScript valido</div>
-            <div><span class="chip ok">✓</span> Conformità della consegna</div>
-            <div><span class="chip pk">→</span> Se fallisce: Andy lo corregge da solo una volta, poi te lo dice</div>
-          </div>
-        </div>
-        <button class="btn p lg" style="justify-content:center">Forgia il gioco <span class="kbd">START</span></button>
-        <div style="font-size:12.5px;color:var(--faint);text-align:center">Gira in background · circa 3–5 minuti · puoi giocare nel frattempo</div>
-      </div>
-    </div>
-  </div>
-  <div class="legend"><span><span class="kbd">↑↓</span> ruota</span><span><span class="kbd">←→</span> opzione</span><span><span class="kbd">X</span> dado</span><span><span class="kbd">START</span> forgia</span><span><span class="kbd">B</span> indietro</span></div>
-</div></section>
+  <div class="ov" id="ovPlay"><div class="box"><canvas id="andyPlay"></canvas><h2 id="playTitle"></h2><p>Avvio del gioco… <span class="k b">B</span> per tornare all'elenco</p></div></div>
+  <div class="ov" id="ovNew"><div class="box">
+    <canvas id="andyNew"></canvas>
+    <h2>Un gioco nuovo</h2>
+    <p>Andy lo scrive mentre continui a giocare.</p>
+    <div class="opt sel" data-i="0"><span class="k a">A</span> Sorprendimi: Andy tira il dado</div>
+    <div class="opt" data-i="1"><span class="k">▶</span> Scelgo io genere e stile</div>
+    <div class="opt" data-i="2"><span class="k b">B</span> Indietro</div>
+  </div></div>
+  <div class="ov" id="ovBoard"><div class="box" style="width:380px;text-align:left"><div class="lb" id="lbFull" style="border:0;padding:0"></div><p style="margin-top:10px"><span class="k b">B</span> chiudi</p></div></div>
+  <div class="toast" id="toast"></div>
+</div></div>
 
-<!-- ═════════════ IN GIOCO ═════════════ -->
-<section class="view" id="v-play"><div class="ar">
-  <div class="stage">
-    <div style="position:absolute;inset:0;background:linear-gradient(160deg,#1e1b4b,#7c3aed 55%,#f472b6)"></div>
-    <div class="dim">
-      <div class="menu" style="position:relative">
-        <div class="note" style="top:-12px;left:-250px">Pausa della shell (START/SELECT o Esc due volte): la partita resta montata sotto. È già in parte nel prodotto; qui è allineata al manuale (una sola azione primaria, voce attiva con barra a sinistra).</div>
-        <h3>Pausa</h3>
-        <div class="mi on">▶ Riprendi</div>
-        <div class="mi">🎲 Nuovo gioco</div>
-        <div class="mi">🏆 Classifica</div>
-        <div class="mi">🎮 Comandi</div>
-        <div class="mi">↩ Torna allo scaffale</div>
-      </div>
-    </div>
-    <div class="toast">
-      <div class="th" style="background:linear-gradient(160deg,#020617,#0ea5e9)"></div>
-      <div><div style="font-weight:650;font-size:14px">Pronto: "Felix e la Stazione Muta"</div>
-        <div style="font-size:12.5px;color:var(--faint);margin:2px 0 8px">Sparatutto · Vettoriale neon</div>
-        <div style="display:flex;gap:6px"><button class="btn p" style="height:30px">Gioca ora</button><button class="btn" style="height:30px">Dopo</button></div></div>
-    </div>
-  </div>
-</div></section>
-
+<script src="andy.js"></script>
 <script>
-document.querySelectorAll('.mk button[data-v]').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.mk button[data-v]').forEach(x=>x.classList.toggle('on',x===b));
-  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));
-});
-document.getElementById('nt').onchange=e=>document.body.classList.toggle('notes',e.target.checked);
-document.querySelectorAll('.opts').forEach(g=>g.addEventListener('click',e=>{const o=e.target.closest('.opt');if(!o||o.classList.contains('add'))return;g.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===o));}));
+// ── dati di esempio (inventati) ─────────────────────────────────────────────
+const D = (s) => new Date(s);
+const GAMES = [
+  { title:"Miagolo e le Torri di Ottone", genre:"Platform", style:"Pixel 16-bit", kind:"platform", pal:["#1e1b4b","#7c3aed","#f472b6","#fde68a"], made:D("2026-12-06T21:10"), cost:.41, plays:27, versions:4, live:true,
+    syn:"Miagolo, gatto astronauta, deve risalire una città di ingranaggi prima che l'orologio maestro si fermi. A ogni livello la gravità si capovolge: quello che era un soffitto diventa il pavimento.",
+    board:[["MAX",48210],["ELE",31900],["GIO",12450],["ZOE",9800],["AND",4100]] },
+  { title:"Felix e la Stazione Muta", genre:"Sparatutto", style:"Vettoriale neon", kind:"space", pal:["#020617","#0ea5e9","#a5f3fc","#f472b6"], made:D("2026-12-05T18:02"), cost:.37, plays:12, versions:2, live:false,
+    syn:"Una stazione spaziale abbandonata si risveglia piena di droni. Nemici e proiettili si muovono solo quando ti muovi tu: ogni spostamento è una decisione.",
+    board:[["ELE",22040],["MAX",18100],["GIO",3300]] },
+  { title:"Lumaca Corazzata", genre:"Difesa a torri", style:"Carta ritagliata", kind:"grid", pal:["#052e16","#16a34a","#bef264","#fde68a"], made:D("2026-12-02T10:40"), cost:.52, plays:9, versions:3, live:true,
+    syn:"Le formiche marciano sul sentiero dell'orto: piazza tre tipi di torri di lattuga e potenziale con le monete raccolte. Dieci ondate, l'ultima con la regina.",
+    board:[["ZOE",9300],["MAX",7700]] },
+  { title:"Blocchi del Castello", genre:"Blocchi che cadono", style:"Pixel 8-bit", kind:"blocks", pal:["#1e1b4b","#6366f1","#f472b6","#fbbf24"], made:D("2026-11-29T16:20"), cost:.29, plays:41, versions:1, live:true,
+    syn:"I mattoni del castello stregato cadono dal cielo: incastrali e completa le righe. I fantasmi, simpatici, rallentano i pezzi per qualche secondo.",
+    board:[["GIO",5120],["ELE",4870],["MAX",4400],["AND",2010],["ZOE",950]] },
+  { title:"Drago in Volo", genre:"Volo a un tasto", style:"Pastello cozy", kind:"space", pal:["#4a044e","#c026d3","#fbcfe8","#fde68a"], made:D("2026-11-27T09:12"), cost:.22, plays:66, versions:2, live:true,
+    syn:"Un draghetto che non sa ancora volare batte le ali tra le nuvole. Un solo tasto, ostacoli generati dal seme del giorno: oggi tutti affrontano lo stesso percorso.",
+    board:[["MAX",77],["ZOE",64],["GIO",51]] },
+  { title:"Reef Runner", genre:"Corsa infinita", style:"3D low-poly", kind:"platform", pal:["#0c4a6e","#0ea5e9","#a5f3fc","#fde68a"], made:D("2026-11-24T20:55"), cost:.63, plays:15, versions:5, live:false,
+    syn:"Corri sul fondale della barriera corallina, salta le meduse e scivola sotto gli archi di roccia. La distanza e le perle raccolte fanno il punteggio.",
+    board:[] },
+  { title:"Minigolf delle Nuvole", genre:"Minigolf", style:"Pastello cozy", kind:"grid", pal:["#422006","#ca8a04","#fef3c7","#86efac"], made:D("2026-11-20T15:30"), cost:.33, plays:8, versions:1, live:true,
+    syn:"Nove buche sospese tra isole volanti. Mira con le frecce, tieni premuto il tasto per caricare il colpo: meno colpi, più punti.",
+    board:[["ELE",880],["MAX",760]] },
+  { title:"Ascensore Fantasma", genre:"Arena", style:"Cabinato CRT", kind:"grid", pal:["#18181b","#a855f7","#f5d0fe","#22d3ee"], made:D("2026-11-18T22:05"), cost:.45, plays:5, versions:2, live:false,
+    syn:"Un ascensore che non smette di salire e un'arena che si restringe a ogni piano. Sopravvivi alle ondate di fantasmi skater.",
+    board:[["AND",3300]] },
+  { title:"Cuoco Robot", genre:"Labirinto", style:"Portatile verde", kind:"grid", pal:["#14532d","#4d7c0f","#a3e635","#ecfccb"], made:D("2026-11-12T12:00"), cost:.31, plays:19, versions:3, live:true,
+    syn:"Un piccolo robot cuoco raccoglie gli ingredienti nel labirinto della cucina mentre i mestoli impazziti lo inseguono. Il peperoncino li fa scappare.",
+    board:[["ZOE",15400],["GIO",12000],["MAX",8800]] },
+];
+const WRITING = [
+  { title:"Sparatutto · Stazione spaziale", step:"Andy sta scrivendo · 3/5", eta:"~2 min" },
+];
+const SORTS = [
+  { name:"Più recenti", fn:(a,b)=>b.made-a.made },
+  { name:"A–Z", fn:(a,b)=>a.title.localeCompare(b.title,"it") },
+  { name:"Più giocati", fn:(a,b)=>b.plays-a.plays },
+  { name:"Record più alto", fn:(a,b)=>(b.board[0]?.[1]??-1)-(a.board[0]?.[1]??-1) },
+];
+const fmtDate = (d) => d.toLocaleDateString("it-IT",{day:"numeric",month:"short",year:"numeric"});
+const fmtNum = (n) => n.toLocaleString("it-IT");
+const fmtEur = (n) => n.toLocaleString("it-IT",{style:"currency",currency:"EUR"});
+
+// ── stato ────────────────────────────────────────────────────────────────────
+let sortIx = 0, sel = 1 + WRITING.length, overlay = null, newSel = 0;
+let rows = [];          // elementi selezionabili nell'ordine mostrato
+const ITEM = 58;
+
+function build() {
+  const games = [...GAMES].sort(SORTS[sortIx].fn);
+  rows = [{ type:"new" }, ...WRITING.map((w)=>({ type:"writing", ...w })), ...games.map((g)=>({ type:"game", g }))];
+  const rail = document.getElementById("rail");
+  rail.innerHTML = "";
+  let lastLetter = null;
+  rows.forEach((r, i) => {
+    if (r.type === "game" && sortIx === 1) {
+      const L = r.g.title[0].toUpperCase();
+      if (L !== lastLetter) { lastLetter = L; const s = document.createElement("div"); s.className = "sep"; s.textContent = L; rail.appendChild(s); }
+    } else if (r.type === "game" && i === 1 + WRITING.length) {
+      const s = document.createElement("div"); s.className = "sep"; s.textContent = "I tuoi giochi · " + GAMES.length; rail.appendChild(s);
+    }
+    const el = document.createElement("div");
+    el.className = "it " + r.type; el.dataset.i = i;
+    if (r.type === "new") el.innerHTML = `<div class="th">＋</div><div class="tx"><div class="t">Nuovo gioco</div><div class="s">Andy ne scrive uno per te</div></div><span class="k">START</span>`;
+    else if (r.type === "writing") el.innerHTML = `<div class="th"><canvas></canvas></div><div class="tx"><div class="t">${r.title}</div><div class="s">${r.step}</div></div><span class="r">${r.eta}</span>`;
+    else el.innerHTML = `<div class="th" style="background:linear-gradient(135deg,${r.g.pal[0]},${r.g.pal[1]} 60%,${r.g.pal[2]})"></div><div class="tx"><div class="t">${r.g.title}</div><div class="s">${r.g.genre} · ${sortIx===2?r.g.plays+" partite":sortIx===3?(r.g.board[0]?fmtNum(r.g.board[0][1])+" pt":"nessun record"):fmtDate(r.g.made)}</div></div>`;
+    el.onclick = () => { sel = i; render(); };
+    rail.appendChild(el);
+  });
+  rail.querySelectorAll(".writing canvas").forEach((c) => Andy(c, 1).set("typing"));
+  document.getElementById("sortName").textContent = SORTS[sortIx].name;
+}
+
+function render() {
+  const rail = document.getElementById("rail");
+  const items = [...rail.querySelectorAll(".it")];
+  items.forEach((el) => { const i = +el.dataset.i; el.classList.toggle("sel", i === sel); el.style.opacity = Math.max(.35, 1 - Math.abs(i - sel) * .09); });
+  const cur = items.find((el) => +el.dataset.i === sel);
+  const listH = rail.parentElement.clientHeight;
+  rail.style.transform = `translateY(${Math.round(listH * .42 - cur.offsetTop - ITEM / 2)}px)`;
+  const sb = document.getElementById("sb"), track = sb.parentElement.clientHeight, h = Math.max(24, track * 6 / rows.length);
+  sb.style.height = h + "px"; sb.style.top = ((track - h) * sel / Math.max(1, rows.length - 1)) + "px";
+  detail(rows[sel]);
+}
+
+function boardHtml(g, n) {
+  const list = g.board.slice(0, n);
+  return `<h3><span>Classifica</span><span>${g.board.length ? "TOP " + Math.min(n, g.board.length) : ""}</span></h3>` +
+    (list.length ? list.map(([who, pts], i) => `<div class="lr"><span class="p">${i + 1}</span><span class="n">${who}</span><span class="v">${fmtNum(pts)}</span></div>`).join("")
+      : `<div class="empty">Ancora nessun punteggio. Il primo record è tuo.</div>`);
+}
+
+function detail(r) {
+  const $ = (id) => document.getElementById(id);
+  const showCost = $("cost").checked;
+  if (r.type === "game") {
+    const g = r.g;
+    $("tt").textContent = g.title;
+    $("chips").innerHTML = `<span class="chip pk">${g.genre}</span><span class="chip">${g.style}</span>` + (g.live ? `<span class="chip ok">● Pubblicato</span>` : "");
+    $("syn").textContent = g.syn;
+    $("meta").innerHTML = `<span>Creato <b>${fmtDate(g.made)}</b></span><span><b>${g.versions}</b> ${g.versions === 1 ? "versione" : "versioni"}</span><span><b>${g.plays}</b> partite</span><span class="cost ${showCost ? "" : "off"}">Costo generazione <b>${fmtEur(g.cost)}</b></span>`;
+    $("lb").innerHTML = boardHtml(g, 5);
+    $("pvTag").textContent = "DEMO";
+    preview.start(g);
+  } else if (r.type === "writing") {
+    $("tt").textContent = r.title;
+    $("chips").innerHTML = `<span class="chip pk">In scrittura</span>`;
+    $("syn").textContent = "Andy sta scrivendo questo gioco. Intanto puoi giocare agli altri: quando è pronto compare in cima all'elenco e te lo dice con un messaggio.";
+    $("meta").innerHTML = `<span>${r.step}</span><span>Pronto tra <b>${r.eta}</b></span>`;
+    $("lb").innerHTML = `<h3><span>Classifica</span></h3><div class="empty">Disponibile quando il gioco è pronto.</div>`;
+    $("pvTag").textContent = "IN SCRITTURA";
+    preview.andy();
+  } else {
+    $("tt").textContent = "Nuovo gioco";
+    $("chips").innerHTML = `<span class="chip pk">START</span>`;
+    $("syn").textContent = "Tira il dado e lascia che Andy inventi tutto, oppure scegli genere e stile. Il gioco si scrive in background: intanto continui a giocare.";
+    $("meta").innerHTML = showCost ? `<span>Costo tipico <b>0,25–0,65 €</b> a gioco</span>` : "";
+    $("lb").innerHTML = `<h3><span>Idee di oggi</span></h3><div class="lr"><span class="n idea">Snake · Città al neon</span></div><div class="lr"><span class="n idea">Minigolf · Sott'acqua</span></div><div class="lr"><span class="n idea">Labirinto · Castello</span></div>`;
+    $("pvTag").textContent = "";
+    preview.andy();
+  }
+}
+
+// ── anteprima "demo": un piccolo attract mode disegnato in codice ───────────
+const preview = (() => {
+  const c = document.getElementById("pv"), x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+  let g = null, t = 0, raf = 0, andyCanvas = document.createElement("canvas"), andy = null;
+  function frame() {
+    t++;
+    const [bg, a, b, d] = g ? g.pal : ["#0b0c12", "#1d2133", "#f472b6", "#fde68a"];
+    x.fillStyle = bg; x.fillRect(0, 0, 320, 180);
+    if (!g) { x.drawImage(andyCanvas, 160 - 72, 90 - 60, 144, 120); raf = requestAnimationFrame(frame); return; }
+    if (g.kind === "space") {
+      for (let i = 0; i < 40; i++) { x.fillStyle = i % 5 ? a : b; x.fillRect((i * 53) % 320, (i * 37 + t * (1 + i % 3)) % 180, 2, 2); }
+      const sx = 160 + Math.sin(t / 30) * 70; x.fillStyle = d; x.fillRect(sx - 6, 150, 12, 8); x.fillRect(sx - 2, 144, 4, 6);
+      if (t % 12 < 6) { x.fillStyle = b; x.fillRect(sx - 1, 150 - (t % 12) * 14, 2, 8); }
+      for (let i = 0; i < 5; i++) { x.fillStyle = a; x.fillRect(40 + i * 55 + Math.sin(t / 20 + i) * 8, 30 + (i % 2) * 18, 14, 10); }
+    } else if (g.kind === "platform") {
+      for (let i = 0; i < 7; i++) { const px = ((i * 70 - t * 1.5) % 490 + 490) % 490 - 70; x.fillStyle = a; x.fillRect(px, 120 - (i % 3) * 22, 52, 6); }
+      x.fillStyle = b; x.fillRect(0, 160, 320, 20);
+      const jy = 128 - Math.abs(Math.sin(t / 18)) * 46; x.fillStyle = d; x.fillRect(90, jy, 12, 14);
+      for (let i = 0; i < 4; i++) { x.fillStyle = d; x.fillRect(((i * 90 - t) % 360 + 360) % 360, 70 + (i % 2) * 20, 4, 4); }
+    } else if (g.kind === "blocks") {
+      x.fillStyle = a; x.fillRect(110, 0, 100, 180);
+      const col = [b, d, "#fff"]; for (let r = 0; r < 5; r++) for (let q = 0; q < 10; q++) if ((r * 7 + q * 3) % 4) { x.fillStyle = col[(r + q) % 3]; x.fillRect(110 + q * 10, 170 - r * 10, 9, 9); }
+      const fy = (t * 1.2) % 120; x.fillStyle = d; [[0, 0], [10, 0], [20, 0], [10, 10]].forEach(([dx, dy]) => x.fillRect(150 + dx, fy + dy, 9, 9));
+    } else {
+      x.fillStyle = a; for (let r = 0; r < 9; r++) for (let q = 0; q < 16; q++) if ((r * 5 + q * 3) % 7 === 0) x.fillRect(q * 20 + 2, r * 20 + 2, 16, 16);
+      for (let q = 0; q < 16; q++) if (q * 20 > (t * 2) % 320) { x.fillStyle = d; x.fillRect(q * 20 + 9, 89, 3, 3); }
+      x.fillStyle = b; x.fillRect((t * 2) % 320, 84, 14, 14);
+      x.fillStyle = "#fff"; x.fillRect(((t * 2) % 320 + 260) % 320, 84, 12, 12);
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  return {
+    start(next) { g = next; cancelAnimationFrame(raf); frame(); },
+    andy() { g = null; if (!andy) andy = Andy(andyCanvas, 3); andy.set("typing"); cancelAnimationFrame(raf); frame(); },
+  };
+})();
+
+// ── input: tastiera + gamepad (Gamepad API, layout standard) ─────────────────
+function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 1300); }
+function move(d) { sel = Math.max(0, Math.min(rows.length - 1, sel + d)); render(); }
+function page(dir) {
+  if (sortIx === 1) {                    // A–Z: salta alla lettera successiva/precedente
+    const letter = (i) => rows[i].type === "game" ? rows[i].g.title[0].toUpperCase() : "";
+    const cur = letter(sel); let i = sel;
+    do { i += dir; } while (i > 0 && i < rows.length - 1 && (letter(i) === cur || (dir < 0 && letter(i - 1) === letter(i))));
+    sel = Math.max(0, Math.min(rows.length - 1, i)); render(); toast(letter(sel) || "Inizio");
+  } else move(dir * 5);
+}
+function openOv(id) { overlay = id; document.querySelectorAll(".ov").forEach((o) => o.classList.toggle("on", o.id === id)); }
+function closeOv() { overlay = null; document.querySelectorAll(".ov").forEach((o) => o.classList.remove("on")); }
+function press(btn) {
+  if (overlay === "ovNew") {
+    if (btn === "up" || btn === "down") { newSel = (newSel + (btn === "down" ? 1 : 2)) % 3; document.querySelectorAll("#ovNew .opt").forEach((o) => o.classList.toggle("sel", +o.dataset.i === newSel)); }
+    else if (btn === "a") { closeOv(); if (newSel !== 2) toast(newSel === 0 ? "Dado tirato: Andy ha iniziato a scrivere" : "Scelta di genere e stile (prossima iterazione)"); }
+    else if (btn === "b") closeOv();
+    return;
+  }
+  if (overlay) { if (btn === "b" || btn === "a" || btn === "y") closeOv(); return; }
+  const r = rows[sel];
+  if (btn === "up") move(-1);
+  else if (btn === "down") move(1);
+  else if (btn === "left") page(-1);
+  else if (btn === "right") page(1);
+  else if (btn === "x") { const title = r.type === "game" ? r.g.title : null; sortIx = (sortIx + 1) % SORTS.length; build(); if (title) sel = rows.findIndex((q) => q.type === "game" && q.g.title === title); render(); toast("Ordine: " + SORTS[sortIx].name); }
+  else if (btn === "start" || (btn === "a" && r.type === "new")) { newSel = 0; document.querySelectorAll("#ovNew .opt").forEach((o) => o.classList.toggle("sel", +o.dataset.i === 0)); openOv("ovNew"); }
+  else if (btn === "a" && r.type === "game") { document.getElementById("playTitle").textContent = r.g.title; openOv("ovPlay"); }
+  else if (btn === "a" && r.type === "writing") toast("Quasi pronto: te lo dico io quando puoi giocare");
+  else if (btn === "y" && r.type === "game") { document.getElementById("lbFull").innerHTML = boardHtml(r.g, 10); openOv("ovBoard"); }
+  else if (btn === "select") toast("Menu: comandi, volume, esci (prossima iterazione)");
+}
+const KEYS = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right", w:"up", s:"down", a:"left", d:"right", Enter:"a", " ":"a", Escape:"b", Backspace:"b", x:"x", k:"x", y:"y", p:"y", Tab:"select", n:"start" };
+addEventListener("keydown", (e) => { const b = KEYS[e.key]; if (!b) return; e.preventDefault(); press(b); });
+
+// Gamepad: d-pad 12–15 o levetta, A=0 B=1 X=2 Y=3 SELECT=8 START=9. Tenendo premuto ▲▼ la
+// ripetizione accelera: un elenco lungo si scorre comodamente anche col solo d-pad.
+const held = {}; let padName = "";
+function pollPads() {
+  const p = [...(navigator.getGamepads?.() ?? [])].find(Boolean);
+  if (p) {
+    if (p.id !== padName) { padName = p.id; document.getElementById("pad").textContent = "🎮 " + p.id.slice(0, 48); }
+    const ax = p.axes[0] ?? 0, ay = p.axes[1] ?? 0, B = (i) => !!p.buttons[i]?.pressed;
+    const state = { up: B(12) || ay < -.5, down: B(13) || ay > .5, left: B(14) || ax < -.5, right: B(15) || ax > .5, a: B(0), b: B(1), x: B(2), y: B(3), select: B(8), start: B(9) };
+    const now = performance.now();
+    for (const [k, v] of Object.entries(state)) {
+      if (v && !held[k]) { held[k] = { next: now + 380, n: 0 }; press(k); }
+      else if (v && (k === "up" || k === "down") && now >= held[k].next) { held[k].n++; held[k].next = now + Math.max(45, 140 - held[k].n * 12); press(k); }
+      else if (!v) delete held[k];
+    }
+  }
+  requestAnimationFrame(pollPads);
+}
+addEventListener("gamepadconnected", (e) => { document.getElementById("pad").textContent = "🎮 " + e.gamepad.id.slice(0, 48); });
+requestAnimationFrame(pollPads);
+
+// ── formato schermo ──────────────────────────────────────────────────────────
+let size = "7";
+function fit() {
+  const scr = document.getElementById("screen");
+  scr.style.width = (size === "7" ? 1024 : 960) + "px";        // 10": 1280×800 = 960×600 logici × 1,333
+  const real = size === "7" ? [1024, 600] : [1280, 800];
+  const k = Math.min((innerWidth - 40) / real[0], (innerHeight - 70) / real[1], 1) * (real[1] / 600);
+  scr.style.transform = `scale(${k})`;
+  render();
+}
+document.querySelectorAll(".mk button[data-s]").forEach((b) => b.onclick = () => { size = b.dataset.s; document.querySelectorAll(".mk button[data-s]").forEach((q) => q.classList.toggle("on", q === b)); fit(); b.blur(); });
+document.getElementById("cost").onchange = (e) => { render(); e.target.blur(); };
+document.getElementById("nt").onchange = (e) => { document.body.classList.toggle("notes", e.target.checked); e.target.blur(); };
+addEventListener("resize", fit);
+
+Andy(document.getElementById("andyTop"), 1).set("idle");
+Andy(document.getElementById("andyPlay"), 2).set("idle");
+Andy(document.getElementById("andyNew"), 2).set("typing");
+build(); fit();
 </script>
 </body>
 </html>
