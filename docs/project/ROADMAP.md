@@ -395,8 +395,9 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   free-form, but the brand kit overrides the generated theme and is protected against prompt
   injection: brand values are data the platform applies after generation, never instructions the
   model may rewrite. A KIOSK configuration panel per signed-in user (each user owns their kiosk:
-  brand kit, game list, kiosk lock/attract screen). Spec to write before code
-  (`docs/specs/KIOSK_MODE.md`). Market references: white-label trade-show game vendors (Interacty,
+  brand kit, game list, kiosk lock/attract screen). Analysis written 2026-12-07
+  ([`docs/specs/KIOSK_MODE.md`](../specs/KIOSK_MODE.md)): KIOSK is the parent, the Arcade one of its
+  kinds; owner decisions pending (§12). Market references: white-label trade-show game vendors (Interacty,
   Peek & Poke, Made for Arcade, BeeLiked) and the Rive/Blynk airport kiosk case.
 
 ## Future Candidate Backlog
