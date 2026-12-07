@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Andy Arcade — mockup UI review 2026-12</title>
+<style>/* token e barra del mockup, copiati da mockup.css (le sue classi .row/.card/… collidono con questa pagina) */
+:root{
+  --bg:#0f1117; --surface:#161922; --surface-2:#1d2130; --surface-3:#252a3c;
+  --border:#2f3448; --border-2:#434a64;
+  --text:#eef0f6; --muted:#a2a8c3; --faint:#7a81a0;
+  --primary:#7c74ff; --primary-2:#9a94ff; --primary-bg:rgba(124,116,255,.14);
+  --ok:#34d399; --ok-bg:rgba(52,211,153,.12);
+  --warn:#fbbf24; --warn-bg:rgba(251,191,36,.12);
+  --bad:#f87171; --bad-bg:rgba(248,113,113,.12);
+  --r:8px; --font:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+svg.i{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+svg.i.s{width:13px;height:13px}
+svg.i.xs{width:11px;height:11px}
+
+/* ── mockup chrome (not part of the product) ─────────────────── */
+.mk{position:fixed;inset:0 0 auto 0;height:30px;z-index:1000;background:#2a2410;border-bottom:1px solid #5c4d12;display:flex;align-items:center;gap:4px;padding:0 10px;font-size:12.5px;color:#f5d97a}
+.mk b{margin-right:8px;letter-spacing:.04em}
+.mk button{padding:3px 9px;border-radius:5px;color:#f5d97a;opacity:.75}
+.mk button.on{background:#5c4d12;opacity:1}
+.mk label{margin-left:auto;display:flex;gap:6px;align-items:center;cursor:pointer}
+.view{display:none;position:fixed;inset:30px 0 0 0;overflow:auto}
+.view.on{display:block}
+.note{display:none;position:absolute;z-index:60;max-width:230px;background:#2a2410;border:1px dashed #a88a24;color:#f5d97a;font-size:12px;line-height:1.35;padding:5px 7px;border-radius:6px;pointer-events:none}
+body.notes .note{display:block}
+</style>
+<style>
+/* Arcade = modalità console: stessi token del manuale (UI_DESIGN_SYSTEM.md §4), accento sezione pink,
+   dimensioni "10-foot" (leggibile dal divano, navigabile col pad). Nessun colore nuovo. */
+:root{--pink:#f472b6;--pink-bg:rgba(244,114,182,.13)}
+.ar{min-height:100%;background:radial-gradient(1200px 500px at 70% -10%,#241a3a 0,transparent 60%),var(--bg)}
+.ab{height:48px;display:flex;align-items:center;gap:8px;padding:0 20px;border-bottom:1px solid var(--border)}
+.ab .logo{display:flex;align-items:center;gap:8px;font-weight:700}
+.tile{width:24px;height:24px;border-radius:7px;background:var(--surface-3);display:grid;place-items:center;color:var(--pink)}
+.ab .sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:12.5px;color:var(--muted)}
+.chip.ok{color:var(--ok);background:var(--ok-bg);border-color:transparent}
+.chip.warn{color:var(--warn);background:var(--warn-bg);border-color:transparent}
+.chip.bad{color:var(--bad);background:var(--bad-bg);border-color:transparent}
+.chip.pk{color:var(--pink);background:var(--pink-bg);border-color:transparent}
+.btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--border-2);font-size:14px}
+.btn.p{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+.btn.lg{height:44px;padding:0 18px;font-size:15px}
+.kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 5px;border-radius:5px;background:var(--surface-3);border:1px solid var(--border-2);font-size:12px;font-weight:600;color:var(--text)}
+.wrap{max-width:1240px;margin:0 auto;padding:22px 24px 80px}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;margin-bottom:28px}
+.cover{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:1px solid var(--border-2)}
+.cover .art{position:absolute;inset:0}
+.cover .play{position:absolute;left:18px;bottom:18px;display:flex;gap:8px}
+.cover .tag{position:absolute;right:14px;top:14px;display:flex;gap:6px}
+.hinfo h1{font-size:30px;line-height:36px;font-weight:800;margin:4px 0 6px}
+.hinfo .meta{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.hinfo p{color:var(--muted);font-size:14px;margin-bottom:16px}
+.board{background:var(--surface);border:1px solid var(--border-2);border-radius:12px;padding:12px 14px}
+.board h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin-bottom:8px}
+.brow{display:flex;justify-content:space-between;font-size:14px;padding:5px 0;font-variant-numeric:tabular-nums}
+.brow b{color:var(--pink);width:26px}
+/* rows */
+.row{margin:22px 0}
+.row h2{font-size:15px;font-weight:650;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.row h2 small{font-weight:400;color:var(--faint);font-size:12.5px}
+.strip{display:grid;grid-auto-flow:column;grid-auto-columns:210px;gap:14px;overflow-x:auto;padding:4px 2px 8px}
+.card{border-radius:12px;background:var(--surface);border:1px solid var(--border);overflow:hidden;cursor:pointer;transition:transform .12s}
+.card .th{aspect-ratio:16/10;position:relative}
+.card .bd{padding:9px 11px}
+.card .t{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .s{font-size:12px;color:var(--faint);display:flex;justify-content:space-between}
+.card.focus{outline:3px solid var(--pink);outline-offset:2px;transform:scale(1.04)}
+.card .badge{position:absolute;left:8px;top:8px}
+.bar{height:6px;border-radius:9px;background:var(--surface-3);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--pink)}
+.card.new .th{display:grid;place-items:center;background:repeating-linear-gradient(135deg,var(--surface-2) 0 12px,var(--surface) 12px 24px)}
+/* new game */
+.ng{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:22px}
+.wheels{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.wh{min-width:0;background:var(--surface);border:1px solid var(--border-2);border-radius:12px;padding:12px 14px}
+.wh.focus{outline:3px solid var(--pink);outline-offset:2px}
+.wh .hd{display:flex;align-items:center;gap:8px;margin-bottom:9px;font-size:13px;color:var(--muted)}
+.wh .hd b{color:var(--text);font-size:14px}
+.wh .hd .sp{flex:1}
+.opts{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.opt{flex:0 0 auto;padding:9px 13px;border-radius:9px;background:var(--surface-2);border:1px solid var(--border);font-size:14px;white-space:nowrap}
+.opt.on{background:var(--pink-bg);border-color:var(--pink);color:#fff;font-weight:600}
+.opt.mine{border-style:dashed}
+.opt.add{color:var(--faint);border-style:dashed}
+.side{display:grid;gap:12px;align-content:start}
+.panel{background:var(--surface);border:1px solid var(--border-2);border-radius:12px;padding:14px}
+.panel h3{font-size:15px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.panel textarea{width:100%;min-height:74px;background:var(--surface-2);border:1px solid var(--border-2);border-radius:8px;padding:9px;resize:vertical}
+.prompt{font:12.5px/1.5 ui-monospace,Menlo,monospace;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap}
+.prompt .u{color:var(--text)}
+.prompt .s{color:var(--pink)}
+.layer{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--border);font-size:13px}
+.layer:first-of-type{border-top:0}
+.layer .n{width:20px;height:20px;border-radius:6px;background:var(--surface-3);display:grid;place-items:center;font-size:12px;flex-shrink:0}
+.layer small{display:block;color:var(--faint);font-size:12px}
+.gates{display:grid;gap:6px;font-size:13px}
+.gates div{display:flex;gap:8px;align-items:center}
+.legend{position:fixed;left:0;right:0;bottom:0;height:42px;background:rgba(15,17,23,.94);border-top:1px solid var(--border);display:flex;gap:18px;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
+/* play overlay */
+.stage{position:relative;max-width:1060px;margin:18px auto;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:1px solid var(--border-2)}
+.dim{position:absolute;inset:0;background:rgba(10,11,16,.72);backdrop-filter:blur(3px);display:grid;place-items:center}
+.menu{width:340px;background:var(--surface);border:1px solid var(--border-2);border-radius:14px;padding:16px}
+.menu h3{font-size:18px;margin-bottom:12px}
+.mi{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;border-radius:9px;font-size:15px}
+.mi.on{background:var(--primary-bg);box-shadow:inset 3px 0 0 var(--primary)}
+.toast{z-index:5;position:absolute;right:16px;top:16px;width:310px;background:var(--surface);border:1px solid var(--border-2);border-radius:12px;padding:12px;display:flex;gap:10px}
+.toast .th{width:64px;height:40px;border-radius:7px;flex-shrink:0}
+</style>
+</head>
+<body class="notes">
+
+<div class="mk">
+  <b>MOCKUP · Andy Arcade</b>
+  <button data-v="shelf" class="on">Scaffale</button>
+  <button data-v="new">Nuovo gioco</button>
+  <button data-v="play">In gioco · menu</button>
+  <label><input type="checkbox" checked id="nt"> note di design</label>
+</div>
+
+<!-- ═════════════ SCAFFALE ═════════════ -->
+<section class="view on" id="v-shelf"><div class="ar">
+  <div class="ab">
+    <div class="logo"><span class="tile">🐱</span> Andy Arcade</div>
+    <span class="chip pk">2 giochi in forgiatura</span>
+    <div class="sp"></div>
+    <span class="chip">🎮 Pad 1 collegato</span>
+    <button class="btn">Comandi</button>
+    <button class="btn">Esci dall'Arcade</button>
+  </div>
+  <div class="wrap">
+    <div class="hero" style="position:relative">
+      <div class="note" style="top:-8px;left:12px">Home immersiva (TODO §6 di ARCADE_MODE_MVP): il gioco a fuoco occupa la scena; la griglia di riquadri tutti uguali diventa righe.</div>
+      <div class="cover">
+        <div class="art" style="background:linear-gradient(160deg,#1e1b4b,#7c3aed 55%,#f472b6)"></div>
+        <svg viewBox="0 0 160 90" style="position:absolute;inset:0;width:100%;height:100%;opacity:.55"><g fill="#fde68a"><rect x="20" y="60" width="30" height="4"/><rect x="62" y="48" width="26" height="4"/><rect x="100" y="36" width="34" height="4"/></g><circle cx="70" cy="40" r="5" fill="#fff"/></svg>
+        <div class="tag"><span class="chip ok">● Pubblicato</span><span class="chip">v4</span></div>
+        <div class="play"><button class="btn p lg">▶ Gioca <span class="kbd">A</span></button><button class="btn lg" style="background:rgba(15,17,23,.6)">Classifica <span class="kbd">Y</span></button><button class="btn lg" style="background:rgba(15,17,23,.6)">Modifica nel workspace</button></div>
+      </div>
+      <div class="hinfo">
+        <span class="chip pk">Platform · Pixel 16-bit</span>
+        <h1>Miagolo e le Torri di Ottone</h1>
+        <div class="meta"><span class="chip">Città a orologeria</span><span class="chip">Gatto astronauta</span><span class="chip">Twist: gravità invertita</span></div>
+        <p>Tre livelli di difficoltà crescente, salvataggi attivi. Ultima partita: ieri, 21:40.</p>
+        <div class="board"><h3>Classifica</h3>
+          <div class="brow"><b>1</b><span style="flex:1">MAX</span><span>48 210</span></div>
+          <div class="brow"><b>2</b><span style="flex:1">ELE</span><span>31 900</span></div>
+          <div class="brow"><b>3</b><span style="flex:1">GIO</span><span>12 450</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="position:relative">
+      <div class="note" style="top:-6px;left:620px;max-width:380px">I giochi in forgiatura hanno una riga loro, con il passo corrente della pipeline: non sono più riquadri grigi mescolati agli altri.</div>
+      <h2><span class="tile">⚒</span> In forgiatura <small>si gioca nel frattempo: ti avvisiamo quando è pronto</small></h2>
+      <div class="strip">
+        <div class="card"><div class="th" style="background:var(--surface-2)"><span class="badge chip pk">Generazione · 3/5</span></div><div class="bd"><div class="t">Sparatutto · Neon vettoriale</div><div class="s"><span>Stazione spaziale</span><span>~2 min</span></div><div class="bar"><i style="width:60%"></i></div></div></div>
+        <div class="card"><div class="th" style="background:var(--surface-2)"><span class="badge chip pk">Controlli · 5/5</span></div><div class="bd"><div class="t">Labirinto · Pixel 8-bit</div><div class="s"><span>Mondo di caramelle</span><span>quasi pronto</span></div><div class="bar"><i style="width:92%"></i></div></div></div>
+      </div>
+    </div>
+
+    <div class="row" style="position:relative">
+      <h2><span class="tile">★</span> I tuoi giochi <small>ordinati per ultima partita</small></h2>
+      <div class="strip">
+        <div class="card new"><div class="th"><div style="text-align:center"><div style="font-size:30px">🎲</div><div style="font-weight:650">Nuovo gioco</div><div class="s" style="justify-content:center">ruote o dado</div></div></div><div class="bd"><div class="s"><span>Premi</span><span class="kbd">START</span></div></div></div>
+        <div class="card focus"><div class="th" style="background:linear-gradient(160deg,#1e1b4b,#7c3aed 55%,#f472b6)"><span class="badge chip ok">● Online</span></div><div class="bd"><div class="t">Miagolo e le Torri di Ottone</div><div class="s"><span>Platform</span><span>48 210</span></div></div></div>
+        <div class="card"><div class="th" style="background:linear-gradient(160deg,#052e16,#16a34a 60%,#bef264)"></div><div class="bd"><div class="t">Lumaca Corazzata</div><div class="s"><span>Difesa a torri</span><span>9 300</span></div></div></div>
+        <div class="card" style="position:relative"><div class="th" style="background:linear-gradient(160deg,#1c1917,#b45309 60%,#fde68a)"><span class="badge chip bad">Non pubblicabile</span></div><div class="bd"><div class="t">Corsa del Funghetto</div><div class="s"><span>Corsa infinita</span><span>—</span></div></div>
+          <div class="note" style="top:-74px;left:-40px;max-width:300px">Lo stato del gate di conformità (AL-051) è sul riquadro: chi gioca vede subito che quella versione non si pubblica, e "Correggi" apre il workspace con l'errore già nella chat.</div></div>
+        <div class="card"><div class="th" style="background:linear-gradient(160deg,#0c4a6e,#0ea5e9 60%,#a5f3fc)"></div><div class="bd"><div class="t">Reef Runner</div><div class="s"><span>Sopravvissuto</span><span>22 040</span></div></div></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <h2><span class="tile">◆</span> Per genere <small>Platform · Puzzle · Sparatutto · Corsa</small></h2>
+      <div class="strip">
+        <div class="card"><div class="th" style="background:linear-gradient(160deg,#312e81,#6366f1)"></div><div class="bd"><div class="t">Blocchi del Castello</div><div class="s"><span>Blocchi che cadono</span><span>5 120</span></div></div></div>
+        <div class="card"><div class="th" style="background:linear-gradient(160deg,#4a044e,#c026d3)"></div><div class="bd"><div class="t">Drago in Volo</div><div class="s"><span>Volo a un tasto</span><span>77</span></div></div></div>
+        <div class="card"><div class="th" style="background:linear-gradient(160deg,#422006,#ca8a04)"></div><div class="bd"><div class="t">Minigolf delle Nuvole</div><div class="s"><span>Minigolf</span><span>14 colpi</span></div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="legend"><span><span class="kbd">←→</span> scegli</span><span><span class="kbd">A</span> gioca</span><span><span class="kbd">Y</span> classifica</span><span><span class="kbd">START</span> nuovo gioco</span><span><span class="kbd">SELECT</span> comandi</span></div>
+</div></section>
+
+<!-- ═════════════ NUOVO GIOCO ═════════════ -->
+<section class="view" id="v-new"><div class="ar">
+  <div class="ab">
+    <div class="logo"><span class="tile">🐱</span> Andy Arcade <span style="color:var(--faint);font-weight:400">/ Nuovo gioco</span></div>
+    <div class="sp"></div>
+    <button class="btn">🎲 Tira il dado <span class="kbd">X</span></button>
+    <button class="btn">Annulla <span class="kbd">B</span></button>
+  </div>
+  <div class="wrap">
+    <div class="ng">
+      <div class="wheels" style="position:relative">
+        <div class="note" style="top:-26px;left:260px;max-width:420px">Le ruote restano 5, ma ogni ruota ha anche le opzioni <i>tue</i> (bordo tratteggiato) e "+ Aggiungi": oggi sono costanti nel codice (arcadeRecipe.ts) e cambiarle richiede un rilascio.</div>
+        <div class="wh focus"><div class="hd"><span class="tile">◆</span><b>Genere</b><span>fissa meccaniche e comandi touch</span><span class="sp"></span><span class="kbd">↑↓</span></div>
+          <div class="opts"><span class="opt">Platform</span><span class="opt on">Sparatutto spaziale</span><span class="opt">Labirinto</span><span class="opt">Blocchi che cadono</span><span class="opt">Corsa infinita</span><span class="opt">Sopravvissuto</span><span class="opt">Difesa a torri</span><span class="opt">Minigolf</span><span class="opt mine">Ritmo a 4 corsie</span><span class="opt add">+ Aggiungi</span></div></div>
+        <div class="wh"><div class="hd"><span class="tile">✎</span><b>Stile</b></div>
+          <div class="opts"><span class="opt">Pixel 8-bit</span><span class="opt">Pixel 16-bit</span><span class="opt on">Vettoriale neon</span><span class="opt">Portatile verde</span><span class="opt">3D low-poly</span><span class="opt">Cabinato CRT</span><span class="opt">Carta ritagliata</span><span class="opt mine">Acquerello</span><span class="opt add">+ Aggiungi</span></div></div>
+        <div class="wh"><div class="hd"><span class="tile">⌂</span><b>Mondo</b></div>
+          <div class="opts"><span class="opt">Città al neon</span><span class="opt on">Stazione spaziale</span><span class="opt">Castello stregato</span><span class="opt">Sott'acqua</span><span class="opt">Tempio nella giungla</span><span class="opt">Regno delle nuvole</span><span class="opt add">+ Aggiungi</span></div></div>
+        <div class="wh"><div class="hd"><span class="tile">☺</span><b>Eroe</b><span>il nome lo inventa il modello</span></div>
+          <div class="opts"><span class="opt on">Gatto astronauta</span><span class="opt">Robot cuoco</span><span class="opt">Draghetto</span><span class="opt">Fantasma skater</span><span class="opt">Lumaca cavaliere</span><span class="opt mine">La mia cagnolina Zoe</span><span class="opt add">+ Aggiungi</span></div></div>
+        <div class="wh"><div class="hd"><span class="tile">↻</span><b>Twist</b></div>
+          <div class="opts"><span class="opt">Nessuno</span><span class="opt">Gravità invertita</span><span class="opt on">Il tempo scorre se ti muovi</span><span class="opt">Nebbia</span><span class="opt">Lava che sale</span><span class="opt">Sfida del giorno</span><span class="opt add">+ Aggiungi</span></div></div>
+        <div class="panel"><h3>La tua idea <span class="chip">facoltativa</span></h3><textarea placeholder="Es.: il boss finale è un frigorifero gigante, i power-up sono croccantini">i power-up sono croccantini</textarea></div>
+      </div>
+
+      <div class="side">
+        <div class="panel" style="position:relative">
+          <div class="note" style="top:10px;right:10px;max-width:190px">Trasparenza: si vede esattamente cosa riceve il modello. In bianco ciò che scegli tu, in rosa i blocchi fissi che aggiunge la piattaforma.</div>
+          <h3>Cosa riceve Andy</h3>
+          <div class="layer"><span class="n">1</span><div>Il tuo prompt<small>composto dalle ruote, lato app</small></div></div>
+          <div class="layer"><span class="n">2</span><div>Preset "Videogioco" + blocco Arcade<small>regole di giocabilità, comandi, punteggio (Superadmin → Preset)</small></div></div>
+          <div class="layer"><span class="n">3</span><div>SDK Arcade nella pagina<small>touch, pad, salvataggi, classifica: codice della piattaforma, non del modello</small></div></div>
+          <div class="prompt" style="margin-top:8px"><span class="u">Create an original, complete browser videogame for the Andy Arcade console: a vertical shoot 'em up …
+Visual style: glowing neon vector lines …
+Setting: an abandoned space station. Main character: a cat astronaut, with an original name you invent.
+Twist: enemies and bullets move only while the hero moves.
+Player's own idea: i power-up sono croccantini</span>
+<span class="s">+ ARCADE PLAYABILITY (preset) · comandi · touch: joystick, [a, b]</span></div>
+        </div>
+        <div class="panel">
+          <h3>Prima di arrivare sullo scaffale</h3>
+          <div class="gates">
+            <div><span class="chip ok">✓</span> JavaScript valido</div>
+            <div><span class="chip ok">✓</span> Conformità della consegna</div>
+            <div><span class="chip pk">→</span> Se fallisce: Andy lo corregge da solo una volta, poi te lo dice</div>
+          </div>
+        </div>
+        <button class="btn p lg" style="justify-content:center">Forgia il gioco <span class="kbd">START</span></button>
+        <div style="font-size:12.5px;color:var(--faint);text-align:center">Gira in background · circa 3–5 minuti · puoi giocare nel frattempo</div>
+      </div>
+    </div>
+  </div>
+  <div class="legend"><span><span class="kbd">↑↓</span> ruota</span><span><span class="kbd">←→</span> opzione</span><span><span class="kbd">X</span> dado</span><span><span class="kbd">START</span> forgia</span><span><span class="kbd">B</span> indietro</span></div>
+</div></section>
+
+<!-- ═════════════ IN GIOCO ═════════════ -->
+<section class="view" id="v-play"><div class="ar">
+  <div class="stage">
+    <div style="position:absolute;inset:0;background:linear-gradient(160deg,#1e1b4b,#7c3aed 55%,#f472b6)"></div>
+    <div class="dim">
+      <div class="menu" style="position:relative">
+        <div class="note" style="top:-12px;left:-250px">Pausa della shell (START/SELECT o Esc due volte): la partita resta montata sotto. È già in parte nel prodotto; qui è allineata al manuale (una sola azione primaria, voce attiva con barra a sinistra).</div>
+        <h3>Pausa</h3>
+        <div class="mi on">▶ Riprendi</div>
+        <div class="mi">🎲 Nuovo gioco</div>
+        <div class="mi">🏆 Classifica</div>
+        <div class="mi">🎮 Comandi</div>
+        <div class="mi">↩ Torna allo scaffale</div>
+      </div>
+    </div>
+    <div class="toast">
+      <div class="th" style="background:linear-gradient(160deg,#020617,#0ea5e9)"></div>
+      <div><div style="font-weight:650;font-size:14px">Pronto: "Felix e la Stazione Muta"</div>
+        <div style="font-size:12.5px;color:var(--faint);margin:2px 0 8px">Sparatutto · Vettoriale neon</div>
+        <div style="display:flex;gap:6px"><button class="btn p" style="height:30px">Gioca ora</button><button class="btn" style="height:30px">Dopo</button></div></div>
+    </div>
+  </div>
+</div></section>
+
+<script>
+document.querySelectorAll('.mk button[data-v]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.mk button[data-v]').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));
+});
+document.getElementById('nt').onchange=e=>document.body.classList.toggle('notes',e.target.checked);
+document.querySelectorAll('.opts').forEach(g=>g.addEventListener('click',e=>{const o=e.target.closest('.opt');if(!o||o.classList.contains('add'))return;g.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===o));}));
+</script>
+</body>
+</html>

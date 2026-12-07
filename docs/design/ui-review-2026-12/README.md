@@ -12,6 +12,7 @@ Open any `.html` file directly in a browser (no server needed).
 | `workspace-alt.html` | Independent alternative workspace: left rail (Chat · Versioni · Impara), floating canvas dock (Naviga/Seleziona/Modifica, devices, code), code drawer, publish popover. "▶ Simula stato" shows hidden states. |
 | `hub.html` | **Project Hub — the reference screen** for colours, sidebar and buttons. URL hash deep-links: `#dati.moduli`, `#analytics`, `#map`. |
 | `admin.html` | Superadmin console. Deep-links: `#users:1`, `#settings:notes`, `#map`. |
+| `arcade.html` | Andy Arcade proposal (2026-12-07): immersive shelf with "In forgiatura" row and conformance state on tiles, new-game wheels with personal options and a "what Andy receives" panel (prompt + preset block + SDK), pause menu with ready toast. Self-contained (copies the tokens of `mockup.css`). |
 | `mockup.css` | Shared prototype tokens and primitives (approximates the Tailwind theme). |
 | `icons.js` | Lucide icon paths + shared menu behaviour. |
 | `findhl.js` | "Cerca una funzione" find-and-highlight behaviour. |
