@@ -211,6 +211,12 @@ export function buildChatCompletionRequestBody(input: {
      * one call that decides the structure, off for the calls that merely execute it.
      */
     enableThinking?: boolean;
+    /**
+     * How much a reasoning model may think, where the provider takes it (OpenRouter's unified
+     * `reasoning.effort`; ignored elsewhere). Opt-in per call: unset, nothing is sent. "low" rather
+     * than disabling, which models with mandatory reasoning refuse with a 400.
+     */
+    reasoningEffort?: "minimal" | "low" | "medium" | "high";
     structuredOutputMode?: StructuredOutputMode;
     supportedParameters?: string[];
 }) {
@@ -227,6 +233,10 @@ export function buildChatCompletionRequestBody(input: {
             supportedParameters: input.supportedParameters,
         }),
     };
+
+    if (input.reasoningEffort && input.provider === "openrouter") {
+        body.reasoning = { effort: input.reasoningEffort };
+    }
 
     const providerHonoursThinking =
         input.provider === "siliconflow" && supportsSiliconFlowThinking(input.model);

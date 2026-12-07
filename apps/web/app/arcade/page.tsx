@@ -487,6 +487,9 @@ export default function ArcadePage() {
                 uiLanguage: lang,
                 provider: model?.provider,
                 model: model?.model,
+                // Title and story only: a short prompt and a small answer instead of the full brief
+                // (26–37 s before). "Crea" starts a run that drafts the full brief itself.
+                variant: "proposal",
             });
             if (result.projectId) proposalProjectRef.current = result.projectId;
             if (result.skipped) return null;

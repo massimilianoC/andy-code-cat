@@ -68,6 +68,8 @@ const prefillBodySchema = z.object({
     formatHint: z.string().max(50).nullable().optional(),
     /** BCP-47 UI language from the client (e.g. "it", "en"). */
     uiLanguage: z.string().min(2).max(10).optional(),
+    /** "proposal": title and story only, fast (Arcade "Sorprendimi"). Default: the full brief. */
+    variant: z.enum(["brief", "proposal"]).optional(),
 });
 
 export function createVibecoreRoutes(): Router {
@@ -297,6 +299,7 @@ export function createVibecoreRoutes(): Router {
                     model: parsed.data.model,
                     uiLanguage: parsed.data.uiLanguage,
                     continuingSessionId: req.workSession?.id ?? prefillHeaderSessionId,
+                    variant: parsed.data.variant,
                 });
 
                 // Merge, don't overwrite: `warnings` here are attachment-policy notices, while
