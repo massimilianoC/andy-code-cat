@@ -373,12 +373,10 @@ core.registerAdapter("capture", {
       const honeypot = context.values.get("pf_hp");
       if (typeof honeypot === "string" && honeypot !== "") body.hp = honeypot;
 
-      if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        setState(form, "error");
-        context.showStatus(MESSAGES.offline);
-        emit("failed", { httpStatus: 0, reason: "offline" });
-        return;
-      }
+      // navigator.onLine is not asked before sending: a browser can report "offline" while the
+      // network works (production, 2026-12-07: Chrome on macOS behind a VPN said onLine=false and the
+      // form refused to send a submission the server would have stored). It only names the cause of
+      // a request that actually failed.
       setBusy(form, true);
       setState(form, "sending");
       context.showStatus(MESSAGES.sending);
@@ -399,6 +397,12 @@ core.registerAdapter("capture", {
         setState(form, "error");
         context.showStatus(MESSAGES.timeout);
         emit("failed", { httpStatus: 0, reason: "timeout" });
+        return;
+      }
+      if (!response && typeof navigator !== "undefined" && navigator.onLine === false) {
+        setState(form, "error");
+        context.showStatus(MESSAGES.offline);
+        emit("failed", { httpStatus: 0, reason: "offline" });
         return;
       }
 
