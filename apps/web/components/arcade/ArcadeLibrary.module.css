@@ -133,6 +133,11 @@
 .brief textarea { flex: 1; resize: none; background: var(--panel); border: 1px solid var(--line); border-radius: .55em; padding: .6em .8em; font: inherit; font-size: .95em; line-height: 1.5; color: var(--text); outline: 0; }
 .brief textarea:focus { border-color: var(--pink); }
 .brief textarea::placeholder { color: var(--faint); }
+.briefLoading textarea, .briefLoading textarea::placeholder { color: transparent; }
+.briefLoading textarea { background: linear-gradient(100deg, var(--panel) 30%, var(--panel2) 50%, var(--panel) 70%) 0 0 / 300% 100%; animation: briefShimmer 1.4s linear infinite; }
+.briefStatus { position: absolute; left: .9em; top: .65em; font-size: .9em; color: var(--pink); pointer-events: none; }
+@keyframes briefShimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .briefLoading textarea { animation: none; } }
 
 /* legend: clickable, changes with the context */
 .legend { grid-area: leg; display: flex; align-items: center; justify-content: center; gap: .4em; font-size: .87em; color: var(--muted); border-top: 1px solid var(--line); background: rgba(9, 10, 16, .9); overflow: hidden; }

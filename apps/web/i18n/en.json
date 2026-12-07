@@ -1469,7 +1469,8 @@
         "sort": "order"
       },
       "exit": "Exit",
-      "new": "New"
+      "new": "New",
+      "proposing": "Andy is writing a title and a story for this combination…"
     }
   },
   "projectData": {

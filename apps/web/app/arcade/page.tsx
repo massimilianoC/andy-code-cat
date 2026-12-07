@@ -19,6 +19,8 @@ import {
 import { getToken } from "@/lib/token-store";
 import { listProjects, type Project } from "@/lib/api/projects";
 import { listBackgroundRuns, startBackgroundRun } from "@/lib/api/backgroundRuns";
+import { prefillGuidedDraft } from "@/lib/api/vibecore";
+import { isGenericProjectName } from "@andy-code-cat/contracts";
 import {
     deleteArcadeSave, getLeaderboard, getLeaderboardSummary, getPreviewSnapshot, listArcadeSaves, loadArcadeSave, putArcadeSave, submitLeaderboardScore,
 } from "@/lib/api/arcade";
@@ -427,12 +429,40 @@ export default function ArcadePage() {
 
     // One run, with the model of the model reel: the same background Vibe run as before.
     // "Surprise me" spun the reels in the composer; the surprise line leaves title and story to the run's brief.
-    const startArcadeRun = useCallback(async (prompt: string): Promise<boolean> => {
+    // "Sorprendimi": after the reels stop, Andy drafts a title and a story for the drawn recipe with
+    // the Vibe prefill the home already uses. The prefill bills a project of the caller's: the first
+    // proposal creates it, later proposals reuse it, and "Crea" hands it to the run, which turns it
+    // into the game (preset, name, versions). Abandoned, it stays as an empty "Vibe draft", as on the home.
+    const proposalProjectRef = useRef<string | null>(null);
+    const proposeGame = useCallback(async (recipe: ArcadeRecipe): Promise<{ title: string; story: string } | null> => {
+        if (!token) return null;
+        try {
+            const model = arcadeRunModel(modelChoice, providers, activeProvider);
+            const result = await prefillGuidedDraft(token, {
+                prompt: buildArcadeGamePrompt(recipe, { surprise: true }),
+                projectId: proposalProjectRef.current ?? undefined,
+                generationMode: "auto",
+                uiLanguage: lang,
+                provider: model?.provider,
+                model: model?.model,
+            });
+            if (result.projectId) proposalProjectRef.current = result.projectId;
+            if (result.skipped) return null;
+            const title = isGenericProjectName(result.draft.businessName) ? "" : result.draft.businessName.trim();
+            const story = (result.draft.projectSummary || result.draft.primaryGoal || "").trim();
+            return title || story ? { title, story } : null;
+        } catch {
+            return null;
+        }
+    }, [token, modelChoice, providers, activeProvider, lang]);
+
+    const startArcadeRun = useCallback(async (prompt: string, projectId?: string): Promise<boolean> => {
         if (!token || creating) return false;
         setCreating(true);
         try {
             const model = arcadeRunModel(modelChoice, providers, activeProvider);
-            await startBackgroundRun(token, { prompt, uiLanguage: lang, generationMode: "auto", provider: model?.provider, model: model?.model });
+            await startBackgroundRun(token, { prompt, uiLanguage: lang, generationMode: "auto", provider: model?.provider, model: model?.model, ...(projectId ? { projectId } : {}) });
+            if (projectId) proposalProjectRef.current = null;
             setNotice(t("arcade.forgingStarted"));
             await loadLibrary(token);
             return true;
@@ -444,7 +474,11 @@ export default function ArcadePage() {
         }
     }, [token, creating, lang, t, loadLibrary, modelChoice, providers, activeProvider]);
 
-    const createGame = useCallback((recipe: ArcadeRecipe, surprise: boolean) => startArcadeRun(buildArcadeGamePrompt(recipe, { surprise })), [startArcadeRun]);
+    // With Andy's proposal in the brief, the run gets that title and story as the player's idea (the
+    // surprise line would ask it to invent new ones) and the project the proposal was billed to.
+    const createGame = useCallback((recipe: ArcadeRecipe, surprise: boolean, proposed: boolean) =>
+        startArcadeRun(buildArcadeGamePrompt(recipe, { surprise: surprise && !proposed }), proposed ? proposalProjectRef.current ?? undefined : undefined),
+    [startArcadeRun]);
     // "Riprova": the failed run's own prompt (it carries the recipe and the player's idea).
     const retryRun = useCallback((run: BackgroundRunDto) => { void startArcadeRun(run.prompt); }, [startArcadeRun]);
 
@@ -705,6 +739,7 @@ export default function ArcadePage() {
                     onControls={() => { setPads(connectedPads()); setView("controls"); }}
                     onExit={() => router.push("/dashboard")}
                     onCreate={createGame}
+                    onPropose={proposeGame}
                     onRetry={retryRun}
                 />
             ) : null}

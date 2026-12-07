@@ -54,7 +54,9 @@ export interface ArcadeLibraryProps {
     onControls: () => void;
     onExit: () => void;
     /** Starts the run; true when it started (the composer then becomes the "being written" row). */
-    onCreate: (recipe: ArcadeRecipe, surprise: boolean) => Promise<boolean>;
+    onCreate: (recipe: ArcadeRecipe, surprise: boolean, proposed: boolean) => Promise<boolean>;
+    /** "Sorprendimi": Andy's title and story for the drawn recipe, or null when the call failed. */
+    onPropose?: (recipe: ArcadeRecipe) => Promise<{ title: string; story: string } | null>;
     onRetry: (run: BackgroundRunDto) => void;
 }
 
@@ -104,7 +106,7 @@ function usePhone(): boolean {
 }
 
 export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>(function ArcadeLibrary(props, ref) {
-    const { token, games, recentGames, best, writing, failed, loading, error, lang, modelOptions, modelIndex, onTurnModel, creating, onPlay, onBoard, onControls, onExit, onCreate, onRetry } = props;
+    const { token, games, recentGames, best, writing, failed, loading, error, lang, modelOptions, modelIndex, onTurnModel, creating, onPlay, onBoard, onControls, onExit, onCreate, onPropose, onRetry } = props;
     const { t } = useTranslation();
     const phone = usePhone();
     const [sort, setSort] = useState<ArcadeSort>("recent");
@@ -119,6 +121,11 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
     const [spinning, setSpinning] = useState(false);
     const [shown, setShown] = useState<number[] | null>(null); // reel positions while spinning
     const spinTimers = useRef<number[]>([]);
+    // Andy's proposal after a spin: while it is written "Crea" waits; the text it wrote is kept to
+    // know whether the brief is still Andy's (cleared when a reel is turned) or the player's.
+    const [proposing, setProposing] = useState(false);
+    const [andyBrief, setAndyBrief] = useState<string | null>(null);
+    const proposalSeq = useRef(0);
     const reelDrag = useRef<number | null>(null);
 
     useEffect(() => { setSort(loadArcadeSort()); }, []);
@@ -214,12 +221,29 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
             const at = options.findIndex((option) => option.id === current[wheel.key]);
             return { ...current, [wheel.key]: options[(at + delta + options.length) % options.length]!.id };
         });
-        // Chosen by hand: no longer a surprise.
+        // Chosen by hand: no longer a surprise, and Andy's proposal no longer matches the reels.
         setSurprise(false);
-    }, [spinning, onTurnModel]);
+        proposalSeq.current += 1;
+        setProposing(false);
+        setRecipe((current) => (andyBrief !== null && current.extra === andyBrief ? { ...current, extra: "" } : current));
+        setAndyBrief(null);
+    }, [spinning, onTurnModel, andyBrief]);
+
+    const propose = useCallback(async (target: ArcadeRecipe) => {
+        if (!onPropose) return;
+        const seq = ++proposalSeq.current;
+        setProposing(true);
+        const proposal = await onPropose(target);
+        if (seq !== proposalSeq.current) return; // a reel was turned or another spin started meanwhile
+        setProposing(false);
+        if (!proposal) return;
+        const text = [proposal.title, proposal.story].filter(Boolean).join("\n").slice(0, 600);
+        setRecipe((current) => ({ ...current, extra: text }));
+        setAndyBrief(text);
+    }, [onPropose]);
 
     const spin = useCallback(() => {
-        if (spinning || creating) return;
+        if (spinning || creating || proposing) return;
         setComposing(true);
         const target = randomArcadeRecipe();
         const goal = ARCADE_WHEELS.map((wheel) => Math.max(0, (wheel.options as readonly ArcadeOption[]).findIndex((option) => option.id === target[wheel.key])));
@@ -238,28 +262,33 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
             });
             setShown(next);
             if (done) {
-                setRecipe((current) => ({ ...target, extra: current.extra }));
+                // A brief Andy wrote for the previous spin goes; one the player wrote stays.
+                setRecipe((current) => ({ ...target, extra: andyBrief !== null && current.extra === andyBrief ? "" : current.extra }));
+                setAndyBrief(null);
                 setShown(null);
                 setSpinning(false);
                 setSurprise(true);
+                void propose({ ...target, extra: "" });
                 return;
             }
             spinTimers.current.push(window.setTimeout(step, 70));
         };
         step();
-    }, [spinning, creating, recipe]);
+    }, [spinning, creating, proposing, recipe, andyBrief, propose]);
 
     const create = useCallback(async () => {
-        if (spinning || creating) return;
-        const started = await onCreate(recipe, surprise);
+        if (spinning || creating || proposing) return;
+        const proposed = andyBrief !== null && recipe.extra.trim() !== "";
+        const started = await onCreate(recipe, surprise, proposed);
         if (started) {
             setComposing(false);
             setSurprise(false);
+            setAndyBrief(null);
             setRecipe((current) => ({ ...current, extra: "" }));
             setSheetOpen(false);
             setSel(1); // the run being written, at the top of the list
         }
-    }, [spinning, creating, onCreate, recipe, surprise]);
+    }, [spinning, creating, proposing, onCreate, recipe, surprise, andyBrief]);
 
     // ── one entry point for controller and keyboard ──────────────────────────
     const handle = useCallback((action: ArcadeAction) => {
@@ -285,8 +314,8 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
         else if (action === "y") { if (current?.kind === "game") onBoard(current.game); }
         else if (action === "select") onControls();
         else if (action === "b") onExit();
-        else if (action === "start") openComposer();
-        else if (action === "a") {
+        // Enter on the keyboard is START: it confirms the selected row, as A does (owner, 2026-12-07).
+        else if (action === "a" || action === "start") {
             if (current?.kind === "new") openComposer();
             else if (current?.kind === "game") onPlay(current.game);
             else if (current?.kind === "failed") onRetry(current.run);
@@ -431,7 +460,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
     const railChildren = listRows.flatMap((element, index) => (index === firstGame ? [<div key="sep" className={css.sep}>{t("arcade.lib.yourGames")} · {sorted.length}</div>, element] : [element]));
 
     const isComposer = row?.kind === "new";
-    const busy = spinning || creating;
+    const busy = spinning || creating || proposing;
 
     let detail: ReactNode = null;
     if (row?.kind === "game") {
@@ -572,12 +601,14 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                     </div>
                 </div>
                 <div className={css.syn}>
-                    <div className={css.brief}>
+                    <div className={`${css.brief} ${proposing ? css.briefLoading : ""}`} aria-busy={proposing}>
+                        {proposing ? <span className={css.briefStatus}>✨ {t("arcade.lib.proposing")}</span> : null}
                         <textarea
+                            readOnly={proposing}
                             value={recipe.extra}
                             maxLength={600}
                             onFocus={() => setComposing(true)}
-                            onChange={(event) => setRecipe((current) => ({ ...current, extra: event.target.value }))}
+                            onChange={(event) => { setAndyBrief(null); setRecipe((current) => ({ ...current, extra: event.target.value })); }}
                             placeholder={surprise ? t("arcade.lib.briefSurprise") : t("arcade.lib.briefPlaceholder")}
                         />
                     </div>
@@ -589,7 +620,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
 
     const legend: Array<[ArcadeAction, string, string, string?, boolean?]> = isComposer && composing
         ? [["right", "◀▶", t("arcade.lib.legend.reel")], ["down", "▲▼", t("arcade.lib.legend.turn")], ["x", "X", t("arcade.surprise"), css.kX], ["start", "START", t("arcade.create")], ["b", "B", t("arcade.library"), css.kB]]
-        : [["down", "▲▼", t("arcade.lib.legend.choose")], ["a", "A", t("arcade.play"), css.kA], ["x", "X", t("arcade.lib.legend.sort"), css.kX], ["y", "Y", t("arcade.leaderboard"), css.kY, true], ["start", "START", t("arcade.newGame")], ["select", "SELECT", t("arcade.controls"), undefined, true]];
+        : [["down", "▲▼", t("arcade.lib.legend.choose")], ["a", "A", t("arcade.play"), css.kA], ["x", "X", t("arcade.lib.legend.sort"), css.kX], ["y", "Y", t("arcade.leaderboard"), css.kY, true], ["select", "SELECT", t("arcade.controls"), undefined, true]];
 
     return (
         <div className={`${css.app} ${usingPad ? css.noCursor : ""}`} role="main">
