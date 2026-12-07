@@ -115,7 +115,86 @@ the cost unification (ledger as the only source, `kioskId`/`actorUserId` on rows
 - **Behaviour of published games in a frame** must be verified (touch controls, focus, saves via
   postMessage across origins): today the Arcade frames the snapshot as `srcdoc`, not the published URL.
 
-## 9. Decisions for the owner
+## 9. Configuration: guidelines and generators (owner, 2026-12-07)
+
+The owner's direction: a kiosk has its own guidelines (brand, brief, style) that every project born
+inside it inherits by default, managed with the project brand and style tools that already exist; and
+the Arcade's reels become a configurable generator, possibly drafted by the model from the kiosk's
+brief and brand. Answer: **abstract the configuration and the engine now, with the Arcade as their
+first instance; keep game-only code (SDK, scores, touch layouts) as Arcade capabilities; do not
+separate Kiosk from Arcade.**
+
+### 9.1 Guidelines = a guide project
+
+A kiosk points to a **guide project** (`guideProjectId`), an ordinary project the owner edits with the
+existing Project Hub: brief, moodboard (style tags, `styleNotes`, `targetBusiness`), project-scope
+brand assets (logo, palette, fonts, phrases), preset. Nothing new to design or to maintain on the UI.
+
+Every project created inside the kiosk gets `parentProjectId = guideProjectId`, and the resolvers
+gain one step:
+
+| Resolver | Today | With a parent |
+|---|---|---|
+| `ResolveBrandContext` | platform → user → project | platform → user → **parent** → project |
+| `styleContextBuilder` (moodboard) | user → project (`inheritFromUser`) | user → **parent** → project |
+| brief | project brief | parent brief as the default of the project brief |
+
+Inheritance is live (a change to the guide reaches the next generation of every item), and an item
+can override as a project overrides the user profile today. A brand asset with policy `must_use` on
+the guide is a lock. The same guide colours and logo theme the kiosk shell (CSS variables).
+
+The Arcade gets a guide project too: "always pixel art, always my mascot" becomes data instead of a
+reel choice.
+
+### 9.2 The generator: today's reels as data
+
+Today: the composer already renders the reels from a list (`ARCADE_WHEELS`), so the number of reels
+and options is data; what is hardcoded is the recipe keys, the prompt lines
+(`buildArcadeGamePrompt`), the genre's touch fields, and the prompt prefix the shell uses to
+recognise its runs. The general form:
+
+```
+GeneratorConfig {
+  id, version, kind,                     // kind: arcade | slides | site …
+  wheels: Wheel[]                        // ≤ 8 for a gamepad
+  lines: { intro, perWheel: "Visual style: {prompt}.", footer: string[], surprise }
+}
+Wheel  { key, label{it,en}, role: "format" | "content" | "style", locked?, weights? , options: Option[] } // ≤ 24 options
+Option { id, label{it,en}, prompt?,              // content: a prompt line
+         presetId?,                              // format: pins the preset (no classification guess)
+         styleTags?: {visual?, palette?, …},     // style: moodboard tags (data, not text)
+         incompatibleWith?: string[],            // honoured by the draw
+         kindData?: { touch, buttons, orientation } } // arcade only
+```
+
+- **format** wheel picks the preset (and for the Arcade the touch layout): the run gets the preset
+  pinned instead of classified.
+- **content** wheels write prompt lines, as today.
+- **style** wheels write moodboard tags, which the generation already reads; the guide's brand locks
+  them (palette `must_use` → palette wheel locked).
+- The run records `origin.generatorId` instead of relying on a prompt prefix.
+- Schema in `packages/contracts` (zod), limits enforced; the Arcade's five reels become the default
+  config `arcade-default`, with a golden test that the prompt is byte-identical to today's.
+
+### 9.3 Generators drafted by the model
+
+From the guide's brief and brand, one call proposes a `GeneratorConfig` (precedent:
+`DraftProjectTemplate`, which already drafts a preset with the model): wheels and options that fit the
+event or the product, style options limited to what the brand allows. The owner reviews it in a table
+editor (one wheel per column), regenerates a single wheel, saves. Option texts are owner-approved and
+go into the user message, never the system prompt, so editors cannot widen them. Cost: one call on the
+owner.
+
+### 9.4 Order
+
+| Step | What | Visible change | Size |
+|---|---|---|---|
+| G1 | `GeneratorConfig` schema + engine + Arcade default config, golden prompt test; preset pinning on runs | none | 2–3 d |
+| G2 | guide project + `parentProjectId` + resolver steps; Arcade guide project | Arcade games follow the owner's guidelines | 2–3 d |
+| G3 | kiosk MVP (§5) on the engine and the guide | first public kiosk | §5 |
+| G4 | model-drafted generators + table editor | owner designs a kiosk's reels from its brief | 3–4 d |
+
+## 10. Decisions for the owner
 
 1. Guests on the shelf see only **published** items (recommended: publishing is the consent to be
    public), or any active version?
