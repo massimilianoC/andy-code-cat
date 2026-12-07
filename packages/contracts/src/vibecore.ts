@@ -123,6 +123,24 @@ export interface GuidedDraft {
     outputLanguage?: string;
 }
 
+/**
+ * Words that say what a project is, not what it is called: a draft whose `businessName` is one of
+ * them (or a combination such as "Nuovo progetto", "My website") names nothing, so the project
+ * keeps its name instead of being renamed to it. Production, 2026-12-07: the prefill was told to
+ * fall back to "Project", and a Vibe game was renamed "Project".
+ */
+const GENERIC_NAME_WORDS = new Set([
+    "project", "progetto", "new", "nuovo", "nuova", "my", "mio", "mia", "il", "lo", "la", "the", "a", "un", "una",
+    "site", "sito", "website", "web", "page", "pagina", "landing", "app", "game", "gioco", "videogame", "videogioco",
+    "untitled", "senza", "titolo", "name", "nome", "brand", "business", "azienda", "company", "test", "demo", "example",
+]);
+
+export function isGenericProjectName(name: string | null | undefined): boolean {
+    const words = (name ?? "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+        .split(/[^a-z0-9]+/).filter(Boolean);
+    return words.length === 0 || words.every((word) => GENERIC_NAME_WORDS.has(word));
+}
+
 export interface VibePrefillResponse {
     draft: GuidedDraft;
     dataDashboardDraft?: DataDashboardDraft;

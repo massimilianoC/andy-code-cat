@@ -15,7 +15,7 @@ import { ScrollBlurOverlay } from "./ScrollBlurOverlay";
 import { classifyVibeIntent, getVibeConfig, prefillGuidedDraft } from "@/lib/api/vibecore";
 import { getGuidedPipelineConfig } from "@/lib/api/pipelines";
 import { createProject, deleteProject, getProjectAsset, startBackgroundRun, uploadProjectAsset, updateProject } from "@/lib/api";
-import { BACKGROUND_RUN_PROMPT_MAX_CHARS } from "@andy-code-cat/contracts";
+import { BACKGROUND_RUN_PROMPT_MAX_CHARS, isGenericProjectName } from "@andy-code-cat/contracts";
 import { ApiError } from "@/lib/api/call";
 import { getLlmProviders, type LlmProviderCatalogDto } from "@/lib/api/llm";
 import { useNotifications } from "@/lib/notifications";
@@ -814,7 +814,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                 // Rename the project with the AI-extracted business name so the launch
                 // page and brief prompt start with a clean, meaningful title.
                 const aiName = prefillResult.draft.businessName?.trim();
-                if (aiName && aiName.length >= 2) {
+                if (aiName && aiName.length >= 2 && !isGenericProjectName(aiName)) {
                     updateProject(token, projectId, { name: aiName.slice(0, 120) }).catch(() => { });
                 }
                 const draftForLaunch = {
