@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { decompilePlatformForms, stripAndyRuntime } from "@andy-code-cat/contracts";
 import type { PreviewSnapshotArtifacts } from "../../domain/entities/PreviewSnapshot";
 
 /**
@@ -42,8 +43,19 @@ export function computeArtifactContentHash(artifacts: PreviewSnapshotArtifacts):
  */
 export function canonicaliseArtifacts(artifacts: PreviewSnapshotArtifacts): PreviewSnapshotArtifacts {
     return {
-        html: (artifacts.html ?? "").replace(/\r\n/g, "\n"),
+        html: withoutPlatformDelivery((artifacts.html ?? "").replace(/\r\n/g, "\n")),
         css: (artifacts.css ?? "").replace(/\r\n/g, "\n"),
         js: (artifacts.js ?? "").replace(/\r\n/g, "\n"),
     };
+}
+
+/**
+ * What the platform adds on delivery is not content either: the runtime tag, and the forms it
+ * compiles from the manifest. Every save path goes through here, so none can store them — the
+ * visual editor saved the preview's live DOM (2026-12-07): the runtime tag plus a compiled form
+ * already marked mounted, which the published site then served as a form nobody bound, submitted
+ * natively by GET with the visitor's answers in the URL. A version holds the empty slot.
+ */
+function withoutPlatformDelivery(html: string): string {
+    return decompilePlatformForms(stripAndyRuntime(html)).html;
 }

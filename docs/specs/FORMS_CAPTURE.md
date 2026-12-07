@@ -253,3 +253,18 @@ no change.
 - `apps/api/src/application/forms/__tests__/FormCaptureRuntime.test.ts` — module selection, submit
   path only on publish, byte-separate `script.js`, browser adapter behaviour in a VM.
 - `packages/contracts/src/__tests__/forms.contract.test.ts` — settings union and submit envelope.
+
+## A version holds the slot, never the compiled form (2026-12-07)
+
+A visual-editor save stored the preview's live DOM: the runtime tag and the compiled form, already
+marked `data-pf-mounted="true"`. The published site served that form as stored, the runtime
+skipped it as mounted, and the browser submitted it natively, by GET, with the answers in the URL.
+
+- Every save path (`canonicaliseArtifacts`, used by `CreatePreviewSnapshot`) removes the runtime
+  tag and turns a compiled platform form back into `<div data-andy-form="id"></div>`
+  (`decompilePlatformForms`).
+- Delivery does the same before compiling, so a version already stored that way is served a fresh
+  form after a republish, with no data repair.
+- The runtime marks a form as bound with a JS property, which no saved copy of the DOM carries.
+- The compiled form says `method='post'`: if the runtime ever fails to bind it, a native submit
+  does not put the answers in the URL.

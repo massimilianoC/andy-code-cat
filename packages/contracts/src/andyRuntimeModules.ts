@@ -109,13 +109,16 @@ core.registerModule({
     const formsConfig = core.config().forms;
     if (!formsConfig || !formsConfig.enabled) return;
     document.querySelectorAll("form[data-pf-form-runtime='service-manifest-v1']").forEach((form) => {
-      if (form.dataset.pfMounted === "true") return;
+      // A property, not the data-pf-mounted attribute: an attribute survives in a saved copy of a
+      // mounted page and made the runtime skip a form it had never bound (2026-12-07).
+      if (form.__andyFormMounted) return;
       const definition = formsConfig.definitions.find((item) => item.id === form.dataset.pfFormId);
       const adapter = core.getAdapter(formsConfig.mode);
       if (!definition || !adapter) {
         showStatus(form, TEXT.unavailable);
         return;
       }
+      form.__andyFormMounted = true;
       form.dataset.pfMounted = "true";
       const steps = Array.from(form.querySelectorAll("[data-pf-step]"));
       let currentStep = 0;
