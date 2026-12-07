@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ARCADE_WHEELS, type ArcadeOption } from "../arcadeRecipe";
-import { ARCADE_OPTION_ICONS, ARCADE_SORTS, buildArcadeRows, keepSelection, nextArcadeSort, sortArcadeGames, type ArcadeSort } from "../library";
+import { ARCADE_OPTION_ICONS, ARCADE_SORTS, buildArcadeRows, keepSelection, nextArcadeSort, shelfGames, sortArcadeGames, type ArcadeSort } from "../library";
 
 const game = (id: string, name: string, createdAt: string) => ({ id, name, createdAt });
 const A = game("a", "Zebra Run", "2026-12-01T10:00:00Z");
@@ -42,5 +42,17 @@ describe("arcade library: rows", () => {
     it("every option of every reel has its own symbol", () => {
         const missing = ARCADE_WHEELS.flatMap((wheel) => (wheel.options as readonly ArcadeOption[]).map((option) => option.id)).filter((id) => !ARCADE_OPTION_ICONS[id]);
         expect(missing).toEqual([]);
+    });
+});
+
+describe("shelfGames", () => {
+    it("keeps games with a version, leaves out one still being written and one without a version", () => {
+        const projects = [
+            { id: "ready", activeSnapshotId: "s1" },
+            { id: "writing" }, // preset set by the run's first step, no version yet
+            { id: "writing-again", activeSnapshotId: "s0" }, // a version exists, but a first generation is in flight
+            { id: "failed" }, // failed run: shown as a failed row, not as a game
+        ];
+        expect(shelfGames(projects, [{ projectId: "writing" }, { projectId: "writing-again" }]).map((p) => p.id)).toEqual(["ready"]);
     });
 });

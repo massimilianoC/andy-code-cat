@@ -31,6 +31,7 @@ import { buildPreviewDoc } from "@/lib/preview/buildPreviewDoc";
 import { ArcadeLibrary, type ArcadeLibraryHandle } from "@/components/arcade/ArcadeLibrary";
 import { ArcadeImproveSheet, type ArcadeImproveSheetHandle } from "@/components/arcade/ArcadeImproveSheet";
 import type { ArcadeGameIssue } from "@/lib/arcade/improve";
+import { shelfGames } from "@/lib/arcade/library";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, PAUSE_ITEMS, type PauseItem } from "@/components/arcade/ArcadeSheets";
 import { ARCADE_SHELL_SOURCE, parseArcadeGameMessage, type ArcadeGameConfig } from "@/lib/arcade/arcadeRuntime";
@@ -781,7 +782,7 @@ export default function ArcadePage() {
                 <ArcadeLibrary
                     ref={libraryRef}
                     token={token}
-                    games={projects}
+                    games={shelfGames(projects, forging)}
                     recentGames={recentGames}
                     best={best}
                     writing={forging}

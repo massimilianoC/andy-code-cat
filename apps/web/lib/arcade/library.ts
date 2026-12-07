@@ -52,6 +52,20 @@ export function sortArcadeGames<T extends { id: string; name: string; createdAt:
     });
 }
 
+/**
+ * The games on the shelf: a project the run is still writing is a "being written" row, not a game —
+ * the run gives it the game preset at its first step, long before a version exists. A game is on the
+ * shelf once it has an active version and no first generation in flight. A game being improved (a
+ * workspace turn) keeps its version and stays on the shelf.
+ */
+export function shelfGames<P extends { id: string; activeSnapshotId?: string }>(
+    projects: readonly P[],
+    firstGenerationsInFlight: readonly { projectId: string }[],
+): P[] {
+    const writing = new Set(firstGenerationsInFlight.map((run) => run.projectId));
+    return projects.filter((project) => Boolean(project.activeSnapshotId) && !writing.has(project.id));
+}
+
 /** A row of the library list: the composer first, then games being written, failed runs, games. */
 export type ArcadeLibraryRow<G, R> =
     | { kind: "new" }
