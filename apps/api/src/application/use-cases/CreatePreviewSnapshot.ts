@@ -94,7 +94,11 @@ export class CreatePreviewSnapshot {
         // AL-045 — an edit that changed nothing is not a version. The base's own hash is
         // computed on the fly when it predates AL-039, so this also collapses the identical
         // saves already sitting in history rather than only guarding new ones.
-        if (parentSnapshot) {
+        // A new service manifest on the same page (a form changed, a refused form declared) is
+        // a change: the forms live in the manifest, not in the markup.
+        const manifestChanged = input.serviceManifest !== undefined
+            && JSON.stringify(input.serviceManifest) !== JSON.stringify(parentSnapshot?.serviceManifest ?? null);
+        if (parentSnapshot && !manifestChanged) {
             const parentHash = parentSnapshot.metadata?.contentHash
                 ?? computeArtifactContentHash(parentSnapshot.artifacts);
             if (parentHash === contentHash) {

@@ -23,7 +23,13 @@
  *   SectionContextOpts            — focused-edit section context options
  */
 
-import { type LlmFocusContext, type LlmStructuredResponse } from "@andy-code-cat/contracts";
+import {
+    formSlotIds,
+    formsManifestOf,
+    type LlmFocusContext,
+    type LlmStructuredResponse,
+    type ServiceManifest,
+} from "@andy-code-cat/contracts";
 import {
     extractSectionForElement,
     filterCssForSection,
@@ -178,18 +184,64 @@ export function resolveUsageWithFallback(input: {
     };
 }
 
-export type ArtifactView = { html: string; css: string; js: string };
+/**
+ * The platform services of a version: its service manifest (forms and data collections) and, when
+ * the manifest the model returned for it was refused, why. Part of the version as the model must
+ * see it: the page holds only the empty slot of a form, its fields live in the manifest.
+ */
+export type ArtifactServices = { manifest?: ServiceManifest; issues?: string[] };
+
+export type ArtifactView = { html: string; css: string; js: string; services?: ArtifactServices };
 
 /**
  * The version as the model sees it: `data-pf-id` annotations are platform attributes on stored
  * HTML (htmlIdInjector), which the model must not echo back.
  */
-export function artifactViewOf(artifacts: { html?: string; css?: string; js?: string }): ArtifactView {
+export function artifactViewOf(artifacts: { html?: string; css?: string; js?: string }, services?: ArtifactServices): ArtifactView {
     return {
         html: (artifacts.html ?? "").replace(/ data-pf-id="[^"]*"/g, ""),
         css: artifacts.css ?? "",
         js: artifacts.js ?? "",
+        ...(services && (services.manifest || services.issues?.length) ? { services } : {}),
     };
+}
+
+/**
+ * The services block of a follow-up: the current manifest, whole, and what the platform found
+ * wrong with the version's forms — a slot with no definition, the reason a manifest was refused.
+ * Without it the model sees an empty `<div data-andy-form>` and cannot know, or fix, the form
+ * (production, 2026-12-07: "fix the form" asked twice on a page whose form had been refused).
+ * Empty when the version has no slot and no manifest.
+ */
+export function buildServicesBlock(view: ArtifactView): string {
+    const manifest = view.services?.manifest;
+    const declared = new Set((formsManifestOf(manifest)?.forms ?? []).map((form) => form.id));
+    const orphans = [...new Set(formSlotIds(view.html))].filter((id) => !declared.has(id));
+    const issues = view.services?.issues ?? [];
+    if (!manifest && orphans.length === 0 && issues.length === 0) return "";
+
+    const parts: string[] = [];
+    if (manifest) {
+        parts.push([
+            "=== serviceManifest (the forms and data collections of this version; the page holds only their empty slots) ===",
+            JSON.stringify(manifest),
+            "=== end serviceManifest ===",
+        ].join("\n"));
+    }
+    const checks: string[] = [];
+    if (issues.length > 0) {
+        checks.push(`- The serviceManifest returned for this version was refused by the platform: ${issues.join("; ")}.`);
+    }
+    if (orphans.length > 0) {
+        checks.push(`- Form slot(s) ${orphans.map((id) => `'${id}'`).join(", ")} have no valid form in serviceManifest, so the page shows nothing there. Declare each form in serviceManifest with the slot's id.`);
+    }
+    parts.push([
+        "[Platform services — rules for this turn]",
+        ...checks,
+        "- A form's fields, labels, steps and messages live ONLY in serviceManifest: to change or fix a form, return serviceManifest whole (every form and collection, changed or not), never form controls in HTML or JS.",
+        "- Return serviceManifest null to keep it exactly as it is.",
+    ].join("\n"));
+    return parts.join("\n\n");
 }
 
 /**
@@ -205,6 +257,8 @@ export function buildWholeArtifactBlock(view: ArtifactView, purpose: "evolve" | 
         if (!view[file]) continue;
         parts.push(`=== ${file} ===\n${view[file]}\n=== end ${file} ===`);
     }
+    const services = buildServicesBlock(view);
+    if (services) parts.push(services);
     return parts.join("\n\n");
 }
 

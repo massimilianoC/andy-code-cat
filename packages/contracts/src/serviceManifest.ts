@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
     SITE_DATA_COLLECTIONS_JSON_SCHEMA,
     SITE_DATA_LIMITS,
+    normalizeSiteDataFields,
     normalizeSiteDataSeed,
     refineSiteDataCollections,
     siteDataCollectionDeclarationSchema,
@@ -285,13 +286,21 @@ export function collectionsOf(manifest: ServiceManifest | null | undefined): Sit
 }
 
 export type ServiceManifestParseResult =
-    | { success: true; data: ServiceManifest }
+    /** `issues`, when present: the part (forms or collections) that was refused and left out. */
+    | { success: true; data: ServiceManifest; issues?: string[] }
     | { success: false; issues: string[] };
 
+const issueList = (error: z.ZodError): string[] => error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.message}`);
+
 /**
- * Reads what the model returned: the lenient reading of applyFormAliases, lossless repairs (oversized form steps split, seed objects
- * turned into pairs, a v1 manifest carrying collections read as v2, empty parts dropped), then the
- * schema of its version. Null when nothing is declared at all.
+ * Reads what the model returned: the lenient reading of applyFormAliases and normalizeSiteDataFields,
+ * lossless repairs (oversized form steps split, seed objects turned into pairs, a v1 manifest
+ * carrying collections read as v2, empty parts dropped), then the schema of its version. Null when
+ * nothing is declared at all.
+ *
+ * Forms and collections are independent capabilities: when the manifest as a whole is refused, each
+ * part is read on its own and the valid one is kept, with the issues of the other (production,
+ * 2026-12-07: a collection error dropped a correct contact form, which left its slot empty).
  */
 export function parseServiceManifest(candidate: unknown): ServiceManifestParseResult | null {
     if (candidate === undefined || candidate === null) return null;
@@ -302,14 +311,21 @@ export function parseServiceManifest(candidate: unknown): ServiceManifestParseRe
     if (repaired.forms === null) delete repaired.forms;
     if (repaired.forms === undefined && repaired.collections === undefined) return null;
     if (repaired.collections !== undefined) {
-        repaired.collections = normalizeSiteDataSeed(repaired.collections);
+        repaired.collections = normalizeSiteDataFields(normalizeSiteDataSeed(repaired.collections));
         if (repaired.version === "service-manifest-v1") repaired.version = "service-manifest-v2";
     }
     const schema = repaired.version === "service-manifest-v2" ? serviceManifestV2Schema : serviceManifestSchema;
     const parsed = schema.safeParse(repaired);
-    return parsed.success
-        ? { success: true, data: parsed.data }
-        : { success: false, issues: parsed.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.message}`) };
+    if (parsed.success) return { success: true, data: parsed.data };
+    const issues = issueList(parsed.error);
+    if (repaired.forms === undefined || repaired.collections === undefined) return { success: false, issues };
+
+    const formsOnly = serviceManifestV2Schema.safeParse({ version: "service-manifest-v2", forms: repaired.forms });
+    const collectionsOnly = serviceManifestV2Schema.safeParse({ version: "service-manifest-v2", collections: repaired.collections });
+    if (formsOnly.success === collectionsOnly.success) return { success: false, issues };
+    return formsOnly.success
+        ? { success: true, data: formsOnly.data, issues: collectionsOnly.success ? [] : issueList(collectionsOnly.error).map((issue) => `collections.${issue}`) }
+        : { success: true, data: (collectionsOnly as { data: ServiceManifest }).data, issues: issueList(formsOnly.error).map((issue) => `forms.${issue}`) };
 }
 export type FormDefinitionV1 = z.infer<typeof formDefinitionSchema>;
 export type FormFieldV1 = z.infer<typeof formFieldSchema>;

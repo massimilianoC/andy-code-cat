@@ -33,6 +33,7 @@ import { env } from "../../config";
 import type { ConversationRepository } from "../../domain/repositories/ConversationRepository";
 import type { PromptExecutionLogRepository } from "../../domain/repositories/PromptExecutionLogRepository";
 import type { PreviewSnapshotRepository } from "../../domain/repositories/PreviewSnapshotRepository";
+import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
 import type { UserRepository } from "../../domain/repositories/UserRepository";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import { HttpError, normalizeHttpError } from "../../presentation/http/errors/httpError";
@@ -44,6 +45,7 @@ import { estimateCost } from "../llm/costPolicy";
 import { emitLlmFailureLog } from "../llm/llmFailureLog";
 import {
     artifactViewOf,
+    type ArtifactServices,
     assertArtifactContextFits,
     buildMessagesWithHistory,
     buildParseFailureStructured,
@@ -227,6 +229,14 @@ export interface TurnPersistence {
 /** Shown when a reply carries neither text nor a chat summary. */
 const EMPTY_REPLY_CONTENT = "Risposta AI generata senza testo visibile.";
 
+/** The platform services of a stored version, as the next turn hands them to the model. */
+function servicesOf(snapshot: PreviewSnapshot): ArtifactServices {
+    return {
+        ...(snapshot.serviceManifest ? { manifest: snapshot.serviceManifest } : {}),
+        ...(snapshot.metadata?.serviceManifestIssues?.length ? { issues: snapshot.metadata.serviceManifestIssues } : {}),
+    };
+}
+
 export class GenerateArtifact {
     constructor(
         private readonly resolvePromptExecution: ResolvePromptExecution,
@@ -321,7 +331,7 @@ export class GenerateArtifact {
             }
             const { html, css, js } = snapshot.artifacts;
             return html || css || js
-                ? { view: artifactViewOf(snapshot.artifacts), source: "stored-base", snapshotId: snapshot.id }
+                ? { view: artifactViewOf(snapshot.artifacts, servicesOf(snapshot)), source: "stored-base", snapshotId: snapshot.id }
                 : null;
         }
         const current = body.currentArtifacts;
@@ -340,6 +350,7 @@ export class GenerateArtifact {
         artifacts: { html: string; css: string; js: string };
         source: "stored-base" | "stored-base+unsaved" | "request";
         snapshotId?: string;
+        services?: ArtifactServices;
     } | null> {
         const request = body.currentArtifacts;
         const baseId = body.artifactBase?.parentSnapshotId;
@@ -364,6 +375,7 @@ export class GenerateArtifact {
             artifacts,
             source: unsaved.length > 0 ? "stored-base+unsaved" : "stored-base",
             snapshotId: stored.id,
+            services: servicesOf(stored),
         };
     }
 
@@ -399,7 +411,7 @@ export class GenerateArtifact {
         const followUpBase = isFocusedMode ? null : await this.resolveFollowUpBase(input.projectId, body);
         const wholeBase = followUpBase ?? (focusedBase
             ? {
-                view: artifactViewOf(focusedBase.artifacts),
+                view: artifactViewOf(focusedBase.artifacts, focusedBase.services),
                 source: focusedBase.source,
                 snapshotId: focusedBase.snapshotId,
             }
@@ -938,14 +950,18 @@ export class GenerateArtifact {
         // then has an empty slot. Say so, with the reason, instead of letting it vanish.
         const manifestIssues = result.structured?.serviceManifestIssues;
         if (manifestIssues?.length) {
+            // Forms and collections are read independently: name the part that was left out.
+            const onlyCollections = Boolean(result.structured?.serviceManifest) && manifestIssues.every((issue) => issue.startsWith("collections."));
             SystemNotifier.instance.emit({
                 projectId: input.projectId,
                 userId: input.userId,
                 audience: "both",
                 domain: "system",
                 severity: "warning",
-                title: "Modulo non valido",
-                message: `Il modello ha descritto il modulo in modo non valido, quindi non compare nella pagina (${manifestIssues[0]}). Chiedi in chat di correggere il modulo.`,
+                title: onlyCollections ? "Raccolta dati non valida" : "Modulo non valido",
+                message: onlyCollections
+                    ? `Il modello ha descritto una raccolta dati in modo non valido, quindi non è stata salvata (${manifestIssues[0]}); i moduli sono attivi. Chiedi in chat di correggere la raccolta.`
+                    : `Il modello ha descritto il modulo in modo non valido, quindi non compare nella pagina (${manifestIssues[0]}). Chiedi in chat di correggere il modulo: la prossima richiesta riceverà il motivo.`,
                 sourceEventType: "form_manifest_invalid",
                 metadata: { issues: manifestIssues },
             });
@@ -979,6 +995,7 @@ export class GenerateArtifact {
                     mediaResolution: result.mediaResolution,
                     // AL-026: the durable PromptExecutionLog id this version was produced by.
                     promptExecutionId: result.promptExecutionId,
+                    ...(manifestIssues?.length ? { serviceManifestIssues: manifestIssues.map((issue) => issue.slice(0, 300)).slice(0, 10) } : {}),
                 },
                 activate: true,
             });
@@ -1121,7 +1138,9 @@ export class GenerateArtifact {
                         js: body.currentArtifacts.js ?? "",
                     },
                 };
-                focusPatchApplied = false;
+                // A form is changed in its manifest, not in the page: a reply that carries only
+                // the manifest is an applied edit of the selected form, on the unchanged page.
+                focusPatchApplied = Boolean(parsed.parseValid && structured.serviceManifest);
                 // When the JSON parse itself failed in focused mode, craft a user-friendly reply
                 // instead of dumping the raw LLM output, and flag the error so the frontend can
                 // suggest a model switch.

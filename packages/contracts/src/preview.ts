@@ -98,6 +98,12 @@ export const previewSnapshotMetadataSchema = z.object({
      * replaced. Absent on versions written before M1 (legacy, not analysed).
      */
     artifactProfile: artifactProfileSchema.optional(),
+    /**
+     * Why the service manifest the model returned for this version was refused, in full or in
+     * part (forms or collections). The next turn on this version hands the reason to the model,
+     * so "fix the form" is not asked blind.
+     */
+    serviceManifestIssues: z.array(z.string().max(300)).max(10).optional(),
 });
 
 export const createPreviewSnapshotSchema = z.object({
