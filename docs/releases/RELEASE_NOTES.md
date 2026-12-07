@@ -10,13 +10,36 @@ database.
 
 ---
 
+## 2026.12.07.4 — Forms saved from the visual editor, real names for Vibe projects
+
+### Fixes
+
+- **Forms saved from the visual editor.** A visual-editor save stored the preview's live page: the
+  runtime tag and the contact form already compiled and marked as mounted. On the published site the
+  runtime skipped that form, and the browser submitted it by itself, by GET: nothing was saved and
+  the visitor's answers ended up in the address bar. Every save now stores the empty form slot
+  (the form is rendered from the manifest at each delivery), versions already stored that way are
+  healed when delivered, the runtime's "bound" marker can no longer be saved into a page, and the
+  compiled form declares `method='post'` as a native fallback.
+- **Vibe projects get a real name.** The brief prefill was told to fall back to "Project" when the
+  request named nothing, and the project was renamed to it. The prefill now invents a short name
+  that fits (a title for a game, a brand for a business), and a generic name ("Project", "Nuovo
+  progetto", "Sito") never renames a project.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. **Republish sites with forms** that were edited in the visual
+  editor: the form is rendered fresh from the manifest at publish.
+
+---
+
 ## 2026.12.07.3 — Forms send even when the browser says offline
 
 ### Fixes
 
 - A published form said "Sei offline" and sent nothing whenever the browser reported
-  `navigator.onLine === false`, which some browsers do on a working network (Chrome on macOS behind
-  a VPN). The submission is now always attempted; the offline message appears only when the request
+  `navigator.onLine === false`, which some browsers do on a working network (observed in Chrome on
+  macOS). The submission is now always attempted; the offline message appears only when the request
   actually fails and the device reports offline.
 
 ### Upgrade notes

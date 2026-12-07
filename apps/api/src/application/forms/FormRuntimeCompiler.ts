@@ -1,4 +1,4 @@
-import { alignFormSlots, FORM_HONEYPOT_FIELD, stripAndyRuntime } from "@andy-code-cat/contracts";
+import { alignFormSlots, decompilePlatformForms, FORM_HONEYPOT_FIELD, stripAndyRuntime } from "@andy-code-cat/contracts";
 import { usesPlatformPrivacyNotice } from "./defaultFormSettings";
 import type { AndyFormsRuntimeConfig, FormDefinitionV1, FormFieldV1, ProjectFormSettingsInput, ServiceManifestV1 } from "@andy-code-cat/contracts";
 import type {
@@ -128,7 +128,9 @@ function renderForm(form: FormDefinitionV1, settings: ProjectFormSettingsInput):
     </div>
   </fieldset>`;
     }).join("");
-    return `<form class='pf-form' ${RUNTIME_MARKER} data-pf-form-id='${escapeHtml(form.id)}' novalidate>
+    // method='post': if the runtime does not take the form over, a native submit must not put the
+    // visitor's answers in the URL (and in every access log on the way).
+    return `<form class='pf-form' ${RUNTIME_MARKER} data-pf-form-id='${escapeHtml(form.id)}' method='post' novalidate>
   <h2 class='pf-form__title'>${escapeHtml(form.title)}</h2>
   ${form.description ? `<p class='pf-form__intro'>${escapeHtml(form.description)}</p>` : ""}
   ${form.steps.length > 1 ? `<p class='pf-form__progress' aria-live='polite'>Passaggio <span data-pf-step-current>1</span> di ${form.steps.length}</p>` : ""}
@@ -308,9 +310,11 @@ export function compileConfiguredForms(
     settings: ProjectFormSettingsInput | undefined,
     context: FormRuntimeContext = {},
 ): FormRuntimeMarkupResult {
+    // A compiled form stored in a version (a visual-editor save of the preview) goes back to its
+    // slot, so it is rendered fresh from the manifest instead of being delivered as stored.
     const cleanArtifacts = {
         ...artifacts,
-        html: stripAndyRuntime(artifacts.html),
+        html: decompilePlatformForms(stripAndyRuntime(artifacts.html)).html,
         js: stripLegacyConcatenatedMailtoRuntime(artifacts.js),
     };
     if (!settings) return { artifacts: cleanArtifacts, compiledFormIds: [], formsConfig: null };

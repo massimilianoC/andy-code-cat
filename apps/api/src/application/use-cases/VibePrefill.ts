@@ -1,6 +1,6 @@
 import type { DataDashboardDraft, VibeGenerationMode, VibePrefillResponse, AttachmentMeta, FormatHint, GuidedDraft } from "@andy-code-cat/contracts";
 import { alternativeModels, describeProviderFailure, isTransientProviderStatus, proposeAlternatives } from "../llm/providerFailure";
-import { guidedLaunchSchema } from "@andy-code-cat/contracts";
+import { guidedLaunchSchema, isGenericProjectName } from "@andy-code-cat/contracts";
 import { resolvePromptTaskSettingFromConfig } from "../../domain/entities/PlatformConfig";
 import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
 import type { GetLlmCatalog } from "./GetLlmCatalog";
@@ -134,7 +134,7 @@ populates a structured project brief.
 
 Required JSON shape (return ONLY valid JSON, no markdown fences, no extra text):
 {
-  "businessName": "brand or project name (string, required)",
+  "businessName": "the name the prompt gives, or a name you invent for it (string, required)",
   "presetId": "the preset id selected by applying the CANONICAL PRESET SELECTION CONTRACT appended below (string, required)",
   "outputLanguage": "BCP-47 language code of the content to generate, e.g. 'it', 'en', 'de', 'fr' (string, required)",
   "primaryGoal": "rich structured project brief — 900 to 2200 chars when possible (string, required)",
@@ -160,7 +160,10 @@ CONTRACT appended below: it carries the full annotated catalog, the mandatory se
 procedure, and the per-preset SELECT WHEN / DO NOT SELECT WHEN clauses.
 
 Rules:
-- businessName: extract from the prompt; fall back to "Project" if unclear.
+- businessName: the name the prompt gives (brand, business, game title, event, product). When it
+  gives none, INVENT a short, distinctive name that fits the request: 1 to 4 words, in
+  outputLanguage — a title for a game, a plausible brand for a business, a headline name for a
+  presentation. Never a generic word such as "Project", "Website", "Game", "Sito" or "Progetto".
 - presetId: apply the CANONICAL PRESET SELECTION CONTRACT below. Choose the MOST SPECIFIC
   preset whose SELECT WHEN clause is satisfied and whose DO NOT SELECT WHEN clause is not.
   A game or XR preset requires concrete mechanic evidence (procedure STEP 2) — animation,
@@ -288,7 +291,8 @@ function defaultDataDashboardDraft(prompt: string, attachmentMeta?: AttachmentMe
  * of the five-field regex recovery that used to discard everything else.
  */
 function mapParsedToDraft(parsed: Record<string, unknown>, prompt: string, uiLanguage: string | undefined, classifierPreset: string): GuidedDraft {
-    const businessName = typeof parsed.businessName === "string" && parsed.businessName.trim()
+    // A generic word ("Project") names nothing: read as missing, so the project is not renamed to it.
+    const businessName = typeof parsed.businessName === "string" && parsed.businessName.trim() && !isGenericProjectName(parsed.businessName)
         ? parsed.businessName.trim().slice(0, 120)
         : prompt.trim().slice(0, 64) || "Project";
 
@@ -433,7 +437,7 @@ export function parsePrefillResponse(raw: string, prompt: string, uiLanguage?: s
         if (hasPartial) {
             const partialPresetId = resolvePrefillPresetId(partialPresetRaw, classifierPreset);
             const recoveredDraft: GuidedDraft = {
-                businessName: (partialName ? unescape(partialName) : "").trim().slice(0, 120) || prompt.trim().slice(0, 64) || "Project",
+                businessName: (partialName && !isGenericProjectName(unescape(partialName)) ? unescape(partialName) : "").trim().slice(0, 120) || prompt.trim().slice(0, 64) || "Project",
                 presetId: partialPresetId,
                 primaryGoal: (partialGoal ? unescape(partialGoal) : "").trim().slice(0, 3000) || prompt.trim().slice(0, 500) || "Modern web project.",
                 audience: (partialAudience ? unescape(partialAudience) : "").trim().slice(0, 1000) || "General audience.",
