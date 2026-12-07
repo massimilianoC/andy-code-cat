@@ -58,6 +58,10 @@ export interface ArcadeLibraryProps {
     /** "Sorprendimi": Andy's title and story for the drawn recipe, or null when the call failed. */
     onPropose?: (recipe: ArcadeRecipe) => Promise<{ title: string; story: string } | null>;
     onRetry: (run: BackgroundRunDto) => void;
+    /** Games with a workspace turn running on them ("Migliora questo gioco" or the chat). */
+    improving?: ReadonlySet<string>;
+    /** Opens "Migliora questo gioco" for a game. */
+    onImprove?: (project: Project) => void;
 }
 
 const MODEL_REEL = ARCADE_WHEELS.length;
@@ -106,7 +110,7 @@ function usePhone(): boolean {
 }
 
 export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>(function ArcadeLibrary(props, ref) {
-    const { token, games, recentGames, best, writing, failed, loading, error, lang, modelOptions, modelIndex, onTurnModel, creating, onPlay, onBoard, onControls, onExit, onCreate, onPropose, onRetry } = props;
+    const { token, games, recentGames, best, writing, failed, loading, error, lang, modelOptions, modelIndex, onTurnModel, creating, onPlay, onBoard, onControls, onExit, onCreate, onPropose, onRetry, improving, onImprove } = props;
     const { t } = useTranslation();
     const phone = usePhone();
     const [sort, setSort] = useState<ArcadeSort>("recent");
@@ -449,7 +453,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                 <Thumb project={game} className={css.th!} />
                 <span className={css.tx}>
                     <span className={css.t}><span>{game.name}</span>{isNewGame(game, recentGames, now) ? <span className={css.nb}>{t("arcade.newBadge")}</span> : null}</span>
-                    <span className={css.s}><i>{fmtDate(game.createdAt)}</i> · {classic ? t("arcade.chip.classic") : t("arcade.chip.sdk", { major: artifact!.sdk })}{tag ? <> <em>#{tag}</em></> : null}</span>
+                    <span className={css.s}><i>{fmtDate(game.createdAt)}</i> · {classic ? t("arcade.chip.classic") : t("arcade.chip.sdk", { major: artifact!.sdk })}{improving?.has(game.id) ? <> · <em>✨ {t("arcade.improve.chip")}</em></> : tag ? <> <em>#{tag}</em></> : null}</span>
                 </span>
                 <span className={`${css.r} ${top ? css.gold : ""}`}>{top ? `🏆 ${fmtNum(top.best.score)}` : ""}</span>
                 <button type="button" data-pill className={css.get}>{t("arcade.lib.play")}</button>
@@ -488,6 +492,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                         <h2 className={css.tt}>{game.name}</h2>
                         <div className={css.chips}>
                             {isNewGame(game, recentGames, now) ? <span className={`${css.chip} ${css.chipPk}`}>{t("arcade.newBadge")}</span> : null}
+                            {improving?.has(game.id) ? <span className={`${css.chip} ${css.chipPk}`}>✨ {t("arcade.improve.chip")}</span> : null}
                             {game.publishedUrl ? <span className={`${css.chip} ${css.chipOk}`}>● {t("arcade.lib.published")}</span> : null}
                             <span className={css.chip}>{classic ? t("arcade.chip.classic") : t("arcade.chip.sdk", { major: artifact!.sdk })}</span>
                             {artifact?.capabilities.includes("saves") ? <span className={css.chip}>💾 {t("arcade.chip.saves")}</span> : null}
@@ -498,6 +503,10 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                     <div className={css.acts}>
                         <button type="button" className={`${css.btn} ${css.btnP}`} onClick={() => onPlay(game)}>▶ {t("arcade.play")} <span className={`${css.k} ${css.kA}`}>A</span></button>
                         <button type="button" className={css.btn} onClick={() => onBoard(game)}>{t("arcade.leaderboard")} <span className={`${css.k} ${css.kY}`}>Y</span></button>
+                        {onImprove ? (
+                            <button type="button" className={`${css.btn} ${css.btnS}`} disabled={improving?.has(game.id)} onClick={() => onImprove(game)}
+                                title={t("arcade.improve.eyebrow")}>✨ {t("arcade.improve.button")}</button>
+                        ) : null}
                     </div>
                 </div>
                 <div className={css.syn}>{game.siteMeta?.synopsis ? game.siteMeta.synopsis : null}</div>

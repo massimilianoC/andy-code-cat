@@ -1408,7 +1408,8 @@
       "restart": "Restart",
       "leaderboard": "Leaderboard",
       "fullscreen": "Full screen",
-      "shelf": "Back to the shelf"
+      "shelf": "Back to the shelf",
+      "improve": "Improve this game"
     },
     "initialsControls": "START / Enter saves · A / Space next letter · B previous letter · SELECT / Esc skips",
     "exitGame": "Exit the game",
@@ -1471,6 +1472,37 @@
       "exit": "Exit",
       "new": "New",
       "proposing": "Andy is writing a title and a story for this combination…"
+    },
+    "improve": {
+      "eyebrow": "Improve this game",
+      "button": "Improve",
+      "chip": "Being improved",
+      "sub": "Write or dictate what to change. Andy does it in the background, as if you wrote it in the project's chat.",
+      "quick": "Quick reports",
+      "suggest": {
+        "tooHard": "It is too hard",
+        "tooEasy": "It is too easy",
+        "controls": "The controls are awkward",
+        "moreLevels": "I'd like more levels",
+        "graphics": "The graphics could be nicer",
+        "bug": "There is a bug"
+      },
+      "placeholder": "E.g. the jump is too short, on level 2 the enemies are too fast…",
+      "mic": "Dictate the report",
+      "micStop": "Stop dictation",
+      "measured_one": "{{count}} problem measured during the game",
+      "measured_other": "{{count}} problems measured during the game",
+      "measuredNote": "I'm adding it to the report, so Andy fixes it.",
+      "send": "Send to Andy",
+      "sending": "Sending…",
+      "note": "Uses AI credit. The new version arrives by itself: meanwhile you can keep playing.",
+      "started": "Andy is improving “{{name}}”: the new version will arrive here by itself.",
+      "ready": "“{{name}}” has been improved: there is a new version.",
+      "heading": "🎮 Report from the Arcade:",
+      "measuredHeading": "Measured during the game:",
+      "hungLine": "the game froze (no frame for a few seconds)",
+      "line": "line {{line}}",
+      "onlyMeasured": "Fix the problems measured during the game."
     }
   },
   "projectData": {

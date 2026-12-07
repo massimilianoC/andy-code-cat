@@ -1408,7 +1408,8 @@
       "restart": "Ricomincia",
       "leaderboard": "Classifica",
       "fullscreen": "Schermo intero",
-      "shelf": "Esci allo scaffale"
+      "shelf": "Esci allo scaffale",
+      "improve": "Migliora questo gioco"
     },
     "initialsControls": "START / Invio salva · A / Spazio lettera successiva · B lettera precedente · SELECT / Esc salta",
     "exitGame": "Esci dal gioco",
@@ -1471,6 +1472,37 @@
       "exit": "Esci",
       "new": "Nuovo",
       "proposing": "Andy sta scrivendo titolo e storia per questa combinazione…"
+    },
+    "improve": {
+      "eyebrow": "Migliora questo gioco",
+      "button": "Migliora",
+      "chip": "In miglioramento",
+      "sub": "Scrivi o detta cosa cambiare. Andy lo fa in background, come se lo scrivessi nella chat del progetto.",
+      "quick": "Segnalazioni rapide",
+      "suggest": {
+        "tooHard": "È troppo difficile",
+        "tooEasy": "È troppo facile",
+        "controls": "I controlli sono scomodi",
+        "moreLevels": "Vorrei più livelli",
+        "graphics": "La grafica può essere più curata",
+        "bug": "C'è un bug"
+      },
+      "placeholder": "Es. il salto è troppo corto, al livello 2 i nemici sono troppo veloci…",
+      "mic": "Detta la segnalazione",
+      "micStop": "Ferma la dettatura",
+      "measured_one": "{{count}} problema rilevato durante la partita",
+      "measured_other": "{{count}} problemi rilevati durante la partita",
+      "measuredNote": "lo aggiungo alla segnalazione, così Andy lo corregge.",
+      "send": "Invia ad Andy",
+      "sending": "Invio…",
+      "note": "Consuma credito AI. La nuova versione arriva da sola: intanto puoi continuare a giocare.",
+      "started": "Andy sta migliorando «{{name}}»: la nuova versione arriva qui da sola.",
+      "ready": "«{{name}}» è stato migliorato: c'è una nuova versione.",
+      "heading": "🎮 Segnalazione dall'Arcade:",
+      "measuredHeading": "Rilevato durante la partita:",
+      "hungLine": "il gioco si è bloccato (nessun fotogramma per alcuni secondi)",
+      "line": "riga {{line}}",
+      "onlyMeasured": "Correggi i problemi rilevati durante la partita."
     }
   },
   "projectData": {

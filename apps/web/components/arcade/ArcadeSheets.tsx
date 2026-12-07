@@ -62,9 +62,9 @@ export function ArcadeLeaderboardSheet(props: {
     );
 }
 
-export type PauseItem = "resume" | "restart" | "leaderboard" | "fullscreen" | "shelf";
-export const PAUSE_ITEMS: PauseItem[] = ["resume", "restart", "leaderboard", "fullscreen", "shelf"];
-const PAUSE_ICONS: Record<PauseItem, string> = { resume: "▶", restart: "↻", leaderboard: "🏆", fullscreen: "⛶", shelf: "◀" };
+export type PauseItem = "resume" | "restart" | "leaderboard" | "improve" | "fullscreen" | "shelf";
+export const PAUSE_ITEMS: PauseItem[] = ["resume", "restart", "leaderboard", "improve", "fullscreen", "shelf"];
+const PAUSE_ICONS: Record<PauseItem, string> = { resume: "▶", restart: "↻", leaderboard: "🏆", improve: "✨", fullscreen: "⛶", shelf: "◀" };
 
 export function ArcadePauseMenu({ title, focus, onChoose, hint }: { title: string; focus: number; onChoose: (item: PauseItem) => void; hint?: string }) {
     const { t } = useTranslation();

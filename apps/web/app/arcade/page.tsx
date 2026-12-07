@@ -29,6 +29,8 @@ import { inputGuardPassed, scoreEntryCommand } from "@/lib/arcade/scoreEntry";
 import { ARCADE_HANG_AFTER_MS, ARCADE_MAX_REPORTED_ERRORS } from "@andy-code-cat/contracts";
 import { buildPreviewDoc } from "@/lib/preview/buildPreviewDoc";
 import { ArcadeLibrary, type ArcadeLibraryHandle } from "@/components/arcade/ArcadeLibrary";
+import { ArcadeImproveSheet, type ArcadeImproveSheetHandle } from "@/components/arcade/ArcadeImproveSheet";
+import type { ArcadeGameIssue } from "@/lib/arcade/improve";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, PAUSE_ITEMS, type PauseItem } from "@/components/arcade/ArcadeSheets";
 import { ARCADE_SHELL_SOURCE, parseArcadeGameMessage, type ArcadeGameConfig } from "@/lib/arcade/arcadeRuntime";
@@ -113,6 +115,14 @@ export default function ArcadePage() {
     const [sheet, setSheet] = useState<Sheet | null>(null);
     const [ready, setReady] = useState<{ projectId: string; name: string } | null>(null);
     const forgingIds = useRef<Set<string>>(new Set());
+    // "Migliora questo gioco": the open report, the turns improving a game, and what the last game
+    // of each project measured (errors, a freeze), kept after leaving it for a report from the shelf.
+    const [improve, setImprove] = useState<{ project: Project; issues: ArcadeGameIssue[]; hung: boolean } | null>(null);
+    const improveRef = useRef<ArcadeImproveSheetHandle>(null);
+    const [improving, setImproving] = useState<Set<string>>(new Set());
+    const improvingRuns = useRef<Map<string, string>>(new Map()); // run id → project id
+    const lastSession = useRef<Map<string, { issues: ArcadeGameIssue[]; hung: boolean }>>(new Map());
+    const [improved, setImproved] = useState<{ projectId: string; name: string } | null>(null);
 
     // Play
     const [game, setGame] = useState<Project | null>(null);
@@ -173,7 +183,16 @@ export default function ArcadePage() {
                 listBackgroundRuns(tok, 20),
                 getLeaderboardSummary(tok).catch(() => ({ games: [] as LeaderboardProjectSummaryDto[] })),
             ]);
-            setProjects(all.filter(isArcadeProject));
+            const games = all.filter(isArcadeProject);
+            setProjects(games);
+            // Workspace turns on a game ("Migliora questo gioco", or a chat message in the workspace).
+            const gameIds = new Set(games.map((project) => project.id));
+            const turns = recent.filter((run) => run.kind === "turn" && gameIds.has(run.projectId));
+            const doneTurn = turns.find((run) => run.status === "done" && improvingRuns.current.has(run.id));
+            if (doneTurn) setImproved({ projectId: doneTurn.projectId, name: games.find((g) => g.id === doneTurn.projectId)?.name ?? "" });
+            const liveTurns = turns.filter((run) => !isTerminal(run));
+            improvingRuns.current = new Map(liveTurns.map((run) => [run.id, run.projectId]));
+            setImproving(new Set(liveTurns.map((run) => run.projectId)));
             const arcadeRuns = recent.filter((run) => run.prompt.startsWith(ARCADE_PROMPT_PREFIX));
             // A run that was forging and is now done: tell the player, wherever they are.
             const landed = arcadeRuns.find((run) => run.status === "done" && forgingIds.current.has(run.id));
@@ -192,14 +211,15 @@ export default function ArcadePage() {
     useEffect(() => { if (token) void loadLibrary(token); }, [token, loadLibrary]);
 
     const forging = useMemo(() => runs.filter((run) => !isTerminal(run)), [runs]);
+    const improvingAny = improving.size > 0;
     const failedRecently = useMemo(() => runs.filter((run) => run.status === "failed").slice(0, 2), [runs]);
 
     // While a game is being made, refresh the shelf until it lands (also while playing another one).
     useEffect(() => {
-        if (!token || !forging.length) return;
+        if (!token || (!forging.length && !improvingAny)) return;
         const timer = window.setInterval(() => void loadLibrary(token), 8000);
         return () => window.clearInterval(timer);
-    }, [token, forging.length, loadLibrary]);
+    }, [token, forging.length, improvingAny, loadLibrary]);
 
     const postToGame = useCallback((message: Record<string, unknown>) => {
         frameRef.current?.contentWindow?.postMessage({ source: ARCADE_SHELL_SOURCE, ...message }, "*");
@@ -239,6 +259,7 @@ export default function ArcadePage() {
     }, []);
 
     const backToLibrary = useCallback(() => {
+        if (game) lastSession.current.set(game.id, { issues: gameErrors, hung });
         resetGameWatch();
         void leaveFullscreen();
         setView("library");
@@ -249,7 +270,7 @@ export default function ArcadePage() {
         setPendingScore(null);
         setSheet(null);
         if (token) void loadLibrary(token);
-    }, [token, loadLibrary, resetGameWatch]);
+    }, [token, loadLibrary, resetGameWatch, game, gameErrors, hung]);
 
     const restartGame = useCallback(() => {
         resetGameWatch();
@@ -292,9 +313,10 @@ export default function ArcadePage() {
         if (item === "resume") resumeGame();
         if (item === "restart") restartGame();
         if (item === "leaderboard" && game) void showBoard(game, "pause");
+        if (item === "improve" && game) setImprove({ project: game, issues: gameErrors, hung });
         if (item === "fullscreen") void (document.fullscreenElement ? leaveFullscreen() : enterFullscreen());
         if (item === "shelf") backToLibrary();
-    }, [resumeGame, restartGame, game, showBoard, backToLibrary]);
+    }, [resumeGame, restartGame, game, showBoard, backToLibrary, gameErrors, hung]);
 
     const sendKey = useCallback((action: ArcadeAction, down: boolean) => {
         const code = ACTION_KEY[action];
@@ -500,6 +522,10 @@ export default function ArcadePage() {
 
     // One input handler for keyboard and gamepad, per view.
     const handleAction = useCallback((action: ArcadeAction) => {
+        if (improve) {
+            if (action === "start" || action === "b") improveRef.current?.handle(action);
+            return;
+        }
         if (sheet) {
             if (action === "a" || action === "start") sheetPrimary();
             if (action === "b" || action === "select") sheetClose();
@@ -536,11 +562,11 @@ export default function ArcadePage() {
                 if (action === "b" || action === "select") resumeGame();
             }
         }
-    }, [sheet, sheetPrimary, sheetClose, view,
+    }, [improve, sheet, sheetPrimary, sheetClose, view,
         remap, pendingScore, initialsSlot, submitScore, skipScore, paused, pauseFocus, choosePause, resumeGame, hung, restartGame, backToLibrary]);
 
     // Gamepad: in a running game, forward to the frame (SELECT opens the pause menu); everywhere else, drive the menus.
-    const inGame = view === "play" && pendingScore === null && !sheet && !paused && !hung;
+    const inGame = view === "play" && pendingScore === null && !sheet && !paused && !hung && !improve;
     useArcadeGamepad({
         enabled: !remap,
         onPress: (action) => {
@@ -721,6 +747,36 @@ export default function ArcadePage() {
                 </div>
             ) : null}
 
+            {improved ? (
+                <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 items-center gap-3 rounded-2xl border-2 border-solid border-pink-400 bg-black/90 px-4 py-3 shadow-[0_0_30px_rgba(244,114,182,0.35)]">
+                    <span className="flex-1 text-sm sm:text-base">✨ {t("arcade.improve.ready", { name: improved.name })}</span>
+                    {view !== "play" && projects.some((project) => project.id === improved.projectId) ? (
+                        <button type="button" onClick={() => { const target = projects.find((project) => project.id === improved.projectId); setImproved(null); if (target) void openGame(target); }}
+                            className="min-h-10 rounded-lg border-0 bg-pink-400 px-3 text-sm font-bold text-black">{t("arcade.playNow")}</button>
+                    ) : null}
+                    <button type="button" onClick={() => setImproved(null)} aria-label={t("arcade.close")} className="h-10 w-10 rounded-lg border-0 bg-slate-800 text-slate-200">✕</button>
+                </div>
+            ) : null}
+
+            {improve && token ? (
+                <ArcadeImproveSheet
+                    ref={improveRef}
+                    token={token}
+                    projectId={improve.project.id}
+                    gameName={improve.project.name}
+                    lang={lang}
+                    issues={improve.issues}
+                    hung={improve.hung}
+                    onClose={() => setImprove(null)}
+                    onSent={(runId) => {
+                        improvingRuns.current.set(runId, improve.project.id);
+                        setImproving((current) => new Set(current).add(improve.project.id));
+                        setNotice(t("arcade.improve.started", { name: improve.project.name }));
+                        setImprove(null);
+                    }}
+                />
+            ) : null}
+
             {view === "library" ? (
                 <ArcadeLibrary
                     ref={libraryRef}
@@ -742,6 +798,8 @@ export default function ArcadePage() {
                     onControls={() => { setPads(connectedPads()); setView("controls"); }}
                     onExit={() => router.push("/dashboard")}
                     onCreate={createGame}
+                    improving={improving}
+                    onImprove={(project) => setImprove({ project, ...(lastSession.current.get(project.id) ?? { issues: [], hung: false }) })}
                     onPropose={proposeGame}
                     onRetry={retryRun}
                 />

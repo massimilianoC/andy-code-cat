@@ -54,6 +54,7 @@ import { ModelChip } from "@/components/dashboard-v2/ModelChip";
 import { KpiStrip } from "@/components/dashboard-v2/KpiStrip";
 import { DashboardTabs } from "@/components/dashboard-v2/DashboardTabs";
 import { ProjectCardV2 } from "@/components/dashboard-v2/ProjectCardV2";
+import { ArcadeImproveSheet } from "@/components/arcade/ArcadeImproveSheet";
 
 type DashTab = "projects" | "templates" | "usage" | "guide";
 
@@ -113,12 +114,14 @@ function pushRecentId(id: string) {
 
 export default function DashboardPage() {
     const router = useRouter();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const [token, setToken] = useState<string | null>(null);
     const [checkingAuth, setCheckingAuth] = useState(true);
     const [projects, setProjects] = useState<Project[]>([]);
     // Project Hub opened from a card (gear → INFO, data badge → DATI).
     const [hubProject, setHubProject] = useState<{ project: Project; location: HubLocation } | null>(null);
+    // "Migliora questo gioco" from a game's card: the same report and background turn as in the Arcade.
+    const [improveProject, setImproveProject] = useState<Project | null>(null);
     const [recentIds, setRecentIds] = useState<string[]>([]);
     const [newProjectName, setNewProjectName] = useState("");
     const [createOpen, setCreateOpen] = useState(false);
@@ -497,6 +500,7 @@ export default function DashboardPage() {
         onCopyPrompt: handleCopyPrompt,
         onOpenSettings: (project: Project) => setHubProject({ project, location: { tab: "info" } }),
         onOpenData: (project: Project) => setHubProject({ project, location: { tab: "dati" } }),
+        onImprove: (project: Project) => setImproveProject(project),
     };
     const templateOf = (p: Project) => {
         const preset = presetCatalog.find((item) => item.id === p.presetId);
@@ -862,6 +866,21 @@ export default function DashboardPage() {
             </Dialog>
 
             {/* Toast notifications */}
+            {improveProject && token ? (
+                <ArcadeImproveSheet
+                    token={token}
+                    projectId={improveProject.id}
+                    gameName={improveProject.name}
+                    lang={i18n.language?.startsWith("en") ? "en" : "it"}
+                    issues={[]}
+                    hung={false}
+                    onClose={() => setImproveProject(null)}
+                    onSent={() => {
+                        showToast(t("arcade.improve.started", { name: improveProject.name }), true);
+                        setImproveProject(null);
+                    }}
+                />
+            ) : null}
             {toast && (
                 <div
                     className={`fixed bottom-16 right-5 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all ${

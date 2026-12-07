@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import {
-    AlertTriangle, ClipboardCopy, Copy, Database, ExternalLink, FileText, Globe, Info, MoreHorizontal, Settings, Trash2,
+    AlertTriangle, ClipboardCopy, Copy, Database, ExternalLink, FileText, Globe, Info, MoreHorizontal, Settings, Sparkles, Trash2,
 } from "lucide-react";
 import type { Project } from "@/lib/api";
 import { ownerSiteLink } from "@/app/workspace/features/header/publishUrl";
@@ -13,6 +13,7 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { isArcadeProject } from "@/lib/arcade/arcadeRecipe";
 import { relativeTime } from "./format";
 import { useProjectPreview } from "./useProjectPreview";
 
@@ -37,6 +38,8 @@ export interface ProjectCardV2Props {
     onDuplicate: (project: Project) => void;
     onDelete: (project: Project) => void;
     onCopyPrompt: (project: Project, what: "userPrompt" | "brief") => void;
+    /** "Migliora questo gioco" (ARCADE_LIBRARY_REVIEW.md §9): offered on Arcade games with a version. */
+    onImprove?: (project: Project) => void;
 }
 
 /**
@@ -45,7 +48,7 @@ export interface ProjectCardV2Props {
  * the classic ProjectCard: open, published site, settings (Hub), data, duplicate, copy prompt,
  * copy brief, delete; details: template, versions, SDK/forms/capabilities, cost, created, prompt.
  */
-export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpenData, onDuplicate, onDelete, onCopyPrompt }: ProjectCardV2Props) {
+export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpenData, onDuplicate, onDelete, onCopyPrompt, onImprove }: ProjectCardV2Props) {
     const { t, i18n } = useTranslation();
     const { imageUrl, legacyHtml, promptExcerpt, snapCount } = useProjectPreview(project);
     const gradient = GRADIENTS[gradientIndex(project.id)];
@@ -117,6 +120,9 @@ export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpe
                         <DropdownMenuItem className="gap-2" onSelect={() => onOpen(project)}><ExternalLink className="h-4 w-4 text-faint" />{t("card.menu.open")}</DropdownMenuItem>
                         {siteHref ? (
                             <DropdownMenuItem className="gap-2" onSelect={() => window.open(siteHref, "_blank", "noopener,noreferrer")}><Globe className="h-4 w-4 text-faint" />{t("dashboardV2.card.openSite")}</DropdownMenuItem>
+                        ) : null}
+                        {onImprove && isArcadeProject(project) && project.activeSnapshotId ? (
+                            <DropdownMenuItem className="gap-2" onSelect={() => onImprove(project)}><Sparkles className="h-4 w-4 text-faint" />{t("arcade.improve.eyebrow")}</DropdownMenuItem>
                         ) : null}
                         <DropdownMenuItem className="gap-2" onSelect={() => onOpenSettings(project)}><Settings className="h-4 w-4 text-faint" />{t("card.menu.settings")}</DropdownMenuItem>
                         <DropdownMenuItem className="gap-2" onSelect={() => onOpenData(project)}><Database className="h-4 w-4 text-faint" />{t("card.menu.openData")}</DropdownMenuItem>

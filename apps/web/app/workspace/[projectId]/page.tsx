@@ -154,6 +154,7 @@ import { PreviewDock, type CanvasMode } from "@/components/workspace-v2/PreviewD
 import { CODE_LAYOUT_DEFAULT, CODE_LAYOUT_STORAGE_KEY, currentCodeLayout, parseCodeLayout, splitOrientation, type CodeLayout } from "@/components/workspace-v2/codeLayout";
 import { ComposerModelChip } from "@/components/workspace-v2/ComposerModelChip";
 import { OpenSiteButton } from "@/components/workspace-v2/OpenSiteButton";
+import { buildWorkspaceTurnRequest, defaultChatModel, FALLBACK_CHAT_DEFAULTS } from "@/lib/workspace/workspaceTurnRequest";
 import { clearSession, getRoles } from "@/lib/token-store";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
@@ -320,16 +321,7 @@ function WorkspacePageContent() {
     const [promptConfigVersion, setPromptConfigVersion] = useState<string>("v1");
     // Chat defaults are driven by the backend (GET /llm/prompt-config).
     // Clients must never hardcode these values — always use what the backend returns.
-    const [chatDefaults, setChatDefaults] = useState<LlmChatDefaults>({
-        temperature: 0.4,
-        pipelineRole: "dialogue",
-        capability: "chat",
-        historyMaxMessages: 12,
-        historyMessageMaxChars: 2000,
-        maxCompletionTokens: 8000,
-        attachmentMaxFiles: 10,
-        attachmentMaxTotalBytes: 100 * 1024 * 1024,
-    });
+    const [chatDefaults, setChatDefaults] = useState<LlmChatDefaults>(FALLBACK_CHAT_DEFAULTS);
     const maxChatAttachments = Math.max(1, chatDefaults.attachmentMaxFiles ?? 10);
     const [thinkingText, setThinkingText] = useState("");
     const [draftAnswer, setDraftAnswer] = useState("");
@@ -718,19 +710,10 @@ function WorkspacePageContent() {
                 const providers = r.providers.filter((p) => p.isActive);
                 setProvidersCatalog(providers);
 
-                const defaultProvider = providers.find((p) => p.provider === r.activeProvider) ?? providers[0];
-                if (!defaultProvider) {
-                    setSelectedProvider("");
-                    setSelectedModel("");
-                    return;
-                }
-
-                setSelectedProvider(defaultProvider.provider);
-                const defaultModel =
-                    defaultProvider.models.find((m) => m.isActive && m.isDefault && m.role === "dialogue") ??
-                    defaultProvider.models.find((m) => m.isActive && m.isDefault) ??
-                    defaultProvider.models.find((m) => m.isActive);
-                setSelectedModel(defaultModel?.id ?? "");
+                // The same default as a turn started outside the workspace (startProjectChatTurn).
+                const initial = defaultChatModel(providers, r.activeProvider);
+                setSelectedProvider(initial?.provider ?? "");
+                setSelectedModel(initial?.model ?? "");
             })
             .catch(() => {
                 setProvidersCatalog([]);
@@ -2430,27 +2413,7 @@ function WorkspacePageContent() {
                 throw new Error("Conversation ID not available");
             }
 
-            // Build a compact conversation history for the backend.
-            // Long conversations and full artifact payloads can push the request over the
-            // provider/validation budget, so we always keep only a small, recent memory window.
-            const historyMaxMessages = Math.max(2, Math.min(chatDefaults.historyMaxMessages ?? 8, inspectMode ? 6 : 8));
-            const historyMessageMaxChars = Math.max(300, Math.min(chatDefaults.historyMessageMaxChars ?? 1200, inspectMode ? 900 : 1200));
-            const history = (activeConv?.messages ?? [])
-                .filter((m): m is MessageDto & { role: "user" | "assistant" } =>
-                    m.role === "user" || m.role === "assistant"
-                )
-                .slice(-historyMaxMessages)
-                .map((m) => {
-                    if (m.role === "assistant") {
-                        const s = m.metadata?.chatStructured;
-                        const compact = s
-                            ? [s.summary, ...(s.bullets ?? [])].filter(Boolean).join(" | ")
-                            : m.content;
-                        return { role: "assistant" as const, content: compact.trim().slice(0, historyMessageMaxChars) };
-                    }
-                    return { role: "user" as const, content: m.content.trim().slice(0, historyMessageMaxChars) };
-                })
-                .filter((m) => m.content.length > 0);
+            // The conversation's recent memory is built with the request (buildWorkspaceTurnRequest).
 
             // WP1 step 2 (SESSION_TRACING_EXECUTION_PLAN.md (retired)) — activeBaselineSnapshot
             // is the sole source of the artifact sent as the base of the next generation. See
@@ -2551,24 +2514,22 @@ function WorkspacePageContent() {
                 result: (id) => getBackgroundRunResult(token, id),
                 cancel: (id) => cancelBackgroundRun(token, id),
             };
-            const turnRequest = {
+            const turnRequest = buildWorkspaceTurnRequest({
                 message: content,
-                assetIds: attachedAssetIds.length > 0 ? attachedAssetIds : undefined,
-                provider: dispatchProviderId || undefined,
-                model: dispatchModel || undefined,
-                capability: chatDefaults.capability,
-                pipelineRole: chatDefaults.pipelineRole,
-                temperature: chatDefaults.temperature,
-                // Fallback source for Layer L when the project has no persisted output
-                // language; the backend still prioritises project.outputLanguage over this.
-                uiLanguage: i18n.language?.split("-")[0] || undefined,
-                history,
+                conversationId: convId,
+                // The conversation as it was before this message (the closure's state).
+                previousMessages: activeConv?.messages ?? [],
+                chatDefaults,
+                provider: dispatchProviderId,
+                model: dispatchModel,
+                uiLanguage: i18n.language?.split("-")[0],
+                artifactBase,
+                assetIds: attachedAssetIds,
                 currentArtifacts,
                 focusContext,
-                pipelineRunId: pipelineRunIdRef.current || undefined,
-                conversationId: convId,
-                artifactBase,
-            };
+                pipelineRunId: pipelineRunIdRef.current,
+                focused: inspectMode,
+            });
             const onTurnUpdate = (run: BackgroundRunDto) => {
                 if (run.progress?.previewText) setDraftAnswer(run.progress.previewText);
                 if (run.progress) setTurnGeneratedChars(run.progress.generatedChars);
