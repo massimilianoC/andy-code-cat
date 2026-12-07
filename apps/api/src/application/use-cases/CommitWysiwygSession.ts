@@ -1,60 +1,58 @@
 import type { WysiwygEditSession } from "../../domain/entities/WysiwygEditSession";
 import type { WysiwygEditSessionRepository } from "../../domain/repositories/WysiwygEditSessionRepository";
-import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
-import type { CreatePreviewSnapshot } from "./CreatePreviewSnapshot";
+import { HttpError } from "../../presentation/http/errors/httpError";
+import type { CommitArtifactVersion, RuntimePreviewSnapshot } from "./CommitArtifactVersion";
 
 export class CommitWysiwygSession {
     constructor(
         private readonly wysiwygRepo: WysiwygEditSessionRepository,
-        /**
-         * AL-031 — the WYSIWYG commit used to write to the snapshot repository directly,
-         * which made it a second save path for artifact versions: it produced versions with
-         * no contentHash (AL-039), it could not suppress a no-op save (AL-045), and it wrote
-         * two metadata keys through an `as` cast that the artifact contract never declared.
-         * It goes through the one write path now. A second way to persist a version is an
-         * architectural change, not a shortcut.
-         */
-        private readonly createPreviewSnapshot: CreatePreviewSnapshot,
+        private readonly commitArtifactVersion: Pick<CommitArtifactVersion, "execute">,
     ) { }
 
     /**
-     * 1. Loads the session (must be active, in the project scope).
-     * 2. Creates a new PreviewSnapshot from the session's current artefacts.
-     *    - parentSnapshotId → originSnapshotId (the seed this edit branched from)
-     *    - finishReason → 'wysiwyg-edit-light'
-     *    - wysiwygSessionId stored in metadata for full audit trail
-     * 3. Activates the new snapshot for the conversation.
-     * 4. Marks the session as committed.
+     * Commits the session's working copy as a new version, through the one version pipeline every
+     * other edit takes (AL-047): `CommitArtifactVersion` — ingestion, repair, stable ids, form
+     * activation, scan, thumbnail. It used to call `CreatePreviewSnapshot` directly and skip all of
+     * that, which is how a serialised preview was stored as a version (2026-12-07).
      *
-     * When the edit changed nothing, step 2 returns the origin version unchanged (AL-045)
-     * and the session commits against it — the user still leaves edit mode looking at the
-     * version they were editing, history simply does not gain a duplicate of it.
+     * When the edit changed nothing, the origin comes back with `created: false` (AL-045).
      */
     async execute(input: {
         sessionId: string;
         projectId: string;
+        userId: string;
         description?: string;
         baseContentHash?: string;
-    }): Promise<{ session: WysiwygEditSession; snapshot: PreviewSnapshot; created: boolean } | null> {
+    }): Promise<{ session: WysiwygEditSession; snapshot: RuntimePreviewSnapshot; created: boolean } | null> {
         const session = await this.wysiwygRepo.findById(input.sessionId, input.projectId);
         if (!session || session.status !== "active") return null;
+        if (session.engine !== "ops-v1") {
+            throw new HttpError("Edit session predates the source-based editor", {
+                statusCode: 409,
+                code: "WYSIWYG_SESSION_OUTDATED",
+                userMessage: "Questa sessione di modifica è di una versione precedente dell'editor. Riapri la modifica visuale.",
+            });
+        }
 
-        const { snapshot, created } = await this.createPreviewSnapshot.execute({
+        const { snapshot, created } = await this.commitArtifactVersion.execute({
             projectId: session.projectId,
-            conversationId: session.conversationId,
-            parentSnapshotId: session.originSnapshotId,
-            baseContentHash: input.baseContentHash,
-            artifacts: {
-                html: session.currentHtml,
-                css: session.currentCss,
-                js: session.currentJs,
+            userId: input.userId,
+            request: {
+                conversationId: session.conversationId,
+                parentSnapshotId: session.originSnapshotId,
+                baseContentHash: input.baseContentHash,
+                artifacts: {
+                    html: session.currentHtml,
+                    css: session.currentCss,
+                    js: session.currentJs,
+                },
+                metadata: {
+                    finishReason: "wysiwyg-edit-light",
+                    wysiwygSessionId: session.id,
+                    wysiwygDescription: input.description,
+                },
+                activate: true,
             },
-            metadata: {
-                finishReason: "wysiwyg-edit-light",
-                wysiwygSessionId: session.id,
-                wysiwygDescription: input.description,
-            },
-            activate: true,
         });
 
         const committed = await this.wysiwygRepo.commit(

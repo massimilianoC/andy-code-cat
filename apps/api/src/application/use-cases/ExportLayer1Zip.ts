@@ -20,6 +20,7 @@ import { SystemNotifier } from "../services/SystemNotifier";
 import type { ProjectFormSettings } from "../../domain/entities/Project";
 import { prepareArtifactServices } from "../platform-runtime/prepareArtifactServices";
 import { assertGeneratedJavaScriptSyntax } from "../artifacts/generatedJavaScriptSyntax";
+import { assertArtifactConformance } from "../artifacts/checkArtifactConformance";
 import type { ProjectDataRegistry } from "../projectData/ProjectDataRegistry";
 import { buildProjectDataDump, type ProjectDataDump } from "../projectData/projectDataDump";
 import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
@@ -485,6 +486,7 @@ export class ExportLayer1Zip {
         // same runtime bundle as a publish, with the `kit` transport — forms and saves go to the
         // kit's own server when it runs, and are refused with a visible notice when it does not.
         assertGeneratedJavaScriptSyntax(snapshot.artifacts.js);
+        assertArtifactConformance(snapshot.artifacts, snapshot.serviceManifest);
         const exportedAt = new Date();
         const formRuntime = prepareArtifactServices({
             artifacts: snapshot.artifacts,

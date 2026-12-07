@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import type { Collection, Filter } from "mongodb";
 import { getDb } from "../db/mongo";
+import type { WysiwygEditOp } from "@andy-code-cat/contracts";
 import type { WysiwygEditSession } from "../../domain/entities/WysiwygEditSession";
 import type { WysiwygEditSessionRepository } from "../../domain/repositories/WysiwygEditSessionRepository";
 
@@ -15,6 +16,8 @@ interface WysiwygEditSessionDocument {
     currentHtml: string;
     currentCss: string;
     currentJs: string;
+    engine?: "ops-v1";
+    ops?: WysiwygEditOp[];
     committedSnapshotId?: string;
     operationCount: number;
     status: "active" | "committed";
@@ -59,6 +62,8 @@ export class MongoWysiwygEditSessionRepository implements WysiwygEditSessionRepo
             currentHtml: input.currentHtml,
             currentCss: input.currentCss,
             currentJs: input.currentJs,
+            engine: "ops-v1",
+            ops: [],
             operationCount: 0,
             status: "active",
             createdAt: now,
@@ -79,6 +84,7 @@ export class MongoWysiwygEditSessionRepository implements WysiwygEditSessionRepo
             conversationId,
             originSnapshotId,
             status: "active",
+            engine: "ops-v1",
         } as Filter<WysiwygEditSessionDocument>);
         return doc ? toEntity(doc) : null;
     }
@@ -95,18 +101,17 @@ export class MongoWysiwygEditSessionRepository implements WysiwygEditSessionRepo
     async saveState(
         sessionId: string,
         projectId: string,
-        html: string,
-        css: string,
-        js: string
+        state: { ops: WysiwygEditOp[]; html: string; css: string; js: string },
     ): Promise<WysiwygEditSession | null> {
         const col = await this.col();
         const result = await col.findOneAndUpdate(
-            { _id: sessionId, projectId, status: "active" } as Filter<WysiwygEditSessionDocument>,
+            { _id: sessionId, projectId, status: "active", engine: "ops-v1" } as Filter<WysiwygEditSessionDocument>,
             {
                 $set: {
-                    currentHtml: html,
-                    currentCss: css,
-                    currentJs: js,
+                    ops: state.ops,
+                    currentHtml: state.html,
+                    currentCss: state.css,
+                    currentJs: state.js,
                     updatedAt: new Date(),
                 },
                 $inc: { operationCount: 1 },

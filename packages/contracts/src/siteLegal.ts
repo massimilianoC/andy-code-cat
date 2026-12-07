@@ -23,6 +23,13 @@ export const SITE_POLICY_EXPORT_FILE = "legal.html";
 
 const LEGAL_TAG = /<a\b([^>]*?\bdata-andy-legal\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*)>/gi;
 const STRIPPED = /\s(?:href|target|rel)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/gi;
+/** What the preview adds to make the link inert: delivery, never source (and never on a published site). */
+const PREVIEW_TITLE = "Informativa disponibile sul sito pubblicato";
+const PREVIEW_ONLY = new RegExp(String.raw`\s(?:title\s*=\s*"${PREVIEW_TITLE}"|aria-disabled\s*=\s*"true")`, "gi");
+
+function sourceAttributes(attributes: string): string {
+    return attributes.replace(STRIPPED, "").replace(PREVIEW_ONLY, "");
+}
 
 function sectionOf(raw: string): SiteLegalSection {
     const value = raw.trim().toLowerCase();
@@ -37,12 +44,23 @@ export function applySiteLegalLinks(html: string, base: string | null): string {
     if (!/data-andy-legal/i.test(html)) return html;
     return html.replace(LEGAL_TAG, (_tag, attributes: string, dq?: string, sq?: string, bare?: string) => {
         const section = sectionOf(dq ?? sq ?? bare ?? "");
-        const rest = attributes.replace(STRIPPED, "");
+        const rest = sourceAttributes(attributes);
         const anchor = section === "all" ? "" : `#${section}`;
         return base
             ? `<a${rest} href="${base}${anchor}" target="_blank" rel="noopener">`
-            : `<a${rest} href="#" title="Informativa disponibile sul sito pubblicato" aria-disabled="true">`;
+            : `<a${rest} href="#" title="${PREVIEW_TITLE}" aria-disabled="true">`;
     });
+}
+
+/**
+ * The inverse of applySiteLegalLinks: every `data-andy-legal` link back to its source form, with no
+ * address and nothing the preview added. Before 2026.12.07.5 the preview's `title` and
+ * `aria-disabled` survived a save, piled up on each one, and reached the published site, where a
+ * working link was announced as disabled.
+ */
+export function stripSiteLegalLinks(html: string): string {
+    if (!/data-andy-legal/i.test(html)) return html;
+    return html.replace(LEGAL_TAG, (_tag, attributes: string) => `<a${sourceAttributes(attributes)}>`);
 }
 
 /** Appended to the preset layer of every generation (systemPromptLayers.buildPresetLayerFromPreset). */

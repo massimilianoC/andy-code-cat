@@ -1,3 +1,4 @@
+import type { WysiwygEditOp } from "@andy-code-cat/contracts";
 import type { WysiwygEditSession } from "../entities/WysiwygEditSession";
 
 export interface WysiwygEditSessionRepository {
@@ -10,8 +11,9 @@ export interface WysiwygEditSessionRepository {
         currentCss: string;
         currentJs: string;
     }): Promise<WysiwygEditSession>;
+    // Sessions are created with engine "ops-v1" and no edits.
 
-    /** Return an existing active session for the same project/conversation/snapshot, if any. */
+    /** Return an existing active "ops-v1" session for the same project/conversation/snapshot, if any. */
     findActive(
         projectId: string,
         conversationId: string,
@@ -22,16 +24,14 @@ export interface WysiwygEditSessionRepository {
     findById(sessionId: string, projectId: string): Promise<WysiwygEditSession | null>;
 
     /**
-     * Persist the latest working HTML/CSS/JS state (autosave).
+     * Persist the session's edits and the working copy derived from them.
      * Increments operationCount.
      * Returns null if sessionId not found or already committed.
      */
     saveState(
         sessionId: string,
         projectId: string,
-        html: string,
-        css: string,
-        js: string
+        state: { ops: WysiwygEditOp[]; html: string; css: string; js: string },
     ): Promise<WysiwygEditSession | null>;
 
     /**
