@@ -1,6 +1,8 @@
-# Andy Code Cat
+<p align="center">
+  <img src="docs/brand/andy.gif" width="144" height="120" alt="Andy, the 8-bit cat, licking a paw and then typing on a typewriter">
+</p>
 
-![Andy Code Cat](docs/brand/andy.jpg)
+<h1 align="center">Andy Code Cat</h1>
 
 > **Open-source AI builder for websites, multi-page sites and browser games.**  
 > Turn a plain-language idea into a published site with working forms, its own data and anonymous
@@ -19,29 +21,29 @@
 
 ## What's New
 
-Highlights of the latest releases (2026.11.30 – 2026.12.01.22); details and upgrade notes in the
+Highlights of the latest releases (2026.12.02 – 2026.12.07); details and upgrade notes in the
 [release notes](docs/releases/RELEASE_NOTES.md).
 
-- **Multi-page sites and one platform runtime.** The `website-multipage` template; routing, menus,
-  forms, data lists, Arcade and statistics come from one platform script (`window.Andy`), the same
-  file in previews, published sites and the ZIP.
-- **Project Hub.** INFO, MEDIA, DATI, ANALYTICS and BRIEF in one place: form submissions as
-  tables with filters, CSV/Excel export, an export register and GDPR access and erasure requests;
-  the owner's records (news, catalogue, events) that sites list on their pages.
-- **Owner e-mail.** Each form submission can e-mail the owner, sent by the worker with retries; the
-  data table shows whether and when the notice went out.
-- **Anonymous statistics.** Visits, sources, pages, form outcomes and JavaScript errors of each
-  published site, no cookies; visits opened from Andy count as internal. One Refresh button and an
-  opt-in live mode on the home usage dashboard and in the hub.
-- **A policy page per site.** Privacy, cookies, statistics and AI-generated content, written from
-  what the site actually does and naming nobody; the model links it with `data-andy-legal`, the ZIP
-  carries it as `legal.html`.
-- **Better context for the model.** Follow-up turns see the whole current version; data files
-  (CSV, Excel, JSON, XML, SQL) become a per-column digest; Vibe auto-mode accepts attachments.
-- **Export kit.** The ZIP holds the site, an optional data dump and, when needed, a zero-dependency
-  Node server that receives forms and saves.
-- **Clean documentation.** One current set of documents in English; superseded plans, reports and
-  hand-off notes were removed from the repository (git history keeps them).
+- **Accessible sites.** A WCAG layer in the generation prompt and Andy's own accessibility
+  companion for visitors (text size, contrast, text spacing, readable font, stop animations,
+  highlighted links). The superadmin can switch both on by default for every new project, Vibe and
+  auto-mode included. No third-party widget.
+- **A new interface, behind a switch.** New home, workspace (rail, versions panel, preview dock with
+  Preview | Code | Prompt), Project Hub sidebar with a Costs section, superadmin console in Italian,
+  phone layouts. Try it from the header or with `?ui=beta`; the classic interface stays the default
+  for now.
+- **The model you see is the model that runs.** The whole Vibe pipeline (brief, generation) uses
+  the model shown in the box, *Automatico* included; a provider failure is named, with the other
+  active models to try.
+- **Forms that survive the model's mistakes.** The form description is read leniently; a wrong data
+  collection no longer drops the form beside it; follow-ups and focused edits see the form
+  definition and why it was refused, so "fix the form" works.
+- **Focused edits on the whole version.** Picking an element sends the whole stored version, with
+  the same context-size check as ordinary follow-ups.
+- **Images never break a generation.** A missing image becomes a neutral placeholder, replaceable
+  one by one; stock searches use English queries.
+- **Clearer errors and history.** A validation error names the field and the rule; two versions of
+  a project never share a number; returning from a project scrolls its card into view.
 
 ## What Andy Code Cat Helps You Do
 
@@ -54,6 +56,7 @@ Highlights of the latest releases (2026.11.30 – 2026.12.01.22); details and up
 | Working forms and data | Forms store submissions for the owner and notify by e-mail; sites can list the owner's own records (products, events, news); everything is visible, filterable and exportable in the **project hub** |
 | Anonymous statistics | Visits, sources, pages, form outcomes and JavaScript errors of each published site — no cookies, no identifiers; your usage and AI cost per model on the home page |
 | Publishing and export | Each site on its own address (subdomain or path), a policy page written from what the site does, or a ZIP with an optional zero-dependency server for forms and saves |
+| Accessible sites | A WCAG layer in generation and a visitor accessibility companion (text size, contrast, spacing, readable font, stop animations), per project or on by default |
 | Learn from the result | **Didactic Mode** explains the generated code in topics and quizzes, and answers questions about it |
 | Open architecture | Self-hosted stack, multi-provider LLM support |
 

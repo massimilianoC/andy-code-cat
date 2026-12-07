@@ -9,6 +9,8 @@ import { TYPING_FRAME_MS, typingHoldMs } from "@/lib/andy/andyTiming";
  * until the final PNG sprite sheet exists (§9): "idle" sits, blinks, swishes the tail and licks a
  * paw; "typing" types on a typewriter while a generation runs. The pixel palette is brand art
  * (docs/brand/andy.jpg), not UI colour, which is why it lives here and not in the theme tokens.
+ * The README's docs/brand/andy.gif is rendered from this draw(): after changing the frames, run
+ * `node scripts/make-andy-gif.mjs apps/web/components/brand/AndySprite.tsx docs/brand/andy.gif`.
  */
 
 const PALETTE: Record<string, string> = {
