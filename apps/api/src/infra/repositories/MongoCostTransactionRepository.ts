@@ -11,6 +11,7 @@ import type {
     PagedResult,
     AdminCostFilter,
 } from "../../domain/repositories/ICostTransactionRepository";
+import { DELETED_USER_ID } from "../../domain/repositories/ICostTransactionRepository";
 import type { CostTransaction, CostSourceRef } from "../../domain/entities/CostTransaction";
 
 const COLLECTION = "cost_transactions";
@@ -317,10 +318,13 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         );
     }
 
-    async deleteByProject(projectId: string, userId: string): Promise<number> {
+    async anonymizeUser(userId: string): Promise<number> {
         const db = await getDb();
         const col = db.collection<CostTransactionDocument>(COLLECTION);
-        const result = await col.deleteMany({ projectId, userId } as unknown as Document);
-        return result.deletedCount ?? 0;
+        const result = await col.updateMany(
+            { userId } as unknown as Document,
+            { $set: { userId: DELETED_USER_ID, anonymizedAt: new Date() } } as Document,
+        );
+        return result.modifiedCount ?? 0;
     }
 }

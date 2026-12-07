@@ -29,7 +29,8 @@ process.env.STORAGE_ADAPTER = "local";
 process.env.CORS_ORIGIN = "https://app.example.test";
 
 /** Collections that are meant to outlive the account (audit trails). */
-const KEPT = new Set(["admin_audit_logs", "execution_logs"]);
+// cost_transactions is kept too, without the person: asserted on its own below.
+const KEPT = new Set(["admin_audit_logs", "execution_logs", "cost_transactions"]);
 
 let mongod: MongoMemoryServer;
 let app: Express;
@@ -147,6 +148,11 @@ describe("account deletion", () => {
         expect(res.body).toMatchObject({ deleted: true, projectsDeleted: 1 });
 
         expect(await residue(seeded)).toEqual([]);
+        // The money spent stays in the ledger, without the person (COST_TRANSACTION_LEDGER_SPEC.md).
+        const ledger = await db.collection("cost_transactions").find({ projectId: seeded.projectId }).toArray();
+        expect(ledger.length).toBeGreaterThan(0);
+        expect(ledger.every((row) => row.userId === "deleted-user")).toBe(true);
+        expect(await db.collection("cost_transactions").countDocuments({ userId: { $in: [seeded.userId, seeded.user] } })).toBe(0);
         expect((await request(app).get(`/p/${seeded.publishId}/`)).status).toBe(404);
         expect((await request(app).get(`/${seeded.slug}/`)).status).toBe(404);
 
@@ -186,6 +192,8 @@ describe("account deletion", () => {
         }
         expect(fs.existsSync(path.join(DATA_DIR, `uploads/${seeded.userId}/${seeded.projectId}`))).toBe(false);
         expect(fs.existsSync(path.join(DATA_DIR, `www/${seeded.publishId}`))).toBe(false);
+        // The cost ledger outlives the project, still the owner's: the link to the project is broken on purpose.
+        expect(await db.collection("cost_transactions").countDocuments({ projectId: seeded.projectId, userId: seeded.userId })).toBe(1);
         // The account itself is not touched by a project deletion.
         expect(await db.collection("users").countDocuments({ _id: seeded.user })).toBe(1);
     });

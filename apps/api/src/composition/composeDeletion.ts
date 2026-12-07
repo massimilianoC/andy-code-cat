@@ -20,7 +20,6 @@ import { MongoPromptExecutionLogRepository } from "../infra/repositories/MongoPr
 import { MongoConversationRepository } from "../infra/repositories/MongoConversationRepository";
 import { MongoWorkSessionRepository } from "../infra/repositories/MongoWorkSessionRepository";
 import { MongoPipelineRunRepository } from "../infra/repositories/MongoPipelineRunRepository";
-import { MongoCostTransactionRepository } from "../infra/repositories/MongoCostTransactionRepository";
 import { MongoPreviewSnapshotRepository } from "../infra/repositories/MongoPreviewSnapshotRepository";
 import { MongoMediaResolutionTraceRepository } from "../infra/repositories/MongoMediaResolutionTraceRepository";
 import { MongoVibeIntakeRepository } from "../infra/repositories/MongoVibeIntakeRepository";
@@ -34,6 +33,7 @@ import { MongoBrandAssetRepository } from "../infra/repositories/MongoBrandAsset
 import { MongoLlmPromptConfigRepository } from "../infra/repositories/MongoLlmPromptConfigRepository";
 import { MongoBackgroundRunRepository } from "../infra/repositories/MongoBackgroundRunRepository";
 import { MongoExportRepository } from "../infra/repositories/MongoExportRepository";
+import { MongoCostTransactionRepository } from "../infra/repositories/MongoCostTransactionRepository";
 import { MongoSiteDeploymentRepository } from "../infra/repositories/MongoSiteDeploymentRepository";
 import { getFileStorage } from "../infra/storage/StorageFactory";
 
@@ -46,7 +46,6 @@ export function deleteProjectDependencies(): Required<DeleteProjectDependencies>
         conversations: new MongoConversationRepository(),
         workSessions: new MongoWorkSessionRepository(),
         pipelineRuns: new MongoPipelineRunRepository(),
-        costTransactions: new MongoCostTransactionRepository(),
         previewSnapshots: new MongoPreviewSnapshotRepository(),
         mediaResolutionTraces: new MongoMediaResolutionTraceRepository(),
         vibeIntakes: new MongoVibeIntakeRepository(),
@@ -89,6 +88,7 @@ export function composeDeleteUser(): DeleteUser {
         exports: new MongoExportRepository(),
         backgroundRuns: new MongoBackgroundRunRepository(),
         serviceApiKeys: new MongoServiceApiKeyRepository(),
+        costTransactions: new MongoCostTransactionRepository(),
         fileStorage: getFileStorage(),
     });
 }

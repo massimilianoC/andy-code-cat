@@ -1,3 +1,4 @@
+import type { ICostTransactionRepository } from "../../../domain/repositories/ICostTransactionRepository";
 import type { UserRepository } from "../../../domain/repositories/UserRepository";
 import type { ProjectRepository } from "../../../domain/repositories/ProjectRepository";
 import type { SessionRepository } from "../../../domain/repositories/SessionRepository";
@@ -27,6 +28,8 @@ export interface DeleteUserDependencies {
     exports: ExportRepository;
     backgroundRuns: BackgroundRunRepository;
     serviceApiKeys: ServiceApiKeyRepository;
+    /** The cost ledger: anonymized, never deleted (ICostTransactionRepository.anonymizeUser). */
+    costTransactions: Pick<ICostTransactionRepository, "anonymizeUser">;
     fileStorage: IFileStorage;
 }
 
@@ -58,7 +61,8 @@ export class AccountDeletionIncompleteError extends Error {
  *    stays, blocked, and the deletion can be repeated: every step is idempotent.
  *
  * Kept on purpose: the superadmin audit log (`admin_audit_logs`) and the TTL-bound
- * `execution_logs`, which exist to outlive the actions they record.
+ * `execution_logs`, which exist to outlive the actions they record, and the cost ledger
+ * (`cost_transactions`), whose rows stay with the person removed (`userId` → `deleted-user`).
  */
 export class DeleteUser {
     constructor(private readonly deps: DeleteUserDependencies) {}
@@ -99,6 +103,7 @@ export class DeleteUser {
             ["exports", () => d.exports.deleteByUser(targetUserId)],
             ["background runs", () => d.backgroundRuns.deleteByUser(targetUserId)],
             ["service keys", () => d.serviceApiKeys.deleteByUser(targetUserId)],
+            ["cost ledger (anonymized)", () => d.costTransactions.anonymizeUser(targetUserId)],
             // Again at the end: a refresh that raced the first revocation leaves no session behind.
             ["sessions", () => d.sessions.deleteAllByUserId(targetUserId)],
         ]);

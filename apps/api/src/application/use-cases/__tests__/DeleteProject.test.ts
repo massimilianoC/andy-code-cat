@@ -6,7 +6,6 @@ import type { PromptExecutionLogRepository } from "../../../domain/repositories/
 import type { ConversationRepository } from "../../../domain/repositories/ConversationRepository";
 import type { WorkSessionRepository } from "../../../domain/repositories/WorkSessionRepository";
 import type { PipelineRunRepository } from "../../../domain/repositories/PipelineRunRepository";
-import type { ICostTransactionRepository } from "../../../domain/repositories/ICostTransactionRepository";
 import type { PreviewSnapshotRepository } from "../../../domain/repositories/PreviewSnapshotRepository";
 import type { MediaResolutionTraceRepository } from "../../../domain/repositories/MediaResolutionTraceRepository";
 import type { VibeIntakeRepository } from "../../../domain/repositories/VibeIntakeRepository";
@@ -149,7 +148,6 @@ function countingRepo(count = 0) {
 
 const ZERO_COUNTS = {
     journalRows: 0,
-    costTransactions: 0,
     conversations: 0,
     workSessions: 0,
     pipelineRuns: 0,
@@ -200,7 +198,6 @@ describe("DeleteProject", () => {
         const repo = projectRepo();
         const moodboard = moodboardRepo();
         const journal = countingRepo(3) as unknown as PromptExecutionLogRepository;
-        const cost = countingRepo(2) as unknown as ICostTransactionRepository;
         const conversations = countingRepo(1) as unknown as ConversationRepository;
         const workSessions = countingRepo(4) as unknown as WorkSessionRepository;
         const pipelineRuns = countingRepo(1) as unknown as PipelineRunRepository;
@@ -233,7 +230,6 @@ describe("DeleteProject", () => {
             conversations,
             workSessions,
             pipelineRuns,
-            costTransactions: cost,
             previewSnapshots,
             mediaResolutionTraces: mediaTraces,
             vibeIntakes,
@@ -259,7 +255,7 @@ describe("DeleteProject", () => {
         expect(storage.deleteProjectFiles).toHaveBeenCalledWith(USER_ID, PROJECT_ID);
         expect(moodboard.deleteByProjectId).toHaveBeenCalledWith(PROJECT_ID);
 
-        for (const owned of [journal, cost, conversations, workSessions, pipelineRuns, vibeIntakes, zeroEffort, projectAssets, brandAssets, backgroundRuns, exports]) {
+        for (const owned of [journal, conversations, workSessions, pipelineRuns, vibeIntakes, zeroEffort, projectAssets, brandAssets, backgroundRuns, exports]) {
             expect((owned as unknown as { deleteByProject: ReturnType<typeof vi.fn> }).deleteByProject).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
         }
         for (const byProject of [previewSnapshots, mediaTraces, publishHistory, wysiwyg, didactic, didacticQna, siteDeployments]) {
@@ -270,7 +266,6 @@ describe("DeleteProject", () => {
 
         expect(result).toEqual({
             journalRows: 3,
-            costTransactions: 2,
             conversations: 1,
             workSessions: 4,
             pipelineRuns: 1,
@@ -312,15 +307,15 @@ describe("DeleteProject", () => {
     it("keeps the project row when a record purge fails, runs the other purges, and names the failed step", async () => {
         const repo = projectRepo();
         const journal = { deleteByProject: failing() } as unknown as PromptExecutionLogRepository;
-        const cost = countingRepo(2) as unknown as ICostTransactionRepository;
+        const conversations = countingRepo(2) as unknown as ConversationRepository;
         const error = vi.spyOn(console, "error").mockImplementation(() => { });
 
-        const deleteProject = new DeleteProject({ projects: repo, moodboards: moodboardRepo(), promptExecutionLogs: journal, costTransactions: cost });
+        const deleteProject = new DeleteProject({ projects: repo, moodboards: moodboardRepo(), promptExecutionLogs: journal, conversations });
 
         const failure = await deleteProject.execute(PROJECT_ID, USER_ID).catch((e: unknown) => e);
         expect(failure).toBeInstanceOf(ProjectDeletionIncompleteError);
         expect(failure).toMatchObject({ statusCode: 500, code: "PROJECT_DELETE_INCOMPLETE", details: { failedSteps: ["journalRows"] } });
-        expect(cost.deleteByProject).toHaveBeenCalled();
+        expect(conversations.deleteByProject).toHaveBeenCalled();
         expect(repo.deleteById).not.toHaveBeenCalled();
         expect(error).toHaveBeenCalledWith(expect.stringContaining("deletion incomplete"), expect.objectContaining({ projectId: PROJECT_ID }));
         error.mockRestore();

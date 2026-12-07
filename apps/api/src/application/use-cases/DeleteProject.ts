@@ -4,7 +4,6 @@ import type { PromptExecutionLogRepository } from "../../domain/repositories/Pro
 import type { ConversationRepository } from "../../domain/repositories/ConversationRepository";
 import type { WorkSessionRepository } from "../../domain/repositories/WorkSessionRepository";
 import type { PipelineRunRepository } from "../../domain/repositories/PipelineRunRepository";
-import type { ICostTransactionRepository } from "../../domain/repositories/ICostTransactionRepository";
 import type { PreviewSnapshotRepository } from "../../domain/repositories/PreviewSnapshotRepository";
 import type { MediaResolutionTraceRepository } from "../../domain/repositories/MediaResolutionTraceRepository";
 import type { VibeIntakeRepository } from "../../domain/repositories/VibeIntakeRepository";
@@ -24,7 +23,6 @@ import type { IFileStorage } from "../../infra/storage/IFileStorage";
 
 export interface DeletedProjectCounts {
     journalRows: number;
-    costTransactions: number;
     conversations: number;
     workSessions: number;
     pipelineRuns: number;
@@ -58,7 +56,6 @@ export interface DeleteProjectDependencies {
     conversations?: ConversationRepository;
     workSessions?: WorkSessionRepository;
     pipelineRuns?: PipelineRunRepository;
-    costTransactions?: ICostTransactionRepository;
     previewSnapshots?: PreviewSnapshotRepository;
     mediaResolutionTraces?: MediaResolutionTraceRepository;
     vibeIntakes?: VibeIntakeRepository;
@@ -110,6 +107,9 @@ type Step<T> = readonly [name: string, run: () => Promise<T>];
  *
  * Deliberately not removed:
  *
+ * - `cost_transactions`, the cost ledger (docs/specs/COST_TRANSACTION_LEDGER_SPEC.md): money spent
+ *   stays spent. The rows keep the deleted project's id, a link that no longer resolves (owner,
+ *   2026-12-07: the broken link is fine); user and platform totals stay true.
  * - `sessions` (auth sessions) are user-scoped; the `projectId` on a session is only the project
  *   selected at login. Account deletion removes them.
  * - `execution_logs` is a 90-day TTL audit trail (docs/specs/EXECUTION_LOG_SPEC.md) that exists to
@@ -148,7 +148,6 @@ export class DeleteProject {
         const counts = await this.runAll<unknown>(projectId, [
             ["moodboard", async () => { await d.moodboards.deleteByProjectId(projectId); return 0; }],
             ["journalRows", () => d.promptExecutionLogs?.deleteByProject(projectId, userId) ?? zero()],
-            ["costTransactions", () => d.costTransactions?.deleteByProject(projectId, userId) ?? zero()],
             ["conversations", () => d.conversations?.deleteByProject(projectId, userId) ?? zero()],
             ["workSessions", () => d.workSessions?.deleteByProject(projectId, userId) ?? zero()],
             ["pipelineRuns", () => d.pipelineRuns?.deleteByProject(projectId, userId) ?? zero()],
@@ -171,14 +170,13 @@ export class DeleteProject {
 
         await d.projects.deleteById(projectId, userId);
 
-        const [, journalRows, costTransactions, conversations, workSessions, pipelineRuns, previewSnapshots,
+        const [, journalRows, conversations, workSessions, pipelineRuns, previewSnapshots,
             mediaResolutionTraces, vibeIntakes, publishHistoryEntries, wysiwygEditSessions, zeroEffortFormProposals,
             didacticArtifactKnowledge, didacticQnaEntries, projectAssets, projectBrandAssets, promptConfigs,
             backgroundRuns, exportRecords, siteDeployments] = counts as number[];
         const projectData = counts[counts.length - 1] as Record<string, number>;
         return {
             journalRows: journalRows!,
-            costTransactions: costTransactions!,
             conversations: conversations!,
             workSessions: workSessions!,
             pipelineRuns: pipelineRuns!,

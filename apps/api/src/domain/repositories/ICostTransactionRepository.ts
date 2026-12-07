@@ -70,10 +70,12 @@ export interface ICostTransactionRepository {
 
     voidTransaction(txId: string, voidedByTxId: string): Promise<void>;
     /**
-     * Discard (INTERRUPTED_RUN_RECOVERY.md §3bis) — hard-deletes every transaction for a project
-     * the owner is discarding. Deliberately NOT `voidTransaction`: voiding preserves an append-only
-     * audit trail for a correction on a project that still exists; discarding removes the project
-     * itself, so nothing is left for the void record to annotate. Returns the number removed.
+     * Account deletion: the rows stay (money spent stays spent, platform totals stay true) and lose
+     * the person — `userId` becomes `DELETED_USER_ID`. Nothing ever deletes a ledger row: a project
+     * deletion keeps its rows with an id that no longer resolves. Returns the number anonymized.
      */
-    deleteByProject(projectId: string, userId: string): Promise<number>;
+    anonymizeUser(userId: string): Promise<number>;
 }
+
+/** The `userId` of ledger rows whose account was deleted. */
+export const DELETED_USER_ID = "deleted-user";
