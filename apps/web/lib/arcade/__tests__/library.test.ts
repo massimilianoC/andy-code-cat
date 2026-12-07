@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ARCADE_WHEELS, type ArcadeOption } from "../arcadeRecipe";
-import { ARCADE_OPTION_ICONS, ARCADE_SORTS, buildArcadeRows, keepSelection, nextArcadeSort, sortArcadeGames } from "../library";
+import { ARCADE_OPTION_ICONS, ARCADE_SORTS, buildArcadeRows, keepSelection, nextArcadeSort, sortArcadeGames, type ArcadeSort } from "../library";
 
 const game = (id: string, name: string, createdAt: string) => ({ id, name, createdAt });
 const A = game("a", "Zebra Run", "2026-12-01T10:00:00Z");
@@ -19,7 +19,7 @@ describe("arcade library: order of the games", () => {
         expect(sortArcadeGames([A, B, C], "record", ctx).map((g) => g.id)).toEqual(["c", "a", "b"]);
     });
     it("X cycles through every order and back", () => {
-        let sort = ARCADE_SORTS[0];
+        let sort: ArcadeSort = ARCADE_SORTS[0];
         const seen = [sort];
         for (let i = 0; i < ARCADE_SORTS.length; i++) { sort = nextArcadeSort(sort); seen.push(sort); }
         expect(seen).toEqual([...ARCADE_SORTS, ARCADE_SORTS[0]]);
