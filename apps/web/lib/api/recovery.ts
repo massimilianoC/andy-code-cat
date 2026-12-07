@@ -1,4 +1,4 @@
-import { call } from "./call";
+import { call, getApiBaseUrl } from "./call";
 import type {
     ZeroEffortRecoveryStatus,
     DiscardPendingProjectResult,
@@ -39,4 +39,21 @@ export function discardPendingProject(token: string, projectId: string): Promise
         Authorization: `Bearer ${token}`,
         "x-project-id": projectId,
     });
+}
+
+/**
+ * The same discard, sent while the page is going away (tab closed, navigation): `keepalive` lets
+ * the request outlive the page. Fire and forget — the server's guard still refuses a project that
+ * has a version, so a draft the run already turned into a game is never lost.
+ */
+export function discardPendingProjectOnExit(token: string, projectId: string): void {
+    try {
+        void fetch(`${getApiBaseUrl()}/v1/projects/${encodeURIComponent(projectId)}/recovery/discard`, {
+            method: "POST",
+            keepalive: true,
+            headers: { Authorization: `Bearer ${token}`, "x-project-id": projectId },
+        }).catch(() => undefined);
+    } catch {
+        // Best effort: an abandoned draft left behind is harmless.
+    }
 }

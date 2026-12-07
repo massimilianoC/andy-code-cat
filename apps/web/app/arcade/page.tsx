@@ -18,6 +18,7 @@ import {
 } from "@andy-code-cat/contracts";
 import { getToken } from "@/lib/token-store";
 import { listProjects, renameProject, type Project } from "@/lib/api/projects";
+import { discardPendingProjectOnExit } from "@/lib/api/recovery";
 import { listBackgroundRuns, startBackgroundRun } from "@/lib/api/backgroundRuns";
 import { prefillGuidedDraft } from "@/lib/api/vibecore";
 import { isGenericProjectName } from "@andy-code-cat/contracts";
@@ -455,8 +456,26 @@ export default function ArcadePage() {
     // "Sorprendimi": after the reels stop, Andy drafts a title and a story for the drawn recipe with
     // the Vibe prefill the home already uses. The prefill bills a project of the caller's: the first
     // proposal creates it, later proposals reuse it, and "Crea" hands it to the run, which turns it
-    // into the game (preset, name, versions). Abandoned, it stays as an empty "Vibe draft", as on the home.
+    // into the game (preset, name, versions). Abandoned — the player leaves the Arcade without
+    // pressing Crea — it is discarded (owner, 2026-12-07), through the guarded discard: the server
+    // refuses a project that already has a version.
     const proposalProjectRef = useRef<string | null>(null);
+    const tokenRef = useRef(token);
+    tokenRef.current = token;
+    const discardProposal = useCallback(() => {
+        const projectId = proposalProjectRef.current;
+        proposalProjectRef.current = null;
+        if (projectId && tokenRef.current) discardPendingProjectOnExit(tokenRef.current, projectId);
+    }, []);
+    const leaveArcade = useCallback(() => {
+        discardProposal();
+        router.push("/dashboard");
+    }, [discardProposal, router]);
+    // Tab closed or reloaded, or the app bar's links: the page goes away without the exit button.
+    useEffect(() => {
+        window.addEventListener("pagehide", discardProposal);
+        return () => { window.removeEventListener("pagehide", discardProposal); discardProposal(); };
+    }, [discardProposal]);
     const proposeGame = useCallback(async (recipe: ArcadeRecipe): Promise<{ title: string; story: string } | null> => {
         if (!token) return null;
         try {
@@ -744,7 +763,7 @@ export default function ArcadePage() {
                     </h1>
                     <div className="flex items-center gap-3">
                         <p className="hidden text-sm text-slate-400 lg:block">{t("arcade.hint")}</p>
-                        <button type="button" onClick={() => router.push("/dashboard")} aria-label={t("arcade.dashboard")}
+                        <button type="button" onClick={leaveArcade} aria-label={t("arcade.dashboard")}
                             className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-solid border-slate-600 bg-transparent text-xl text-slate-200 active:scale-95">⌂</button>
                     </div>
                 </header>
@@ -814,7 +833,7 @@ export default function ArcadePage() {
                     onPlay={(project) => void openGame(project)}
                     onBoard={(project) => void showBoard(project, "shelf")}
                     onControls={() => { setPads(connectedPads()); setView("controls"); }}
-                    onExit={() => router.push("/dashboard")}
+                    onExit={leaveArcade}
                     onCreate={createGame}
                     improving={improving}
                     onImprove={(project) => setImprove({ project, ...(lastSession.current.get(project.id) ?? { issues: [], hung: false }) })}
