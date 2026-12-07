@@ -133,18 +133,26 @@ body.embed .mk,body.embed .note{display:none!important}
 .meta{display:flex;gap:1.1rem;flex-wrap:wrap;font-size:.84rem;color:var(--faint);border-top:1px solid var(--line);padding-top:.55rem}
 .meta b{color:var(--muted);font-weight:600}
 .meta .cost.off{display:none}
-/* compositore: le caselle dei rulli */
-.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}
-.slot{display:flex;align-items:center;gap:.4rem;height:2.6rem;padding:0 .35rem 0 .7rem;border-radius:.5rem;background:var(--panel);border:1px solid var(--line);font-size:.92rem;touch-action:pan-y}
-.slot.f{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
-.slot .lbl{width:4.6rem;flex-shrink:0;font:700 .68rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
-.slot .val{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-weight:600}
-.slot .val small{color:var(--faint);font-weight:400}
-.slot button{width:2rem;height:2rem;border-radius:.4rem;color:var(--pink);flex-shrink:0}
-.slot button:hover{background:var(--panel-2)}
-.slot.idea{grid-column:1/-1}
-.slot.idea input{flex:1;min-width:0;height:100%;outline:0}
-.slot.idea input::placeholder{color:var(--faint)}
+/* compositore: rulli a sinistra, istruzioni a destra, brief sotto; niente scroll */
+.det.composing .pv{width:100%;aspect-ratio:auto;height:100%;min-height:10rem;cursor:pointer;touch-action:none}
+.det.composing .hero{height:clamp(11rem,calc((100vh - var(--mk)) * .42),27rem);grid-template-rows:minmax(0,1fr);align-items:stretch}
+.det.composing .lb{overflow:auto;min-height:0}
+.det.composing .playhint{display:none}
+.det.composing .syn{overflow:visible;max-width:none;display:flex}
+.how{margin:.2rem 0 0 1rem;font-size:.84rem;color:var(--muted);line-height:1.4}
+.how li{margin-bottom:.4rem}.how b{color:var(--text);font-weight:600}
+.brief{position:relative;flex:1;min-height:4.6rem;display:flex}
+.brief textarea{flex:1;resize:none;background:var(--panel);border:1px solid var(--line);border-radius:.55rem;padding:.6rem .8rem;font:inherit;font-size:.95rem;line-height:1.5;color:var(--text);outline:0}
+.brief textarea:focus{border-color:var(--pink)}
+.brief textarea::placeholder{color:var(--faint)}
+.brief.loading textarea,.brief.loading textarea::placeholder{color:transparent}
+.shimmer{position:absolute;inset:.75rem .9rem;display:flex;flex-direction:column;gap:.55rem;pointer-events:none}
+.shimmer i{height:.7rem;border-radius:.3rem;background:linear-gradient(90deg,var(--panel-2) 0,#2c3150 50%,var(--panel-2) 100%);background-size:200% 100%;animation:sh 1.1s linear infinite}
+.shimmer i:nth-child(2){width:85%}.shimmer i:nth-child(3){width:60%}
+@keyframes sh{to{background-position:-200% 0}}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.spin{display:inline-block;width:.8em;height:.8em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rot .7s linear infinite;vertical-align:-.1em}
+@keyframes rot{to{transform:rotate(1turn)}}
 
 /* legenda: anche cliccabile; cambia con il contesto (elenco o compositore) */
 .legend{grid-area:leg;display:flex;align-items:center;justify-content:center;gap:.4rem;font-size:.87rem;color:var(--muted);border-top:1px solid var(--line);background:rgba(9,10,16,.9);overflow:hidden}
@@ -205,7 +213,10 @@ body.embed .mk,body.embed .note{display:none!important}
   .syn{order:0;max-width:none;overflow:visible}.lb{order:1}.meta{order:2}
   .acts{width:100%}.acts .btn{flex:1;height:2.9rem}
   .acts .btn .k{display:none}
-  .slots{grid-template-columns:minmax(0,1fr)}
+  .det.composing .hero{height:auto}
+  .det.composing .pv{height:13.5rem}
+  .det.composing .lb{order:3}
+  .brief textarea{min-height:7.5rem}
   .legend{display:none}
   body.haspad .legend{display:flex;padding-bottom:env(safe-area-inset-bottom)}
   .ov .box{width:92vw}
@@ -247,7 +258,7 @@ body.notes .note{display:block}
 </div>
 <div id="phone"><button class="x" id="phoneX">✕ chiudi vista telefono</button><div class="dev"><iframe title="telefono" src="arcade.html#embed"></iframe></div></div>
 
-<div class="note" style="left:12px;bottom:3.2rem">"Nuovo gioco" non apre un'altra schermata: il pannello di destra diventa il compositore. Le caselle sono i rulli (genere, stile, mondo, eroe, twist, modello) più la tua idea; Sorprendimi li fa girare nella finestra dell'anteprima e Andy propone titolo e storia. Crea trasforma la proposta nella riga "in scrittura".</div>
+<div class="note" style="left:12px;bottom:3.2rem">"Nuovo gioco" non apre un'altra schermata: il pannello di destra diventa il compositore. I rulli sono il selettore (genere, stile, mondo, eroe, twist, modello): si girano a mano, oppure Sorprendimi li fa girare mentre Andy scrive titolo e brief (Crea resta disattivo finché il brief non arriva). A destra le istruzioni, sotto il brief, modificabile. Crea trasforma tutto nella riga "in scrittura".</div>
 <div class="note" style="right:12px;bottom:3.2rem">Elenco compatto: seconda riga con genere, stile e un #tag, record a destra. In alto i filtri per famiglia di gioco (L/R sul controller, Q/E da tastiera). Tag e sinossi: scritti una volta, alla prima generazione, dal brief che la pipeline già produce; poi si modificano a mano nel Project Hub.</div>
 
 <div id="app">
@@ -354,8 +365,7 @@ const grad = (g) => `linear-gradient(135deg,${g.pal[0]},${g.pal[1]} 60%,${g.pal[
 
 // ── stato ────────────────────────────────────────────────────────────────────
 let sortIx = 0, filterIx = 0, sel = 0, overlay = null, rows = [];
-const comp = { pick:[0,0,0,0,0], model:0, idea:"", focus:0, active:false, spinning:false, proposal:null, thinking:false };
-const COMP_SLOTS = 6; // 5 rulli + modello
+const comp = { pick:[0,0,0,0,0], model:0, focus:0, active:false, spinning:false, loading:false, title:null, brief:"", from:null };
 
 function build() {
   const fam = FILTERS[filterIx];
@@ -419,7 +429,7 @@ function render() {
 function legend() {
   const inComp = rows[sel]?.type === "new" && comp.active;
   const L = inComp
-    ? [["down","▲▼","casella"],["right","◀▶","valore"],["x","X","sorprendimi","x"],["start","START","crea"],["b","B","elenco","b"]]
+    ? [["right","◀▶","rullo"],["down","▲▼","valore"],["x","X","sorprendimi","x"],["start","START","crea"],["b","B","elenco","b"]]
     : [["down","▲▼","scegli"],["a","A","gioca","a"],["x","X","ordine","x"],["y","Y","classifica","y",1],["rb","L/R","filtro","",1],["start","START","nuovo gioco"],["select","SELECT","comandi","",1]];
   $("legend").innerHTML = L.map(([b, k, t, c, hide]) => `<button data-b="${b}" class="${hide ? "opt-hide" : ""}"><span class="k ${c || ""}">${k}</span> ${t}</button>`).join("");
 }
@@ -434,6 +444,7 @@ function boardHtml(g, n) {
 function detail(r) {
   const showCost = $("cost").checked;
   $("pvBox").classList.toggle("reels", r.type === "new");
+  $("det").classList.toggle("composing", r.type === "new");
   $("tags").innerHTML = "";
   if (r.type === "game") {
     const g = r.g;
@@ -462,116 +473,143 @@ function detail(r) {
 }
 
 // ── compositore: il pannello di dettaglio del "Nuovo gioco" ──────────────────
-function slotHtml(i) {
-  const isModel = i === REELS.length;
-  const [ico, name] = isModel ? ["🧠", MODELS[comp.model][0]] : REELS[i].opts[comp.pick[i]];
-  const extra = isModel && MODELS[comp.model][1] ? ` <small>${MODELS[comp.model][1]}</small>` : "";
-  return `<div class="slot ${comp.active && comp.focus === i ? "f" : ""}" data-slot="${i}"><span class="lbl">${isModel ? "Modello" : REELS[i].lbl}</span><button data-turn="-1" aria-label="precedente">◀</button><span class="val">${isModel ? "" : ico + " "}${name}${extra}</span><button data-turn="1" aria-label="successivo">▶</button></div>`;
+// I rulli SONO il selettore: cinque della ricetta più il modello (che Sorprendimi non tocca).
+// Sotto, il brief: lo scrivi tu, oppure lo scrive Andy mentre i rulli girano.
+const MODEL_REEL = REELS.length;
+const reelOpts = (i) => i === MODEL_REEL ? MODELS.map(([n, d], k) => [k === 0 ? "✨" : "🧠", n, d]) : REELS[i].opts;
+const reelPick = (i) => i === MODEL_REEL ? comp.model : comp.pick[i];
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+function howTo() {
+  const pad = document.body.classList.contains("haspad") || document.body.classList.contains("nocursor");
+  return `<h3><span>Come funziona</span></h3><ol class="how">
+    <li><b>Rulli:</b> ${pad ? "◀▶ scegli il rullo, ▲▼ giralo" : "tocca sopra o sotto, trascina o usa la rotella"}</li>
+    <li><b>Sorprendimi${pad ? " (X)" : ""}:</b> gira tutto, Andy scrive titolo e brief</li>
+    <li><b>Brief:</b> facoltativo, lo correggi tu</li>
+    <li><b>Crea${pad ? " (START)" : ""}:</b> si scrive mentre giochi</li></ol>`;
 }
 function composer() {
-  $("tt").textContent = comp.proposal ? comp.proposal.title : "Nuovo gioco";
-  $("chips").innerHTML = comp.proposal ? `<span class="chip pk">Proposta di Andy</span>` : ""; // i valori sono già nelle caselle
-  $("acts").innerHTML = `<button class="btn sp" data-b="x">✨ Sorprendimi <span class="k x">X</span></button><button class="btn p" data-b="start" ${comp.spinning ? "disabled" : ""}>▶ Crea <span class="k">START</span></button>`;
-  $("syn").innerHTML = `<div class="slots">${[0,1,2,3,4,5].map(slotHtml).join("")}<label class="slot idea"><span class="lbl">Idea</span><input id="idea" placeholder="facoltativa: es. i power-up sono croccantini" value="${comp.idea.replace(/"/g, "&quot;")}"></label></div>`;
-  $("meta").innerHTML = ($("cost").checked ? `<span>Costo tipico <b>0,25–0,65 €</b></span>` : "") + `<span>Si scrive in background: continui a giocare</span>`;
-  $("lb").innerHTML = comp.thinking ? `<h3><span>Proposta di Andy</span></h3><div class="thinking">Andy ci sta pensando…</div>`
-    : comp.proposal ? `<h3><span>Proposta di Andy</span></h3><div class="pt">${comp.proposal.title}</div><div class="ps">${comp.proposal.syn}</div>`
-    : `<h3><span>Proposta di Andy</span></h3><div class="ps">Gira i rulli con <b>Sorprendimi</b> o scegli tu: Andy propone titolo e storia.</div>`;
+  const busy = comp.spinning || comp.loading;
+  $("tt").textContent = comp.title ?? "Nuovo gioco";
+  $("chips").innerHTML = comp.loading ? `<span class="chip pk"><span class="spin"></span> Andy sta scrivendo il brief…</span>`
+    : comp.from === "andy" ? `<span class="chip pk">Brief di Andy</span><span class="chip">${MODELS[comp.model][0]}</span>` : "";
+  $("acts").innerHTML = `<button class="btn sp" data-b="x" ${busy ? "disabled" : ""}>✨ Sorprendimi <span class="k x">X</span></button>`
+    + `<button class="btn p" data-b="start" ${busy ? "disabled" : ""}>${comp.loading ? "Brief in arrivo…" : "▶ Crea"} <span class="k">START</span></button>`;
+  $("syn").innerHTML = `<div class="brief ${comp.loading ? "loading" : ""}"><textarea id="brief" ${comp.loading ? "disabled" : ""} placeholder="Brief (facoltativo): scrivi la tua idea, es. «i power-up sono croccantini e il boss è un aspirapolvere». Oppure premi Sorprendimi e lo scrive Andy.">${esc(comp.brief)}</textarea>${comp.loading ? '<div class="shimmer"><i></i><i></i><i></i></div>' : ""}</div>`;
+  $("meta").innerHTML = ($("cost").checked ? `<span class="cost">Costo tipico <b>0,25–0,65 €</b></span>` : "") + `<span>Si scrive in background: continui a giocare</span>`;
+  $("lb").innerHTML = howTo();
   $("pvTag").textContent = "";
-  $("syn").querySelectorAll(".slot[data-slot]").forEach((s) => {
-    const i = +s.dataset.slot;
-    s.onclick = (e) => { comp.active = true; comp.focus = i; const t = e.target.closest("[data-turn]"); if (t) turn(i, +t.dataset.turn); else render(); };
-    let x0 = null; s.addEventListener("pointerdown", (e) => { x0 = e.clientX; }); s.addEventListener("pointerup", (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 40) turn(i, e.clientX < x0 ? 1 : -1); x0 = null; });
-  });
-  const idea = $("idea"); idea.oninput = () => { comp.idea = idea.value; }; idea.onfocus = () => { comp.active = true; };
+  const ta = $("brief"); ta.oninput = () => { comp.brief = ta.value; comp.from = "user"; }; ta.onfocus = () => { comp.active = true; };
   reels.draw();
 }
 function turn(i, d) {
-  if (comp.spinning) return;
-  if (i === REELS.length) comp.model = (comp.model + d + MODELS.length) % MODELS.length;
-  else { const n = REELS[i].opts.length; comp.pick[i] = (comp.pick[i] + d + n) % n; reels.nudge(i, d); comp.proposal = null; }
+  if (comp.spinning || comp.loading) return;
+  comp.focus = i; comp.active = true;
+  const n = reelOpts(i).length;
+  if (i === MODEL_REEL) comp.model = (comp.model + d + n) % n;
+  else {
+    comp.pick[i] = (comp.pick[i] + d + n) % n;
+    // un brief di Andy descrive i valori di prima: cambiato un rullo a mano non vale più (il tuo resta)
+    if (comp.from === "andy") { comp.title = null; comp.brief = ""; comp.from = null; }
+  }
+  reels.nudge(i, d);
   render();
 }
-function propose() {
-  const h = REELS[3].opts[comp.pick[3]][1], s = REELS[2].opts[comp.pick[2]][1], g = REELS[0].opts[comp.pick[0]][1], t = REELS[4].opts[comp.pick[4]][1];
-  const name = NAMES.hero[comp.pick[3] % NAMES.hero.length];
-  return { title: `${name} ${NAMES.setting[comp.pick[2] % NAMES.setting.length]}`,
-    syn: `${name}, ${h.toLowerCase()}, in un gioco ${g.toLowerCase()} ambientato tra ${s.toLowerCase()}.${t !== "Nessuno" ? ` Twist: ${t.toLowerCase()}.` : ""}${comp.idea ? ` ${comp.idea}.` : ""}` };
+function propose(pick) {
+  const v = (i) => REELS[i].opts[pick[i]][1].toLowerCase();
+  const name = NAMES.hero[pick[3] % NAMES.hero.length];
+  return { title: `${name} ${NAMES.setting[pick[2] % NAMES.setting.length]}`,
+    brief: `${name}, ${v(3)}, in un ${v(0)} ${v(1)} ambientato tra ${v(2)}.${v(4) !== "nessuno" ? ` Twist: ${v(4)}.` : ""} Meccanica firma: ogni tre monete raccolte il livello cambia colore e i nemici cambiano direzione. Schermata iniziale: «${name} ha perso la strada di casa: riportalo indietro prima del tramonto».` };
 }
 function surprise() {
-  if (comp.spinning) return;
-  comp.spinning = true; comp.proposal = null; comp.thinking = true; comp.active = true;
+  if (comp.spinning || comp.loading) return;
   const target = REELS.map((r) => Math.floor(Math.random() * r.opts.length));
+  Object.assign(comp, { spinning: true, loading: true, title: null, brief: "", from: null, active: true });
   render();
-  reels.spin(target, () => {
-    comp.pick = target; comp.spinning = false; render();
-    // la proposta: nel prodotto è il brief che la pipeline già scrive (ARCADE_LIBRARY_REVIEW.md §6)
-    setTimeout(() => { comp.thinking = false; comp.proposal = propose(); render(); }, 900);
-  });
+  reels.spin(target, () => { comp.pick = target; comp.spinning = false; render(); });
+  // Il brief parte insieme ai rulli. Nel prodotto è la chiamata di brief che il run fa già
+  // (VibePrefill), anticipata: Crea poi la riusa e il run salta il suo passo di brief.
+  setTimeout(() => { const p = propose(target); Object.assign(comp, { title: p.title, brief: p.brief, from: "andy", loading: false }); render(); }, 3800);
 }
 function create() {
-  if (comp.spinning) return;
-  const p = comp.proposal ?? propose();
-  WRITING = [{ title: p.title, step: "Andy sta scrivendo · 1/5", eta: "~4 min", syn: p.syn }, ...WRITING];
-  comp.active = false; comp.proposal = null; comp.thinking = false; comp.idea = "";
+  if (comp.spinning || comp.loading) return;
+  const title = comp.title ?? `${REELS[0].opts[comp.pick[0]][1]} · ${REELS[2].opts[comp.pick[2]][1]}`;
+  WRITING = [{ title, step: "Andy sta scrivendo · 1/5", eta: "~4 min", syn: comp.brief.split(". ")[0] }, ...WRITING];
+  Object.assign(comp, { active: false, title: null, brief: "", from: null });
   build(); sel = 1; render();
-  toast("Andy ha iniziato a scrivere «" + p.title + "»");
+  toast("Andy ha iniziato a scrivere «" + title + "»");
 }
 function openComposer() { sel = 0; comp.active = true; render(); if (phoneMQ.matches) openSheet(); }
 
-// rulli disegnati nella finestra dell'anteprima: una slot machine con le 5 ruote della ricetta
+// i rulli, disegnati nella finestra dell'anteprima alla sua risoluzione reale
 const reels = (() => {
-  const c = $("pv"); let x, raf = 0, offs = [0,0,0,0,0], anim = null;
-  const W = 640, H = 360;
+  const c = $("pv"); let raf = 0, offs = [0,0,0,0,0,0], W = 0, H = 0, rowH = 0;
+  const cols = () => REELS.length + 1;
+  function fit() {
+    const dpr = devicePixelRatio || 1, w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+    if (w && h && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; }
+    W = c.width; H = c.height; rowH = H * .3;
+  }
   function draw() {
     if (rows[sel]?.type !== "new") return;
-    if (c.width !== W) { c.width = W; c.height = H; }
-    x = c.getContext("2d");
+    fit();
+    const x = c.getContext("2d"), colW = W / cols(), u = Math.min(colW / 7, H / 11);
     x.fillStyle = "#0e0f18"; x.fillRect(0, 0, W, H);
-    const colW = W / REELS.length;
-    REELS.forEach((r, i) => {
-      const n = r.opts.length, cx = i * colW;
-      x.fillStyle = i % 2 ? "#141626" : "#171a2c"; x.fillRect(cx + 4, 20, colW - 8, H - 40);
-      const pos = comp.pick[i] + offs[i];
+    for (let i = 0; i < cols(); i++) {
+      const opts = reelOpts(i), n = opts.length, cx = i * colW, isModel = i === MODEL_REEL;
+      const focus = comp.active && comp.focus === i;
+      x.fillStyle = isModel ? "#1a1430" : i % 2 ? "#141626" : "#171a2c";
+      x.fillRect(cx + u * .25, u * 1.9, colW - u * .5, H - u * 2.2);
+      const pos = reelPick(i) + offs[i];
       for (let k = -2; k <= 2; k++) {
-        const idx = ((Math.round(pos) + k) % n + n) % n, frac = pos - Math.round(pos);
-        const y = H / 2 + (k - frac) * 92;
-        const a = Math.max(0, 1 - Math.abs(k - frac) * .42);
-        x.globalAlpha = a;
+        const r = Math.round(pos), idx = ((r + k) % n + n) % n, frac = pos - r, y = H * .55 + (k - frac) * rowH;
+        x.globalAlpha = Math.max(0, 1 - Math.abs(k - frac) * .55);
         x.textAlign = "center"; x.fillStyle = "#fff";
-        x.font = "44px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'"; x.fillText(r.opts[idx][0], cx + colW / 2, y + 4);
-        x.font = "600 15px Inter, system-ui, sans-serif"; x.fillStyle = "#cfd3e4";
-        const label = r.opts[idx][1].length > 13 ? r.opts[idx][1].slice(0, 12) + "…" : r.opts[idx][1];
-        x.fillText(label, cx + colW / 2, y + 30);
+        x.font = `${u * 2.4}px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji'`; x.fillText(opts[idx][0], cx + colW / 2, y);
+        x.font = `600 ${u * .95}px Inter, system-ui, sans-serif`; x.fillStyle = "#e6e8f2";
+        let label = opts[idx][1]; while (label.length > 3 && x.measureText(label).width > colW - u) label = label.slice(0, -2) + "…";
+        x.fillText(label, cx + colW / 2, y + u * 1.55);
       }
       x.globalAlpha = 1;
-      x.fillStyle = "#737a99"; x.font = "700 12px ui-monospace, Menlo, monospace"; x.fillText(r.lbl.toUpperCase(), cx + colW / 2, 16);
-    });
-    x.strokeStyle = "#f472b6"; x.lineWidth = 3; x.strokeRect(6, H / 2 - 44, W - 12, 88);
-    const gTop = x.createLinearGradient(0, 20, 0, 120); gTop.addColorStop(0, "rgba(14,15,24,1)"); gTop.addColorStop(1, "rgba(14,15,24,0)");
-    x.fillStyle = gTop; x.fillRect(0, 20, W, 100);
-    const gBot = x.createLinearGradient(0, H - 120, 0, H - 20); gBot.addColorStop(0, "rgba(14,15,24,0)"); gBot.addColorStop(1, "rgba(14,15,24,1)");
-    x.fillStyle = gBot; x.fillRect(0, H - 120, W, 100);
+      x.fillStyle = focus ? "#f472b6" : "#737a99"; x.font = `700 ${u * .75}px ui-monospace, Menlo, monospace`;
+      x.fillText(isModel ? "MODELLO" : REELS[i].lbl.toUpperCase(), cx + colW / 2, u * 1.3);
+      if (focus) { x.strokeStyle = "#f472b6"; x.lineWidth = Math.max(2, u * .12); x.strokeRect(cx + u * .3, u * 1.95, colW - u * .6, H - u * 2.3); }
+    }
+    const fade = (y0, y1, a, b) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, y0, W, y1 - y0); };
+    fade(u * 1.9, H * .55 - rowH * .9, "rgba(14,15,24,.95)", "rgba(14,15,24,0)");
+    fade(H * .55 + rowH * .95, H, "rgba(14,15,24,0)", "rgba(14,15,24,.95)");
+    x.strokeStyle = "#f472b6"; x.lineWidth = Math.max(2, u * .15);
+    x.strokeRect(u * .4, H * .55 - rowH * .62, colW * REELS.length - u * .5, rowH * 1.05);
+    x.fillStyle = "#a2a8c3"; x.font = `${u * .9}px system-ui`;
+    for (let i = 0; i < cols(); i++) { x.fillText("▲", i * colW + colW / 2, H * .55 - rowH * 1.15); x.fillText("▼", i * colW + colW / 2, H - u * .5); }
   }
-  function loop() { draw(); if (anim) raf = requestAnimationFrame(loop); }
+  // tocco e mouse: sopra o sotto la riga centrale = valore precedente o successivo, trascinare = scorrere, rotella
+  const at = (e) => { const r = c.getBoundingClientRect(); return { i: Math.min(cols() - 1, Math.floor((e.clientX - r.left) / r.width * cols())), y: (e.clientY - r.top) / r.height }; };
+  let down = null;
+  c.addEventListener("pointerdown", (e) => { if (rows[sel]?.type !== "new") return; down = { ...at(e), cy: e.clientY }; });
+  c.addEventListener("pointerup", (e) => {
+    if (!down) return; const dy = e.clientY - down.cy, step = c.getBoundingClientRect().height * .3;
+    if (Math.abs(dy) > 18) { const k = Math.max(1, Math.round(Math.abs(dy) / step)); for (let j = 0; j < k; j++) turn(down.i, dy < 0 ? 1 : -1); }
+    else if (down.y < .4) turn(down.i, -1); else if (down.y > .72) turn(down.i, 1); else { comp.active = true; comp.focus = down.i; render(); }
+    down = null;
+  });
+  c.addEventListener("wheel", (e) => { if (rows[sel]?.type !== "new") return; e.preventDefault(); turn(at(e).i, Math.sign(e.deltaY)); }, { passive: false });
+  function loop(step) { cancelAnimationFrame(raf); raf = requestAnimationFrame(step); }
   return {
     draw,
-    nudge(i, d) { offs[i] = -d; const t0 = performance.now(); anim = true; cancelAnimationFrame(raf);
-      const step = (t) => { const k = Math.min(1, (t - t0) / 160); offs[i] = -d * (1 - k); draw(); if (k < 1) raf = requestAnimationFrame(step); else { offs[i] = 0; anim = null; } }; raf = requestAnimationFrame(step); },
+    nudge(i, d) { offs[i] = -d; const t0 = performance.now();
+      const step = (t) => { const k = Math.min(1, (t - t0) / 160); offs[i] = -d * (1 - k); draw(); if (k < 1) loop(step); else offs[i] = 0; }; loop(step); },
     spin(target, done) {
-      cancelAnimationFrame(raf); preview.stop();
+      preview.stop();
       const t0 = performance.now(), start = [...comp.pick];
       const dist = target.map((tg, i) => { const n = REELS[i].opts.length; return n * (3 + i) + ((tg - start[i]) % n + n) % n; });
       const dur = dist.map((_, i) => 1100 + i * 380);
-      anim = true;
       const step = (t) => {
         let all = true;
-        dist.forEach((dd, i) => { const k = Math.min(1, (t - t0) / dur[i]); const e = 1 - Math.pow(1 - k, 3); offs[i] = dd * e; if (k < 1) all = false; });
+        dist.forEach((dd, i) => { const k = Math.min(1, (t - t0) / dur[i]); offs[i] = dd * (1 - Math.pow(1 - k, 3)); if (k < 1) all = false; });
         draw();
-        if (!all) raf = requestAnimationFrame(step);
-        else { offs = [0,0,0,0,0]; anim = null; done(); }
+        if (!all) loop(step); else { offs = [0,0,0,0,0,0]; done(); }
       };
-      raf = requestAnimationFrame(step);
+      loop(step);
     },
   };
 })();
@@ -641,9 +679,8 @@ function press(btn) {
   if (btn === "lb" || btn === "rb") return setFilter(filterIx + (btn === "rb" ? 1 : -1));
   // dentro il compositore
   if (r?.type === "new" && comp.active) {
-    if (btn === "up") { if (comp.focus === 0) { comp.active = false; return move(-1); } comp.focus--; return render(); }
-    if (btn === "down") { comp.focus = Math.min(COMP_SLOTS - 1, comp.focus + 1); return render(); }
-    if (btn === "left" || btn === "right") return turn(comp.focus, btn === "left" ? -1 : 1);
+    if (btn === "left" || btn === "right") { comp.focus = Math.max(0, Math.min(MODEL_REEL, comp.focus + (btn === "left" ? -1 : 1))); return render(); }
+    if (btn === "up" || btn === "down") return turn(comp.focus, btn === "up" ? -1 : 1);
     if (btn === "a") return turn(comp.focus, 1);
     if (btn === "x") return surprise();
     if (btn === "start") return create();
@@ -668,7 +705,7 @@ function press(btn) {
 // tastiera (nel campo "idea" si scrive normalmente)
 const KEYS = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right", w:"up", s:"down", a:"left", d:"right", Enter:"a", " ":"a", Escape:"b", Backspace:"b", x:"x", k:"x", y:"y", p:"y", Tab:"select", n:"start", q:"lb", e:"rb" };
 addEventListener("keydown", (e) => {
-  if (e.target.id === "idea") { if (e.key === "Escape" || e.key === "Enter") { e.target.blur(); e.preventDefault(); } return; }
+  if (e.target.id === "brief") { if (e.key === "Escape" || e.key === "Enter") { e.target.blur(); e.preventDefault(); } return; }
   const b = KEYS[e.key]; if (!b) return; e.preventDefault(); hideCursor(); press(b);
 });
 
@@ -678,7 +715,7 @@ $("sortBtn").onclick = () => setSort((sortIx + 1) % SORTS.length);
 $("exitBtn").onclick = () => toast("Torna alla dashboard");
 $("newBtn").onclick = () => openComposer();
 $("shut").onclick = closeSheet;
-$("pvBox").onclick = () => { if (rows[sel]?.type === "new") { comp.active = true; surprise(); } else press("a"); };
+$("pvBox").onclick = () => { if (rows[sel]?.type !== "new") press("a"); };
 document.querySelectorAll(".ov").forEach((o) => o.addEventListener("click", () => closeOv()));
 let wheelAcc = 0;
 $("list").addEventListener("wheel", (e) => { if (phoneMQ.matches) return; e.preventDefault(); wheelAcc += e.deltaY; const step = 40; while (Math.abs(wheelAcc) >= step) { move(Math.sign(wheelAcc)); wheelAcc -= Math.sign(wheelAcc) * step; } }, { passive: false });
@@ -697,7 +734,7 @@ addEventListener("pointerup", () => { dragY = null; setTimeout(() => { dragMoved
   const det = $("det"); let y0 = null, dy = 0;
   det.addEventListener("touchstart", (e) => {
     if (!phoneMQ.matches || !document.body.classList.contains("sheet")) return;
-    if (e.target.closest(".slot,.btn,input") && e.target.id !== "grab") return;
+    if (e.target.closest(".pv,.btn,textarea") && e.target.id !== "grab") return;
     if (det.scrollTop <= 0 || e.target.id === "grab") { y0 = e.touches[0].clientY; dy = 0; }
   }, { passive: true });
   det.addEventListener("touchmove", (e) => {

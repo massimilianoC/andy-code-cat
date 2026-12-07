@@ -130,23 +130,25 @@ routes.
 ## 6. New game: one composer, not a second screen
 
 The "Nuovo gioco" row is the first row of the list. Its detail pane is the composer: there is no
-Sorprendimi / Scelgo io choice, and no separate page.
+Sorprendimi / Scelgo io choice, no separate page, and on a tablet nothing scrolls.
 
-- **The preview window shows the reels.** Five reels from today's wheels (genre, style, world, hero,
-  twist), each a symbol and a short name. The model is the sixth line, below.
-- **Under the title, the reels as lines** (◀ value ▶) plus the idea. With a controller, ▲▼ moves
-  between lines, ◀▶ turns the value; with touch, tap the arrows or swipe the line.
-- **Sorprendimi (X, or a tap on the reels) spins them** like a slot machine. Each reel stops on a
-  random value, left to right. The run's brief step then proposes a title and two lines of story,
-  shown in the side box ("Proposta di Andy") and as the title of the composer.
-- **Crea (START)** starts the background run as today, and the composer becomes the "in scrittura"
-  row at the top of the list, with the proposed title and story: the screen you composed is the game
-  being written.
-- **No new model call for the proposal.** Today's run already writes a brief (title as
-  `businessName`, summary) before generating. The composer shows that brief when it arrives; with
-  "Sorprendimi", the surprise line already asks for a title and a two-sentence story. A
-  proposal *before* pressing Crea would need one extra brief call, and is left out until the owner
-  asks for it.
+- **The reels are the selector.** Six reels fill the preview window: genre, style, world, hero,
+  twist (today's wheels) and the model. With a controller ◀▶ picks a reel and ▲▼ turns it; with
+  touch or mouse, tap above or below the centre line, drag the reel, or use the wheel. There are
+  no other selectors.
+- **On the right, where the leaderboard sits for a game, the instructions** ("Come funziona"),
+  worded for the controller when one is in use.
+- **Below, the brief:** one free text field. The owner writes an idea there, or leaves it empty.
+- **Sorprendimi (X)** spins the five recipe reels (the model stays as chosen). While they spin,
+  Andy writes the title and the brief; **Crea is disabled until the brief arrives**, with a loading
+  state in the field. The brief can then be edited. Turning a reel by hand afterwards clears a
+  brief written by Andy (it described the old values); a brief written by the owner stays.
+- **Crea (START)** starts the background run. The composer becomes the "in scrittura" row at the top
+  of the list, with the title and the first line of the brief.
+- **Cost: the brief call is moved, not added.** The run already writes a brief before generating
+  (`VibePrefill`, the "briefing" step). With Sorprendimi that same call runs earlier, from the
+  composer, with the chosen model; Crea passes its result to the run, which then skips its own
+  briefing step. Without Sorprendimi the run briefs as today.
 
 ## 7. Tags in the other views, without clutter
 
