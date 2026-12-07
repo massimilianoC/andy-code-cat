@@ -168,7 +168,8 @@ export function UsageDashboard({ token }: { token: string }) {
     const days = usage?.activity.byDay ?? [];
     const topProjects = useMemo(
         () => [...(usage?.activity.byProject ?? [])]
-            .map((project) => ({ ...project, cost: project.totalCost + project.imageCost }))
+            // totalCost already includes imageCost (GetAdminUserAnalytics): adding it again counted images twice.
+            .map((project) => ({ ...project, cost: project.totalCost }))
             .filter((project) => project.cost > 0)
             .sort((a, b) => b.cost - a.cost)
             .slice(0, 5),
@@ -273,10 +274,12 @@ export function UsageDashboard({ token }: { token: string }) {
                                     const perTick = Math.max(1, Math.ceil(project.runs / MAX_TICKS));
                                     return {
                                         key: project.projectId,
-                                        name: project.projectName ?? t("dashboard.usage.deleted"),
+                                        name: project.deleted && project.projectName
+                                            ? t("dashboard.usage.deletedNamed", { name: project.projectName })
+                                            : project.projectName ?? t("dashboard.usage.deleted"),
                                         amount: eur(project.cost),
                                         share: project.cost / (topCost || 1),
-                                        href: project.projectName ? `/workspace/${project.projectId}` : undefined,
+                                        href: project.projectName && !project.deleted ? `/workspace/${project.projectId}` : undefined,
                                         ticks: project.runs,
                                         detail: project.runs > 0
                                             ? t("dashboard.usage.projectDetail", { count: project.runs, cost: eur(project.cost / project.runs) })

@@ -169,6 +169,27 @@ Sorprendimi / Scelgo io choice, no separate page, and on a tablet nothing scroll
   composer, with the chosen model; Crea passes its result to the run, which then skips its own
   briefing step. Without Sorprendimi the run briefs as today.
 
+**Implemented (2026-12-07), web only.** `components/arcade/ArcadeLibrary.tsx` (with
+`ArcadeLibrary.module.css`) replaces the shelf grid and the new-game screen; the page keeps playing,
+pause, score entry, saves, the leaderboard sheet and the controls screen unchanged, and drives the
+library with `handle(action)`. Order, rows and selection are pure functions in
+`lib/arcade/library.ts`, tested. The run is the same background Vibe run, with the model of the
+model reel; "Riprova" starts the failed run's own prompt again.
+
+Differences from the mockup, on purpose (least impact):
+
+- **No genre filters and no genre chip yet.** A game's recipe is not stored on the project; rows
+  show the date and the SDK chip instead. The first `#tag` and the synopsis appear when a project
+  has `siteMeta`.
+- **Sorprendimi spins the reels but writes no brief before Crea.** The title and the story are
+  written by the run's own brief step, as before; the brief field stays the player's idea. Moving
+  the brief call into the composer (§6, last point) is the next step.
+- The preview is the active version's thumbnail; the run being written shows Andy typing as text.
+
+**TODO (owner, 2026-12-07): synopsis and tags.** For now they come from what exists (the brief, via
+`siteMeta`, and the templates). If that proves too thin, the additional metadata layer (§5 point 4,
+the fallback task) follows.
+
 ## 7. Tags in the other views, without clutter
 
 | View | What shows | Rule |
@@ -204,3 +225,20 @@ has produced working games, and the superadmin's switch stays the only hard limi
 - **Voice on the Raspberry:** Chromium builds usually ship without the speech service the browser
   API relies on. This needs testing on the device. If it does not work there, voice needs a
   transcription call on the server, which is a separate decision.
+
+**Play while you wait (proposal, 2026-12-07).** A generation takes minutes. Where the person waits,
+offer a game, in the spirit of the browser's offline runner:
+
+- **Workspace (expert mode), preview area while the first version is being written:** a card
+  "Mentre Andy scrive: gioca" with the owner's Arcade games (or a small built-in game of the
+  platform, an Andy runner) played *inside the preview area*. When the version arrives, a banner
+  "La tua pagina è pronta: guarda" appears; the game is replaced only when the person asks, or at
+  their game over, never mid-play.
+- **Vibe home and background runs:** the progress view gets a "Gioca in Arcade" link. The Arcade
+  already shows the run as "in scrittura" and announces "è pronto".
+- **Tips:** short static tips from Andy on the waiting card (how to edit by chat, focus mode,
+  publish), no model call.
+
+Web only: the games are listed and played with the existing endpoints and the Arcade SDK, scores go
+to the existing leaderboards, the built-in game is a static asset. No new data, no backend change.
+To watch: keyboard focus between the game and the chat box, and the preview frame's sandbox.

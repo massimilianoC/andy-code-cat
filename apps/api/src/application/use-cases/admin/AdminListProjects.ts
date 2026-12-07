@@ -18,6 +18,8 @@ export interface AdminProjectItem {
         isAdminBlocked: boolean;
     };
     createdAt: string;
+    /** The owner deleted it (soft delete): content purged, row and costs kept. */
+    deletedAt?: string;
 }
 
 export interface AdminListProjectsInput {
@@ -80,6 +82,7 @@ export class AdminListProjects {
                     }
                     : {}),
                 createdAt: p.createdAt.toISOString(),
+                ...(p.deletedAt ? { deletedAt: p.deletedAt.toISOString() } : {}),
             };
         });
 

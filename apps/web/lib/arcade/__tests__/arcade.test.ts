@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTION_KEY, DEFAULT_BINDINGS, detectBinding, diffActions, readActions, type PadState } from "../gamepad";
+import { ACTION_KEY, DEFAULT_BINDINGS, detectBinding, diffActions, forwardedGameKey, readActions, type PadState } from "../gamepad";
 import { parseArcadeGameMessage } from "../arcadeRuntime";
 import { buildPreviewDoc } from "../../preview/buildPreviewDoc";
 import { ARCADE_GENRES, ARCADE_SURPRISE_LINE, arcadeModelOptions, arcadeRunModel, buildArcadeGamePrompt, randomArcadeRecipe } from "../arcadeRecipe";
@@ -146,5 +146,20 @@ describe("arcade new game: surprise me and the model wheel", () => {
     it("starts the run on the chosen model, or on the default Automatico names", () => {
         expect(arcadeRunModel(null, providers, "openrouter")).toEqual({ provider: "openrouter", model: "google/gemini-x" });
         expect(arcadeRunModel({ provider: "openrouter", model: "moonshot/kimi" }, providers, "openrouter")).toEqual({ provider: "openrouter", model: "moonshot/kimi" });
+    });
+});
+
+describe("forwardedGameKey (a key that reached the shell page instead of the game)", () => {
+    it("hands over contract keys as they are", () => {
+        expect(forwardedGameKey("Space", "a")).toBe("Space");
+        expect(forwardedGameKey("ArrowUp", "up")).toBe("ArrowUp");
+        expect(forwardedGameKey("Enter", "start")).toBe("Enter");
+    });
+    it("turns the shell's other keys into the contract key of their action", () => {
+        expect(forwardedGameKey("KeyW", "up")).toBe(ACTION_KEY.up);
+        expect(forwardedGameKey("KeyD", "right")).toBe(ACTION_KEY.right);
+    });
+    it("ignores keys the game does not read", () => {
+        expect(forwardedGameKey("KeyQ", undefined)).toBeNull();
     });
 });

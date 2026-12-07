@@ -64,16 +64,19 @@ export interface ICostTransactionRepository {
     listByUser(userId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>>;
     listAll(filter: AdminCostFilter, opts: PageOpts): Promise<PagedResult<CostTransaction>>;
 
-    summarizeProjectsByUser(userId: string): Promise<Record<string, number>>;
+    /** Settled cost per project; only the given resource types when `resourceTypes` is set. */
+    summarizeProjectsByUser(userId: string, resourceTypes?: readonly string[]): Promise<Record<string, number>>;
     topProjectsByUser(userId: string, limit?: number): Promise<Array<{ projectId: string; totalEur: number }>>;
     topProjectsPlatform(fromDate?: Date, toDate?: Date, limit?: number): Promise<Array<{ projectId: string; totalEur: number }>>;
 
     voidTransaction(txId: string, voidedByTxId: string): Promise<void>;
     /**
-     * Discard (INTERRUPTED_RUN_RECOVERY.md §3bis) — hard-deletes every transaction for a project
-     * the owner is discarding. Deliberately NOT `voidTransaction`: voiding preserves an append-only
-     * audit trail for a correction on a project that still exists; discarding removes the project
-     * itself, so nothing is left for the void record to annotate. Returns the number removed.
+     * Account deletion: the rows stay (money spent stays spent, platform totals stay true) and lose
+     * the person — `userId` becomes `DELETED_USER_ID`. Nothing ever deletes a ledger row: a project
+     * deletion keeps its rows with an id that no longer resolves. Returns the number anonymized.
      */
-    deleteByProject(projectId: string, userId: string): Promise<number>;
+    anonymizeUser(userId: string): Promise<number>;
 }
+
+/** The `userId` of ledger rows whose account was deleted. */
+export const DELETED_USER_ID = "deleted-user";

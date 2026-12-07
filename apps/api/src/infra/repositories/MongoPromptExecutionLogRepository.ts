@@ -271,4 +271,19 @@ export class MongoPromptExecutionLogRepository implements PromptExecutionLogRepo
         const result = await col.deleteMany({ projectId, userId });
         return result.deletedCount ?? 0;
     }
+
+    async stripContentByProject(projectId: string, userId: string): Promise<number> {
+        const col = await this.col();
+        const result = await col.updateMany(
+            { projectId, userId },
+            {
+                $set: { inputPrompt: "", contentPurgedAt: new Date() },
+                $unset: {
+                    optimizedPrompt: "", renderedSystemPrompt: "", renderedUserPrompt: "", reasoningTrace: "",
+                    rawResponse: "", errorMessage: "", artifactContext: "", "contextMeta.assetIds": "",
+                },
+            } as never,
+        );
+        return result.modifiedCount ?? 0;
+    }
 }

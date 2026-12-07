@@ -9,7 +9,42 @@ export type CaptureFormat = "jpg" | "pdf";
 
 export interface CaptureHtmlOptions {
     outputSpec?: Pick<PresetOutputSpec, "pageModel" | "sectionModel" | "aspectRatio" | "printReady"> | null;
+    /** An Arcade game: the capture waits for the game to draw and frames its canvas (ARCADE_LIBRARY_REVIEW.md). */
+    game?: boolean;
 }
+
+/** A version that is an Arcade game: it calls the Arcade SDK (the scanner's `AndyArcade` global). */
+export function isArcadeGameArtifact(artifacts: { html?: string; css?: string; js?: string }): boolean {
+    return /\bAndyArcade\b/.test(`${artifacts.html ?? ""}\n${artifacts.js ?? ""}`);
+}
+
+/** Extra time a game gets to load its engine and draw the start screen, before and after a start key. */
+export const GAME_CAPTURE_SETTLE_MS = 1500;
+
+/**
+ * The largest canvas of the page and whether it has drawn anything: sampled colours of a 2D canvas
+ * (a WebGL canvas cannot be read back and counts as drawn). A string for the browser (see the
+ * esbuild note in captureHtml). Returns null when the page has no canvas worth framing.
+ */
+const GAME_CANVAS_PROBE = `(function(){
+  var best = null, bestArea = 0;
+  [].slice.call(document.querySelectorAll("canvas")).forEach(function(c){
+    var r = c.getBoundingClientRect(); var area = r.width * r.height;
+    if (area > bestArea && r.width >= 120 && r.height >= 120) { best = c; bestArea = area; }
+  });
+  if (!best) return null;
+  best.setAttribute("data-pf-capture-canvas", "1");
+  var colours = -1;
+  try {
+    var g = best.getContext("2d");
+    if (g) {
+      var d = g.getImageData(0, 0, best.width, best.height).data, seen = {}, n = 0;
+      for (var i = 0; i < d.length && n < 8; i += 4 * 211) { var k = d[i] + "," + d[i+1] + "," + d[i+2]; if (!seen[k]) { seen[k] = 1; n++; } }
+      colours = n;
+    }
+  } catch (e) { colours = -1; }
+  return { colours: colours };
+})()`;
 
 interface PdfCapturePolicy {
     emulateMedia: "screen" | "print";
@@ -247,6 +282,23 @@ export async function captureHtml(
 
         // Final settle for any scroll-up reveals / sticky elements
         await new Promise<void>((r) => setTimeout(r, 800));
+
+        // A game is framed on its canvas: the page around it is often just a background, and an
+        // engine may put the canvas outside the first screen. An empty canvas gets a start key.
+        if (format === "jpg" && options?.game) {
+            await new Promise<void>((r) => setTimeout(r, GAME_CAPTURE_SETTLE_MS));
+            let probe = await page.evaluate(GAME_CANVAS_PROBE) as { colours: number } | null;
+            if (probe && probe.colours >= 0 && probe.colours < 3) {
+                await page.keyboard.press("Enter").catch(() => undefined);
+                await new Promise<void>((r) => setTimeout(r, GAME_CAPTURE_SETTLE_MS));
+                probe = await page.evaluate(GAME_CANVAS_PROBE) as { colours: number } | null;
+            }
+            const canvas = probe ? await page.$("canvas[data-pf-capture-canvas]") : null;
+            if (canvas) {
+                const bytes = await canvas.screenshot({ type: "jpeg", quality: 92, captureBeyondViewport: true }).catch(() => null);
+                if (bytes) return Buffer.from(bytes);
+            }
+        }
 
         if (format === "jpg") {
             const bytes = await page.screenshot({

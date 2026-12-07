@@ -6,7 +6,6 @@ import type { PromptExecutionLogRepository } from "../../../domain/repositories/
 import type { ConversationRepository } from "../../../domain/repositories/ConversationRepository";
 import type { WorkSessionRepository } from "../../../domain/repositories/WorkSessionRepository";
 import type { PipelineRunRepository } from "../../../domain/repositories/PipelineRunRepository";
-import type { ICostTransactionRepository } from "../../../domain/repositories/ICostTransactionRepository";
 import type { PreviewSnapshotRepository } from "../../../domain/repositories/PreviewSnapshotRepository";
 import type { MediaResolutionTraceRepository } from "../../../domain/repositories/MediaResolutionTraceRepository";
 import type { VibeIntakeRepository } from "../../../domain/repositories/VibeIntakeRepository";
@@ -60,6 +59,7 @@ function projectRepo(over: Partial<ProjectRepository> = {}): ProjectRepository {
         findById: vi.fn(),
         recordDataExportResponsibility: vi.fn(async () => true),
         deleteById: vi.fn(async () => true),
+        softDeleteById: vi.fn(async () => true),
         rename: vi.fn(),
         update: vi.fn(),
         updateFormSettings: vi.fn(),
@@ -149,7 +149,6 @@ function countingRepo(count = 0) {
 
 const ZERO_COUNTS = {
     journalRows: 0,
-    costTransactions: 0,
     conversations: 0,
     workSessions: 0,
     pipelineRuns: 0,
@@ -182,6 +181,7 @@ describe("DeleteProject", () => {
         await expect(deleteProject.execute(PROJECT_ID, USER_ID)).rejects.toMatchObject({ statusCode: 404 });
 
         expect(repo.deleteById).not.toHaveBeenCalled();
+        expect(repo.softDeleteById).not.toHaveBeenCalled();
         expect(moodboard.deleteByProjectId).not.toHaveBeenCalled();
         expect(storage.deleteProjectFiles).not.toHaveBeenCalled();
     });
@@ -192,15 +192,47 @@ describe("DeleteProject", () => {
 
         const result = await deleteProject.execute(PROJECT_ID, USER_ID);
 
-        expect(repo.deleteById).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
+        // Soft delete by default (owner, 2026-12-07): the row stays, marked deleted.
+        expect(repo.softDeleteById).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
+        expect(repo.deleteById).not.toHaveBeenCalled();
         expect(result).toEqual(ZERO_COUNTS);
     });
 
-    it("cascades to every wired collection, ownership-scoped, and reports what it removed", async () => {
+    it("soft delete keeps the journal rows emptied of their content (their costs stay) and the project row", async () => {
+        const repo = projectRepo();
+        const journal = { deleteByProject: vi.fn(async () => 3), stripContentByProject: vi.fn(async () => 3) } as unknown as PromptExecutionLogRepository;
+        const conversations = countingRepo(2) as unknown as ConversationRepository;
+
+        const result = await new DeleteProject({ projects: repo, moodboards: moodboardRepo(), promptExecutionLogs: journal, conversations })
+            .execute(PROJECT_ID, USER_ID);
+
+        expect(journal.stripContentByProject).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
+        expect(journal.deleteByProject).not.toHaveBeenCalled();
+        expect(conversations.deleteByProject).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
+        expect(result.journalRows).toBe(0);
+        expect(result.conversations).toBe(2);
+        expect(repo.softDeleteById).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
+        expect(repo.deleteById).not.toHaveBeenCalled();
+    });
+
+    it("purge (account deletion) finds a project already deleted and removes the journal and the row", async () => {
+        const repo = projectRepo();
+        const journal = { deleteByProject: vi.fn(async () => 3), stripContentByProject: vi.fn(async () => 3) } as unknown as PromptExecutionLogRepository;
+
+        const result = await new DeleteProject({ projects: repo, moodboards: moodboardRepo(), promptExecutionLogs: journal })
+            .execute(PROJECT_ID, USER_ID, { purge: true });
+
+        expect(repo.findByIdForUser).toHaveBeenCalledWith(PROJECT_ID, USER_ID, { includeDeleted: true });
+        expect(journal.deleteByProject).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
+        expect(result.journalRows).toBe(3);
+        expect(repo.deleteById).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
+        expect(repo.softDeleteById).not.toHaveBeenCalled();
+    });
+
+    it("purge cascades to every wired collection, ownership-scoped, and reports what it removed", async () => {
         const repo = projectRepo();
         const moodboard = moodboardRepo();
         const journal = countingRepo(3) as unknown as PromptExecutionLogRepository;
-        const cost = countingRepo(2) as unknown as ICostTransactionRepository;
         const conversations = countingRepo(1) as unknown as ConversationRepository;
         const workSessions = countingRepo(4) as unknown as WorkSessionRepository;
         const pipelineRuns = countingRepo(1) as unknown as PipelineRunRepository;
@@ -233,7 +265,6 @@ describe("DeleteProject", () => {
             conversations,
             workSessions,
             pipelineRuns,
-            costTransactions: cost,
             previewSnapshots,
             mediaResolutionTraces: mediaTraces,
             vibeIntakes,
@@ -252,14 +283,14 @@ describe("DeleteProject", () => {
             projectData: new ProjectDataRegistry([leaderboard, forms]),
         });
 
-        const result = await deleteProject.execute(PROJECT_ID, USER_ID);
+        const result = await deleteProject.execute(PROJECT_ID, USER_ID, { purge: true });
 
         expect(leaderboard.clear).toHaveBeenCalledWith({ ownerUserId: USER_ID, projectId: PROJECT_ID });
         expect(forms.clear).toHaveBeenCalledWith({ ownerUserId: USER_ID, projectId: PROJECT_ID });
         expect(storage.deleteProjectFiles).toHaveBeenCalledWith(USER_ID, PROJECT_ID);
         expect(moodboard.deleteByProjectId).toHaveBeenCalledWith(PROJECT_ID);
 
-        for (const owned of [journal, cost, conversations, workSessions, pipelineRuns, vibeIntakes, zeroEffort, projectAssets, brandAssets, backgroundRuns, exports]) {
+        for (const owned of [journal, conversations, workSessions, pipelineRuns, vibeIntakes, zeroEffort, projectAssets, brandAssets, backgroundRuns, exports]) {
             expect((owned as unknown as { deleteByProject: ReturnType<typeof vi.fn> }).deleteByProject).toHaveBeenCalledWith(PROJECT_ID, USER_ID);
         }
         for (const byProject of [previewSnapshots, mediaTraces, publishHistory, wysiwyg, didactic, didacticQna, siteDeployments]) {
@@ -270,7 +301,6 @@ describe("DeleteProject", () => {
 
         expect(result).toEqual({
             journalRows: 3,
-            costTransactions: 2,
             conversations: 1,
             workSessions: 4,
             pipelineRuns: 1,
@@ -312,16 +342,17 @@ describe("DeleteProject", () => {
     it("keeps the project row when a record purge fails, runs the other purges, and names the failed step", async () => {
         const repo = projectRepo();
         const journal = { deleteByProject: failing() } as unknown as PromptExecutionLogRepository;
-        const cost = countingRepo(2) as unknown as ICostTransactionRepository;
+        const conversations = countingRepo(2) as unknown as ConversationRepository;
         const error = vi.spyOn(console, "error").mockImplementation(() => { });
 
-        const deleteProject = new DeleteProject({ projects: repo, moodboards: moodboardRepo(), promptExecutionLogs: journal, costTransactions: cost });
+        const deleteProject = new DeleteProject({ projects: repo, moodboards: moodboardRepo(), promptExecutionLogs: journal, conversations });
 
-        const failure = await deleteProject.execute(PROJECT_ID, USER_ID).catch((e: unknown) => e);
+        const failure = await deleteProject.execute(PROJECT_ID, USER_ID, { purge: true }).catch((e: unknown) => e);
         expect(failure).toBeInstanceOf(ProjectDeletionIncompleteError);
         expect(failure).toMatchObject({ statusCode: 500, code: "PROJECT_DELETE_INCOMPLETE", details: { failedSteps: ["journalRows"] } });
-        expect(cost.deleteByProject).toHaveBeenCalled();
+        expect(conversations.deleteByProject).toHaveBeenCalled();
         expect(repo.deleteById).not.toHaveBeenCalled();
+        expect(repo.softDeleteById).not.toHaveBeenCalled();
         expect(error).toHaveBeenCalledWith(expect.stringContaining("deletion incomplete"), expect.objectContaining({ projectId: PROJECT_ID }));
         error.mockRestore();
     });
@@ -349,6 +380,7 @@ describe("DeleteProject", () => {
         await expect(deleteProject.execute(PROJECT_ID, USER_ID)).rejects.toMatchObject({ details: { failedSteps: ["project files"] } });
         expect(journal.deleteByProject).not.toHaveBeenCalled();
         expect(repo.deleteById).not.toHaveBeenCalled();
+        expect(repo.softDeleteById).not.toHaveBeenCalled();
         error.mockRestore();
     });
 
@@ -359,7 +391,7 @@ describe("DeleteProject", () => {
         const storage = fileStorage({ deleteProjectFiles: vi.fn(async () => { order.push("files"); }) });
 
         await new DeleteProject({ projects: repo, moodboards: moodboardRepo(), promptExecutionLogs: journal, fileStorage: storage })
-            .execute(PROJECT_ID, USER_ID);
+            .execute(PROJECT_ID, USER_ID, { purge: true });
 
         expect(order).toEqual(["files", "journal", "project"]);
     });
