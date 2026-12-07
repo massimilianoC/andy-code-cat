@@ -10,6 +10,136 @@ database.
 
 ---
 
+## 2026.12.07.2 — README: Andy animated, what's new
+
+### Documentation
+
+- The README opens with Andy animated as on the home (`docs/brand/andy.gif`, rendered from the
+  sprite's own drawing code by `scripts/make-andy-gif.mjs`) and lists the highlights of
+  2026.12.02 – 2026.12.07; release notes for 2026.12.02.2 to 2026.12.07.1 added.
+- `.env.example`: the Pixabay key line had a stray prefix that broke the variable name; it reads
+  `PIXABAY_API_KEY=` again.
+
+### Upgrade notes
+
+- No rebuild needed. If you copied `.env.example` after 2026.06.02, check that your Pixabay line is
+  named `PIXABAY_API_KEY`.
+
+---
+
+## 2026.12.07.1 — Forms survive the model's mistakes
+
+### Fixes
+
+- A data collection the model described wrongly no longer drops the form declared beside it: forms
+  and collections are validated independently and the valid part is kept. Collection fields are
+  read leniently (a missing `indexed` or `required` is false, `"true"`/`"false"` are booleans, type
+  synonyms such as `string` or `integer` are mapped).
+- The reason a manifest was refused is stored on the version and shown in the notification
+  ("Modulo non valido" / "Raccolta dati non valida").
+- Follow-ups and focused edits receive the version's `serviceManifest`, the refusal reason and the
+  form slots that have no form, so asking to fix a form gives the model what it needs. A focused
+  edit on a form is told the form lives in the manifest; a reply that changes only the manifest is
+  saved as a new version.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No migration. Versions saved before keep an empty form slot
+  until the owner asks again for the form.
+
+---
+
+## 2026.12.04.2 — The model you see is the model that runs
+
+### Fixes
+
+- The whole Vibe pipeline — classification, brief and generation — runs on the model shown in the
+  box. With *Automatico* the platform default model is pinned for the run, instead of each step
+  falling back to its own task setting.
+- A provider error during the brief is retried once, then reported with the provider's reason and
+  the other active models to choose from.
+- Pages with lazily loaded images get their preview thumbnail.
+- Back from a project, its card scrolls into view on the dashboard.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. Check the pipeline task settings in the superadmin prompts page (`/admin/prompts`):
+  each task uses the provider and model set there.
+
+---
+
+## 2026.12.04.1 — A new interface behind a switch
+
+### Features
+
+- New interface, opt-in from the header or with `?ui=beta` (`?ui=classic` goes back): new home with
+  Andy and usage figures, workspace with rail, versions panel and preview dock (Preview | Code |
+  Prompt, side by side or full screen), Project Hub sidebar with a Costs section, superadmin console
+  with every page in Italian, phone layouts. See
+  [UI_DESIGN_SYSTEM.md](../guides/UI_DESIGN_SYSTEM.md).
+- The API refuses a background run with its reason (worker offline, provider key missing) instead
+  of queuing it for nobody; the worker writes a heartbeat.
+
+### Fixes
+
+- Forms the model named loosely (keys, kinds, ids in another case style) are read leniently and the
+  slot is paired with its form.
+- A missing image never fails a generation: it becomes a neutral placeholder, replaceable one by
+  one; stock searches always use an English query.
+- Two versions of a project never share a number; overview costs open on the last 30 days.
+- A validation error names the field and the rule.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` **and** `web` together: an older worker writes no heartbeat and the new
+  API would refuse every background run.
+
+---
+
+## 2026.12.03.2 — Accessibility on by default
+
+### Features
+
+- Superadmin → Config → Accessibility → "On by default for new projects": every new project,
+  Vibe and auto-mode included, starts with the WCAG layer and the visitor companion on.
+
+### Upgrade notes
+
+- Rebuild `api` and `web`. Off until the superadmin turns it on; existing projects do not change.
+
+---
+
+## 2026.12.03.1 — Accessibility layer and visitor companion
+
+### Features
+
+- Optional WCAG layer in the generation prompt (contrast target AA or AAA, structure, keyboard,
+  motion) and Andy's own accessibility companion for visitors of published sites: text size,
+  dark/light contrast, text spacing, readable font, stop animations, highlighted links. No
+  third-party widget. See [ACCESSIBILITY_LAYER_SPEC.md](../specs/ACCESSIBILITY_LAYER_SPEC.md).
+
+### Upgrade notes
+
+- Rebuild `api` and `web`. Both switches are off at platform level until the superadmin enables
+  them.
+
+---
+
+## 2026.12.02.2 — Leaner prompts, whole-version focused edits
+
+### Changes
+
+- The system prompt states each rule once; library and canvas rules are sent only to the format
+  family that uses them.
+- Focused edits read the whole stored version, with the same context-size check as ordinary
+  follow-ups.
+
+### Upgrade notes
+
+- Rebuild `api`.
+
+---
+
 ## 2026.12.02.1 — README: what's new
 
 ### Documentation

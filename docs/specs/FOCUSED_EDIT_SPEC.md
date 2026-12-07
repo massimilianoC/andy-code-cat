@@ -604,9 +604,8 @@ safer first step. It can be reconsidered with the stress-batch measurements.
 A form is not in the page: the page holds the empty slot `<div data-andy-form='id'></div>` and the
 form (fields, steps, messages) lives in the version's `serviceManifest`. Until this change the
 whole-version block carried html, css and js only, so a follow-up or a focused "fix the form" could
-see neither the form nor why it was missing. Production, 2026-12-07 ("Cooperativa di Assistenti
-Sociali"): the form was refused twice for an unrelated collection error, and the second request had
-no way to know it.
+see neither the form nor why it was missing. Production, 2026-12-07: a contact form was refused twice
+for an unrelated collection error, and the second request had no way to know it.
 
 - `buildWholeArtifactBlock` appends `buildServicesBlock` (llmMessageBuilder.ts): the stored
   manifest, whole, as compact JSON; the reason the manifest of that version was refused
