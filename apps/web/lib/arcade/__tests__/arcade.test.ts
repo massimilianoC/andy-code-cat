@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ACTION_KEY, DEFAULT_BINDINGS, detectBinding, diffActions, readActions, type PadState } from "../gamepad";
 import { parseArcadeGameMessage } from "../arcadeRuntime";
 import { buildPreviewDoc } from "../../preview/buildPreviewDoc";
-import { ARCADE_GENRES, buildArcadeGamePrompt, randomArcadeRecipe } from "../arcadeRecipe";
+import { ARCADE_GENRES, ARCADE_SURPRISE_LINE, arcadeModelOptions, arcadeRunModel, buildArcadeGamePrompt, randomArcadeRecipe } from "../arcadeRecipe";
 import { isNewGame, normaliseInitials, orderShelf, pushRecent, stepInitial, typeInitial } from "../shelf";
 
 function pad(pressed: number[] = [], axes: number[] = [0, 0]): PadState {
@@ -115,5 +115,36 @@ describe("arcade genres", () => {
             expect(prompt).toContain(`touch: "${genre.touch}"`);
             expect(prompt).toContain("do not draw touch controls yourself");
         }
+    });
+});
+
+describe("arcade new game: surprise me and the model wheel", () => {
+    const recipe = { genre: "platformer", style: "pixel-8bit", setting: "neon-city", hero: "cat-astronaut", twist: "none", extra: "" };
+
+    it("asks for a signature idea only when the player rolled the dice", () => {
+        expect(buildArcadeGamePrompt(recipe)).not.toContain(ARCADE_SURPRISE_LINE);
+        expect(buildArcadeGamePrompt(recipe, { surprise: true })).toContain(ARCADE_SURPRISE_LINE);
+    });
+
+    const providers = [
+        { provider: "openrouter", isActive: true, models: [
+            { id: "google/gemini-x", isActive: true, isDefault: true, role: "dialogue", displayName: "Gemini X" },
+            { id: "moonshot/kimi", isActive: true, isDefault: false, role: "dialogue" },
+            { id: "old/model", isActive: false, isDefault: false, role: "dialogue" },
+        ] },
+        { provider: "off", isActive: false, models: [{ id: "a/b", isActive: true, isDefault: false, role: "dialogue" }] },
+    ] as never;
+
+    it("lists Automatico first naming the platform default, then the active models, default marked", () => {
+        const options = arcadeModelOptions(providers, "openrouter");
+        expect(options.map((option) => option.label)).toEqual(["Gemini X", "Gemini X", "kimi"]);
+        expect(options[0]).toMatchObject({ ref: null, isDefault: true });
+        expect(options[1]).toMatchObject({ ref: { provider: "openrouter", model: "google/gemini-x" }, isDefault: true });
+        expect(options[2]!.isDefault).toBe(false);
+    });
+
+    it("starts the run on the chosen model, or on the default Automatico names", () => {
+        expect(arcadeRunModel(null, providers, "openrouter")).toEqual({ provider: "openrouter", model: "google/gemini-x" });
+        expect(arcadeRunModel({ provider: "openrouter", model: "moonshot/kimi" }, providers, "openrouter")).toEqual({ provider: "openrouter", model: "moonshot/kimi" });
     });
 });

@@ -36,8 +36,11 @@ import {
     useArcadeGamepad, type ArcadeAction, type GamepadBindings,
 } from "@/lib/arcade/gamepad";
 import {
-    ARCADE_PROMPT_PREFIX, ARCADE_WHEELS, buildArcadeGamePrompt, isArcadeProject, randomArcadeRecipe, type ArcadeOption, type ArcadeRecipe,
+    ARCADE_PROMPT_PREFIX, ARCADE_WHEELS, arcadeModelOptions, arcadeRunModel, buildArcadeGamePrompt, isArcadeProject, loadArcadeModel,
+    randomArcadeRecipe, saveArcadeModel, type ArcadeOption, type ArcadeRecipe,
 } from "@/lib/arcade/arcadeRecipe";
+import { getLlmProviders, type LlmProviderCatalogDto } from "@/lib/api/llm";
+import type { ModelRef } from "@/components/dashboard-v2/modelChoice";
 import {
     isNewGame, normaliseInitials, orderShelf, readRecentGames, readRecentPlayers, rememberPlayedGame, rememberPlayer, stepInitial, typeInitial,
 } from "@/lib/arcade/shelf";
@@ -231,6 +234,14 @@ export default function ArcadePage() {
     const [newFocus, setNewFocus] = useState(0);
     const [creating, setCreating] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
+    // Model of the whole run, as on the Vibe home: Automatico (the platform default, named) or a choice.
+    const [providers, setProviders] = useState<LlmProviderCatalogDto[]>([]);
+    const [activeProvider, setActiveProvider] = useState<string | undefined>(undefined);
+    const [modelChoice, setModelChoice] = useState<ModelRef | null>(null);
+    const modelOptions = useMemo(() => arcadeModelOptions(providers, activeProvider), [providers, activeProvider]);
+    const modelIndex = Math.max(0, modelOptions.findIndex((option) => modelChoice
+        ? option.ref?.provider === modelChoice.provider && option.ref?.model === modelChoice.model
+        : option.ref === null));
 
     // Controls
     const [remap, setRemap] = useState<{ padIndex: number; step: number; bindings: GamepadBindings } | null>(null);
@@ -500,11 +511,42 @@ export default function ArcadePage() {
         return () => window.removeEventListener("message", onMessage);
     }, [backToLibrary, pauseGame, pendingScore, sheet, saveBridge, postToGame]);
 
-    const createGame = useCallback(async () => {
+    useEffect(() => {
+        if (!token) return;
+        setModelChoice(loadArcadeModel());
+        let cancelled = false;
+        void getLlmProviders(token)
+            .then((response) => {
+                if (cancelled) return;
+                setProviders(response.providers ?? []);
+                setActiveProvider(response.activeProvider);
+            })
+            .catch(() => { if (!cancelled) setProviders([]); });
+        return () => { cancelled = true; };
+    }, [token]);
+
+    const turnModel = useCallback((delta: number) => {
+        if (modelOptions.length === 0) return;
+        const next = modelOptions[(modelIndex + delta + modelOptions.length) % modelOptions.length]!;
+        setModelChoice(next.ref);
+        saveArcadeModel(next.ref);
+    }, [modelOptions, modelIndex]);
+
+    const createGame = useCallback(async (opts: { surprise?: boolean } = {}) => {
         if (!token || creating) return;
         setCreating(true);
         try {
-            await startBackgroundRun(token, { prompt: buildArcadeGamePrompt(recipe), uiLanguage: lang, generationMode: "auto" });
+            // "Surprise me" draws the wheels here and leaves the rest to the run's own brief step.
+            const drawn = opts.surprise ? { ...randomArcadeRecipe(), extra: recipe.extra } : recipe;
+            if (opts.surprise) setRecipe(drawn);
+            const model = arcadeRunModel(modelChoice, providers, activeProvider);
+            await startBackgroundRun(token, {
+                prompt: buildArcadeGamePrompt(drawn, { surprise: opts.surprise }),
+                uiLanguage: lang,
+                generationMode: "auto",
+                provider: model?.provider,
+                model: model?.model,
+            });
             setNotice(t("arcade.forgingStarted"));
             setView("library");
             setFocus(0);
@@ -514,7 +556,7 @@ export default function ArcadePage() {
         } finally {
             setCreating(false);
         }
-    }, [token, creating, recipe, lang, t, loadLibrary]);
+    }, [token, creating, recipe, lang, t, loadLibrary, modelChoice, providers, activeProvider]);
 
     const turnWheel = useCallback((row: number, delta: number) => {
         const wheel = ARCADE_WHEELS[row];
@@ -562,14 +604,22 @@ export default function ArcadePage() {
             return;
         }
         if (view === "new") {
-            const rows = ARCADE_WHEELS.length + 2; // wheels, random, create
+            // Rows: the wheels, the model, then shuffle · surprise me · create.
+            const modelRow = ARCADE_WHEELS.length;
+            const rows = modelRow + 4;
             if (action === "up") setNewFocus((f) => Math.max(0, f - 1));
             if (action === "down") setNewFocus((f) => Math.min(rows - 1, f + 1));
-            if (action === "left" && newFocus < ARCADE_WHEELS.length) turnWheel(newFocus, -1);
-            if (action === "right" && newFocus < ARCADE_WHEELS.length) turnWheel(newFocus, 1);
+            if (action === "left" || action === "right") {
+                const delta = action === "left" ? -1 : 1;
+                if (newFocus < modelRow) turnWheel(newFocus, delta);
+                else if (newFocus === modelRow) turnModel(delta);
+                else setNewFocus((f) => Math.min(rows - 1, Math.max(modelRow + 1, f + delta)));
+            }
             if (action === "a" || action === "start") {
-                if (newFocus === ARCADE_WHEELS.length) setRecipe((current) => ({ ...randomArcadeRecipe(), extra: current.extra }));
-                else if (newFocus === ARCADE_WHEELS.length + 1) void createGame();
+                if (newFocus === modelRow + 1) setRecipe((current) => ({ ...randomArcadeRecipe(), extra: current.extra }));
+                else if (newFocus === modelRow + 2) void createGame({ surprise: true });
+                else if (newFocus === modelRow + 3) void createGame();
+                else if (newFocus === modelRow) turnModel(1);
                 else turnWheel(newFocus, 1);
             }
             if (action === "y") setRecipe((current) => ({ ...randomArcadeRecipe(), extra: current.extra }));
@@ -846,6 +896,13 @@ export default function ArcadePage() {
                                     onFocus={() => setNewFocus(row)} onTurn={(delta) => turnWheel(row, delta)} />
                             );
                         })}
+                        <WheelRow label={t("arcade.wheel.model")} active={newFocus === ARCADE_WHEELS.length}
+                            value={modelOptions[modelIndex]
+                                ? (modelOptions[modelIndex]!.ref === null
+                                    ? `${t("arcade.modelAuto")}${modelOptions[modelIndex]!.label ? ` · ${modelOptions[modelIndex]!.label}` : ""}`
+                                    : `${modelOptions[modelIndex]!.label}${modelOptions[modelIndex]!.isDefault ? ` · ${t("arcade.modelDefault")}` : ""}`)
+                                : t("arcade.modelAuto")}
+                            onFocus={() => setNewFocus(ARCADE_WHEELS.length)} onTurn={turnModel} />
                         <label className="grid gap-2 rounded-xl border-4 border-solid border-slate-700 px-3 py-3 sm:px-5">
                             <span className="text-sm text-slate-400 sm:text-base">{t("arcade.extra")}</span>
                             <textarea
@@ -859,11 +916,15 @@ export default function ArcadePage() {
                         </label>
                         <div className="flex gap-3 sm:gap-4">
                             <button type="button" onClick={() => setRecipe((current) => ({ ...randomArcadeRecipe(), extra: current.extra }))}
-                                className={`min-h-14 flex-1 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 sm:text-xl ${newFocus === ARCADE_WHEELS.length ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 bg-transparent text-slate-100"}`}>
+                                className={`min-h-14 flex-1 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 sm:text-xl ${newFocus === ARCADE_WHEELS.length + 1 ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 bg-transparent text-slate-100"}`}>
                                 🎲 {t("arcade.random")}
                             </button>
+                            <button type="button" disabled={creating} onClick={() => void createGame({ surprise: true })}
+                                className={`min-h-14 flex-1 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 disabled:opacity-50 sm:text-xl ${newFocus === ARCADE_WHEELS.length + 2 ? "border-yellow-300 bg-yellow-300 text-black" : "border-pink-400 bg-transparent text-pink-300"}`}>
+                                ✨ {t("arcade.surprise")}
+                            </button>
                             <button type="button" disabled={creating} onClick={() => void createGame()}
-                                className={`min-h-14 flex-1 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 disabled:opacity-50 sm:text-xl ${newFocus === ARCADE_WHEELS.length + 1 ? "border-yellow-300 bg-yellow-300 text-black" : "border-cyan-400 bg-transparent text-cyan-300"}`}>
+                                className={`min-h-14 flex-1 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 disabled:opacity-50 sm:text-xl ${newFocus === ARCADE_WHEELS.length + 3 ? "border-yellow-300 bg-yellow-300 text-black" : "border-cyan-400 bg-transparent text-cyan-300"}`}>
                                 {creating ? "…" : `▶ ${t("arcade.create")}`}
                             </button>
                         </div>
