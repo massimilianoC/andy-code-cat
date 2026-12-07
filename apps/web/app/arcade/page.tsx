@@ -17,7 +17,7 @@ import {
     type BackgroundRunDto, type LeaderboardEntryDto, type LeaderboardProjectSummaryDto,
 } from "@andy-code-cat/contracts";
 import { getToken } from "@/lib/token-store";
-import { listProjects, type Project } from "@/lib/api/projects";
+import { listProjects, renameProject, type Project } from "@/lib/api/projects";
 import { listBackgroundRuns, startBackgroundRun } from "@/lib/api/backgroundRuns";
 import { prefillGuidedDraft } from "@/lib/api/vibecore";
 import { isGenericProjectName } from "@andy-code-cat/contracts";
@@ -439,7 +439,7 @@ export default function ArcadePage() {
         try {
             const model = arcadeRunModel(modelChoice, providers, activeProvider);
             const result = await prefillGuidedDraft(token, {
-                prompt: buildArcadeGamePrompt(recipe, { surprise: true }),
+                prompt: `${buildArcadeGamePrompt(recipe, { surprise: true })}\nWrite the title and the story in ${lang === "it" ? "Italian" : "English"}.`,
                 projectId: proposalProjectRef.current ?? undefined,
                 generationMode: "auto",
                 uiLanguage: lang,
@@ -450,6 +450,9 @@ export default function ArcadePage() {
             if (result.skipped) return null;
             const title = isGenericProjectName(result.draft.businessName) ? "" : result.draft.businessName.trim();
             const story = (result.draft.projectSummary || result.draft.primaryGoal || "").trim();
+            // The draft project is named after the prompt ("Vibe draft — …"): give it the proposed
+            // title, so the "being written" row reads as the game. Best effort.
+            if (title && result.projectId) void renameProject(token, result.projectId, title.slice(0, 120)).catch(() => undefined);
             return title || story ? { title, story } : null;
         } catch {
             return null;
