@@ -10,6 +10,22 @@ database.
 
 ---
 
+## 2026.12.07.3 — Forms send even when the browser says offline
+
+### Fixes
+
+- A published form said "Sei offline" and sent nothing whenever the browser reported
+  `navigator.onLine === false`, which some browsers do on a working network (Chrome on macOS behind
+  a VPN). The submission is now always attempted; the offline message appears only when the request
+  actually fails and the device reports offline.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. The platform runtime is written into a site when it is
+  published: **republish sites with forms** to give them the fix.
+
+---
+
 ## 2026.12.07.2 — README: Andy animated, what's new
 
 ### Documentation
