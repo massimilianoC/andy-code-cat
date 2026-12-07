@@ -25,6 +25,7 @@ import {
     createWysiwygEditSession,
     saveWysiwygEditState,
     commitWysiwygSession,
+    type WysiwygEditOp,
     ApiError,
     getProject,
     getPresets,
@@ -582,8 +583,7 @@ function WorkspacePageContent() {
     /** New interface: what the last save did, shown above the dock (the notification panel is not visible in the workspace). */
     const [dockNotice, setDockNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
     const editAutosaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    const pendingEditHtmlRef = useRef<string | null>(null);
-    const handleCommitEditVersionRef = useRef<(html: string) => Promise<void>>(null as any);
+    const handleCommitEditVersionRef = useRef<(ops: WysiwygEditOp[]) => Promise<void>>(null as any);
 
     // Preview refresh feedback
     const [previewRefreshing, setPreviewRefreshing] = useState(false);
@@ -1819,9 +1819,13 @@ function WorkspacePageContent() {
             if (event.data.type === "pf-edit-save") {
                 // Triggered when user confirms save from EDIT Light mode — never outside EDIT mode.
                 if (!editModeRef.current) return;
-                const html = String(event.data.html ?? "");
-                pendingEditHtmlRef.current = html;
-                void handleCommitEditVersionRef.current(html);
+                const ops = Array.isArray(event.data.ops) ? (event.data.ops as WysiwygEditOp[]) : [];
+                void handleCommitEditVersionRef.current(ops);
+            }
+            if (event.data.type === "pf-edit-platform-owned") {
+                if (!editModeRef.current) return;
+                setDockNotice({ tone: "error", text: t("workspace.edit.platformOwned", "Il modulo è generato dalla piattaforma: si modifica dalle impostazioni del form, non nel testo della pagina.") });
+                return;
             }
             if (event.data.type === "pf-edit-media-list") {
                 // Map iframe-scanned items to the reusable MediaItem shape.
@@ -1902,9 +1906,6 @@ function WorkspacePageContent() {
         void createWysiwygEditSession(token, projectId, {
             conversationId: activeConvId,
             originSnapshotId: current,
-            currentHtml: editorHtmlRef.current,
-            currentCss: editorCssRef.current,
-            currentJs: editorJsRef.current,
         }).then((res) => setEditSessionId(res.session.id)).catch(() => setEditSessionId(null));
     }, [editMode, token, activeConvId, editSessionId, selectedBackendSnapshotId, projectId]);
     useEffect(() => {
@@ -1945,9 +1946,6 @@ function WorkspacePageContent() {
             const res = await createWysiwygEditSession(token, projectId, {
                 conversationId: activeConvId,
                 originSnapshotId: snapshotId,
-                currentHtml: editorHtml,
-                currentCss: editorCss,
-                currentJs: editorJs,
             });
             setEditSessionId(res.session.id);
             editSessionOriginRef.current = snapshotId;
@@ -1955,66 +1953,65 @@ function WorkspacePageContent() {
             if (err instanceof ApiError && err.status === 401) {
                 window.dispatchEvent(new CustomEvent("session-expired"));
             }
-            // Non-blocking: EDIT Light still works without a backend session (degraded mode)
+            // Retried at save: a visual edit is saved only through a session (no degraded path).
         }
-    }, [token, activeConvId, editMode, selectedBackendSnapshotId, projectId, editorHtml, editorCss, editorJs, clearSelectedElement]);
+    }, [token, activeConvId, editMode, selectedBackendSnapshotId, projectId, clearSelectedElement]);
 
     /**
-     * Trigger the iframe to serialize the current edited DOM, then receive it
-     * back via pf-edit-save postMessage to commit as a new snapshot version.
+     * Ask the iframe for its edits (pf-edit-save { ops }), then commit them as a new version.
      */
     const handleTriggerEditSave = useCallback(() => {
         iframeRef.current?.contentWindow?.postMessage({ type: "pf-edit-trigger-save" }, "*");
     }, []);
 
     /**
-     * Called after receiving pf-edit-save from the iframe.
-     * Creates a new PreviewSnapshot with finishReason='wysiwyg-edit-light'.
+     * Called after receiving pf-edit-save from the iframe: the edits, as operations on the source.
+     *
+     * The server applies them to the origin version's stored source (applyEditOps) and commits
+     * through the one version pipeline. The page the editor shows is never sent back: it has been
+     * through the platform runtime and the site's own scripts (2026-12-07: a serialised preview
+     * stored the inlined CSS, the compiled form and the page state as the version).
      */
-    const handleCommitEditVersion = useCallback(async (html: string) => {
+    const handleCommitEditVersion = useCallback(async (rawOps: WysiwygEditOp[]) => {
         if (!token || !activeConvId) return;
         setIsSavingEditVersion(true);
         let editProducedVersion = true;
         try {
-            // AL-009 — `html` is read back from the sandboxed preview DOM, which had project
-            // asset URLs inlined as base64 data URIs so the sandbox could render them without
-            // an auth header (see resolvePreviewAssetUrls). Undo that here so the persisted
-            // version stores the source URLs, not the render: one measured save otherwise went
-            // 10.703 -> 131.884 characters. Both branches below persist, so both need it.
-            const sourceHtml = reversePreviewAssetReplacements(html, previewAssetResolved?.replacements ?? new Map());
-            if (editSessionId) {
-                // Autosave current state first, then commit via session
-                await saveWysiwygEditState(token, projectId, editSessionId, {
-                    html: sourceHtml,
-                    css: editorCss,
-                    js: editorJs,
-                });
-                const res = await commitWysiwygSession(token, projectId, editSessionId, {
-                    description: "EDIT Light",
-                    // AL-043 — the session pinned its origin when it opened; the certification
-                    // travels at commit, which is the moment the base could have moved.
-                    baseContentHash: certifiedHashOf(selectedBackendSnapshotIdRef.current),
-                });
-                saveThumbnail(projectId, { html: sourceHtml, css: editorCss, js: editorJs });
-                incrementSnapCount(projectId);
-                await loadSnapshots(token);
-                setSelectedBackendSnapshotId(res.snapshot.id);
-                setEditSessionId(null);
-                editProducedVersion = res.created;
-            } else {
-                // Degraded mode: session was not created, save directly as PreviewSnapshot
-                const res = await commitArtifactVersion(token, {
-                    conversationId: activeConvId,
-                    artifacts: { html: sourceHtml, css: editorCss, js: editorJs },
-                    metadata: { finishReason: "wysiwyg-edit-light" },
-                    activate: true,
-                });
-                saveThumbnail(projectId, { html: sourceHtml, css: editorCss, js: editorJs });
-                incrementSnapCount(projectId);
-                await loadSnapshots(token);
-                setSelectedBackendSnapshotId(res.snapshot.id);
-                editProducedVersion = res.created;
+            // AL-009 — the preview shows project assets as data URIs (resolvePreviewAssetUrls);
+            // an edited element's html may carry one. Back to the source URLs before it is sent.
+            const ops = rawOps.map((op) => ({
+                ...op,
+                html: reversePreviewAssetReplacements(op.html, previewAssetResolved?.replacements ?? new Map()),
+            }));
+            let sessionId = editSessionId;
+            if (!sessionId) {
+                const originSnapshotId = selectedBackendSnapshotIdRef.current;
+                if (!originSnapshotId) throw new Error("No version to edit");
+                const opened = await createWysiwygEditSession(token, projectId, { conversationId: activeConvId, originSnapshotId });
+                sessionId = opened.session.id;
+                editSessionOriginRef.current = originSnapshotId;
             }
+            const saved = await saveWysiwygEditState(token, projectId, sessionId, { ops });
+            if (saved.rejected.length > 0) {
+                addNotification({
+                    label: t("workspace.notifications.snapshot.editRejectedLabel", "Modifiche non applicate"),
+                    status: "error",
+                    message: t("workspace.notifications.snapshot.editRejected", "{{count}} modifica/e non applicata/e: l'elemento nel sorgente è diverso da quello mostrato (generato da uno script o gestito dalla piattaforma).")
+                        .replace("{{count}}", String(saved.rejected.length)),
+                });
+            }
+            const res = await commitWysiwygSession(token, projectId, sessionId, {
+                description: "EDIT Light",
+                // AL-043 — the session pinned its origin when it opened; the certification
+                // travels at commit, which is the moment the base could have moved.
+                baseContentHash: certifiedHashOf(selectedBackendSnapshotIdRef.current),
+            });
+            saveThumbnail(projectId, res.snapshot.artifacts);
+            incrementSnapCount(projectId);
+            await loadSnapshots(token);
+            setSelectedBackendSnapshotId(res.snapshot.id);
+            setEditSessionId(null);
+            editProducedVersion = res.created;
             addNotification(editProducedVersion
                 ? { label: t("workspace.notifications.snapshot.editSavedLabel"), status: "done", message: t("workspace.notifications.snapshot.editSaved") }
                 : { label: t("workspace.notifications.snapshot.noChangeLabel"), status: "done", message: t("workspace.notifications.snapshot.noChange") });
@@ -2033,7 +2030,7 @@ function WorkspacePageContent() {
         } finally {
             setIsSavingEditVersion(false);
         }
-    }, [token, projectId, activeConvId, editSessionId, editorCss, editorJs, loadSnapshots, addNotification, previewAssetResolved, commitArtifactVersion, certifiedHashOf, handleStaleArtifactBase]);
+    }, [token, projectId, activeConvId, editSessionId, loadSnapshots, addNotification, previewAssetResolved, certifiedHashOf, handleStaleArtifactBase, t]);
     handleCommitEditVersionRef.current = handleCommitEditVersion;
 
     // ── Derived values ──────────────────────────────────────────────────────

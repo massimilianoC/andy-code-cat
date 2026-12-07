@@ -13,6 +13,7 @@ import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
 import type { SiteDataSeedIgnoredDto } from "@andy-code-cat/contracts";
 import { prepareArtifactServices } from "../platform-runtime/prepareArtifactServices";
 import { assertGeneratedJavaScriptSyntax } from "../artifacts/generatedJavaScriptSyntax";
+import { assertArtifactConformance } from "../artifacts/checkArtifactConformance";
 import { assertNoUnresolvedMediaPlaceholders, UnresolvedMediaPlaceholderError } from "../media/assertResolvedMediaPlaceholders";
 import { SystemNotifier } from "../services/SystemNotifier";
 import { repairArtifactsForVisibility } from "../llm/artifactSafetyRepair";
@@ -345,6 +346,7 @@ export class PublishProject {
 
         // 5. Post-process artifacts and inject cache-busting version hash
         assertGeneratedJavaScriptSyntax(snapshot.artifacts.js);
+        assertArtifactConformance(snapshot.artifacts, snapshot.serviceManifest);
         const formRuntime = prepareArtifactServices({
             artifacts: snapshot.artifacts,
             serviceManifest: snapshot.serviceManifest,
@@ -433,6 +435,7 @@ export class PublishProject {
         this.assertPublishableMedia(artifacts, { projectId, userId, snapshotId });
 
         assertGeneratedJavaScriptSyntax(artifacts.js);
+        assertArtifactConformance(artifacts, serviceManifest);
         const formRuntime = prepareArtifactServices({
             artifacts,
             serviceManifest,

@@ -7,6 +7,7 @@ import { HttpError } from "../../presentation/http/errors/httpError";
 import { canonicaliseArtifacts, computeArtifactContentHash } from "../artifacts/artifactContentHash";
 import { extractMediaPlaceholderKeys } from "../media/replaceMediaPlaceholders";
 import { scanArtifact } from "../artifacts/scanner/scanArtifact";
+import { checkArtifactConformance } from "../artifacts/checkArtifactConformance";
 
 export interface CreatePreviewSnapshotResult {
     snapshot: PreviewSnapshot;
@@ -114,9 +115,12 @@ export class CreatePreviewSnapshot {
         // explicitly selected parent definition rather than silently dropping forms.
         const serviceManifest = input.serviceManifest ?? parentSnapshot?.serviceManifest;
         // M1 — like contentHash: computed here over what is stored, a client value is discarded.
-        const { artifactProfile: _clientProfile, ...clientMetadata } = input.metadata ?? {};
+        const { artifactProfile: _clientProfile, conformance: _clientConformance, ...clientMetadata } = input.metadata ?? {};
         const scan = this.profile(input.projectId, artifacts, serviceManifest, input.profileContext);
         const artifactProfile = scan.profile;
+        // Recorded, never blocking the save (a work in progress may be incomplete): publish and
+        // ZIP are the gate (assertArtifactConformance).
+        const conformance = this.conformance(input.projectId, artifacts, serviceManifest);
         const { profileContext: _profileContext, ...stored } = input;
         const snapshot = await this.previewSnapshotRepository.create({
             ...stored,
@@ -124,7 +128,7 @@ export class CreatePreviewSnapshot {
             // Never parent a snapshot to itself, and never invent a parent that no longer exists.
             parentSnapshotId: parentSnapshot?.id,
             serviceManifest,
-            metadata: { ...clientMetadata, contentHash, ...(artifactProfile ? { artifactProfile } : {}) },
+            metadata: { ...clientMetadata, contentHash, ...(artifactProfile ? { artifactProfile } : {}), ...(conformance ? { conformance } : {}) },
         });
         const traceIds = input.metadata?.mediaResolution?.traceIds ?? [];
         if (traceIds.length > 0) {
@@ -134,6 +138,19 @@ export class CreatePreviewSnapshot {
         await this.linkSourceMessage(input, snapshot.id);
 
         return { snapshot, created: true, baseVerification, ...(scan.error ? { scanError: scan.error } : {}) };
+    }
+
+    private conformance(
+        projectId: string,
+        artifacts: PreviewSnapshot["artifacts"],
+        serviceManifest: PreviewSnapshot["serviceManifest"],
+    ): ReturnType<typeof checkArtifactConformance> | undefined {
+        try {
+            return checkArtifactConformance(artifacts, serviceManifest);
+        } catch (error) {
+            console.error(`[artifact-conformance] project ${projectId}: not computed`, error instanceof Error ? error.message : error);
+            return undefined;
+        }
     }
 
     /**

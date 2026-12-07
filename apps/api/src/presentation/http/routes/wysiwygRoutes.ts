@@ -13,7 +13,7 @@ import { MongoWysiwygEditSessionRepository } from "../../../infra/repositories/M
 import { CreateWysiwygEditSession } from "../../../application/use-cases/CreateWysiwygEditSession";
 import { SaveWysiwygEditState } from "../../../application/use-cases/SaveWysiwygEditState";
 import { CommitWysiwygSession } from "../../../application/use-cases/CommitWysiwygSession";
-import { CreatePreviewSnapshot } from "../../../application/use-cases/CreatePreviewSnapshot";
+import { composeCommitArtifactVersion } from "../../../composition/composeCommitArtifactVersion";
 
 export function createWysiwygRoutes(): Router {
     const router = Router();
@@ -23,9 +23,9 @@ export function createWysiwygRoutes(): Router {
     const wysiwygRepository = new MongoWysiwygEditSessionRepository();
     const sandboxMiddleware = createSandboxMiddleware(projectRepository);
 
-    const createSession = new CreateWysiwygEditSession(wysiwygRepository);
-    const saveState = new SaveWysiwygEditState(wysiwygRepository);
-    const commitSession = new CommitWysiwygSession(wysiwygRepository, new CreatePreviewSnapshot(snapshotRepository));
+    const createSession = new CreateWysiwygEditSession(wysiwygRepository, snapshotRepository);
+    const saveState = new SaveWysiwygEditState(wysiwygRepository, snapshotRepository);
+    const commitSession = new CommitWysiwygSession(wysiwygRepository, composeCommitArtifactVersion());
 
     router.use(authMiddleware);
 
@@ -45,12 +45,9 @@ export function createWysiwygRoutes(): Router {
                     userId: req.auth!.userId,
                     conversationId: body.conversationId,
                     originSnapshotId: body.originSnapshotId,
-                    currentHtml: body.currentHtml,
-                    currentCss: body.currentCss,
-                    currentJs: body.currentJs,
                 });
                 if (!result) {
-                    res.status(500).json({ error: "Could not create WYSIWYG session" });
+                    res.status(404).json({ error: "Origin version not found" });
                     return;
                 }
                 res.status(result.resumed ? 200 : 201).json({
@@ -96,18 +93,16 @@ export function createWysiwygRoutes(): Router {
             try {
                 const body = saveWysiwygEditStateSchema.parse(req.body);
                 const sessionId = String(req.params.sessionId ?? "");
-                const session = await saveState.execute({
+                const saved = await saveState.execute({
                     sessionId,
                     projectId: req.sandbox!.projectId,
-                    html: body.html,
-                    css: body.css,
-                    js: body.js,
+                    ops: body.ops,
                 });
-                if (!session) {
-                    res.status(404).json({ error: "Session not found or already committed" });
+                if (!saved) {
+                    res.status(404).json({ error: "Session not found, already committed or outdated" });
                     return;
                 }
-                res.json({ session });
+                res.json({ session: saved.session, rejected: saved.rejected });
             } catch (err) {
                 next(err);
             }
@@ -129,6 +124,7 @@ export function createWysiwygRoutes(): Router {
                 const result = await commitSession.execute({
                     sessionId,
                     projectId: req.sandbox!.projectId,
+                    userId: req.auth!.userId,
                     description: body.description,
                     baseContentHash: body.baseContentHash,
                 });

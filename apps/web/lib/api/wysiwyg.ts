@@ -1,19 +1,17 @@
-import type { WysiwygEditSessionDto } from "@andy-code-cat/contracts";
+import type { WysiwygEditOp, WysiwygEditSessionDto, WysiwygRejectedOp } from "@andy-code-cat/contracts";
 import { call } from "./call";
 import type { PreviewSnapshot } from "./snapshots";
 
 // The session shape is declared once, in packages/contracts/src/wysiwyg.ts.
-export type { WysiwygEditSessionDto };
+export type { WysiwygEditOp, WysiwygEditSessionDto, WysiwygRejectedOp };
 
 export function createWysiwygEditSession(
     token: string,
     projectId: string,
+    /** The server starts the session from the origin version's stored source. */
     input: {
         conversationId: string;
         originSnapshotId: string;
-        currentHtml: string;
-        currentCss: string;
-        currentJs: string;
     }
 ) {
     return call<{ session: WysiwygEditSessionDto; resumed: boolean }>(
@@ -28,9 +26,10 @@ export function saveWysiwygEditState(
     token: string,
     projectId: string,
     sessionId: string,
-    input: { html: string; css: string; js: string }
+    /** Every edit of the session so far, as operations on the source. */
+    input: { ops: WysiwygEditOp[] }
 ) {
-    return call<{ session: WysiwygEditSessionDto }>(
+    return call<{ session: WysiwygEditSessionDto; rejected: WysiwygRejectedOp[] }>(
         "PATCH",
         `/v1/projects/${projectId}/wysiwyg/sessions/${sessionId}/state`,
         input,

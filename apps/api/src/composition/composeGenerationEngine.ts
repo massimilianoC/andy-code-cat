@@ -1,4 +1,4 @@
-import { composeDefaultFormSettings } from "./composeDefaultFormSettings";
+import { composeCommitArtifactVersion } from "./composeCommitArtifactVersion";
 /**
  * The one wiring of the generation engine (GenerateArtifact and the prompt resolver it uses).
  *
@@ -9,8 +9,6 @@ import { composeDefaultFormSettings } from "./composeDefaultFormSettings";
 import { env } from "../config";
 import { ResolveArtifactMedia } from "../application/media/ResolveArtifactMedia";
 import { AddMessage } from "../application/use-cases/AddMessage";
-import { CommitArtifactVersion } from "../application/use-cases/CommitArtifactVersion";
-import { CreatePreviewSnapshot } from "../application/use-cases/CreatePreviewSnapshot";
 import { GenerateArtifact } from "../application/use-cases/GenerateArtifact";
 import { GetLlmCatalog } from "../application/use-cases/GetLlmCatalog";
 import { GetLlmPromptConfig } from "../application/use-cases/GetLlmPromptConfig";
@@ -85,13 +83,7 @@ export function composeGenerationEngine(getLlmCatalog: GetLlmCatalog = composeGe
         platformConfigRepo,
         mediaResolutionTraceRepository,
     );
-    const commitArtifactVersion = new CommitArtifactVersion(
-        conversationRepository,
-        projectRepository,
-        snapshotRepository,
-        new CreatePreviewSnapshot(snapshotRepository, mediaResolutionTraceRepository, conversationRepository),
-        composeDefaultFormSettings(),
-    );
+    const commitArtifactVersion = composeCommitArtifactVersion();
     const generateArtifact = new GenerateArtifact(
         resolvePromptExecution,
         new MongoPromptExecutionLogRepository(),

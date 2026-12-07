@@ -1,4 +1,4 @@
-import { alignFormSlots, decompilePlatformForms, FORM_HONEYPOT_FIELD, stripAndyRuntime } from "@andy-code-cat/contracts";
+import { alignFormSlots, FORM_HONEYPOT_FIELD, stripPlatformDelivery } from "@andy-code-cat/contracts";
 import { usesPlatformPrivacyNotice } from "./defaultFormSettings";
 import type { AndyFormsRuntimeConfig, FormDefinitionV1, FormFieldV1, ProjectFormSettingsInput, ServiceManifestV1 } from "@andy-code-cat/contracts";
 import type {
@@ -168,6 +168,17 @@ const RUNTIME_CSS = `
 .pf-form{display:grid;gap:1rem;max-width:42rem}.pf-form__step{display:grid;gap:1rem;border:0;padding:0;margin:0}.pf-form__step[hidden]{display:none}.pf-form__field{display:grid;gap:.4rem}.pf-form__label,.pf-form legend{font-weight:600}.pf-form input,.pf-form select,.pf-form textarea{width:100%;box-sizing:border-box}.pf-form__choice{display:flex;gap:.5rem;align-items:flex-start}.pf-form__choice input{width:auto;margin-top:.25rem}.pf-form__description,.pf-form__privacy,.pf-form__status,.pf-form__progress{margin:0;color:inherit;opacity:.8}.pf-form__actions{display:flex;gap:.75rem}.pf-form__actions button{cursor:pointer}.pf-form__manual-copy{display:grid;gap:.5rem}.pf-form__manual-copy textarea{width:100%;box-sizing:border-box}.pf-form__hp{position:absolute!important;left:-10000px!important;top:auto;width:1px;height:1px;overflow:hidden}.pf-form [aria-invalid='true']{outline:2px solid currentColor;outline-offset:2px}.pf-form[aria-busy='true']{opacity:.7}
 `;
 
+/**
+ * The inverse of what the compiler adds to the css field: the platform's form stylesheet is
+ * delivery, not source. Kept in a source, it froze that site on the old platform CSS forever (the
+ * compiler adds its own only when `.pf-form{` is absent) — 2026-12-07, two visual-editor saves.
+ */
+export function stripPlatformFormCss(css: string): string {
+    if (!css.includes(".pf-form")) return css;
+    const next = css.replace(RUNTIME_MOBILE_CSS.trim(), "").replace(RUNTIME_CSS.trim(), "");
+    return next === css ? css : next.replace(/\n{3,}/g, "\n\n").trim();
+}
+
 function publicDefinitions(manifest: ServiceManifestV1) {
     return manifest.forms.map((form) => ({
         id: form.id,
@@ -251,7 +262,12 @@ function compileFormMarkup(
         if (slots.length > 1) {
             throw Object.assign(new Error(`Form '${form.id}' has multiple slots; form instances are not supported in v1`), { statusCode: 422 });
         }
-        html = html.replace(new RegExp(slotSource, "i"), renderForm(form, settings));
+        // Rendered INSIDE the slot, which keeps its own tag, classes and data-pf-id: emptying the slot
+        // gives back the source exactly (decompilePlatformForms), so source → delivery → source is
+        // the identity. Replacing the slot lost its attributes on the way back.
+        const rendered = renderForm(form, settings);
+        html = html.replace(new RegExp(slotSource, "i"), (whole: string, tag: string) =>
+            `${whole.slice(0, whole.indexOf(">") + 1)}${rendered}</${tag}>`);
         compiledFormIds.push(form.id);
     }
 
@@ -314,7 +330,7 @@ export function compileConfiguredForms(
     // slot, so it is rendered fresh from the manifest instead of being delivered as stored.
     const cleanArtifacts = {
         ...artifacts,
-        html: decompilePlatformForms(stripAndyRuntime(artifacts.html)).html,
+        html: stripPlatformDelivery(artifacts.html).html,
         js: stripLegacyConcatenatedMailtoRuntime(artifacts.js),
     };
     if (!settings) return { artifacts: cleanArtifacts, compiledFormIds: [], formsConfig: null };

@@ -10,15 +10,14 @@
  * becomes an adapter. `CreatePreviewSnapshot` stays the one path that persists (AL-047); this is
  * the one path that prepares what it persists.
  */
-import { stripAndyRuntime, type AndyRuntimeDelivery, type CreatePreviewSnapshotInput, type ProjectFormSettingsInput, type RuntimePlan } from "@andy-code-cat/contracts";
+import { type AndyRuntimeDelivery, type CreatePreviewSnapshotInput, type ProjectFormSettingsInput, type RuntimePlan } from "@andy-code-cat/contracts";
 import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
 import type { ConversationRepository } from "../../domain/repositories/ConversationRepository";
 import type { PreviewSnapshotRepository } from "../../domain/repositories/PreviewSnapshotRepository";
 import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
 import { HttpError } from "../../presentation/http/errors/httpError";
 import { assertGeneratedJavaScriptSyntax } from "../artifacts/generatedJavaScriptSyntax";
-import { repairArtifactsForVisibility } from "../llm/artifactSafetyRepair";
-import { injectStableIds, normalizeStoredHtml } from "../llm/htmlIdInjector";
+import { ingestArtifactSource } from "../artifacts/ingestArtifactSource";
 import { tryParseStructuredJson } from "../llm/llmParser";
 import { prepareArtifactServices } from "../platform-runtime/prepareArtifactServices";
 import { ExecutionLogger } from "../services/ExecutionLogger";
@@ -111,22 +110,11 @@ export class CommitArtifactVersion {
             }
         }
 
-        // Normalise then inject stable IDs before storing.
-        // normalizeStoredHtml removes comments, collapses blank lines, and strips
-        // empty style= attributes — typically saves 10–17% on LLM output.
-        // repairArtifactsForVisibility patches the highest-impact recurrent
-        // failure modes (orphan AOS, CSS literal escapes, Phaser parent on
-        // <canvas>) so the preview is never blank because of a known bug.
-        // injectStableIds tags every block element with data-pf-id for focused edits.
-        // The platform runtime is applied on delivery, never stored (AL-032 proposal "AL-P"): a
-        // version saved from a view the API prepared loses its runtime tag here.
+        // The one ingress of a source (ingestArtifactSource): platform delivery removed, known
+        // defects repaired, normalised, stable ids. Every input path arrives here (AL-047).
         if (artifacts.html) {
-            const repaired = repairArtifactsForVisibility({
-                html: stripAndyRuntime(artifacts.html),
-                css: artifacts.css ?? "",
-                js: artifacts.js ?? "",
-            });
-            if (repaired.repairs.length > 0) {
+            const ingested = ingestArtifactSource(artifacts);
+            if (ingested.repairs.length > 0) {
                 ExecutionLogger.instance.emit({
                     projectId,
                     conversationId: body.conversationId,
@@ -134,14 +122,23 @@ export class CommitArtifactVersion {
                     eventType: "artifact_repaired",
                     level: "info",
                     status: "success",
-                    metadata: { repairs: repaired.repairs },
+                    metadata: { repairs: ingested.repairs },
                 });
             }
-            artifacts = {
-                html: injectStableIds(normalizeStoredHtml(repaired.html)),
-                css: repaired.css,
-                js: repaired.js,
-            };
+            const removed = ingested.deliveryRemoved;
+            if (removed.runtime || removed.forms.length > 0 || removed.legal || removed.formCss) {
+                // A delivered page arrived where a source was expected: healed, and said.
+                ExecutionLogger.instance.emit({
+                    projectId,
+                    conversationId: body.conversationId,
+                    domain: "snapshot",
+                    eventType: "artifact_delivery_removed",
+                    level: "warn",
+                    status: "success",
+                    metadata: { ...ingested.deliveryRemoved, finishReason: body.metadata?.finishReason },
+                });
+            }
+            artifacts = ingested.artifacts;
         }
 
         const project = await this.projectRepository.findByIdForUser(projectId, userId);
