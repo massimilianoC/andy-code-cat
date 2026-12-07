@@ -20,7 +20,7 @@ describe("arcade library: order of the games", () => {
     });
     it("X cycles through every order and back", () => {
         let sort: ArcadeSort = ARCADE_SORTS[0];
-        const seen = [sort];
+        const seen: ArcadeSort[] = [sort];
         for (let i = 0; i < ARCADE_SORTS.length; i++) { sort = nextArcadeSort(sort); seen.push(sort); }
         expect(seen).toEqual([...ARCADE_SORTS, ARCADE_SORTS[0]]);
     });
