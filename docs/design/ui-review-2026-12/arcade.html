@@ -5,16 +5,18 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Andy Arcade — libreria (mockup)</title>
 <style>
-/* Mockup della libreria Arcade. A tutto schermo e fluida: dal tablet da 7" (1024×600) al monitor e
-   alla TV. Le misure sono in rem e la base cresce con l'altezza dello schermo, quindi la stessa
-   pagina è leggibile da vicino e dal divano. Controller, tastiera, mouse e tocco funzionano davvero. */
+/* Mockup della libreria Arcade (review: docs/specs/ARCADE_LIBRARY_REVIEW.md).
+   Una sola pagina che si adatta: tablet 7" → monitor → TV con elenco + dettaglio affiancati;
+   telefono con elenco in stile store e dettaglio come foglio dal basso. Stessi elementi, spostati.
+   Controller, tastiera, mouse e tocco funzionano davvero. */
 :root{
   --bg:#0b0c12; --panel:#151826; --panel-2:#1d2133; --line:#2c3150; --line-2:#434a64;
   --text:#eef0f6; --muted:#a2a8c3; --faint:#737a99;
-  --pink:#f472b6; --pink-bg:rgba(244,114,182,.14); --primary:#7c74ff; --ok:#34d399; --gold:#fbbf24;
+  --pink:#f472b6; --pink-bg:rgba(244,114,182,.14); --primary:#7c74ff; --ok:#34d399; --gold:#fbbf24; --bad:#f87171;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --font:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
   --mk:30px;
 }
+body.embed{--mk:0px}
 html{font-size:clamp(14px,min(2.1vh,2.5vw),30px)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.4;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -27,44 +29,59 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .mk label{display:flex;gap:5px;align-items:center;margin-left:10px;cursor:pointer}
 .mk .sp{flex:1}
 .mk .pad{opacity:.85;overflow:hidden;text-overflow:ellipsis}
+.mk button{padding:3px 9px;border-radius:5px;color:#f5d97a;background:#5c4d12}
+body.embed .mk,body.embed .note{display:none!important}
+#phone{position:fixed;inset:var(--mk) 0 0 0;z-index:200;background:rgba(0,0,0,.85);display:none;place-items:center}
+#phone.on{display:grid}
+#phone .dev{width:390px;height:844px;border-radius:44px;border:12px solid #111;box-shadow:0 0 0 2px #333;overflow:hidden;background:#000;transform-origin:center}
+#phone iframe{width:100%;height:100%;border:0}
+#phone .x{position:absolute;top:12px;right:16px;color:#f5d97a;font:600 13px var(--font)}
 
 /* impianto: testata · elenco | dettaglio · legenda */
 #app{position:fixed;inset:var(--mk) 0 0 0;display:grid;grid-template-columns:clamp(17rem,36vw,34rem) minmax(0,1fr);grid-template-rows:2.9rem minmax(0,1fr) 2.4rem;
   grid-template-areas:"top top" "list det" "leg leg";
   background:radial-gradient(80vw 50vh at 75% -10%,#211a35 0,transparent 60%),var(--bg)}
-.top{grid-area:top;display:flex;align-items:center;gap:.7rem;padding:0 1.2rem;border-bottom:1px solid var(--line)}
+.top{grid-area:top;display:flex;align-items:center;gap:.6rem;padding:0 1.2rem;border-bottom:1px solid var(--line)}
 .brand{font:700 1rem var(--mono);letter-spacing:.14em;color:var(--pink);text-transform:uppercase}
 .top canvas{height:2rem;width:auto}
 .top .sp{flex:1}
-.sort{display:flex;align-items:center;gap:.5rem;font-size:.87rem;color:var(--muted);padding:.25rem .5rem;border-radius:.4rem}
-.sort:hover{background:var(--panel-2)}
-.sort b{color:var(--text);font-weight:600}
+.tb{display:flex;align-items:center;gap:.45rem;font-size:.87rem;color:var(--muted);padding:.25rem .55rem;border-radius:.4rem;white-space:nowrap}
+.tb:hover{background:var(--panel-2);color:var(--text)}
+.tb b{color:var(--text);font-weight:600}
+.tb.newb{display:none}
 .k{display:inline-grid;place-items:center;min-width:1.5rem;height:1.5rem;padding:0 .4rem;border-radius:.33rem;background:var(--panel-2);border:1px solid var(--line-2);font:700 .78rem var(--mono);color:var(--text)}
 .k.a{background:#16a34a;border-color:#16a34a}.k.b{background:#dc2626;border-color:#dc2626}.k.x{background:#2563eb;border-color:#2563eb}.k.y{background:#ca8a04;border-color:#ca8a04}
+.sorts{display:none}
 
 /* elenco: selettore verticale, la voce scelta resta all'altezza dello sguardo */
 .list{grid-area:list;position:relative;overflow:hidden;border-right:1px solid var(--line);touch-action:none;
   -webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
 .rail{position:absolute;left:0;right:0;top:0;transition:transform .16s ease-out}
+.feat{display:none}
 .it{height:3.9rem;display:flex;align-items:center;gap:.75rem;padding:0 1rem 0 1.2rem;transition:opacity .16s,background .12s;cursor:pointer;user-select:none}
 .it:hover{background:rgba(255,255,255,.03)}
 .it .th{width:3.9rem;height:2.4rem;border-radius:.33rem;flex-shrink:0;position:relative;overflow:hidden}
 .it .tx{min-width:0;flex:1}
-.it .t{font-size:1.1rem;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .t{font-size:1.1rem;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:.4rem}
 .it .s{font-size:.84rem;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .it .r{font:600 .84rem var(--mono);color:var(--faint)}
+.it .get{display:none}
 .it.sel{background:linear-gradient(90deg,var(--pink-bg),transparent);box-shadow:inset .27rem 0 0 var(--pink)}
 .it.sel .t{color:#fff}
-.it.new .th{background:var(--panel-2);display:grid;place-items:center;font-size:1.5rem;color:var(--pink)}
+.it.new .th,.it.ctrl .th{background:var(--panel-2);display:grid;place-items:center;font-size:1.4rem;color:var(--pink)}
 .it.writing .th{background:var(--panel-2);display:grid;place-items:center}
 .it.writing .th canvas{height:2.4rem;width:auto}
 .it.writing .s{color:var(--pink)}
+.it.failed .th{background:rgba(248,113,113,.12);display:grid;place-items:center;color:var(--bad);font-size:1.3rem}
+.it.failed .s{color:var(--bad)}
+.nb{font:700 .62rem var(--mono);letter-spacing:.08em;padding:.08rem .35rem;border-radius:.25rem;background:var(--gold);color:#111;flex-shrink:0}
 .sep{height:1.75rem;display:flex;align-items:flex-end;padding:0 1.2rem .25rem;font:700 .74rem var(--mono);letter-spacing:.12em;color:var(--faint);text-transform:uppercase}
 .scrollbar{position:absolute;right:.25rem;top:8%;bottom:8%;width:3px;border-radius:3px;background:var(--panel-2)}
 .scrollbar i{position:absolute;left:0;right:0;border-radius:3px;background:var(--line-2);transition:top .16s}
 
 /* dettaglio del gioco a fuoco */
 .det{grid-area:det;padding:1.1rem 1.4rem .8rem;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:.7rem;min-height:0}
+.grab,.shut{display:none}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(11rem,26%,19rem);gap:1rem;align-items:start}
 .pv{position:relative;width:min(100%,calc((100vh - var(--mk)) * .46 * 16 / 9));aspect-ratio:16/9;border-radius:.55rem;overflow:hidden;border:1px solid var(--line-2);background:#000;cursor:pointer}
 .pv canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
@@ -86,12 +103,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .chip{font-size:.8rem;padding:.12rem .6rem;border-radius:999px;background:var(--panel-2);color:var(--muted);border:1px solid var(--line)}
 .chip.pk{background:var(--pink-bg);color:var(--pink);border-color:transparent}
 .chip.ok{color:var(--ok);background:rgba(52,211,153,.12);border-color:transparent}
+.chip.bad{color:var(--bad);background:rgba(248,113,113,.12);border-color:transparent}
 .acts{display:flex;gap:.5rem;flex-shrink:0}
-.btn{display:inline-flex;align-items:center;gap:.45rem;height:2.6rem;padding:0 1rem;border-radius:.55rem;border:1px solid var(--line-2);font-size:1rem;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;height:2.6rem;padding:0 1rem;border-radius:.55rem;border:1px solid var(--line-2);font-size:1rem;white-space:nowrap}
 .btn:hover{background:var(--panel-2)}
 .btn.p{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:650}
 .btn.p:hover{filter:brightness(1.1)}
 .syn{font-size:1rem;line-height:1.55;color:#cfd3e4;overflow:auto;max-width:48rem}
+.syn .src{display:block;margin-top:.35rem;font-size:.75rem;color:var(--faint)}
 .meta{display:flex;gap:1.1rem;flex-wrap:wrap;font-size:.84rem;color:var(--faint);border-top:1px solid var(--line);padding-top:.55rem}
 .meta b{color:var(--muted);font-weight:600}
 .meta .cost.off{display:none}
@@ -101,18 +120,67 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .legend button{display:flex;align-items:center;gap:.4rem;padding:.25rem .55rem;border-radius:.4rem;white-space:nowrap}
 .legend button:hover{background:var(--panel-2);color:var(--text)}
 
-/* tablet in verticale e finestre strette: dettaglio sopra, elenco sotto */
-@media (max-aspect-ratio:1/1){
+/* tablet in verticale e finestre strette ma non telefono: dettaglio sopra, elenco sotto */
+@media (max-aspect-ratio:1/1) and (min-width:641px){
   #app{grid-template-columns:minmax(0,1fr);grid-template-rows:2.9rem auto minmax(0,1fr) 2.4rem;grid-template-areas:"top" "det" "list" "leg"}
   .list{border-right:0;border-top:1px solid var(--line)}
   .pv{width:min(100%,calc(32vh * 16 / 9))}
   .syn{max-height:5.2em}
   .legend .opt-hide{display:none}
 }
-@media (max-width:760px){ .hero{grid-template-columns:minmax(0,1fr)} .lb{display:none} .head{flex-direction:column} }
+
+/* ── TELEFONO: stessi elementi, disposti come uno store ───────────────────────
+   elenco a scorrimento nativo con il pulsante GIOCA su ogni riga; il dettaglio è lo stesso
+   pannello, mostrato come foglio dal basso; l'ordine diventa una fila di chip; la legenda compare
+   solo se è collegato un controller. */
+@media (max-width:640px){
+  html{font-size:15px}
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top" "list" "leg";background:var(--bg)}
+  .top{flex-wrap:wrap;height:auto;padding:.6rem 1rem .5rem;gap:.5rem;padding-top:max(.6rem,env(safe-area-inset-top))}
+  .top .sortb,.top .ctrlb{display:none}
+  .top .tb.newb{display:flex;background:var(--primary);color:#fff;font-weight:650;padding:.35rem .8rem;border-radius:999px}
+  .sorts{display:flex;gap:.4rem;width:100%;overflow-x:auto;scrollbar-width:none}
+  .sorts button{flex-shrink:0;font-size:.85rem;padding:.3rem .8rem;border-radius:999px;background:var(--panel-2);color:var(--muted);border:1px solid var(--line)}
+  .sorts button.on{background:var(--text);color:#111;border-color:var(--text);font-weight:600}
+  .list{border-right:0;overflow-y:auto;touch-action:pan-y;-webkit-mask-image:none;mask-image:none}
+  .rail{position:static;transform:none!important;transition:none;padding-bottom:2rem}
+  .scrollbar{display:none}
+  .feat{display:block;margin:.6rem 1rem 1rem;border-radius:1rem;overflow:hidden;background:var(--panel);border:1px solid var(--line);cursor:pointer}
+  .feat .fv{aspect-ratio:16/9;position:relative}
+  .feat .fv span{position:absolute;left:.7rem;top:.7rem;font:700 .7rem var(--mono);letter-spacing:.12em;padding:.2rem .5rem;border-radius:.3rem;background:rgba(0,0,0,.55);color:#fff}
+  .feat .fb{padding:.8rem .9rem;display:flex;gap:.8rem;align-items:center}
+  .feat .fb div{flex:1;min-width:0}
+  .feat .fb b{display:block;font-size:1.1rem}
+  .feat .fb small{display:block;color:var(--muted);font-size:.85rem;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .it{height:4.4rem;padding:0 1rem;opacity:1!important}
+  .it.sel{background:none;box-shadow:none}
+  .it .th{width:3.5rem;height:3.5rem;border-radius:.8rem}
+  .it.writing .th canvas{height:2.6rem}
+  .it .get{display:inline-flex;align-items:center;height:1.9rem;padding:0 .95rem;border-radius:999px;background:var(--panel-2);color:var(--primary);font-weight:700;font-size:.85rem;flex-shrink:0}
+  .it.new .k,.it .r{display:none}
+  .it + .it .tx,.it + .it .get{border-top:0}
+  .sep{padding:0 1rem .3rem;height:2rem}
+  .pill{display:inline-flex;align-items:center;height:1.9rem;padding:0 .95rem;border-radius:999px;background:var(--primary);color:#fff;font-weight:700;font-size:.85rem}
+  /* il dettaglio diventa un foglio */
+  .det{position:fixed;left:0;right:0;bottom:0;top:calc(var(--mk) + 2.2rem);z-index:20;background:var(--panel);border-radius:1.1rem 1.1rem 0 0;border-top:1px solid var(--line-2);
+    display:flex;flex-direction:column;gap:.8rem;padding:.4rem 1rem calc(1rem + env(safe-area-inset-bottom));overflow-y:auto;transform:translateY(105%);transition:transform .22s ease-out;box-shadow:0 -20px 40px rgba(0,0,0,.5)}
+  body.sheet .det{transform:none}
+  .grab{display:block;width:2.6rem;height:.3rem;border-radius:9px;background:var(--line-2);margin:.2rem auto .1rem;flex-shrink:0}
+  .shut{display:grid;place-items:center;position:absolute;right:.8rem;top:.6rem;width:2rem;height:2rem;border-radius:999px;background:var(--panel-2);color:var(--muted)}
+  /* ordine della scheda come in uno store: media, titolo e Gioca, sinossi, classifica, informazioni */
+  .det .hero{display:contents}
+  .grab{order:-4}.pv{width:100%;order:-3;flex-shrink:0}
+  .head{flex-direction:column;gap:.7rem;order:-2}
+  .syn{order:0}.lb{order:1}.meta{order:2}
+  .acts{width:100%}.acts .btn{flex:1;height:2.9rem}
+  .syn{max-width:none;overflow:visible}
+  .legend{display:none}
+  body.haspad .legend{display:flex;padding-bottom:env(safe-area-inset-bottom)}
+  .ov .box{width:92vw}
+}
 
 /* sovrapposizioni */
-.ov{position:fixed;inset:var(--mk) 0 0 0;background:rgba(5,6,10,.82);display:none;place-items:center;z-index:10}
+.ov{position:fixed;inset:var(--mk) 0 0 0;background:rgba(5,6,10,.82);display:none;place-items:center;z-index:30}
 .ov.on{display:grid}
 .box{width:min(30rem,92vw);background:var(--panel);border:1px solid var(--line-2);border-radius:.8rem;padding:1.2rem;text-align:center}
 .box h2{font-size:1.35rem;margin:.4rem 0 .25rem}
@@ -120,39 +188,59 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .box canvas{height:5.4rem;width:auto}
 .opt{display:flex;align-items:center;gap:.7rem;height:3rem;padding:0 1rem;border-radius:.6rem;font-size:1.05rem;text-align:left;margin-top:.4rem;background:var(--panel-2);width:100%}
 .opt.sel,.opt:hover{background:var(--pink-bg);box-shadow:inset .27rem 0 0 var(--pink)}
-.toast{position:fixed;left:50%;top:calc(var(--mk) + 3.6rem);transform:translateX(-50%);background:var(--panel-2);border:1px solid var(--line-2);border-radius:999px;padding:.4rem 1rem;font-size:.9rem;opacity:0;transition:opacity .2s;z-index:11;pointer-events:none}
+.toast{position:fixed;left:50%;top:calc(var(--mk) + 3.6rem);transform:translateX(-50%);background:var(--panel-2);border:1px solid var(--line-2);border-radius:999px;padding:.4rem 1rem;font-size:.9rem;opacity:0;transition:opacity .2s;z-index:40;pointer-events:none;white-space:nowrap}
 .toast.on{opacity:1}
+.ready{position:fixed;right:1rem;top:calc(var(--mk) + 3.4rem);z-index:40;width:min(22rem,92vw);background:var(--panel);border:1px solid var(--line-2);border-radius:.8rem;padding:.8rem;display:none;gap:.7rem;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.ready.on{display:flex}
+.ready .th{width:4.2rem;height:2.6rem;border-radius:.4rem;flex-shrink:0}
+.ready b{font-size:.95rem}
+.ready .row{display:flex;gap:.4rem;margin-top:.5rem}
+.ready .btn{height:2.1rem;font-size:.88rem;padding:0 .8rem}
+@media (max-width:640px){ .ready{left:50%;right:auto;transform:translateX(-50%);top:auto;bottom:calc(1rem + env(safe-area-inset-bottom))} }
 
 /* note di design */
 .note{display:none;position:fixed;z-index:90;max-width:270px;background:#2a2410;border:1px dashed #a88a24;color:#f5d97a;font:12px/1.35 var(--font);padding:6px 8px;border-radius:6px}
 body.notes .note{display:block}
+@media (max-width:640px){ .note{display:none!important} }
 </style>
 </head>
 <body class="notes">
+<script>if (location.hash === "#embed") document.body.classList.add("embed");</script>
 
 <div class="mk">
   <b>MOCKUP · Andy Arcade</b>
-  <span>ridimensiona la finestra: tablet 7" → monitor → TV</span>
+  <span>ridimensiona: telefono → tablet 7" → monitor → TV</span>
+  <button id="phoneBtn">📱 Vista telefono</button>
   <label><input type="checkbox" id="cost" checked> mostra costo</label>
   <label><input type="checkbox" id="nt" checked> note</label>
   <span class="sp"></span>
   <span class="pad" id="pad">Nessun controller · mouse, tocco o tastiera (frecce, Invio, X, Y, Esc)</span>
 </div>
+<div id="phone"><button class="x" id="phoneX">✕ chiudi vista telefono</button><div class="dev"><iframe title="telefono" src="arcade.html#embed"></iframe></div></div>
 
-<div class="note" style="left:12px;bottom:3.2rem">A tutto schermo e fluida: la base dei caratteri cresce con l'altezza dello schermo (14 px su un tablet da 7", circa 23 px su una TV 1080p), quindi si legge anche dal divano. In verticale il dettaglio va sopra e l'elenco sotto.</div>
-<div class="note" style="right:12px;bottom:3.2rem">Quattro modi di usarla, nessuno privilegiato: controller (d-pad, A/B/X/Y, START/SELECT), tastiera, mouse (clic per scegliere, clic sulla voce scelta o sull'anteprima per giocare, rotella per scorrere) e tocco (trascina l'elenco). Il puntatore sparisce quando si usa il controller.</div>
+<div class="note" style="left:12px;bottom:3.2rem">Niente si perde rispetto all'Arcade di oggi: Comandi e uscita alla dashboard sono in testata, i giochi nuovi hanno il badge NUOVO, un gioco non riuscito ha la sua riga con "Riprova", "è pronto!" arriva come avviso. Vedi la tabella in ARCADE_LIBRARY_REVIEW.md.</div>
+<div class="note" style="right:12px;bottom:3.2rem">Sinossi: oggi non esiste. Arriverebbe dai metadati che il modello scrive con ogni versione (proposta nella review). Il costo invece c'è già: è il costo del progetto.</div>
 
 <div id="app">
   <div class="top">
     <canvas id="andyTop"></canvas>
     <span class="brand">Andy Arcade</span>
     <span class="sp"></span>
-    <button class="sort" id="sortBtn"><span class="k x">X</span> Ordine: <b id="sortName">Più recenti</b></button>
+    <button class="tb sortb" id="sortBtn"><span class="k x">X</span> Ordine: <b id="sortName"></b></button>
+    <button class="tb ctrlb" data-b="select"><span class="k">SELECT</span> Comandi</button>
+    <button class="tb" id="exitBtn" title="Torna alla dashboard">✕ <span class="opt-hide">Esci</span></button>
+    <button class="tb newb" data-b="start">＋ Nuovo</button>
+    <div class="sorts" id="sorts"></div>
   </div>
 
-  <div class="list" id="list"><div class="rail" id="rail"></div><div class="scrollbar"><i id="sb"></i></div></div>
+  <div class="list" id="list">
+    <div class="feat" id="feat"></div>
+    <div class="rail" id="rail"></div>
+    <div class="scrollbar"><i id="sb"></i></div>
+  </div>
 
   <div class="det" id="det">
+    <span class="grab"></span><button class="shut" id="shut" aria-label="Chiudi">✕</button>
     <div class="hero">
       <div class="pv" id="pvBox"><canvas id="pv" width="320" height="180"></canvas><span class="live" id="pvTag">DEMO</span><span class="playhint">▶</span></div>
       <div class="lb" id="lb"></div>
@@ -166,25 +254,27 @@ body.notes .note{display:block}
   </div>
 
   <div class="legend">
-    <button data-b="up"><span class="k">▲▼</span> scegli</button>
+    <button data-b="down"><span class="k">▲▼</span> scegli</button>
     <button data-b="a"><span class="k a">A</span> gioca</button>
     <button data-b="x"><span class="k x">X</span> ordine</button>
     <button data-b="y" class="opt-hide"><span class="k y">Y</span> classifica</button>
     <button data-b="start"><span class="k">START</span> nuovo gioco</button>
-    <button data-b="select" class="opt-hide"><span class="k">SELECT</span> menu</button>
+    <button data-b="select" class="opt-hide"><span class="k">SELECT</span> comandi</button>
   </div>
 </div>
 
-<div class="ov" id="ovPlay"><div class="box"><canvas id="andyPlay"></canvas><h2 id="playTitle"></h2><p>Avvio del gioco… <span class="k b">B</span> o clic per tornare all'elenco</p></div></div>
+<div class="ov" id="ovPlay"><div class="box"><canvas id="andyPlay"></canvas><h2 id="playTitle"></h2><p>Avvio del gioco… <span class="k b">B</span> o tocco per tornare all'elenco</p></div></div>
 <div class="ov" id="ovNew"><div class="box">
   <canvas id="andyNew"></canvas>
   <h2>Un gioco nuovo</h2>
   <p>Andy lo scrive mentre continui a giocare.</p>
-  <button class="opt sel" data-i="0"><span class="k a">A</span> Sorprendimi: Andy tira il dado</button>
-  <button class="opt" data-i="1"><span class="k">▶</span> Scelgo io genere e stile</button>
+  <button class="opt sel" data-i="0"><span class="k a">A</span> ✨ Sorprendimi</button>
+  <button class="opt" data-i="1"><span class="k">▶</span> Scelgo io: ruote, idea e modello</button>
   <button class="opt" data-i="2"><span class="k b">B</span> Indietro</button>
 </div></div>
-<div class="ov" id="ovBoard"><div class="box" style="width:min(26rem,92vw);text-align:left"><div class="lb" id="lbFull" style="border:0;padding:0"></div><p style="margin-top:.7rem"><span class="k b">B</span> o clic per chiudere</p></div></div>
+<div class="ov" id="ovBoard"><div class="box" style="width:min(26rem,92vw);text-align:left"><div class="lb" id="lbFull" style="border:0;padding:0"></div><p style="margin-top:.7rem"><span class="k b">B</span> o tocco per chiudere</p></div></div>
+<div class="ov" id="ovCtrl"><div class="box" style="text-align:left"><h2>Comandi</h2><p>La schermata Comandi di oggi, invariata: tabella tasti, controller collegati, rimappatura guidata per i controller non standard, nota sui comandi touch.</p><p style="margin-top:.7rem"><span class="k b">B</span> o tocco per chiudere</p></div></div>
+<div class="ready" id="ready"><div class="th" style="background:linear-gradient(135deg,#020617,#0ea5e9 60%,#a5f3fc)"></div><div><b>«Felix e la Stazione Muta» è pronto!</b><div class="row"><button class="btn p" id="readyPlay">Gioca ora</button><button class="btn" id="readyLater">Dopo</button></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="andy.js"></script>
@@ -192,82 +282,100 @@ body.notes .note{display:block}
 // ── dati di esempio (inventati) ─────────────────────────────────────────────
 const D = (s) => new Date(s);
 const GAMES = [
-  { title:"Miagolo e le Torri di Ottone", genre:"Platform", style:"Pixel 16-bit", kind:"platform", pal:["#1e1b4b","#7c3aed","#f472b6","#fde68a"], made:D("2026-12-06T21:10"), cost:.41, plays:27, versions:4, live:true,
+  { title:"Miagolo e le Torri di Ottone", genre:"Platform", style:"Pixel 16-bit", kind:"platform", pal:["#1e1b4b","#7c3aed","#f472b6","#fde68a"], made:D("2026-12-06T21:10"), played:D("2026-12-07T16:40"), cost:.41, live:true, sdk:4, caps:["Salva i progressi","Suoni"],
     syn:"Miagolo, gatto astronauta, deve risalire una città di ingranaggi prima che l'orologio maestro si fermi. A ogni livello la gravità si capovolge: quello che era un soffitto diventa il pavimento.",
     board:[["MAX",48210],["ELE",31900],["GIO",12450],["ZOE",9800],["AND",4100]] },
-  { title:"Felix e la Stazione Muta", genre:"Sparatutto", style:"Vettoriale neon", kind:"space", pal:["#020617","#0ea5e9","#a5f3fc","#f472b6"], made:D("2026-12-05T18:02"), cost:.37, plays:12, versions:2, live:false,
+  { title:"Felix e la Stazione Muta", genre:"Sparatutto", style:"Vettoriale neon", kind:"space", pal:["#020617","#0ea5e9","#a5f3fc","#f472b6"], made:D("2026-12-07T17:02"), played:null, cost:.37, live:false, sdk:4, caps:["Suoni"],
     syn:"Una stazione spaziale abbandonata si risveglia piena di droni. Nemici e proiettili si muovono solo quando ti muovi tu: ogni spostamento è una decisione.",
-    board:[["ELE",22040],["MAX",18100],["GIO",3300]] },
-  { title:"Lumaca Corazzata", genre:"Difesa a torri", style:"Carta ritagliata", kind:"grid", pal:["#052e16","#16a34a","#bef264","#fde68a"], made:D("2026-12-02T10:40"), cost:.52, plays:9, versions:3, live:true,
+    board:[] },
+  { title:"Lumaca Corazzata", genre:"Difesa a torri", style:"Carta ritagliata", kind:"grid", pal:["#052e16","#16a34a","#bef264","#fde68a"], made:D("2026-12-02T10:40"), played:D("2026-12-05T20:00"), cost:.52, live:true, sdk:4, caps:["Salva i progressi"],
     syn:"Le formiche marciano sul sentiero dell'orto: piazza tre tipi di torri di lattuga e potenziale con le monete raccolte. Dieci ondate, l'ultima con la regina.",
     board:[["ZOE",9300],["MAX",7700]] },
-  { title:"Blocchi del Castello", genre:"Blocchi che cadono", style:"Pixel 8-bit", kind:"blocks", pal:["#1e1b4b","#6366f1","#f472b6","#fbbf24"], made:D("2026-11-29T16:20"), cost:.29, plays:41, versions:1, live:true,
+  { title:"Blocchi del Castello", genre:"Blocchi che cadono", style:"Pixel 8-bit", kind:"blocks", pal:["#1e1b4b","#6366f1","#f472b6","#fbbf24"], made:D("2026-11-29T16:20"), played:D("2026-12-06T10:00"), cost:.29, live:true, sdk:3, caps:[],
     syn:"I mattoni del castello stregato cadono dal cielo: incastrali e completa le righe. I fantasmi, simpatici, rallentano i pezzi per qualche secondo.",
     board:[["GIO",5120],["ELE",4870],["MAX",4400],["AND",2010],["ZOE",950]] },
-  { title:"Drago in Volo", genre:"Volo a un tasto", style:"Pastello cozy", kind:"space", pal:["#4a044e","#c026d3","#fbcfe8","#fde68a"], made:D("2026-11-27T09:12"), cost:.22, plays:66, versions:2, live:true,
+  { title:"Drago in Volo", genre:"Volo a un tasto", style:"Pastello cozy", kind:"space", pal:["#4a044e","#c026d3","#fbcfe8","#fde68a"], made:D("2026-11-27T09:12"), played:D("2026-12-01T09:00"), cost:.22, live:true, sdk:4, caps:["Suoni"],
     syn:"Un draghetto che non sa ancora volare batte le ali tra le nuvole. Un solo tasto, ostacoli generati dal seme del giorno: oggi tutti affrontano lo stesso percorso.",
     board:[["MAX",77],["ZOE",64],["GIO",51]] },
-  { title:"Reef Runner", genre:"Corsa infinita", style:"3D low-poly", kind:"platform", pal:["#0c4a6e","#0ea5e9","#a5f3fc","#fde68a"], made:D("2026-11-24T20:55"), cost:.63, plays:15, versions:5, live:false,
-    syn:"Corri sul fondale della barriera corallina, salta le meduse e scivola sotto gli archi di roccia. La distanza e le perle raccolte fanno il punteggio.",
-    board:[] },
-  { title:"Minigolf delle Nuvole", genre:"Minigolf", style:"Pastello cozy", kind:"grid", pal:["#422006","#ca8a04","#fef3c7","#86efac"], made:D("2026-11-20T15:30"), cost:.33, plays:8, versions:1, live:true,
+  { title:"Reef Runner", genre:"Corsa infinita", style:"3D low-poly", kind:"platform", pal:["#0c4a6e","#0ea5e9","#a5f3fc","#fde68a"], made:D("2026-11-24T20:55"), played:D("2026-11-25T21:00"), cost:.63, live:false, sdk:0, caps:[],
+    syn:"", board:[] },
+  { title:"Minigolf delle Nuvole", genre:"Minigolf", style:"Pastello cozy", kind:"grid", pal:["#422006","#ca8a04","#fef3c7","#86efac"], made:D("2026-11-20T15:30"), played:null, cost:.33, live:true, sdk:4, caps:[],
     syn:"Nove buche sospese tra isole volanti. Mira con le frecce, tieni premuto il tasto per caricare il colpo: meno colpi, più punti.",
     board:[["ELE",880],["MAX",760]] },
-  { title:"Ascensore Fantasma", genre:"Arena", style:"Cabinato CRT", kind:"grid", pal:["#18181b","#a855f7","#f5d0fe","#22d3ee"], made:D("2026-11-18T22:05"), cost:.45, plays:5, versions:2, live:false,
-    syn:"Un ascensore che non smette di salire e un'arena che si restringe a ogni piano. Sopravvivi alle ondate di fantasmi skater.",
-    board:[["AND",3300]] },
-  { title:"Cuoco Robot", genre:"Labirinto", style:"Portatile verde", kind:"grid", pal:["#14532d","#4d7c0f","#a3e635","#ecfccb"], made:D("2026-11-12T12:00"), cost:.31, plays:19, versions:3, live:true,
+  { title:"Cuoco Robot", genre:"Labirinto", style:"Portatile verde", kind:"grid", pal:["#14532d","#4d7c0f","#a3e635","#ecfccb"], made:D("2026-11-12T12:00"), played:D("2026-11-30T12:00"), cost:.31, live:true, sdk:4, caps:["Salva i progressi"],
     syn:"Un piccolo robot cuoco raccoglie gli ingredienti nel labirinto della cucina mentre i mestoli impazziti lo inseguono. Il peperoncino li fa scappare.",
     board:[["ZOE",15400],["GIO",12000],["MAX",8800]] },
 ];
+const NOW = D("2026-12-07T18:00");
+const isNew = (g) => !g.played && NOW - g.made < 3 * 864e5;
 const WRITING = [{ title:"Sparatutto · Stazione spaziale", step:"Andy sta scrivendo · 3/5", eta:"~2 min" }];
+const FAILED = [{ title:"Labirinto · Castello stregato", why:"Un gioco non è stato creato" }];
 const SORTS = [
-  { name:"Più recenti", fn:(a,b)=>b.made-a.made },
-  { name:"A–Z", fn:(a,b)=>a.title.localeCompare(b.title,"it") },
-  { name:"Più giocati", fn:(a,b)=>b.plays-a.plays },
-  { name:"Record più alto", fn:(a,b)=>(b.board[0]?.[1]??-1)-(a.board[0]?.[1]??-1) },
+  { name:"Giocati di recente", short:"Recenti", fn:(a,b)=>(b.played??0)-(a.played??0)||b.made-a.made },
+  { name:"Più nuovi", short:"Nuovi", fn:(a,b)=>b.made-a.made },
+  { name:"A–Z", short:"A–Z", fn:(a,b)=>a.title.localeCompare(b.title,"it") },
+  { name:"Record più alto", short:"Record", fn:(a,b)=>(b.board[0]?.[1]??-1)-(a.board[0]?.[1]??-1) },
 ];
 const fmtDate = (d) => d.toLocaleDateString("it-IT",{day:"numeric",month:"short",year:"numeric"});
 const fmtNum = (n) => n.toLocaleString("it-IT");
 const fmtEur = (n) => n.toLocaleString("it-IT",{style:"currency",currency:"EUR"});
 const $ = (id) => document.getElementById(id);
+const phoneMQ = matchMedia("(max-width:640px)");
+const grad = (g) => `linear-gradient(135deg,${g.pal[0]},${g.pal[1]} 60%,${g.pal[2]})`;
 
 // ── stato ────────────────────────────────────────────────────────────────────
-let sortIx = 0, sel = 1 + WRITING.length, overlay = null, newSel = 0, rows = [];
+let sortIx = 0, sel = 0, overlay = null, newSel = 0, rows = [];
 
 function build() {
   const games = [...GAMES].sort(SORTS[sortIx].fn);
-  rows = [{ type:"new" }, ...WRITING.map((w)=>({ type:"writing", ...w })), ...games.map((g)=>({ type:"game", g }))];
+  rows = [{ type:"new" }, ...WRITING.map((w)=>({ type:"writing", ...w })), ...FAILED.map((f)=>({ type:"failed", ...f })), ...games.map((g)=>({ type:"game", g }))];
+  if (!sel || !rows[sel]) sel = rows.findIndex((r) => r.type === "game");
   const rail = $("rail"); rail.innerHTML = "";
   let lastLetter = null;
+  const firstGame = rows.findIndex((r) => r.type === "game");
   rows.forEach((r, i) => {
-    if (r.type === "game" && sortIx === 1) {
+    if (r.type === "game" && sortIx === 2) {
       const L = r.g.title[0].toUpperCase();
       if (L !== lastLetter) { lastLetter = L; const s = document.createElement("div"); s.className = "sep"; s.textContent = L; rail.appendChild(s); }
-    } else if (r.type === "game" && i === 1 + WRITING.length) {
+    } else if (i === firstGame) {
       const s = document.createElement("div"); s.className = "sep"; s.textContent = "I tuoi giochi · " + GAMES.length; rail.appendChild(s);
     }
     const el = document.createElement("div");
     el.className = "it " + r.type; el.dataset.i = i;
-    if (r.type === "new") el.innerHTML = `<div class="th">＋</div><div class="tx"><div class="t">Nuovo gioco</div><div class="s">Andy ne scrive uno per te</div></div><span class="k">START</span>`;
+    if (r.type === "new") el.innerHTML = `<div class="th">＋</div><div class="tx"><div class="t">Nuovo gioco</div><div class="s">Sorprendimi o scegli tu</div></div><span class="k">START</span><span class="pill" data-row="${i}">CREA</span>`;
     else if (r.type === "writing") el.innerHTML = `<div class="th"><canvas></canvas></div><div class="tx"><div class="t">${r.title}</div><div class="s">${r.step}</div></div><span class="r">${r.eta}</span>`;
-    else el.innerHTML = `<div class="th" style="background:linear-gradient(135deg,${r.g.pal[0]},${r.g.pal[1]} 60%,${r.g.pal[2]})"></div><div class="tx"><div class="t">${r.g.title}</div><div class="s">${r.g.genre} · ${sortIx===2?r.g.plays+" partite":sortIx===3?(r.g.board[0]?fmtNum(r.g.board[0][1])+" pt":"nessun record"):fmtDate(r.g.made)}</div></div>`;
-    // Mouse e tocco: il primo clic sceglie, il clic sulla voce già scelta la apre.
-    el.onclick = () => { if (dragMoved) return; if (sel === i) press("a"); else { sel = i; render(); } };
+    else if (r.type === "failed") el.innerHTML = `<div class="th">!</div><div class="tx"><div class="t">${r.title}</div><div class="s">${r.why}</div></div><span class="get" data-row="${i}">RIPROVA</span>`;
+    else el.innerHTML = `<div class="th" style="background:${grad(r.g)}"></div><div class="tx"><div class="t"><span style="overflow:hidden;text-overflow:ellipsis">${r.g.title}</span>${isNew(r.g) ? '<span class="nb">NUOVO</span>' : ""}</div><div class="s">${r.g.genre} · ${sortIx===3?(r.g.board[0]?fmtNum(r.g.board[0][1])+" pt":"nessun record"):sortIx===0&&r.g.played?"giocato "+fmtDate(r.g.played):fmtDate(r.g.made)}</div></div><span class="get" data-row="${i}">GIOCA</span>`;
+    if (r.type === "new") { const k = el.querySelector(".pill"); k.classList.add("get"); k.classList.remove("pill"); k.style.background = "var(--primary)"; k.style.color = "#fff"; }
+    el.onclick = (e) => {
+      if (dragMoved) return;
+      const get = e.target.closest("[data-row]");
+      if (get) { e.stopPropagation(); sel = i; render(); return press(r.type === "failed" ? "retry" : "a"); }
+      if (phoneMQ.matches) { sel = i; render(); if (r.type === "new") press("start"); else openSheet(); return; }
+      if (sel === i) press("a"); else { sel = i; render(); }
+    };
     rail.appendChild(el);
   });
   rail.querySelectorAll(".writing canvas").forEach((c) => Andy(c, 1).set("typing"));
   $("sortName").textContent = SORTS[sortIx].name;
+  $("sorts").innerHTML = SORTS.map((s, i) => `<button class="${i === sortIx ? "on" : ""}" data-s="${i}">${s.short}</button>`).join("");
+  $("sorts").querySelectorAll("button").forEach((b) => b.onclick = () => setSort(+b.dataset.s));
+  // telefono: in cima la scheda "in evidenza" (come gli store), cioè l'ultimo gioco arrivato
+  const f = [...GAMES].sort((a, b) => b.made - a.made)[0];
+  $("feat").innerHTML = `<div class="fv" style="background:${grad(f)}"><span>${isNew(f) ? "NUOVO" : "IN EVIDENZA"}</span></div><div class="fb"><div><b>${f.title}</b><small>${f.syn || f.genre}</small></div><span class="get pill" style="display:inline-flex">GIOCA</span></div>`;
+  $("feat").onclick = (e) => { sel = rows.findIndex((r) => r.type === "game" && r.g === f); render(); if (e.target.closest(".pill")) press("a"); else openSheet(); };
 }
 
 function render() {
   const rail = $("rail"), items = [...rail.querySelectorAll(".it")];
   items.forEach((el) => { const i = +el.dataset.i; el.classList.toggle("sel", i === sel); el.style.opacity = Math.max(.35, 1 - Math.abs(i - sel) * .09); });
   const cur = items.find((el) => +el.dataset.i === sel);
-  const listH = rail.parentElement.clientHeight;
-  rail.style.transform = `translateY(${Math.round(listH * .42 - cur.offsetTop - cur.offsetHeight / 2)}px)`;
-  const sb = $("sb"), track = sb.parentElement.clientHeight, h = Math.max(24, track * 6 / rows.length);
-  sb.style.height = h + "px"; sb.style.top = ((track - h) * sel / Math.max(1, rows.length - 1)) + "px";
+  if (!phoneMQ.matches) {
+    const listH = rail.parentElement.clientHeight;
+    rail.style.transform = `translateY(${Math.round(listH * .42 - cur.offsetTop - cur.offsetHeight / 2)}px)`;
+    const sb = $("sb"), track = sb.parentElement.clientHeight, h = Math.max(24, track * 6 / rows.length);
+    sb.style.height = h + "px"; sb.style.top = ((track - h) * sel / Math.max(1, rows.length - 1)) + "px";
+  } else if (document.body.classList.contains("haspad")) cur?.scrollIntoView({ block: "nearest" });
   detail(rows[sel]);
 }
 
@@ -283,35 +391,37 @@ function detail(r) {
   if (r.type === "game") {
     const g = r.g;
     $("tt").textContent = g.title;
-    $("chips").innerHTML = `<span class="chip pk">${g.genre}</span><span class="chip">${g.style}</span>` + (g.live ? `<span class="chip ok">● Pubblicato</span>` : "");
+    $("chips").innerHTML = `<span class="chip pk">${g.genre}</span><span class="chip">${g.style}</span>` + (g.live ? `<span class="chip ok">● Pubblicato</span>` : "")
+      + (g.sdk ? `<span class="chip">SDK v${g.sdk}</span>` : `<span class="chip">Classico</span>`) + g.caps.map((c) => `<span class="chip">${c}</span>`).join("");
     $("acts").innerHTML = `<button class="btn p" data-b="a">▶ Gioca</button><button class="btn" data-b="y">Classifica</button>`;
-    $("syn").textContent = g.syn;
-    $("meta").innerHTML = `<span>Creato <b>${fmtDate(g.made)}</b></span><span><b>${g.versions}</b> ${g.versions === 1 ? "versione" : "versioni"}</span><span><b>${g.plays}</b> partite</span><span class="cost ${showCost ? "" : "off"}">Costo generazione <b>${fmtEur(g.cost)}</b></span>`;
+    $("syn").innerHTML = g.syn ? `${g.syn}<span class="src">Sinossi scritta da Andy con la versione</span>` : `<span style="color:var(--faint)">Nessuna sinossi per questo gioco: è stato creato prima dei metadati.</span>`;
+    $("meta").innerHTML = `<span>Creato <b>${fmtDate(g.made)}</b></span>${g.played ? `<span>Ultima partita <b>${fmtDate(g.played)}</b></span>` : ""}<span class="cost ${showCost ? "" : "off"}">Costo generazione <b>${fmtEur(g.cost)}</b></span>`;
     $("lb").innerHTML = boardHtml(g, 5);
-    $("pvTag").textContent = "DEMO";
+    $("pvTag").textContent = "ANTEPRIMA";
     preview.start(g);
-  } else if (r.type === "writing") {
+  } else if (r.type === "writing" || r.type === "failed") {
+    const failed = r.type === "failed";
     $("tt").textContent = r.title;
-    $("chips").innerHTML = `<span class="chip pk">In scrittura</span>`;
-    $("acts").innerHTML = "";
-    $("syn").textContent = "Andy sta scrivendo questo gioco. Intanto puoi giocare agli altri: quando è pronto compare in cima all'elenco e te lo dice con un messaggio.";
-    $("meta").innerHTML = `<span>${r.step}</span><span>Pronto tra <b>${r.eta}</b></span>`;
-    $("lb").innerHTML = `<h3><span>Classifica</span></h3><div class="empty">Disponibile quando il gioco è pronto.</div>`;
-    $("pvTag").textContent = "IN SCRITTURA";
-    preview.andy();
+    $("chips").innerHTML = failed ? `<span class="chip bad">Non riuscito</span>` : `<span class="chip pk">In scrittura</span>`;
+    $("acts").innerHTML = failed ? `<button class="btn p" data-b="retry">↻ Riprova</button>` : "";
+    $("syn").textContent = failed ? "Andy non è riuscito a finire questo gioco. Riprova con la stessa ricetta, oppure apri il progetto nel workspace per vedere cosa è successo." : "Andy sta scrivendo questo gioco. Intanto puoi giocare agli altri: quando è pronto compare in elenco e te lo dice con un avviso.";
+    $("meta").innerHTML = failed ? "" : `<span>${r.step}</span><span>Pronto tra <b>${r.eta}</b></span>`;
+    $("lb").innerHTML = `<h3><span>Classifica</span></h3><div class="empty">${failed ? "—" : "Disponibile quando il gioco è pronto."}</div>`;
+    $("pvTag").textContent = failed ? "" : "IN SCRITTURA";
+    preview.andy(failed ? "idle" : "typing");
   } else {
     $("tt").textContent = "Nuovo gioco";
     $("chips").innerHTML = "";
     $("acts").innerHTML = `<button class="btn p" data-b="start">＋ Nuovo gioco</button>`;
-    $("syn").textContent = "Tira il dado e lascia che Andy inventi tutto, oppure scegli genere e stile. Il gioco si scrive in background: intanto continui a giocare.";
+    $("syn").textContent = "Sorprendimi: Andy tira il dado e inventa il resto. Oppure scegli tu genere, stile, mondo, eroe, twist, la tua idea e il modello. Il gioco si scrive in background: intanto continui a giocare.";
     $("meta").innerHTML = showCost ? `<span>Costo tipico <b>0,25–0,65 €</b> a gioco</span>` : "";
     $("lb").innerHTML = `<h3><span>Idee di oggi</span></h3><div class="lr"><span class="n idea">Snake · Città al neon</span></div><div class="lr"><span class="n idea">Minigolf · Sott'acqua</span></div><div class="lr"><span class="n idea">Labirinto · Castello</span></div>`;
     $("pvTag").textContent = "";
-    preview.andy();
+    preview.andy("typing");
   }
 }
 
-// ── anteprima "demo": un piccolo attract mode disegnato in codice ───────────
+// ── anteprima: oggi la miniatura della versione; qui un piccolo "demo" disegnato in codice ─────
 const preview = (() => {
   const c = $("pv"), x = c.getContext("2d"); x.imageSmoothingEnabled = false;
   let g = null, t = 0, raf = 0, andyCanvas = document.createElement("canvas"), andy = null;
@@ -344,15 +454,18 @@ const preview = (() => {
   }
   return {
     start(next) { g = next; cancelAnimationFrame(raf); frame(); },
-    andy() { g = null; if (!andy) andy = Andy(andyCanvas, 3); andy.set("typing"); cancelAnimationFrame(raf); frame(); },
+    andy(state) { g = null; if (!andy) andy = Andy(andyCanvas, 3); andy.set(state); cancelAnimationFrame(raf); frame(); },
   };
 })();
 
 // ── azioni: un solo punto d'ingresso per controller, tastiera, mouse e tocco ─
-function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 1300); }
+function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 1400); }
+function openSheet() { document.body.classList.add("sheet"); $("det").scrollTop = 0; }
+function closeSheet() { document.body.classList.remove("sheet"); }
+function setSort(i) { const r = rows[sel]; const title = r?.type === "game" ? r.g.title : null; sortIx = i; build(); if (title) sel = rows.findIndex((q) => q.type === "game" && q.g.title === title); render(); toast("Ordine: " + SORTS[sortIx].name); }
 function move(d) { sel = Math.max(0, Math.min(rows.length - 1, sel + d)); render(); }
 function page(dir) {
-  if (sortIx === 1) {
+  if (sortIx === 2) {
     const letter = (i) => rows[i].type === "game" ? rows[i].g.title[0].toUpperCase() : "";
     const cur = letter(sel); let i = sel;
     do { i += dir; } while (i > 0 && i < rows.length - 1 && (letter(i) === cur || (dir < 0 && letter(i - 1) === letter(i))));
@@ -362,7 +475,7 @@ function page(dir) {
 function openOv(id) { overlay = id; document.querySelectorAll(".ov").forEach((o) => o.classList.toggle("on", o.id === id)); }
 function closeOv() { overlay = null; document.querySelectorAll(".ov").forEach((o) => o.classList.remove("on")); }
 function markNew() { document.querySelectorAll("#ovNew .opt").forEach((o) => o.classList.toggle("sel", +o.dataset.i === newSel)); }
-function chooseNew(i) { closeOv(); if (i !== 2) toast(i === 0 ? "Dado tirato: Andy ha iniziato a scrivere" : "Scelta di genere e stile (prossima iterazione)"); }
+function chooseNew(i) { closeOv(); if (i !== 2) toast(i === 0 ? "✨ Dado tirato: Andy ha iniziato a scrivere" : "Schermata Crea di oggi: ruote, idea e modello"); }
 function press(btn) {
   if (overlay === "ovNew") {
     if (btn === "up" || btn === "down") { newSel = (newSel + (btn === "down" ? 1 : 2)) % 3; markNew(); }
@@ -370,34 +483,39 @@ function press(btn) {
     else if (btn === "b") closeOv();
     return;
   }
-  if (overlay) { if (btn === "b" || btn === "a" || btn === "y") closeOv(); return; }
+  if (overlay) { if (btn === "b" || btn === "a" || btn === "y" || btn === "select") closeOv(); return; }
   const r = rows[sel];
+  if (btn === "b" && document.body.classList.contains("sheet")) return closeSheet();
   if (btn === "up") move(-1);
   else if (btn === "down") move(1);
   else if (btn === "left") page(-1);
   else if (btn === "right") page(1);
-  else if (btn === "x") { const title = r.type === "game" ? r.g.title : null; sortIx = (sortIx + 1) % SORTS.length; build(); if (title) sel = rows.findIndex((q) => q.type === "game" && q.g.title === title); render(); toast("Ordine: " + SORTS[sortIx].name); }
+  else if (btn === "x") setSort((sortIx + 1) % SORTS.length);
   else if (btn === "start" || (btn === "a" && r.type === "new")) { newSel = 0; markNew(); openOv("ovNew"); }
   else if (btn === "a" && r.type === "game") { $("playTitle").textContent = r.g.title; openOv("ovPlay"); }
   else if (btn === "a" && r.type === "writing") toast("Quasi pronto: te lo dico io quando puoi giocare");
+  else if ((btn === "a" || btn === "retry") && r.type === "failed") toast("Riprovo con la stessa ricetta");
   else if (btn === "y" && r.type === "game") { $("lbFull").innerHTML = boardHtml(r.g, 10); openOv("ovBoard"); }
-  else if (btn === "select") toast("Menu: comandi, volume, esci (prossima iterazione)");
+  else if (btn === "select") openOv("ovCtrl");
+  else if (btn === "b") toast("B dall'elenco: torna alla dashboard");
 }
 
 // tastiera
 const KEYS = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right", w:"up", s:"down", a:"left", d:"right", Enter:"a", " ":"a", Escape:"b", Backspace:"b", x:"x", k:"x", y:"y", p:"y", Tab:"select", n:"start" };
 addEventListener("keydown", (e) => { const b = KEYS[e.key]; if (!b) return; e.preventDefault(); hideCursor(); press(b); });
 
-// mouse e tocco: pulsanti con data-b, rotella sull'elenco, trascinamento sull'elenco, clic fuori dai riquadri
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) { b.blur(); press(b.dataset.b === "up" ? "down" : b.dataset.b); } });
+// mouse e tocco
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) { b.blur(); press(b.dataset.b); } });
 $("sortBtn").onclick = () => press("x");
+$("exitBtn").onclick = () => toast("Torna alla dashboard");
+$("shut").onclick = closeSheet;
 $("pvBox").onclick = () => press("a");
 document.querySelectorAll("#ovNew .opt").forEach((o) => { o.onmouseenter = () => { newSel = +o.dataset.i; markNew(); }; o.onclick = (e) => { e.stopPropagation(); chooseNew(+o.dataset.i); }; });
 document.querySelectorAll(".ov").forEach((o) => o.addEventListener("click", (e) => { if (e.target === o || o.id !== "ovNew") closeOv(); }));
 let wheelAcc = 0;
-$("list").addEventListener("wheel", (e) => { e.preventDefault(); wheelAcc += e.deltaY; const step = 40; while (Math.abs(wheelAcc) >= step) { move(Math.sign(wheelAcc)); wheelAcc -= Math.sign(wheelAcc) * step; } }, { passive: false });
+$("list").addEventListener("wheel", (e) => { if (phoneMQ.matches) return; e.preventDefault(); wheelAcc += e.deltaY; const step = 40; while (Math.abs(wheelAcc) >= step) { move(Math.sign(wheelAcc)); wheelAcc -= Math.sign(wheelAcc) * step; } }, { passive: false });
 let dragY = null, dragMoved = false;
-$("list").addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; dragY = e.clientY; dragMoved = false; });
+$("list").addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" || phoneMQ.matches) return; dragY = e.clientY; dragMoved = false; });
 $("list").addEventListener("pointermove", (e) => {
   if (dragY === null) return;
   const h = document.querySelector(".it").offsetHeight, d = dragY - e.clientY;
@@ -405,16 +523,21 @@ $("list").addEventListener("pointermove", (e) => {
 });
 addEventListener("pointerup", () => { dragY = null; setTimeout(() => { dragMoved = false; }, 0); });
 
+// "è pronto!": l'avviso di oggi, con Gioca ora / Dopo
+setTimeout(() => $("ready").classList.add("on"), 2500);
+$("readyPlay").onclick = () => { $("ready").classList.remove("on"); sel = rows.findIndex((r) => r.type === "game" && r.g.title.startsWith("Felix")); render(); press("a"); };
+$("readyLater").onclick = () => $("ready").classList.remove("on");
+
 // il puntatore sparisce col controller o la tastiera e torna appena muovi il mouse
 let cursorTimer = 0;
 function hideCursor() { document.body.classList.add("nocursor"); }
 addEventListener("mousemove", () => { document.body.classList.remove("nocursor"); clearTimeout(cursorTimer); cursorTimer = setTimeout(hideCursor, 4000); });
 
-// controller (Gamepad API, layout standard): d-pad 12–15 o levetta, A=0 B=1 X=2 Y=3 SELECT=8
-// START=9. Tenendo premuto ▲▼ la ripetizione accelera.
+// controller (Gamepad API, layout standard)
 const held = {}; let padName = "";
 function pollPads() {
   const p = [...(navigator.getGamepads?.() ?? [])].find(Boolean);
+  document.body.classList.toggle("haspad", Boolean(p));
   if (p) {
     if (p.id !== padName) { padName = p.id; $("pad").textContent = "🎮 " + p.id.slice(0, 48); }
     const ax = p.axes[0] ?? 0, ay = p.axes[1] ?? 0, B = (i) => !!p.buttons[i]?.pressed;
@@ -428,12 +551,16 @@ function pollPads() {
   }
   requestAnimationFrame(pollPads);
 }
-addEventListener("gamepadconnected", (e) => { $("pad").textContent = "🎮 " + e.gamepad.id.slice(0, 48); });
 requestAnimationFrame(pollPads);
 
+// mockup: vista telefono in un iframe, interruttori
+function fitPhone() { const k = Math.min(1, (innerHeight - 60) / 868, (innerWidth - 40) / 414); document.querySelector("#phone .dev").style.transform = `scale(${k})`; }
+$("phoneBtn").onclick = () => { $("phone").classList.add("on"); fitPhone(); };
+$("phoneX").onclick = () => $("phone").classList.remove("on");
 $("cost").onchange = (e) => { render(); e.target.blur(); };
 $("nt").onchange = (e) => { document.body.classList.toggle("notes", e.target.checked); e.target.blur(); };
-addEventListener("resize", render);
+addEventListener("resize", () => { render(); fitPhone(); });
+phoneMQ.addEventListener("change", () => { closeSheet(); render(); });
 
 Andy($("andyTop"), 1).set("idle");
 Andy($("andyPlay"), 2).set("idle");
