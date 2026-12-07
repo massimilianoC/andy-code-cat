@@ -1425,6 +1425,51 @@
       "classic": "Classico",
       "saves": "Salva i progressi",
       "sound": "Suoni di piattaforma"
+    },
+    "lib": {
+      "sort": {
+        "recent": "Giocati di recente",
+        "new": "Più nuovi",
+        "az": "A–Z",
+        "record": "Record più alto"
+      },
+      "yourGames": "I tuoi giochi",
+      "newSub": "Sorprendimi o scegli tu",
+      "create": "CREA",
+      "writing": "Andy sta scrivendo",
+      "retry": "Riprova",
+      "play": "GIOCA",
+      "noScores": "Ancora nessun punteggio. Il primo record è tuo.",
+      "published": "Pubblicato",
+      "created": "Creato",
+      "playedHere": "Giocato su questo dispositivo",
+      "cost": "Costo generazione",
+      "writingTag": "IN SCRITTURA",
+      "boardLater": "Disponibile quando il gioco è pronto.",
+      "failedChip": "Non riuscito",
+      "writingChip": "In scrittura",
+      "failedBody": "Andy non è riuscito a finire questo gioco. Riprova con la stessa ricetta.",
+      "writingBody": "Andy sta scrivendo questo gioco: intanto puoi giocare agli altri, quando è pronto te lo dice con un avviso.",
+      "readyIn": "Pronto tra",
+      "howTitle": "Come funziona",
+      "howReels": "Rulli:",
+      "howReelsPad": "◀▶ scegli il rullo, ▲▼ giralo",
+      "howReelsTouch": "tocca le frecce, trascina o usa la rotella",
+      "howSurprise": "gira i rulli a caso, Andy inventa titolo, storia e una meccanica",
+      "howBrief": "Brief:",
+      "howBriefBody": "facoltativo, scrivi la tua idea",
+      "howCreate": "si scrive mentre giochi",
+      "surprised": "Sorpresa: titolo e storia li inventa Andy",
+      "briefSurprise": "Andy inventerà titolo, storia e una meccanica sua. Puoi aggiungere un'idea (facoltativo).",
+      "briefPlaceholder": "Brief (facoltativo): la tua idea, es. «i power-up sono croccantini e il boss è un aspirapolvere».",
+      "legend": {
+        "reel": "rullo",
+        "turn": "valore",
+        "choose": "scegli",
+        "sort": "ordine"
+      },
+      "exit": "Esci",
+      "new": "Nuovo"
     }
   },
   "projectData": {

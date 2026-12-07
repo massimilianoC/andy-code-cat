@@ -1425,6 +1425,51 @@
       "classic": "Classic",
       "saves": "Saves progress",
       "sound": "Platform sounds"
+    },
+    "lib": {
+      "sort": {
+        "recent": "Recently played",
+        "new": "Newest",
+        "az": "A–Z",
+        "record": "Top score"
+      },
+      "yourGames": "Your games",
+      "newSub": "Surprise me or choose",
+      "create": "CREATE",
+      "writing": "Andy is writing",
+      "retry": "Retry",
+      "play": "PLAY",
+      "noScores": "No scores yet. The first record is yours.",
+      "published": "Published",
+      "created": "Created",
+      "playedHere": "Played on this device",
+      "cost": "Generation cost",
+      "writingTag": "BEING WRITTEN",
+      "boardLater": "Available when the game is ready.",
+      "failedChip": "Failed",
+      "writingChip": "Being written",
+      "failedBody": "Andy could not finish this game. Retry with the same recipe.",
+      "writingBody": "Andy is writing this game: play the others meanwhile, a notice tells you when it is ready.",
+      "readyIn": "Ready in",
+      "howTitle": "How it works",
+      "howReels": "Reels:",
+      "howReelsPad": "◀▶ pick a reel, ▲▼ turn it",
+      "howReelsTouch": "tap the arrows, drag or use the wheel",
+      "howSurprise": "spins the reels, Andy invents the title, the story and a mechanic",
+      "howBrief": "Brief:",
+      "howBriefBody": "optional, write your idea",
+      "howCreate": "it is written while you play",
+      "surprised": "Surprise: Andy invents the title and the story",
+      "briefSurprise": "Andy will invent the title, the story and a mechanic of its own. You can add an idea (optional).",
+      "briefPlaceholder": "Brief (optional): your idea, e.g. \"power-ups are cat treats and the boss is a vacuum cleaner\".",
+      "legend": {
+        "reel": "reel",
+        "turn": "value",
+        "choose": "choose",
+        "sort": "order"
+      },
+      "exit": "Exit",
+      "new": "New"
     }
   },
   "projectData": {

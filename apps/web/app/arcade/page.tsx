@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
-    BACKGROUND_RUN_TERMINAL_STATUSES, computeBackgroundRunProgress,
+    BACKGROUND_RUN_TERMINAL_STATUSES,
     type BackgroundRunDto, type LeaderboardEntryDto, type LeaderboardProjectSummaryDto,
 } from "@andy-code-cat/contracts";
 import { getToken } from "@/lib/token-store";
@@ -26,8 +26,7 @@ import { ArcadeSaveBridge } from "@/lib/arcade/arcadeSaveBridge";
 import { inputGuardPassed, scoreEntryCommand } from "@/lib/arcade/scoreEntry";
 import { ARCADE_HANG_AFTER_MS, ARCADE_MAX_REPORTED_ERRORS } from "@andy-code-cat/contracts";
 import { buildPreviewDoc } from "@/lib/preview/buildPreviewDoc";
-import { fetchThumbnailBlobUrl } from "@/components/ProjectCard";
-import { ArcadeArtifactChips } from "@/components/ArtifactBadges";
+import { ArcadeLibrary, type ArcadeLibraryHandle } from "@/components/arcade/ArcadeLibrary";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, PAUSE_ITEMS, type PauseItem } from "@/components/arcade/ArcadeSheets";
 import { ARCADE_SHELL_SOURCE, parseArcadeGameMessage, type ArcadeGameConfig } from "@/lib/arcade/arcadeRuntime";
@@ -36,27 +35,25 @@ import {
     useArcadeGamepad, type ArcadeAction, type GamepadBindings,
 } from "@/lib/arcade/gamepad";
 import {
-    ARCADE_PROMPT_PREFIX, ARCADE_WHEELS, arcadeModelOptions, arcadeRunModel, buildArcadeGamePrompt, isArcadeProject, loadArcadeModel,
-    randomArcadeRecipe, saveArcadeModel, type ArcadeOption, type ArcadeRecipe,
+    ARCADE_PROMPT_PREFIX, arcadeModelOptions, arcadeRunModel, buildArcadeGamePrompt, isArcadeProject, loadArcadeModel,
+    saveArcadeModel, type ArcadeRecipe,
 } from "@/lib/arcade/arcadeRecipe";
 import { getLlmProviders, type LlmProviderCatalogDto } from "@/lib/api/llm";
 import type { ModelRef } from "@/components/dashboard-v2/modelChoice";
 import {
-    isNewGame, normaliseInitials, orderShelf, readRecentGames, readRecentPlayers, rememberPlayedGame, rememberPlayer, stepInitial, typeInitial,
+    normaliseInitials, readRecentGames, readRecentPlayers, rememberPlayedGame, rememberPlayer, stepInitial, typeInitial,
 } from "@/lib/arcade/shelf";
 
-type View = "library" | "play" | "new" | "controls";
+type View = "library" | "play" | "controls";
 type Sheet = { project: Project; entries: LeaderboardEntryDto[] | null; highlightId?: string; rank?: number; mode: "shelf" | "gameover" | "pause" };
 
 const KEY_TO_ACTION: Record<string, ArcadeAction> = {
     ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
-    Enter: "start", Space: "a", Escape: "b", Backspace: "b", KeyX: "x",
+    Enter: "start", Space: "a", Escape: "b", Backspace: "b", KeyX: "x", KeyY: "y", KeyP: "y",
 };
 const KEYBOARD_LABEL: Record<ArcadeAction, string> = {
     up: "W / ↑", down: "S / ↓", left: "A / ←", right: "D / →", a: "Space", b: "Shift", x: "K", y: "P", start: "Enter", select: "Esc Esc",
 };
-const LONG_PRESS_MS = 480;
-const SWIPE_PX = 40;
 
 function isTerminal(run: BackgroundRunDto) {
     return (BACKGROUND_RUN_TERMINAL_STATUSES as readonly string[]).includes(run.status);
@@ -98,95 +95,6 @@ async function leaveFullscreen() {
     try { if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* already gone */ }
 }
 
-/** Library tile: thumbnail of the active version, or a generated cartridge face. Long-press or right-click opens the leaderboard. */
-function Cartridge(props: {
-    project: Project; focused: boolean; isNew: boolean; best?: LeaderboardProjectSummaryDto; onPlay: () => void; onBoard: () => void;
-}) {
-    const { project, focused, isNew, best, onPlay, onBoard } = props;
-    const { t } = useTranslation();
-    const [thumb, setThumb] = useState<string | null>(null);
-    const ref = useRef<HTMLDivElement>(null);
-    const press = useRef<{ timer: number; fired: boolean; x: number; y: number } | null>(null);
-
-    useEffect(() => {
-        if (!project.activeThumbnailSnapshotId) return;
-        let url: string | null = null;
-        let cancelled = false;
-        void fetchThumbnailBlobUrl(project.id, project.activeThumbnailSnapshotId).then((result) => {
-            if (cancelled) { if (result) URL.revokeObjectURL(result); return; }
-            url = result;
-            setThumb(result);
-        });
-        return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
-    }, [project.id, project.activeThumbnailSnapshotId]);
-
-    useEffect(() => { if (focused) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [focused]);
-
-    const cancelPress = () => { if (press.current) window.clearTimeout(press.current.timer); };
-    const hue = (project.id.charCodeAt(0) * 37 + project.id.charCodeAt(project.id.length - 1) * 11) % 360;
-
-    return (
-        <div ref={ref} className={`relative transition-transform duration-150 ${focused ? "z-10 scale-[1.04]" : ""}`}>
-            <button
-                type="button"
-                onPointerDown={(event) => {
-                    cancelPress();
-                    press.current = { fired: false, x: event.clientX, y: event.clientY, timer: window.setTimeout(() => { if (press.current) press.current.fired = true; navigator.vibrate?.(15); onBoard(); }, LONG_PRESS_MS) };
-                }}
-                onPointerMove={(event) => {
-                    const current = press.current;
-                    if (current && Math.hypot(event.clientX - current.x, event.clientY - current.y) > 10) cancelPress();
-                }}
-                onPointerUp={cancelPress}
-                onPointerLeave={cancelPress}
-                onContextMenu={(event) => { event.preventDefault(); cancelPress(); if (!press.current?.fired) onBoard(); }}
-                onClick={() => { if (press.current?.fired) { press.current = null; return; } onPlay(); }}
-                className={`group relative block aspect-[4/3] w-full touch-manipulation select-none overflow-hidden rounded-2xl border-4 border-solid text-left [-webkit-touch-callout:none] active:scale-[0.97] ${focused ? "border-yellow-300 shadow-[0_0_32px_rgba(253,224,71,0.55)]" : "border-slate-700"}`}
-                style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 25%), hsl(${(hue + 60) % 360} 70% 12%))` }}
-            >
-                {thumb ? <img src={thumb} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover object-top opacity-90" /> : null}
-                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-2.5 pb-2 pt-6 sm:px-3">
-                    <span className="line-clamp-2 font-mono text-xs font-bold uppercase leading-tight tracking-wide text-white sm:text-base">{project.name}</span>
-                </span>
-                <span className="absolute left-2 top-2 flex items-center gap-1">
-                    {isNew ? <span className="rounded-md bg-pink-500 px-2 py-0.5 text-[10px] font-black tracking-widest text-white shadow sm:text-xs">{t("arcade.newBadge")}</span> : null}
-                    <ArcadeArtifactChips status={project.artifactStatus} />
-                </span>
-            </button>
-            <button type="button" onClick={onBoard} aria-label={t("arcade.leaderboard")}
-                className="absolute right-1.5 top-1.5 flex min-h-9 items-center gap-1 rounded-full border-0 bg-black/70 px-2.5 text-xs font-bold text-yellow-300 backdrop-blur active:scale-95 sm:text-sm">
-                🏆 {best ? best.best.score.toLocaleString() : ""}
-            </button>
-        </div>
-    );
-}
-
-/** One wheel of the new-game screen: arrows, or a horizontal swipe across the row. */
-function WheelRow(props: { label: string; value: string; active: boolean; onFocus: () => void; onTurn: (delta: number) => void }) {
-    const { label, value, active, onFocus, onTurn } = props;
-    const start = useRef<{ x: number; y: number } | null>(null);
-    return (
-        <div
-            onPointerDown={(event) => { onFocus(); start.current = { x: event.clientX, y: event.clientY }; }}
-            onPointerUp={(event) => {
-                const from = start.current;
-                start.current = null;
-                if (!from) return;
-                const dx = event.clientX - from.x;
-                if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(event.clientY - from.y)) onTurn(dx < 0 ? 1 : -1);
-            }}
-            className={`flex touch-pan-y select-none flex-col gap-1 rounded-xl border-4 border-solid px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3 ${active ? "border-yellow-300" : "border-slate-700"}`}
-        >
-            <span className="text-sm uppercase tracking-widest text-slate-400 sm:text-xl sm:normal-case sm:tracking-normal">{label}</span>
-            <span className="flex items-center justify-between gap-2 sm:gap-4">
-                <button type="button" className="h-11 w-11 rounded-lg border-0 bg-slate-800/70 text-xl text-cyan-300 active:scale-90" onClick={() => onTurn(-1)} aria-label="previous">◀</button>
-                <span className="flex-1 text-center text-lg font-bold sm:min-w-[12rem] sm:text-xl">{value}</span>
-                <button type="button" className="h-11 w-11 rounded-lg border-0 bg-slate-800/70 text-xl text-cyan-300 active:scale-90" onClick={() => onTurn(1)} aria-label="next">▶</button>
-            </span>
-        </div>
-    );
-}
-
 export default function ArcadePage() {
     const router = useRouter();
     const { t, i18n } = useTranslation();
@@ -200,8 +108,6 @@ export default function ArcadePage() {
     const [recentGames, setRecentGames] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [focus, setFocus] = useState(0);
-    const [columns, setColumns] = useState(4);
     const [sheet, setSheet] = useState<Sheet | null>(null);
     const [ready, setReady] = useState<{ projectId: string; name: string } | null>(null);
     const forgingIds = useRef<Set<string>>(new Set());
@@ -229,9 +135,8 @@ export default function ArcadePage() {
     const [recentPlayers, setRecentPlayers] = useState<string[]>([]);
     const [saving, setSaving] = useState(false);
 
-    // New game
-    const [recipe, setRecipe] = useState<ArcadeRecipe>(() => ({ genre: "platformer", style: "pixel-8bit", setting: "neon-city", hero: "cat-astronaut", twist: "none", extra: "" }));
-    const [newFocus, setNewFocus] = useState(0);
+    // New game (the composer lives in the library: components/arcade/ArcadeLibrary.tsx)
+    const libraryRef = useRef<ArcadeLibraryHandle>(null);
     const [creating, setCreating] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     // Model of the whole run, as on the Vibe home: Automatico (the platform default, named) or a choice.
@@ -248,7 +153,6 @@ export default function ArcadePage() {
     const [pads, setPads] = useState<Gamepad[]>([]);
 
     const lang = i18n.language?.startsWith("en") ? "en" : "it";
-    const label = useCallback((option: ArcadeOption) => (lang === "en" ? option.en : option.it), [lang]);
 
     useEffect(() => {
         const tok = getToken();
@@ -259,13 +163,6 @@ export default function ArcadePage() {
         setInitials(players[0] ?? "AAA");
         setRecentGames(readRecentGames());
     }, [router]);
-
-    useEffect(() => {
-        const update = () => setColumns(window.innerWidth >= 1280 ? 4 : window.innerWidth >= 768 ? 3 : 2);
-        update();
-        window.addEventListener("resize", update);
-        return () => window.removeEventListener("resize", update);
-    }, []);
 
     const loadLibrary = useCallback(async (tok: string) => {
         try {
@@ -292,7 +189,6 @@ export default function ArcadePage() {
 
     useEffect(() => { if (token) void loadLibrary(token); }, [token, loadLibrary]);
 
-    const shelf = useMemo(() => orderShelf(projects, recentGames), [projects, recentGames]);
     const forging = useMemo(() => runs.filter((run) => !isTerminal(run)), [runs]);
     const failedRecently = useMemo(() => runs.filter((run) => run.status === "failed").slice(0, 2), [runs]);
 
@@ -302,9 +198,6 @@ export default function ArcadePage() {
         const timer = window.setInterval(() => void loadLibrary(token), 8000);
         return () => window.clearInterval(timer);
     }, [token, forging.length, loadLibrary]);
-
-    // Library focus: 0 = new game, 1 = controls, 2.. = games.
-    const libraryItems = 2 + shelf.length;
 
     const postToGame = useCallback((message: Record<string, unknown>) => {
         frameRef.current?.contentWindow?.postMessage({ source: ARCADE_SHELL_SOURCE, ...message }, "*");
@@ -532,42 +425,28 @@ export default function ArcadePage() {
         saveArcadeModel(next.ref);
     }, [modelOptions, modelIndex]);
 
-    const createGame = useCallback(async (opts: { surprise?: boolean } = {}) => {
-        if (!token || creating) return;
+    // One run, with the model of the model reel: the same background Vibe run as before.
+    // "Surprise me" spun the reels in the composer; the surprise line leaves title and story to the run's brief.
+    const startArcadeRun = useCallback(async (prompt: string): Promise<boolean> => {
+        if (!token || creating) return false;
         setCreating(true);
         try {
-            // "Surprise me" draws the wheels here and leaves the rest to the run's own brief step.
-            const drawn = opts.surprise ? { ...randomArcadeRecipe(), extra: recipe.extra } : recipe;
-            if (opts.surprise) setRecipe(drawn);
             const model = arcadeRunModel(modelChoice, providers, activeProvider);
-            await startBackgroundRun(token, {
-                prompt: buildArcadeGamePrompt(drawn, { surprise: opts.surprise }),
-                uiLanguage: lang,
-                generationMode: "auto",
-                provider: model?.provider,
-                model: model?.model,
-            });
+            await startBackgroundRun(token, { prompt, uiLanguage: lang, generationMode: "auto", provider: model?.provider, model: model?.model });
             setNotice(t("arcade.forgingStarted"));
-            setView("library");
-            setFocus(0);
             await loadLibrary(token);
+            return true;
         } catch (e) {
             setNotice(e instanceof Error ? e.message : String(e));
+            return false;
         } finally {
             setCreating(false);
         }
-    }, [token, creating, recipe, lang, t, loadLibrary, modelChoice, providers, activeProvider]);
+    }, [token, creating, lang, t, loadLibrary, modelChoice, providers, activeProvider]);
 
-    const turnWheel = useCallback((row: number, delta: number) => {
-        const wheel = ARCADE_WHEELS[row];
-        if (!wheel) return;
-        setRecipe((current) => {
-            const options = wheel.options as readonly ArcadeOption[];
-            const index = options.findIndex((option) => option.id === current[wheel.key]);
-            const next = options[(index + delta + options.length) % options.length]!;
-            return { ...current, [wheel.key]: next.id };
-        });
-    }, []);
+    const createGame = useCallback((recipe: ArcadeRecipe, surprise: boolean) => startArcadeRun(buildArcadeGamePrompt(recipe, { surprise })), [startArcadeRun]);
+    // "Riprova": the failed run's own prompt (it carries the recipe and the player's idea).
+    const retryRun = useCallback((run: BackgroundRunDto) => { void startArcadeRun(run.prompt); }, [startArcadeRun]);
 
     const sheetPrimary = useCallback(() => {
         if (!sheet || !inputGuardPassed(inputOpenedAt.current, Date.now())) return;
@@ -590,40 +469,7 @@ export default function ArcadePage() {
             return;
         }
         if (view === "library") {
-            if (action === "left") setFocus((f) => Math.max(0, f - 1));
-            if (action === "right") setFocus((f) => Math.min(libraryItems - 1, f + 1));
-            if (action === "up") setFocus((f) => (f < 2 ? f : f - 2 < columns ? 0 : f - columns));
-            if (action === "down") setFocus((f) => (f < 2 ? Math.min(libraryItems - 1, 2) : Math.min(libraryItems - 1, f + columns)));
-            if (action === "a" || action === "start") {
-                if (focus === 0) { setView("new"); setNewFocus(0); }
-                else if (focus === 1) { setPads(connectedPads()); setView("controls"); }
-                else { const project = shelf[focus - 2]; if (project) void openGame(project); }
-            }
-            if (action === "x" || action === "y") { const project = shelf[focus - 2]; if (project) void showBoard(project, "shelf"); }
-            if (action === "b" || action === "select") router.push("/dashboard");
-            return;
-        }
-        if (view === "new") {
-            // Rows: the wheels, the model, then shuffle · surprise me · create.
-            const modelRow = ARCADE_WHEELS.length;
-            const rows = modelRow + 4;
-            if (action === "up") setNewFocus((f) => Math.max(0, f - 1));
-            if (action === "down") setNewFocus((f) => Math.min(rows - 1, f + 1));
-            if (action === "left" || action === "right") {
-                const delta = action === "left" ? -1 : 1;
-                if (newFocus < modelRow) turnWheel(newFocus, delta);
-                else if (newFocus === modelRow) turnModel(delta);
-                else setNewFocus((f) => Math.min(rows - 1, Math.max(modelRow + 1, f + delta)));
-            }
-            if (action === "a" || action === "start") {
-                if (newFocus === modelRow + 1) setRecipe((current) => ({ ...randomArcadeRecipe(), extra: current.extra }));
-                else if (newFocus === modelRow + 2) void createGame({ surprise: true });
-                else if (newFocus === modelRow + 3) void createGame();
-                else if (newFocus === modelRow) turnModel(1);
-                else turnWheel(newFocus, 1);
-            }
-            if (action === "y") setRecipe((current) => ({ ...randomArcadeRecipe(), extra: current.extra }));
-            if (action === "b" || action === "select") setView("library");
+            libraryRef.current?.handle(action);
             return;
         }
         if (view === "controls") {
@@ -653,7 +499,7 @@ export default function ArcadePage() {
                 if (action === "b" || action === "select") resumeGame();
             }
         }
-    }, [sheet, sheetPrimary, sheetClose, view, libraryItems, columns, focus, shelf, openGame, showBoard, router, newFocus, turnWheel, createGame,
+    }, [sheet, sheetPrimary, sheetClose, view,
         remap, pendingScore, initialsSlot, submitScore, skipScore, paused, pauseFocus, choosePause, resumeGame, hung, restartGame, backToLibrary]);
 
     // Gamepad: in a running game, forward to the frame (SELECT opens the pause menu); everywhere else, drive the menus.
@@ -799,7 +645,6 @@ export default function ArcadePage() {
         return () => window.removeEventListener("popstate", onPop);
     }, []);
 
-    const now = Date.now();
     const readyProject = ready ? projects.find((project) => project.id === ready.projectId) : undefined;
     const needsRotation = view === "play" && touch && portrait && gameConfig?.orientation === "landscape" && !rotateDismissed && !paused && pendingScore === null && !sheet;
     const backButton = (
@@ -811,7 +656,7 @@ export default function ArcadePage() {
 
     return (
         <div role="main" className="min-h-[100dvh] w-full overflow-x-hidden bg-[#07071a] bg-[radial-gradient(ellipse_at_top,rgba(76,29,149,0.35),transparent_60%)] font-mono text-slate-100 selection:bg-yellow-300 selection:text-black">
-            {view !== "play" ? (
+            {view === "controls" ? (
                 <header className="flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 sm:pt-6">
                     <h1 className="text-xl font-black tracking-widest text-yellow-300 drop-shadow-[0_0_12px_rgba(253,224,71,0.5)] sm:text-3xl">
                         🐱 ANDY ARCADE
@@ -840,97 +685,28 @@ export default function ArcadePage() {
             ) : null}
 
             {view === "library" ? (
-                <section className="px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-4 sm:px-8 sm:pt-6">
-                    <div className="mb-5 grid grid-cols-2 gap-3 sm:flex sm:gap-4">
-                        <button type="button" onClick={() => { setView("new"); setNewFocus(0); }}
-                            className={`min-h-14 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 sm:px-6 sm:text-xl ${focus === 0 ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 bg-transparent text-slate-100"}`}>
-                            ＋ {t("arcade.newGame")}
-                        </button>
-                        <button type="button" onClick={() => { setPads(connectedPads()); setView("controls"); }}
-                            className={`min-h-14 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 sm:px-6 sm:text-xl ${focus === 1 ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 bg-transparent text-slate-100"}`}>
-                            🎮 {t("arcade.controls")}
-                        </button>
-                    </div>
-
-                    {forging.length ? (
-                        <div className="mb-5 grid gap-3">
-                            {forging.map((run) => {
-                                const progress = computeBackgroundRunProgress(run, now);
-                                return (
-                                    <div key={run.id} className="rounded-xl border-2 border-dashed border-cyan-400 px-4 py-3">
-                                        <div className="flex justify-between gap-2 text-sm text-cyan-300 sm:text-base"><span className="truncate">⚒ {t("arcade.forging")} {run.projectName ?? ""}</span><span>{Math.round(progress.percent)}%</span></div>
-                                        <div className="mt-2 h-2 rounded bg-slate-800"><div className="h-2 rounded bg-cyan-400 transition-[width] duration-700" style={{ width: `${Math.round(progress.percent)}%` }} /></div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    ) : null}
-                    {failedRecently.map((run) => (
-                        <p key={run.id} className="mb-2 text-sm text-red-400">✖ {t("arcade.forgeFailed")}: {run.error?.message ?? run.status}</p>
-                    ))}
-
-                    {loading ? <p className="text-xl">{t("arcade.loading")}</p> : null}
-                    {error ? <p className="text-red-400">{error}</p> : null}
-                    {!loading && !shelf.length ? <p className="text-lg text-slate-400 sm:text-xl">{t("arcade.empty")}</p> : null}
-
-                    {shelf.length ? <p className="mb-3 text-xs uppercase tracking-widest text-slate-500">{touch ? t("arcade.shelfHintTouch") : t("arcade.shelfHint")}</p> : null}
-                    <div className="grid gap-3 sm:gap-6" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-                        {shelf.map((project, index) => (
-                            <Cartridge key={project.id} project={project} focused={focus === index + 2} isNew={isNewGame(project, recentGames, now)}
-                                best={best.get(project.id)} onPlay={() => void openGame(project)} onBoard={() => void showBoard(project, "shelf")} />
-                        ))}
-                    </div>
-                </section>
-            ) : null}
-
-            {view === "new" ? (
-                <section className="mx-auto max-w-3xl px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-4 sm:px-8 sm:pt-8">
-                    {backButton}
-                    <h2 className="mb-4 text-xl font-bold text-cyan-300 sm:mb-6 sm:text-2xl">{t("arcade.newGameTitle")}</h2>
-                    <div className="grid gap-3">
-                        {ARCADE_WHEELS.map((wheel, row) => {
-                            const options = wheel.options as readonly ArcadeOption[];
-                            const current = options.find((option) => option.id === recipe[wheel.key]) ?? options[0]!;
-                            return (
-                                <WheelRow key={wheel.key} label={t(`arcade.wheel.${wheel.key}`)} value={label(current)} active={newFocus === row}
-                                    onFocus={() => setNewFocus(row)} onTurn={(delta) => turnWheel(row, delta)} />
-                            );
-                        })}
-                        <WheelRow label={t("arcade.wheel.model")} active={newFocus === ARCADE_WHEELS.length}
-                            value={modelOptions[modelIndex]
-                                ? (modelOptions[modelIndex]!.ref === null
-                                    ? `${t("arcade.modelAuto")}${modelOptions[modelIndex]!.label ? ` · ${modelOptions[modelIndex]!.label}` : ""}`
-                                    : `${modelOptions[modelIndex]!.label}${modelOptions[modelIndex]!.isDefault ? ` · ${t("arcade.modelDefault")}` : ""}`)
-                                : t("arcade.modelAuto")}
-                            onFocus={() => setNewFocus(ARCADE_WHEELS.length)} onTurn={turnModel} />
-                        <label className="grid gap-2 rounded-xl border-4 border-solid border-slate-700 px-3 py-3 sm:px-5">
-                            <span className="text-sm text-slate-400 sm:text-base">{t("arcade.extra")}</span>
-                            <textarea
-                                value={recipe.extra}
-                                maxLength={600}
-                                rows={2}
-                                onChange={(event) => setRecipe((current) => ({ ...current, extra: event.target.value }))}
-                                className="rounded bg-slate-900 p-2 text-base text-white outline-none focus:ring-2 focus:ring-yellow-300 sm:text-lg"
-                                placeholder={t("arcade.extraPlaceholder")}
-                            />
-                        </label>
-                        <div className="flex gap-3 sm:gap-4">
-                            <button type="button" onClick={() => setRecipe((current) => ({ ...randomArcadeRecipe(), extra: current.extra }))}
-                                className={`min-h-14 flex-1 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 sm:text-xl ${newFocus === ARCADE_WHEELS.length + 1 ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 bg-transparent text-slate-100"}`}>
-                                🎲 {t("arcade.random")}
-                            </button>
-                            <button type="button" disabled={creating} onClick={() => void createGame({ surprise: true })}
-                                className={`min-h-14 flex-1 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 disabled:opacity-50 sm:text-xl ${newFocus === ARCADE_WHEELS.length + 2 ? "border-yellow-300 bg-yellow-300 text-black" : "border-pink-400 bg-transparent text-pink-300"}`}>
-                                ✨ {t("arcade.surprise")}
-                            </button>
-                            <button type="button" disabled={creating} onClick={() => void createGame()}
-                                className={`min-h-14 flex-1 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 disabled:opacity-50 sm:text-xl ${newFocus === ARCADE_WHEELS.length + 3 ? "border-yellow-300 bg-yellow-300 text-black" : "border-cyan-400 bg-transparent text-cyan-300"}`}>
-                                {creating ? "…" : `▶ ${t("arcade.create")}`}
-                            </button>
-                        </div>
-                        <p className="text-sm text-slate-400">{t("arcade.createHint")}</p>
-                    </div>
-                </section>
+                <ArcadeLibrary
+                    ref={libraryRef}
+                    token={token}
+                    games={projects}
+                    recentGames={recentGames}
+                    best={best}
+                    writing={forging}
+                    failed={failedRecently}
+                    loading={loading}
+                    error={error}
+                    lang={lang}
+                    modelOptions={modelOptions}
+                    modelIndex={modelIndex}
+                    onTurnModel={turnModel}
+                    creating={creating}
+                    onPlay={(project) => void openGame(project)}
+                    onBoard={(project) => void showBoard(project, "shelf")}
+                    onControls={() => { setPads(connectedPads()); setView("controls"); }}
+                    onExit={() => router.push("/dashboard")}
+                    onCreate={createGame}
+                    onRetry={retryRun}
+                />
             ) : null}
 
             {view === "controls" ? (

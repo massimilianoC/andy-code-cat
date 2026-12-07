@@ -169,6 +169,27 @@ Sorprendimi / Scelgo io choice, no separate page, and on a tablet nothing scroll
   composer, with the chosen model; Crea passes its result to the run, which then skips its own
   briefing step. Without Sorprendimi the run briefs as today.
 
+**Implemented (2026-12-07), web only.** `components/arcade/ArcadeLibrary.tsx` (with
+`ArcadeLibrary.module.css`) replaces the shelf grid and the new-game screen; the page keeps playing,
+pause, score entry, saves, the leaderboard sheet and the controls screen unchanged, and drives the
+library with `handle(action)`. Order, rows and selection are pure functions in
+`lib/arcade/library.ts`, tested. The run is the same background Vibe run, with the model of the
+model reel; "Riprova" starts the failed run's own prompt again.
+
+Differences from the mockup, on purpose (least impact):
+
+- **No genre filters and no genre chip yet.** A game's recipe is not stored on the project; rows
+  show the date and the SDK chip instead. The first `#tag` and the synopsis appear when a project
+  has `siteMeta`.
+- **Sorprendimi spins the reels but writes no brief before Crea.** The title and the story are
+  written by the run's own brief step, as before; the brief field stays the player's idea. Moving
+  the brief call into the composer (§6, last point) is the next step.
+- The preview is the active version's thumbnail; the run being written shows Andy typing as text.
+
+**TODO (owner, 2026-12-07): synopsis and tags.** For now they come from what exists (the brief, via
+`siteMeta`, and the templates). If that proves too thin, the additional metadata layer (§5 point 4,
+the fallback task) follows.
+
 ## 7. Tags in the other views, without clutter
 
 | View | What shows | Rule |
