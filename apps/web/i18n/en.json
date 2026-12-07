@@ -147,7 +147,8 @@
       "visitsTooltip_other": "{{count}} visits",
       "visitsAria": "External visits to your sites over the last 30 days: {{count}} in total.",
       "visitsHintInternal_one": "external · {{count}} of yours left out",
-      "visitsHintInternal_other": "external · {{count}} of yours left out"
+      "visitsHintInternal_other": "external · {{count}} of yours left out",
+      "deletedNamed": "{{name}} (deleted)"
     }
   },
   "onboarding": {
@@ -1346,9 +1347,9 @@
     "hint": "Arrows/WASD · Enter/A select · X leaderboard · Esc/B back",
     "newGame": "New game",
     "controls": "Controls",
-    "forging": "Forging",
+    "forging": "Being written",
     "forgeFailed": "A game could not be made",
-    "forgingStarted": "Your game is being made: it appears on the shelf in a few minutes.",
+    "forgingStarted": "Andy is writing your game: it lands on the list in a few minutes.",
     "loading": "Loading…",
     "empty": "No games yet. Choose “New game” and let Andy make one.",
     "noVersion": "This game has no playable version yet.",
@@ -1358,11 +1359,15 @@
       "style": "Style",
       "setting": "World",
       "hero": "Hero",
-      "twist": "Twist"
+      "twist": "Twist",
+      "model": "Model"
     },
     "extra": "Your idea (optional)",
     "extraPlaceholder": "e.g. the hero collects lost socks and enemies are vacuum cleaners",
-    "random": "Random",
+    "random": "Shuffle",
+    "surprise": "Surprise me",
+    "modelAuto": "Automatic",
+    "modelDefault": "default",
     "create": "Create",
     "createHint": "Takes a few minutes and uses AI credit. You can keep playing meanwhile.",
     "controlsTitle": "Controls",
@@ -1404,7 +1409,8 @@
       "restart": "Restart",
       "leaderboard": "Leaderboard",
       "fullscreen": "Full screen",
-      "shelf": "Back to the shelf"
+      "shelf": "Back to the shelf",
+      "improve": "Improve this game"
     },
     "initialsControls": "START / Enter saves · A / Space next letter · B previous letter · SELECT / Esc skips",
     "exitGame": "Exit the game",
@@ -1421,6 +1427,83 @@
       "classic": "Classic",
       "saves": "Saves progress",
       "sound": "Platform sounds"
+    },
+    "lib": {
+      "sort": {
+        "recent": "Recently played",
+        "new": "Newest",
+        "az": "A–Z",
+        "record": "Top score"
+      },
+      "yourGames": "Your games",
+      "newSub": "Surprise me or choose",
+      "create": "CREATE",
+      "writing": "Andy is writing",
+      "retry": "Retry",
+      "play": "PLAY",
+      "noScores": "No scores yet. The first record is yours.",
+      "published": "Published",
+      "created": "Created",
+      "playedHere": "Played on this device",
+      "cost": "Generation cost",
+      "writingTag": "BEING WRITTEN",
+      "boardLater": "Available when the game is ready.",
+      "failedChip": "Failed",
+      "writingChip": "Being written",
+      "failedBody": "Andy could not finish this game. Retry with the same recipe.",
+      "writingBody": "Andy is writing this game: play the others meanwhile, a notice tells you when it is ready.",
+      "readyIn": "Ready in",
+      "howTitle": "How it works",
+      "howReels": "Reels:",
+      "howReelsPad": "◀▶ pick a reel, ▲▼ turn it",
+      "howReelsTouch": "tap the arrows, drag or use the wheel",
+      "howSurprise": "spins the reels, Andy invents the title, the story and a mechanic",
+      "howBrief": "Brief:",
+      "howBriefBody": "optional, write your idea",
+      "howCreate": "it is written while you play",
+      "surprised": "Surprise: Andy invents the title and the story",
+      "briefSurprise": "Andy will invent the title, the story and a mechanic of its own. You can add an idea (optional).",
+      "briefPlaceholder": "Brief (optional): your idea, e.g. \"power-ups are cat treats and the boss is a vacuum cleaner\".",
+      "legend": {
+        "reel": "reel",
+        "turn": "value",
+        "choose": "choose",
+        "sort": "order"
+      },
+      "exit": "Exit",
+      "new": "New",
+      "proposing": "Andy is writing a title and a story for this combination…"
+    },
+    "improve": {
+      "eyebrow": "Improve this game",
+      "button": "Improve",
+      "chip": "Being improved",
+      "sub": "Write or dictate what to change. Andy does it in the background, as if you wrote it in the project's chat.",
+      "quick": "Quick reports",
+      "suggest": {
+        "tooHard": "It is too hard",
+        "tooEasy": "It is too easy",
+        "controls": "The controls are awkward",
+        "moreLevels": "I'd like more levels",
+        "graphics": "The graphics could be nicer",
+        "bug": "There is a bug"
+      },
+      "placeholder": "E.g. the jump is too short, on level 2 the enemies are too fast…",
+      "mic": "Dictate the report",
+      "micStop": "Stop dictation",
+      "measured_one": "{{count}} problem measured during the game",
+      "measured_other": "{{count}} problems measured during the game",
+      "measuredNote": "I'm adding it to the report, so Andy fixes it.",
+      "send": "Send to Andy",
+      "sending": "Sending…",
+      "note": "Uses AI credit. The new version arrives by itself: meanwhile you can keep playing.",
+      "started": "Andy is improving “{{name}}”: the new version will arrive here by itself.",
+      "ready": "“{{name}}” has been improved: there is a new version.",
+      "heading": "🎮 Report from the Arcade:",
+      "measuredHeading": "Measured during the game:",
+      "hungLine": "the game froze (no frame for a few seconds)",
+      "line": "line {{line}}",
+      "onlyMeasured": "Fix the problems measured during the game."
     }
   },
   "projectData": {
@@ -1912,7 +1995,9 @@
       "versions": "Versions",
       "features": "Features",
       "cost": "AI cost",
-      "created": "Created"
+      "created": "Created",
+      "improving": "Andy is working on it",
+      "creating": "Andy is creating it"
     },
     "model": {
       "label": "Model",
@@ -2818,7 +2903,8 @@
         "blockSite": "Block site",
         "noDeployment": "No active deployment for this project.",
         "deleteHint": "Deletes the project and blocks all its published deployments. This action is permanent and cannot be undone.",
-        "delete": "Delete project"
+        "delete": "Delete project",
+        "deletedOn": "Deleted by its owner on {{date}}: content purged; the record and its costs remain."
       },
       "versions": {
         "title": "Content",
@@ -2839,7 +2925,8 @@
         "previewTitle": "Version preview",
         "previewDesc": "Read-only render, isolated from the app. This view was recorded in the audit log",
         "previewReason": " — reason: “{{reason}}”"
-      }
+      },
+      "deleted": "Deleted"
     },
     "models": {
       "loading": "Loading model registry…",

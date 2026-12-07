@@ -276,7 +276,14 @@ function AdminProjectsContent() {
                                             selectedProject?.id === p.id && "bg-muted/50",
                                         )}
                                     >
-                                        <td className="py-3 px-4 font-medium">{p.name}</td>
+                                        <td className="py-3 px-4 font-medium">
+                                            <span className={cn(p.deletedAt && "text-muted-foreground line-through")}>{p.name}</span>
+                                            {p.deletedAt ? (
+                                                <Badge variant="outline" className="ml-2 text-xs text-muted-foreground" title={new Date(p.deletedAt).toLocaleString()}>
+                                                    {t("adminPages.projects.deleted")}
+                                                </Badge>
+                                            ) : null}
+                                        </td>
                                         <td className="py-3 px-4 text-muted-foreground">
                                             <span className="block font-mono text-xs">{p.ownerEmail}</span>
                                             {p.ownerIsBlocked && (
@@ -538,16 +545,24 @@ function AdminProjectsContent() {
                                             <CardTitle className="text-sm text-destructive">{t("adminPages.common.dangerZone")}</CardTitle>
                                         </CardHeader>
                                         <CardContent>
-                                            <p className="text-xs text-muted-foreground mb-4">
-                                                {t("adminPages.projects.panel.deleteHint")}
-                                            </p>
-                                            <Button
-                                                variant="destructive"
-                                                size="sm"
-                                                onClick={() => openConfirm({ action: "delete-project", projectId: selectedProject.id })}
-                                            >
-                                                {t("adminPages.projects.panel.delete")}
-                                            </Button>
+                                            {selectedProject.deletedAt ? (
+                                                <p className="text-xs text-muted-foreground">
+                                                    {t("adminPages.projects.panel.deletedOn", { date: new Date(selectedProject.deletedAt).toLocaleString() })}
+                                                </p>
+                                            ) : (
+                                                <>
+                                                    <p className="text-xs text-muted-foreground mb-4">
+                                                        {t("adminPages.projects.panel.deleteHint")}
+                                                    </p>
+                                                    <Button
+                                                        variant="destructive"
+                                                        size="sm"
+                                                        onClick={() => openConfirm({ action: "delete-project", projectId: selectedProject.id })}
+                                                    >
+                                                        {t("adminPages.projects.panel.delete")}
+                                                    </Button>
+                                                </>
+                                            )}
                                         </CardContent>
                                     </Card>
                                 )}

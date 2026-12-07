@@ -13,12 +13,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
-    BACKGROUND_RUN_TERMINAL_STATUSES, computeBackgroundRunProgress,
+    BACKGROUND_RUN_TERMINAL_STATUSES,
     type BackgroundRunDto, type LeaderboardEntryDto, type LeaderboardProjectSummaryDto,
 } from "@andy-code-cat/contracts";
 import { getToken } from "@/lib/token-store";
-import { listProjects, type Project } from "@/lib/api/projects";
+import { listProjects, renameProject, type Project } from "@/lib/api/projects";
+import { discardPendingProjectOnExit } from "@/lib/api/recovery";
 import { listBackgroundRuns, startBackgroundRun } from "@/lib/api/backgroundRuns";
+import { prefillGuidedDraft } from "@/lib/api/vibecore";
+import { isGenericProjectName } from "@andy-code-cat/contracts";
 import {
     deleteArcadeSave, getLeaderboard, getLeaderboardSummary, getPreviewSnapshot, listArcadeSaves, loadArcadeSave, putArcadeSave, submitLeaderboardScore,
 } from "@/lib/api/arcade";
@@ -26,34 +29,37 @@ import { ArcadeSaveBridge } from "@/lib/arcade/arcadeSaveBridge";
 import { inputGuardPassed, scoreEntryCommand } from "@/lib/arcade/scoreEntry";
 import { ARCADE_HANG_AFTER_MS, ARCADE_MAX_REPORTED_ERRORS } from "@andy-code-cat/contracts";
 import { buildPreviewDoc } from "@/lib/preview/buildPreviewDoc";
-import { fetchThumbnailBlobUrl } from "@/components/ProjectCard";
-import { ArcadeArtifactChips } from "@/components/ArtifactBadges";
+import { ArcadeLibrary, type ArcadeLibraryHandle } from "@/components/arcade/ArcadeLibrary";
+import { ArcadeImproveSheet, type ArcadeImproveSheetHandle } from "@/components/arcade/ArcadeImproveSheet";
+import type { ArcadeGameIssue } from "@/lib/arcade/improve";
+import { shelfGames } from "@/lib/arcade/library";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, PAUSE_ITEMS, type PauseItem } from "@/components/arcade/ArcadeSheets";
 import { ARCADE_SHELL_SOURCE, parseArcadeGameMessage, type ArcadeGameConfig } from "@/lib/arcade/arcadeRuntime";
 import {
-    ACTION_KEY, ARCADE_ACTIONS, DEFAULT_BINDINGS, connectedPads, describeBinding, detectBinding, loadBindings, saveBindings,
+    ACTION_KEY, ARCADE_ACTIONS, DEFAULT_BINDINGS, connectedPads, forwardedGameKey, describeBinding, detectBinding, loadBindings, saveBindings,
     useArcadeGamepad, type ArcadeAction, type GamepadBindings,
 } from "@/lib/arcade/gamepad";
 import {
-    ARCADE_PROMPT_PREFIX, ARCADE_WHEELS, buildArcadeGamePrompt, isArcadeProject, randomArcadeRecipe, type ArcadeOption, type ArcadeRecipe,
+    ARCADE_PROMPT_PREFIX, arcadeModelOptions, arcadeRunModel, buildArcadeGamePrompt, isArcadeProject, loadArcadeModel,
+    saveArcadeModel, type ArcadeRecipe,
 } from "@/lib/arcade/arcadeRecipe";
+import { getLlmProviders, type LlmProviderCatalogDto } from "@/lib/api/llm";
+import type { ModelRef } from "@/components/dashboard-v2/modelChoice";
 import {
-    isNewGame, normaliseInitials, orderShelf, readRecentGames, readRecentPlayers, rememberPlayedGame, rememberPlayer, stepInitial, typeInitial,
+    normaliseInitials, readRecentGames, readRecentPlayers, rememberPlayedGame, rememberPlayer, stepInitial, typeInitial,
 } from "@/lib/arcade/shelf";
 
-type View = "library" | "play" | "new" | "controls";
+type View = "library" | "play" | "controls";
 type Sheet = { project: Project; entries: LeaderboardEntryDto[] | null; highlightId?: string; rank?: number; mode: "shelf" | "gameover" | "pause" };
 
 const KEY_TO_ACTION: Record<string, ArcadeAction> = {
     ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
-    Enter: "start", Space: "a", Escape: "b", Backspace: "b", KeyX: "x",
+    Enter: "start", Space: "a", Escape: "b", Backspace: "b", KeyX: "x", KeyY: "y", KeyP: "y",
 };
 const KEYBOARD_LABEL: Record<ArcadeAction, string> = {
     up: "W / ↑", down: "S / ↓", left: "A / ←", right: "D / →", a: "Space", b: "Shift", x: "K", y: "P", start: "Enter", select: "Esc Esc",
 };
-const LONG_PRESS_MS = 480;
-const SWIPE_PX = 40;
 
 function isTerminal(run: BackgroundRunDto) {
     return (BACKGROUND_RUN_TERMINAL_STATUSES as readonly string[]).includes(run.status);
@@ -95,95 +101,6 @@ async function leaveFullscreen() {
     try { if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* already gone */ }
 }
 
-/** Library tile: thumbnail of the active version, or a generated cartridge face. Long-press or right-click opens the leaderboard. */
-function Cartridge(props: {
-    project: Project; focused: boolean; isNew: boolean; best?: LeaderboardProjectSummaryDto; onPlay: () => void; onBoard: () => void;
-}) {
-    const { project, focused, isNew, best, onPlay, onBoard } = props;
-    const { t } = useTranslation();
-    const [thumb, setThumb] = useState<string | null>(null);
-    const ref = useRef<HTMLDivElement>(null);
-    const press = useRef<{ timer: number; fired: boolean; x: number; y: number } | null>(null);
-
-    useEffect(() => {
-        if (!project.activeThumbnailSnapshotId) return;
-        let url: string | null = null;
-        let cancelled = false;
-        void fetchThumbnailBlobUrl(project.id, project.activeThumbnailSnapshotId).then((result) => {
-            if (cancelled) { if (result) URL.revokeObjectURL(result); return; }
-            url = result;
-            setThumb(result);
-        });
-        return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
-    }, [project.id, project.activeThumbnailSnapshotId]);
-
-    useEffect(() => { if (focused) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [focused]);
-
-    const cancelPress = () => { if (press.current) window.clearTimeout(press.current.timer); };
-    const hue = (project.id.charCodeAt(0) * 37 + project.id.charCodeAt(project.id.length - 1) * 11) % 360;
-
-    return (
-        <div ref={ref} className={`relative transition-transform duration-150 ${focused ? "z-10 scale-[1.04]" : ""}`}>
-            <button
-                type="button"
-                onPointerDown={(event) => {
-                    cancelPress();
-                    press.current = { fired: false, x: event.clientX, y: event.clientY, timer: window.setTimeout(() => { if (press.current) press.current.fired = true; navigator.vibrate?.(15); onBoard(); }, LONG_PRESS_MS) };
-                }}
-                onPointerMove={(event) => {
-                    const current = press.current;
-                    if (current && Math.hypot(event.clientX - current.x, event.clientY - current.y) > 10) cancelPress();
-                }}
-                onPointerUp={cancelPress}
-                onPointerLeave={cancelPress}
-                onContextMenu={(event) => { event.preventDefault(); cancelPress(); if (!press.current?.fired) onBoard(); }}
-                onClick={() => { if (press.current?.fired) { press.current = null; return; } onPlay(); }}
-                className={`group relative block aspect-[4/3] w-full touch-manipulation select-none overflow-hidden rounded-2xl border-4 border-solid text-left [-webkit-touch-callout:none] active:scale-[0.97] ${focused ? "border-yellow-300 shadow-[0_0_32px_rgba(253,224,71,0.55)]" : "border-slate-700"}`}
-                style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 25%), hsl(${(hue + 60) % 360} 70% 12%))` }}
-            >
-                {thumb ? <img src={thumb} alt="" draggable={false} className="absolute inset-0 h-full w-full object-cover object-top opacity-90" /> : null}
-                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-2.5 pb-2 pt-6 sm:px-3">
-                    <span className="line-clamp-2 font-mono text-xs font-bold uppercase leading-tight tracking-wide text-white sm:text-base">{project.name}</span>
-                </span>
-                <span className="absolute left-2 top-2 flex items-center gap-1">
-                    {isNew ? <span className="rounded-md bg-pink-500 px-2 py-0.5 text-[10px] font-black tracking-widest text-white shadow sm:text-xs">{t("arcade.newBadge")}</span> : null}
-                    <ArcadeArtifactChips status={project.artifactStatus} />
-                </span>
-            </button>
-            <button type="button" onClick={onBoard} aria-label={t("arcade.leaderboard")}
-                className="absolute right-1.5 top-1.5 flex min-h-9 items-center gap-1 rounded-full border-0 bg-black/70 px-2.5 text-xs font-bold text-yellow-300 backdrop-blur active:scale-95 sm:text-sm">
-                🏆 {best ? best.best.score.toLocaleString() : ""}
-            </button>
-        </div>
-    );
-}
-
-/** One wheel of the new-game screen: arrows, or a horizontal swipe across the row. */
-function WheelRow(props: { label: string; value: string; active: boolean; onFocus: () => void; onTurn: (delta: number) => void }) {
-    const { label, value, active, onFocus, onTurn } = props;
-    const start = useRef<{ x: number; y: number } | null>(null);
-    return (
-        <div
-            onPointerDown={(event) => { onFocus(); start.current = { x: event.clientX, y: event.clientY }; }}
-            onPointerUp={(event) => {
-                const from = start.current;
-                start.current = null;
-                if (!from) return;
-                const dx = event.clientX - from.x;
-                if (Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(event.clientY - from.y)) onTurn(dx < 0 ? 1 : -1);
-            }}
-            className={`flex touch-pan-y select-none flex-col gap-1 rounded-xl border-4 border-solid px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3 ${active ? "border-yellow-300" : "border-slate-700"}`}
-        >
-            <span className="text-sm uppercase tracking-widest text-slate-400 sm:text-xl sm:normal-case sm:tracking-normal">{label}</span>
-            <span className="flex items-center justify-between gap-2 sm:gap-4">
-                <button type="button" className="h-11 w-11 rounded-lg border-0 bg-slate-800/70 text-xl text-cyan-300 active:scale-90" onClick={() => onTurn(-1)} aria-label="previous">◀</button>
-                <span className="flex-1 text-center text-lg font-bold sm:min-w-[12rem] sm:text-xl">{value}</span>
-                <button type="button" className="h-11 w-11 rounded-lg border-0 bg-slate-800/70 text-xl text-cyan-300 active:scale-90" onClick={() => onTurn(1)} aria-label="next">▶</button>
-            </span>
-        </div>
-    );
-}
-
 export default function ArcadePage() {
     const router = useRouter();
     const { t, i18n } = useTranslation();
@@ -197,11 +114,17 @@ export default function ArcadePage() {
     const [recentGames, setRecentGames] = useState<string[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [focus, setFocus] = useState(0);
-    const [columns, setColumns] = useState(4);
     const [sheet, setSheet] = useState<Sheet | null>(null);
     const [ready, setReady] = useState<{ projectId: string; name: string } | null>(null);
     const forgingIds = useRef<Set<string>>(new Set());
+    // "Migliora questo gioco": the open report, the turns improving a game, and what the last game
+    // of each project measured (errors, a freeze), kept after leaving it for a report from the shelf.
+    const [improve, setImprove] = useState<{ project: Project; issues: ArcadeGameIssue[]; hung: boolean } | null>(null);
+    const improveRef = useRef<ArcadeImproveSheetHandle>(null);
+    const [improving, setImproving] = useState<Set<string>>(new Set());
+    const improvingRuns = useRef<Map<string, string>>(new Map()); // run id → project id
+    const lastSession = useRef<Map<string, { issues: ArcadeGameIssue[]; hung: boolean }>>(new Map());
+    const [improved, setImproved] = useState<{ projectId: string; name: string } | null>(null);
 
     // Play
     const [game, setGame] = useState<Project | null>(null);
@@ -226,18 +149,24 @@ export default function ArcadePage() {
     const [recentPlayers, setRecentPlayers] = useState<string[]>([]);
     const [saving, setSaving] = useState(false);
 
-    // New game
-    const [recipe, setRecipe] = useState<ArcadeRecipe>(() => ({ genre: "platformer", style: "pixel-8bit", setting: "neon-city", hero: "cat-astronaut", twist: "none", extra: "" }));
-    const [newFocus, setNewFocus] = useState(0);
+    // New game (the composer lives in the library: components/arcade/ArcadeLibrary.tsx)
+    const libraryRef = useRef<ArcadeLibraryHandle>(null);
     const [creating, setCreating] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
+    // Model of the whole run, as on the Vibe home: Automatico (the platform default, named) or a choice.
+    const [providers, setProviders] = useState<LlmProviderCatalogDto[]>([]);
+    const [activeProvider, setActiveProvider] = useState<string | undefined>(undefined);
+    const [modelChoice, setModelChoice] = useState<ModelRef | null>(null);
+    const modelOptions = useMemo(() => arcadeModelOptions(providers, activeProvider), [providers, activeProvider]);
+    const modelIndex = Math.max(0, modelOptions.findIndex((option) => modelChoice
+        ? option.ref?.provider === modelChoice.provider && option.ref?.model === modelChoice.model
+        : option.ref === null));
 
     // Controls
     const [remap, setRemap] = useState<{ padIndex: number; step: number; bindings: GamepadBindings } | null>(null);
     const [pads, setPads] = useState<Gamepad[]>([]);
 
     const lang = i18n.language?.startsWith("en") ? "en" : "it";
-    const label = useCallback((option: ArcadeOption) => (lang === "en" ? option.en : option.it), [lang]);
 
     useEffect(() => {
         const tok = getToken();
@@ -249,13 +178,6 @@ export default function ArcadePage() {
         setRecentGames(readRecentGames());
     }, [router]);
 
-    useEffect(() => {
-        const update = () => setColumns(window.innerWidth >= 1280 ? 4 : window.innerWidth >= 768 ? 3 : 2);
-        update();
-        window.addEventListener("resize", update);
-        return () => window.removeEventListener("resize", update);
-    }, []);
-
     const loadLibrary = useCallback(async (tok: string) => {
         try {
             const [{ projects: all }, { runs: recent }, summary] = await Promise.all([
@@ -263,7 +185,16 @@ export default function ArcadePage() {
                 listBackgroundRuns(tok, 20),
                 getLeaderboardSummary(tok).catch(() => ({ games: [] as LeaderboardProjectSummaryDto[] })),
             ]);
-            setProjects(all.filter(isArcadeProject));
+            const games = all.filter(isArcadeProject);
+            setProjects(games);
+            // Workspace turns on a game ("Migliora questo gioco", or a chat message in the workspace).
+            const gameIds = new Set(games.map((project) => project.id));
+            const turns = recent.filter((run) => run.kind === "turn" && gameIds.has(run.projectId));
+            const doneTurn = turns.find((run) => run.status === "done" && improvingRuns.current.has(run.id));
+            if (doneTurn) setImproved({ projectId: doneTurn.projectId, name: games.find((g) => g.id === doneTurn.projectId)?.name ?? "" });
+            const liveTurns = turns.filter((run) => !isTerminal(run));
+            improvingRuns.current = new Map(liveTurns.map((run) => [run.id, run.projectId]));
+            setImproving(new Set(liveTurns.map((run) => run.projectId)));
             const arcadeRuns = recent.filter((run) => run.prompt.startsWith(ARCADE_PROMPT_PREFIX));
             // A run that was forging and is now done: tell the player, wherever they are.
             const landed = arcadeRuns.find((run) => run.status === "done" && forgingIds.current.has(run.id));
@@ -281,19 +212,16 @@ export default function ArcadePage() {
 
     useEffect(() => { if (token) void loadLibrary(token); }, [token, loadLibrary]);
 
-    const shelf = useMemo(() => orderShelf(projects, recentGames), [projects, recentGames]);
     const forging = useMemo(() => runs.filter((run) => !isTerminal(run)), [runs]);
+    const improvingAny = improving.size > 0;
     const failedRecently = useMemo(() => runs.filter((run) => run.status === "failed").slice(0, 2), [runs]);
 
     // While a game is being made, refresh the shelf until it lands (also while playing another one).
     useEffect(() => {
-        if (!token || !forging.length) return;
+        if (!token || (!forging.length && !improvingAny)) return;
         const timer = window.setInterval(() => void loadLibrary(token), 8000);
         return () => window.clearInterval(timer);
-    }, [token, forging.length, loadLibrary]);
-
-    // Library focus: 0 = new game, 1 = controls, 2.. = games.
-    const libraryItems = 2 + shelf.length;
+    }, [token, forging.length, improvingAny, loadLibrary]);
 
     const postToGame = useCallback((message: Record<string, unknown>) => {
         frameRef.current?.contentWindow?.postMessage({ source: ARCADE_SHELL_SOURCE, ...message }, "*");
@@ -333,6 +261,7 @@ export default function ArcadePage() {
     }, []);
 
     const backToLibrary = useCallback(() => {
+        if (game) lastSession.current.set(game.id, { issues: gameErrors, hung });
         resetGameWatch();
         void leaveFullscreen();
         setView("library");
@@ -343,7 +272,7 @@ export default function ArcadePage() {
         setPendingScore(null);
         setSheet(null);
         if (token) void loadLibrary(token);
-    }, [token, loadLibrary, resetGameWatch]);
+    }, [token, loadLibrary, resetGameWatch, game, gameErrors, hung]);
 
     const restartGame = useCallback(() => {
         resetGameWatch();
@@ -386,9 +315,10 @@ export default function ArcadePage() {
         if (item === "resume") resumeGame();
         if (item === "restart") restartGame();
         if (item === "leaderboard" && game) void showBoard(game, "pause");
+        if (item === "improve" && game) setImprove({ project: game, issues: gameErrors, hung });
         if (item === "fullscreen") void (document.fullscreenElement ? leaveFullscreen() : enterFullscreen());
         if (item === "shelf") backToLibrary();
-    }, [resumeGame, restartGame, game, showBoard, backToLibrary]);
+    }, [resumeGame, restartGame, game, showBoard, backToLibrary, gameErrors, hung]);
 
     const sendKey = useCallback((action: ArcadeAction, down: boolean) => {
         const code = ACTION_KEY[action];
@@ -500,32 +430,102 @@ export default function ArcadePage() {
         return () => window.removeEventListener("message", onMessage);
     }, [backToLibrary, pauseGame, pendingScore, sheet, saveBridge, postToGame]);
 
-    const createGame = useCallback(async () => {
-        if (!token || creating) return;
+    useEffect(() => {
+        if (!token) return;
+        setModelChoice(loadArcadeModel());
+        let cancelled = false;
+        void getLlmProviders(token)
+            .then((response) => {
+                if (cancelled) return;
+                setProviders(response.providers ?? []);
+                setActiveProvider(response.activeProvider);
+            })
+            .catch(() => { if (!cancelled) setProviders([]); });
+        return () => { cancelled = true; };
+    }, [token]);
+
+    const turnModel = useCallback((delta: number) => {
+        if (modelOptions.length === 0) return;
+        const next = modelOptions[(modelIndex + delta + modelOptions.length) % modelOptions.length]!;
+        setModelChoice(next.ref);
+        saveArcadeModel(next.ref);
+    }, [modelOptions, modelIndex]);
+
+    // One run, with the model of the model reel: the same background Vibe run as before.
+    // "Surprise me" spun the reels in the composer; the surprise line leaves title and story to the run's brief.
+    // "Sorprendimi": after the reels stop, Andy drafts a title and a story for the drawn recipe with
+    // the Vibe prefill the home already uses. The prefill bills a project of the caller's: the first
+    // proposal creates it, later proposals reuse it, and "Crea" hands it to the run, which turns it
+    // into the game (preset, name, versions). Abandoned — the player leaves the Arcade without
+    // pressing Crea — it is discarded (owner, 2026-12-07), through the guarded discard: the server
+    // refuses a project that already has a version.
+    const proposalProjectRef = useRef<string | null>(null);
+    const tokenRef = useRef(token);
+    tokenRef.current = token;
+    const discardProposal = useCallback(() => {
+        const projectId = proposalProjectRef.current;
+        proposalProjectRef.current = null;
+        if (projectId && tokenRef.current) discardPendingProjectOnExit(tokenRef.current, projectId);
+    }, []);
+    const leaveArcade = useCallback(() => {
+        discardProposal();
+        router.push("/dashboard");
+    }, [discardProposal, router]);
+    // Tab closed or reloaded, or the app bar's links: the page goes away without the exit button.
+    useEffect(() => {
+        window.addEventListener("pagehide", discardProposal);
+        return () => { window.removeEventListener("pagehide", discardProposal); discardProposal(); };
+    }, [discardProposal]);
+    const proposeGame = useCallback(async (recipe: ArcadeRecipe): Promise<{ title: string; story: string } | null> => {
+        if (!token) return null;
+        try {
+            const model = arcadeRunModel(modelChoice, providers, activeProvider);
+            const result = await prefillGuidedDraft(token, {
+                prompt: `${buildArcadeGamePrompt(recipe, { surprise: true })}\nWrite the title and the story in ${lang === "it" ? "Italian" : "English"}.`,
+                projectId: proposalProjectRef.current ?? undefined,
+                generationMode: "auto",
+                uiLanguage: lang,
+                provider: model?.provider,
+                model: model?.model,
+            });
+            if (result.projectId) proposalProjectRef.current = result.projectId;
+            if (result.skipped) return null;
+            const title = isGenericProjectName(result.draft.businessName) ? "" : result.draft.businessName.trim();
+            const story = (result.draft.projectSummary || result.draft.primaryGoal || "").trim();
+            // The draft project is named after the prompt ("Vibe draft — …"): give it the proposed
+            // title, so the "being written" row reads as the game. Best effort.
+            if (title && result.projectId) void renameProject(token, result.projectId, title.slice(0, 120)).catch(() => undefined);
+            return title || story ? { title, story } : null;
+        } catch {
+            return null;
+        }
+    }, [token, modelChoice, providers, activeProvider, lang]);
+
+    const startArcadeRun = useCallback(async (prompt: string, projectId?: string): Promise<boolean> => {
+        if (!token || creating) return false;
         setCreating(true);
         try {
-            await startBackgroundRun(token, { prompt: buildArcadeGamePrompt(recipe), uiLanguage: lang, generationMode: "auto" });
+            const model = arcadeRunModel(modelChoice, providers, activeProvider);
+            await startBackgroundRun(token, { prompt, uiLanguage: lang, generationMode: "auto", provider: model?.provider, model: model?.model, ...(projectId ? { projectId } : {}) });
+            if (projectId) proposalProjectRef.current = null;
             setNotice(t("arcade.forgingStarted"));
-            setView("library");
-            setFocus(0);
             await loadLibrary(token);
+            return true;
         } catch (e) {
             setNotice(e instanceof Error ? e.message : String(e));
+            return false;
         } finally {
             setCreating(false);
         }
-    }, [token, creating, recipe, lang, t, loadLibrary]);
+    }, [token, creating, lang, t, loadLibrary, modelChoice, providers, activeProvider]);
 
-    const turnWheel = useCallback((row: number, delta: number) => {
-        const wheel = ARCADE_WHEELS[row];
-        if (!wheel) return;
-        setRecipe((current) => {
-            const options = wheel.options as readonly ArcadeOption[];
-            const index = options.findIndex((option) => option.id === current[wheel.key]);
-            const next = options[(index + delta + options.length) % options.length]!;
-            return { ...current, [wheel.key]: next.id };
-        });
-    }, []);
+    // With Andy's proposal in the brief, the run gets that title and story as the player's idea (the
+    // surprise line would ask it to invent new ones) and the project the proposal was billed to.
+    const createGame = useCallback((recipe: ArcadeRecipe, surprise: boolean, proposed: boolean) =>
+        startArcadeRun(buildArcadeGamePrompt(recipe, { surprise: surprise && !proposed }), proposed ? proposalProjectRef.current ?? undefined : undefined),
+    [startArcadeRun]);
+    // "Riprova": the failed run's own prompt (it carries the recipe and the player's idea).
+    const retryRun = useCallback((run: BackgroundRunDto) => { void startArcadeRun(run.prompt); }, [startArcadeRun]);
 
     const sheetPrimary = useCallback(() => {
         if (!sheet || !inputGuardPassed(inputOpenedAt.current, Date.now())) return;
@@ -542,38 +542,17 @@ export default function ArcadePage() {
 
     // One input handler for keyboard and gamepad, per view.
     const handleAction = useCallback((action: ArcadeAction) => {
+        if (improve) {
+            if (action === "start" || action === "b") improveRef.current?.handle(action);
+            return;
+        }
         if (sheet) {
             if (action === "a" || action === "start") sheetPrimary();
             if (action === "b" || action === "select") sheetClose();
             return;
         }
         if (view === "library") {
-            if (action === "left") setFocus((f) => Math.max(0, f - 1));
-            if (action === "right") setFocus((f) => Math.min(libraryItems - 1, f + 1));
-            if (action === "up") setFocus((f) => (f < 2 ? f : f - 2 < columns ? 0 : f - columns));
-            if (action === "down") setFocus((f) => (f < 2 ? Math.min(libraryItems - 1, 2) : Math.min(libraryItems - 1, f + columns)));
-            if (action === "a" || action === "start") {
-                if (focus === 0) { setView("new"); setNewFocus(0); }
-                else if (focus === 1) { setPads(connectedPads()); setView("controls"); }
-                else { const project = shelf[focus - 2]; if (project) void openGame(project); }
-            }
-            if (action === "x" || action === "y") { const project = shelf[focus - 2]; if (project) void showBoard(project, "shelf"); }
-            if (action === "b" || action === "select") router.push("/dashboard");
-            return;
-        }
-        if (view === "new") {
-            const rows = ARCADE_WHEELS.length + 2; // wheels, random, create
-            if (action === "up") setNewFocus((f) => Math.max(0, f - 1));
-            if (action === "down") setNewFocus((f) => Math.min(rows - 1, f + 1));
-            if (action === "left" && newFocus < ARCADE_WHEELS.length) turnWheel(newFocus, -1);
-            if (action === "right" && newFocus < ARCADE_WHEELS.length) turnWheel(newFocus, 1);
-            if (action === "a" || action === "start") {
-                if (newFocus === ARCADE_WHEELS.length) setRecipe((current) => ({ ...randomArcadeRecipe(), extra: current.extra }));
-                else if (newFocus === ARCADE_WHEELS.length + 1) void createGame();
-                else turnWheel(newFocus, 1);
-            }
-            if (action === "y") setRecipe((current) => ({ ...randomArcadeRecipe(), extra: current.extra }));
-            if (action === "b" || action === "select") setView("library");
+            libraryRef.current?.handle(action);
             return;
         }
         if (view === "controls") {
@@ -603,11 +582,11 @@ export default function ArcadePage() {
                 if (action === "b" || action === "select") resumeGame();
             }
         }
-    }, [sheet, sheetPrimary, sheetClose, view, libraryItems, columns, focus, shelf, openGame, showBoard, router, newFocus, turnWheel, createGame,
+    }, [improve, sheet, sheetPrimary, sheetClose, view,
         remap, pendingScore, initialsSlot, submitScore, skipScore, paused, pauseFocus, choosePause, resumeGame, hung, restartGame, backToLibrary]);
 
     // Gamepad: in a running game, forward to the frame (SELECT opens the pause menu); everywhere else, drive the menus.
-    const inGame = view === "play" && pendingScore === null && !sheet && !paused && !hung;
+    const inGame = view === "play" && pendingScore === null && !sheet && !paused && !hung && !improve;
     useArcadeGamepad({
         enabled: !remap,
         onPress: (action) => {
@@ -653,13 +632,30 @@ export default function ArcadePage() {
                 return;
             }
             const action = KEY_TO_ACTION[event.code];
-            if (!action || inGame) return;
+            // In a running game the frame should have the keys; when it lost the focus (a click on
+            // the shell's banners or buttons, or a game that cancels pointer events so a click never
+            // focuses it) the key reaches this page: hand it to the game and give the frame the focus back.
+            if (inGame) {
+                const code = forwardedGameKey(event.code, action);
+                if (!code) return;
+                event.preventDefault();
+                if (!event.repeat) postToGame({ type: "key", code, down: true });
+                frameRef.current?.focus();
+                return;
+            }
+            if (!action) return;
             event.preventDefault();
             handleAction(action);
         };
+        const onKeyUp = (event: KeyboardEvent) => {
+            if (!inGame) return;
+            const code = forwardedGameKey(event.code, KEY_TO_ACTION[event.code]);
+            if (code) postToGame({ type: "key", code, down: false });
+        };
         window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [view, pendingScore, initials, initialsSlot, inGame, handleAction]);
+        window.addEventListener("keyup", onKeyUp);
+        return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKeyUp); };
+    }, [view, pendingScore, initials, initialsSlot, inGame, handleAction, postToGame]);
 
     // Remapping: poll the chosen pad directly, one action at a time. Each step first waits until
     // the pad is at rest, so the button that confirmed the previous step is not read again.
@@ -749,7 +745,6 @@ export default function ArcadePage() {
         return () => window.removeEventListener("popstate", onPop);
     }, []);
 
-    const now = Date.now();
     const readyProject = ready ? projects.find((project) => project.id === ready.projectId) : undefined;
     const needsRotation = view === "play" && touch && portrait && gameConfig?.orientation === "landscape" && !rotateDismissed && !paused && pendingScore === null && !sheet;
     const backButton = (
@@ -761,14 +756,14 @@ export default function ArcadePage() {
 
     return (
         <div role="main" className="min-h-[100dvh] w-full overflow-x-hidden bg-[#07071a] bg-[radial-gradient(ellipse_at_top,rgba(76,29,149,0.35),transparent_60%)] font-mono text-slate-100 selection:bg-yellow-300 selection:text-black">
-            {view !== "play" ? (
+            {view === "controls" ? (
                 <header className="flex items-center justify-between gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 sm:pt-6">
                     <h1 className="text-xl font-black tracking-widest text-yellow-300 drop-shadow-[0_0_12px_rgba(253,224,71,0.5)] sm:text-3xl">
                         🐱 ANDY ARCADE
                     </h1>
                     <div className="flex items-center gap-3">
                         <p className="hidden text-sm text-slate-400 lg:block">{t("arcade.hint")}</p>
-                        <button type="button" onClick={() => router.push("/dashboard")} aria-label={t("arcade.dashboard")}
+                        <button type="button" onClick={leaveArcade} aria-label={t("arcade.dashboard")}
                             className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-solid border-slate-600 bg-transparent text-xl text-slate-200 active:scale-95">⌂</button>
                     </div>
                 </header>
@@ -789,87 +784,62 @@ export default function ArcadePage() {
                 </div>
             ) : null}
 
-            {view === "library" ? (
-                <section className="px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-4 sm:px-8 sm:pt-6">
-                    <div className="mb-5 grid grid-cols-2 gap-3 sm:flex sm:gap-4">
-                        <button type="button" onClick={() => { setView("new"); setNewFocus(0); }}
-                            className={`min-h-14 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 sm:px-6 sm:text-xl ${focus === 0 ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 bg-transparent text-slate-100"}`}>
-                            ＋ {t("arcade.newGame")}
-                        </button>
-                        <button type="button" onClick={() => { setPads(connectedPads()); setView("controls"); }}
-                            className={`min-h-14 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 sm:px-6 sm:text-xl ${focus === 1 ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 bg-transparent text-slate-100"}`}>
-                            🎮 {t("arcade.controls")}
-                        </button>
-                    </div>
-
-                    {forging.length ? (
-                        <div className="mb-5 grid gap-3">
-                            {forging.map((run) => {
-                                const progress = computeBackgroundRunProgress(run, now);
-                                return (
-                                    <div key={run.id} className="rounded-xl border-2 border-dashed border-cyan-400 px-4 py-3">
-                                        <div className="flex justify-between gap-2 text-sm text-cyan-300 sm:text-base"><span className="truncate">⚒ {t("arcade.forging")} {run.projectName ?? ""}</span><span>{Math.round(progress.percent)}%</span></div>
-                                        <div className="mt-2 h-2 rounded bg-slate-800"><div className="h-2 rounded bg-cyan-400 transition-[width] duration-700" style={{ width: `${Math.round(progress.percent)}%` }} /></div>
-                                    </div>
-                                );
-                            })}
-                        </div>
+            {improved ? (
+                <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 items-center gap-3 rounded-2xl border-2 border-solid border-pink-400 bg-black/90 px-4 py-3 shadow-[0_0_30px_rgba(244,114,182,0.35)]">
+                    <span className="flex-1 text-sm sm:text-base">✨ {t("arcade.improve.ready", { name: improved.name })}</span>
+                    {view !== "play" && projects.some((project) => project.id === improved.projectId) ? (
+                        <button type="button" onClick={() => { const target = projects.find((project) => project.id === improved.projectId); setImproved(null); if (target) void openGame(target); }}
+                            className="min-h-10 rounded-lg border-0 bg-pink-400 px-3 text-sm font-bold text-black">{t("arcade.playNow")}</button>
                     ) : null}
-                    {failedRecently.map((run) => (
-                        <p key={run.id} className="mb-2 text-sm text-red-400">✖ {t("arcade.forgeFailed")}: {run.error?.message ?? run.status}</p>
-                    ))}
-
-                    {loading ? <p className="text-xl">{t("arcade.loading")}</p> : null}
-                    {error ? <p className="text-red-400">{error}</p> : null}
-                    {!loading && !shelf.length ? <p className="text-lg text-slate-400 sm:text-xl">{t("arcade.empty")}</p> : null}
-
-                    {shelf.length ? <p className="mb-3 text-xs uppercase tracking-widest text-slate-500">{touch ? t("arcade.shelfHintTouch") : t("arcade.shelfHint")}</p> : null}
-                    <div className="grid gap-3 sm:gap-6" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-                        {shelf.map((project, index) => (
-                            <Cartridge key={project.id} project={project} focused={focus === index + 2} isNew={isNewGame(project, recentGames, now)}
-                                best={best.get(project.id)} onPlay={() => void openGame(project)} onBoard={() => void showBoard(project, "shelf")} />
-                        ))}
-                    </div>
-                </section>
+                    <button type="button" onClick={() => setImproved(null)} aria-label={t("arcade.close")} className="h-10 w-10 rounded-lg border-0 bg-slate-800 text-slate-200">✕</button>
+                </div>
             ) : null}
 
-            {view === "new" ? (
-                <section className="mx-auto max-w-3xl px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-4 sm:px-8 sm:pt-8">
-                    {backButton}
-                    <h2 className="mb-4 text-xl font-bold text-cyan-300 sm:mb-6 sm:text-2xl">{t("arcade.newGameTitle")}</h2>
-                    <div className="grid gap-3">
-                        {ARCADE_WHEELS.map((wheel, row) => {
-                            const options = wheel.options as readonly ArcadeOption[];
-                            const current = options.find((option) => option.id === recipe[wheel.key]) ?? options[0]!;
-                            return (
-                                <WheelRow key={wheel.key} label={t(`arcade.wheel.${wheel.key}`)} value={label(current)} active={newFocus === row}
-                                    onFocus={() => setNewFocus(row)} onTurn={(delta) => turnWheel(row, delta)} />
-                            );
-                        })}
-                        <label className="grid gap-2 rounded-xl border-4 border-solid border-slate-700 px-3 py-3 sm:px-5">
-                            <span className="text-sm text-slate-400 sm:text-base">{t("arcade.extra")}</span>
-                            <textarea
-                                value={recipe.extra}
-                                maxLength={600}
-                                rows={2}
-                                onChange={(event) => setRecipe((current) => ({ ...current, extra: event.target.value }))}
-                                className="rounded bg-slate-900 p-2 text-base text-white outline-none focus:ring-2 focus:ring-yellow-300 sm:text-lg"
-                                placeholder={t("arcade.extraPlaceholder")}
-                            />
-                        </label>
-                        <div className="flex gap-3 sm:gap-4">
-                            <button type="button" onClick={() => setRecipe((current) => ({ ...randomArcadeRecipe(), extra: current.extra }))}
-                                className={`min-h-14 flex-1 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 sm:text-xl ${newFocus === ARCADE_WHEELS.length ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 bg-transparent text-slate-100"}`}>
-                                🎲 {t("arcade.random")}
-                            </button>
-                            <button type="button" disabled={creating} onClick={() => void createGame()}
-                                className={`min-h-14 flex-1 rounded-2xl border-4 border-solid px-4 text-lg font-bold active:scale-95 disabled:opacity-50 sm:text-xl ${newFocus === ARCADE_WHEELS.length + 1 ? "border-yellow-300 bg-yellow-300 text-black" : "border-cyan-400 bg-transparent text-cyan-300"}`}>
-                                {creating ? "…" : `▶ ${t("arcade.create")}`}
-                            </button>
-                        </div>
-                        <p className="text-sm text-slate-400">{t("arcade.createHint")}</p>
-                    </div>
-                </section>
+            {improve && token ? (
+                <ArcadeImproveSheet
+                    ref={improveRef}
+                    token={token}
+                    projectId={improve.project.id}
+                    gameName={improve.project.name}
+                    lang={lang}
+                    issues={improve.issues}
+                    hung={improve.hung}
+                    onClose={() => setImprove(null)}
+                    onSent={(runId) => {
+                        improvingRuns.current.set(runId, improve.project.id);
+                        setImproving((current) => new Set(current).add(improve.project.id));
+                        setNotice(t("arcade.improve.started", { name: improve.project.name }));
+                        setImprove(null);
+                    }}
+                />
+            ) : null}
+
+            {view === "library" ? (
+                <ArcadeLibrary
+                    ref={libraryRef}
+                    token={token}
+                    games={shelfGames(projects, forging)}
+                    recentGames={recentGames}
+                    best={best}
+                    writing={forging}
+                    failed={failedRecently}
+                    loading={loading}
+                    error={error}
+                    lang={lang}
+                    modelOptions={modelOptions}
+                    modelIndex={modelIndex}
+                    onTurnModel={turnModel}
+                    creating={creating}
+                    onPlay={(project) => void openGame(project)}
+                    onBoard={(project) => void showBoard(project, "shelf")}
+                    onControls={() => { setPads(connectedPads()); setView("controls"); }}
+                    onExit={leaveArcade}
+                    onCreate={createGame}
+                    improving={improving}
+                    onImprove={(project) => setImprove({ project, ...(lastSession.current.get(project.id) ?? { issues: [], hung: false }) })}
+                    onPropose={proposeGame}
+                    onRetry={retryRun}
+                />
             ) : null}
 
             {view === "controls" ? (

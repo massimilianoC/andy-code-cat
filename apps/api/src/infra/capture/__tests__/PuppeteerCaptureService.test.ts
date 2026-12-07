@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvePdfCapturePolicy } from "../PuppeteerCaptureService";
+import { isArcadeGameArtifact, resolvePdfCapturePolicy } from "../PuppeteerCaptureService";
 
 describe("resolvePdfCapturePolicy", () => {
     it("respects preset-managed slide decks via CSS page size", () => {
@@ -69,5 +69,16 @@ describe("resolvePdfCapturePolicy", () => {
         expect(policy.preferCssPageSize).toBe(true);
         expect(policy.annotateSections).toBe(false);
         expect(policy.injectPrintStyles).toBeUndefined();
+    });
+});
+
+describe("isArcadeGameArtifact", () => {
+    it("is a game when the html or js calls the Arcade SDK", () => {
+        expect(isArcadeGameArtifact({ html: "<canvas></canvas>", js: "if (window.AndyArcade) AndyArcade.configure({})" })).toBe(true);
+        expect(isArcadeGameArtifact({ html: "<script>AndyArcade.submitScore(1)</script>" })).toBe(true);
+    });
+    it("is not a game otherwise, even with a canvas or a similar word", () => {
+        expect(isArcadeGameArtifact({ html: "<canvas></canvas>", css: ".AndyArcade{}", js: "draw()" })).toBe(false);
+        expect(isArcadeGameArtifact({ html: "<p>MyAndyArcadeFan</p>" })).toBe(false);
     });
 });

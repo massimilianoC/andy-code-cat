@@ -37,7 +37,7 @@ import type { RequestWithContext } from "../types";
 import { countProjectDataByOwner } from "../../../application/projectData/countProjectDataByOwner";
 import { SetProjectCover } from "../../../application/projects/SetProjectCover";
 import { projectAccessibilityView } from "../../../application/accessibility/accessibilitySettings";
-import { projectAccessibilitySchema } from "@andy-code-cat/contracts";
+import { projectAccessibilitySchema, updateProjectSiteMetaSchema } from "@andy-code-cat/contracts";
 import { SnapshotThumbnailJob } from "../../../application/services/SnapshotThumbnailJob";
 import { withConfiguredFormRuntime } from "../../../application/use-cases/CommitArtifactVersion";
 import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
@@ -270,6 +270,35 @@ export function createProjectRoutes(): Router {
             // The owner's choice replaces a platform default: both switches as shown, then the change.
             const project = await projectRepository.setAccessibility(req.sandbox!.projectId, req.auth!.userId, { ...view.project, ...parsed.data, byDefault: false });
             res.json({ accessibility: projectAccessibilityView(config, project ?? current) });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // PUT /v1/projects/:projectId/site-meta — { synopsis, tags, audience? }: the owner's edit of
+    // the synopsis and tags (ARCADE_LIBRARY_REVIEW.md §5). From now on no brief overwrites them.
+    router.put("/projects/:projectId/site-meta", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            const parsed = updateProjectSiteMetaSchema.safeParse(req.body ?? {});
+            if (!parsed.success) {
+                res.status(400).json({ error: "Invalid synopsis or tags", code: "VALIDATION_ERROR" });
+                return;
+            }
+            const current = await projectRepository.findById(req.sandbox!.projectId);
+            const audience = parsed.data.audience ?? current?.siteMeta?.audience;
+            const project = await projectRepository.setSiteMeta(req.sandbox!.projectId, req.auth!.userId, {
+                synopsis: parsed.data.synopsis,
+                tags: parsed.data.tags,
+                ...(audience ? { audience } : {}),
+                ...(current?.siteMeta?.language ? { language: current.siteMeta.language } : {}),
+                source: "user",
+                updatedAt: new Date(),
+            });
+            if (!project) {
+                res.status(404).json({ error: "Project not found", code: "PROJECT_NOT_FOUND" });
+                return;
+            }
+            res.json({ siteMeta: project.siteMeta });
         } catch (error) {
             next(error);
         }

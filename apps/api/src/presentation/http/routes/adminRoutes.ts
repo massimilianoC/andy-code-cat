@@ -7,6 +7,7 @@ import { MongoProjectDataExportLogRepository } from "../../../infra/repositories
 import { z } from "zod";
 import { pipeFileToResponse } from "../pipeFileToResponse";
 import { Router } from "express";
+import { MongoCostTransactionRepository } from "../../../infra/repositories/MongoCostTransactionRepository";
 import { setAuthenticatedUserFileHeaders } from "../security/userFileHeaders";
 import { adminDraftProjectTemplateSchema, adminLlmModelActivationSchema, adminLlmModelPatchSchema, adminProjectListFiltersSchema, adminProjectPresetPatchSchema, adminSeedLlmRegistrySchema, adminSeedPresetRegistrySchema, createBrandAssetTextSchema, promoteBrandAssetSchema, updateBrandAssetSchema } from "@andy-code-cat/contracts";
 import { authMiddleware } from "../middlewares/authMiddleware";
@@ -194,6 +195,7 @@ export function createAdminRoutes(): Router {
         assets: assetRepo,
         backgroundRuns: new MongoBackgroundRunRepository(),
         formSubmissions: new MongoFormSubmissionRepository(),
+        costLedger: new MongoCostTransactionRepository(),
     });
 
     // All admin routes require auth + superadmin role

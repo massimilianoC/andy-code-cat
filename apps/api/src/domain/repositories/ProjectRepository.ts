@@ -1,4 +1,4 @@
-import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectTemplateResolution } from "../entities/Project";
+import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSiteMeta, ProjectTemplateResolution } from "../entities/Project";
 
 export interface AdminProjectFilters {
     search?: string;   // matches project name (case-insensitive)
@@ -13,10 +13,14 @@ export interface AdminProjectListResult {
 
 export interface ProjectRepository {
     create(ownerUserId: string, name: string, presetId?: string): Promise<Project>;
-    listForUser(userId: string): Promise<Project[]>;
-    findByIdForUser(projectId: string, userId: string): Promise<Project | null>;
+    /** The owner's projects; deleted ones only with `includeDeleted` (costs, account deletion). */
+    listForUser(userId: string, options?: { includeDeleted?: boolean }): Promise<Project[]>;
+    findByIdForUser(projectId: string, userId: string, options?: { includeDeleted?: boolean }): Promise<Project | null>;
+    /** A project that was not deleted. */
     findById(projectId: string): Promise<Project | null>;
-    /** Delete a project; returns false if not found or not owned by userId. */
+    /** Soft delete (owner, 2026-12-07): marks the project deleted; false if not found, not owned or already deleted. */
+    softDeleteById(projectId: string, userId: string, at?: Date): Promise<boolean>;
+    /** Removes the row for good (account deletion only); returns false if not found or not owned by userId. */
     deleteById(projectId: string, userId: string): Promise<boolean>;
     /** Rename a project; returns updated project or null if not found / not owned. */
     rename(projectId: string, userId: string, name: string): Promise<Project | null>;
@@ -29,9 +33,14 @@ export interface ProjectRepository {
     setCover(projectId: string, userId: string, assetId: string | null): Promise<Project | null>;
     /** Owner's accessibility switches (ACCESSIBILITY_LAYER_SPEC.md); fields left undefined are kept. */
     setAccessibility(projectId: string, userId: string, settings: { layer?: boolean; companion?: boolean; byDefault?: boolean }): Promise<Project | null>;
+    /** Writes the synopsis and tags only when the project has none (atomic): true when written. */
+    setSiteMetaIfAbsent(projectId: string, userId: string, meta: ProjectSiteMeta): Promise<boolean>;
+    /** The owner's edit: replaces the synopsis and tags. */
+    setSiteMeta(projectId: string, userId: string, meta: ProjectSiteMeta): Promise<Project | null>;
     /** Records the owner's acceptance of the data export declaration; false when the project is not theirs. */
     recordDataExportResponsibility(projectId: string, userId: string, acceptance: { noticeVersion: string; acceptedAt: Date }): Promise<boolean>;
     // ── Admin ops ─────────────────────────────────────────────────────────────
+    /** Superadmin list: deleted projects included, with their `deletedAt`. */
     listAllPaginated(page: number, limit: number, filters?: AdminProjectFilters): Promise<AdminProjectListResult>;
     countAll(): Promise<number>;
     adminDeleteById(projectId: string): Promise<boolean>;

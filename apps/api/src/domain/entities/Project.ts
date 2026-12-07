@@ -59,6 +59,20 @@ export interface ProjectServiceConfig {
     notifications?: ProjectNotificationSettings;
 }
 
+/**
+ * Synopsis and tags (ARCADE_LIBRARY_REVIEW.md §5): written once after the first version, from the
+ * first run's brief; afterwards only the owner changes them. Never part of a version.
+ */
+export interface ProjectSiteMeta {
+    synopsis: string;
+    tags: string[];
+    audience?: string;
+    language?: string;
+    source: "brief" | "user";
+    fromSnapshotId?: string;
+    updatedAt: Date;
+}
+
 export interface Project {
     id: string;
     ownerUserId: string;
@@ -81,7 +95,15 @@ export interface Project {
     coverAssetId?: string;
     /** The owner's accessibility switches; effective only where the superadmin made them available. */
     accessibility?: { layer?: boolean; companion?: boolean; byDefault?: boolean };
+    /** Absent until the first version of a project with a brief, or the owner's first edit. */
+    siteMeta?: ProjectSiteMeta;
     createdAt: Date;
+    /**
+     * Set when the owner deleted the project (soft delete, owner 2026-12-07): it is gone from every
+     * screen and every read of the owner and the public; its content is purged; the row stays for its
+     * costs and for the superadmin. An account deletion removes it for good.
+     */
+    deletedAt?: Date;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { ObjectId, type Collection, type Filter } from "mongodb";
-import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectTemplateResolution } from "../../domain/entities/Project";
+import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSiteMeta, ProjectTemplateResolution } from "../../domain/entities/Project";
 import type { ProjectRepository, AdminProjectFilters, AdminProjectListResult } from "../../domain/repositories/ProjectRepository";
 import { getDb } from "../db/mongo";
 
@@ -13,9 +13,14 @@ interface ProjectDocument {
     serviceConfig?: Project["serviceConfig"];
     coverAssetId?: string;
     accessibility?: Project["accessibility"];
+    siteMeta?: ProjectSiteMeta;
     dataExportResponsibility?: { noticeVersion: string; acceptedAt: Date; userId: ObjectId };
     createdAt: Date;
+    deletedAt?: Date;
 }
+
+/** Every read and write of the owner and the public sees only projects that were not deleted. */
+const LIVE = { deletedAt: { $exists: false } } as const;
 
 function mapDocument(doc: ProjectDocument): Project {
     return {
@@ -28,10 +33,12 @@ function mapDocument(doc: ProjectDocument): Project {
         serviceConfig: doc.serviceConfig,
         ...(doc.coverAssetId ? { coverAssetId: doc.coverAssetId } : {}),
         ...(doc.accessibility ? { accessibility: doc.accessibility } : {}),
+        ...(doc.siteMeta ? { siteMeta: doc.siteMeta } : {}),
         ...(doc.dataExportResponsibility ? {
             dataExportResponsibility: { ...doc.dataExportResponsibility, userId: doc.dataExportResponsibility.userId.toHexString() },
         } : {}),
-        createdAt: doc.createdAt
+        createdAt: doc.createdAt,
+        ...(doc.deletedAt ? { deletedAt: doc.deletedAt } : {}),
     };
 }
 
@@ -63,26 +70,36 @@ export class MongoProjectRepository implements ProjectRepository {
         return mapDocument(created);
     }
 
-    async listForUser(userId: string): Promise<Project[]> {
+    async listForUser(userId: string, options: { includeDeleted?: boolean } = {}): Promise<Project[]> {
         const collection = await this.collection();
         const ownerObjectId = new ObjectId(userId);
-        const docs = await collection.find({ ownerUserId: ownerObjectId }).sort({ createdAt: -1 }).toArray();
+        const docs = await collection.find({ ownerUserId: ownerObjectId, ...(options.includeDeleted ? {} : LIVE) }).sort({ createdAt: -1 }).toArray();
         return docs.map(mapDocument);
     }
 
-    async findByIdForUser(projectId: string, userId: string): Promise<Project | null> {
+    async findByIdForUser(projectId: string, userId: string, options: { includeDeleted?: boolean } = {}): Promise<Project | null> {
         const collection = await this.collection();
         const doc = await collection.findOne({
             _id: new ObjectId(projectId),
-            ownerUserId: new ObjectId(userId)
+            ownerUserId: new ObjectId(userId),
+            ...(options.includeDeleted ? {} : LIVE),
         });
         return doc ? mapDocument(doc) : null;
     }
 
     async findById(projectId: string): Promise<Project | null> {
         const collection = await this.collection();
-        const doc = await collection.findOne({ _id: new ObjectId(projectId) });
+        const doc = await collection.findOne({ _id: new ObjectId(projectId), ...LIVE });
         return doc ? mapDocument(doc) : null;
+    }
+
+    async softDeleteById(projectId: string, userId: string, at: Date = new Date()): Promise<boolean> {
+        const collection = await this.collection();
+        const result = await collection.updateOne(
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE },
+            { $set: { deletedAt: at } },
+        );
+        return result.matchedCount === 1;
     }
 
     async deleteById(projectId: string, userId: string): Promise<boolean> {
@@ -117,7 +134,7 @@ export class MongoProjectRepository implements ProjectRepository {
             return this.findByIdForUser(projectId, userId);
         }
         const result = await collection.findOneAndUpdate(
-            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) },
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE },
             { $set: setFields },
             { returnDocument: "after" }
         );
@@ -127,7 +144,7 @@ export class MongoProjectRepository implements ProjectRepository {
     async updateFormSettings(projectId: string, userId: string, settings: ProjectFormSettings): Promise<Project | null> {
         const collection = await this.collection();
         const result = await collection.findOneAndUpdate(
-            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) },
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE },
             { $set: { "serviceConfig.forms": settings } },
             { returnDocument: "after" },
         );
@@ -137,7 +154,7 @@ export class MongoProjectRepository implements ProjectRepository {
     async updateNotificationSettings(projectId: string, userId: string, settings: ProjectNotificationSettings): Promise<Project | null> {
         const collection = await this.collection();
         const result = await collection.findOneAndUpdate(
-            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) },
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE },
             { $set: { "serviceConfig.notifications": settings } },
             { returnDocument: "after" },
         );
@@ -147,7 +164,7 @@ export class MongoProjectRepository implements ProjectRepository {
     async setCover(projectId: string, userId: string, assetId: string | null): Promise<Project | null> {
         const collection = await this.collection();
         const result = await collection.findOneAndUpdate(
-            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) },
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE },
             assetId ? { $set: { coverAssetId: assetId } } : { $unset: { coverAssetId: "" } },
             { returnDocument: "after" },
         );
@@ -160,7 +177,7 @@ export class MongoProjectRepository implements ProjectRepository {
         if (settings.layer !== undefined) set["accessibility.layer"] = settings.layer;
         if (settings.companion !== undefined) set["accessibility.companion"] = settings.companion;
         if (settings.byDefault !== undefined) set["accessibility.byDefault"] = settings.byDefault;
-        const filter = { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId) };
+        const filter = { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE };
         if (Object.keys(set).length === 0) {
             const doc = await collection.findOne(filter);
             return doc ? mapDocument(doc) : null;
@@ -169,11 +186,30 @@ export class MongoProjectRepository implements ProjectRepository {
         return result ? mapDocument(result) : null;
     }
 
+    async setSiteMetaIfAbsent(projectId: string, userId: string, meta: ProjectSiteMeta): Promise<boolean> {
+        const collection = await this.collection();
+        const result = await collection.updateOne(
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), siteMeta: { $exists: false }, ...LIVE },
+            { $set: { siteMeta: meta } },
+        );
+        return result.modifiedCount === 1;
+    }
+
+    async setSiteMeta(projectId: string, userId: string, meta: ProjectSiteMeta): Promise<Project | null> {
+        const collection = await this.collection();
+        const result = await collection.findOneAndUpdate(
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE },
+            { $set: { siteMeta: meta } },
+            { returnDocument: "after" },
+        );
+        return result ? mapDocument(result) : null;
+    }
+
     async recordDataExportResponsibility(projectId: string, userId: string, acceptance: { noticeVersion: string; acceptedAt: Date }): Promise<boolean> {
         const collection = await this.collection();
         const owner = new ObjectId(userId);
         const result = await collection.updateOne(
-            { _id: new ObjectId(projectId), ownerUserId: owner },
+            { _id: new ObjectId(projectId), ownerUserId: owner, ...LIVE },
             { $set: { dataExportResponsibility: { ...acceptance, userId: owner } } },
         );
         return result.matchedCount === 1;
@@ -202,7 +238,7 @@ export class MongoProjectRepository implements ProjectRepository {
 
     async countAll(): Promise<number> {
         const collection = await this.collection();
-        return collection.countDocuments();
+        return collection.countDocuments(LIVE);
     }
 
     async adminDeleteById(projectId: string): Promise<boolean> {

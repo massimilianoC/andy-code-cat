@@ -32,8 +32,8 @@ function sources(over: Partial<UserUsageSources> = {}): UserUsageSources {
         assets: {
             summarizeGenerationByUser: async () => ({ totalCost: 0.2, totalImages: 2, ready: 2, queued: 0, failed: 0, topModels: [] }),
             listRecentGeneratedByUser: async () => [],
-            summarizeGenerationCostsByUser: async () => ({ "p-2": 0.2 }),
         },
+        costLedger: { summarizeProjectsByUser: async () => ({ "p-2": 0.2 }) },
         backgroundRuns: { countByStatusForUser: async () => ({ done: 4, failed: 1 }) },
         formSubmissions: { countByProjectForOwner: async () => ({ "p-1": 7 }) },
         ...over,
@@ -73,6 +73,26 @@ describe("GetAdminUserAnalytics", () => {
         expect(byProject[0]).toMatchObject({ projectName: "Forno", live: true, formSubmissions: 7, runs: 2, failedRuns: 1, totalCost: 1 });
         expect(byProject[1]).toMatchObject({ projectName: undefined, live: false, totalCost: 0.5 });
         expect(byProject[2]).toMatchObject({ projectName: "Gioco", runs: 0, imageCost: 0.2, totalCost: 0.2 });
+    });
+
+    it("keeps a soft-deleted project with its name and costs, flagged, and does not count it as owned", async () => {
+        const result = await new GetAdminUserAnalytics(
+            { findById: async () => ({ id: "u-1", email: "owner@example.test" }) as never },
+            {
+                listForUser: async (_id: string, options?: { includeDeleted?: boolean }) => [
+                    { id: "p-1", name: "Forno" },
+                    ...(options?.includeDeleted ? [{ id: "p-gone", name: "Vecchio sito", deletedAt: new Date("2026-12-01") }] : []),
+                ] as never,
+            },
+            { findActivesByUserId: async () => [] as never },
+            sources(),
+            () => NOW,
+        ).execute("u-1");
+
+        const gone = result.activity.byProject.find((row) => row.projectId === "p-gone");
+        expect(gone).toMatchObject({ projectName: "Vecchio sito", deleted: true, totalCost: 0.5 });
+        expect(result.activity.byProject.find((row) => row.projectId === "p-1")?.deleted).toBeUndefined();
+        expect(result.counts.projects).toBe(1);
     });
 
     it("answers 404 for an unknown user", async () => {

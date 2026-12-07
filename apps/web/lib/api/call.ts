@@ -92,7 +92,7 @@ export function setSharedRefreshPromise(p: Promise<string> | null): void {
     _refreshPromise = p;
 }
 
-function getApiBaseUrl(): string {
+export function getApiBaseUrl(): string {
     const configured = (process.env.NEXT_PUBLIC_API_URL ?? "").trim();
     return configured.length > 0 ? configured : "http://localhost:4000";
 }

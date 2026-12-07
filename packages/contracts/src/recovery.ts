@@ -40,7 +40,6 @@ export const discardPendingProjectResultSchema = z.object({
     deleted: z.boolean(),
     removed: z.object({
         journalRows: z.number().nonnegative(),
-        costTransactions: z.number().nonnegative(),
         conversations: z.number().nonnegative(),
         workSessions: z.number().nonnegative(),
         pipelineRuns: z.number().nonnegative(),

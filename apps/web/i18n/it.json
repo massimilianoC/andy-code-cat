@@ -147,7 +147,8 @@
       "visitsTooltip_other": "{{count}} visite",
       "visitsAria": "Visite esterne ai tuoi siti negli ultimi 30 giorni: {{count}} in totale.",
       "visitsHintInternal_one": "esterne · {{count}} tua esclusa",
-      "visitsHintInternal_other": "esterne · {{count}} tue escluse"
+      "visitsHintInternal_other": "esterne · {{count}} tue escluse",
+      "deletedNamed": "{{name}} (eliminato)"
     }
   },
   "onboarding": {
@@ -1346,9 +1347,9 @@
     "hint": "Frecce/WASD · Invio/A scegli · X classifica · Esc/B indietro",
     "newGame": "Nuovo gioco",
     "controls": "Comandi",
-    "forging": "In forgiatura",
+    "forging": "In scrittura",
     "forgeFailed": "Un gioco non è stato creato",
-    "forgingStarted": "Il tuo gioco è in preparazione: arriva sullo scaffale tra qualche minuto.",
+    "forgingStarted": "Andy sta scrivendo il tuo gioco: arriva in elenco tra qualche minuto.",
     "loading": "Caricamento…",
     "empty": "Ancora nessun gioco. Scegli “Nuovo gioco” e lascia fare ad Andy.",
     "noVersion": "Questo gioco non ha ancora una versione giocabile.",
@@ -1358,11 +1359,15 @@
       "style": "Stile",
       "setting": "Mondo",
       "hero": "Eroe",
-      "twist": "Twist"
+      "twist": "Twist",
+      "model": "Modello"
     },
     "extra": "La tua idea (facoltativa)",
     "extraPlaceholder": "es. l'eroe raccoglie calzini perduti e i nemici sono aspirapolvere",
-    "random": "Casuale",
+    "random": "Mescola",
+    "surprise": "Sorprendimi",
+    "modelAuto": "Automatico",
+    "modelDefault": "predefinito",
     "create": "Crea",
     "createHint": "Richiede qualche minuto e consuma credito AI. Nel frattempo puoi continuare a giocare.",
     "controlsTitle": "Comandi",
@@ -1404,7 +1409,8 @@
       "restart": "Ricomincia",
       "leaderboard": "Classifica",
       "fullscreen": "Schermo intero",
-      "shelf": "Esci allo scaffale"
+      "shelf": "Esci allo scaffale",
+      "improve": "Migliora questo gioco"
     },
     "initialsControls": "START / Invio salva · A / Spazio lettera successiva · B lettera precedente · SELECT / Esc salta",
     "exitGame": "Esci dal gioco",
@@ -1421,6 +1427,83 @@
       "classic": "Classico",
       "saves": "Salva i progressi",
       "sound": "Suoni di piattaforma"
+    },
+    "lib": {
+      "sort": {
+        "recent": "Giocati di recente",
+        "new": "Più nuovi",
+        "az": "A–Z",
+        "record": "Record più alto"
+      },
+      "yourGames": "I tuoi giochi",
+      "newSub": "Sorprendimi o scegli tu",
+      "create": "CREA",
+      "writing": "Andy sta scrivendo",
+      "retry": "Riprova",
+      "play": "GIOCA",
+      "noScores": "Ancora nessun punteggio. Il primo record è tuo.",
+      "published": "Pubblicato",
+      "created": "Creato",
+      "playedHere": "Giocato su questo dispositivo",
+      "cost": "Costo generazione",
+      "writingTag": "IN SCRITTURA",
+      "boardLater": "Disponibile quando il gioco è pronto.",
+      "failedChip": "Non riuscito",
+      "writingChip": "In scrittura",
+      "failedBody": "Andy non è riuscito a finire questo gioco. Riprova con la stessa ricetta.",
+      "writingBody": "Andy sta scrivendo questo gioco: intanto puoi giocare agli altri, quando è pronto te lo dice con un avviso.",
+      "readyIn": "Pronto tra",
+      "howTitle": "Come funziona",
+      "howReels": "Rulli:",
+      "howReelsPad": "◀▶ scegli il rullo, ▲▼ giralo",
+      "howReelsTouch": "tocca le frecce, trascina o usa la rotella",
+      "howSurprise": "gira i rulli a caso, Andy inventa titolo, storia e una meccanica",
+      "howBrief": "Brief:",
+      "howBriefBody": "facoltativo, scrivi la tua idea",
+      "howCreate": "si scrive mentre giochi",
+      "surprised": "Sorpresa: titolo e storia li inventa Andy",
+      "briefSurprise": "Andy inventerà titolo, storia e una meccanica sua. Puoi aggiungere un'idea (facoltativo).",
+      "briefPlaceholder": "Brief (facoltativo): la tua idea, es. «i power-up sono croccantini e il boss è un aspirapolvere».",
+      "legend": {
+        "reel": "rullo",
+        "turn": "valore",
+        "choose": "scegli",
+        "sort": "ordine"
+      },
+      "exit": "Esci",
+      "new": "Nuovo",
+      "proposing": "Andy sta scrivendo titolo e storia per questa combinazione…"
+    },
+    "improve": {
+      "eyebrow": "Migliora questo gioco",
+      "button": "Migliora",
+      "chip": "In miglioramento",
+      "sub": "Scrivi o detta cosa cambiare. Andy lo fa in background, come se lo scrivessi nella chat del progetto.",
+      "quick": "Segnalazioni rapide",
+      "suggest": {
+        "tooHard": "È troppo difficile",
+        "tooEasy": "È troppo facile",
+        "controls": "I controlli sono scomodi",
+        "moreLevels": "Vorrei più livelli",
+        "graphics": "La grafica può essere più curata",
+        "bug": "C'è un bug"
+      },
+      "placeholder": "Es. il salto è troppo corto, al livello 2 i nemici sono troppo veloci…",
+      "mic": "Detta la segnalazione",
+      "micStop": "Ferma la dettatura",
+      "measured_one": "{{count}} problema rilevato durante la partita",
+      "measured_other": "{{count}} problemi rilevati durante la partita",
+      "measuredNote": "lo aggiungo alla segnalazione, così Andy lo corregge.",
+      "send": "Invia ad Andy",
+      "sending": "Invio…",
+      "note": "Consuma credito AI. La nuova versione arriva da sola: intanto puoi continuare a giocare.",
+      "started": "Andy sta migliorando «{{name}}»: la nuova versione arriva qui da sola.",
+      "ready": "«{{name}}» è stato migliorato: c'è una nuova versione.",
+      "heading": "🎮 Segnalazione dall'Arcade:",
+      "measuredHeading": "Rilevato durante la partita:",
+      "hungLine": "il gioco si è bloccato (nessun fotogramma per alcuni secondi)",
+      "line": "riga {{line}}",
+      "onlyMeasured": "Correggi i problemi rilevati durante la partita."
     }
   },
   "projectData": {
@@ -1912,7 +1995,9 @@
       "versions": "Versioni",
       "features": "Funzioni",
       "cost": "Costo AI",
-      "created": "Creato"
+      "created": "Creato",
+      "improving": "Andy ci sta lavorando",
+      "creating": "Andy lo sta creando"
     },
     "model": {
       "label": "Modello",
@@ -2818,7 +2903,8 @@
         "blockSite": "Blocca sito",
         "noDeployment": "Questo progetto non ha un sito pubblicato.",
         "deleteHint": "Elimina il progetto e blocca tutti i suoi siti pubblicati. L'operazione è definitiva e non si può annullare.",
-        "delete": "Elimina progetto"
+        "delete": "Elimina progetto",
+        "deletedOn": "Eliminato dal proprietario il {{date}}: contenuti cancellati, restano la scheda e i costi."
       },
       "versions": {
         "title": "Contenuto",
@@ -2839,7 +2925,8 @@
         "previewTitle": "Anteprima della versione",
         "previewDesc": "Visualizzazione in sola lettura, isolata dall'app. Questa visita è stata salvata nel registro di controllo",
         "previewReason": " — motivo: “{{reason}}”"
-      }
+      },
+      "deleted": "Eliminato"
     },
     "models": {
       "loading": "Caricamento dei modelli…",

@@ -9,7 +9,7 @@
  *  - One concurrent job per snapshotId (de-duplicated via `inFlight` set).
  */
 
-import { buildFullDoc, captureHtml } from "../../infra/capture/PuppeteerCaptureService";
+import { buildFullDoc, captureHtml, isArcadeGameArtifact } from "../../infra/capture/PuppeteerCaptureService";
 import type { PreviewSnapshotRepository } from "../../domain/repositories/PreviewSnapshotRepository";
 import { getFileStorage } from "../../infra/storage/StorageFactory";
 
@@ -69,7 +69,7 @@ export class SnapshotThumbnailJob {
         const html = buildFullDoc(artifacts.html, artifacts.css, artifacts.js);
 
         // Render at 1280 × 800 viewport (same as the existing capture service)
-        const buffer = await captureHtml(html, "jpg");
+        const buffer = await captureHtml(html, "jpg", { game: isArcadeGameArtifact(artifacts) });
 
         const storage = getFileStorage();
         const storedPath = await storage.saveThumbnailFile(projectId, snapshotId, buffer);

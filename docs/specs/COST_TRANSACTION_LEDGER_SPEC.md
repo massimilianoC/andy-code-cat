@@ -36,6 +36,7 @@ no refactor of existing objects).  The ledger is purely additive.
 |---|---|
 | **Atomicity** | Each billable action emits exactly one `CostTransaction` record |
 | **Immutability** | Transactions are write-once; corrections are new offsetting entries |
+| **Retention** | Rows are never deleted (owner, 2026-12-07). A project deletion is a soft delete (`Project.deletedAt`): the project disappears from every screen of the owner and from the public, its content is purged, its row stays (listed for the superadmin) and so do its ledger rows and its journal rows, emptied of prompts and responses, so the owner's costs do not change. An account deletion keeps the rows and removes the person: `userId` becomes `deleted-user` (`ICostTransactionRepository.anonymizeUser`) |
 | **Traceability** | Every transaction carries the originating object reference (`sourceRef`) |
 | **Composability** | Project cost = `$sum costTransactions.total_eur WHERE projectId = X` |
 | **Configurability** | All rate parameters live in `PlatformConfig.costRates` — no code changes required |

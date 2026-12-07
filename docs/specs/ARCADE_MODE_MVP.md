@@ -167,6 +167,25 @@ while a game is open), but nothing tells the player when it lands. Planned:
 - **Presets:** `vr-aframe` (needs a headset or a mouse) and `interactive-story` (choice-driven,
   could map A/B to choices) are not on the shelf yet; decide per preset.
 
+### Done — "Surprise me" and the model wheel (2026-12-07)
+
+- **Surprise me** draws the five wheels at random and starts the run at once. It adds no model call
+  and no new structure: the prompt gets one line asking for a signature mechanic, a title with
+  personality and a short start-screen story, and the creative work is done by the steps every Vibe
+  run already has (the brief drafted by the prefill invents title, hero name and story). **Shuffle**
+  still only draws the wheels, so the player can look before creating.
+- **Model wheel**, as on the Vibe home: "Automatico" first, naming the platform default, then every
+  active model with the default marked. The choice is kept per browser (`andy-arcade-model`) and
+  the run is started with it for the whole pipeline (`provider`/`model` of the background run).
+
+### TODO — recorded previews (owner, 2026-12-07: later, previews stay as they are for now)
+
+An independent background task that, once a game version is done, boots it headless, presses
+Enter, plays it with a small genre-aware bot for a few seconds and stores three stills (title and
+gameplay) and a short looping clip next to the thumbnail. The same run is the headless "the game
+starts" check of ARTIFACT_SOURCE_DELIVERY_SSOT.md phase 4. Building blocks already exist:
+`SnapshotThumbnailJob` (Puppeteer capture of every version) and the `gameRuns` stress probe.
+
 ### TODO — a more engaging shelf (see the UI notes in the release discussion of 2026-11-25)
 
 Immersive home (big preview of the focused game with genre, best score and top three), rows by

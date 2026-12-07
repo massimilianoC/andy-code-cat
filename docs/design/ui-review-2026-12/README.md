@@ -12,6 +12,7 @@ Open any `.html` file directly in a browser (no server needed).
 | `workspace-alt.html` | Independent alternative workspace: left rail (Chat · Versioni · Impara), floating canvas dock (Naviga/Seleziona/Modifica, devices, code), code drawer, publish popover. "▶ Simula stato" shows hidden states. |
 | `hub.html` | **Project Hub — the reference screen** for colours, sidebar and buttons. URL hash deep-links: `#dati.moduli`, `#analytics`, `#map`. |
 | `admin.html` | Superadmin console. Deep-links: `#users:1`, `#settings:notes`, `#map`. |
+| `arcade.html` | Andy Arcade library (proposal in [ARCADE_LIBRARY_REVIEW.md](../../specs/ARCADE_LIBRARY_REVIEW.md)): full screen and fluid from a 7" tablet to a TV, phone layout as a store page (button "📱 Vista telefono"), parity with today's Arcade (controls, NUOVO badge, failed runs, ready notice, artifact chips). Controller, keyboard, mouse and touch all work. Uses `andy.js`. |
 | `mockup.css` | Shared prototype tokens and primitives (approximates the Tailwind theme). |
 | `icons.js` | Lucide icon paths + shared menu behaviour. |
 | `findhl.js` | "Cerca una funzione" find-and-highlight behaviour. |

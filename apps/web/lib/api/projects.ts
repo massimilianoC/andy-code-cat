@@ -1,4 +1,4 @@
-import type { ArtifactProfileSummaryDto, ProjectAccessibilityDto } from "@andy-code-cat/contracts";
+import type { ArtifactProfileSummaryDto, ProjectAccessibilityDto, ProjectSiteMetaDto } from "@andy-code-cat/contracts";
 import { call } from "./call";
 
 /** Shelf facts of the active version (M1): the stored profile summary plus the forms status computed on read. */
@@ -30,6 +30,8 @@ export interface Project {
     dataRecords?: number;
     /** Image asset chosen as featured image; absent = the active version's screenshot. */
     coverAssetId?: string;
+    /** Synopsis and tags, written once from the first run's brief, then the owner's (ARCADE_LIBRARY_REVIEW.md §5). */
+    siteMeta?: ProjectSiteMetaDto;
 }
 
 export interface PresetOutputSpec {
@@ -201,6 +203,16 @@ export function setProjectAccessibility(token: string, projectId: string, settin
         "PUT",
         `/v1/projects/${projectId}/accessibility`,
         settings,
+        { Authorization: `Bearer ${token}`, "x-project-id": projectId }
+    );
+}
+
+/** The owner's edit of the synopsis and tags; from then on no brief overwrites them. */
+export function setProjectSiteMeta(token: string, projectId: string, input: { synopsis: string; tags: string[]; audience?: string }) {
+    return call<{ siteMeta: ProjectSiteMetaDto }>(
+        "PUT",
+        `/v1/projects/${projectId}/site-meta`,
+        input,
         { Authorization: `Bearer ${token}`, "x-project-id": projectId }
     );
 }

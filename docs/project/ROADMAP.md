@@ -388,6 +388,15 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   (Batocera wiki "Themes"; RetroPie `es-theme-pixel`; "Art Book Next" for RetroPie/Batocera/ES-DE);
   NES.css (MIT, CSS only; its pixel icons are Nintendo-owned, so not reusable; Press Start 2P covers
   Latin only). Constraint: own art and names only, no recreation of an existing console UI.
+- TODO (owner 2026-12-07): **one source of truth for costs.** The ledger (`cost_transactions`,
+  never deleted since 2026-12-07) becomes the only place costs are read from: "Spesa AI", Consumi,
+  the background-run cost cap and the superadmin views. Review of 2026-12-07 found: two sources
+  (journal and ledger, 1.74 € vs 1.99 € locally), the run cap measured on the journal, journal mixing
+  provider costs and flat-rate estimates, calls missing from the ledger (image idea suggestion;
+  didactic ask recorded at provider cost 0), a task cost written as the client reports it
+  (`conversationRoutes` task completion), two rate tables (`.env` for asset enrichment,
+  `PlatformConfig.costRates` elsewhere), a possible double count of chat tasks. Add the actor and the
+  kiosk to every row (needed by KIOSK euro budgets). Spec: [COST_TRANSACTION_LEDGER_SPEC.md](../specs/COST_TRANSACTION_LEDGER_SPEC.md).
 - TODO (owner 2026-12-04): **KIOSK mode** — a branded Arcade for in-store or trade-fair experiences.
   Same dynamics as the Arcade (shelf, gamepad/touch runtime, leaderboard), but every game carries the
   customer's brand: characters, PNG assets, colours, template, phrases, product and character names,
@@ -395,8 +404,9 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   free-form, but the brand kit overrides the generated theme and is protected against prompt
   injection: brand values are data the platform applies after generation, never instructions the
   model may rewrite. A KIOSK configuration panel per signed-in user (each user owns their kiosk:
-  brand kit, game list, kiosk lock/attract screen). Spec to write before code
-  (`docs/specs/KIOSK_MODE.md`). Market references: white-label trade-show game vendors (Interacty,
+  brand kit, game list, kiosk lock/attract screen). Analysis written 2026-12-07
+  ([`docs/specs/KIOSK_MODE.md`](../specs/KIOSK_MODE.md)): KIOSK is the parent, the Arcade one of its
+  kinds; owner decisions pending (§12). Market references: white-label trade-show game vendors (Interacty,
   Peek & Poke, Made for Arcade, BeeLiked) and the Rive/Blynk airport kiosk case.
 
 ## Future Candidate Backlog

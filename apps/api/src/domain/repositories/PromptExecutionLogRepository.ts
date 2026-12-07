@@ -44,4 +44,11 @@ export interface PromptExecutionLogRepository {
      * actually deleted rather than a vague "done". Ownership-scoped like every other write here.
      */
     deleteByProject(projectId: string, userId: string): Promise<number>;
+    /**
+     * Soft delete of a project (owner, 2026-12-07): the rows stay for the costs they carry (task,
+     * provider, model, tokens, cost, status, dates) and lose what the person wrote or the model
+     * answered: prompts, rendered prompts, response, reasoning, error text, artifact context.
+     * Returns the number of rows emptied.
+     */
+    stripContentByProject(projectId: string, userId: string): Promise<number>;
 }

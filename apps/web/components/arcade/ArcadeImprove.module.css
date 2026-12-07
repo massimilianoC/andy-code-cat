@@ -1,0 +1,62 @@
+/* "Migliora questo gioco": the same look as the Arcade library (ArcadeLibrary.module.css). Sizes in
+   em of .back, whose font follows the screen height like the library's. Phone: a bottom sheet. */
+
+.back {
+    --panel: #151826; --panel2: #1d2133; --line: #2c3150; --line2: #434a64;
+    --text: #eef0f6; --muted: #a2a8c3; --faint: #737a99;
+    --pink: #f472b6; --pinkBg: rgba(244, 114, 182, .14); --primary: #7c74ff; --bad: #f87171;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    position: fixed; inset: 0; z-index: 60;
+    display: grid; place-items: center; padding: 1em;
+    background: rgba(5, 6, 12, .78); backdrop-filter: blur(3px);
+    font-size: clamp(14px, min(2.1vh, 2.5vw), 26px);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; line-height: 1.4; color: var(--text);
+}
+.back button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+.panel {
+    width: min(34em, 100%); max-height: calc(100dvh - 2em); overflow: auto;
+    display: flex; flex-direction: column; gap: .8em;
+    background: var(--panel); border: 1px solid var(--line); border-radius: .9em; padding: 1.2em 1.3em;
+    box-shadow: 0 1.5em 4em rgba(0, 0, 0, .55), 0 0 0 1px rgba(244, 114, 182, .08);
+}
+.eyebrow { font: 700 .78em var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--pink); }
+.title { margin: 0; font-size: 1.35em; font-weight: 750; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { margin: 0; color: var(--muted); font-size: .9em; }
+
+.chips { display: flex; flex-wrap: wrap; gap: .4em; }
+.chip { font-size: .85em; padding: .3em .75em; border-radius: 999px; background: var(--panel2) !important; color: var(--muted) !important; border: 1px solid var(--line) !important; }
+.chip:hover, .chip:focus-visible { color: var(--text) !important; border-color: var(--pink) !important; outline: 0; }
+
+.field { position: relative; display: flex; }
+.field textarea {
+    flex: 1; min-height: 6.5em; resize: none; background: #10121c; border: 1px solid var(--line); border-radius: .55em;
+    padding: .65em 2.9em .65em .8em; font: inherit; font-size: .95em; line-height: 1.5; color: var(--text); outline: 0;
+}
+.field textarea:focus { border-color: var(--pink); }
+.field textarea::placeholder { color: var(--faint); }
+.mic { position: absolute; right: .45em; top: .45em; width: 2.1em; height: 2.1em; border-radius: .45em; display: grid; place-items: center; background: var(--panel2) !important; border: 1px solid var(--line2) !important; }
+.micOn { background: var(--pinkBg) !important; border-color: var(--pink) !important; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 .3em rgba(244, 114, 182, .18); } }
+@media (prefers-reduced-motion: reduce) { .micOn { animation: none; } }
+
+.measured { margin: 0; font-size: .85em; color: var(--muted); background: var(--panel2); border: 1px solid var(--line); border-radius: .55em; padding: .5em .75em; }
+.measured b { color: var(--text); font-weight: 650; }
+.error { margin: 0; font-size: .85em; color: var(--bad); }
+
+.acts { display: flex; gap: .6em; justify-content: flex-end; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .45em; height: 2.6em; padding: 0 1em; border-radius: .55em; border: 1px solid var(--line2) !important; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--panel2) !important; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btnP { background: var(--primary) !important; border-color: var(--primary) !important; color: #fff !important; font-weight: 650; }
+.btnP:hover:not(:disabled) { filter: brightness(1.1); background: var(--primary) !important; }
+.k { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; padding: 0 .4em; border-radius: .33em; background: rgba(255, 255, 255, .14); font: 700 .72em var(--mono); }
+.kB { background: #dc2626; }
+.note { margin: 0; font-size: .8em; color: var(--faint); }
+
+@media (max-width: 640px) {
+    .back { place-items: end stretch; padding: 0; font-size: 15px; }
+    .panel { width: 100%; border-radius: 1.1em 1.1em 0 0; padding-bottom: max(1.2em, env(safe-area-inset-bottom)); max-height: 92dvh; }
+    .acts .btn { flex: 1; }
+    .k { display: none; }
+}

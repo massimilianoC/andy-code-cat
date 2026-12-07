@@ -15,7 +15,7 @@ import {
     type BackgroundRunDto,
     type SystemNotificationDto,
 } from "@andy-code-cat/contracts";
-import { heldPublishOf, noticeLinks, type NotificationLink } from "./backgroundRunNotices";
+import { activeRunsByProject, heldPublishOf, noticeLinks, type NotificationLink } from "./backgroundRunNotices";
 
 export { heldPublishOf };
 import { listBackgroundRuns, type BackgroundRunUserLimits } from "./api/backgroundRuns";
@@ -86,6 +86,8 @@ interface NotificationsContextValue {
     refreshBackgroundRuns: () => Promise<void>;
     /** Runs in flight and the user's limit; null until the first answer. */
     backgroundRunLimits: BackgroundRunUserLimits | null;
+    /** The run in flight on each project (project id → run), for the "Andy is working" badge on its card. */
+    activeRunByProject: ReadonlyMap<string, BackgroundRunDto>;
 }
 
 // ---------------------------------------------------------------------------
@@ -275,6 +277,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         ];
     }, [notifications, backgroundRuns, dismissedRunIds]);
 
+    const activeRunByProject = useMemo(() => activeRunsByProject(backgroundRuns), [backgroundRuns]);
+
     return (
         <NotificationsContext.Provider
             value={{
@@ -287,6 +291,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
                 trackBackgroundRun,
                 refreshBackgroundRuns,
                 backgroundRunLimits,
+                activeRunByProject,
             }}
         >
             {children}
