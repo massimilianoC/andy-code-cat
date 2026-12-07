@@ -365,6 +365,16 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   leniently and the slot is paired with its form ([FORM_RUNTIME_MAILTO_FOUNDATION.md](../specs/FORM_RUNTIME_MAILTO_FOUNDATION.md)).
   A local stack without an https app origin cannot build the default form settings (privacy page
   URL), so locally the form activates only with an https origin in `CORS_ORIGIN`.
+- Done 2026.12.07.1: a refused data collection no longer drops the form beside it (forms and
+  collections read independently, collection fields read leniently), and follow-ups/focused edits
+  see the version's serviceManifest and why it was refused ([FOCUSED_EDIT_SPEC.md](../specs/FOCUSED_EDIT_SPEC.md)).
+  Versions stored before keep their empty slot until the owner asks again (two projects in
+  production at release time).
+- TODO: **provider-side JSON schema for generation.** `structuredOutputMode: "artifact"` exists in
+  chatRequestAdapter but no generation passes it, and the OpenRouter catalog rows carry no
+  `supportedParameters`; the manifest reader is the only shape enforcement. Evaluate strict
+  `json_schema` on Gemini 3.8 Flash (size of the schema, effect on quality and latency) before
+  turning it on.
 - TODO (owner 2026-12-04): **leave SiliconFlow entirely.** Since 2026.12.04.2 every text and vision
   task runs on OpenRouter (Gemini 3.8 Flash, Qwen 3.8) and the SiliconFlow text models are off; AI
   image generation still goes through SiliconFlow FLUX (`generateImageWithSiliconFlow`). Next: an

@@ -379,7 +379,8 @@ function assembleResult(parsed: Partial<LlmStructuredResponse>): LlmStructuredRe
         ?? coerceManifestCandidate((parsed.artifacts as unknown as Record<string, unknown>)?.serviceManifest);
     // v1 or v2, after the lossless repairs (oversized form steps, seed objects, empty parts).
     const serviceManifest = rawServiceManifest ? parseServiceManifest(rawServiceManifest) : null;
-    const serviceManifestIssues = serviceManifest && !serviceManifest.success ? serviceManifest.issues : undefined;
+    // Also on success: the part (forms or collections) that was refused and left out.
+    const serviceManifestIssues = serviceManifest?.issues?.length ? serviceManifest.issues : undefined;
     // The scanner reports FORM_MANIFEST_REPAIRED when the form steps had to be split.
     // The slot named differently from its form (`contact` for form `contatto`) is paired with it,
     // so a declared form is never lost to a naming slip (alignFormSlots).

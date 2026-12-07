@@ -43,6 +43,27 @@ describe("CreatePreviewSnapshot — artifactProfile (M1)", () => {
         expect("profileContext" in (repository.snapshots[0] as object)).toBe(false);
     });
 
+    it("makes a new version when only the service manifest changed, and none when nothing did", async () => {
+        const repository = memoryRepository();
+        const useCase = new CreatePreviewSnapshot(repository as never);
+        const page = { html: "<main><div data-andy-form='contact'></div></main>", css: "", js: "" };
+        const manifest = {
+            version: "service-manifest-v1",
+            forms: [{
+                id: "contact", kind: "contact", title: "Scrivici", purposeKey: "contact", submitLabel: "Invia", successMessage: "Ricevuto.", privacyNoticeRef: "project-default",
+                steps: [{ id: "one", title: "Dati", fields: [{ id: "email", type: "email", label: "Email", required: true, dataCategory: "contact" }] }],
+            }],
+        } as never;
+        const base = await useCase.execute({ projectId: "p-1", conversationId: "c-1", artifacts: page, activate: true });
+        const withForm = await useCase.execute({ projectId: "p-1", conversationId: "c-1", parentSnapshotId: base.snapshot.id, artifacts: page, serviceManifest: manifest, activate: true });
+        expect(withForm.created).toBe(true);
+        expect(withForm.snapshot.serviceManifest).toEqual(manifest);
+        const same = await useCase.execute({ projectId: "p-1", conversationId: "c-1", parentSnapshotId: withForm.snapshot.id, artifacts: page, serviceManifest: manifest, activate: true });
+        expect(same.created).toBe(false);
+        const inherited = await useCase.execute({ projectId: "p-1", conversationId: "c-1", parentSnapshotId: withForm.snapshot.id, artifacts: page, activate: true });
+        expect(inherited.created).toBe(false);
+    });
+
     it("records a manifest repair as information", async () => {
         const repository = memoryRepository();
         const useCase = new CreatePreviewSnapshot(repository as never);
