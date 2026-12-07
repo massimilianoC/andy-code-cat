@@ -122,6 +122,25 @@ description, social cards, `llms.txt`) need the same.
    file; `robots.txt` and a sitemap only in subdomain mode, listing the root and pages that are not
    `noindex`.
 
+**Implemented (step 1, 2026-12-07).** Points 1–3 and 5, with nothing else touched:
+
+- `Project.siteMeta` (entity, Mongo document, `ProjectSiteMetaDto` in the contracts). The project
+  list returns it with the rest of the project.
+- `deriveSiteMetaFromBrief` (`apps/api/src/application/siteMeta/`): pure, model-free.
+- `recordFirstSiteMeta`: called by `CommitArtifactVersion` after a **new** version is stored, for a
+  project without metadata, never awaited by the save and never throwing. It writes through
+  `setSiteMetaIfAbsent`, whose filter (`siteMeta` absent) makes "once" atomic even when two saves
+  race. The execution log records `project_site_meta_recorded`.
+- `PUT /v1/projects/:projectId/site-meta`: the owner's edit (`source: "user"`), validated by
+  `updateProjectSiteMetaSchema`; no brief overwrites it afterwards.
+- Tests: derivation and tag rules, the record-once helper (latest brief, no brief, errors
+  swallowed), and the repository on a real MongoDB (two racing writes → one wins; the owner's edit
+  survives a later brief; another owner's project is never written).
+
+Not yet: the fallback task (point 4), the Project Hub editor, the dashboard and Arcade readers, and
+delivery (point 6). Existing projects get their metadata at their next stored version, when they
+have a brief.
+
 Regressions this design avoids, ranked: a parse failure losing a first version; prompt texts out
 of step; a page's own `<title>`/description duplicated or stripped; an injection present in publish
 but not in ZIP; metadata lost on the next version; robots or sitemap wrong for path mode or `#/`
@@ -161,3 +180,27 @@ Sorprendimi / Scelgo io choice, no separate page, and on a tablet nothing scroll
 | Project Hub, Info | synopsis and tags, editable (sets `source: "user"`) | the only place they are edited |
 | Workspace | nothing | the workspace is for editing the page |
 | Published page | meta description and social cards from the synopsis (§5.6) | only when the page has none of its own |
+
+## 8. Open proposals (2026-12-07)
+
+**The model reel.** The reel shows a short list, not the whole catalogue:
+- "Automatico" (the platform default) first;
+- then the models most used for games on this platform, ranked by measured facts the platform
+  already records: runs that ended with a playable version (no `generatedJavaScriptError`, a
+  conformance verdict that passes), their count, and their average cost;
+- only models the superadmin has active;
+- last, "Altro…", which opens the standard model picker of Vibe mode for an explicit choice.
+
+The ranking is the objective criterion that "latest" lacks: a new model enters the reel once it
+has produced working games, and the superadmin's switch stays the only hard limit.
+
+**Writing the brief.**
+- **Phone and tablet:** the system keyboard, plus the dictation button the workspace already has
+  (the browser's speech recognition).
+- **Kiosk with a controller (Raspberry):** a keyboard icon (on/off) opens a compact on-screen
+  QWERTY keyboard. It takes the lower half of the detail pane, the brief stays visible above it,
+  and the reels shrink to one line while it is open. The keyboard works with the d-pad as well as
+  touch.
+- **Voice on the Raspberry:** Chromium builds usually ship without the speech service the browser
+  API relies on. This needs testing on the device. If it does not work there, voice needs a
+  transcription call on the server, which is a separate decision.

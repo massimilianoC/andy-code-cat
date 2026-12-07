@@ -4,7 +4,9 @@ import { CreatePreviewSnapshot } from "../application/use-cases/CreatePreviewSna
 import { MongoConversationRepository } from "../infra/repositories/MongoConversationRepository";
 import { MongoMediaResolutionTraceRepository } from "../infra/repositories/MongoMediaResolutionTraceRepository";
 import { MongoPreviewSnapshotRepository } from "../infra/repositories/MongoPreviewSnapshotRepository";
+import { MongoPipelineRunRepository } from "../infra/repositories/MongoPipelineRunRepository";
 import { MongoProjectRepository } from "../infra/repositories/MongoProjectRepository";
+import { recordFirstSiteMeta } from "../application/siteMeta/recordFirstSiteMeta";
 
 /**
  * The one version pipeline (AL-047), composed once: chat turns, the code editor, media saves and
@@ -14,11 +16,14 @@ import { MongoProjectRepository } from "../infra/repositories/MongoProjectReposi
 export function composeCommitArtifactVersion(): CommitArtifactVersion {
     const conversationRepository = new MongoConversationRepository();
     const snapshotRepository = new MongoPreviewSnapshotRepository();
+    const projectRepository = new MongoProjectRepository();
+    const pipelineRuns = new MongoPipelineRunRepository();
     return new CommitArtifactVersion(
         conversationRepository,
-        new MongoProjectRepository(),
+        projectRepository,
         snapshotRepository,
         new CreatePreviewSnapshot(snapshotRepository, new MongoMediaResolutionTraceRepository(), conversationRepository),
         composeDefaultFormSettings(),
+        (input) => recordFirstSiteMeta({ projects: projectRepository, pipelineRuns }, input),
     );
 }

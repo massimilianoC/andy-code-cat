@@ -67,6 +67,11 @@ export class CommitArtifactVersion {
         private readonly createPreviewSnapshot: CreatePreviewSnapshot,
         /** Default form settings for the project's owner (forms are active as soon as one is declared). */
         private readonly defaultFormSettings: (userId: string) => Promise<ProjectFormSettings | null>,
+        /**
+         * Synopsis and tags of a project that has none, from its first run's brief
+         * (recordFirstSiteMeta). Called after the version is stored, never awaited by the save.
+         */
+        private readonly recordSiteMeta?: (input: { projectId: string; userId: string; snapshotId: string }) => Promise<unknown>,
     ) { }
 
     async execute(input: {
@@ -257,6 +262,11 @@ export class CommitArtifactVersion {
             );
         }
         // ── end thumbnail job ─────────────────────────────────────────
+
+        // Project synopsis and tags, once (ARCADE_LIBRARY_REVIEW.md §5): off the save path.
+        if (created && this.recordSiteMeta && project && !project.siteMeta) {
+            void this.recordSiteMeta({ projectId, userId, snapshotId: snapshot.id }).catch(() => undefined);
+        }
 
         return {
             created,
