@@ -6,6 +6,8 @@
  */
 
 import { ARCADE_GAME_PRESET_IDS, type ArcadeTouchButton, type ArcadeTouchLayout } from "@andy-code-cat/contracts";
+import type { LlmProviderCatalogDto } from "@/lib/api/llm";
+import { platformDefaultModel, type ModelRef } from "@/components/dashboard-v2/modelChoice";
 
 export { ARCADE_GAME_PRESET_IDS };
 
@@ -123,7 +125,14 @@ export function randomArcadeRecipe(random: () => number = Math.random): ArcadeRe
     };
 }
 
-export function buildArcadeGamePrompt(recipe: ArcadeRecipe): string {
+/**
+ * "Surprise me": the wheels are drawn at random here, deterministically from `random`; the creative
+ * part is left to the steps every Vibe run already has (the brief drafted by the prefill invents the
+ * title, the hero's name and the story). No extra model call: one line asks for a signature idea.
+ */
+export const ARCADE_SURPRISE_LINE = "The player rolled the dice and wants to be surprised: add one signature mechanic of your own that fits the genre and the twist, give the game a title with personality, and write a two-sentence story for its start screen.";
+
+export function buildArcadeGamePrompt(recipe: ArcadeRecipe, options: { surprise?: boolean } = {}): string {
     const genre = ARCADE_GENRES.find((option) => option.id === recipe.genre) ?? ARCADE_GENRES[0]!;
     const style = pick(ARCADE_STYLES, recipe.style);
     const setting = pick(ARCADE_SETTINGS, recipe.setting);
@@ -139,6 +148,62 @@ export function buildArcadeGamePrompt(recipe: ArcadeRecipe): string {
         "Controls: WASD or arrow keys to move, Space for the main action, Shift for the second action, Enter or Space to start, P to pause.",
         `Touch: call AndyArcade.configure({ touch: "${genre.touch}", buttons: ${JSON.stringify(genre.buttons)}, orientation: "${genre.touch === "swipe" || genre.touch === "tap" ? "portrait" : "landscape"}" }) as the ARCADE SDK rules say; do not draw touch controls yourself.`,
         "Everything must be original: if the idea recalls an existing game, keep only the mechanics and invent the title, characters and art.",
+        options.surprise ? ARCADE_SURPRISE_LINE : "",
     ];
     return lines.filter(Boolean).join("\n");
+}
+
+/**
+ * The model wheel of the new-game screen: "Automatico" first (the platform default, named, the
+ * same one the Vibe home shows), then every active model of every active provider. The run is
+ * started with the chosen model for the whole pipeline, exactly as the Vibe home does.
+ */
+export interface ArcadeModelOption {
+    /** null = Automatico (the platform default). */
+    ref: ModelRef | null;
+    label: string;
+    isDefault: boolean;
+}
+
+export function arcadeModelOptions(providers: readonly LlmProviderCatalogDto[], activeProvider?: string): ArcadeModelOption[] {
+    const fallback = platformDefaultModel(providers, activeProvider);
+    const name = (ref: ModelRef) => {
+        const model = providers.find((p) => p.provider === ref.provider)?.models.find((m) => m.id === ref.model);
+        return model?.displayName || (ref.model.includes("/") ? ref.model.slice(ref.model.lastIndexOf("/") + 1) : ref.model);
+    };
+    const options: ArcadeModelOption[] = [{ ref: null, label: fallback ? name(fallback) : "", isDefault: true }];
+    for (const provider of providers) {
+        if (!provider.isActive) continue;
+        for (const model of provider.models) {
+            if (!model.isActive) continue;
+            const ref = { provider: provider.provider, model: model.id };
+            options.push({ ref, label: name(ref), isDefault: Boolean(fallback && fallback.provider === ref.provider && fallback.model === ref.model) });
+        }
+    }
+    return options;
+}
+
+/** The model a run starts with: the choice, or with Automatico the default the wheel names. */
+export function arcadeRunModel(choice: ModelRef | null, providers: readonly LlmProviderCatalogDto[], activeProvider?: string): ModelRef | undefined {
+    return choice ?? platformDefaultModel(providers, activeProvider) ?? undefined;
+}
+
+export const ARCADE_MODEL_KEY = "andy-arcade-model";
+
+export function loadArcadeModel(): ModelRef | null {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(ARCADE_MODEL_KEY) ?? "null") as Partial<ModelRef> | null;
+        return parsed && typeof parsed.provider === "string" && typeof parsed.model === "string" ? { provider: parsed.provider, model: parsed.model } : null;
+    } catch {
+        return null;
+    }
+}
+
+export function saveArcadeModel(ref: ModelRef | null): void {
+    try {
+        if (ref) localStorage.setItem(ARCADE_MODEL_KEY, JSON.stringify(ref));
+        else localStorage.removeItem(ARCADE_MODEL_KEY);
+    } catch {
+        // storage unavailable: the choice lasts for this visit
+    }
 }
