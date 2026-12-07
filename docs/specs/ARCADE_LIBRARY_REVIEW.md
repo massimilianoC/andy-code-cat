@@ -24,13 +24,14 @@
 | Today | Library (tablet → TV) | Phone |
 |---|---|---|
 | "Nuovo gioco" tile | first row of the list; START anywhere | "＋ Nuovo" in the header, plus the first row with "CREA" |
-| New-game screen (wheels, idea, model, Shuffle, Surprise me, Create) | unchanged, opened from "Scelgo io" | unchanged |
+| New-game screen (wheels, idea, model, Shuffle, Surprise me, Create) | the **composer** in the detail pane (§6): same wheels, idea and model; Shuffle and Surprise me become one "Sorprendimi" | the composer in the sheet |
 | "Comandi" tile and screen (key table, pads, remap wizard, touch note) | header button and SELECT; the same screen | the same screen; with no controller connected, from the menu |
 | Game tiles with thumbnail | rows with thumbnail; the focused one shows it large | store rows with icon and "GIOCA" |
 | "NUOVO" badge (made in the last 3 days, never played here) | badge on the row | badge on the row and on the featured card |
 | Best score on the tile | top 5 in the detail; Y shows the full board | "Classifica" section of the sheet |
 | Artifact chips (SDK vN, Classico, Salva i progressi, Suoni) | chips under the title | chips under the title |
 | Order: played on this device first, then newest | default order "Giocati di recente"; X cycles Nuovi / A–Z / Record | chips under the header |
+| — (new) | genre-family filters in the header, L/R or Q/E | filter chips under the header |
 | Games being made, with progress | rows at the top, Andy typing, step and ETA | same rows |
 | Failed run ("Un gioco non è stato creato") | its own row, with "Riprova" | same row |
 | "«…» è pronto!" with "Gioca ora" | notice top right, "Gioca ora" / "Dopo" | notice at the bottom |
@@ -59,42 +60,102 @@ applied to the same elements:
 
 - **The list scrolls natively.** Each row has its action button ("GIOCA", "CREA", "RIPROVA"),
   like a store's "Get" button: one tap to play, no detour through the detail.
+- **Every input is touch-ready:** rows, row buttons, chips and the composer's reels (tap the
+  arrows or swipe a reel sideways).
 - **A featured card** at the top shows the latest game, with its synopsis and "GIOCA".
 - **The detail is the same panel, shown as a bottom sheet,** in store-page order: media, title
   and chips, "Gioca" and "Classifica", synopsis, leaderboard, information (created, last played,
   cost).
 - **The sort order becomes a row of chips** under the header. It is the same choice X cycles on
   the large layout.
+- **The sheet closes with ✕, with B, or by dragging it down** from its handle, or from anywhere
+  in it when its content is scrolled to the top. Below a threshold it springs back.
 - **The button legend shows only when a controller is connected.**
 - **Play stays landscape,** with today's rotate prompt and the in-game touch controls of the SDK.
 
 Later, still within this adaptation: sections such as "Continua a giocare" and per-genre rows can
 appear in the phone list without changing the large layout.
 
-## 5. Proposal: metadata written with every version (all projects, not only games)
+## 5. Metadata: synopsis and tags, written once (all projects, not only games)
 
-The library needs a synopsis and tags. Published sites need the same: a meta description, social
-cards, `llms.txt`, `robots.txt` and a sitemap for multipage sites.
+The library needs a synopsis and tags. Dashboard cards, the Project Hub and published sites (meta
+description, social cards, `llms.txt`) need the same.
 
-**Proposal.** The generation writes, next to `chat` and `artifacts`, a short free-text `meta`
-block. It is loose on purpose:
+**Owner decisions (2026-12-07).**
 
-- **Format.** Labelled lines rather than strict JSON or XML: `synopsis:` (one or two sentences),
-  `tags:` (a comma list), `audience:`, `keywords:`.
-- **Parsing.** It is tolerant. A missing or malformed block never fails a turn.
-- **Storage.** It is kept on the version as metadata. It is source (AL-048): the text is stored,
-  never the tags it produces.
-- **Head tags at delivery.** Publish writes `<meta name="description">`, Open Graph and Twitter
-  cards from it, deterministically. Their inverse goes into `stripPlatformDelivery`, and their case
-  into the round-trip test.
-- **Files at delivery.** Publish writes `llms.txt` (title, synopsis, pages) and `robots.txt`, and a
-  `sitemap.xml` when the site has several pages.
-- **Readers.** Arcade (synopsis, genre tags), dashboard cards, the Project Hub's Info section and
-  search.
-- **Cost.** A few dozen output tokens per turn.
-- **Existing projects.** A background task on their active version fills the block, with the model
-  configured for pipeline tasks. It runs once, and only for projects without metadata.
+- Metadata is written **at the first generation only**. Later turns never rewrite it.
+- Tags come from that first run too; after that the owner edits them by hand in the Project Hub.
+- The format may be loose (labelled lines), not strict JSON.
+- A review comes first, so that nothing changes how the model writes the artifact JSON.
 
-Open for the owner: whether the block is written on every turn or only when the content changes
-materially, and whether the owner can edit the synopsis by hand in the Project Hub (which would make
-it user source, kept across turns).
+**Review findings (2026-12-07, read-only, on the code).**
+
+| Finding | Where |
+|---|---|
+| The `{chat, artifacts}` shape is told to the model in Layer E (`DEFAULT_PRE_PROMPT`). Projects that saved a prompt config keep their own frozen copy; focused edits and the sectioned fan-out use other shapes. A new key would need four texts kept in step, and a project with a frozen copy would never get it | `GetLlmPromptConfig.ts`, `ResolvePromptExecution.ts`, `focusedPrompt.ts`, `sectionPlan.ts` |
+| An unknown key in the reply is dropped silently, but a failed parse loses the whole version. A new string field on the longest reply (the first run) adds escaping risk where a failure costs the most | `llmParser.ts` (`assembleResult`, `tryParseStructuredJson`), `GenerateArtifact.ts` |
+| Placed after `artifacts`, a `meta` key is the first thing lost when a reply is cut at the token limit; placed before, it costs tokens from the page | `resolveChatPreviewMaxTokens` |
+| The brief the first run already writes holds almost everything: `businessName`, `audience`, `tone`, `projectSummary` (250–900 chars), `styleAttributes`, the preset. It is stored on the pipeline run (`canonicalBrief.sourceFields`) and, for background runs, in the run outputs | `VibePrefill.ts`, `vibecore.ts` (`guidedIntakeFromDraft`), `buildCanonicalGenerationBrief.ts` |
+| That brief exists for vibe, zero-effort, workspace launch and Arcade (background runs). It does **not** exist for a chat-first project | `GenerateArtifact.ts` |
+| The content hash covers html, css and js only, so metadata cannot affect AL-045 wherever it lives. Version metadata is not carried to the next version, so it is the wrong home for a once-written value. `Project` has no description field today | `artifactContentHash.ts`, `CommitArtifactVersion.ts`, `Project.ts` |
+| Publish and ZIP each have their own `postProcess`; governance injections into `<head>` have no inverse today. Multipage is one page with `#/` routes, and `robots.txt` means something only at a host root (subdomain mode) | `PublishProject.ts`, `ExportLayer1Zip.ts`, `andyRuntime.ts` |
+
+**Design: nothing changes in the artifact JSON or in any generation prompt.**
+
+1. **Home.** A `Project.siteMeta` field: `synopsis`, `tags`, `audience`, `keywords`,
+   `source: "brief" | "task" | "user"`, `fromSnapshotId`. It is project data, not version data.
+2. **When.** Once, after the first committed version of a project that has none.
+3. **Source, first choice: the brief, with no model call.** When the project has a pipeline run,
+   `siteMeta` is derived deterministically from its brief: the synopsis from the first sentences of
+   `projectSummary`, the tags from the preset (for a game, its genre) and `styleAttributes`, the
+   audience from `audience`. Arcade adds the recipe (genre, style, world, hero, twist) as tags.
+4. **Source, fallback: one small background task.** For a chat-first project, and once for every
+   existing project, a task registered in `taskPromptRegistry` with the pipeline-task model reads
+   the first prompt plus the page's title and headings and answers in labelled lines (`synopsis:`,
+   `tags:`, `audience:`, `keywords:`), parsed tolerantly. It never blocks anything, and a missing
+   or malformed answer leaves the field empty.
+5. **Later.** No turn touches `siteMeta`. The owner edits synopsis and tags in the Project Hub,
+   which sets `source: "user"`.
+6. **Delivery (a later step, own review).** Publish and ZIP use one shared helper: head tags
+   marked `data-andy-meta`, written only when the page has no description or `og:` tags of its
+   own; their inverse in `stripPlatformDelivery` with a round-trip fixture case; `llms.txt` as a
+   file; `robots.txt` and a sitemap only in subdomain mode, listing the root and pages that are not
+   `noindex`.
+
+Regressions this design avoids, ranked: a parse failure losing a first version; prompt texts out
+of step; a page's own `<title>`/description duplicated or stripped; an injection present in publish
+but not in ZIP; metadata lost on the next version; robots or sitemap wrong for path mode or `#/`
+routes.
+
+## 6. New game: one composer, not a second screen
+
+The "Nuovo gioco" row is the first row of the list. Its detail pane is the composer: there is no
+Sorprendimi / Scelgo io choice, and no separate page.
+
+- **The preview window shows the reels.** Five reels from today's wheels (genre, style, world, hero,
+  twist), each a symbol and a short name. The model is the sixth line, below.
+- **Under the title, the reels as lines** (◀ value ▶) plus the idea. With a controller, ▲▼ moves
+  between lines, ◀▶ turns the value; with touch, tap the arrows or swipe the line.
+- **Sorprendimi (X, or a tap on the reels) spins them** like a slot machine. Each reel stops on a
+  random value, left to right. The run's brief step then proposes a title and two lines of story,
+  shown in the side box ("Proposta di Andy") and as the title of the composer.
+- **Crea (START)** starts the background run as today, and the composer becomes the "in scrittura"
+  row at the top of the list, with the proposed title and story: the screen you composed is the game
+  being written.
+- **No new model call for the proposal.** Today's run already writes a brief (title as
+  `businessName`, summary) before generating. The composer shows that brief when it arrives; with
+  "Sorprendimi", the surprise line already asks for a title and a two-sentence story. A
+  proposal *before* pressing Crea would need one extra brief call, and is left out until the owner
+  asks for it.
+
+## 7. Tags in the other views, without clutter
+
+| View | What shows | Rule |
+|---|---|---|
+| Arcade list | genre · style · first tag, record on the right | one line, no sentences |
+| Arcade detail | chips, then `#tags` in faint text, then the synopsis | — |
+| Dashboard card | the first two tags as faint `#tag` text under the name; the synopsis as the card's tooltip | no chips, no new row when there are no tags |
+| Dashboard search | matches name, tags and synopsis | — |
+| Project Hub, Info | synopsis and tags, editable (sets `source: "user"`) | the only place they are edited |
+| Workspace | nothing | the workspace is for editing the page |
+| Published page | meta description and social cards from the synopsis (§5.6) | only when the page has none of its own |
