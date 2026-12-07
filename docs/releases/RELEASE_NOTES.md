@@ -10,6 +10,45 @@ database.
 
 ---
 
+## 2026.12.07.5 — One source of truth for artifacts: edits as operations, a publish gate
+
+### Why
+
+A visual-editor save stored the *executed* preview as a version: the platform runtime, a form already
+compiled and mounted, the page state of the site module, a copy of the whole CSS, and content the
+site's own scripts had generated. On the published site the form submitted by GET and saved nothing.
+Two independent reviews traced it to a missing boundary between an artifact's **source** and its
+**delivery** ([ARTIFACT_SOURCE_DELIVERY_SSOT.md](../specs/ARTIFACT_SOURCE_DELIVERY_SSOT.md),
+AL-048 to AL-051).
+
+### Changes
+
+- **Visual edits are operations.** The editor sends "the text of this element is now X", located
+  by the platform's stable ids. The server applies it to the version's stored source and refuses,
+  saying why, what it cannot apply exactly. The page shown in the editor is never sent back. Form
+  regions are not editable in the page (they come from the form settings).
+- **One ingress for every input path** (generation, focused edit, code editor, media, visual
+  editor). The visual-editor commit now goes through the same version pipeline as everything else.
+- **One inverse of delivery.** Forms are rendered inside their slot, and everything the platform
+  adds (runtime, forms, legal links, form stylesheet) has its inverse in one place. Rendering a
+  version and taking the platform's additions back out gives the version exactly, in every delivery
+  mode.
+- **Legal links on published sites** no longer carry the preview's "disabled" marks.
+- **Conformance gate.** Every version gets a deterministic verdict when it is stored. Publish,
+  republish and ZIP export refuse a version whose source holds the state of an executed page,
+  does not survive the round trip, misses a form slot, or has invalid JavaScript
+  (`422 ARTIFACT_NONCONFORMANT`, with the reasons). Saving is never refused.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No data migration.
+- Versions saved by the old visual editor from an executed page are refused at publish. Activate
+  the previous version and redo the edit in the new editor.
+- Visual-edit sessions left open across the upgrade are refused at commit
+  (`409 WYSIWYG_SESSION_OUTDATED`): reopen the visual edit.
+
+---
+
 ## 2026.12.07.4 — Forms saved from the visual editor, real names for Vibe projects
 
 ### Fixes
