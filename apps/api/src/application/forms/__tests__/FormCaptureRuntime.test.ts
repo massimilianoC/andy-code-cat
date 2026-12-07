@@ -178,19 +178,45 @@ describe("capture form runtime selection", () => {
             .toThrow("Unsupported form runtime mode 'relay'");
     });
 
-    it("does not send while the device is offline, and keeps the answers in the form", async () => {
+    it("sends even when the browser claims to be offline, since that flag can be wrong", async () => {
+        // Production, 2026-12-07: Chrome on macOS behind a VPN reported onLine=false on a working network.
+        const harness = loadCaptureAdapter(async () => ({ status: 201 }), { navigator: { onLine: false } });
+        const statuses: string[] = [];
+        const form = fakeForm();
+        await harness.adapter.deliver({
+            form, definition: { id: "contact", successMessage: "Thanks", fields: [{ id: "email", type: "email" }] }, values: new Map([["email", "ada@example.com"]]),
+            settings: { submitUrls: { contact: "/p/ab12cd34/_pf/forms/contact/submit" } }, showStatus: (m: string) => statuses.push(m), emit: () => true,
+        });
+        expect(harness.requests).toHaveLength(1);
+        expect(statuses.at(-1)).toBe("Thanks");
+        expect(form.attributes["data-pf-state"]).toBe("success");
+    });
+
+    it("says offline when the request fails and the device is offline, and keeps the answers in the form", async () => {
         const result = prepareArtifactServices({ artifacts, serviceManifest: manifest, formSettings: capture, delivery: "external-files", publishId: "ab12cd34" });
         expect(result.runtimePlan).toBeDefined();
-        const harness = loadCaptureAdapter(async () => ({ status: 201 }), { navigator: { onLine: false } });
+        const harness = loadCaptureAdapter(async () => { throw new TypeError("Failed to fetch"); }, { navigator: { onLine: false } });
         const statuses: string[] = [];
         const form = fakeForm();
         await harness.adapter.deliver({
             form, definition: { id: "contact", fields: [{ id: "email", type: "email" }] }, values: new Map([["email", "ada@example.com"]]),
             settings: { submitUrls: { contact: "/p/ab12cd34/_pf/forms/contact/submit" } }, showStatus: (m: string) => statuses.push(m), emit: () => true,
         });
-        expect(harness.requests).toEqual([]);
+        expect(harness.requests).toHaveLength(1);
         expect(statuses.at(-1)).toContain("offline");
         expect(form.attributes["data-pf-state"]).toBe("error");
+        expect(form.resetCalls).toBe(0);
+    });
+
+    it("says the sending failed, not offline, when the request fails on a device that reports online", async () => {
+        const harness = loadCaptureAdapter(async () => { throw new TypeError("Failed to fetch"); }, { navigator: { onLine: true } });
+        const statuses: string[] = [];
+        const form = fakeForm();
+        await harness.adapter.deliver({
+            form, definition: { id: "contact", fields: [{ id: "email", type: "email" }] }, values: new Map([["email", "ada@example.com"]]),
+            settings: { submitUrls: { contact: "/p/ab12cd34/_pf/forms/contact/submit" } }, showStatus: (m: string) => statuses.push(m), emit: () => true,
+        });
+        expect(statuses.at(-1)).toContain("Invio non riuscito");
         expect(form.resetCalls).toBe(0);
     });
 

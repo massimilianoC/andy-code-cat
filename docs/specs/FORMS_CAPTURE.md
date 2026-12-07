@@ -85,9 +85,11 @@ A honeypot input (`pf_hp`, off-screen, `aria-hidden`, no tab stop) is rendered i
   full-width buttons under 480px, visible success and error states.
 - **Multi-step:** each new step scrolls the form into view and focuses its first field; status
   messages scroll into view; the step and status texts follow the page language (it/en).
-- **Capture delivery:** nothing is sent while `navigator.onLine` is false (the answers stay in the
-  form); a submission that gets no answer within 20 s is aborted and the visitor is told the outcome
-  is unknown instead of the form staying busy. A retry after a timeout can store a duplicate; an
+- **Capture delivery:** the submission is always attempted. `navigator.onLine` is read only after
+  a request fails, to say "offline" instead of "failed" (the answers stay in the form): a browser
+  can report offline on a working network (2026-12-07, Chrome on macOS behind a VPN), and asking it
+  first refused submissions the server would have stored. A submission that gets no answer within
+  20 s is aborted and the visitor is told the outcome is unknown instead of the form staying busy. A retry after a timeout can store a duplicate; an
   idempotency key is the planned fix.
 
 ## Public submit — trust boundary
