@@ -36,7 +36,7 @@ import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, PAUSE_ITEMS, type PauseItem } from "@/components/arcade/ArcadeSheets";
 import { ARCADE_SHELL_SOURCE, parseArcadeGameMessage, type ArcadeGameConfig } from "@/lib/arcade/arcadeRuntime";
 import {
-    ACTION_KEY, ARCADE_ACTIONS, DEFAULT_BINDINGS, connectedPads, describeBinding, detectBinding, loadBindings, saveBindings,
+    ACTION_KEY, ARCADE_ACTIONS, DEFAULT_BINDINGS, connectedPads, forwardedGameKey, describeBinding, detectBinding, loadBindings, saveBindings,
     useArcadeGamepad, type ArcadeAction, type GamepadBindings,
 } from "@/lib/arcade/gamepad";
 import {
@@ -613,13 +613,30 @@ export default function ArcadePage() {
                 return;
             }
             const action = KEY_TO_ACTION[event.code];
-            if (!action || inGame) return;
+            // In a running game the frame should have the keys; when it lost the focus (a click on
+            // the shell's banners or buttons, or a game that cancels pointer events so a click never
+            // focuses it) the key reaches this page: hand it to the game and give the frame the focus back.
+            if (inGame) {
+                const code = forwardedGameKey(event.code, action);
+                if (!code) return;
+                event.preventDefault();
+                if (!event.repeat) postToGame({ type: "key", code, down: true });
+                frameRef.current?.focus();
+                return;
+            }
+            if (!action) return;
             event.preventDefault();
             handleAction(action);
         };
+        const onKeyUp = (event: KeyboardEvent) => {
+            if (!inGame) return;
+            const code = forwardedGameKey(event.code, KEY_TO_ACTION[event.code]);
+            if (code) postToGame({ type: "key", code, down: false });
+        };
         window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [view, pendingScore, initials, initialsSlot, inGame, handleAction]);
+        window.addEventListener("keyup", onKeyUp);
+        return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKeyUp); };
+    }, [view, pendingScore, initials, initialsSlot, inGame, handleAction, postToGame]);
 
     // Remapping: poll the chosen pad directly, one action at a time. Each step first waits until
     // the pad is at rest, so the button that confirmed the previous step is not read again.

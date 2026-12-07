@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { ArcadeKeyCode } from "./arcadeRuntime";
+import { ARCADE_KEY_CODES, type ArcadeKeyCode } from "./arcadeRuntime";
 
 /**
  * Gamepad → arcade actions → keyboard keys (docs/specs/ARCADE_MODE_MVP.md §3).
@@ -165,4 +165,14 @@ export function useArcadeGamepad(handlers: { onPress?: (action: ArcadeAction) =>
             previous.forEach((action) => handlersRef.current.onRelease?.(action));
         };
     }, [handlers.enabled]);
+}
+
+/**
+ * The key to hand to a running game when the shell page received it instead of the game's frame:
+ * a key of the playability contract as it is, otherwise the contract key of the shell's action
+ * (W → ArrowUp, Shift → ShiftLeft…). Null for keys the game does not read.
+ */
+export function forwardedGameKey(code: string, action: ArcadeAction | undefined): ArcadeKeyCode | null {
+    if ((ARCADE_KEY_CODES as readonly string[]).includes(code)) return code as ArcadeKeyCode;
+    return action ? ACTION_KEY[action] : null;
 }
