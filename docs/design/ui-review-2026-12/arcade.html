@@ -2,170 +2,190 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Andy Arcade — libreria per cabinato (mockup)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Andy Arcade — libreria (mockup)</title>
 <style>
-/* Mockup della libreria Arcade per un cabinato fisico: schermo 7" (1024×600) o 10" (1280×800),
-   controller USB "legacy" (d-pad + 4 tasti + START/SELECT). Si progetta su un'altezza logica di
-   600 px e si scala: a 10" tutto resta uguale, solo più grande. Tastiera e gamepad funzionano davvero. */
+/* Mockup della libreria Arcade. A tutto schermo e fluida: dal tablet da 7" (1024×600) al monitor e
+   alla TV. Le misure sono in rem e la base cresce con l'altezza dello schermo, quindi la stessa
+   pagina è leggibile da vicino e dal divano. Controller, tastiera, mouse e tocco funzionano davvero. */
 :root{
   --bg:#0b0c12; --panel:#151826; --panel-2:#1d2133; --line:#2c3150; --line-2:#434a64;
   --text:#eef0f6; --muted:#a2a8c3; --faint:#737a99;
   --pink:#f472b6; --pink-bg:rgba(244,114,182,.14); --primary:#7c74ff; --ok:#34d399; --gold:#fbbf24;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --font:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --mk:30px;
 }
+html{font-size:clamp(14px,min(2.1vh,2.5vw),30px)}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:#050508;color:var(--text);font:15px/1.4 var(--font);overflow:hidden}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.4;overflow:hidden;-webkit-tap-highlight-color:transparent}
+body.nocursor,body.nocursor *{cursor:none!important}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 /* barra del mockup (non fa parte del prodotto) */
-.mk{position:fixed;inset:0 0 auto 0;height:30px;z-index:100;background:#2a2410;border-bottom:1px solid #5c4d12;display:flex;align-items:center;gap:4px;padding:0 10px;font-size:12.5px;color:#f5d97a}
+.mk{position:fixed;inset:0 0 auto 0;height:var(--mk);z-index:100;background:#2a2410;border-bottom:1px solid #5c4d12;display:flex;align-items:center;gap:4px;padding:0 10px;font:12.5px var(--font);color:#f5d97a;white-space:nowrap;overflow:hidden}
 .mk b{margin-right:8px}
-.mk button{padding:3px 9px;border-radius:5px;color:#f5d97a;opacity:.75}
-.mk button.on{background:#5c4d12;opacity:1}
 .mk label{display:flex;gap:5px;align-items:center;margin-left:10px;cursor:pointer}
 .mk .sp{flex:1}
-.mk .pad{opacity:.85}
+.mk .pad{opacity:.85;overflow:hidden;text-overflow:ellipsis}
 
-/* lo "schermo" del cabinato */
-#screen-wrap{position:fixed;inset:30px 0 0 0;display:grid;place-items:center}
-#screen{position:relative;height:600px;background:var(--bg);overflow:hidden;transform-origin:center;border-radius:6px;box-shadow:0 0 0 10px #000,0 0 0 11px #222,0 20px 60px rgba(0,0,0,.6)}
-#screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px)}
-
-/* testata */
-.top{position:absolute;inset:0 0 auto 0;height:44px;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid var(--line)}
-.brand{font:700 15px var(--mono);letter-spacing:.14em;color:var(--pink);text-transform:uppercase}
-.top canvas{width:36px;height:30px}
+/* impianto: testata · elenco | dettaglio · legenda */
+#app{position:fixed;inset:var(--mk) 0 0 0;display:grid;grid-template-columns:clamp(17rem,36vw,34rem) minmax(0,1fr);grid-template-rows:2.9rem minmax(0,1fr) 2.4rem;
+  grid-template-areas:"top top" "list det" "leg leg";
+  background:radial-gradient(80vw 50vh at 75% -10%,#211a35 0,transparent 60%),var(--bg)}
+.top{grid-area:top;display:flex;align-items:center;gap:.7rem;padding:0 1.2rem;border-bottom:1px solid var(--line)}
+.brand{font:700 1rem var(--mono);letter-spacing:.14em;color:var(--pink);text-transform:uppercase}
+.top canvas{height:2rem;width:auto}
 .top .sp{flex:1}
-.sort{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.sort{display:flex;align-items:center;gap:.5rem;font-size:.87rem;color:var(--muted);padding:.25rem .5rem;border-radius:.4rem}
+.sort:hover{background:var(--panel-2)}
 .sort b{color:var(--text);font-weight:600}
-.k{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:5px;background:var(--panel-2);border:1px solid var(--line-2);font:700 11.5px var(--mono);color:var(--text)}
+.k{display:inline-grid;place-items:center;min-width:1.5rem;height:1.5rem;padding:0 .4rem;border-radius:.33rem;background:var(--panel-2);border:1px solid var(--line-2);font:700 .78rem var(--mono);color:var(--text)}
 .k.a{background:#16a34a;border-color:#16a34a}.k.b{background:#dc2626;border-color:#dc2626}.k.x{background:#2563eb;border-color:#2563eb}.k.y{background:#ca8a04;border-color:#ca8a04}
 
-/* colonna sinistra: selettore verticale */
-.list{position:absolute;top:44px;bottom:34px;left:0;width:39%;overflow:hidden;border-right:1px solid var(--line);
-  -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+/* elenco: selettore verticale, la voce scelta resta all'altezza dello sguardo */
+.list{grid-area:list;position:relative;overflow:hidden;border-right:1px solid var(--line);touch-action:none;
+  -webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
 .rail{position:absolute;left:0;right:0;top:0;transition:transform .16s ease-out}
-.it{height:58px;display:flex;align-items:center;gap:11px;padding:0 14px 0 18px;transition:opacity .16s}
-.it .th{width:58px;height:36px;border-radius:5px;flex-shrink:0;position:relative;overflow:hidden}
+.it{height:3.9rem;display:flex;align-items:center;gap:.75rem;padding:0 1rem 0 1.2rem;transition:opacity .16s,background .12s;cursor:pointer;user-select:none}
+.it:hover{background:rgba(255,255,255,.03)}
+.it .th{width:3.9rem;height:2.4rem;border-radius:.33rem;flex-shrink:0;position:relative;overflow:hidden}
 .it .tx{min-width:0;flex:1}
-.it .t{font-size:16.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.it .s{font-size:12.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.it .r{font:600 12.5px var(--mono);color:var(--faint)}
-.it.sel{background:linear-gradient(90deg,var(--pink-bg),transparent);box-shadow:inset 4px 0 0 var(--pink)}
+.it .t{font-size:1.1rem;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .s{font-size:.84rem;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .r{font:600 .84rem var(--mono);color:var(--faint)}
+.it.sel{background:linear-gradient(90deg,var(--pink-bg),transparent);box-shadow:inset .27rem 0 0 var(--pink)}
 .it.sel .t{color:#fff}
-.it.new .th{background:var(--panel-2);display:grid;place-items:center;font-size:22px;color:var(--pink)}
+.it.new .th{background:var(--panel-2);display:grid;place-items:center;font-size:1.5rem;color:var(--pink)}
 .it.writing .th{background:var(--panel-2);display:grid;place-items:center}
-.it.writing .th canvas{width:48px;height:40px}
+.it.writing .th canvas{height:2.4rem;width:auto}
 .it.writing .s{color:var(--pink)}
-.sep{height:26px;display:flex;align-items:flex-end;padding:0 18px 4px;font:700 11px var(--mono);letter-spacing:.12em;color:var(--faint);text-transform:uppercase}
-.scrollbar{position:absolute;right:4px;top:60px;bottom:50px;width:3px;border-radius:3px;background:var(--panel-2)}
+.sep{height:1.75rem;display:flex;align-items:flex-end;padding:0 1.2rem .25rem;font:700 .74rem var(--mono);letter-spacing:.12em;color:var(--faint);text-transform:uppercase}
+.scrollbar{position:absolute;right:.25rem;top:8%;bottom:8%;width:3px;border-radius:3px;background:var(--panel-2)}
 .scrollbar i{position:absolute;left:0;right:0;border-radius:3px;background:var(--line-2);transition:top .16s}
 
-/* colonna destra: il gioco a fuoco */
-.det{position:absolute;top:44px;bottom:34px;left:39%;right:0;padding:16px 20px 12px;display:grid;grid-template-rows:auto auto 1fr auto;gap:10px}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:14px}
-.pv{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;border:1px solid var(--line-2);background:#000}
+/* dettaglio del gioco a fuoco */
+.det{grid-area:det;padding:1.1rem 1.4rem .8rem;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:.7rem;min-height:0}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) clamp(11rem,26%,19rem);gap:1rem;align-items:start}
+.pv{position:relative;width:min(100%,calc((100vh - var(--mk)) * .46 * 16 / 9));aspect-ratio:16/9;border-radius:.55rem;overflow:hidden;border:1px solid var(--line-2);background:#000;cursor:pointer}
 .pv canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
-.pv .live{position:absolute;left:8px;top:8px;font:700 10.5px var(--mono);letter-spacing:.1em;padding:3px 7px;border-radius:4px;background:rgba(0,0,0,.55);color:var(--muted)}
+.pv .live{position:absolute;left:.55rem;top:.55rem;font:700 .7rem var(--mono);letter-spacing:.1em;padding:.2rem .45rem;border-radius:.27rem;background:rgba(0,0,0,.55);color:var(--muted)}
 .pv .live:empty{display:none}
-.lb{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
-.lb h3{font:700 11px var(--mono);letter-spacing:.12em;color:var(--faint);text-transform:uppercase;margin-bottom:5px;display:flex;justify-content:space-between}
-.lr{display:flex;gap:8px;font:600 14px var(--mono);padding:3px 0;font-variant-numeric:tabular-nums}
-.lr .p{width:16px;color:var(--faint)}.lr .n{flex:1;letter-spacing:.08em}
+.pv .playhint{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transition:opacity .15s;background:rgba(0,0,0,.35);font-size:2.4rem}
+.pv:hover .playhint{opacity:1}
+.lb{background:var(--panel);border:1px solid var(--line);border-radius:.55rem;padding:.6rem .75rem}
+.lb h3{font:700 .74rem var(--mono);letter-spacing:.12em;color:var(--faint);text-transform:uppercase;margin-bottom:.35rem;display:flex;justify-content:space-between}
+.lr{display:flex;gap:.55rem;font:600 .95rem var(--mono);padding:.2rem 0;font-variant-numeric:tabular-nums}
+.lr .p{width:1.1rem;color:var(--faint)}.lr .n{flex:1;letter-spacing:.08em}
 .lr:first-of-type .p,.lr:first-of-type .n,.lr:first-of-type .v{color:var(--gold)}
-.lb .empty{font-size:13px;color:var(--faint);padding:8px 0}
-.lb .idea{font:500 13.5px var(--font);letter-spacing:0;color:var(--muted)}
-.tt{font-size:25px;line-height:30px;font-weight:800;letter-spacing:-.01em}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.chip{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--panel-2);color:var(--muted);border:1px solid var(--line)}
+.lb .empty{font-size:.87rem;color:var(--faint);padding:.5rem 0}
+.lb .idea{font:500 .9rem var(--font);letter-spacing:0;color:var(--muted)}
+.head{display:flex;align-items:flex-start;gap:1rem}
+.head>div:first-child{flex:1;min-width:0}
+.tt{font-size:1.7rem;line-height:1.2;font-weight:800;letter-spacing:-.01em}
+.chips{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem}
+.chip{font-size:.8rem;padding:.12rem .6rem;border-radius:999px;background:var(--panel-2);color:var(--muted);border:1px solid var(--line)}
 .chip.pk{background:var(--pink-bg);color:var(--pink);border-color:transparent}
 .chip.ok{color:var(--ok);background:rgba(52,211,153,.12);border-color:transparent}
-.syn{font-size:15px;line-height:1.5;color:#cfd3e4;overflow:hidden}
-.meta{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--faint);border-top:1px solid var(--line);padding-top:8px}
+.acts{display:flex;gap:.5rem;flex-shrink:0}
+.btn{display:inline-flex;align-items:center;gap:.45rem;height:2.6rem;padding:0 1rem;border-radius:.55rem;border:1px solid var(--line-2);font-size:1rem;white-space:nowrap}
+.btn:hover{background:var(--panel-2)}
+.btn.p{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:650}
+.btn.p:hover{filter:brightness(1.1)}
+.syn{font-size:1rem;line-height:1.55;color:#cfd3e4;overflow:auto;max-width:48rem}
+.meta{display:flex;gap:1.1rem;flex-wrap:wrap;font-size:.84rem;color:var(--faint);border-top:1px solid var(--line);padding-top:.55rem}
 .meta b{color:var(--muted);font-weight:600}
 .meta .cost.off{display:none}
 
-/* legenda tasti */
-.legend{position:absolute;inset:auto 0 0 0;height:34px;display:flex;align-items:center;justify-content:center;gap:18px;font-size:13px;color:var(--muted);border-top:1px solid var(--line);background:#090a10}
-.legend span{display:flex;align-items:center;gap:6px}
+/* legenda: anche cliccabile, così col mouse o col dito non serve sapere i tasti */
+.legend{grid-area:leg;display:flex;align-items:center;justify-content:center;gap:.4rem;font-size:.87rem;color:var(--muted);border-top:1px solid var(--line);background:rgba(9,10,16,.9);overflow:hidden}
+.legend button{display:flex;align-items:center;gap:.4rem;padding:.25rem .55rem;border-radius:.4rem;white-space:nowrap}
+.legend button:hover{background:var(--panel-2);color:var(--text)}
+
+/* tablet in verticale e finestre strette: dettaglio sopra, elenco sotto */
+@media (max-aspect-ratio:1/1){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:2.9rem auto minmax(0,1fr) 2.4rem;grid-template-areas:"top" "det" "list" "leg"}
+  .list{border-right:0;border-top:1px solid var(--line)}
+  .pv{width:min(100%,calc(32vh * 16 / 9))}
+  .syn{max-height:5.2em}
+  .legend .opt-hide{display:none}
+}
+@media (max-width:760px){ .hero{grid-template-columns:minmax(0,1fr)} .lb{display:none} .head{flex-direction:column} }
 
 /* sovrapposizioni */
-.ov{position:absolute;inset:0;background:rgba(5,6,10,.82);display:none;place-items:center;z-index:10}
+.ov{position:fixed;inset:var(--mk) 0 0 0;background:rgba(5,6,10,.82);display:none;place-items:center;z-index:10}
 .ov.on{display:grid}
-.box{width:440px;background:var(--panel);border:1px solid var(--line-2);border-radius:12px;padding:18px;text-align:center}
-.box h2{font-size:20px;margin:6px 0 4px}
-.box p{color:var(--muted);font-size:14px}
-.box canvas{width:96px;height:80px}
-.opt{display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border-radius:9px;font-size:16px;text-align:left;margin-top:6px;background:var(--panel-2)}
-.opt.sel{background:var(--pink-bg);box-shadow:inset 4px 0 0 var(--pink)}
-.toast{position:absolute;left:50%;top:56px;transform:translateX(-50%);background:var(--panel-2);border:1px solid var(--line-2);border-radius:999px;padding:6px 14px;font-size:13.5px;opacity:0;transition:opacity .2s;z-index:11}
+.box{width:min(30rem,92vw);background:var(--panel);border:1px solid var(--line-2);border-radius:.8rem;padding:1.2rem;text-align:center}
+.box h2{font-size:1.35rem;margin:.4rem 0 .25rem}
+.box p{color:var(--muted);font-size:.95rem}
+.box canvas{height:5.4rem;width:auto}
+.opt{display:flex;align-items:center;gap:.7rem;height:3rem;padding:0 1rem;border-radius:.6rem;font-size:1.05rem;text-align:left;margin-top:.4rem;background:var(--panel-2);width:100%}
+.opt.sel,.opt:hover{background:var(--pink-bg);box-shadow:inset .27rem 0 0 var(--pink)}
+.toast{position:fixed;left:50%;top:calc(var(--mk) + 3.6rem);transform:translateX(-50%);background:var(--panel-2);border:1px solid var(--line-2);border-radius:999px;padding:.4rem 1rem;font-size:.9rem;opacity:0;transition:opacity .2s;z-index:11;pointer-events:none}
 .toast.on{opacity:1}
 
 /* note di design */
-.note{display:none;position:fixed;z-index:90;max-width:250px;background:#2a2410;border:1px dashed #a88a24;color:#f5d97a;font-size:12px;line-height:1.35;padding:6px 8px;border-radius:6px}
+.note{display:none;position:fixed;z-index:90;max-width:270px;background:#2a2410;border:1px dashed #a88a24;color:#f5d97a;font:12px/1.35 var(--font);padding:6px 8px;border-radius:6px}
 body.notes .note{display:block}
 </style>
 </head>
 <body class="notes">
 
 <div class="mk">
-  <b>MOCKUP · Andy Arcade per cabinato</b>
-  <button data-s="7" class="on">7" · 1024×600</button>
-  <button data-s="10">10" · 1280×800</button>
+  <b>MOCKUP · Andy Arcade</b>
+  <span>ridimensiona la finestra: tablet 7" → monitor → TV</span>
   <label><input type="checkbox" id="cost" checked> mostra costo</label>
   <label><input type="checkbox" id="nt" checked> note</label>
   <span class="sp"></span>
-  <span class="pad" id="pad">Nessun controller · frecce, Invio, X, Y, Esc</span>
+  <span class="pad" id="pad">Nessun controller · mouse, tocco o tastiera (frecce, Invio, X, Y, Esc)</span>
 </div>
 
-<div class="note" style="left:12px;bottom:14px">Una sola schermata: a sinistra l'elenco, a destra il gioco selezionato. Basta il d-pad (▲▼; ◀▶ salta di una pagina, o di una lettera in ordine A–Z) più quattro tasti. Niente righe orizzontali da esplorare: su un 7" con un controller sono lente.</div>
-<div class="note" style="right:12px;bottom:14px">Mentre Andy genera un gioco, la riga mostra Andy che scrive a macchina e il passo corrente ("In scrittura"). Niente "forgiatura": la voce resta quella del gatto.</div>
+<div class="note" style="left:12px;bottom:3.2rem">A tutto schermo e fluida: la base dei caratteri cresce con l'altezza dello schermo (14 px su un tablet da 7", circa 23 px su una TV 1080p), quindi si legge anche dal divano. In verticale il dettaglio va sopra e l'elenco sotto.</div>
+<div class="note" style="right:12px;bottom:3.2rem">Quattro modi di usarla, nessuno privilegiato: controller (d-pad, A/B/X/Y, START/SELECT), tastiera, mouse (clic per scegliere, clic sulla voce scelta o sull'anteprima per giocare, rotella per scorrere) e tocco (trascina l'elenco). Il puntatore sparisce quando si usa il controller.</div>
 
-<div id="screen-wrap"><div id="screen">
+<div id="app">
   <div class="top">
     <canvas id="andyTop"></canvas>
     <span class="brand">Andy Arcade</span>
     <span class="sp"></span>
-    <span class="sort"><span class="k x">X</span> Ordine: <b id="sortName">Più recenti</b></span>
+    <button class="sort" id="sortBtn"><span class="k x">X</span> Ordine: <b id="sortName">Più recenti</b></button>
   </div>
 
-  <div class="list"><div class="rail" id="rail"></div><div class="scrollbar"><i id="sb"></i></div></div>
+  <div class="list" id="list"><div class="rail" id="rail"></div><div class="scrollbar"><i id="sb"></i></div></div>
 
   <div class="det" id="det">
     <div class="hero">
-      <div class="pv"><canvas id="pv" width="320" height="180"></canvas><span class="live" id="pvTag">DEMO</span></div>
+      <div class="pv" id="pvBox"><canvas id="pv" width="320" height="180"></canvas><span class="live" id="pvTag">DEMO</span><span class="playhint">▶</span></div>
       <div class="lb" id="lb"></div>
     </div>
-    <div>
-      <div class="tt" id="tt"></div>
-      <div class="chips" id="chips"></div>
+    <div class="head">
+      <div><div class="tt" id="tt"></div><div class="chips" id="chips"></div></div>
+      <div class="acts" id="acts"></div>
     </div>
     <div class="syn" id="syn"></div>
     <div class="meta" id="meta"></div>
   </div>
 
   <div class="legend">
-    <span><span class="k">▲▼</span> scegli</span>
-    <span><span class="k a">A</span> gioca</span>
-    <span><span class="k x">X</span> ordine</span>
-    <span><span class="k y">Y</span> classifica</span>
-    <span><span class="k">START</span> nuovo gioco</span>
-    <span><span class="k">SELECT</span> menu</span>
+    <button data-b="up"><span class="k">▲▼</span> scegli</button>
+    <button data-b="a"><span class="k a">A</span> gioca</button>
+    <button data-b="x"><span class="k x">X</span> ordine</button>
+    <button data-b="y" class="opt-hide"><span class="k y">Y</span> classifica</button>
+    <button data-b="start"><span class="k">START</span> nuovo gioco</button>
+    <button data-b="select" class="opt-hide"><span class="k">SELECT</span> menu</button>
   </div>
+</div>
 
-  <div class="ov" id="ovPlay"><div class="box"><canvas id="andyPlay"></canvas><h2 id="playTitle"></h2><p>Avvio del gioco… <span class="k b">B</span> per tornare all'elenco</p></div></div>
-  <div class="ov" id="ovNew"><div class="box">
-    <canvas id="andyNew"></canvas>
-    <h2>Un gioco nuovo</h2>
-    <p>Andy lo scrive mentre continui a giocare.</p>
-    <div class="opt sel" data-i="0"><span class="k a">A</span> Sorprendimi: Andy tira il dado</div>
-    <div class="opt" data-i="1"><span class="k">▶</span> Scelgo io genere e stile</div>
-    <div class="opt" data-i="2"><span class="k b">B</span> Indietro</div>
-  </div></div>
-  <div class="ov" id="ovBoard"><div class="box" style="width:380px;text-align:left"><div class="lb" id="lbFull" style="border:0;padding:0"></div><p style="margin-top:10px"><span class="k b">B</span> chiudi</p></div></div>
-  <div class="toast" id="toast"></div>
+<div class="ov" id="ovPlay"><div class="box"><canvas id="andyPlay"></canvas><h2 id="playTitle"></h2><p>Avvio del gioco… <span class="k b">B</span> o clic per tornare all'elenco</p></div></div>
+<div class="ov" id="ovNew"><div class="box">
+  <canvas id="andyNew"></canvas>
+  <h2>Un gioco nuovo</h2>
+  <p>Andy lo scrive mentre continui a giocare.</p>
+  <button class="opt sel" data-i="0"><span class="k a">A</span> Sorprendimi: Andy tira il dado</button>
+  <button class="opt" data-i="1"><span class="k">▶</span> Scelgo io genere e stile</button>
+  <button class="opt" data-i="2"><span class="k b">B</span> Indietro</button>
 </div></div>
+<div class="ov" id="ovBoard"><div class="box" style="width:min(26rem,92vw);text-align:left"><div class="lb" id="lbFull" style="border:0;padding:0"></div><p style="margin-top:.7rem"><span class="k b">B</span> o clic per chiudere</p></div></div>
+<div class="toast" id="toast"></div>
 
 <script src="andy.js"></script>
 <script>
@@ -200,9 +220,7 @@ const GAMES = [
     syn:"Un piccolo robot cuoco raccoglie gli ingredienti nel labirinto della cucina mentre i mestoli impazziti lo inseguono. Il peperoncino li fa scappare.",
     board:[["ZOE",15400],["GIO",12000],["MAX",8800]] },
 ];
-const WRITING = [
-  { title:"Sparatutto · Stazione spaziale", step:"Andy sta scrivendo · 3/5", eta:"~2 min" },
-];
+const WRITING = [{ title:"Sparatutto · Stazione spaziale", step:"Andy sta scrivendo · 3/5", eta:"~2 min" }];
 const SORTS = [
   { name:"Più recenti", fn:(a,b)=>b.made-a.made },
   { name:"A–Z", fn:(a,b)=>a.title.localeCompare(b.title,"it") },
@@ -212,17 +230,15 @@ const SORTS = [
 const fmtDate = (d) => d.toLocaleDateString("it-IT",{day:"numeric",month:"short",year:"numeric"});
 const fmtNum = (n) => n.toLocaleString("it-IT");
 const fmtEur = (n) => n.toLocaleString("it-IT",{style:"currency",currency:"EUR"});
+const $ = (id) => document.getElementById(id);
 
 // ── stato ────────────────────────────────────────────────────────────────────
-let sortIx = 0, sel = 1 + WRITING.length, overlay = null, newSel = 0;
-let rows = [];          // elementi selezionabili nell'ordine mostrato
-const ITEM = 58;
+let sortIx = 0, sel = 1 + WRITING.length, overlay = null, newSel = 0, rows = [];
 
 function build() {
   const games = [...GAMES].sort(SORTS[sortIx].fn);
   rows = [{ type:"new" }, ...WRITING.map((w)=>({ type:"writing", ...w })), ...games.map((g)=>({ type:"game", g }))];
-  const rail = document.getElementById("rail");
-  rail.innerHTML = "";
+  const rail = $("rail"); rail.innerHTML = "";
   let lastLetter = null;
   rows.forEach((r, i) => {
     if (r.type === "game" && sortIx === 1) {
@@ -236,21 +252,21 @@ function build() {
     if (r.type === "new") el.innerHTML = `<div class="th">＋</div><div class="tx"><div class="t">Nuovo gioco</div><div class="s">Andy ne scrive uno per te</div></div><span class="k">START</span>`;
     else if (r.type === "writing") el.innerHTML = `<div class="th"><canvas></canvas></div><div class="tx"><div class="t">${r.title}</div><div class="s">${r.step}</div></div><span class="r">${r.eta}</span>`;
     else el.innerHTML = `<div class="th" style="background:linear-gradient(135deg,${r.g.pal[0]},${r.g.pal[1]} 60%,${r.g.pal[2]})"></div><div class="tx"><div class="t">${r.g.title}</div><div class="s">${r.g.genre} · ${sortIx===2?r.g.plays+" partite":sortIx===3?(r.g.board[0]?fmtNum(r.g.board[0][1])+" pt":"nessun record"):fmtDate(r.g.made)}</div></div>`;
-    el.onclick = () => { sel = i; render(); };
+    // Mouse e tocco: il primo clic sceglie, il clic sulla voce già scelta la apre.
+    el.onclick = () => { if (dragMoved) return; if (sel === i) press("a"); else { sel = i; render(); } };
     rail.appendChild(el);
   });
   rail.querySelectorAll(".writing canvas").forEach((c) => Andy(c, 1).set("typing"));
-  document.getElementById("sortName").textContent = SORTS[sortIx].name;
+  $("sortName").textContent = SORTS[sortIx].name;
 }
 
 function render() {
-  const rail = document.getElementById("rail");
-  const items = [...rail.querySelectorAll(".it")];
+  const rail = $("rail"), items = [...rail.querySelectorAll(".it")];
   items.forEach((el) => { const i = +el.dataset.i; el.classList.toggle("sel", i === sel); el.style.opacity = Math.max(.35, 1 - Math.abs(i - sel) * .09); });
   const cur = items.find((el) => +el.dataset.i === sel);
   const listH = rail.parentElement.clientHeight;
-  rail.style.transform = `translateY(${Math.round(listH * .42 - cur.offsetTop - ITEM / 2)}px)`;
-  const sb = document.getElementById("sb"), track = sb.parentElement.clientHeight, h = Math.max(24, track * 6 / rows.length);
+  rail.style.transform = `translateY(${Math.round(listH * .42 - cur.offsetTop - cur.offsetHeight / 2)}px)`;
+  const sb = $("sb"), track = sb.parentElement.clientHeight, h = Math.max(24, track * 6 / rows.length);
   sb.style.height = h + "px"; sb.style.top = ((track - h) * sel / Math.max(1, rows.length - 1)) + "px";
   detail(rows[sel]);
 }
@@ -263,12 +279,12 @@ function boardHtml(g, n) {
 }
 
 function detail(r) {
-  const $ = (id) => document.getElementById(id);
   const showCost = $("cost").checked;
   if (r.type === "game") {
     const g = r.g;
     $("tt").textContent = g.title;
     $("chips").innerHTML = `<span class="chip pk">${g.genre}</span><span class="chip">${g.style}</span>` + (g.live ? `<span class="chip ok">● Pubblicato</span>` : "");
+    $("acts").innerHTML = `<button class="btn p" data-b="a">▶ Gioca</button><button class="btn" data-b="y">Classifica</button>`;
     $("syn").textContent = g.syn;
     $("meta").innerHTML = `<span>Creato <b>${fmtDate(g.made)}</b></span><span><b>${g.versions}</b> ${g.versions === 1 ? "versione" : "versioni"}</span><span><b>${g.plays}</b> partite</span><span class="cost ${showCost ? "" : "off"}">Costo generazione <b>${fmtEur(g.cost)}</b></span>`;
     $("lb").innerHTML = boardHtml(g, 5);
@@ -277,6 +293,7 @@ function detail(r) {
   } else if (r.type === "writing") {
     $("tt").textContent = r.title;
     $("chips").innerHTML = `<span class="chip pk">In scrittura</span>`;
+    $("acts").innerHTML = "";
     $("syn").textContent = "Andy sta scrivendo questo gioco. Intanto puoi giocare agli altri: quando è pronto compare in cima all'elenco e te lo dice con un messaggio.";
     $("meta").innerHTML = `<span>${r.step}</span><span>Pronto tra <b>${r.eta}</b></span>`;
     $("lb").innerHTML = `<h3><span>Classifica</span></h3><div class="empty">Disponibile quando il gioco è pronto.</div>`;
@@ -284,7 +301,8 @@ function detail(r) {
     preview.andy();
   } else {
     $("tt").textContent = "Nuovo gioco";
-    $("chips").innerHTML = `<span class="chip pk">START</span>`;
+    $("chips").innerHTML = "";
+    $("acts").innerHTML = `<button class="btn p" data-b="start">＋ Nuovo gioco</button>`;
     $("syn").textContent = "Tira il dado e lascia che Andy inventi tutto, oppure scegli genere e stile. Il gioco si scrive in background: intanto continui a giocare.";
     $("meta").innerHTML = showCost ? `<span>Costo tipico <b>0,25–0,65 €</b> a gioco</span>` : "";
     $("lb").innerHTML = `<h3><span>Idee di oggi</span></h3><div class="lr"><span class="n idea">Snake · Città al neon</span></div><div class="lr"><span class="n idea">Minigolf · Sott'acqua</span></div><div class="lr"><span class="n idea">Labirinto · Castello</span></div>`;
@@ -295,7 +313,7 @@ function detail(r) {
 
 // ── anteprima "demo": un piccolo attract mode disegnato in codice ───────────
 const preview = (() => {
-  const c = document.getElementById("pv"), x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+  const c = $("pv"), x = c.getContext("2d"); x.imageSmoothingEnabled = false;
   let g = null, t = 0, raf = 0, andyCanvas = document.createElement("canvas"), andy = null;
   function frame() {
     t++;
@@ -330,11 +348,11 @@ const preview = (() => {
   };
 })();
 
-// ── input: tastiera + gamepad (Gamepad API, layout standard) ─────────────────
-function toast(msg) { const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 1300); }
+// ── azioni: un solo punto d'ingresso per controller, tastiera, mouse e tocco ─
+function toast(msg) { const el = $("toast"); el.textContent = msg; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 1300); }
 function move(d) { sel = Math.max(0, Math.min(rows.length - 1, sel + d)); render(); }
 function page(dir) {
-  if (sortIx === 1) {                    // A–Z: salta alla lettera successiva/precedente
+  if (sortIx === 1) {
     const letter = (i) => rows[i].type === "game" ? rows[i].g.title[0].toUpperCase() : "";
     const cur = letter(sel); let i = sel;
     do { i += dir; } while (i > 0 && i < rows.length - 1 && (letter(i) === cur || (dir < 0 && letter(i - 1) === letter(i))));
@@ -343,10 +361,12 @@ function page(dir) {
 }
 function openOv(id) { overlay = id; document.querySelectorAll(".ov").forEach((o) => o.classList.toggle("on", o.id === id)); }
 function closeOv() { overlay = null; document.querySelectorAll(".ov").forEach((o) => o.classList.remove("on")); }
+function markNew() { document.querySelectorAll("#ovNew .opt").forEach((o) => o.classList.toggle("sel", +o.dataset.i === newSel)); }
+function chooseNew(i) { closeOv(); if (i !== 2) toast(i === 0 ? "Dado tirato: Andy ha iniziato a scrivere" : "Scelta di genere e stile (prossima iterazione)"); }
 function press(btn) {
   if (overlay === "ovNew") {
-    if (btn === "up" || btn === "down") { newSel = (newSel + (btn === "down" ? 1 : 2)) % 3; document.querySelectorAll("#ovNew .opt").forEach((o) => o.classList.toggle("sel", +o.dataset.i === newSel)); }
-    else if (btn === "a") { closeOv(); if (newSel !== 2) toast(newSel === 0 ? "Dado tirato: Andy ha iniziato a scrivere" : "Scelta di genere e stile (prossima iterazione)"); }
+    if (btn === "up" || btn === "down") { newSel = (newSel + (btn === "down" ? 1 : 2)) % 3; markNew(); }
+    else if (btn === "a") chooseNew(newSel);
     else if (btn === "b") closeOv();
     return;
   }
@@ -357,55 +377,68 @@ function press(btn) {
   else if (btn === "left") page(-1);
   else if (btn === "right") page(1);
   else if (btn === "x") { const title = r.type === "game" ? r.g.title : null; sortIx = (sortIx + 1) % SORTS.length; build(); if (title) sel = rows.findIndex((q) => q.type === "game" && q.g.title === title); render(); toast("Ordine: " + SORTS[sortIx].name); }
-  else if (btn === "start" || (btn === "a" && r.type === "new")) { newSel = 0; document.querySelectorAll("#ovNew .opt").forEach((o) => o.classList.toggle("sel", +o.dataset.i === 0)); openOv("ovNew"); }
-  else if (btn === "a" && r.type === "game") { document.getElementById("playTitle").textContent = r.g.title; openOv("ovPlay"); }
+  else if (btn === "start" || (btn === "a" && r.type === "new")) { newSel = 0; markNew(); openOv("ovNew"); }
+  else if (btn === "a" && r.type === "game") { $("playTitle").textContent = r.g.title; openOv("ovPlay"); }
   else if (btn === "a" && r.type === "writing") toast("Quasi pronto: te lo dico io quando puoi giocare");
-  else if (btn === "y" && r.type === "game") { document.getElementById("lbFull").innerHTML = boardHtml(r.g, 10); openOv("ovBoard"); }
+  else if (btn === "y" && r.type === "game") { $("lbFull").innerHTML = boardHtml(r.g, 10); openOv("ovBoard"); }
   else if (btn === "select") toast("Menu: comandi, volume, esci (prossima iterazione)");
 }
-const KEYS = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right", w:"up", s:"down", a:"left", d:"right", Enter:"a", " ":"a", Escape:"b", Backspace:"b", x:"x", k:"x", y:"y", p:"y", Tab:"select", n:"start" };
-addEventListener("keydown", (e) => { const b = KEYS[e.key]; if (!b) return; e.preventDefault(); press(b); });
 
-// Gamepad: d-pad 12–15 o levetta, A=0 B=1 X=2 Y=3 SELECT=8 START=9. Tenendo premuto ▲▼ la
-// ripetizione accelera: un elenco lungo si scorre comodamente anche col solo d-pad.
+// tastiera
+const KEYS = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right", w:"up", s:"down", a:"left", d:"right", Enter:"a", " ":"a", Escape:"b", Backspace:"b", x:"x", k:"x", y:"y", p:"y", Tab:"select", n:"start" };
+addEventListener("keydown", (e) => { const b = KEYS[e.key]; if (!b) return; e.preventDefault(); hideCursor(); press(b); });
+
+// mouse e tocco: pulsanti con data-b, rotella sull'elenco, trascinamento sull'elenco, clic fuori dai riquadri
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-b]"); if (b) { b.blur(); press(b.dataset.b === "up" ? "down" : b.dataset.b); } });
+$("sortBtn").onclick = () => press("x");
+$("pvBox").onclick = () => press("a");
+document.querySelectorAll("#ovNew .opt").forEach((o) => { o.onmouseenter = () => { newSel = +o.dataset.i; markNew(); }; o.onclick = (e) => { e.stopPropagation(); chooseNew(+o.dataset.i); }; });
+document.querySelectorAll(".ov").forEach((o) => o.addEventListener("click", (e) => { if (e.target === o || o.id !== "ovNew") closeOv(); }));
+let wheelAcc = 0;
+$("list").addEventListener("wheel", (e) => { e.preventDefault(); wheelAcc += e.deltaY; const step = 40; while (Math.abs(wheelAcc) >= step) { move(Math.sign(wheelAcc)); wheelAcc -= Math.sign(wheelAcc) * step; } }, { passive: false });
+let dragY = null, dragMoved = false;
+$("list").addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") return; dragY = e.clientY; dragMoved = false; });
+$("list").addEventListener("pointermove", (e) => {
+  if (dragY === null) return;
+  const h = document.querySelector(".it").offsetHeight, d = dragY - e.clientY;
+  if (Math.abs(d) >= h * .6) { move(Math.sign(d) * Math.max(1, Math.round(Math.abs(d) / h))); dragY = e.clientY; dragMoved = true; }
+});
+addEventListener("pointerup", () => { dragY = null; setTimeout(() => { dragMoved = false; }, 0); });
+
+// il puntatore sparisce col controller o la tastiera e torna appena muovi il mouse
+let cursorTimer = 0;
+function hideCursor() { document.body.classList.add("nocursor"); }
+addEventListener("mousemove", () => { document.body.classList.remove("nocursor"); clearTimeout(cursorTimer); cursorTimer = setTimeout(hideCursor, 4000); });
+
+// controller (Gamepad API, layout standard): d-pad 12–15 o levetta, A=0 B=1 X=2 Y=3 SELECT=8
+// START=9. Tenendo premuto ▲▼ la ripetizione accelera.
 const held = {}; let padName = "";
 function pollPads() {
   const p = [...(navigator.getGamepads?.() ?? [])].find(Boolean);
   if (p) {
-    if (p.id !== padName) { padName = p.id; document.getElementById("pad").textContent = "🎮 " + p.id.slice(0, 48); }
+    if (p.id !== padName) { padName = p.id; $("pad").textContent = "🎮 " + p.id.slice(0, 48); }
     const ax = p.axes[0] ?? 0, ay = p.axes[1] ?? 0, B = (i) => !!p.buttons[i]?.pressed;
     const state = { up: B(12) || ay < -.5, down: B(13) || ay > .5, left: B(14) || ax < -.5, right: B(15) || ax > .5, a: B(0), b: B(1), x: B(2), y: B(3), select: B(8), start: B(9) };
     const now = performance.now();
     for (const [k, v] of Object.entries(state)) {
-      if (v && !held[k]) { held[k] = { next: now + 380, n: 0 }; press(k); }
+      if (v && !held[k]) { held[k] = { next: now + 380, n: 0 }; hideCursor(); press(k); }
       else if (v && (k === "up" || k === "down") && now >= held[k].next) { held[k].n++; held[k].next = now + Math.max(45, 140 - held[k].n * 12); press(k); }
       else if (!v) delete held[k];
     }
   }
   requestAnimationFrame(pollPads);
 }
-addEventListener("gamepadconnected", (e) => { document.getElementById("pad").textContent = "🎮 " + e.gamepad.id.slice(0, 48); });
+addEventListener("gamepadconnected", (e) => { $("pad").textContent = "🎮 " + e.gamepad.id.slice(0, 48); });
 requestAnimationFrame(pollPads);
 
-// ── formato schermo ──────────────────────────────────────────────────────────
-let size = "7";
-function fit() {
-  const scr = document.getElementById("screen");
-  scr.style.width = (size === "7" ? 1024 : 960) + "px";        // 10": 1280×800 = 960×600 logici × 1,333
-  const real = size === "7" ? [1024, 600] : [1280, 800];
-  const k = Math.min((innerWidth - 40) / real[0], (innerHeight - 70) / real[1], 1) * (real[1] / 600);
-  scr.style.transform = `scale(${k})`;
-  render();
-}
-document.querySelectorAll(".mk button[data-s]").forEach((b) => b.onclick = () => { size = b.dataset.s; document.querySelectorAll(".mk button[data-s]").forEach((q) => q.classList.toggle("on", q === b)); fit(); b.blur(); });
-document.getElementById("cost").onchange = (e) => { render(); e.target.blur(); };
-document.getElementById("nt").onchange = (e) => { document.body.classList.toggle("notes", e.target.checked); e.target.blur(); };
-addEventListener("resize", fit);
+$("cost").onchange = (e) => { render(); e.target.blur(); };
+$("nt").onchange = (e) => { document.body.classList.toggle("notes", e.target.checked); e.target.blur(); };
+addEventListener("resize", render);
 
-Andy(document.getElementById("andyTop"), 1).set("idle");
-Andy(document.getElementById("andyPlay"), 2).set("idle");
-Andy(document.getElementById("andyNew"), 2).set("typing");
-build(); fit();
+Andy($("andyTop"), 1).set("idle");
+Andy($("andyPlay"), 2).set("idle");
+Andy($("andyNew"), 2).set("typing");
+build(); render();
 </script>
 </body>
 </html>
