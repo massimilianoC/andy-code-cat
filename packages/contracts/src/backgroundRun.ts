@@ -1,11 +1,14 @@
 import { z } from "zod";
 import { llmChatPreviewSchema } from "./llm";
+import type { WebReferenceOutcomeDto } from "./webReference";
 
 /**
  * Background runs — the Vibe flow carried by the server, detached from the browser
  * (docs/specs/BACKGROUND_RUNS.md). One run = one project, worked through these steps in order.
  */
 export const BACKGROUND_RUN_STEPS = [
+    /** The links of the prompt, read as style references first (STYLE_FROM_URL.md §8); instant without links. */
+    "reading_links",
     "classifying",
     "briefing",
     "launching",
@@ -183,6 +186,8 @@ export interface BackgroundRunDto {
     };
     /** Done without a site: the publish waits for the owner (data approval). Never an error. */
     publishHeld?: BackgroundRunPublishHeldDto;
+    /** The prompt's links as the reading step left them (a link that cannot be read never fails the run). */
+    webReferences?: WebReferenceOutcomeDto[];
     /** `details`: structured facts of a refusal the client acts on (e.g. ARTIFACT_CONTEXT_TOO_LARGE). */
     error?: { code: string; message: string; step?: BackgroundRunStatus; details?: Record<string, unknown> };
 }
