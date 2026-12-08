@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { ProjectAsset, ProjectAssetWebReference } from "../../../domain/entities/ProjectAsset";
 import type { WebReferenceResult } from "../../../domain/webReference/WebReference";
 import { deriveStyleTokens } from "../styleTokens";
-import { ABORTED_REASON, type ReadWebReferenceInput } from "../ReadWebReference";
+import { ABORTED_REASON, CAPTURE_UNAVAILABLE_REASON, JAVASCRIPT_SHELL_REASON, type ReadWebReferenceInput } from "../ReadWebReference";
 import { DAILY_LIMIT_REASON, ReadProjectWebReferences, WEB_REFERENCE_REUSE_MS } from "../ReadProjectWebReferences";
 import { buildWebReferenceContext } from "../ResolveWebReferenceContext";
 import { extractionFixture } from "./webReferenceFixtures";
@@ -171,6 +171,19 @@ describe("ReadProjectWebReferences — the Vibe link-reading step", () => {
         expect(assets).toHaveLength(1);
     });
 
+    it("as stored in production (the capturer's words appended), and for a JavaScript shell, the reading is not reused either", async () => {
+        const reasons = [
+            `${CAPTURE_UNAVAILABLE_REASON} (refusing to run Chrome as root)`,
+            `${JAVASCRIPT_SHELL_REASON} (refusing to run Chrome as root)`,
+        ];
+        for (const reason of reasons) {
+            const { useCase, readerCalls } = setup({ reader: async (input) => input.urls.map((url) => failedResult(url, "unreadable", reason)) });
+            await useCase.execute({ userId: USER, projectId: "p1", prompt: "https://studio.example/" });
+            await useCase.execute({ userId: USER, projectId: "p1", prompt: "https://studio.example/" });
+            expect(readerCalls).toHaveLength(2);
+        }
+    });
+
     it("a reader that throws leaves every link failed, uncounted, and the step resolves", async () => {
         const { useCase, assets } = setup({ reader: async () => { throw new Error("boom"); } });
         const { references } = await useCase.execute({ userId: USER, projectId: "p1", prompt: "https://studio.example/" });
@@ -225,5 +238,51 @@ describe("ReadProjectWebReferences — the Vibe link-reading step", () => {
             useCase.execute({ userId: USER, projectId: "p2", prompt: "https://b.example/" }),
         ]);
         expect(maxActive).toBe(1);
+    });
+});
+
+describe("ReadProjectWebReferences — Rileggi and the card", () => {
+    it("rereads a stored link now, counts it, and returns the card", async () => {
+        const { useCase, assets, readerCalls, advance } = setup();
+        await useCase.execute({ userId: USER, projectId: "p1", prompt: "https://studio.example/" });
+        advance(60_000);
+        const result = await useCase.reread({ userId: USER, projectId: "p1", assetId: assets[0]!.id });
+        expect(readerCalls).toHaveLength(2);
+        expect(result).toMatchObject({ refused: false, reference: { status: "ready", source: "read", assetId: assets[0]!.id } });
+        const summary = result && !result.refused ? result.reference.summary : undefined;
+        expect(summary).toMatchObject({
+            status: "ready", tokenSource: "rendered", theme: "light", hasScreenshot: true,
+            palette: { background: "#ffffff", text: "#1f2937" },
+            fonts: { heading: "Playfair Display", body: "Inter" },
+        });
+        expect(summary!.cssVariables.length).toBeLessThanOrEqual(4);
+    });
+
+    it("over the daily limit the reread is refused and the stored reading is kept", async () => {
+        const { useCase, assets, readerCalls } = setup({ dailyLimit: 1 });
+        await useCase.execute({ userId: USER, projectId: "p1", prompt: "https://studio.example/" });
+        const before = assets[0]!.webReference;
+        const result = await useCase.reread({ userId: USER, projectId: "p1", assetId: assets[0]!.id });
+        expect(result).toEqual({ refused: true, reason: DAILY_LIMIT_REASON });
+        expect(readerCalls).toHaveLength(1);
+        expect(assets[0]!.webReference).toBe(before);
+    });
+
+    it("an asset that is not a link of this project is not read", async () => {
+        const { useCase, assets, readerCalls } = setup();
+        await useCase.execute({ userId: USER, projectId: "p1", prompt: "https://studio.example/" });
+        expect(await useCase.reread({ userId: USER, projectId: "p2", assetId: assets[0]!.id })).toBeNull();
+        expect(await useCase.reread({ userId: "someone-else", projectId: "p1", assetId: assets[0]!.id })).toBeNull();
+        expect(await useCase.reread({ userId: USER, projectId: "p1", assetId: "missing" })).toBeNull();
+        expect(readerCalls).toHaveLength(1);
+    });
+
+    it("an unreadable reading's card carries the reason and no tokens", async () => {
+        const { useCase } = setup({ reader: async (input) => input.urls.map((url) => failedResult(url, "unreadable", "Cloudflare challenge: ask the user for a screenshot")) });
+        const { references } = await useCase.execute({ userId: USER, projectId: "p1", prompt: "https://studio.example/" });
+        expect(references[0]!.summary).toMatchObject({
+            status: "unreadable", reason: "Cloudflare challenge: ask the user for a screenshot",
+            tokenSource: null, palette: null, fonts: null, cssVariables: [], hasScreenshot: false,
+        });
     });
 });

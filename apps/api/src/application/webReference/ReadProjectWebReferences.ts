@@ -24,7 +24,8 @@ import type { ProjectAssetRepository } from "../../domain/repositories/ProjectAs
 import type { WebReferenceResult } from "../../domain/webReference/WebReference";
 import type { IFileStorage } from "../../infra/storage/IFileStorage";
 import type { AddUrlReference } from "../use-cases/AddUrlReference";
-import { ABORTED_REASON, CAPTURE_UNAVAILABLE_REASON, type ReadWebReference } from "./ReadWebReference";
+import { ABORTED_REASON, isCaptureUnavailableReason, type ReadWebReference } from "./ReadWebReference";
+import { summarizeWebReference } from "./summarizeWebReference";
 
 /** A reading is reused for this long, per URL and owner (STYLE_FROM_URL.md §3 step 6). */
 export const WEB_REFERENCE_REUSE_MS = 24 * 60 * 60 * 1000;
@@ -116,7 +117,7 @@ export class ReadProjectWebReferences {
             // A page this server could not render says nothing about the site: never reused, so the
             // link is read again once the capture works (it still counts toward the daily limit).
             const reusable = (reading: ProjectAssetWebReference | undefined) => Boolean(reading)
-                && reading!.reason !== CAPTURE_UNAVAILABLE_REASON;
+                && !isCaptureUnavailableReason(reading!.reason); // the stored reason carries the capturer's words after it
             if (stored && reusable(stored) && (stored.status === "ready" || (stored.fetched && new Date(stored.readAt).getTime() >= since.getTime()))) {
                 outcomes.set(url, this.outcome(url, asset.id, stored, "stored"));
                 continue;
@@ -246,6 +247,36 @@ export class ReadProjectWebReferences {
             reason: webReference.reason,
             assetId,
             source,
+            summary: summarizeWebReference(webReference),
         };
+    }
+
+    /**
+     * "Rileggi": a new reading of one url_reference asset of the project, now, whatever is stored. It
+     * counts toward the daily limit and is refused over it (the stored reading is then kept). Null when
+     * the asset is not a readable link of this project.
+     */
+    async reread(input: { userId: string; projectId: string; assetId: string; signal?: AbortSignal; timeoutMs?: number }): Promise<
+        { refused: false; reference: WebReferenceOutcomeDto } | { refused: true; reason: string } | null
+    > {
+        const asset = (await this.deps.assets.listByProject(input.projectId, input.userId, "url_reference"))
+            .find((candidate) => candidate.id === input.assetId && candidate.projectId === input.projectId);
+        const url = asset?.externalUrl ? normalizeReferenceUrl(asset.externalUrl) : null;
+        if (!asset || !url || url.length > MAX_URL_CHARS) return null;
+        const previous = this.running.get(input.userId) ?? Promise.resolve();
+        const job = previous.catch(() => undefined).then(async () => {
+            const used = await this.deps.assets.countWebReadingsSince(input.userId, new Date(this.now() - WEB_REFERENCE_REUSE_MS));
+            if (used >= this.dailyLimit) return { refused: true as const, reason: DAILY_LIMIT_REASON };
+            const stored = await this.read([{ url, asset }], { ...input, prompt: url });
+            const reading = stored.get(url);
+            if (!reading) return { refused: true as const, reason: "the reading did not complete" };
+            return { refused: false as const, reference: this.outcome(url, asset.id, reading, "read") };
+        });
+        this.running.set(input.userId, job);
+        try {
+            return await job;
+        } finally {
+            if (this.running.get(input.userId) === job) this.running.delete(input.userId);
+        }
     }
 }

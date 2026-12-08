@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DatasetFactsEnvelopeDto, DatasetTableProfileDto } from "./datasets";
+import type { WebReferenceSummaryDto } from "./webReference";
 
 const optionalTrimmedString = (max: number) =>
     z.preprocess(
@@ -196,6 +197,8 @@ export interface ProjectAssetDto {
     generationMetadata?: AssetGenerationMetadataDto;
     semanticMetadata?: AssetSemanticMetadataDto;
     enrichmentTrace?: AssetEnrichmentTraceDto | null;
+    /** URL references read as style references: what the reading found (WEB_REFERENCE_MODULE.md §7). */
+    webReference?: WebReferenceSummaryDto;
     createdAt: string;
 }
 

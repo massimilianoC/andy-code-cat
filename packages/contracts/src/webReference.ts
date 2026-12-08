@@ -63,6 +63,35 @@ export interface WebReferenceOutcomeDto {
      * same link in the last 24 h; `read`: read now; `limited`: not read, the daily limit was reached.
      */
     source: "stored" | "reused" | "read" | "limited";
+    /** What the reading found, for the card shown at once (absent when nothing is stored). */
+    summary?: WebReferenceSummaryDto;
+}
+
+/**
+ * The card of a reading: what was extracted, compact. Values come from the stored tokens, already
+ * validated by the server's allow-lists (hex colours, font names, CSS values); render them as text.
+ */
+export interface WebReferenceSummaryDto {
+    status: WebReferenceStatusDto;
+    reason: string | null;
+    /** ISO time of the reading. */
+    readAt: string;
+    /** `static`: from the site's declared CSS (approximate); `rendered`: measured on the page; null: no tokens. */
+    tokenSource: "static" | "rendered" | null;
+    theme: "light" | "dark" | null;
+    palette: { background: string | null; text: string | null; accents: string[] } | null;
+    fonts: { heading: string | null; body: string | null } | null;
+    corners: "sharp" | "soft" | "rounded" | "pill" | "mixed" | null;
+    density: "compact" | "balanced" | "airy" | "unknown" | null;
+    /** A few design-token variables (≤ 4). */
+    cssVariables: Array<{ name: string; value: string }>;
+    /** A desktop screenshot is stored: GET …/assets/:assetId/web-reference/screenshot. */
+    hasScreenshot: boolean;
+}
+
+/** POST /v1/projects/:projectId/assets/:assetId/web-reference/read — "Rileggi": a new reading now. */
+export interface RereadWebReferenceResponse {
+    reference: WebReferenceOutcomeDto;
 }
 
 /** POST /v1/vibecore/read-links — the interactive reading step, awaited with a bounded time. */

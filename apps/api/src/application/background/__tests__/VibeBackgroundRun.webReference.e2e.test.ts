@@ -268,6 +268,27 @@ describe("background run with a link in the prompt — copia questo stile", () =
         expect(foreign.status).toBe(403);
     });
 
+    it("the Hub card: the asset carries the summary, the screenshot is served, and Rileggi reads it again", async () => {
+        const auth = { Authorization: `Bearer ${token(owner)}`, "x-project-id": projectId };
+        const list = await request(app).get(`/v1/projects/${projectId}/assets?source=url_reference`).set(auth);
+        expect(list.status).toBe(200);
+        const asset = list.body.assets[0];
+        expect(asset.webReference).toMatchObject({ status: "ready", tokenSource: "rendered", hasScreenshot: true, palette: { background: "#ffffff" } });
+
+        const shot = await request(app).get(`/v1/projects/${projectId}/assets/${asset.id}/web-reference/screenshot`).set(auth);
+        expect(shot.status).toBe(200);
+        expect(shot.headers["content-type"]).toBe("image/jpeg");
+
+        const calls = reading.calls.length;
+        const reread = await request(app).post(`/v1/projects/${projectId}/assets/${asset.id}/web-reference/read`).set(auth);
+        expect(reread.status).toBe(200);
+        expect(reread.body.reference).toMatchObject({ assetId: asset.id, status: "ready", source: "read", summary: { status: "ready" } });
+        expect(reading.calls.length).toBe(calls + 1);
+
+        const missing = await request(app).post(`/v1/projects/${projectId}/assets/${new ObjectId().toHexString()}/web-reference/read`).set(auth);
+        expect(missing.status).toBe(404);
+    });
+
     it("a server that cannot render pages (Chrome refused as root): the run gets static tokens from the site's CSS", async () => {
         captureMode = "root";
         const link = `${fixture.origin}/pasticceria`;
