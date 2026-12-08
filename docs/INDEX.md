@@ -31,6 +31,7 @@ Read in this order before making changes:
 
 | Document | Description |
 | --- | --- |
+| [docs/architecture/PROMPT_FLOW_MAP.md](architecture/PROMPT_FLOW_MAP.md) | Every LLM call path measured from the code (2026-12-08): routing, model choice, layers per flow, divergences, and the plan to one modular pipeline |
 | [docs/architecture/DATA_MODEL.md](architecture/DATA_MODEL.md) | The MongoDB collections by area, with their repository and specification (kept in sync by a test) |
 | [docs/architecture/BOOTSTRAP_ARCHITECTURE.md](architecture/BOOTSTRAP_ARCHITECTURE.md) | Current implementation shape: services, route surface, frontend modes, media/storage, and governance baseline |
 | [docs/architecture/PLATFORM_CAPABILITY_RUNTIME.md](architecture/PLATFORM_CAPABILITY_RUNTIME.md) | Declarative capability boundary, runtimePlan registry, separate browser assets, generated-JS gate, and mailto privacy contract |
