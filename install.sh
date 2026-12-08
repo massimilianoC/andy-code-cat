@@ -391,6 +391,24 @@ server {
         proxy_read_timeout 30s;
     }
 
+    # Published pages: framed by the app's kiosks (docs/specs/KIOSK_MODE.md §8). The API sends
+    # frame-ancestors with the app origins; no X-Frame-Options here (a location's add_header
+    # replaces the server's, so the other headers are repeated).
+    location ^~ /p/ {
+        add_header Strict-Transport-Security  "max-age=63072000; includeSubDomains" always;
+        add_header X-Content-Type-Options     "nosniff" always;
+        add_header Referrer-Policy            "no-referrer" always;
+        limit_req      zone=ratelimit_api burst=60 nodelay;
+        limit_req_status 429;
+        proxy_pass         http://api_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header   Host              \$host;
+        proxy_set_header   X-Real-IP         \$remote_addr;
+        proxy_set_header   X-Forwarded-For   \$proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 60s;
+    }
+
     location / {
         limit_req      zone=ratelimit_api burst=60 nodelay;
         limit_req_status 429;

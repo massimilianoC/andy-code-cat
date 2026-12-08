@@ -4,6 +4,7 @@ import type {
     BackgroundRunKind,
     BackgroundRunError,
     BackgroundRunInput,
+    BackgroundRunOrigin,
     BackgroundRunOutputs,
     BackgroundRunStatus,
     BackgroundRunTransitionPhase,
@@ -33,7 +34,9 @@ export interface RecordBackgroundRunTransition {
  * can no longer move it. Reads for users are always scoped by `userId` — an id alone finds nothing.
  */
 export interface BackgroundRunRepository {
-    create(input: { userId: string; projectId: string; kind: BackgroundRunKind; input: BackgroundRunInput }): Promise<BackgroundRun>;
+    create(input: { userId: string; projectId: string; kind: BackgroundRunKind; input: BackgroundRunInput; origin?: BackgroundRunOrigin }): Promise<BackgroundRun>;
+    /** Runs a kiosk started for one account of an owner (the editor's own progress view), newest first. */
+    listByKioskAuthor(ownerUserId: string, editorUserId: string, since: Date, limit: number): Promise<BackgroundRun[]>;
     findByIdForUser(id: string, userId: string): Promise<BackgroundRun | null>;
     listForUser(userId: string, limit: number): Promise<BackgroundRun[]>;
     /** New-project (vibe) runs of the user that are not terminal; workspace turns are not counted. */

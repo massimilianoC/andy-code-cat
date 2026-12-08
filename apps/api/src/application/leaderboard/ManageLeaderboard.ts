@@ -1,5 +1,5 @@
 import type { LeaderboardEntryDto, LeaderboardProjectSummaryDto, LeaderboardSubmitResultDto } from "@andy-code-cat/contracts";
-import type { LeaderboardEntry, LeaderboardScope } from "../../domain/entities/LeaderboardEntry";
+import type { LeaderboardEntry, LeaderboardEntrySource, LeaderboardScope } from "../../domain/entities/LeaderboardEntry";
 import type { LeaderboardRepository } from "../../domain/repositories/LeaderboardRepository";
 
 /** A board keeps its best entries only: storage stays bounded however long a console runs. */
@@ -22,8 +22,9 @@ export class ManageLeaderboard {
         return (await this.repository.top(scope, limit)).map(toLeaderboardEntryDto);
     }
 
-    async submit(scope: LeaderboardScope, input: { player: string; score: number }, topLimit: number): Promise<LeaderboardSubmitResultDto> {
-        const entry = await this.repository.create(scope, { player: input.player.trim(), score: input.score });
+    /** `source`: a guest's score from a kiosk (stored, never returned). */
+    async submit(scope: LeaderboardScope, input: { player: string; score: number }, topLimit: number, source?: LeaderboardEntrySource): Promise<LeaderboardSubmitResultDto> {
+        const entry = await this.repository.create(scope, { player: input.player.trim(), score: input.score }, source);
         const rank = await this.repository.rankOf(scope, entry);
         await this.repository.prune(scope, LEADERBOARD_ENTRIES_KEPT_PER_BOARD);
         const top = await this.top(scope, topLimit);
