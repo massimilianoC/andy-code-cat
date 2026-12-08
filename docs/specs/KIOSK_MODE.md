@@ -239,7 +239,8 @@ owner.
     guide's brand documents also reach the prefill.
   - **Tests:** end to end through a background run: brief and generation carry the guide's brief,
     notes and a `must_use` tagline.
-  - **Known limit:** a guide logo (`asset_ref`) is referenced by an authenticated download URL, as
-    user-scope logos already are today. Published sites need a public copy: to be solved with the
-    brand page.
+  - **Known defect, older than G2:** every brand logo (`asset_ref`, of any scope) enters the prompt as
+    an authenticated download URL (`/v1/…/brand-assets/{id}/download`, behind auth and sandbox), and
+    nothing rewrites it. An `<img>` in a published site cannot send the token, so the logo does not show.
+    Fix: give brand images a public media copy when they are used. To be done with the brand page.
 - **G2 UI** (Project Hub guide control, Arcade "Linee guida" selector) in progress.
