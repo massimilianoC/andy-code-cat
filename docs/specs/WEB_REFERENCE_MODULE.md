@@ -1,10 +1,12 @@
-# Web reference module — reading public web pages as style references (U0–U1)
+# Web reference module — reading public web pages as style references (U0–U2)
 
-Status: implemented (U0 guard, U1 capture + tokens + context block), not wired to any caller yet.
+Status: implemented (U0 guard, U1 capture + tokens + context block), wired into Vibe (U2, §7).
 **Not usable in production yet:** the browser capture refuses to run as root (Chrome would need
 `--no-sandbox`) and the API container runs as root. Production use waits for the isolated capturer
-(STYLE_FROM_URL.md §4) or a non-root container — both roadmap items. Until then a capture there
-returns `failed` with that reason.
+(STYLE_FROM_URL.md §4) or a non-root container — both roadmap items. Until then every link there is
+`unreadable` ("this server cannot render web pages yet… ask the user for a screenshot"): the static
+fetch still runs (walls and 4xx are detected), but tokens are computed styles, so the static HTML
+alone gives none. A Vibe run never fails because of it. To try the capture locally, see §8.
 Owning analysis: `STYLE_FROM_URL.md` (branch `docs/style-from-url`, §3 pipeline, §4 SSRF, §8 owner
 decisions). Earlier proposal: [WEB_REFERENCE_FETCH_SPEC.md](WEB_REFERENCE_FETCH_SPEC.md).
 
@@ -16,8 +18,8 @@ is treated the same, the user's own site or someone else's: it is **inspiration*
 logos, texts and images are never imported (owner decision, 2026-12-08).
 
 It can be called from a background-run step, awaited inside an HTTP request, or run in a test. It
-makes **no DB writes and no LLM call**. Persistence on `url_reference` assets, the vision style card,
-Vibe link chips and the run step are phase U2.
+makes **no DB writes and no LLM call**. Its Vibe caller (U2, §7) stores the result on `url_reference`
+assets; the vision style card is not built (still open).
 
 ## 2. API
 
@@ -101,8 +103,9 @@ dedicated worker (measured in the browser test), so a worker's WebSocket is boun
 public, validated, pinned destinations, counted in the 25 MB.
 
 **Sandbox: fail closed.** Chrome is never started with `--no-sandbox`. As root (where Chrome refuses
-to start sandboxed) the capture is refused with `WebCaptureError("browser")`, so the result is
-`failed`; no flag or setting re-enables it. (PuppeteerCaptureService, which renders only our own
+to start sandboxed) the capture is refused with `WebCaptureError("unavailable")` (also when no
+browser binary exists), so the result is `unreadable` with a reason that asks for a screenshot; no
+flag or setting re-enables it. (PuppeteerCaptureService, which renders only our own
 HTML, always passes `--no-sandbox`; this module does not follow it.)
 
 **Untrusted in-page result.** The extraction script runs in the page's own JavaScript world, which the
@@ -125,7 +128,8 @@ place of the page) are detected, never bypassed: status `unreadable`.
 - the browser path has no per-response 10 MB cap and no content-type allow-list (only the 25 MB total
   per URL); the static fetch has both;
 - a dedicated worker's WebSocket is not blocked (bounded by the proxy, see above);
-- per-user rate limits (20 URLs/day, one job at a time) belong to the caller in U2.
+- per-user rate limits: done by the U2 caller (§7): 30 readings per account per rolling 24 h, one
+  reading job at a time per account and process, 12 interactive requests per minute.
 
 ## 4. Capture and tokens (U1)
 
@@ -180,3 +184,55 @@ refusal, abort during launch, bounded close, one Chrome per process); prompt-inj
 instruction as a font name, CSS value or `lang`); a real-Chrome test of the whole module against a
 local fixture site (skipped, with a message, when no Chrome/Chromium binary is found or when running
 as root).
+
+## 7. Wiring in Vibe (U2, 2026-12-08)
+
+"Copia questo stile": when a Vibe prompt contains http(s) links, reading them is the first step
+(STYLE_FROM_URL.md §8). The server finds the links (`extractPromptUrls`, packages/contracts: in
+order, normalised, de-duplicated; the first 4 are read, the others are named as ignored).
+
+| Piece | Where | What |
+|---|---|---|
+| The step | `application/webReference/ReadProjectWebReferences.ts` | Per link: the project's `url_reference` asset (created through `AddUrlReference`, `styleRole: "inspiration"`); a stored `ready` reading, or one fetched in the last 24 h, is kept; else the owner's reading of the same link in another project in the last 24 h is copied (screenshots included); else the module reads it. Never throws because of a link. |
+| Storage | `ProjectAsset.webReference` (`project_assets`) | status, reason, `readAt`, `fetched` (went to the network: counts for the limit, may be reused), `reusedFromAssetId`, the module's result without buffers, and the three screenshots as project uploads (`IFileStorage.saveUpload`, `<assetId>-web-<kind>.jpg`; removed with the asset or the project). |
+| The block | `application/webReference/ResolveWebReferenceContext.ts` | `buildWebReferenceContext(assets, projectId)`: the project's read references (latest 4), rendered by `renderWebReferencesContext`. One resolver, the same text to the brief and to every generation (PP-025). It never fetches. |
+| Background run | `VibeBackgroundRunSteps` `reading_links` (first step) | The step with the run's signal; `outputs.webReferences` (shown on the run's notification). |
+| Interactive | `POST /v1/vibecore/read-links` `{ prompt, projectId }` | The step awaited, bounded at 45 s; per-link `{ url, host, status, reason, assetId, source }`. The composer shows "Sto leggendo il sito…", then per link "letto" or "non leggibile: allega uno screenshot". |
+| Brief | `VibePrefillStage` | Calls the step again (bounded, a no-op when stored), then the block, appended after GUIDELINES in the prefill system prompt. Not for the title-and-story proposal. |
+| Generation | `ResolvePromptExecution` | The block inside the style block C, after GUIDELINES, from the assets the resolver already lists. |
+
+Limits of the caller: 4 links per prompt; 30 readings per account per rolling 24 h (stored and
+reused readings do not count; a link over the limit is stored `failed` with the reason); one reading
+job at a time per account and process; 12 `read-links` requests per account per minute. A link the
+caller's abort or timeout left unread is stored `failed` with `fetched: false`: not counted, not
+reused, read again by the next step.
+
+Not in U2: the vision style card (STYLE_FROM_URL.md §3 step 5), the Brand page (U3), multi-page
+reading (U4), an explicit "read again" button, and reading `url_reference` assets added by hand in
+the Hub (only links in a Vibe prompt are read).
+
+## 8. Trying the capture locally
+
+The dev stack runs api and worker as root, so the capture refuses Chrome and every link is
+`unreadable`. `docker-compose.webcapture.yml` is an opt-in dev override that runs those two services
+as the image's non-root user (`node`) without Docker's seccomp filter (Chrome's sandbox needs user
+namespaces). The root refusal is unchanged; the deploy compose file is not touched.
+
+```
+npm run local:dev:webcapture      # recreates only api and worker
+docker exec andy-code-cat-api id -u   # 1000
+```
+
+- **Linux hosts:** files the root containers already wrote under `./data` belong to root; give them to
+  uid 1000 first (`sudo chown -R 1000:1000 data/uploads data/workspaces data/exports`), or uploads fail.
+  Docker Desktop on macOS maps bind mounts and needs nothing.
+- **Apple Silicon (arm64) — known blocker, measured 2026-12-08:** with this override Chrome starts
+  sandboxed as `node`, but Alpine's Chromium 158 on arm64 crashes its GPU process inside Chrome's own
+  seccomp-bpf sandbox (`syscall nr=0x11f`, pwritev2; "GPU process isn't usable"), so captures end
+  `failed` ("Attempted to use detached Frame"). Only `--disable-gpu-sandbox` avoided it in a probe;
+  the module does not pass it (a weaker capture posture is the owner's decision, not a dev setting).
+  The same sandboxed, non-root screenshot works on amd64 Alpine Chromium (probe under emulation), so
+  this is an arm64 dev-machine issue, not a production one. Until decided, try the capture on arm64
+  with the API run on the host (`npm run dev:api`, Chrome installed), where the real-Chrome test
+  passes, or on an amd64 machine with the override.
+- Back to the default dev stack: `npm run local:dev:restart:api && docker compose up -d --no-deps worker`.
