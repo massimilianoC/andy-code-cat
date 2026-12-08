@@ -14,6 +14,12 @@ describe("publishedFrameAncestors", () => {
         expect(publishedFrameAncestors(undefined)).toBe("'self'");
         expect(publishedFrameAncestors("javascript:alert(1), not a url, ftp://x.test")).toBe("'self'");
     });
+
+    it("outside production, with no app origin, lets the local app frame published pages", () => {
+        expect(publishedFrameAncestors("*", "development")).toBe("'self' http://localhost:* http://127.0.0.1:*");
+        expect(publishedFrameAncestors("*", "production")).toBe("'self'");
+        expect(publishedFrameAncestors("https://app.example.test", "development")).toBe("'self' https://app.example.test");
+    });
 });
 
 describe("paletteColors", () => {

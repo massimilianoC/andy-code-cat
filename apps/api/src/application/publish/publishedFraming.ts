@@ -5,9 +5,10 @@
  * could overlay it (clickjacking).
  *
  * The app origins are CORS_ORIGIN's entries, the one list of the app's origins the API already
- * trusts. CORS_ORIGIN="*" (local development) names none: only same-origin framing is allowed.
+ * trusts. CORS_ORIGIN="*" names none: only same-origin framing is allowed, except outside production,
+ * where the local app (another port of localhost) may frame them, so a kiosk works in development.
  */
-export function publishedFrameAncestors(corsOrigin: string | undefined): string {
+export function publishedFrameAncestors(corsOrigin: string | undefined, nodeEnv?: string): string {
     const origins = (corsOrigin ?? "")
         .split(",")
         .map((entry) => entry.trim())
@@ -21,5 +22,8 @@ export function publishedFrameAncestors(corsOrigin: string | undefined): string 
             }
         })
         .filter((origin): origin is string => origin !== null);
-    return ["'self'", ...new Set(origins)].join(" ");
+    const localDev = origins.length === 0 && nodeEnv !== undefined && nodeEnv !== "production"
+        ? ["http://localhost:*", "http://127.0.0.1:*"]
+        : [];
+    return ["'self'", ...new Set(origins), ...localDev].join(" ");
 }
