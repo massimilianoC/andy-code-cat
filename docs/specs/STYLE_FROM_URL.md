@@ -114,8 +114,7 @@ headless browser resolves DNS and follows sub-requests by itself.
 - **Someone else's site → inspiration only:** palette, typography, rhythm, layout patterns. Logos,
   images and texts are not imported, and the generation prompt says so ("do not reproduce names,
   logos, texts or images of the reference").
-- **The user's own brand → import.** A checkbox, "è il mio sito / ho i diritti", lets logo, tagline,
-  contacts and texts become brand assets.
+- ~~The user's own brand → import~~ — dropped by the owner (§8): every URL is inspiration.
 - **Never produce a look-alike** of a third-party site (phishing risk): the inspiration instruction
   also asks for an original composition. The publish-side checks already in place stay the backstop.
 
@@ -146,14 +145,22 @@ The existing brand UI is the base; nothing becomes brand without the user's clic
 
 U3 pairs with kiosk G2: the guide project's brand is exactly what the Brand page writes.
 
-## 8. Decisions for the owner
+## 8. Decisions (owner, 2026-12-08)
 
-1. Third-party sites: inspiration only, nothing imported (recommended)?
-2. Import of logo and texts only with the "my site" declaration (recommended)?
-3. MVP: only the pasted pages, no crawling (recommended)?
-4. Fetcher isolated on its own egress-only network via IT-Manager (recommended), or the in-code guard
-   only for the first tests on localhost?
-5. Cost: one vision call per URL (estimate €0.01–0.03), charged to the user like the image analysis?
+1. **Same treatment for every URL.** The user's own site or someone else's, it is always *inspiration*
+   from public web pages: there is no "my site" declaration, and the "import" path of §5 is dropped.
+   Logos, texts and images of a page are never imported. The user uploads their own logo as a brand
+   asset, as today.
+2. **Extract what is reasonably possible, without overdoing it:** style, text style (tone, typography),
+   CSS tokens, images (as references), brand colours, structure.
+3. **Vibe:** when the prompt contains links, reading them is the first step of the run, right away.
+4. **One reusable module** (`ReadWebReference`), callable in a background run step, awaited in a
+   request, or synchronously. Its output is context + directives for the model, like an analysed
+   attachment: it can add context to a brief, compile sections, or guide a single edit.
+5. Still open: fetcher isolation on office-01 (IT-Manager), and the cost of the vision call per URL.
+
+**Work started 2026-12-08:** U0–U1 (guard, static fetch, capture, tokens, context block) on
+`feat/style-from-url`.
 
 ## 9. Input from llmserver (2026-12-08)
 
