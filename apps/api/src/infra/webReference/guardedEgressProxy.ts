@@ -122,18 +122,26 @@ export async function startGuardedEgressProxy(options: { pins: GuardPins; maxTra
                 for (const name of HOP_BY_HOP) delete responseHeaders[name];
                 res.writeHead(upstreamRes.statusCode ?? 502, responseHeaders);
                 upstreamRes.on("data", (chunk: Buffer) => count(chunk.length));
+                upstreamRes.on("error", () => res.destroy());
                 upstreamRes.pipe(res);
             });
             upstream.on("timeout", () => upstream.destroy());
             upstream.on("error", () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+            req.on("error", () => upstream.destroy());
+            res.on("error", () => upstream.destroy());
             req.pipe(upstream);
         })().catch(() => { if (!res.headersSent) res.writeHead(502); res.end(); });
     });
 
     server.on("connection", (socket: net.Socket) => track(socket));
+    server.on("clientError", (_error, socket) => socket.destroy());
 
     // HTTPS (and anything else Chrome tunnels): "CONNECT host:443".
     server.on("connect", (req: http.IncomingMessage, client: net.Socket, head: Buffer) => {
+        // The tunnel's socket leaves the HTTP server's care here: without a listener, a browser that
+        // drops it while the name is checked would throw ECONNRESET out of the process.
+        let upstreamSocket: net.Socket | undefined;
+        client.on("error", () => upstreamSocket?.destroy());
         void (async () => {
             const authority = parseAuthority(req.url ?? "");
             if (!authority || stats.transferCapReached) {
@@ -146,7 +154,9 @@ export async function startGuardedEgressProxy(options: { pins: GuardPins; maxTra
                 client.end("HTTP/1.1 403 Forbidden\r\n\r\n");
                 return;
             }
+            if (client.destroyed) return;
             const upstream = track(net.connect({ host: verdict.address, port: authority.port, family: verdict.family }));
+            upstreamSocket = upstream;
             upstream.setTimeout(CONNECT_TIMEOUT_MS, () => upstream.destroy());
             upstream.once("connect", () => {
                 upstream.setTimeout(0);
@@ -157,7 +167,6 @@ export async function startGuardedEgressProxy(options: { pins: GuardPins; maxTra
                 client.pipe(upstream);
             });
             upstream.on("error", () => client.destroy());
-            client.on("error", () => upstream.destroy());
             client.on("close", () => upstream.destroy());
         })().catch(() => client.destroy());
     });
