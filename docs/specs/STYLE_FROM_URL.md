@@ -78,12 +78,12 @@ cheaper in tokens, generalises better, and copies no one's code.
 
 ## 4. Security: SSRF first
 
-The worker on office-01 can reach the stack's internal network (MongoDB), the `llm` network (Ollama)
-and, through the host, the office LAN. A pasted URL like `http://mongodb:27017`, `http://192.168.1.1`
+The worker on the production server can reach the stack's internal network (MongoDB), the `llm` network (Ollama)
+and, through the host, the office LAN. A pasted URL like `http://mongodb:27017`, `http://192.168.0.1`
 or a cloud metadata address must never be fetched. The guard alone in Node is not enough, because the
 headless browser resolves DNS and follows sub-requests by itself.
 
-- **Isolation (recommended, needs IT-Manager):** a dedicated `fetcher` container on an egress-only
+- **Isolation (recommended, needs the infrastructure operator):** a dedicated `fetcher` container on an egress-only
   network: internet yes, no `interna`, no `llm`, RFC 1918 / loopback / link-local / CGNAT / metadata
   blocked by firewall. The worker sends it a job and gets files back.
 - **Guard in code (always, also as a second layer):**
@@ -137,7 +137,7 @@ The existing brand UI is the base; nothing becomes brand without the user's clic
 
 | Phase | Content | Size |
 |---|---|---|
-| U0 | URL guard + tests with hostile URLs; fetcher isolation with IT-Manager | 1–2 d |
+| U0 | URL guard + tests with hostile URLs; fetcher isolation with the infrastructure operator | 1–2 d |
 | U1 | Capture service + deterministic tokens + outline, tested on local fixture pages | 2–3 d |
 | U2 | `url_reference` enrichment (vision style card, ledger), Vibe chips, run wait, Layer D | 2–3 d |
 | U3 | Brand page: proposal → brand assets (user scope and guide project) | 3 d |
@@ -157,7 +157,7 @@ U3 pairs with kiosk G2: the guide project's brand is exactly what the Brand page
 4. **One reusable module** (`ReadWebReference`), callable in a background run step, awaited in a
    request, or synchronously. Its output is context + directives for the model, like an analysed
    attachment: it can add context to a brief, compile sections, or guide a single edit.
-5. Still open: fetcher isolation on office-01 (IT-Manager), and the cost of the vision call per URL.
+5. Still open: fetcher isolation on the production server (infrastructure operator), and the cost of the vision call per URL.
 
 **Work started 2026-12-08:** U0–U1 (guard, static fetch, capture, tokens, context block) on
 `feat/style-from-url`.

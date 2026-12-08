@@ -119,7 +119,7 @@ Bot walls and challenges (Cloudflare, DataDome, PerimeterX, Imperva, Sucuri, DDo
 place of the page) are detected, never bypassed: status `unreadable`.
 
 **Still open:**
-- the isolated egress-only capturer container (STYLE_FROM_URL.md §4, IT-Manager) or a non-root API
+- the isolated egress-only capturer container (STYLE_FROM_URL.md §4, infrastructure operator) or a non-root API
   container: until one exists, the capture cannot run in production (see the status line);
 - robots.txt is not read: a courtesy for single pasted URLs in U1, required for the multi-page follow (U4);
 - the browser path has no per-response 10 MB cap and no content-type allow-list (only the 25 MB total
