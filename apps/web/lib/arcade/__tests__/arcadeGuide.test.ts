@@ -15,12 +15,13 @@ function memoryStorage() {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("Arcade guidelines", () => {
-    it("offers the owner's projects without a guide of their own, games excluded", () => {
+    it("offers the owner's projects without a guide of their own, games and leftover drafts excluded", () => {
         const options = arcadeGuideOptions([
-            { id: "site" },
-            { id: "game", presetId: ARCADE_GAME_PRESET_IDS[0] },
-            { id: "child", parentProjectId: "site" },
-            { id: "deck", presetId: "slide_deck" },
+            { id: "site", name: "Forno Rossi" },
+            { id: "game", name: "Snail", presetId: ARCADE_GAME_PRESET_IDS[0] },
+            { id: "child", name: "Figlio", parentProjectId: "site" },
+            { id: "deck", name: "Slide", presetId: "slide_deck" },
+            { id: "draft", name: "Vibe draft — Create an original arcade videogame" },
         ]);
         expect(options.map((p) => p.id)).toEqual(["site", "deck"]);
     });

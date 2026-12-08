@@ -236,8 +236,11 @@ export function saveArcadeModel(ref: ModelRef | null): void {
  * and brand the game inherits. Any live project of the owner without a guide of its own (the server
  * refuses a guide that has one), except the games themselves.
  */
-export function arcadeGuideOptions<T extends { id: string; presetId?: string; parentProjectId?: string }>(projects: readonly T[]): T[] {
-    return guideCandidates(projects).filter((project) => !isArcadeProject(project));
+/** Drafts a Vibe or Sorprendimi request left behind ("Vibe draft — …"): never a guide worth offering. */
+const VIBE_DRAFT_NAME = /^Vibe draft — /;
+
+export function arcadeGuideOptions<T extends { id: string; name: string; presetId?: string; parentProjectId?: string }>(projects: readonly T[]): T[] {
+    return guideCandidates(projects).filter((project) => !isArcadeProject(project) && !VIBE_DRAFT_NAME.test(project.name));
 }
 
 export const ARCADE_GUIDE_KEY = "andy-arcade-guide";
