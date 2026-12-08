@@ -363,7 +363,7 @@ export function createPublishRoutes() {
         "font-src 'self' data: https:; " +
         "connect-src 'self' https:; " +
         "frame-src 'self' https:; " +
-        `frame-ancestors ${publishedFrameAncestors(env.CORS_ORIGIN)};`;
+        `frame-ancestors ${publishedFrameAncestors(env.CORS_ORIGIN, env.NODE_ENV)};`;
 
     // One serving path for both public addresses of a site: /p/{publishId}/ and /{slug}/.
     // The slug router only translates its slug to the live deployment's publishId; suspension
