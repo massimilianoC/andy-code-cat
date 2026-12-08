@@ -24,7 +24,7 @@ import type { ProjectAssetRepository } from "../../domain/repositories/ProjectAs
 import type { WebReferenceResult } from "../../domain/webReference/WebReference";
 import type { IFileStorage } from "../../infra/storage/IFileStorage";
 import type { AddUrlReference } from "../use-cases/AddUrlReference";
-import { ABORTED_REASON, type ReadWebReference } from "./ReadWebReference";
+import { ABORTED_REASON, CAPTURE_UNAVAILABLE_REASON, type ReadWebReference } from "./ReadWebReference";
 
 /** A reading is reused for this long, per URL and owner (STYLE_FROM_URL.md §3 step 6). */
 export const WEB_REFERENCE_REUSE_MS = 24 * 60 * 60 * 1000;
@@ -113,12 +113,16 @@ export class ReadProjectWebReferences {
                     rawData: { url, styleRole: "inspiration", descriptionText: "Style reference from the Vibe prompt" },
                 });
             const stored = asset.webReference;
-            if (stored && (stored.status === "ready" || (stored.fetched && new Date(stored.readAt).getTime() >= since.getTime()))) {
+            // A page this server could not render says nothing about the site: never reused, so the
+            // link is read again once the capture works (it still counts toward the daily limit).
+            const reusable = (reading: ProjectAssetWebReference | undefined) => Boolean(reading)
+                && reading!.reason !== CAPTURE_UNAVAILABLE_REASON;
+            if (stored && reusable(stored) && (stored.status === "ready" || (stored.fetched && new Date(stored.readAt).getTime() >= since.getTime()))) {
                 outcomes.set(url, this.outcome(url, asset.id, stored, "stored"));
                 continue;
             }
             const recent = await this.deps.assets.findLatestWebReading(userId, url, since, asset.id);
-            if (recent?.webReference) {
+            if (recent?.webReference && reusable(recent.webReference)) {
                 const copy = await this.copyReading(recent, asset, input);
                 outcomes.set(url, this.outcome(url, asset.id, copy, "reused"));
                 continue;

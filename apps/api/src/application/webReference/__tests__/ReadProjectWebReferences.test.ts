@@ -159,6 +159,18 @@ describe("ReadProjectWebReferences — the Vibe link-reading step", () => {
         expect(block).toContain("Do not invent its style.");
     });
 
+    it("a page this server could not render is read again next time, not reused", async () => {
+        const reason = "this server cannot render web pages yet (browser capture unavailable), so the style was not measured; ask the user for a screenshot";
+        let capture = false;
+        const { useCase, assets, readerCalls } = setup({ reader: async (input) => input.urls.map((url) => capture ? readyResult(url) : failedResult(url, "unreadable", reason)) });
+        await useCase.execute({ userId: USER, projectId: "p1", prompt: "https://studio.example/" });
+        capture = true;
+        const { references } = await useCase.execute({ userId: USER, projectId: "p1", prompt: "https://studio.example/" });
+        expect(readerCalls).toHaveLength(2);
+        expect(references[0]).toMatchObject({ status: "ready", source: "read" });
+        expect(assets).toHaveLength(1);
+    });
+
     it("a reader that throws leaves every link failed, uncounted, and the step resolves", async () => {
         const { useCase, assets } = setup({ reader: async () => { throw new Error("boom"); } });
         const { references } = await useCase.execute({ userId: USER, projectId: "p1", prompt: "https://studio.example/" });
