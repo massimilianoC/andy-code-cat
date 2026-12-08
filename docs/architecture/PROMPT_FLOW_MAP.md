@@ -76,6 +76,9 @@ Beyond the expected list:
   (`application/webReference/ResolveWebReferenceContext.ts`), into the STYLE REFERENCE block; the
   same text goes to the brief (row 2) and to every generation (rows 5–8, inside the style block C).
   No new builder, model routing, journal or ledger: the two existing flows carry it (PP-024/PP-025).
+  Where no browser can run (production today), the tokens come from the site's declared CSS and the
+  block says so ("read from its HTML and CSS without rendering it (approximate)"); measured tokens
+  read "by painted area". Same block, same resolver, same position.
 - **Orphan endpoint that accepts a client cost.** `PATCH …/messages/:messageId/tasks/:taskId`
   writes `ResourceType.LLM_BACKGROUND` with `precomputedTotalEur` taken from the request body
   (`conversationRoutes.ts:189-194`). No web caller was found.
