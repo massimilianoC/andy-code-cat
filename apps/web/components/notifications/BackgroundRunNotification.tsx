@@ -99,6 +99,9 @@ export function BackgroundRunNotificationBody({ run }: { run: BackgroundRunDto }
         }
     }
 
+    const accessToken = run.webReferences?.some((reference) => reference.summary?.hasScreenshot) ? getAccessToken() : null;
+    const linkAccess = accessToken ? { token: accessToken, projectId: run.projectId } : undefined;
+
     if (active) {
         const stepLabel = progress.step ? t(`notifications.backgroundRun.steps.${progress.step}`) : "";
         return (
@@ -109,7 +112,7 @@ export function BackgroundRunNotificationBody({ run }: { run: BackgroundRunDto }
                         : t("notifications.backgroundRun.step", { number: progress.stepNumber, total: backgroundRunStepCount(run.kind), label: stepLabel })}
                     {run.cancelRequested ? ` · ${t("notifications.backgroundRun.cancelling")}` : ""}
                 </div>
-                {run.webReferences && <WebReferenceStatusList references={run.webReferences} />}
+                {run.webReferences && <WebReferenceStatusList references={run.webReferences} access={linkAccess} />}
                 <progress
                     value={progress.percent}
                     max={100}
@@ -150,9 +153,9 @@ export function BackgroundRunNotificationBody({ run }: { run: BackgroundRunDto }
         return (
             <div className="mt-1">
                 <div className="text-xs text-muted-foreground">{t(run.kind === "turn" ? "notifications.backgroundRun.turnDone" : "notifications.backgroundRun.done")}</div>
-                {/* A link that could not be read did not stop the run: say so, with the next step. */}
-                {run.webReferences?.some((reference) => reference.status !== "ready") && (
-                    <WebReferenceStatusList references={run.webReferences} className="mt-1" />
+                {/* What each link gave, or why it could not be read (the run did not stop for it). */}
+                {run.webReferences && run.webReferences.length > 0 && (
+                    <WebReferenceStatusList references={run.webReferences} className="mt-1" access={linkAccess} />
                 )}
                 <NotificationLinks links={links} />
                 {slug && slugState.status !== "saved" && (

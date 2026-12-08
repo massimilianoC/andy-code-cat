@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { addUrlReference, listProjectAssets, uploadProjectAsset, type ProjectAssetDto } from "@/lib/api";
 import { AssetThumb } from "./AssetThumb";
+import { HubWebReferences } from "@/components/web-reference/HubWebReferences";
 
 const UPLOAD_ACCEPT =
     "image/*,application/pdf,text/*,application/json,.docx,.doc,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.rtf,application/rtf,.odt,application/vnd.oasis.opendocument.text,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,.pptx,.ppt,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-powerpoint";
@@ -147,6 +148,15 @@ export function HubMediaTab({ projectId, token, active, onPick, onAssetsChanged 
                     <Button size="sm" onClick={handleAddUrl} disabled={!urlInput.trim()}>{t("config.media.add")}</Button>
                     <Button size="sm" variant="ghost" onClick={() => { setUrlPanelOpen(false); setUrlInput(""); setUrlLabel(""); }}>{t("config.media.cancel")}</Button>
                 </div>
+            ) : null}
+
+            {!loading && (filter === "all" || filter === "url_reference") ? (
+                <HubWebReferences
+                    assets={assets}
+                    token={token}
+                    projectId={projectId}
+                    onRead={(assetId, summary) => handleAssetUpdate(assetId, { webReference: summary })}
+                />
             ) : null}
 
             {loading ? (

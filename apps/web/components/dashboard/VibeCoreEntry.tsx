@@ -330,6 +330,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
     const [serverWarnings, setServerWarnings] = useState<string[]>([]);
     /** The prompt's links as the reading step left them (STYLE_FROM_URL.md §8), shown while the brief is written. */
     const [linkStatuses, setLinkStatuses] = useState<WebReferenceOutcomeDto[]>([]);
+    const [linkProjectId, setLinkProjectId] = useState<string | null>(null);
     const [isDragOver, setIsDragOver] = useState(false);
     const [providersCatalog, setProvidersCatalog] = useState<LlmProviderCatalogDto[]>([]);
     // New interface: the composer row stays on one line (see the bottom row below).
@@ -679,6 +680,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
         setErrorDetails(null);
         setServerWarnings([]);
         setLinkStatuses([]);
+        setLinkProjectId(null);
         let createdProjectId: string | null = null;
         let handoffCompleted = false;
         const linkWarnings: string[] = [];
@@ -793,6 +795,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                 const read = await readVibeLinks(token, { projectId, prompt: prompt.trim() }).catch(() => null);
                 if (read) {
                     setLinkStatuses(read.references);
+                    setLinkProjectId(projectId);
                     for (const reference of read.references.filter((r) => r.status !== "ready")) {
                         linkWarnings.push(t("vibecore.links.unreadableWarning", { host: reference.host ?? reference.url }));
                     }
@@ -1360,7 +1363,11 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
 
                 {/* The prompt's links as read, while the brief is written (STYLE_FROM_URL.md §8). */}
                 {isLoading && linkStatuses.length > 0 && (
-                    <WebReferenceStatusList references={linkStatuses} className="mt-3 items-center" />
+                    <WebReferenceStatusList
+                        references={linkStatuses}
+                        className="mx-auto mt-3"
+                        access={token && linkProjectId ? { token, projectId: linkProjectId } : undefined}
+                    />
                 )}
 
                 {/* Loading hints — 3 pulsing dots + cycling keyword phrase */}
