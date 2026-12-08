@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildGuidelinesBlock, ResolveGuideContext } from "../ResolveGuideContext";
+import { buildGuidelinesBlock, guideBriefText, ResolveGuideContext, withGuideStyle } from "../ResolveGuideContext";
+import { buildCanonicalGenerationBrief } from "../../prompting/buildCanonicalGenerationBrief";
 import { ResolveBrandContext } from "../../use-cases/ResolveBrandContext";
 
 const moodboard = (fields: Record<string, unknown>) => ({ id: "m", projectId: "g", userId: "u", inheritFromUser: false, createdAt: new Date(), updatedAt: new Date(), ...fields });
@@ -17,6 +18,47 @@ describe("buildGuidelinesBlock", () => {
         expect(block).toContain("Audience: famiglie");
         expect(block).toContain("Style notes: pixel art");
         expect(block).toContain("Era / Movement:");
+    });
+});
+
+describe("a guide made with Vibe (structured brief)", () => {
+    const brief = buildCanonicalGenerationBrief({
+        businessName: "Forno Rossi",
+        presetId: "landing",
+        primaryGoal: "Vendere torte su ordinazione con un modulo di prenotazione",
+        audience: "Famiglie di Bologna",
+        contentStructure: "Hero, menu delle torte, prenotazione, contatti",
+        visualDirection: "Pixel art calda, toni crema e mattone",
+        tone: "affettuoso",
+        primaryCta: "Prenota la tua torta",
+        styleAttributes: ["retro"],
+    } as never).content;
+
+    it("passes on identity and style only, never the guide's own content, CTA or structure", () => {
+        const text = guideBriefText(brief);
+        expect(text).toContain("Brand: Forno Rossi");
+        expect(text).toContain("Famiglie di Bologna");
+        expect(text).toContain("Pixel art calda");
+        expect(text).toContain("affettuoso");
+        expect(text).not.toMatch(/Prenota la tua torta|menu delle torte|modulo di prenotazione|PROJECT BRIEF|landing/);
+    });
+
+    it("keeps a plain brief, bounded; drops the CTA from style notes", () => {
+        expect(guideBriefText("Sempre Briciola")).toBe("Sempre Briciola");
+        expect(guideBriefText("x".repeat(5000)).length).toBeLessThanOrEqual(1201);
+        const block = buildGuidelinesBlock("G", moodboard({ styleNotes: "Pixel art — CTA: Prenota ora" }) as never);
+        expect(block).toContain("Style notes: Pixel art");
+        expect(block).not.toContain("Prenota");
+    });
+});
+
+describe("withGuideStyle (image prompts)", () => {
+    it("fills the project's empty style fields from the guide, never its brief", () => {
+        const guide = moodboard({ projectBrief: "Sito del forno", visualTags: ["pixel"], styleNotes: "toni crema" }) as never;
+        const merged = withGuideStyle(moodboard({ projectBrief: "Gioco", paletteTags: ["neon"] }) as never, guide);
+        expect(merged).toMatchObject({ projectBrief: "Gioco", visualTags: ["pixel"], paletteTags: ["neon"], styleNotes: "toni crema" });
+        expect(withGuideStyle(null, guide)?.projectBrief).toBeUndefined();
+        expect(withGuideStyle(null, null)).toBeNull();
     });
 });
 

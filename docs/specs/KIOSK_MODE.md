@@ -1,6 +1,7 @@
 # KIOSK — one foundation for Arcade and every hosted experience (analysis, 2026-12-07)
 
-> Status: **analysis and proposal**, no code yet. Owner's brief of 2026-12-07, revised the same day
+> Status: **analysis, partly built**: G1 (generator engine) and G2 (guide project) exist, see §11;
+> the kiosk itself (G3) is not built yet. Owner's brief of 2026-12-07, revised the same day
 > ("three roles only; reuse every existing engine; Arcade is a kiosk, the leaderboard does not define
 > it; minimal MVP, compromises accepted"). It answers the ROADMAP item "KIOSK mode".
 > Related: [ARCADE_MODE_MVP.md](ARCADE_MODE_MVP.md), [ARCADE_LIBRARY_REVIEW.md](ARCADE_LIBRARY_REVIEW.md),
@@ -130,8 +131,12 @@ A kiosk points to a **guide project** (`guideProjectId`), an ordinary project th
 existing Project Hub: brief, moodboard (style tags, `styleNotes`, `targetBusiness`), project-scope
 brand assets (logo, palette, fonts, phrases), preset. Nothing new to design or to maintain on the UI.
 
-Every project created inside the kiosk gets `parentProjectId = guideProjectId`, and the resolvers
-gain one step:
+Every project created inside the kiosk gets `parentProjectId = guideProjectId`. The table below is
+the first design; **as built (G2, §11)** the moodboard is not merged into the project's: the guide adds
+its own GUIDELINES block after the project's STYLE CONTEXT, and image prompts take the guide's style
+only where the project's moodboard is silent. The guide's brief passes on identity and style only.
+
+First design:
 
 | Resolver | Today | With a parent |
 |---|---|---|
@@ -189,8 +194,8 @@ Option { id, label{it,en}, prompt?,              // content: a prompt line
 - Background runs take `presetId`: it is set on the project at start (unknown → 400 `UNKNOWN_PRESET`),
   the classification step asks no model, and the brief cannot change it.
 - The Arcade's genres carry no `presetId` yet, on purpose: the classifier also reads the style reel
-  (low-poly 3D → `game3d`), so pinning by genre alone would change which preset some games get. Decide
-  it with G2.
+  (low-poly 3D → `game3d`), so pinning by genre alone would change which preset some games get. Decided
+  2026-12-08 (§10): genres stay unpinned.
 - Still open from §9.2: `origin.generatorId` on runs (the shell still recognises its runs by the
   prompt prefix), and style tags written to the moodboard.
 
@@ -234,9 +239,23 @@ owner.
   - **Data:** `Project.parentProjectId`, same owner, one level (`GUIDE_NOT_FOUND`, `GUIDE_INVALID`,
     `GUIDE_NESTED`). It can be set on create, by PATCH (set or clear), at run start and at prefill.
   - **Guidelines:** `ResolveGuideContext` turns the guide's moodboard into a GUIDELINES block, read by
-    the brief (light proposal included) and by every generation.
+    the brief (light proposal included) and by every page generation. The block is bounded (brief and
+    notes ≤ 1,200 characters each). From a guide made with Vibe (a structured "# PROJECT BRIEF") only
+    the brand name, audience, visual direction, style and exclusions pass; its request, goal, structure,
+    content, functions, CTA and contacts are that site's own and stay there. "CTA: …" is dropped from
+    the notes too.
+  - **Images:** AI image prompts read the project's moodboard with the guide's style tags and notes
+    filling the fields the project leaves empty (`withGuideStyle`); never the guide's brief. Image idea
+    suggestion and prompt optimisation read only what that packet carries.
   - **Brand chain:** platform → user → guide → project, with the guide's entries marked `Guide`. The
-    guide's brand documents also reach the prefill.
+    guide's brand documents reach the brief and the generation; the light proposal does not wait for
+    them (it sends no document layer).
+  - **Prefill:** the guide is checked before a draft is created (a refused guide leaves no draft);
+    `parentProjectId: null` clears the guide of the draft passed in, so a new Sorprendimi proposal
+    without a guide is not written under the previous one.
+  - **Guards:** a project that is someone's guide cannot be discarded as a pending draft
+    (`PROJECT_IS_GUIDE`, 409). Deleting a guide from the dashboard is allowed; its children keep
+    working without guidelines (no warning yet: to add with the kiosk).
   - **Tests:** end to end through a background run: brief and generation carry the guide's brief,
     notes and a `must_use` tagline.
   - **Known defect, older than G2:** every brand logo (`asset_ref`, of any scope) enters the prompt as
@@ -253,4 +272,6 @@ owner.
     dropped when that project is gone. Sent as `parentProjectId` to the Sorprendimi prefill and to the
     run start, retry included. When "Nessuna" is chosen after a proposal had a guide, the draft's guide
     is cleared before Crea.
-  - **Helpers:** `apps/web/lib/projectGuide.ts`, `arcadeGuideOptions` in `arcadeRecipe.ts`, with tests.
+  - **Helpers:** `apps/web/lib/projectGuide.ts` (leftover "Vibe draft — …" projects are never offered,
+    in the Hub nor in the Arcade), `arcadeGuideOptions` in `arcadeRecipe.ts`, with tests.
+  - **Known limits:** the select is not reachable with a gamepad; "Riprova" uses the guide selected now.

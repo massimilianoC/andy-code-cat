@@ -202,7 +202,7 @@ export class ResolvePromptExecution {
         // The enrichment content is functional to this generation, so in-flight (pending)
         // analyses are AWAITED (bounded) — never treated as fire-and-forget.
         const brandDocuments = await this.resolveBrandDocumentContext
-            .execute({ userId: input.userId, projectId: input.projectId, waitForPendingMs: BRAND_DOC_WAIT_FOR_PENDING_MS })
+            .execute({ userId: input.userId, projectId: input.projectId, guideProjectId: guide?.guideProjectId, waitForPendingMs: BRAND_DOC_WAIT_FOR_PENDING_MS })
             .catch(() => []);
         const brandDocumentLayer = buildBrandDocumentLayerD(brandDocuments);
         const remainingLayerDBudget = Math.max(0, env.ENRICHMENT_LAYER_D_MAX_CHARS - brandDocumentLayer.length);

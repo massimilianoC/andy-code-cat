@@ -510,6 +510,28 @@ describe("background run — the Vibe flow carried by the worker", () => {
             expect(cleared.body.project.parentProjectId).toBeUndefined();
         });
 
+        it("the prefill checks the guide before making a draft, and null clears it on the same draft", async () => {
+            stubProvider();
+            const db = await getDb();
+            const drafts = async () => db.collection("projects").countDocuments({ ownerUserId: new ObjectId(kiosk), name: /^Vibe draft/ });
+            const child = await request(app).post("/v1/projects").set("Authorization", auth()).send({ name: "Figlio", parentProjectId: guideId });
+            const prefill = (body: Record<string, unknown>) => request(app).post("/v1/vibecore/prefill").set("Authorization", auth())
+                .send({ prompt: "Un gioco arcade con i dolci che cadono", generationMode: "auto", uiLanguage: "it", variant: "proposal", ...body });
+
+            const before = await drafts();
+            const refused = await prefill({ parentProjectId: child.body.project.id });
+            expect(refused.body.code).toBe("GUIDE_NESTED");
+            expect(await drafts()).toBe(before);
+
+            const first = await prefill({ parentProjectId: guideId });
+            const draftId = first.body.projectId as string;
+            expect(draftId).toBeTruthy();
+            expect(await drafts()).toBe(before + 1);
+            expect((await db.collection("projects").findOne({ _id: new ObjectId(draftId) }))?.parentProjectId).toBe(guideId);
+            await prefill({ projectId: draftId, parentProjectId: null });
+            expect((await db.collection("projects").findOne({ _id: new ObjectId(draftId) }))?.parentProjectId).toBeUndefined();
+        });
+
         it("a run started with the guide: the brief and the generation carry its guidelines and its brand", async () => {
             const res = await request(app).post("/v1/background-runs").set("Authorization", auth())
                 .send({ prompt: "Un gioco arcade per il forno, con i dolci che cadono dal cielo", uiLanguage: "it", parentProjectId: guideId });

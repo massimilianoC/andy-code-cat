@@ -131,7 +131,7 @@ const asGeneratorOption = (option: ArcadeOption): GeneratorOption => ({ id: opti
 /**
  * The Arcade's reels as a generator (docs/specs/KIOSK_MODE.md §9.2), the first instance of the
  * kiosk engine: same wheels, same order, same prompt as before, byte for byte (golden test in
- * arcade.test.ts). The genre is the format wheel; its touch layout travels as kindData.
+ * arcadeGenerator.golden.test.ts). The genre is the format wheel; its touch layout travels as kindData.
  */
 export const ARCADE_GENERATOR: GeneratorConfig = generatorConfigSchema.parse({
     id: "arcade-default",
@@ -233,14 +233,11 @@ export function saveArcadeModel(ref: ModelRef | null): void {
 
 /**
  * "Linee guida" of a new game (docs/specs/KIOSK_MODE.md §9.1): a guide project whose brief, style
- * and brand the game inherits. Any live project of the owner without a guide of its own (the server
- * refuses a guide that has one), except the games themselves.
+ * and brand the game inherits. The guide candidates of the Project Hub (no guide of their own, no
+ * leftover drafts), except the games themselves.
  */
-/** Drafts a Vibe or Sorprendimi request left behind ("Vibe draft — …"): never a guide worth offering. */
-const VIBE_DRAFT_NAME = /^Vibe draft — /;
-
 export function arcadeGuideOptions<T extends { id: string; name: string; presetId?: string; parentProjectId?: string }>(projects: readonly T[]): T[] {
-    return guideCandidates(projects).filter((project) => !isArcadeProject(project) && !VIBE_DRAFT_NAME.test(project.name));
+    return guideCandidates(projects).filter((project) => !isArcadeProject(project));
 }
 
 export const ARCADE_GUIDE_KEY = "andy-arcade-guide";

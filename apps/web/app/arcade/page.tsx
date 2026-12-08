@@ -511,11 +511,12 @@ export default function ArcadePage() {
                 // Title and story only: a short prompt and a small answer instead of the full brief
                 // (26–37 s before). "Crea" starts a run that drafts the full brief itself.
                 variant: "proposal",
-                // The proposal already follows the guide: the server sets it on the draft before the brief.
-                ...(guideId ? { parentProjectId: guideId } : {}),
+                // The proposal already follows the guide: the server sets it on the draft before the
+                // brief, and clears it (null) when a new proposal on the same draft is asked without one.
+                parentProjectId: guideId,
             });
             if (result.projectId) proposalProjectRef.current = result.projectId;
-            if (guideId) proposalGuideRef.current = guideId; // a later proposal without one does not clear it
+            proposalGuideRef.current = guideId;
             if (result.skipped) return null;
             const title = isGenericProjectName(result.draft.businessName) ? "" : result.draft.businessName.trim();
             const story = (result.draft.projectSummary || result.draft.primaryGoal || "").trim();

@@ -27,4 +27,8 @@ describe("guide projects", () => {
         expect(validGuideId("gone", candidates)).toBeNull(); // deleted
         expect(validGuideId(null, candidates)).toBeNull();
     });
+    it("never offers a leftover Vibe draft as a guide", () => {
+        const offered = guideCandidates([{ id: "a", name: "Forno Rossi" }, { id: "d", name: "Vibe draft — Create a game" }]);
+        expect(offered.map((p) => p.id)).toEqual(["a"]);
+    });
 });

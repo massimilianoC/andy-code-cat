@@ -74,7 +74,7 @@ const prefillBodySchema = z.object({
     /** "proposal": title and story only, fast (Arcade "Sorprendimi"). Default: the full brief. */
     variant: z.enum(["brief", "proposal"]).optional(),
     /** The guide project (KIOSK_MODE.md §9.1): set as the project's guide before the brief. */
-    parentProjectId: z.string().regex(/^[a-f0-9]{24}$/).optional(),
+    parentProjectId: z.string().regex(/^[a-f0-9]{24}$/).nullable().optional(),
 });
 
 export function createVibecoreRoutes(): Router {
@@ -280,11 +280,14 @@ export function createVibecoreRoutes(): Router {
                 }
 
                 // Resolve (or create) the billing sandbox.
+                // A guide is checked before a draft is created for it: a refused guide leaves no draft behind.
+                const wantedGuide = parsed.data.parentProjectId;
+                if (wantedGuide) await manageProject.assertGuide(wantedGuide, userId);
                 const projectId = await ensureVibeProject(userId, parsed.data.projectId, parsed.data.prompt);
-                if (parsed.data.parentProjectId) {
+                if (wantedGuide !== undefined) {
                     const current = await projectRepository.findByIdForUser(projectId, userId);
-                    if (current?.parentProjectId !== parsed.data.parentProjectId) {
-                        await manageProject.setParent({ projectId, userId, parentProjectId: parsed.data.parentProjectId });
+                    if ((current?.parentProjectId ?? null) !== wantedGuide) {
+                        await manageProject.setParent({ projectId, userId, parentProjectId: wantedGuide });
                     }
                 }
                 const { attachmentPolicy, documentContextPolicy } = await resolvePoliciesForProject(userId, projectId);

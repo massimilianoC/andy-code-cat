@@ -202,7 +202,10 @@ export class VibePrefillStage {
         const guide = this.resolveGuideContext
             ? await this.resolveGuideContext.execute({ userId, projectId }).catch(() => null)
             : null;
-        const brandDocuments = await this.resolveBrandDocumentContext
+        // The title-and-story proposal sends no context layers (VibePrefill.ts), so it does not wait
+        // for brand documents it would drop; the guidelines block above is what it follows.
+        const proposal = input.variant === "proposal";
+        const brandDocuments = proposal ? [] : await this.resolveBrandDocumentContext
             .execute({ userId, projectId, guideProjectId: guide?.guideProjectId, waitForPendingMs: BRAND_DOC_WAIT_FOR_PENDING_MS })
             .catch(() => []);
         const brandDocumentLayer = buildBrandDocumentLayerD(brandDocuments, { maxChars: 6000 });
@@ -238,12 +241,13 @@ export class VibePrefillStage {
         });
 
         // Attach document names that contributed to the brief (informational, shown to user).
-        if (layerDocNames.length > 0) {
+        if (layerDocNames.length > 0 && !proposal) {
             result.draft.attachedDocuments = layerDocNames;
         }
 
         // What the model PROPOSED, so that what is finally launched can later be diffed against it.
-        if (prefillWorkSession && !result.skipped) {
+        // Not a title-and-story proposal: it is not a brief, the run writes that.
+        if (prefillWorkSession && !result.skipped && !proposal) {
             await this.zeroEffortFormProposalRepository.record({
                 workSessionId: prefillWorkSession.id,
                 userId,

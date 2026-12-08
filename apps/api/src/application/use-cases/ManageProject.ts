@@ -100,8 +100,8 @@ export class ManageProject {
         return project;
     }
 
-    /** A live project of the owner that has no guide of its own. */
-    private async assertGuide(guideProjectId: string, userId: string): Promise<void> {
+    /** A live project of the owner that has no guide of its own (GUIDE_NOT_FOUND / GUIDE_NESTED otherwise). */
+    async assertGuide(guideProjectId: string, userId: string): Promise<void> {
         const guide = await this.projectRepository.findByIdForUser(guideProjectId, userId);
         if (!guide) throw new HttpError("Guide project not found", { statusCode: 404, code: "GUIDE_NOT_FOUND" });
         if (guide.parentProjectId) {

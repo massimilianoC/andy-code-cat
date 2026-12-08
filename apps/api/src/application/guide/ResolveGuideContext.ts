@@ -18,18 +18,57 @@ export interface GuideContext {
     guideName: string;
     /** The GUIDELINES block; empty when the guide's moodboard says nothing. */
     block: string;
+    /** The guide's moodboard as stored (image prompts take its style through withGuideStyle). */
+    moodboard: ProjectMoodboard | null;
 }
 
 /** The GUIDELINES block of a guide's moodboard; "" when it states nothing. */
+/** Longest brief and style notes a guide passes on: guidelines, not a second brief. */
+const GUIDE_TEXT_MAX_CHARS = 1200;
+
+/**
+ * Sections of a structured Vibe brief ("# PROJECT BRIEF", buildCanonicalGenerationBrief) that state
+ * identity and style. The rest (request, goal, structure, content, functions, CTA, contacts) is the
+ * guide's own site: a project inheriting it would get another site's content and mechanics.
+ */
+const IDENTITY_SECTIONS = new Set(["AUDIENCE", "VISUAL_DIRECTION", "STYLE", "MUST_AVOID"]);
+
+/** The identity and style part of a guide's brief; a plain brief is kept as written. */
+export function guideBriefText(brief: string | undefined): string {
+    const text = brief?.trim() ?? "";
+    if (!/^# PROJECT BRIEF/m.test(text)) return clip(text);
+    const brand = /\*\*Brand:\*\*\s*(.+)/.exec(text)?.[1]?.trim();
+    const kept: string[] = brand ? [`Brand: ${brand}`] : [];
+    for (const section of text.split(/^## /m).slice(1)) {
+        const key = /^\[([A-Z_]+)\]/.exec(section)?.[1];
+        if (!key || !IDENTITY_SECTIONS.has(key)) continue;
+        const body = section.replace(/^.*\n/, "").split("\n")
+            .filter((line) => !/primary cta/i.test(line))
+            .join("\n").trim();
+        if (body) kept.push(body);
+    }
+    return clip(kept.join("\n"));
+}
+
+/** Style notes without the call to action a Vibe brief folds into them ("CTA: …"). */
+function guideStyleNotes(notes: string | undefined): string {
+    return clip((notes ?? "").split(/\n|\s+[—|]\s+/).filter((part) => !/^\s*CTA\s*:/i.test(part)).join("\n"));
+}
+
+function clip(text: string): string {
+    const trimmed = text.trim();
+    return trimmed.length > GUIDE_TEXT_MAX_CHARS ? `${trimmed.slice(0, GUIDE_TEXT_MAX_CHARS).trimEnd()}…` : trimmed;
+}
+
 export function buildGuidelinesBlock(guideName: string, moodboard: ProjectMoodboard | null): string {
     if (!moodboard) return "";
     const lines: string[] = [];
     const text = (label: string, value: string | undefined) => {
         if (value?.trim()) lines.push(`${label}: ${value.trim()}`);
     };
-    text("Brief", moodboard.projectBrief);
-    text("Audience", moodboard.targetBusiness);
-    text("Style notes", moodboard.styleNotes);
+    text("Brief", guideBriefText(moodboard.projectBrief));
+    text("Audience", clip(moodboard.targetBusiness ?? ""));
+    text("Style notes", guideStyleNotes(moodboard.styleNotes));
     const tags: Array<[string, string[] | undefined]> = [
         ["Visual style", moodboard.visualTags],
         ["Palette", moodboard.paletteTags],
@@ -56,6 +95,25 @@ export function buildGuidelinesBlock(guideName: string, moodboard: ProjectMoodbo
     ].join("\n");
 }
 
+/**
+ * The moodboard image prompts read (buildImagePromptContextPacket): the project's own, with the style
+ * fields it leaves empty taken from its guide. Never the guide's brief: that is content.
+ */
+export function withGuideStyle(project: ProjectMoodboard | null, guide: ProjectMoodboard | null): ProjectMoodboard | null {
+    if (!guide) return project;
+    const tags = (own: string[] | undefined, inherited: string[] | undefined) => (own?.length ? own : inherited);
+    const base: ProjectMoodboard = project ?? { ...guide, id: "", projectId: "", projectBrief: undefined, targetBusiness: undefined, featureTags: undefined, referenceTags: undefined };
+    return {
+        ...base,
+        visualTags: tags(project?.visualTags, guide.visualTags),
+        paletteTags: tags(project?.paletteTags, guide.paletteTags),
+        typographyTags: tags(project?.typographyTags, guide.typographyTags),
+        toneTags: tags(project?.toneTags, guide.toneTags),
+        eraTags: tags(project?.eraTags, guide.eraTags),
+        styleNotes: project?.styleNotes?.trim() ? project.styleNotes : guideStyleNotes(guide.styleNotes) || undefined,
+    };
+}
+
 export class ResolveGuideContext {
     constructor(
         private readonly projects: Pick<ProjectRepository, "findByIdForUser">,
@@ -72,6 +130,6 @@ export class ResolveGuideContext {
         const guide = await this.projects.findByIdForUser(project.parentProjectId, input.userId).catch(() => null);
         if (!guide) return null;
         const moodboard = await this.moodboards.findByProjectId(guide.id).catch(() => null);
-        return { guideProjectId: guide.id, guideName: guide.name, block: buildGuidelinesBlock(guide.name, moodboard) };
+        return { guideProjectId: guide.id, guideName: guide.name, block: buildGuidelinesBlock(guide.name, moodboard), moodboard };
     }
 }
