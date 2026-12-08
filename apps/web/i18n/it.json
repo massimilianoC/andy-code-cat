@@ -1472,7 +1472,10 @@
       },
       "exit": "Esci",
       "new": "Nuovo",
-      "proposing": "Andy sta scrivendo titolo e storia per questa combinazione…"
+      "proposing": "Andy sta scrivendo titolo e storia per questa combinazione…",
+      "guide": "Linee guida",
+      "guideNone": "Nessuna",
+      "guideHint": "Il gioco eredita brief, stile e brand del progetto scelto."
     },
     "improve": {
       "eyebrow": "Migliora questo gioco",
@@ -1924,6 +1927,20 @@
       "companionHint": "Sul sito pubblicato e nello ZIP: i visitatori regolano contrasto, dimensione del testo, spaziatura, font leggibile e animazioni. Si applica alla prossima pubblicazione.",
       "companionUnsupported": "Il pannello per i visitatori è disponibile solo per siti, landing page e moduli.",
       "byDefault": "Attivate automaticamente dalle impostazioni della piattaforma. Puoi cambiarle qui."
+    },
+    "guide": {
+      "title": "Progetto guida",
+      "hint": "I progetti che lo usano come guida ereditano brief, stile e brand.",
+      "label": "Eredita da",
+      "none": "Nessuno",
+      "missing": "Progetto non più disponibile",
+      "isGuideOf_one": "È la guida di 1 progetto: non può avere a sua volta una guida.",
+      "isGuideOf_other": "È la guida di {{count}} progetti: non può avere a sua volta una guida.",
+      "error": {
+        "GUIDE_NOT_FOUND": "Il progetto guida non esiste più.",
+        "GUIDE_NESTED": "Una guida non può avere a sua volta una guida, e un progetto che fa da guida non può averne una.",
+        "GUIDE_INVALID": "Un progetto non può essere la guida di se stesso."
+      }
     }
   },
   "shell": {

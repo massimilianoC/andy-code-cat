@@ -243,4 +243,14 @@ owner.
     an authenticated download URL (`/v1/…/brand-assets/{id}/download`, behind auth and sandbox), and
     nothing rewrites it. An `<img>` in a published site cannot send the token, so the logo does not show.
     Fix: give brand images a public media copy when they are used. To be done with the brand page.
-- **G2 UI** (Project Hub guide control, Arcade "Linee guida" selector) in progress.
+- **G2 UI** (`feat/kiosk-guide-ui`, 2026-12-08):
+  - **Project Hub, INFO tab:** a "Progetto guida" card (`HubGuideCard`). It offers the owner's other
+    live projects without a guide of their own, or none, and saves on change (PATCH). A project that
+    is itself a guide shows "È la guida di N progetti" and offers nothing. Refusals show the
+    localised `GUIDE_*` message.
+  - **Arcade composer:** a "Linee guida" select (Tab to reach it, arrows to choose) with "Nessuna" and
+    the owner's non-game projects without a guide. Stored in `localStorage` (`andy-arcade-guide`),
+    dropped when that project is gone. Sent as `parentProjectId` to the Sorprendimi prefill and to the
+    run start, retry included. When "Nessuna" is chosen after a proposal had a guide, the draft's guide
+    is cleared before Crea.
+  - **Helpers:** `apps/web/lib/projectGuide.ts`, `arcadeGuideOptions` in `arcadeRecipe.ts`, with tests.

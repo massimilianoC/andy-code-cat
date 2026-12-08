@@ -1472,7 +1472,10 @@
       },
       "exit": "Exit",
       "new": "New",
-      "proposing": "Andy is writing a title and a story for this combination…"
+      "proposing": "Andy is writing a title and a story for this combination…",
+      "guide": "Guidelines",
+      "guideNone": "None",
+      "guideHint": "The game inherits the brief, style and brand of the chosen project."
     },
     "improve": {
       "eyebrow": "Improve this game",
@@ -1924,6 +1927,20 @@
       "companionHint": "On the published site and in the ZIP: visitors adjust contrast, text size, spacing, readable font and animations. Applies from the next publish.",
       "companionUnsupported": "The visitor panel is available for sites, landing pages and forms only.",
       "byDefault": "Turned on automatically by the platform settings. You can change them here."
+    },
+    "guide": {
+      "title": "Guide project",
+      "hint": "Projects that use it as their guide inherit its brief, style and brand.",
+      "label": "Inherits from",
+      "none": "None",
+      "missing": "Project no longer available",
+      "isGuideOf_one": "It is the guide of 1 project: it cannot have a guide of its own.",
+      "isGuideOf_other": "It is the guide of {{count}} projects: it cannot have a guide of its own.",
+      "error": {
+        "GUIDE_NOT_FOUND": "The guide project no longer exists.",
+        "GUIDE_NESTED": "A guide cannot have a guide of its own, and a project that is a guide cannot get one.",
+        "GUIDE_INVALID": "A project cannot be its own guide."
+      }
     }
   },
   "shell": {
