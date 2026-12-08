@@ -1,19 +1,23 @@
 /**
- * CostTransactionService — fire-and-forget singleton for cost ledger writes.
+ * CostTransactionService — the one place a cost is priced and the one writer of the cost ledger.
  *
- * Usage (non-blocking):
- *   CostTransactionService.instance.record({ userId, projectId, resourceType, ... });
+ * The ledger (`cost_transactions`) is the single source of truth for costs
+ * (COST_TRANSACTION_LEDGER_SPEC.md §0): every usage view, the background-run cost cap and the
+ * superadmin dashboards read it, and nothing else. So the figure a caller shows (the per-answer
+ * cost, the journal's `costEstimate`) must be the figure the row stores. `record()` prices the call
+ * synchronously and returns that price; the row it writes carries exactly the same numbers.
  *
- * `record()` never throws — errors are swallowed after console.error so callers
- * on the critical path (LLM routes, image routes) are never blocked by a ledger side-effect.
+ * Usage:
+ *   const priced = CostTransactionService.instance.record({ userId, projectId, resourceType, ... });
+ *   journal.complete(id, { costEstimate: costEstimateOf(priced), ... });
  *
- * Rate computation reads live PlatformConfig.costRates from DB (5-minute TTL cache),
- * falling back to env-var defaults when the DB is unavailable or no rates are configured.
+ * The write is asynchronous and never throws into the caller (a ledger failure must not fail the
+ * user's request); it is logged, and `flush()` awaits every write still in flight — the cost cap
+ * calls it before it sums, so it never measures a run without its last call.
  *
- * Per-type policies (PlatformCostRates.perType) override global rates for specific
- * ResourceType values, enabling fine-grained markup / infra / fixed-fee tuning
- * per transaction category.  Call invalidateRatesCache() after a PATCH /admin/cost/rates
- * to ensure the updated rates are applied immediately.
+ * One rate table: `PlatformConfig.costRates` (superadmin, Cost Policy), with the `COST_POLICY_*`
+ * environment variables as bootstrap defaults only (spec §4). Per-type policies
+ * (`costRates.perType`) override the global rates for one `ResourceType`.
  */
 
 import { randomUUID } from "crypto";
@@ -22,22 +26,51 @@ import { MongoCostTransactionRepository } from "../../infra/repositories/MongoCo
 import { MongoPlatformConfigRepository } from "../../infra/repositories/MongoPlatformConfigRepository";
 import type { ICostTransactionRepository } from "../../domain/repositories/ICostTransactionRepository";
 import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
-import type { CostTransaction, CostSourceRef, CostUnits, ResourceType, CostRatesSnapshot } from "../../domain/entities/CostTransaction";
+import type {
+    CostBasis,
+    CostTransaction,
+    CostSourceRef,
+    CostUnits,
+    ResourceType,
+    CostRatesSnapshot,
+} from "../../domain/entities/CostTransaction";
+import type { CostEstimate } from "../../domain/entities/Conversation";
 import type { PlatformCostRates, ResourceTypeCostPolicy } from "../../domain/entities/PlatformConfig";
 
 export interface RecordCostInput {
+    /** The account that pays: the project's owner. */
     userId: string;
     projectId: string;
+    /** Who started the call; defaults to `userId`. A kiosk editor acting on the owner's project. */
+    actorUserId?: string;
+    /** The kiosk the call ran for, when it ran for one. */
+    kioskId?: string;
     resourceType: ResourceType;
     /** e.g. model id, image size, task key */
     resourceSubtype?: string;
-    /** USD charged by third-party provider (0 or undefined if local/internal) */
+    /**
+     * What the provider charged, in USD. `undefined` means nobody could say — the call is then
+     * priced at the flat rate and the row is marked `costBasis: "estimate"`. `0` is a claim that
+     * the call was free, and is recorded as such.
+     */
     providerCostUsd?: number;
-    /** Pre-computed EUR total from estimateCost() — skips recomputation when provided */
-    precomputedTotalEur?: number;
+    /** Where `providerCostUsd` came from; "provider" when omitted. */
+    providerCostSource?: "provider" | "price-table";
     units?: CostUnits;
     sourceRef?: CostSourceRef;
     meta?: Record<string, unknown>;
+}
+
+/** A call priced: exactly what its ledger row says. */
+export interface PricedCost {
+    input: RecordCostInput;
+    costBasis: CostBasis;
+    providerCostUsd: number;
+    providerCostEur: number;
+    infraCostEur: number;
+    platformMarkupEur: number;
+    totalEur: number;
+    ratesSnapshot: CostRatesSnapshot;
 }
 
 function generateTxId(): string {
@@ -47,14 +80,13 @@ function generateTxId(): string {
     return `TX-${date}-${suffix}`;
 }
 
+const round6 = (value: number) => Number(value.toFixed(6));
+
 /**
- * Resolve effective rates for a specific resource type.
- * Priority: per-type DB override > global DB rates > env-var defaults.
+ * Effective rates for a resource type.
+ * Priority: per-type DB override > global DB rates > env-var bootstrap defaults.
  */
-function resolveRates(
-    dbRates: PlatformCostRates | null,
-    resourceType: string,
-): {
+function resolveRates(dbRates: PlatformCostRates | null, resourceType: string): {
     usdToEurRate: number;
     markupPct: number;
     infraPct: number;
@@ -63,7 +95,6 @@ function resolveRates(
     imageEurPerAsset: number;
     videoEurPerAsset: number;
 } {
-    // Global defaults: DB overrides env vars
     const usdToEurRate = dbRates?.usdToEurRate ?? env.COST_POLICY_USD_TO_EUR_RATE ?? 0.92;
     const markupFactor = env.COST_POLICY_PROVIDER_MARKUP_FACTOR ?? 1.1;
     const globalMarkupPct = dbRates?.platformMarkupPct ?? (markupFactor > 1 ? markupFactor - 1 : 0.1);
@@ -72,86 +103,95 @@ function resolveRates(
     const globalImageRate = dbRates?.imageEurPerAsset ?? env.COST_POLICY_IMAGE_EUR_PER_ASSET ?? 0.1;
     const globalVideoRate = dbRates?.videoEurPerAsset ?? env.COST_POLICY_VIDEO_EUR_PER_ASSET ?? 0.2;
 
-    // Per-type overrides
     const typePolicy = dbRates?.perType?.[resourceType] as ResourceTypeCostPolicy | undefined;
 
     return {
         usdToEurRate,
-        markupPct:           typePolicy?.markupPct        ?? globalMarkupPct,
-        infraPct:            typePolicy?.infraPct         ?? globalInfraPct,
-        fixedFeeEur:         typePolicy?.fixedFeeEur      ?? 0,
-        textEurPer1kTokens:  typePolicy?.tokenRateEurPer1k ?? globalTextRate,
+        markupPct: typePolicy?.markupPct ?? globalMarkupPct,
+        infraPct: typePolicy?.infraPct ?? globalInfraPct,
+        fixedFeeEur: typePolicy?.fixedFeeEur ?? 0,
+        textEurPer1kTokens: typePolicy?.tokenRateEurPer1k ?? globalTextRate,
         // For image / video types assetRateEur overrides the respective global rate
-        imageEurPerAsset:    typePolicy?.assetRateEur     ?? globalImageRate,
-        videoEurPerAsset:    typePolicy?.assetRateEur     ?? globalVideoRate,
+        imageEurPerAsset: typePolicy?.assetRateEur ?? globalImageRate,
+        videoEurPerAsset: typePolicy?.assetRateEur ?? globalVideoRate,
     };
 }
 
-function computeBreakdown(
-    input: RecordCostInput,
-    dbRates: PlatformCostRates | null,
-): {
-    providerCostEur: number;
-    infraCostEur: number;
-    platformMarkupEur: number;
-    totalEur: number;
-    ratesSnapshot: CostRatesSnapshot;
-} {
+/** The spec §5.2 computation, and the only one: base, then infra share, then markup and fee. */
+export function priceCost(input: RecordCostInput, dbRates: PlatformCostRates | null): PricedCost {
     const rates = resolveRates(dbRates, input.resourceType);
-    const fixedFeeEur = Number(rates.fixedFeeEur.toFixed(6));
-
+    const fixedFeeEur = round6(rates.fixedFeeEur);
     const ratesSnapshot: CostRatesSnapshot = {
-        usdToEurRate:        rates.usdToEurRate,
-        platformMarkupPct:   rates.markupPct,
-        infraCostPct:        rates.infraPct,
+        usdToEurRate: rates.usdToEurRate,
+        platformMarkupPct: rates.markupPct,
+        infraCostPct: rates.infraPct,
         fixedFeeEur,
-        textEurPer1kTokens:  rates.textEurPer1kTokens,
-        imageEurPerAsset:    rates.imageEurPerAsset,
-        videoEurPerAsset:    rates.videoEurPerAsset,
+        textEurPer1kTokens: rates.textEurPer1kTokens,
+        imageEurPerAsset: rates.imageEurPerAsset,
+        videoEurPerAsset: rates.videoEurPerAsset,
     };
 
-    const providerCostEur = Number(((input.providerCostUsd ?? 0) * rates.usdToEurRate).toFixed(6));
-
-    // Legacy compatibility: some call sites still pass a precomputed total from estimateCost().
-    // Preserve those totals when they are provider-based, but back-fill the component fields so
-    // the persisted ledger row remains internally consistent.
-    if (input.precomputedTotalEur !== undefined && input.precomputedTotalEur > 0) {
-        if (providerCostEur > 0) {
-            const infraCostEur = Number((providerCostEur * rates.infraPct).toFixed(6));
-            const totalEur = Number((input.precomputedTotalEur + fixedFeeEur).toFixed(6));
-            const platformMarkupEur = Number((totalEur - providerCostEur - infraCostEur).toFixed(6));
-            return { providerCostEur, infraCostEur, platformMarkupEur, totalEur, ratesSnapshot };
-        }
-
-        const baseCostEur = Number(input.precomputedTotalEur.toFixed(6));
-        const derivedProviderCostEur = baseCostEur;
-        const infraCostEur = Number((baseCostEur * rates.infraPct).toFixed(6));
-        const platformMarkupEur = Number((((baseCostEur + infraCostEur) * rates.markupPct) + fixedFeeEur).toFixed(6));
-        const totalEur = Number((baseCostEur + infraCostEur + platformMarkupEur).toFixed(6));
-        return { providerCostEur: derivedProviderCostEur, infraCostEur, platformMarkupEur, totalEur, ratesSnapshot };
-    }
-
-    // Compute from scratch
-    let baseCostEur = providerCostEur;
-
-    if (baseCostEur === 0) {
-        // Flat-rate fallback from units
+    const measured = typeof input.providerCostUsd === "number" && Number.isFinite(input.providerCostUsd) && input.providerCostUsd >= 0;
+    let baseCostEur: number;
+    let costBasis: CostBasis;
+    if (measured) {
+        baseCostEur = round6(input.providerCostUsd! * rates.usdToEurRate);
+        costBasis = input.providerCostSource ?? "provider";
+    } else {
+        // No provider cost exists: the flat rate applied to what the call consumed.
         const tokens = input.units?.totalTokens ?? 0;
         const images = input.units?.imageCount ?? 0;
         const videoSec = input.units?.videoSeconds ?? 0;
-        baseCostEur = Number((
-            (tokens / 1000) * rates.textEurPer1kTokens +
-            images * rates.imageEurPerAsset +
-            (videoSec / 60) * rates.videoEurPerAsset
-        ).toFixed(6));
+        baseCostEur = round6(
+            (tokens / 1000) * rates.textEurPer1kTokens
+            + images * rates.imageEurPerAsset
+            + (videoSec / 60) * rates.videoEurPerAsset,
+        );
+        costBasis = "estimate";
     }
 
-    const resolvedProviderCostEur = providerCostEur > 0 ? providerCostEur : baseCostEur;
-    const infraCostEur = Number((baseCostEur * rates.infraPct).toFixed(6));
-    const platformMarkupEur = Number((((baseCostEur + infraCostEur) * rates.markupPct) + fixedFeeEur).toFixed(6));
-    const totalEur = Number((baseCostEur + infraCostEur + platformMarkupEur).toFixed(6));
+    const infraCostEur = round6(baseCostEur * rates.infraPct);
+    const platformMarkupEur = round6((baseCostEur + infraCostEur) * rates.markupPct + fixedFeeEur);
+    const totalEur = round6(baseCostEur + infraCostEur + platformMarkupEur);
+    return {
+        input,
+        costBasis,
+        providerCostUsd: measured ? input.providerCostUsd! : 0,
+        providerCostEur: baseCostEur,
+        infraCostEur,
+        platformMarkupEur,
+        totalEur,
+        ratesSnapshot,
+    };
+}
 
-    return { providerCostEur: resolvedProviderCostEur, infraCostEur, platformMarkupEur, totalEur, ratesSnapshot };
+/**
+ * The legacy per-call shape (journal `costEstimate`, conversation message metadata, the answer the
+ * client receives), built from the priced row so it can never disagree with the ledger.
+ */
+export function costEstimateOf(priced: PricedCost): CostEstimate & { source: "provider" | "flat-rate" } {
+    const units = priced.input.units ?? {};
+    const media = (units.imageCount ?? 0) > 0 || (units.videoSeconds ?? 0) > 0;
+    return {
+        currency: "EUR",
+        amount: priced.totalEur,
+        source: priced.costBasis === "estimate" ? "flat-rate" : "provider",
+        breakdown: {
+            tokenCost: media ? 0 : priced.totalEur,
+            imageCost: (units.imageCount ?? 0) > 0 ? priced.totalEur : 0,
+            videoCost: (units.videoSeconds ?? 0) > 0 && !(units.imageCount ?? 0) ? priced.totalEur : 0,
+        },
+        unitRates: {
+            textEurPer1kTokens: priced.ratesSnapshot.textEurPer1kTokens,
+            imageEurPerAsset: priced.ratesSnapshot.imageEurPerAsset,
+            videoEurPerAsset: priced.ratesSnapshot.videoEurPerAsset,
+        },
+        ...(priced.costBasis !== "estimate" ? { providerCostUsd: priced.providerCostUsd } : {}),
+    };
+}
+
+function isPriced(value: RecordCostInput | PricedCost): value is PricedCost {
+    return (value as PricedCost).ratesSnapshot !== undefined && (value as PricedCost).input !== undefined;
 }
 
 export class CostTransactionService {
@@ -159,7 +199,9 @@ export class CostTransactionService {
 
     private _cachedRates: PlatformCostRates | null = null;
     private _ratesCachedAt = 0;
+    private _ratesRefresh: Promise<void> | null = null;
     private readonly RATES_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+    private readonly pending = new Set<Promise<unknown>>();
 
     /** Lazily-initialised singleton. */
     static get instance(): CostTransactionService {
@@ -177,66 +219,111 @@ export class CostTransactionService {
         private readonly platformConfigRepo: PlatformConfigRepository,
     ) { }
 
-    /**
-     * Force a cache refresh on the next record() call.
-     * Call after PATCH /admin/cost/rates to ensure updated rates are applied immediately.
-     */
+    /** Loads the live rates; call at process start so the first call is priced with them. */
+    async warmRates(): Promise<void> {
+        await this.refreshRates();
+    }
+
+    /** Applies rates just saved by a superadmin, so the next call is priced with them. */
+    setRates(rates: PlatformCostRates | null | undefined): void {
+        if (rates) {
+            this._cachedRates = rates;
+            this._ratesCachedAt = Date.now();
+        } else {
+            this.invalidateRatesCache();
+        }
+    }
+
+    /** Forces a refresh of the rates on the next pricing. */
     invalidateRatesCache(): void {
         this._ratesCachedAt = 0;
     }
 
+    /** Prices a call with the current rates, without writing anything. */
+    price(input: RecordCostInput): PricedCost {
+        this.refreshRatesIfStale();
+        return priceCost(input, this._cachedRates);
+    }
+
     /**
-     * Fire-and-forget cost ledger write.
-     * Returns void so callers cannot accidentally await it and block the request cycle.
+     * Prices the call (or takes a price already computed with `price()`), writes its ledger row in
+     * the background, and returns the price — the figure the caller may show or journal.
      */
-    record(input: RecordCostInput): void {
-        this._recordAsync(input).catch((err: unknown) => {
-            console.error("[CostTransactionService] Failed to persist cost transaction:", err);
+    record(input: RecordCostInput | PricedCost): PricedCost {
+        const priced = isPriced(input) ? input : this.price(input);
+        this.persistTracked(priced).catch((err: unknown) => {
+            console.error("[CostTransactionService] Failed to persist cost transaction:", {
+                resourceType: priced.input.resourceType,
+                projectId: priced.input.projectId,
+                totalEur: priced.totalEur,
+                error: err instanceof Error ? err.message : String(err),
+            });
         });
+        return priced;
     }
 
-    /**
-     * Awaitable version — use in tests or admin batch scripts.
-     */
-    async recordAsync(input: RecordCostInput): Promise<CostTransaction> {
-        return this._recordAsync(input);
+    /** Awaitable version — use in tests, scripts, and where the row must exist before replying. */
+    async recordAsync(input: RecordCostInput | PricedCost): Promise<CostTransaction> {
+        if (!isPriced(input)) await this.refreshRatesIfStale(true);
+        const priced = isPriced(input) ? input : priceCost(input, this._cachedRates);
+        return this.persistTracked(priced);
     }
 
-    private async _getRates(): Promise<PlatformCostRates | null> {
-        const now = Date.now();
-        // Return cached rates if still fresh
-        if (this._cachedRates && now - this._ratesCachedAt < this.RATES_CACHE_TTL_MS) {
-            return this._cachedRates;
+    /** Every write goes through here, so `flush()` sees awaited and background writes alike. */
+    private persistTracked(priced: PricedCost): Promise<CostTransaction> {
+        const write = this.persist(priced);
+        const settled = write.then(() => undefined, () => undefined).finally(() => { this.pending.delete(settled); });
+        this.pending.add(settled);
+        return write;
+    }
+
+    /** Resolves once every ledger write started so far has finished (or failed and been logged). */
+    async flush(): Promise<void> {
+        while (this.pending.size > 0) {
+            await Promise.allSettled([...this.pending]);
         }
-        // Refresh from DB; silently fall back to whatever is cached (or null → env-var defaults)
-        try {
-            const config = await this.platformConfigRepo.get();
-            if (config?.costRates) {
-                this._cachedRates = config.costRates;
-                this._ratesCachedAt = Date.now();
-            }
-        } catch {
-            // non-fatal — env-var defaults are used
-        }
-        return this._cachedRates;
     }
 
-    private async _recordAsync(input: RecordCostInput): Promise<CostTransaction> {
-        const dbRates = await this._getRates();
-        const { providerCostEur, infraCostEur, platformMarkupEur, totalEur, ratesSnapshot } = computeBreakdown(input, dbRates);
+    private refreshRatesIfStale(wait: true): Promise<void>;
+    private refreshRatesIfStale(): void;
+    private refreshRatesIfStale(wait?: boolean): Promise<void> | void {
+        const fresh = this._ratesCachedAt > 0 && Date.now() - this._ratesCachedAt < this.RATES_CACHE_TTL_MS;
+        if (fresh) return wait ? Promise.resolve() : undefined;
+        const refresh = this.refreshRates();
+        return wait ? refresh : undefined;
+    }
 
+    private refreshRates(): Promise<void> {
+        if (!this._ratesRefresh) {
+            this._ratesRefresh = this.platformConfigRepo.get()
+                .then((config) => {
+                    // Absent DB rates mean the bootstrap defaults apply; that is an answer too.
+                    this._cachedRates = config?.costRates ?? null;
+                    this._ratesCachedAt = Date.now();
+                })
+                .catch(() => { /* keep whatever is cached: env defaults when nothing is */ })
+                .finally(() => { this._ratesRefresh = null; });
+        }
+        return this._ratesRefresh;
+    }
+
+    private async persist(priced: PricedCost): Promise<CostTransaction> {
+        const { input } = priced;
         return this.repo.create({
             txId: generateTxId(),
             userId: input.userId,
+            actorUserId: input.actorUserId ?? input.userId,
+            ...(input.kioskId ? { kioskId: input.kioskId } : {}),
             projectId: input.projectId,
             resourceType: input.resourceType,
             resourceSubtype: input.resourceSubtype,
-            providerCostUsd: input.providerCostUsd ?? 0,
-            providerCostEur,
-            infraCostEur,
-            platformMarkupEur,
-            totalEur,
-            ratesSnapshot,
+            providerCostUsd: priced.providerCostUsd,
+            providerCostEur: priced.providerCostEur,
+            infraCostEur: priced.infraCostEur,
+            platformMarkupEur: priced.platformMarkupEur,
+            totalEur: priced.totalEur,
+            costBasis: priced.costBasis,
+            ratesSnapshot: priced.ratesSnapshot,
             units: input.units ?? {},
             sourceRef: input.sourceRef ?? {},
             meta: input.meta ?? {},

@@ -867,7 +867,7 @@ function normalizeProviderError(
 | [apps/api/src/application/use-cases/GetLlmCatalog.ts](../../apps/api/src/application/use-cases/GetLlmCatalog.ts) | Dual-source catalog |
 | [apps/api/src/application/llm/defaultSiliconFlowCatalog.ts](../../apps/api/src/application/llm/defaultSiliconFlowCatalog.ts) | SiliconFlow catalog with fallback |
 | [apps/api/src/application/llm/defaultOpenRouterCatalog.ts](../../apps/api/src/application/llm/defaultOpenRouterCatalog.ts) | OpenRouter catalog: free vs paid |
-| [apps/api/src/application/llm/costPolicy.ts](../../apps/api/src/application/llm/costPolicy.ts) | Cost estimate dual-source |
+| [apps/api/src/application/cost/CostTransactionService.ts](../../apps/api/src/application/cost/CostTransactionService.ts) | The only pricing code: provider cost, price table, flat-rate estimate (replaced `costPolicy.ts` on 2026-12-08) |
 | [apps/api/src/application/llm/siliconflowPricing.ts](../../apps/api/src/application/llm/siliconflowPricing.ts) | SiliconFlow pricing lookup table |
 | [apps/api/src/application/llm/modelRegistryPresets.ts](../../apps/api/src/application/llm/modelRegistryPresets.ts) | `decorateSeedModel` and role templates |
 | [apps/api/src/application/llm/llmMessageBuilder.ts](../../apps/api/src/application/llm/llmMessageBuilder.ts) | Context budget, history pruning |

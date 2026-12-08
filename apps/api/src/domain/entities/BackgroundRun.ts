@@ -122,10 +122,23 @@ export interface BackgroundRunError {
     details?: Record<string, unknown>;
 }
 
+/**
+ * Where a run was started from, when not by its owner in person: a kiosk editor's run is the
+ * owner's run (`userId` = owner, one ledger) with the kiosk and the editor recorded here, so the
+ * editor's monthly count and the run's author stay knowable (docs/specs/KIOSK_MODE.md §4, §5).
+ */
+export interface BackgroundRunOrigin {
+    kioskId: string;
+    /** The account that asked for the run: an editor, or the owner using their own kiosk. */
+    editorUserId: string;
+}
+
 export interface BackgroundRun {
     id: string;
     /** Absent on runs stored before kinds existed: those are `vibe`. */
     kind?: BackgroundRunKind;
+    /** Absent for runs the owner started in person. */
+    origin?: BackgroundRunOrigin;
     userId: string;
     projectId: string;
     status: BackgroundRunStatus;

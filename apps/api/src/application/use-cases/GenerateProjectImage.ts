@@ -8,7 +8,7 @@ import type { ProjectMoodboardRepository } from "../../domain/repositories/Proje
 import type { UserStyleProfileRepository } from "../../domain/repositories/UserStyleProfileRepository";
 import type { IFileStorage } from "../../infra/storage/IFileStorage";
 import { env } from "../../config";
-import { estimateCost } from "../llm/costPolicy";
+
 import { resolveStoredAssetNames } from "../media/assetMime";
 import { generateImageWithSiliconFlow, resolveSiliconFlowImageEndpoint } from "../media/generateImageWithSiliconFlow";
 import {
@@ -18,7 +18,7 @@ import {
     safeAssetLabelFromText,
 } from "../media/projectAssetSemantics";
 import { ExecutionLogger } from "../services/ExecutionLogger";
-import { CostTransactionService } from "../cost/CostTransactionService";
+import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import { buildContextAwareImagePrompt, buildImagePromptContextPacket } from "../prompting/buildImagePromptContext";
 import type { OptimizeImagePrompt } from "../prompting/OptimizeImagePrompt";
@@ -313,25 +313,28 @@ export class GenerateProjectImage {
                         finalBuffer = liveResult.buffer;
                         finalMimeType = liveResult.outputMimeType;
 
-                        const cost = estimateCost(
-                            {
-                                capability: "image_generation",
-                                imageCount: 1,
-                                tokenUsage: liveResult.tokenUsage ? {
-                                    promptTokens: liveResult.tokenUsage.promptTokens ?? 0,
-                                    completionTokens: liveResult.tokenUsage.completionTokens ?? 0,
-                                    totalTokens: liveResult.tokenUsage.totalTokens ?? 0,
-                                } : undefined,
-                                providerCostUsd: liveResult.providerCostUsd,
+                        // Cost ledger: the provider delivered the image, so it is paid for — the
+                        // row is written now, not after storage, and priced once: the asset
+                        // metadata and the journal carry the same figure as the row.
+                        const priced = CostTransactionService.instance.record({
+                            userId: input.userId,
+                            projectId: input.projectId,
+                            resourceType: ResourceType.IMAGE_GEN,
+                            resourceSubtype: liveResult.model,
+                            // SiliconFlow reports no charge; its per-image price is the table's.
+                            ...(liveResult.providerCostUsd !== undefined
+                                ? { providerCostUsd: liveResult.providerCostUsd, providerCostSource: "price-table" as const }
+                                : {}),
+                            units: { imageCount: 1 },
+                            sourceRef: { assetId: created.id, ...(pendingLogId ? { promptExecutionLogId: pendingLogId } : {}) },
+                            meta: {
+                                provider: liveResult.provider,
+                                model: liveResult.model,
+                                imageSize: liveResult.imageSize,
+                                targetMode: input.targetMode,
                             },
-                            {
-                                textEurPer1kTokens: env.COST_POLICY_TEXT_EUR_PER_1K_TOKENS,
-                                imageEurPerAsset: env.COST_POLICY_IMAGE_EUR_PER_ASSET,
-                                videoEurPerAsset: env.COST_POLICY_VIDEO_EUR_PER_ASSET,
-                                usdToEurRate: env.COST_POLICY_USD_TO_EUR_RATE,
-                                providerMarkupFactor: env.COST_POLICY_PROVIDER_MARKUP_FACTOR,
-                            }
-                        );
+                        });
+                        const cost = costEstimateOf(priced);
 
                         finalMetadata = {
                             provider: liveResult.provider,
@@ -381,17 +384,9 @@ export class GenerateProjectImage {
                             }).catch(() => undefined);
                         }
                     } else {
+                        // A local placeholder: no provider was called, so nothing was spent and
+                        // no ledger row is written (it used to be charged the flat image rate).
                         const completedAt = new Date();
-                        const cost = estimateCost(
-                            { capability: "image_generation", imageCount: 1 },
-                            {
-                                textEurPer1kTokens: env.COST_POLICY_TEXT_EUR_PER_1K_TOKENS,
-                                imageEurPerAsset: env.COST_POLICY_IMAGE_EUR_PER_ASSET,
-                                videoEurPerAsset: env.COST_POLICY_VIDEO_EUR_PER_ASSET,
-                                usdToEurRate: env.COST_POLICY_USD_TO_EUR_RATE,
-                                providerMarkupFactor: env.COST_POLICY_PROVIDER_MARKUP_FACTOR,
-                            }
-                        );
 
                         finalMetadata = {
                             provider: "system",
@@ -406,12 +401,6 @@ export class GenerateProjectImage {
                             outputMimeType: finalMimeType,
                             width: 1280,
                             height: 720,
-                            cost: {
-                                currency: cost.currency,
-                                amount: cost.amount,
-                                source: cost.source,
-                                providerCostUsd: cost.providerCostUsd,
-                            },
                             providerResponse: {
                                 mode: "fallback",
                                 reason: env.hasSiliconFlowApiKey ? "system-provider-requested" : "missing-siliconflow-key",
@@ -477,23 +466,6 @@ export class GenerateProjectImage {
                         },
                     });
 
-                    // Cost ledger (fire-and-forget)
-                    CostTransactionService.instance.record({
-                        userId: input.userId,
-                        projectId: input.projectId,
-                        resourceType: ResourceType.IMAGE_GEN,
-                        resourceSubtype: finalMetadata.model,
-                        providerCostUsd: finalMetadata.cost?.providerCostUsd,
-                        precomputedTotalEur: finalMetadata.cost?.amount,
-                        units: { imageCount: 1 },
-                        sourceRef: { assetId: created.id },
-                        meta: {
-                            provider: finalMetadata.provider,
-                            model: finalMetadata.model,
-                            imageSize: finalMetadata.imageSize,
-                            targetMode: input.targetMode,
-                        },
-                    });
                 } catch (error) {
                     const completedAt = new Date();
                     const message = error instanceof Error ? error.message : "Image generation failed";

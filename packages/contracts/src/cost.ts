@@ -24,10 +24,25 @@ export interface CostSourceRefDto {
     sessionId?: string;
 }
 
+/**
+ * How a ledger row's base cost was obtained:
+ * - "provider": the provider reported what it charged (e.g. OpenRouter `usage.cost`);
+ * - "price-table": computed from the provider's published per-model prices (SiliconFlow);
+ * - "estimate": nobody could say, so the platform's flat rate was applied to the units.
+ *
+ * Rows written before 2026-12-08 carry no basis until `backfill-cost-ledger-fields` fills it.
+ */
+export type CostBasisDto = "provider" | "price-table" | "estimate";
+
 export interface CostTransactionDto {
     id: string;
     txId: string;
+    /** The account that pays: the project's owner. */
     userId: string;
+    /** Who started the call: the owner, unless someone else (a kiosk editor) acted on the project. */
+    actorUserId?: string;
+    /** The kiosk the call ran for, when it ran for one. */
+    kioskId?: string;
     projectId: string;
     resourceType: string;
     resourceSubtype?: string;
@@ -36,6 +51,7 @@ export interface CostTransactionDto {
     infraCostEur: number;
     platformMarkupEur: number;
     totalEur: number;
+    costBasis?: CostBasisDto;
     units: CostUnitsDto;
     sourceRef: CostSourceRefDto;
     meta: Record<string, unknown>;
@@ -48,6 +64,8 @@ export interface CostSummaryDto {
     providerCostEur: number;
     infraCostEur: number;
     platformMarkupEur: number;
+    /** The part of `totalEur` priced at the flat rate because no provider cost existed. */
+    estimatedEur?: number;
     txCount: number;
 }
 

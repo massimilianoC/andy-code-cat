@@ -54,6 +54,11 @@ deployment (`app.` and `api.` hosts) the API host already is a separate origin.
 - **Slug lock.** A unique MongoDB index (`customSlug_unique_active`, partial on `deploying`/`live`)
   is the semaphore: a concurrent second claim gets 409. The database claim happens before any slug
   directory is written, copied or deleted.
+- **Kiosks share the slug namespace.** A kiosk address (`/k/{slug}`, `docs/specs/KIOSK_MODE.md`)
+  and a live or deploying site never hold the same slug (`publicSlugNamespace.ts`): each side checks
+  the other before writing and again after, and undoes its own write on a clash (409).
+- **Framing.** Published pages send `frame-ancestors 'self'` plus the app origins of `CORS_ORIGIN`
+  (never `*`) so a kiosk on the app can frame them, and no `X-Frame-Options`.
 - **Separate namespaces.** Slugs shaped like a publishId (8 lowercase hex chars,
   `PUBLISH_ID_SHAPE_RE`) are reserved: slug copies and publishIds share `data/www/`.
 - **User files never execute.** `/p/media/:assetId` ignores the declared MIME type for execution:

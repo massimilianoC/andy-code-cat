@@ -1,4 +1,4 @@
-import type { LeaderboardBoardSummary, LeaderboardEntry, LeaderboardProjectBest, LeaderboardProjectScope, LeaderboardScope } from "../entities/LeaderboardEntry";
+import type { LeaderboardBoardSummary, LeaderboardEntry, LeaderboardEntrySource, LeaderboardProjectBest, LeaderboardProjectScope, LeaderboardScope } from "../entities/LeaderboardEntry";
 
 export interface LeaderboardEntryListQuery {
     /** One board, or every board of the project when undefined. */
@@ -13,7 +13,11 @@ export interface LeaderboardEntryListQuery {
 }
 
 export interface LeaderboardRepository {
-    create(scope: LeaderboardScope, entry: { player: string; score: number }): Promise<LeaderboardEntry>;
+    /**
+     * `source` is stored with a guest's score from a kiosk (KIOSK_MODE.md §5.4): which kiosk took it
+     * and the salted hash of the client IP, for the owner's moderation. Never returned by reads.
+     */
+    create(scope: LeaderboardScope, entry: { player: string; score: number }, source?: LeaderboardEntrySource): Promise<LeaderboardEntry>;
     /** Highest scores first; ties go to the earliest entry. */
     top(scope: LeaderboardScope, limit: number): Promise<LeaderboardEntry[]>;
     /** 1-based position of an entry on its board, by the same ordering as top(). */

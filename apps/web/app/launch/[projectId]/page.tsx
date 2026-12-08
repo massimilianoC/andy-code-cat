@@ -8,7 +8,6 @@ import { previewCanonicalBrief, getGuidedPipelineConfig, launchWorkspacePipeline
 import { getProject, type Project } from "../../../lib/api/projects";
 import { guidedIntakeFromDraft } from "@andy-code-cat/contracts";
 import { getToken } from "../../../lib/token-store";
-import { optimizePrompt } from "../../../lib/api/llm";
 import { uploadProjectAsset } from "../../../lib/api/assets";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

@@ -18,8 +18,8 @@ import { prepareImageBuffer } from "../image/ImageResizeGuard";
 import type { DocumentTextLayer } from "../../../domain/entities/AssetEnrichmentTrace";
 import { CostTransactionService } from "../../cost/CostTransactionService";
 import { ResourceType } from "../../../domain/entities/CostTransaction";
-import { estimateCost } from "../../llm/costPolicy";
-import { getSiliconFlowPrice } from "../../llm/siliconflowPricing";
+import { llmCallCost } from "../../cost/resolveLlmCallCost";
+import { resolveProviderAuthHeader } from "../../llm/providerAuth";
 import { buildDatasetStructuredData, normalizeDatasetBuffer } from "../../datasets/DatasetRuntime";
 import type { PromptExecutionLogRepository } from "../../../domain/repositories/PromptExecutionLogRepository";
 import { ExecutionLogger } from "../../services/ExecutionLogger";
@@ -40,13 +40,6 @@ export interface EnrichmentInput {
     /** Correlation keys — see docs/specs/WORK_SESSION_TRACING_SPEC.md §3. */
     workSessionId?: string;
     pipelineRunId?: string;
-}
-
-function resolveAuthHeader(providerKey: string, authType?: "api-key" | "bearer" | "none"): string | undefined {
-    if (authType === "none") return undefined;
-    const key = env.providerApiKeys[providerKey];
-    if (!key) return undefined;
-    return (authType ?? "bearer") === "api-key" ? key : `Bearer ${key}`;
 }
 
 function pendingProvenance(parserName: string): EnrichmentProvenance {
@@ -85,56 +78,43 @@ function recordEnrichmentCost(params: {
     usage: { promptTokens: number; completionTokens: number; totalTokens: number };
     taskKey: "enrich_document" | "enrich_image" | "enrich_dataset_appendix";
     sourceContext?: EnrichmentInput["sourceContext"];
+    /** The provider's `usage` object as returned (its charge, when it reports one). */
+    providerUsage?: unknown;
+    promptExecutionLogId?: string;
 }): number | null {
-    if (!params.usage.totalTokens) return null;
+    const cost = llmCallCost({
+        provider: params.providerKey,
+        modelId: params.modelId,
+        providerUsage: params.providerUsage,
+        usage: params.usage,
+    });
+    // Nothing consumed and nothing charged: no row (an empty reply the provider did not bill).
+    if (!params.usage.totalTokens && cost.providerCostUsd === undefined) return null;
 
-    let providerCostUsd: number | undefined;
-    if (params.providerKey === "siliconflow") {
-        const sfPrice = getSiliconFlowPrice(params.modelId);
-        if (sfPrice && sfPrice.priceUnit === "per_m_tokens") {
-            providerCostUsd =
-                (params.usage.promptTokens / 1_000_000) * sfPrice.input +
-                (params.usage.completionTokens / 1_000_000) * sfPrice.output;
-        }
-    }
-
-    const costEstimate = estimateCost(
-        {
-            capability: "chat",
-            tokenUsage: params.usage,
-            providerCostUsd,
-        },
-        {
-            textEurPer1kTokens: env.COST_POLICY_TEXT_EUR_PER_1K_TOKENS,
-            imageEurPerAsset: env.COST_POLICY_IMAGE_EUR_PER_ASSET,
-            videoEurPerAsset: env.COST_POLICY_VIDEO_EUR_PER_ASSET,
-            usdToEurRate: env.COST_POLICY_USD_TO_EUR_RATE,
-            providerMarkupFactor: env.COST_POLICY_PROVIDER_MARKUP_FACTOR,
-        },
-    );
-
-    CostTransactionService.instance.record({
+    // Priced with the one rate table (PlatformConfig.costRates) like every other call: this flow
+    // used to price from the environment's rates while the ledger used the platform's.
+    const priced = CostTransactionService.instance.record({
         userId: params.asset.userId,
         projectId: params.asset.projectId,
         resourceType: ResourceType.LLM_BACKGROUND,
         resourceSubtype: params.modelId,
-        providerCostUsd,
-        precomputedTotalEur: costEstimate.amount,
-        units: params.usage,
+        ...cost,
         sourceRef: {
             assetId: params.asset.id,
             conversationId: params.sourceContext?.conversationId,
             messageId: params.sourceContext?.messageId,
             backgroundTaskId: params.sourceContext?.backgroundTaskId,
+            ...(params.promptExecutionLogId ? { promptExecutionLogId: params.promptExecutionLogId } : {}),
         },
         meta: {
             taskKey: params.taskKey,
             provider: params.providerKey,
+            model: params.modelId,
             assetId: params.asset.id,
         },
     });
 
-    return costEstimate.amount;
+    return priced.totalEur;
 }
 
 export class AssetEnrichmentPipeline {
@@ -461,7 +441,7 @@ export class AssetEnrichmentPipeline {
             const catalog = await input.getLlmCatalog.execute();
             const provider = resolveProvider(catalog, textProviderKey);
             if (provider) {
-                const authHeader = resolveAuthHeader(provider.provider, provider.authType);
+                const authHeader = resolveProviderAuthHeader(provider.provider, provider.authType);
                 llmProvider = provider.provider;
                 llmModel = textModel;
 
@@ -491,6 +471,8 @@ export class AssetEnrichmentPipeline {
                                 usage: result.usage,
                                 taskKey: "enrich_document",
                                 sourceContext: input.sourceContext,
+                                providerUsage: result.providerUsage,
+                                promptExecutionLogId: result.promptExecutionLogId,
                             });
                             llmCostEur = (llmCostEur ?? 0) + (briefCost ?? 0);
                         }
@@ -554,6 +536,8 @@ export class AssetEnrichmentPipeline {
                                 usage: appendixResult.usage,
                                 taskKey: "enrich_dataset_appendix",
                                 sourceContext: input.sourceContext,
+                                providerUsage: appendixResult.providerUsage,
+                                promptExecutionLogId: appendixResult.promptExecutionLogId,
                             });
                             llmCostEur = (llmCostEur ?? 0) + (appendixCost ?? 0);
                         }
@@ -647,10 +631,10 @@ export class AssetEnrichmentPipeline {
             input.fileBuffer,
             input.asset.mimeType,
         );
-        const authHeader = resolveAuthHeader(provider.provider, provider.authType);
+        const authHeader = resolveProviderAuthHeader(provider.provider, provider.authType);
 
         const journal = this.journalContextFor(input, provider.provider);
-        const { colorPalette, visualAnalysis, designSignals, tokensUsed, usage } = await analyzeImage({
+        const { colorPalette, visualAnalysis, designSignals, tokensUsed, usage, providerUsage, promptExecutionLogId } = await analyzeImage({
             buffer: safeBuffer,
             mimeType: safeMime,
             baseUrl: provider.baseUrl,
@@ -673,6 +657,9 @@ export class AssetEnrichmentPipeline {
                 modelId: visionModel,
                 usage,
                 taskKey: "enrich_image",
+                sourceContext: input.sourceContext,
+                providerUsage,
+                promptExecutionLogId,
             })
             : null;
 

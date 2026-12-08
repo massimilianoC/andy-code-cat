@@ -119,6 +119,10 @@ export interface DocumentBriefResult {
         completionTokens: number;
         totalTokens: number;
     };
+    /** The provider's `usage` object as returned (OpenRouter puts its charge in `usage.cost`). */
+    providerUsage?: unknown;
+    /** The journal row of this call, so its ledger row can point at it. */
+    promptExecutionLogId?: string;
 }
 
 // ── Generic document prompt ───────────────────────────────────────────────
@@ -357,6 +361,8 @@ export async function extractDatasetAppendix(input: {
         completionTokens: number;
         totalTokens: number;
     };
+    providerUsage?: unknown;
+    promptExecutionLogId?: string;
 }> {
     const appendixPrompt = buildDatasetAppendixPrompt(input.datasetStructuredData);
     const body = {
@@ -427,6 +433,8 @@ export async function extractDatasetAppendix(input: {
             },
             tokensUsed: json.usage?.total_tokens ?? null,
             usage: { promptTokens, completionTokens, totalTokens },
+            providerUsage: json.usage,
+            promptExecutionLogId: pendingLogId ?? undefined,
         };
     } catch (err) {
         await completeJournalRow(input.journal, pendingLogId, {
@@ -546,6 +554,8 @@ export async function extractDocumentBrief(input: DocumentBriefInput): Promise<D
             tokensUsed,
             structuredData,
             usage: { promptTokens, completionTokens, totalTokens },
+            providerUsage: json.usage,
+            promptExecutionLogId: pendingLogId ?? undefined,
         };
     } catch (err) {
         await completeJournalRow(input.journal, pendingLogId, {

@@ -38,10 +38,9 @@ import type { UserRepository } from "../../domain/repositories/UserRepository";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import { HttpError, normalizeHttpError } from "../../presentation/http/errors/httpError";
 import { describeGeneratedJavaScriptSyntaxError } from "../artifacts/generatedJavaScriptSyntax";
-import { CostTransactionService } from "../cost/CostTransactionService";
-import { readProviderCostUsd } from "../cost/resolveLlmCallCost";
+import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
+import { readProviderCost, type ProviderCost } from "../cost/resolveLlmCallCost";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
-import { estimateCost } from "../llm/costPolicy";
 import { emitLlmFailureLog } from "../llm/llmFailureLog";
 import {
     artifactViewOf,
@@ -139,7 +138,8 @@ interface ProviderReply {
     rawReply: string;
     rawThinking: string;
     usage?: { promptTokens: number; completionTokens: number; totalTokens: number };
-    providerCostUsd?: number;
+    /** What the provider charged, and where the figure came from; absent = the flat rate applies. */
+    providerCost?: ProviderCost;
     finishReason?: string;
 }
 
@@ -147,16 +147,6 @@ function resolveChatPreviewMaxTokens(requestedMaxTokens?: number): number {
     const previewCeiling = 64_000;
     const defaultPreviewBudget = Math.min(env.LLM_DEFAULT_MAX_COMPLETION_TOKENS, previewCeiling);
     return Math.min(requestedMaxTokens ?? defaultPreviewBudget, env.LLM_MAX_COMPLETION_TOKENS, previewCeiling);
-}
-
-function costPolicy() {
-    return {
-        textEurPer1kTokens: env.COST_POLICY_TEXT_EUR_PER_1K_TOKENS,
-        imageEurPerAsset: env.COST_POLICY_IMAGE_EUR_PER_ASSET,
-        videoEurPerAsset: env.COST_POLICY_VIDEO_EUR_PER_ASSET,
-        usdToEurRate: env.COST_POLICY_USD_TO_EUR_RATE,
-        providerMarkupFactor: env.COST_POLICY_PROVIDER_MARKUP_FACTOR,
-    };
 }
 
 function buildPromptExecutionMediaResolutionSummary(metadata?: MediaResolutionMetadata) {
@@ -510,7 +500,8 @@ export class GenerateArtifact {
             conversationId: body.conversationId,
             workSessionId,
             pipelineRunId: body.pipelineRunId,
-            pipelineStage: "generate",
+            // A focused edit is its own stage, as the pipeline model lock already names it.
+            pipelineStage: isFocusedMode ? "focused_edit" : "generate",
             endpoint,
             provider: context.providerCatalog.provider,
             model: context.modelId,
@@ -520,8 +511,8 @@ export class GenerateArtifact {
             contextMeta: {
                 projectPresetId: context.projectPresetId,
                 assetIds: context.contextAssetIds,
-                usedMoodboard: false,
-                usedUserProfile: false,
+                usedMoodboard: context.usedMoodboard ?? false,
+                usedUserProfile: context.usedUserProfile ?? false,
             },
             idempotencyKey: body.idempotencyKey,
             // Interrupted-run recovery (docs/specs/INTERRUPTED_RUN_RECOVERY.md §3bis) — the
@@ -635,7 +626,7 @@ export class GenerateArtifact {
             rawReply,
             rawThinking: "",
             usage,
-            providerCostUsd: readProviderCostUsd({
+            providerCost: readProviderCost({
                 provider: context.providerCatalog.provider,
                 modelId: context.modelId,
                 providerUsage: sfJson?.usage,
@@ -824,14 +815,12 @@ export class GenerateArtifact {
 
             // The stream carries no final usage object, so whatever was accumulated from the chunks
             // is passed in as the explicit figure; the shared rule supplies the fallback.
-            if (usage) {
-                providerCostUsdStream = readProviderCostUsd({
-                    provider: context.providerCatalog.provider,
-                    modelId: context.modelId,
-                    usage,
-                    explicitCostUsd: providerCostUsdStream,
-                });
-            }
+            const providerCost = readProviderCost({
+                provider: context.providerCatalog.provider,
+                modelId: context.modelId,
+                usage: resolveUsageWithFallback({ usage, messages: args.messages, outputText: rawReply }),
+                explicitCostUsd: providerCostUsdStream,
+            });
 
             if (streamAborted || isStopped()) {
                 return {
@@ -839,14 +828,14 @@ export class GenerateArtifact {
                     interrupted: await this.recordInterruption({
                         input, startedAt, context, body: args.body, messages: args.messages,
                         promptExecutionLogId: args.promptExecutionLogId,
-                        rawReply, rawThinking, usage, providerCostUsd: providerCostUsdStream, finishReason,
+                        rawReply, rawThinking, usage, providerCost, finishReason,
                     }),
                 };
             }
 
             return {
                 kind: "reply",
-                reply: { rawReply: rawReply.trim(), rawThinking, usage, providerCostUsd: providerCostUsdStream, finishReason },
+                reply: { rawReply: rawReply.trim(), rawThinking, usage, providerCost, finishReason },
             };
         } finally {
             clearTimeout(fetchTimeout);
@@ -864,15 +853,37 @@ export class GenerateArtifact {
         rawReply: string;
         rawThinking: string;
         usage: ProviderReply["usage"];
-        providerCostUsd?: number;
+        providerCost?: ProviderCost;
         finishReason?: string;
     }): Promise<InterruptedGeneration> {
         const partialUsage = resolveUsageWithFallback({ usage: args.usage, messages: args.messages, outputText: args.rawReply });
         this.userRepository.incrementTokensConsumed(args.input.userId, partialUsage.totalTokens).catch(() => { });
-        const partialCost = estimateCost(
-            { capability: args.body.capability, tokenUsage: partialUsage, providerCostUsd: args.providerCostUsd },
-            costPolicy(),
-        );
+        // An interrupted generation was still dispatched and still consumed tokens: it is on the
+        // ledger like any other call. It used to be priced for the client and recorded nowhere,
+        // so a stopped run spent money no total ever showed.
+        const priced = CostTransactionService.instance.record({
+            userId: args.input.userId,
+            projectId: args.input.projectId,
+            resourceType: ResourceType.LLM_CHAT,
+            resourceSubtype: args.context.modelId,
+            ...(args.providerCost
+                ? { providerCostUsd: args.providerCost.usd, providerCostSource: args.providerCost.source }
+                : {}),
+            units: {
+                promptTokens: partialUsage.promptTokens,
+                completionTokens: partialUsage.completionTokens,
+                totalTokens: partialUsage.totalTokens,
+            },
+            sourceRef: { conversationId: args.body.conversationId, promptExecutionLogId: args.promptExecutionLogId },
+            meta: {
+                provider: args.context.providerCatalog.provider,
+                model: args.context.modelId,
+                finishReason: args.finishReason ?? "interrupted",
+                interrupted: true,
+                streaming: true,
+            },
+        });
+        const partialCost = costEstimateOf(priced);
         // I11: the journal never got a success write for this run — mark it failed (interrupted)
         // rather than leaving it "pending" forever.
         await this.promptExecutionLogRepository.complete(args.promptExecutionLogId, {
@@ -1063,6 +1074,38 @@ export class GenerateArtifact {
         const { input, body, context, messages, isFocusedMode, reply, promptExecutionLogId } = args;
         const streaming = input.transport === "stream";
         const rawReply = reply.rawReply;
+        const resolvedUsage = resolveUsageWithFallback({
+            usage: reply.usage,
+            messages,
+            outputText: rawReply,
+        });
+
+        // ── Cost ledger: the provider answered, so the call is paid for ──────
+        // Written first, before parsing and media resolution, so nothing downstream can lose it;
+        // priced once, so the ledger row, the journal and the turn's costEstimate are one figure.
+        const priced = CostTransactionService.instance.record({
+            userId: input.userId,
+            projectId: input.projectId,
+            resourceType: ResourceType.LLM_CHAT,
+            resourceSubtype: context.modelId,
+            ...(reply.providerCost
+                ? { providerCostUsd: reply.providerCost.usd, providerCostSource: reply.providerCost.source }
+                : {}),
+            units: {
+                promptTokens: resolvedUsage.promptTokens,
+                completionTokens: resolvedUsage.completionTokens,
+                totalTokens: resolvedUsage.totalTokens,
+            },
+            sourceRef: { conversationId: body.conversationId, promptExecutionLogId },
+            meta: {
+                provider: context.providerCatalog.provider,
+                model: context.modelId,
+                finishReason: reply.finishReason,
+                isFocusedMode,
+                ...(streaming ? { streaming: true } : {}),
+            },
+        });
+        // ── end cost ledger ───────────────────────────────────────────────
 
         const parsed = tryParseStructuredJson(rawReply);
         const generationParseError = isGenerationParseFailure({
@@ -1215,11 +1258,6 @@ export class GenerateArtifact {
             }
         }
         const formattedReply = (parsed.parseValid || focusPatchParseError || generationParseError) ? buildFormattedReply(structured) : rawReply;
-        const resolvedUsage = resolveUsageWithFallback({
-            usage: reply.usage,
-            messages,
-            outputText: rawReply,
-        });
         this.userRepository.incrementTokensConsumed(input.userId, resolvedUsage.totalTokens).catch(() => { });
 
         const result: LlmChatPreviewResult = {
@@ -1249,14 +1287,7 @@ export class GenerateArtifact {
             model: context.modelId,
             finishReason: reply.finishReason,
             usage: resolvedUsage,
-            costEstimate: estimateCost(
-                {
-                    capability: body.capability,
-                    tokenUsage: resolvedUsage,
-                    providerCostUsd: reply.providerCostUsd,
-                },
-                costPolicy(),
-            ),
+            costEstimate: costEstimateOf(priced),
             durationMs: Date.now() - args.startedAt,
             simulated: false,
             promptExecutionId: promptExecutionLogId,
@@ -1355,30 +1386,6 @@ export class GenerateArtifact {
             await completion;
         }
         // ── end I11 journal completion ──────────────────────────────────────
-
-        // ── Cost ledger: append-only transaction record ───────────────────
-        CostTransactionService.instance.record({
-            userId: input.userId,
-            projectId: input.projectId,
-            resourceType: ResourceType.LLM_CHAT,
-            resourceSubtype: context.modelId,
-            providerCostUsd: reply.providerCostUsd,
-            precomputedTotalEur: result.costEstimate?.amount,
-            units: result.usage ? {
-                promptTokens: result.usage.promptTokens,
-                completionTokens: result.usage.completionTokens,
-                totalTokens: result.usage.totalTokens,
-            } : {},
-            sourceRef: { conversationId: body.conversationId },
-            meta: {
-                provider: result.provider,
-                model: result.model,
-                finishReason: result.finishReason,
-                isFocusedMode,
-                ...streamingMeta,
-            },
-        });
-        // ── end cost ledger ───────────────────────────────────────────────
 
         return result;
     }

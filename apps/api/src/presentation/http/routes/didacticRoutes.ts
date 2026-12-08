@@ -19,9 +19,7 @@ import { GetDidacticKnowledge } from "../../../application/use-cases/GetDidactic
 import { GenerateDidacticKnowledge } from "../../../application/use-cases/GenerateDidacticKnowledge";
 import { AskDidacticQuestion } from "../../../application/use-cases/AskDidacticQuestion";
 import { ListDidacticQna } from "../../../application/use-cases/ListDidacticQna";
-import { CostTransactionService } from "../../../application/cost/CostTransactionService";
 import { ExecutionLogger } from "../../../application/services/ExecutionLogger";
-import { ResourceType } from "../../../domain/entities/CostTransaction";
 import { env } from "../../../config";
 import { HttpError } from "../errors/httpError";
 import { resolveComposerCascade } from "../../../application/llm/catalogModels";
@@ -282,23 +280,7 @@ export function createDidacticRoutes(): Router {
                     },
                 });
 
-                CostTransactionService.instance.record({
-                    userId: req.auth!.userId,
-                    projectId,
-                    resourceType: ResourceType.LLM_DIDACTIC_ASK,
-                    resourceSubtype: result.model,
-                    providerCostUsd: 0,
-                    units: usage
-                        ? {
-                              promptTokens: usage.promptTokens,
-                              completionTokens: usage.completionTokens,
-                              totalTokens: usage.totalTokens,
-                          }
-                        : {},
-                    sourceRef: {},
-                    meta: { provider: result.provider, model: result.model, snapshotId: body.snapshotId },
-                });
-
+                // The ledger row is written by AskDidacticQuestion itself, at the provider's cost.
                 sendSse(res, { type: "done" });
                 res.end();
             } catch (streamErr) {

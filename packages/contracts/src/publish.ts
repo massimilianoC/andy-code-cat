@@ -14,6 +14,8 @@ import { z } from "zod";
 export const RESERVED_ROOT_SEGMENTS = [
     // web app routes
     "login", "register", "dashboard", "workspace", "onboarding", "launch", "admin", "install", "arcade", "privacy",
+    // kiosks (docs/specs/KIOSK_MODE.md): /k/{slug}
+    "k",
     // web static assets (apps/web/public)
     "grapesjs",
     // api root mounts

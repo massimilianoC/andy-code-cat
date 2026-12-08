@@ -251,7 +251,13 @@ export function UsageDashboard({ token }: { token: string }) {
                         <div className="rounded-2xl border border-primary/40 bg-primary/10 p-3 shadow-sm min-w-0">
                             <dl className="grid grid-cols-2 gap-2 h-full">
                                 {[
-                                    { icon: <Coins className="w-4 h-4" />, label: t("dashboard.usage.totalLabel"), value: eur(usage.totals.totalCost) },
+                                    {
+                                        icon: <Coins className="w-4 h-4" />,
+                                        label: t("dashboard.usage.totalLabel"),
+                                        value: eur(usage.totals.totalCost),
+                                        // Calls no provider priced are charged at the flat rate: say how much of the total that is.
+                                        hint: (usage.totals.estimatedCost ?? 0) > 0 ? t("dashboard.usage.estimatedHint", { amount: eur(usage.totals.estimatedCost ?? 0) }) : undefined,
+                                    },
                                     { icon: <ImageIcon className="w-4 h-4" />, label: t("dashboard.usage.imagesLabel"), value: number(usage.totals.imageRuns), hint: eur(usage.totals.imageCost) },
                                     { icon: <Globe className="w-4 h-4" />, label: t("dashboard.usage.sitesLabel"), value: number(usage.counts.liveSites), hint: t("dashboard.usage.ofProjects", { count: usage.counts.projects }) },
                                     { icon: <Inbox className="w-4 h-4" />, label: t("dashboard.usage.submissionsLabel"), value: number(usage.counts.formSubmissions) },

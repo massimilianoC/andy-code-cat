@@ -5,6 +5,8 @@ export interface CostSummary {
     providerCostEur: number;
     infraCostEur: number;
     platformMarkupEur: number;
+    /** The part of `totalEur` on rows priced at the flat rate (`costBasis: "estimate"`). */
+    estimatedEur: number;
     txCount: number;
 }
 
@@ -44,6 +46,65 @@ export interface AdminCostFilter {
     toDate?: Date;
 }
 
+/** Which settled rows a sum covers. An empty scope is the whole platform. */
+export interface CostScope {
+    userId?: string;
+    projectId?: string;
+    /** Rows written for one journal row (one LLM call). */
+    promptExecutionLogId?: string;
+}
+
+/** Spend of one model, as the usage views list it. */
+export interface LedgerModelUsage {
+    /** "media" for image and video generation, "text" for every text-model call. */
+    kind: "text" | "media";
+    provider: string;
+    model: string;
+    calls: number;
+    totalEur: number;
+    totalTokens: number;
+    /** Typical (median) and large (90th percentile) cost and median tokens of one call. */
+    medianEur?: number;
+    p90Eur?: number;
+    medianTokens?: number;
+}
+
+/** Totals and top models of one scope — the cost half of every AI usage view. */
+export interface LedgerUsageSummary {
+    totalEur: number;
+    /** Text-model calls (everything except media generation). */
+    textEur: number;
+    /** Image and video generation (`MEDIA_GENERATION_RESOURCE_TYPES`). */
+    mediaEur: number;
+    estimatedEur: number;
+    totalTokens: number;
+    textCalls: number;
+    mediaCalls: number;
+    topModels: LedgerModelUsage[];
+}
+
+/** Cost and tokens of one group of rows (a project, a month, a day, a window). */
+export interface LedgerCostBucket {
+    totalEur: number;
+    totalTokens: number;
+    txCount: number;
+}
+
+export interface LedgerUserActivity {
+    byProject: Array<LedgerCostBucket & { projectId: string; mediaEur: number; lastAt?: Date }>;
+    /** `month` is "YYYY-MM" (UTC). */
+    byMonth: Array<LedgerCostBucket & { month: string }>;
+    /** Days since `windowStart` that had a cost ("YYYY-MM-DD", UTC). */
+    byDay: Array<LedgerCostBucket & { day: string }>;
+    window: LedgerCostBucket;
+}
+
+/** The cost of the given journal rows and generated assets, keyed by their id. */
+export interface LedgerSourceCosts {
+    byPromptExecutionLogId: Record<string, number>;
+    byAssetId: Record<string, number>;
+}
+
 export interface ICostTransactionRepository {
     create(tx: Omit<CostTransaction, "id" | "createdAt">): Promise<CostTransaction>;
     findById(id: string): Promise<CostTransaction | null>;
@@ -51,6 +112,8 @@ export interface ICostTransactionRepository {
 
     sumByProject(projectId: string): Promise<CostSummary>;
     sumByUser(userId: string, fromDate?: Date): Promise<CostSummary>;
+    /** Settled total in EUR of a scope: the figure every cost cap compares against. */
+    sumCost(scope: CostScope): Promise<number>;
 
     breakdownByTypeForProject(projectId: string): Promise<CostTypeBreakdown[]>;
     breakdownByTypeForUser(userId: string, fromDate?: Date): Promise<CostTypeBreakdown[]>;
@@ -59,6 +122,13 @@ export interface ICostTransactionRepository {
     trendByProject(projectId: string, days: number): Promise<CostTrendPoint[]>;
     trendByUser(userId: string, days: number): Promise<CostTrendPoint[]>;
     trendPlatform(days: number): Promise<CostTrendPoint[]>;
+
+    /** Totals by kind and the most expensive models of a scope. */
+    usageSummary(scope: CostScope, topModels?: number): Promise<LedgerUsageSummary>;
+    /** One user's spend by project, by month and by day since `windowStart`. */
+    activityByUser(userId: string, windowStart: Date): Promise<LedgerUserActivity>;
+    /** Settled cost per journal row and per generated asset, for lists of requests. */
+    costsForSources(ids: { promptExecutionLogIds: readonly string[]; assetIds: readonly string[] }): Promise<LedgerSourceCosts>;
 
     listByProject(projectId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>>;
     listByUser(userId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>>;

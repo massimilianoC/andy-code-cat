@@ -11,6 +11,8 @@ import type { SystemNotificationRepository } from "../../../domain/repositories/
 import type { ExportRepository } from "../../../domain/repositories/ExportRepository";
 import type { BackgroundRunRepository } from "../../../domain/repositories/BackgroundRunRepository";
 import type { ServiceApiKeyRepository } from "../../../domain/repositories/ServiceApiKeyRepository";
+import type { KioskRepository } from "../../../domain/repositories/KioskRepository";
+import type { KioskEditorRepository } from "../../../domain/repositories/KioskEditorRepository";
 import type { IFileStorage } from "../../../infra/storage/IFileStorage";
 import type { DeleteProject } from "../DeleteProject";
 
@@ -28,6 +30,10 @@ export interface DeleteUserDependencies {
     exports: ExportRepository;
     backgroundRuns: BackgroundRunRepository;
     serviceApiKeys: ServiceApiKeyRepository;
+    /** The account's kiosks (its shelves; the items are its projects, deleted above). */
+    kiosks: Pick<KioskRepository, "deleteByOwner">;
+    /** Editor grants the account gave or holds. */
+    kioskEditors: Pick<KioskEditorRepository, "deleteByUser">;
     /** The cost ledger: anonymized, never deleted (ICostTransactionRepository.anonymizeUser). */
     costTransactions: Pick<ICostTransactionRepository, "anonymizeUser">;
     fileStorage: IFileStorage;
@@ -104,6 +110,8 @@ export class DeleteUser {
             ["exports", () => d.exports.deleteByUser(targetUserId)],
             ["background runs", () => d.backgroundRuns.deleteByUser(targetUserId)],
             ["service keys", () => d.serviceApiKeys.deleteByUser(targetUserId)],
+            ["kiosks", () => d.kiosks.deleteByOwner(targetUserId)],
+            ["kiosk editors", () => d.kioskEditors.deleteByUser(targetUserId)],
             ["cost ledger (anonymized)", () => d.costTransactions.anonymizeUser(targetUserId)],
             // Again at the end: a refresh that raced the first revocation leaves no session behind.
             ["sessions", () => d.sessions.deleteAllByUserId(targetUserId)],

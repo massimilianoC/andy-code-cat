@@ -388,6 +388,14 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   (Batocera wiki "Themes"; RetroPie `es-theme-pixel`; "Art Book Next" for RetroPie/Batocera/ES-DE);
   NES.css (MIT, CSS only; its pixel icons are Nintendo-owned, so not reusable; Press Start 2P covers
   Latin only). Constraint: own art and names only, no recreation of an existing console UI.
+- TODO (owner 2026-12-08): **style card and usable brand images.** Brief, style and brand as one
+  card filled by reels like "Sorprendimi" (Hub, Expert "Nuovo" with an overlay tutorial, Guided, Vibe
+  automatic, Arcade), at the levels platform → account → guide → project (no organisation for now), removing the
+  onboarding questionnaire. Verified gap: a logo or a character PNG is not used in generations today
+  (brand images enter as authenticated URLs; uploads are never listed; `project_asset` media is
+  downgraded to stock). Analysis and phases S1–S6:
+  [STYLE_CARD_AND_BRAND_ASSETS.md](../specs/STYLE_CARD_AND_BRAND_ASSETS.md) — S1–S2 (usable logos and
+  characters, guide inheritance) first.
 - TODO (owner 2026-12-08): **one modular prompt pipeline.** Measured in
   [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md): only the generation family uses the layer
   composer; classify, prefill, proposal, optimize, didactic, image prompts, enrichment and template
@@ -407,6 +415,15 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   (`conversationRoutes` task completion), two rate tables (`.env` for asset enrichment,
   `PlatformConfig.costRates` elsewhere), a possible double count of chat tasks. Add the actor and the
   kiosk to every row (needed by KIOSK euro budgets). Spec: [COST_TRANSACTION_LEDGER_SPEC.md](../specs/COST_TRANSACTION_LEDGER_SPEC.md).
+  **Implemented 2026-12-08 on `feat/cost-ledger-ssot`, awaiting merge** (spec §0): every reader
+  (Spesa AI, Consumi, project analytics, workspace header, superadmin views, run cap) sums the
+  ledger; every call writes one row as soon as the provider answers, marked `costBasis`
+  provider / price-table / estimate; one rate table (`PlatformConfig.costRates`, env as defaults);
+  the task route writes no cost; `actorUserId` and `kioskId` on every row; journal hygiene of
+  [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md) §7.2 step 1 done. Old rows stay valid;
+  optional backfill `apps/api/src/scripts/backfill-cost-ledger-fields.ts` (dry run by default),
+  not run anywhere. Open: `perType.useProviderCost` not honoured; the workspace-turn cap counts
+  the turn's latest journal row only.
 - TODO (owner 2026-12-04): **KIOSK mode** — a branded Arcade for in-store or trade-fair experiences.
   Same dynamics as the Arcade (shelf, gamepad/touch runtime, leaderboard), but every game carries the
   customer's brand: characters, PNG assets, colours, template, phrases, product and character names,

@@ -162,12 +162,16 @@ export type PromptExecutionCompletion =
         usage?: PromptExecutionLog["usage"];
         mediaResolutionSummary?: PromptExecutionMediaResolutionSummary;
         costEstimate?: CostEstimate;
+        /** The prompt a prompt-optimisation call produced (known only once it answered). */
+        optimizedPrompt?: string;
         finishReason?: string;
         reasoningTrace?: string;
         rawResponse?: string;
     }
     | {
         status: "failed";
+        /** The prompt used instead when an optimisation failed (its fallback). */
+        optimizedPrompt?: string;
         durationMs: number;
         errorMessage: string;
         finishReason?: string;

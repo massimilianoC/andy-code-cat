@@ -15,8 +15,6 @@ import { GetConversations } from "../../../application/use-cases/GetConversation
 import { GetConversation } from "../../../application/use-cases/GetConversation";
 import { GetOrCreateProjectConversation } from "../../../application/use-cases/GetOrCreateProjectConversation";
 import { LogBackgroundTask } from "../../../application/use-cases/LogBackgroundTask";
-import { CostTransactionService } from "../../../application/cost/CostTransactionService";
-import { ResourceType } from "../../../domain/entities/CostTransaction";
 import type { RequestWithContext } from "../types";
 
 export function createConversationRoutes(): Router {
@@ -186,26 +184,11 @@ export function createConversationRoutes(): Router {
                     }
                 );
 
-                // ── Cost ledger: record background task LLM cost when task completes ──
-                if (body.status === "completed" && body.costEstimate) {
-                    CostTransactionService.instance.record({
-                        userId: req.auth!.userId,
-                        projectId: req.sandbox!.projectId,
-                        resourceType: ResourceType.LLM_BACKGROUND,
-                        precomputedTotalEur: body.costEstimate.amount,
-                        units: body.tokenUsage ? {
-                            promptTokens: body.tokenUsage.promptTokens,
-                            completionTokens: body.tokenUsage.completionTokens,
-                            totalTokens: body.tokenUsage.totalTokens,
-                        } : {},
-                        sourceRef: { backgroundTaskId: req.params.taskId },
-                        meta: {
-                            conversationId: req.params.conversationId,
-                            messageId: req.params.messageId,
-                        },
-                    });
-                }
-                // ── end cost ledger ───────────────────────────────────────────────
+                // No ledger write here. This route used to book whatever `costEstimate.amount` the
+                // client sent as a background-LLM charge, so the client set its own bill — and a
+                // chat turn reported back as a task was counted twice, once here and once as the
+                // `llm.chat` row GenerateArtifact writes at the provider's cost. Every LLM call now
+                // writes its own ledger row server-side (COST_TRANSACTION_LEDGER_SPEC.md §0).
 
                 res.json({ message: "Task updated" });
             } catch (error) {

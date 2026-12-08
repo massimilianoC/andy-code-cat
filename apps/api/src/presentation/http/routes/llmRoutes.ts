@@ -13,6 +13,7 @@ import { MongoUserStyleProfileRepository } from "../../../infra/repositories/Mon
 import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
 import { MongoProjectAssetRepository } from "../../../infra/repositories/MongoProjectAssetRepository";
 import { MongoPromptExecutionLogRepository } from "../../../infra/repositories/MongoPromptExecutionLogRepository";
+import { MongoCostTransactionRepository } from "../../../infra/repositories/MongoCostTransactionRepository";
 import { createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
 import { authMiddleware } from "../middlewares/authMiddleware";
 import { createWorkSessionMiddleware } from "../middlewares/workSessionMiddleware";
@@ -53,6 +54,7 @@ export function createLlmRoutes(): Router {
     const userRepo = new MongoUserRepository();
     const platformConfigRepo = new MongoPlatformConfigRepository();
     const promptExecutionLogRepository = new MongoPromptExecutionLogRepository();
+    const costLedger = new MongoCostTransactionRepository();
 
     router.use(authMiddleware);
     // Mounted after auth because the session lookup is ownership-scoped. Never rejects: a
@@ -146,8 +148,14 @@ export function createLlmRoutes(): Router {
     // R1.4 — Prompt preview debug endpoint: returns the resolved system prompt with all layers visible
     router.get("/projects/:projectId/llm/prompt-usage-summary", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
         try {
-            const summary = await promptExecutionLogRepository.summarizeByProject(req.sandbox!.projectId, req.auth!.userId);
-            res.json(summary);
+            // Cost and tokens from the ledger (every call of the project, not only the journalled
+            // generations); runs from the journal, which records what ran.
+            const scope = { projectId: req.sandbox!.projectId, userId: req.auth!.userId };
+            const [ledger, journal] = await Promise.all([
+                costLedger.usageSummary(scope, 0),
+                promptExecutionLogRepository.summarizeByProject(scope.projectId, scope.userId),
+            ]);
+            res.json({ totalCost: ledger.totalEur, totalTokens: ledger.totalTokens, runs: journal.runs });
         } catch (error) {
             next(error);
         }

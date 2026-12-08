@@ -2583,8 +2583,9 @@ function WorkspacePageContent() {
             }
             const assistantSaved = { message: persistedTurn.assistantMessage };
 
-            // Keep promptOpsSummary in sync so the workspace header total cost
-            // reflects chat costs immediately (backend now writes chat to PromptExecutionLog).
+            // Keep promptOpsSummary in sync so the workspace header total cost reflects this turn
+            // immediately: the turn's costEstimate is the figure of its cost-ledger row, and the
+            // summary is the project's ledger total (prompt-usage-summary).
             setPromptOpsSummary((prev) => ({
                 totalCost: prev.totalCost + (llm.costEstimate?.amount ?? 0),
                 totalTokens: prev.totalTokens + (llm.usage?.totalTokens ?? 0),
@@ -3632,7 +3633,7 @@ function WorkspacePageContent() {
                         updating={publishState === "loading"}
                     />
                 ) : undefined}
-                costEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
+                costEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost)}
                 exporting={artifacts ? {
                     zipBusy: exportState === "loading",
                     captureBusy: captureState === "loading",
@@ -3685,7 +3686,7 @@ function WorkspacePageContent() {
         ) : (
     <WorkspaceHeader
                 projectName={projectName}
-                totalCostEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0))}
+                totalCostEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost)}
                 projectId={projectId}
                 onConfigOpen={() => openProjectHub({ tab: "info" })}
                 onDashboard={() => leaveProject(() => router.push("/dashboard"))}
@@ -5081,7 +5082,7 @@ function WorkspacePageContent() {
                     ? `Pipeline: ${pipelineModelOverride.provider} · ${pipelineModelOverride.model}`
                     : presetCatalog.find(p => p.id === projectPresetId)?.recommendedModel?.label ?? presetCatalog.find(p => p.id === projectPresetId)?.recommendedModel?.modelId,
                 publishedUrl: publishDeployment?.status === "live" ? publishDeployment.publicUrl : null,
-                totalCostEur: Math.max(projectDbCostEur, promptOpsSummary.totalCost + (projectAiAnalytics?.totals.imageCost ?? 0)),
+                totalCostEur: Math.max(projectDbCostEur, promptOpsSummary.totalCost),
                 thumbnailSnapshotId: previewSnapshots.find((snap) => snap.isActive && snap.thumbnailPath)?.id,
             }}
             briefGuideQuestions={presetCatalog.find(p => p.id === projectPresetId)?.briefGuideQuestions}

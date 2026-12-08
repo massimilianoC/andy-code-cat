@@ -2,7 +2,7 @@ import { dateRangeCondition } from "./dateRangeFilter";
 import { randomUUID } from "crypto";
 import type { Collection, Filter } from "mongodb";
 import { getDb } from "../db/mongo";
-import type { LeaderboardBoardSummary, LeaderboardEntry, LeaderboardProjectBest, LeaderboardProjectScope, LeaderboardScope } from "../../domain/entities/LeaderboardEntry";
+import type { LeaderboardBoardSummary, LeaderboardEntry, LeaderboardEntrySource, LeaderboardProjectBest, LeaderboardProjectScope, LeaderboardScope } from "../../domain/entities/LeaderboardEntry";
 import type { LeaderboardEntryListQuery, LeaderboardRepository } from "../../domain/repositories/LeaderboardRepository";
 
 /**
@@ -12,10 +12,11 @@ import type { LeaderboardEntryListQuery, LeaderboardRepository } from "../../dom
  */
 const COLLECTION = "leaderboard_scores";
 
-type LeaderboardDocument = Omit<LeaderboardEntry, "id"> & { _id: string };
+type LeaderboardDocument = Omit<LeaderboardEntry, "id"> & { _id: string; source?: LeaderboardEntrySource };
 
+/** The stored source (kiosk, IP hash) stays in the database: no read returns it. */
 function toEntity(doc: LeaderboardDocument): LeaderboardEntry {
-    const { _id, ...rest } = doc;
+    const { _id, source: _source, ...rest } = doc;
     return { id: _id, ...rest };
 }
 
@@ -47,7 +48,7 @@ export class MongoLeaderboardRepository implements LeaderboardRepository {
         ]);
     }
 
-    async create(scope: LeaderboardScope, entry: { player: string; score: number }): Promise<LeaderboardEntry> {
+    async create(scope: LeaderboardScope, entry: { player: string; score: number }, source?: LeaderboardEntrySource): Promise<LeaderboardEntry> {
         const col = await this.col();
         const doc: LeaderboardDocument = {
             _id: randomUUID(),
@@ -55,6 +56,7 @@ export class MongoLeaderboardRepository implements LeaderboardRepository {
             player: entry.player,
             score: entry.score,
             createdAt: new Date(),
+            ...(source ? { source: { kioskId: source.kioskId, ipHash: source.ipHash } } : {}),
         };
         await col.insertOne(doc);
         return toEntity(doc);

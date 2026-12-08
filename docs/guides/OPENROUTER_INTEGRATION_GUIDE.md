@@ -121,7 +121,7 @@ application/
     defaultOpenRouterCatalog.ts  ← static catalog with free and paid models
     defaultSiliconFlowCatalog.ts ← static SiliconFlow catalog
     defaultLmStudioCatalog.ts    ← static local LM Studio catalog
-    costPolicy.ts                ← EUR cost estimate (dual-source)
+    (costPolicy.ts removed 2026-12-08: pricing is application/cost/CostTransactionService.ts)
   use-cases/
     GetLlmCatalog.ts             ← retrieves the catalog from env or mongo
     SeedLlmCatalog.ts            ← upserts all providers into MongoDB
@@ -334,7 +334,7 @@ OpenRouter exposes the actual cost of the call under the `usage.cost` key of the
 This value is in **USD**. The system converts it to EUR with a markup:
 
 ```typescript
-// apps/api/src/application/llm/costPolicy.ts
+// historical: apps/api/src/application/llm/costPolicy.ts, removed 2026-12-08 - see COST_TRANSACTION_LEDGER_SPEC.md §0
 
 export interface CostPolicyConfig {
     textEurPer1kTokens: number;

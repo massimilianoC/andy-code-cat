@@ -26,6 +26,13 @@ export interface LeaderboardProjectBest {
     best: LeaderboardEntry;
 }
 
+/** Where a guest's score came from (a kiosk), stored with it and never returned to clients. */
+export interface LeaderboardEntrySource {
+    kioskId: string;
+    /** Salted hash of the client IP (the form-submission salt), never the IP itself. */
+    ipHash: string;
+}
+
 export interface LeaderboardEntry extends LeaderboardScope {
     id: string;
     player: string;

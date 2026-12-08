@@ -8,6 +8,7 @@ import { GetEffectiveLlmCatalog } from "./application/use-cases/GetEffectiveLlmC
 import { ReconcileLlmCatalogAvailability } from "./application/use-cases/ReconcileLlmCatalogAvailability";
 import { ensureDatabaseIndexes } from "./infra/db/ensureDatabaseIndexes";
 import { installProcessSafetyNet } from "./composition/processSafetyNet";
+import { CostTransactionService } from "./application/cost/CostTransactionService";
 
 installProcessSafetyNet("api");
 
@@ -16,6 +17,10 @@ async function bootstrap() {
 
     // One step for every index the code relies on; a failure is reported, never fatal.
     await ensureDatabaseIndexes(await getDb());
+
+    // The rate table is loaded before the first call is priced, so no call is priced with the
+    // bootstrap defaults while the configured rates are still on their way.
+    await CostTransactionService.instance.warmRates();
 
     if (env.LLM_CATALOG_SOURCE === "mongo" && env.llmAutoSeedOnStartup) {
         const repository = new MongoLlmCatalogRepository();
