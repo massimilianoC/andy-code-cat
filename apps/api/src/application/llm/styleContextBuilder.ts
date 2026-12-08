@@ -5,7 +5,7 @@ import { STYLE_TAG_CATALOG } from "../../domain/entities/StyleTag";
 /** Index for O(1) label lookups by tag id. */
 const TAG_LABEL_INDEX = new Map(STYLE_TAG_CATALOG.map((t) => [t.id, t.label]));
 
-function tagLabels(ids: string[] | undefined): string {
+export function tagLabels(ids: string[] | undefined): string {
     if (!ids || ids.length === 0) return "";
     return ids.map((id) => TAG_LABEL_INDEX.get(id) ?? id).join(", ");
 }

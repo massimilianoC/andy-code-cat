@@ -21,6 +21,7 @@ import type { ResolvePipelineModelLock } from "./ResolvePipelineModelLock";
 import type { ResolveBrandContext } from "./ResolveBrandContext";
 import { ResolveBrandDocumentContext, BRAND_DOC_WAIT_FOR_PENDING_MS } from "./ResolveBrandDocumentContext";
 import { buildStyleContextBlock } from "../llm/styleContextBuilder";
+import { ResolveGuideContext } from "../guide/ResolveGuideContext";
 import { buildAccessibilityLayer } from "../llm/accessibilityLayer";
 import { companionSupportedFor, resolveAccessibilityPlatform } from "../accessibility/accessibilitySettings";
 import { resolveAccessibilitySwitches } from "@andy-code-cat/contracts";
@@ -158,7 +159,13 @@ export class ResolvePromptExecution {
         const attachmentPolicy = resolveAttachmentPolicyFromConfig(platformConfig, productKey);
         const documentContextPolicy = resolveDocumentContextPolicyFromConfig(platformConfig, productKey);
 
-        const styleBlock = buildStyleContextBlock(userProfile, moodboard, { userMessage: input.userMessage });
+        // The guide project's guidelines (KIOSK_MODE.md §9.1) follow the project's own style context.
+        const guide = await new ResolveGuideContext(this.projectRepository, this.moodboardRepository)
+            .execute({ userId: input.userId, project: project ?? null })
+            .catch(() => null);
+        const styleBlock = [buildStyleContextBlock(userProfile, moodboard, { userMessage: input.userMessage }), guide?.block ?? ""]
+            .filter(Boolean)
+            .join("\n\n");
         const presetLayer = buildPresetLayerFromPreset(preset ?? undefined);
         const selectedAssetIds = new Set(input.assetIds ?? []);
         const contextAssets = selectedAssetIds.size > 0
@@ -355,7 +362,7 @@ export class ResolvePromptExecution {
             : null;
 
         const brandContext = await this.resolveBrandContext.execute(
-            { userId: input.userId, projectId: input.projectId },
+            { userId: input.userId, projectId: input.projectId, guideProjectId: guide?.guideProjectId },
         ).catch(() => ({ entries: [], hasMustUse: false }));
         const brandContextLayer = buildGlobalBrandLayer(brandContext, { maxChars: 4000 });
 

@@ -172,7 +172,12 @@ export function createBackgroundRunRoutes(): Router {
                     userId,
                     name: input.prompt.slice(0, PROJECT_NAME_FROM_PROMPT_CHARS).trim(),
                     ...(input.presetId ? { presetId: input.presetId } : {}),
+                    ...(input.parentProjectId ? { parentProjectId: input.parentProjectId } : {}),
                 });
+            }
+            // A guide on a project the caller brought (the Sorprendimi draft): set unless already.
+            if (input.parentProjectId && input.projectId && project.parentProjectId !== input.parentProjectId) {
+                project = await manageProject.setParent({ projectId: project.id, userId, parentProjectId: input.parentProjectId });
             }
             // A pinned preset on a project the caller brought (validated there: unknown → 400).
             if (input.presetId && input.projectId) {

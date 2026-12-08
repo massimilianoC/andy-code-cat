@@ -11,6 +11,8 @@ export interface ResolvedBrandEntry {
     displayValue: string;
     originalName?: string;
     description?: string;
+    /** From the guide project (KIOSK_MODE.md §9.1), not the project's own. */
+    fromGuide?: boolean;
 }
 
 export interface ResolvedBrandContext {
@@ -18,19 +20,23 @@ export interface ResolvedBrandContext {
     hasMustUse: boolean;
 }
 
-const SCOPE_ORDER: Record<BrandAssetScope, number> = { platform: 0, user: 1, project: 2 };
+const SCOPE_ORDER: Record<BrandAssetScope, number> = { platform: 0, user: 1, project: 3 };
+/** The guide's assets sit between the user's and the project's own. */
+const GUIDE_ORDER = 2;
 
 export class ResolveBrandContext {
     constructor(private readonly brandAssetRepository: BrandAssetRepository) {}
 
     async execute(
-        opts: { userId?: string; projectId?: string },
+        opts: { userId?: string; projectId?: string; guideProjectId?: string },
         baseUrl?: string,
     ): Promise<ResolvedBrandContext> {
         const assets = await this.brandAssetRepository.resolveForContext(opts);
+        const isGuide = (asset: BrandAsset) => Boolean(opts.guideProjectId && asset.scope === "project" && asset.projectId === opts.guideProjectId);
+        const order = (asset: BrandAsset) => (isGuide(asset) ? GUIDE_ORDER : SCOPE_ORDER[asset.scope]);
 
         const entries: ResolvedBrandEntry[] = assets
-            .sort((a, b) => SCOPE_ORDER[a.scope] - SCOPE_ORDER[b.scope] || a.priority - b.priority)
+            .sort((a, b) => order(a) - order(b) || a.priority - b.priority)
             .map((asset) => {
                 let displayValue = "";
                 if (asset.valueType === "asset_ref") {
@@ -48,6 +54,7 @@ export class ResolveBrandContext {
                     displayValue,
                     originalName: asset.originalName,
                     description: asset.description,
+                    ...(isGuide(asset) ? { fromGuide: true } : {}),
                 };
             });
 

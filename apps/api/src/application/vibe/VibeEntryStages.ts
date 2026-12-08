@@ -26,6 +26,7 @@ import type { LaunchWorkspacePipeline } from "../use-cases/LaunchWorkspacePipeli
 import type { OpenWorkSession } from "../use-cases/OpenWorkSession";
 import { BRAND_DOC_WAIT_FOR_PENDING_MS, type ResolveBrandDocumentContext } from "../use-cases/ResolveBrandDocumentContext";
 import type { VibeClassify } from "../use-cases/VibeClassify";
+import type { ResolveGuideContext } from "../guide/ResolveGuideContext";
 import type { VibePrefill } from "../use-cases/VibePrefill";
 
 export interface VibeAttachmentMeta {
@@ -123,6 +124,8 @@ export class VibePrefillStage {
         private readonly storage: IFileStorage,
         private readonly resolveBrandDocumentContext: ResolveBrandDocumentContext,
         private readonly zeroEffortFormProposalRepository: ZeroEffortFormProposalRepository,
+        /** The project's guide (KIOSK_MODE.md §9.1); absent: no guidelines (tests, older wiring). */
+        private readonly resolveGuideContext?: Pick<ResolveGuideContext, "execute">,
     ) { }
 
     async execute(input: {
@@ -196,8 +199,11 @@ export class VibePrefillStage {
         // Reusable brand documents (user/platform scope) apply to every project — even a freshly
         // created one — so the brand book guides the prefill from intake. In-flight analyses are
         // awaited (bounded): the prefill quality depends on them.
+        const guide = this.resolveGuideContext
+            ? await this.resolveGuideContext.execute({ userId, projectId }).catch(() => null)
+            : null;
         const brandDocuments = await this.resolveBrandDocumentContext
-            .execute({ userId, projectId, waitForPendingMs: BRAND_DOC_WAIT_FOR_PENDING_MS })
+            .execute({ userId, projectId, guideProjectId: guide?.guideProjectId, waitForPendingMs: BRAND_DOC_WAIT_FOR_PENDING_MS })
             .catch(() => []);
         const brandDocumentLayer = buildBrandDocumentLayerD(brandDocuments, { maxChars: 6000 });
         if (brandDocumentLayer) {
@@ -228,6 +234,7 @@ export class VibePrefillStage {
             projectId,
             uiLanguage: input.uiLanguage,
             variant: input.variant,
+            guidelines: guide?.block || undefined,
         });
 
         // Attach document names that contributed to the brief (informational, shown to user).

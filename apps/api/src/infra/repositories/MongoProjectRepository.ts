@@ -17,6 +17,7 @@ interface ProjectDocument {
     dataExportResponsibility?: { noticeVersion: string; acceptedAt: Date; userId: ObjectId };
     createdAt: Date;
     deletedAt?: Date;
+    parentProjectId?: string;
 }
 
 /** Every read and write of the owner and the public sees only projects that were not deleted. */
@@ -39,6 +40,7 @@ function mapDocument(doc: ProjectDocument): Project {
         } : {}),
         createdAt: doc.createdAt,
         ...(doc.deletedAt ? { deletedAt: doc.deletedAt } : {}),
+        ...(doc.parentProjectId ? { parentProjectId: doc.parentProjectId } : {}),
     };
 }
 
@@ -91,6 +93,20 @@ export class MongoProjectRepository implements ProjectRepository {
         const collection = await this.collection();
         const doc = await collection.findOne({ _id: new ObjectId(projectId), ...LIVE });
         return doc ? mapDocument(doc) : null;
+    }
+
+    async setParent(projectId: string, userId: string, parentProjectId: string | null): Promise<boolean> {
+        const collection = await this.collection();
+        const result = await collection.updateOne(
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE },
+            parentProjectId ? { $set: { parentProjectId } } : { $unset: { parentProjectId: "" } },
+        );
+        return result.matchedCount === 1;
+    }
+
+    async isGuide(projectId: string, userId: string): Promise<boolean> {
+        const collection = await this.collection();
+        return (await collection.countDocuments({ ownerUserId: new ObjectId(userId), parentProjectId: projectId, ...LIVE }, { limit: 1 })) > 0;
     }
 
     async softDeleteById(projectId: string, userId: string, at: Date = new Date()): Promise<boolean> {

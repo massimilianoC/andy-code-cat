@@ -14,6 +14,9 @@ import { authMiddleware } from "../middlewares/authMiddleware";
 import { createWorkSessionMiddleware } from "../middlewares/workSessionMiddleware";
 import type { RequestWithContext } from "../types";
 import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
+import { MongoProjectPresetRepository } from "../../../infra/repositories/MongoProjectPresetRepository";
+import { MongoProjectMoodboardRepository } from "../../../infra/repositories/MongoProjectMoodboardRepository";
+import { ManageProject } from "../../../application/use-cases/ManageProject";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
 import { composeGetLlmCatalog } from "../../../composition/composeGenerationEngine";
 import { composeVibeClassifyStage, composeVibePrefillStage } from "../../../composition/composeVibeEntryStages";
@@ -70,6 +73,8 @@ const prefillBodySchema = z.object({
     uiLanguage: z.string().min(2).max(10).optional(),
     /** "proposal": title and story only, fast (Arcade "Sorprendimi"). Default: the full brief. */
     variant: z.enum(["brief", "proposal"]).optional(),
+    /** The guide project (KIOSK_MODE.md §9.1): set as the project's guide before the brief. */
+    parentProjectId: z.string().regex(/^[a-f0-9]{24}$/).optional(),
 });
 
 export function createVibecoreRoutes(): Router {
@@ -78,6 +83,7 @@ export function createVibecoreRoutes(): Router {
     const platformConfigRepository = new MongoPlatformConfigRepository();
     const getLlmCatalog = composeGetLlmCatalog();
     const projectRepository = new MongoProjectRepository();
+    const manageProject = new ManageProject(projectRepository, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
     const vibeClassifyStage = composeVibeClassifyStage(getLlmCatalog);
     const vibePrefillStage = composeVibePrefillStage(getLlmCatalog);
 
@@ -275,6 +281,12 @@ export function createVibecoreRoutes(): Router {
 
                 // Resolve (or create) the billing sandbox.
                 const projectId = await ensureVibeProject(userId, parsed.data.projectId, parsed.data.prompt);
+                if (parsed.data.parentProjectId) {
+                    const current = await projectRepository.findByIdForUser(projectId, userId);
+                    if (current?.parentProjectId !== parsed.data.parentProjectId) {
+                        await manageProject.setParent({ projectId, userId, parentProjectId: parsed.data.parentProjectId });
+                    }
+                }
                 const { attachmentPolicy, documentContextPolicy } = await resolvePoliciesForProject(userId, projectId);
 
                 const attachmentMeta = parsed.data.attachmentMeta ?? [];
