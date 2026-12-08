@@ -87,6 +87,34 @@ describe("guarded egress proxy", () => {
         }
     });
 
+    it("a browser that resets a tunnel while its name is checked does not throw out of the process", async () => {
+        const pins = new GuardPins(fixtureGuard());
+        const check = pins.check.bind(pins);
+        pins.check = async (...args: Parameters<GuardPins["check"]>) => {
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            return check(...args);
+        };
+        const proxy = await startGuardedEgressProxy({ pins, maxTransferBytes: 1024 * 1024 });
+        const uncaught: unknown[] = [];
+        const onUncaught = (error: unknown) => { uncaught.push(error); };
+        process.on("uncaughtException", onUncaught);
+        try {
+            const proxyUrl = new URL(proxy.url);
+            await new Promise<void>((resolve) => {
+                const socket = net.connect(Number(proxyUrl.port), proxyUrl.hostname, () => {
+                    socket.write(`CONNECT fixture.test:${server.port} HTTP/1.1\r\nHost: fixture.test\r\n\r\n`);
+                    setTimeout(() => { socket.resetAndDestroy(); resolve(); }, 30);
+                });
+                socket.on("error", () => undefined);
+            });
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            expect(uncaught).toEqual([]);
+        } finally {
+            process.off("uncaughtException", onUncaught);
+            await proxy.close();
+        }
+    });
+
     it("cuts the transfer past the cap and refuses new requests", async () => {
         const proxy = await startGuardedEgressProxy({ pins: new GuardPins(fixtureGuard()), maxTransferBytes: 16 * 1024 });
         try {
