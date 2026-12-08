@@ -212,12 +212,34 @@ owner.
 | G3 | kiosk MVP (§5) on the engine and the guide | first public kiosk | §5 |
 | G4 | model-drafted generators + table editor | owner designs a kiosk's reels from its brief | 3–4 d |
 
-## 10. Decisions for the owner
+## 10. Decisions (owner, 2026-12-08)
 
-1. Guests on the shelf see only **published** items (recommended: publishing is the consent to be
-   public), or any active version?
-2. Editor limit by **count per month** in the MVP (recommended), accepting euros later?
-3. Kiosk address: `/k/{slug}` on the app host in the MVP, third-level later (recommended)?
-4. Scores from guests on the shelf: on by default for games that declare a leaderboard?
-5. Order: kiosk MVP before or after the SEO phase 1 and the cost unification? (The published thumbnail
-   is shared with SEO phase 3; euro budgets need the cost unification.)
+1. **Guests see only published items.** Publishing is the consent to be public.
+2. **Editor limits by count**, for creations *and* improvements. The limits are **global per editor**,
+   not per kiosk, so an editor plays wherever they like.
+   Direction: prepaid credits sold in packs, one of the first monetisation offers. Estimate: €0.50 per
+   generation, €0.50 per improvement. Euro budgets wait for the cost unification.
+3. **Address:** `/k/{slug}` in the MVP. The owner also wants a **third-level address like published
+   sites**, competing for the same slug reservation as publications: one slug, one owner, either a site
+   or a kiosk.
+4. **Guest scores are on** by default for games that declare a leaderboard.
+5. **Order:** G2 first (most short-term value), then the kiosk MVP; SEO phase 1 and the cost
+   unification after.
+6. **Arcade genres do not pin a preset** for now. Brand customisation through the guide is the priority.
+
+## 11. State
+
+- **G1 done** (`feat/generator-config`, merged into develop 2026-12-08).
+- **G2 backend done** (`feat/kiosk-guide-project`, 2026-12-08):
+  - **Data:** `Project.parentProjectId`, same owner, one level (`GUIDE_NOT_FOUND`, `GUIDE_INVALID`,
+    `GUIDE_NESTED`). It can be set on create, by PATCH (set or clear), at run start and at prefill.
+  - **Guidelines:** `ResolveGuideContext` turns the guide's moodboard into a GUIDELINES block, read by
+    the brief (light proposal included) and by every generation.
+  - **Brand chain:** platform → user → guide → project, with the guide's entries marked `Guide`. The
+    guide's brand documents also reach the prefill.
+  - **Tests:** end to end through a background run: brief and generation carry the guide's brief,
+    notes and a `must_use` tagline.
+  - **Known limit:** a guide logo (`asset_ref`) is referenced by an authenticated download URL, as
+    user-scope logos already are today. Published sites need a public copy: to be solved with the
+    brand page.
+- **G2 UI** (Project Hub guide control, Arcade "Linee guida" selector) in progress.
