@@ -168,8 +168,9 @@ export function parseStaticHtml(html: string, pageUrl: string): StaticHtml {
     const body = $("body").clone();
     body.find("script, style, noscript, template, svg").remove();
     const text = collapse(body.text());
+    // An app root with little text, or scripts and almost no text: a short static page is not a shell.
     const hasAppRoot = $(APP_ROOTS).length > 0;
-    const javascriptShell = text.length < 200 && (hasAppRoot || scriptSources.length > 0);
+    const javascriptShell = (hasAppRoot && text.length < 200) || (scriptSources.length > 0 && text.length < 40);
 
     return {
         baseUrl,
@@ -289,6 +290,27 @@ export function cssColorToHex(value: string): string | null {
 }
 
 const COLOR_TOKEN = /#[0-9a-f]{3,8}\b|(?:rgba?|hsla?)\([^()]*\)|\b[a-z]+\b/gi;
+
+/** `light-dark(a, b)` → `a`: the default (light) look; nested parentheses respected. */
+export function lightValue(value: string): string {
+    let out = value;
+    for (let guard = 0; guard < 8; guard++) {
+        const start = out.toLowerCase().indexOf("light-dark(");
+        if (start < 0) break;
+        let level = 0;
+        let comma = -1;
+        let end = start + "light-dark".length;
+        for (; end < out.length; end++) {
+            const ch = out[end];
+            if (ch === "(") level++;
+            else if (ch === ")" && --level === 0) break;
+            else if (ch === "," && level === 1 && comma < 0) comma = end;
+        }
+        const first = out.slice(start + "light-dark(".length, comma < 0 ? end : comma).trim();
+        out = out.slice(0, start) + first + out.slice(end + 1);
+    }
+    return out;
+}
 
 /** Every colour in a CSS value (e.g. a `background` shorthand or a gradient), as hex. */
 export function colorsIn(value: string): string[] {
@@ -506,7 +528,7 @@ export function extractStaticStyles(input: StaticStyleInput): Record<string, unk
 
     const apply = (target: Target, prop: string, rawValue: string) => {
         if (budget-- <= 0 || prop.startsWith("--")) return;
-        const value = resolve(rawValue).trim();
+        const value = lightValue(resolve(rawValue)).trim();
         if (!value) return;
         if (prop === "background" || prop === "background-color" || prop === "background-image") {
             const gradient = /gradient\(/i.test(value);
@@ -568,7 +590,7 @@ export function extractStaticStyles(input: StaticStyleInput): Record<string, unk
 
     // 3. Design-token variables carry the brand colours many sites never use on body/button directly.
     for (const [name, value] of rootVariables) {
-        const hex = cssColorToHex(resolve(value));
+        const hex = cssColorToHex(lightValue(resolve(value)));
         if (!hex) continue;
         const role = VARIABLE_COLOR_ROLES.find(([pattern]) => pattern.test(name));
         if (role) addColor(role[1], hex, role[2]);

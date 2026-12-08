@@ -11,6 +11,7 @@ import {
     extractStaticStyles,
     fontServiceFamilies,
     lengthPx,
+    lightValue,
     parseCss,
     parseStaticHtml,
     resolveVars,
@@ -74,6 +75,12 @@ describe("CSS values", () => {
         expect(resolveVars("var(--loop)", vars).length).toBeLessThanOrEqual(500);
     });
 
+    it("light-dark() keeps the light value, the default look", () => {
+        expect(lightValue("light-dark(#eee,#222)")).toBe("#eee");
+        expect(lightValue("1px solid light-dark(rgb(1, 2, 3), white)")).toBe("1px solid rgb(1, 2, 3)");
+        expect(lightValue("#fff")).toBe("#fff");
+    });
+
     it("lengths in px; clamp() takes its maximum", () => {
         expect(lengthPx("12px")).toBe(12);
         expect(lengthPx("1.5rem")).toBe(24);
@@ -119,6 +126,11 @@ describe("parseStaticHtml", () => {
         expect(html.javascriptShell).toBe(true);
         expect(html.frameworkHints).toEqual(["next", "react"]);
         expect(html.visibleTextLength).toBe(0);
+    });
+
+    it("a short static page with a script is not a shell", () => {
+        const html = parseStaticHtml(`<html><body><p>This domain is for use in documentation examples without needing permission.</p><script src="/s.js"></script></body></html>`, "https://short.example/");
+        expect(html.javascriptShell).toBe(false);
     });
 });
 
