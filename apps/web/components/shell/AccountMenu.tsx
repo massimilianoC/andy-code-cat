@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { Check, CircleUser, Gauge, Languages, LogOut, Palette, Shield, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Check, CircleUser, Gauge, Languages, LogOut, MonitorPlay, Palette, Shield, SlidersHorizontal, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -67,6 +67,10 @@ export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onL
                 <DropdownMenuItem className="gap-2 text-label" onSelect={() => go("/onboarding?edit=1")}>
                     <SlidersHorizontal className="h-4 w-4 text-faint" />
                     {t("dashboard.stylePrefs")}
+                </DropdownMenuItem>
+                <DropdownMenuItem className="gap-2 text-label" onSelect={() => go("/dashboard/kiosks")}>
+                    <MonitorPlay className="h-4 w-4 text-faint" />
+                    {t("shell.account.kiosks")}
                 </DropdownMenuItem>
                 <div className="flex items-center gap-2 px-2 py-1.5">
                     <Languages className="h-4 w-4 text-faint" />
