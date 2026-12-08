@@ -20,6 +20,7 @@ import {
     composeVibePrefillStage,
     composeWorkspaceLaunchStage,
 } from "../composition/composeVibeEntryStages";
+import { composeReadProjectWebReferences } from "../composition/composeProjectWebReferences";
 import { resolveDocumentContextPolicyFromConfig } from "../domain/entities/PlatformConfig";
 import type { BackgroundRunRepository } from "../domain/repositories/BackgroundRunRepository";
 import { MongoConversationRepository } from "../infra/repositories/MongoConversationRepository";
@@ -66,6 +67,7 @@ export function composeBackgroundRunSteps(runs: BackgroundRunRepository): Backgr
             resolvePublicSiteUrl(deployment, resolvePublicSitesConfig(await platformConfig.get().catch(() => null))),
         notifyFinished: notifyBackgroundRunFinished,
         generationTimeoutMs: env.BACKGROUND_RUN_GENERATION_TIMEOUT_MS,
+        webReferences: composeReadProjectWebReferences(),
     });
     const turn = new WorkspaceTurnRunSteps({
         runs,

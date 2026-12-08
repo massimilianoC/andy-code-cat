@@ -37,6 +37,7 @@ import { MongoZeroEffortFormProposalRepository } from "../infra/repositories/Mon
 import { localFileStorage } from "../infra/storage/LocalFileStorage";
 import { getFileStorage } from "../infra/storage/StorageFactory";
 import { composeGetLlmCatalog } from "./composeGenerationEngine";
+import { composeReadProjectWebReferences, composeResolveWebReferenceContext } from "./composeProjectWebReferences";
 
 export function composeVibeClassifyStage(getLlmCatalog: GetLlmCatalog = composeGetLlmCatalog()): VibeClassifyStage {
     return new VibeClassifyStage(
@@ -56,6 +57,7 @@ export function composeVibePrefillStage(getLlmCatalog: GetLlmCatalog = composeGe
         new ResolveBrandDocumentContext(new MongoBrandAssetRepository()),
         new MongoZeroEffortFormProposalRepository(),
         new ResolveGuideContext(new MongoProjectRepository(), new MongoProjectMoodboardRepository()),
+        { read: composeReadProjectWebReferences(), context: composeResolveWebReferenceContext() },
     );
 }
 

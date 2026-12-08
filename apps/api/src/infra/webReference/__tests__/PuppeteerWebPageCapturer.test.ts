@@ -45,7 +45,7 @@ describe("PuppeteerWebPageCapturer lifecycle", () => {
         const launchBrowser = vi.fn();
         const capturer = new PuppeteerWebPageCapturer(fixtureGuard(), { executablePath: process.execPath, launchBrowser, currentUid: () => 0 });
         const error = await captureError(capturer.capture("http://fixture.test/"));
-        expect(error.code).toBe("browser");
+        expect(error.code).toBe("unavailable");
         expect(error.message).toBe(ROOT_REFUSAL);
         expect(launchBrowser).not.toHaveBeenCalled();
     });

@@ -24,6 +24,7 @@ import type { BackgroundRunDurationStatsSource } from "../../../domain/repositor
 
 const estimate: BackgroundRunEstimateDto = {
     steps: {
+        reading_links: { expectedMs: 0, basis: "default", samples: 0 },
         classifying: { expectedMs: 10_000, basis: "journal", samples: 10 },
         briefing: { expectedMs: 30_000, basis: "journal", samples: 10 },
         launching: { expectedMs: 0, basis: "default", samples: 0 },
@@ -43,7 +44,7 @@ function run(partial: Partial<Pick<BackgroundRunDto, "status" | "transitions" | 
 
 describe("computeBackgroundRunProgress", () => {
     it("a queued run is at 0% of step 1 with the whole estimate to go", () => {
-        expect(computeBackgroundRunProgress(run({}), T0)).toEqual({ percent: 0, step: "classifying", stepNumber: 1, remainingMs: 100_000 });
+        expect(computeBackgroundRunProgress(run({}), T0)).toEqual({ percent: 0, step: "reading_links", stepNumber: 1, remainingMs: 100_000 });
     });
 
     it("counts completed steps in full and the step in flight by elapsed time", () => {
@@ -56,7 +57,7 @@ describe("computeBackgroundRunProgress", () => {
             ],
         }), T0 + 25_000);
         // 10s done + half of the 30s brief
-        expect(progress).toMatchObject({ percent: 25, step: "briefing", stepNumber: 2, remainingMs: 75_000 });
+        expect(progress).toMatchObject({ percent: 25, step: "briefing", stepNumber: 3, remainingMs: 75_000 });
     });
 
     it("while generating, the streamed output moves the bar ahead of the clock", () => {
@@ -87,7 +88,7 @@ describe("computeBackgroundRunProgress", () => {
                 { status: "failed", phase: "failed", at: at(3) },
             ],
         }), T0);
-        expect(failed).toEqual({ percent: 10, step: "briefing", stepNumber: 2, remainingMs: null });
+        expect(failed).toEqual({ percent: 10, step: "briefing", stepNumber: 3, remainingMs: null });
     });
 });
 

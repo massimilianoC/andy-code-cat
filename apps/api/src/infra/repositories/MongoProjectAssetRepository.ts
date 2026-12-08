@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import type { Collection, Filter } from "mongodb";
 import { getDb } from "../db/mongo";
-import type { AssetGenerationMetadata, AssetGenerationStatus, AssetScope, AssetSemanticMetadata, AssetSource, AssetStyleRole, ProjectAsset, AssetGenerationUsageSummary, AssetGenerationModelSummary } from "../../domain/entities/ProjectAsset";
+import type { AssetGenerationMetadata, AssetGenerationStatus, AssetScope, AssetSemanticMetadata, AssetSource, AssetStyleRole, ProjectAsset, AssetGenerationUsageSummary, AssetGenerationModelSummary, ProjectAssetWebReference } from "../../domain/entities/ProjectAsset";
 import type { AssetEnrichmentTrace } from "../../domain/entities/AssetEnrichmentTrace";
 import type { ProjectAssetRepository } from "../../domain/repositories/ProjectAssetRepository";
 
@@ -27,6 +27,7 @@ interface ProjectAssetDocument {
     generationMetadata?: AssetGenerationMetadata;
     semanticMetadata?: AssetSemanticMetadata;
     enrichmentTrace?: AssetEnrichmentTrace | null;
+    webReference?: ProjectAssetWebReference;
     createdAt: Date;
 }
 
@@ -298,11 +299,43 @@ export class MongoProjectAssetRepository implements ProjectAssetRepository {
         return doc ? toEntity(doc) : null;
     }
 
+    async saveWebReference(id: string, projectId: string, userId: string, webReference: ProjectAssetWebReference): Promise<ProjectAsset | null> {
+        const col = await this.col();
+        const doc = await col.findOneAndUpdate(
+            { _id: id, projectId, userId, source: "url_reference" },
+            { $set: { webReference } },
+            { returnDocument: "after" },
+        );
+        return doc ? toEntity(doc) : null;
+    }
+
+    async findLatestWebReading(userId: string, externalUrl: string, since: Date, excludeId?: string): Promise<ProjectAsset | null> {
+        const col = await this.col();
+        const doc = await col.findOne(
+            {
+                userId,
+                source: "url_reference",
+                externalUrl,
+                "webReference.fetched": true,
+                "webReference.readAt": { $gte: since },
+                ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+            },
+            { sort: { "webReference.readAt": -1 } },
+        );
+        return doc ? toEntity(doc) : null;
+    }
+
+    async countWebReadingsSince(userId: string, since: Date): Promise<number> {
+        const col = await this.col();
+        return col.countDocuments({ userId, source: "url_reference", "webReference.fetched": true, "webReference.readAt": { $gte: since } });
+    }
+
     /** Call once at startup to ensure indexes exist. */
     async ensureIndexes(): Promise<void> {
         const col = await this.col();
         await col.createIndex({ projectId: 1, createdAt: -1 });
         await col.createIndex({ userId: 1, scope: 1, createdAt: -1 });
+        await col.createIndex({ userId: 1, "webReference.readAt": -1 }, { partialFilterExpression: { source: "url_reference" } });
         await col.createIndex({ projectId: 1, "generationMetadata.conversationId": 1, createdAt: -1 }, { sparse: true });
         await col.createIndex({ projectId: 1, "generationMetadata.mediaKey": 1, createdAt: -1 }, { sparse: true });
     }

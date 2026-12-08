@@ -1,4 +1,4 @@
-import type { AssetScope, AssetSource, AssetStyleRole, ProjectAsset, AssetSemanticMetadata, AssetGenerationStatus, AssetGenerationMetadata, AssetGenerationUsageSummary } from "../entities/ProjectAsset";
+import type { AssetScope, AssetSource, AssetStyleRole, ProjectAsset, AssetSemanticMetadata, AssetGenerationStatus, AssetGenerationMetadata, AssetGenerationUsageSummary, ProjectAssetWebReference } from "../entities/ProjectAsset";
 import type { AssetEnrichmentTrace } from "../entities/AssetEnrichmentTrace";
 
 export interface ProjectAssetRepository {
@@ -96,6 +96,18 @@ export interface ProjectAssetRepository {
             semanticMetadata: AssetSemanticMetadata;
         }>
     ): Promise<ProjectAsset | null>;
+
+    /** Stores what a `url_reference` asset's page gave (STYLE_FROM_URL.md U2). Ownership enforced. */
+    saveWebReference(id: string, projectId: string, userId: string, webReference: ProjectAssetWebReference): Promise<ProjectAsset | null>;
+
+    /**
+     * The owner's most recent reading of `externalUrl` that went to the network (`webReference.fetched`)
+     * at or after `since`, in any of their projects; `excludeId` is skipped. Basis of the 24 h reuse.
+     */
+    findLatestWebReading(userId: string, externalUrl: string, since: Date, excludeId?: string): Promise<ProjectAsset | null>;
+
+    /** Readings that went to the network for this owner at or after `since` (the daily limit). */
+    countWebReadingsSince(userId: string, since: Date): Promise<number>;
 
     /** Remove every asset row an account owns, library assets included (account deletion). */
     deleteByUser(userId: string): Promise<number>;

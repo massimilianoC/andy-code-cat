@@ -22,6 +22,7 @@ import type { ResolveBrandContext } from "./ResolveBrandContext";
 import { ResolveBrandDocumentContext, BRAND_DOC_WAIT_FOR_PENDING_MS } from "./ResolveBrandDocumentContext";
 import { buildStyleContextBlock } from "../llm/styleContextBuilder";
 import { ResolveGuideContext } from "../guide/ResolveGuideContext";
+import { buildWebReferenceContext } from "../webReference/ResolveWebReferenceContext";
 import { buildAccessibilityLayer } from "../llm/accessibilityLayer";
 import { companionSupportedFor, resolveAccessibilityPlatform } from "../accessibility/accessibilitySettings";
 import { resolveAccessibilitySwitches } from "@andy-code-cat/contracts";
@@ -163,7 +164,9 @@ export class ResolvePromptExecution {
         const guide = await new ResolveGuideContext(this.projectRepository, this.moodboardRepository)
             .execute({ userId: input.userId, project: project ?? null })
             .catch(() => null);
-        const styleBlock = [buildStyleContextBlock(userProfile, moodboard, { userMessage: input.userMessage }), guide?.block ?? ""]
+        // Then the pages the project's links gave (STYLE_FROM_URL.md §8): stored, never fetched here.
+        const webReferences = buildWebReferenceContext(projectAssets, input.projectId).block;
+        const styleBlock = [buildStyleContextBlock(userProfile, moodboard, { userMessage: input.userMessage }), guide?.block ?? "", webReferences]
             .filter(Boolean)
             .join("\n\n");
         const presetLayer = buildPresetLayerFromPreset(preset ?? undefined);

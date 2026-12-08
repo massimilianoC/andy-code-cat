@@ -28,6 +28,11 @@ import { BRAND_DOC_WAIT_FOR_PENDING_MS, type ResolveBrandDocumentContext } from 
 import type { VibeClassify } from "../use-cases/VibeClassify";
 import type { ResolveGuideContext } from "../guide/ResolveGuideContext";
 import type { VibePrefill } from "../use-cases/VibePrefill";
+import type { ReadProjectWebReferences } from "../webReference/ReadProjectWebReferences";
+import type { ResolveWebReferenceContext } from "../webReference/ResolveWebReferenceContext";
+
+/** How long the brief waits for links nobody read yet (interactive: the person is waiting). */
+export const PREFILL_LINK_READING_TIMEOUT_MS = 45_000;
 
 export interface VibeAttachmentMeta {
     filename: string;
@@ -126,7 +131,23 @@ export class VibePrefillStage {
         private readonly zeroEffortFormProposalRepository: ZeroEffortFormProposalRepository,
         /** The project's guide (KIOSK_MODE.md §9.1); absent: no guidelines (tests, older wiring). */
         private readonly resolveGuideContext?: Pick<ResolveGuideContext, "execute">,
+        /** The prompt's links as style references (STYLE_FROM_URL.md §8); absent: none (tests). */
+        private readonly webReferences?: {
+            read: Pick<ReadProjectWebReferences, "execute">;
+            context: Pick<ResolveWebReferenceContext, "execute">;
+        },
     ) { }
+
+    /**
+     * The STYLE REFERENCE block the brief reads. The links are read first, bounded: a no-op when the
+     * reading step (background run, POST /vibecore/read-links) already stored them. Never fails the brief.
+     */
+    private async webReferenceBlock(userId: string, projectId: string, prompt: string): Promise<string> {
+        if (!this.webReferences) return "";
+        await this.webReferences.read.execute({ userId, projectId, prompt, timeoutMs: PREFILL_LINK_READING_TIMEOUT_MS })
+            .catch((error: unknown) => console.warn("[vibe-prefill] link reading failed", { projectId, error: String(error) }));
+        return (await this.webReferences.context.execute({ userId, projectId }).catch(() => null))?.block ?? "";
+    }
 
     async execute(input: {
         userId: string;
@@ -205,6 +226,7 @@ export class VibePrefillStage {
         // The title-and-story proposal sends no context layers (VibePrefill.ts), so it does not wait
         // for brand documents it would drop; the guidelines block above is what it follows.
         const proposal = input.variant === "proposal";
+        const webReferences = proposal ? "" : await this.webReferenceBlock(userId, projectId, input.prompt);
         const brandDocuments = proposal ? [] : await this.resolveBrandDocumentContext
             .execute({ userId, projectId, guideProjectId: guide?.guideProjectId, waitForPendingMs: BRAND_DOC_WAIT_FOR_PENDING_MS })
             .catch(() => []);
@@ -238,6 +260,7 @@ export class VibePrefillStage {
             uiLanguage: input.uiLanguage,
             variant: input.variant,
             guidelines: guide?.block || undefined,
+            webReferences: webReferences || undefined,
         });
 
         // Attach document names that contributed to the brief (informational, shown to user).

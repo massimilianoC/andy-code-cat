@@ -207,7 +207,12 @@ export interface PageCapture {
     trace: CaptureTrace;
 }
 
-export type WebCaptureErrorCode = "refused" | "timeout" | "navigation" | "browser" | "aborted";
+/**
+ * `unavailable`: this process cannot render pages at all (running as root, where Chrome would need
+ * `--no-sandbox`, or no browser binary). The page itself may be fine: the result is `unreadable`, and
+ * the person is asked for a screenshot. `browser`: the browser failed on this page.
+ */
+export type WebCaptureErrorCode = "refused" | "timeout" | "navigation" | "browser" | "unavailable" | "aborted";
 
 export class WebCaptureError extends Error {
     constructor(readonly code: WebCaptureErrorCode, message: string) {

@@ -1,4 +1,29 @@
 import type { AssetEnrichmentTrace } from "./AssetEnrichmentTrace";
+import type { WebReferenceResult } from "../webReference/WebReference";
+
+/**
+ * What a `url_reference` asset learned from its page (docs/specs/STYLE_FROM_URL.md §3 step 6, U2):
+ * the web-reference module's result, stored once; the brief and every generation of the project
+ * render it from here and never fetch again.
+ */
+export interface ProjectAssetWebReference {
+    status: WebReferenceResult["status"];
+    reason: string | null;
+    /** When the page was read (for a reused reading: when the original was read). */
+    readAt: Date;
+    /**
+     * True when this asset's reading went to the network: it counts for the owner's daily limit and
+     * may be reused by the owner's other projects for 24 h. False for a copy, a reading the caller
+     * aborted, or a link left unread because the daily limit was reached.
+     */
+    fetched: boolean;
+    /** The asset whose reading this one copies (24 h reuse per URL and owner). */
+    reusedFromAssetId?: string;
+    /** The module's result without the screenshot buffers. */
+    result: Omit<WebReferenceResult, "screenshots">;
+    /** Screenshots stored as project uploads (IFileStorage), by stored filename. */
+    screenshots: { desktop?: string; desktopFullPage?: string; mobile?: string };
+}
 
 /**
  * Who created this asset:
@@ -118,5 +143,7 @@ export interface ProjectAsset {
     semanticMetadata?: AssetSemanticMetadata;
     /** Full enrichment trace produced by the Document Context Layer pipeline. Null until async enrichment has run. */
     enrichmentTrace?: AssetEnrichmentTrace | null;
+    /** `url_reference` only: the page as read by the web-reference module. Absent until read. */
+    webReference?: ProjectAssetWebReference;
     createdAt: Date;
 }

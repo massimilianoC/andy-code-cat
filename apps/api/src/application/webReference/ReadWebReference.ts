@@ -43,7 +43,12 @@ export interface ReadWebReferenceInput {
     onProgress?: (result: WebReferenceResult, index: number) => void;
 }
 
-const ABORTED_REASON = "aborted before the page was read";
+/** Reason of a URL the caller's abort left unread: not a reading of the page (callers may retry it). */
+export const ABORTED_REASON = "aborted before the page was read";
+
+/** Reason of a page this server could not render (browser capture unavailable, e.g. as root). */
+export const CAPTURE_UNAVAILABLE_REASON =
+    "this server cannot render web pages yet (browser capture unavailable), so the style was not measured; ask the user for a screenshot";
 
 export interface ReadWebReferenceDeps {
     guard: UrlGuard;
@@ -191,7 +196,12 @@ export class ReadWebReference {
             capture = await this.deps.capturer.capture(page.finalUrl, { signal });
         } catch (error) {
             if (signal?.aborted) throw signal.reason;
-            if (error instanceof WebCaptureError) return finish(error.code === "refused" ? "refused" : "failed", `capture: ${error.message}`);
+            if (error instanceof WebCaptureError) {
+                // Tokens are computed styles: the static HTML alone gives none. The reference is
+                // unreadable on this server, and the reason keeps the capturer's own words.
+                if (error.code === "unavailable") return finish("unreadable", `${CAPTURE_UNAVAILABLE_REASON} (${error.message})`);
+                return finish(error.code === "refused" ? "refused" : "failed", `capture: ${error.message}`);
+            }
             throw error;
         }
         result.finalUrl = capture.finalUrl;

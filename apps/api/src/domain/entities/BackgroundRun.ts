@@ -2,8 +2,8 @@
  * BackgroundRun — one Vibe flow carried by the server for one user, in one project
  * (docs/specs/BACKGROUND_RUNS.md §3.2).
  *
- *   queued ─▶ classifying ─▶ briefing ─▶ launching ─▶ generating ─▶ snapshotting ─▶ publishing ─▶ done
- *      └──────────────┴────────────┴────────────┴─────────────┴──────────────┴──────────────┴─▶ failed | cancelled
+ *   queued ─▶ reading_links ─▶ classifying ─▶ briefing ─▶ launching ─▶ generating ─▶ snapshotting ─▶ publishing ─▶ done
+ *      └───────────────┴────────────────┴──────────────┴────────────┴─────────────┴──────────────┴──────────────┴─▶ failed | cancelled
  *
  * `status` always names the step that has NOT completed yet. Completing a step and entering the
  * next are one write, so a worker that dies at any point leaves a run whose status is exactly the
@@ -18,6 +18,7 @@ import {
     type BackgroundRunStep,
     type WorkspaceTurnRun,
     type LaunchWorkspacePipelineInput,
+    type WebReferenceOutcomeDto,
 } from "@andy-code-cat/contracts";
 
 export type { BackgroundRunKind, BackgroundRunStatus, BackgroundRunStep };
@@ -34,6 +35,11 @@ export interface BackgroundRunTransition {
 
 /** What each completed step left behind — the resume point of a restarted worker. */
 export interface BackgroundRunOutputs {
+    /** The prompt's links, read first (STYLE_FROM_URL.md §8); the readings live on the url_reference assets. */
+    webReferences?: {
+        references: WebReferenceOutcomeDto[];
+        ignoredUrls: string[];
+    };
     classification?: {
         templateId: string | null;
         formatHint: string | null;

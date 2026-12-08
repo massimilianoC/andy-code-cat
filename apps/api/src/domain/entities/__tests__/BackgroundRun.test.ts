@@ -9,7 +9,7 @@ describe("BackgroundRun state machine", () => {
             walked.push(step);
             status = statusAfter(step);
         }
-        expect(walked).toEqual(["classifying", "briefing", "launching", "generating", "snapshotting", "publishing"]);
+        expect(walked).toEqual(["reading_links", "classifying", "briefing", "launching", "generating", "snapshotting", "publishing"]);
         expect(status).toBe("done");
     });
 
@@ -22,7 +22,9 @@ describe("BackgroundRun state machine", () => {
     });
 
     it("allows only entering the current step, completing it, failing or cancelling", () => {
-        expect(canTransition("queued", "classifying")).toBe(true);
+        expect(canTransition("queued", "reading_links")).toBe(true);
+        expect(canTransition("reading_links", "classifying")).toBe(true);
+        expect(canTransition("queued", "briefing")).toBe(false);
         expect(canTransition("classifying", "briefing")).toBe(true);
         expect(canTransition("publishing", "done")).toBe(true);
         expect(canTransition("generating", "failed")).toBe(true);
@@ -57,7 +59,7 @@ describe("BackgroundRun state machine — workspace turns", () => {
         expect(canTransition("snapshotting", "done", "turn")).toBe(true);
         expect(stepToRun("publishing", "turn")).toBeNull();
         expect(() => statusAfter("publishing", "turn")).toThrow(/not a step/);
-        // Runs stored before kinds existed keep the six vibe steps.
-        expect(stepToRun("queued")).toBe("classifying");
+        // Runs stored before kinds existed keep the vibe steps.
+        expect(stepToRun("queued")).toBe("reading_links");
     });
 });

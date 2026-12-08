@@ -71,6 +71,9 @@ class CaptureAssetRepository implements ProjectAssetRepository {
     listOwnedByProject(): never { return this.unsupported(); }
     deleteByProject(): never { return this.unsupported(); }
     deleteByUser(): never { return this.unsupported(); }
+    saveWebReference(): never { return this.unsupported(); }
+    findLatestWebReading(): never { return this.unsupported(); }
+    countWebReadingsSince(): never { return this.unsupported(); }
 }
 
 /**

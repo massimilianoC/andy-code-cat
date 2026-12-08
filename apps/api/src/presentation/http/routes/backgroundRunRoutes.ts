@@ -83,6 +83,7 @@ export function toBackgroundRunDto(run: BackgroundRun, estimate: BackgroundRunEs
             ? { publishId: publish.publishId, publicUrl: publish.publicUrl, proposedSlug: publish.proposedSlug }
             : undefined,
         ...(pendingPublishHold(run.outputs) ? { publishHeld: pendingPublishHold(run.outputs) } : {}),
+        ...(run.outputs.webReferences?.references.length ? { webReferences: run.outputs.webReferences.references } : {}),
         error: run.error,
     };
 }

@@ -4,6 +4,7 @@
  * Route map:
  *   POST /v1/vibecore/classify  → classify prompt + attachments, returns VibeClassifyResponse
  *   POST /v1/vibecore/prefill   → LLM-powered Guided Mode form prefill, returns VibePrefillResponse
+ *   POST /v1/vibecore/read-links → reads the prompt's links as style references, returns ReadVibeLinksResponse
  */
 
 import { applyAccessibilityDefaults } from "../../../application/accessibility/accessibilitySettings";
@@ -20,6 +21,10 @@ import { ManageProject } from "../../../application/use-cases/ManageProject";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
 import { composeGetLlmCatalog } from "../../../composition/composeGenerationEngine";
 import { composeVibeClassifyStage, composeVibePrefillStage } from "../../../composition/composeVibeEntryStages";
+import { composeReadProjectWebReferences } from "../../../composition/composeProjectWebReferences";
+import { PREFILL_LINK_READING_TIMEOUT_MS } from "../../../application/vibe/VibeEntryStages";
+import { readVibeLinksSchema, type ReadVibeLinksResponse } from "@andy-code-cat/contracts";
+import rateLimit from "express-rate-limit";
 import { MongoWorkSessionRepository } from "../../../infra/repositories/MongoWorkSessionRepository";
 import { WORK_SESSION_HEADER } from "../middlewares/workSessionMiddleware";
 import {
@@ -86,6 +91,16 @@ export function createVibecoreRoutes(): Router {
     const manageProject = new ManageProject(projectRepository, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
     const vibeClassifyStage = composeVibeClassifyStage(getLlmCatalog);
     const vibePrefillStage = composeVibePrefillStage(getLlmCatalog);
+    const readProjectWebReferences = composeReadProjectWebReferences();
+    // Per account, on top of the daily reading limit the step itself enforces: an interactive
+    // reading takes up to ~45 s, so a dozen a minute is far beyond what a person does.
+    const readLinksLimiter = rateLimit({
+        windowMs: 60 * 1000,
+        limit: 12,
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator: (req) => `read-links:${(req as RequestWithContext).auth?.userId ?? ""}`,
+    });
 
     function validateAttachmentMetaLimits(attachmentMeta: Array<{ sizeBytes: number }>, policy: ProductAttachmentPolicy) {
         if (attachmentMeta.length > policy.maxAttachmentsPerPrompt) {
@@ -326,6 +341,38 @@ export function createVibecoreRoutes(): Router {
                     warnings: [...warnings, ...(result.warnings ?? [])],
                     attachmentPolicy,
                 });
+            } catch (error) {
+                next(error);
+            }
+        },
+    );
+
+    // The interactive "reading the links" step (STYLE_FROM_URL.md §8): the same step the background
+    // run executes first, awaited with a bounded time so the composer can show each link's status
+    // before the brief. The server finds the links in the prompt; the prefill then reads them stored.
+    router.post(
+        "/vibecore/read-links",
+        readLinksLimiter,
+        async (req: RequestWithContext, res: Response, next: NextFunction) => {
+            try {
+                const parsed = readVibeLinksSchema.safeParse(req.body);
+                if (!parsed.success) {
+                    res.status(400).json({ error: "Invalid request body", details: parsed.error.issues });
+                    return;
+                }
+                const userId = req.auth!.userId;
+                const owned = await projectRepository.findByIdForUser(parsed.data.projectId, userId).catch(() => null);
+                if (!owned) {
+                    res.status(403).json({ error: "Project not found or access denied" });
+                    return;
+                }
+                const result: ReadVibeLinksResponse = await readProjectWebReferences.execute({
+                    userId,
+                    projectId: owned.id,
+                    prompt: parsed.data.prompt,
+                    timeoutMs: PREFILL_LINK_READING_TIMEOUT_MS,
+                });
+                res.json(result);
             } catch (error) {
                 next(error);
             }
