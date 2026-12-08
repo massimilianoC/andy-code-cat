@@ -138,6 +138,8 @@ export class VibePrefillStage {
         model?: string;
         uiLanguage?: string;
         continuingSessionId?: string;
+        /** "proposal": title and story only (VibePrefillInput.variant). */
+        variant?: "brief" | "proposal";
     }): Promise<{ result: VibePrefillResponse; workSessionId?: string }> {
         const { userId, projectId, attachmentMeta, documentContextPolicy } = input;
         const hasRequestAttachments = attachmentMeta.length > 0;
@@ -225,6 +227,7 @@ export class VibePrefillStage {
             userId,
             projectId,
             uiLanguage: input.uiLanguage,
+            variant: input.variant,
         });
 
         // Attach document names that contributed to the brief (informational, shown to user).
