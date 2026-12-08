@@ -347,3 +347,29 @@ Implemented per `docs/specs/PROMPT_LAYER_SSOT_SPEC.md` /
   generation.
 - **`PP-021` MUST:** run `assertPromptTraceParity()` against the exact messages before the provider
   call. The frontend must not reconstruct missing legacy layers from prompt markers.
+
+## 10. Until the single pipeline — new code must not add paths (PP-024 … PP-029)
+
+Owner decision, 2026-12-08: the single modular pipeline of
+[PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md) §7 is a ROADMAP TODO, not current work.
+Features keep shipping meanwhile, but **every change moves toward that design and none adds a new
+divergence**. The map lists today's 15 assemblies, 7 routing points and per-flow logging; these
+rules freeze that count.
+
+- **`PP-024` MUST NOT:** add a new system-prompt builder or a new LLM call path. A new feature that
+  needs the model extends an existing flow (prefer the generation composer, `ResolvePromptExecution`
+  → `composeSystemPromptWithLayers`). If no flow fits, stop and ask the owner: the answer is a new
+  profile in the target design, not a twelfth builder.
+- **`PP-025` MUST:** add new context as a named block resolved **once** in a shared resolver (as
+  `ResolveGuideContext` does) and pass the same text to every flow that needs it. Never rebuild the
+  same context with a second function or a second budget. Untrusted text (web pages, user files)
+  enters only as data under a header that says so, sanitised and bounded.
+- **`PP-026` MUST:** choose models only through `resolveModelSelection` / the existing cascades.
+  No new hard-coded provider or model fallback; refuse instead of substituting (Rule Zero).
+- **`PP-027` MUST:** journal before the call (`createPending` → `complete`/`fail`) and record cost
+  through `CostTransactionService`; use `providerAuth`, never a private auth-header helper.
+- **`PP-028` MUST:** when a change touches a flow, fix in the same change any divergence the map
+  lists for the lines it touches, if it is small (step 1–3 items of §7.2); otherwise leave it and
+  say so in the commit.
+- **`PP-029` MUST:** update `PROMPT_FLOW_MAP.md` (inventory, matrix) in the same change whenever a
+  flow, a layer or a routing point changes.
