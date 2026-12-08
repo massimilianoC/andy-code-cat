@@ -1,6 +1,6 @@
 # Style card and brand assets — one formalised brief, style and brand (analysis, 2026-12-08)
 
-> Status: **analysis, TODO** (owner, 2026-12-08: "put it in TODO, structure a solution to implement").
+> Status: **analysis, TODO**, owner decisions in §6 (2026-12-08).
 > Not started. Related: [STYLE_FROM_URL.md](STYLE_FROM_URL.md), [WEB_REFERENCE_MODULE.md](WEB_REFERENCE_MODULE.md),
 > [KIOSK_MODE.md](KIOSK_MODE.md) (guide project, generator engine), [GLOBAL_BRAND_IDENTITY_SPEC.md](GLOBAL_BRAND_IDENTITY_SPEC.md),
 > [ONBOARDING_AND_STYLE_PROFILING_SPEC.md](ONBOARDING_AND_STYLE_PROFILING_SPEC.md),
@@ -63,16 +63,17 @@ One schema, the same at every level:
 |---|---|---|
 | Brief | identity, audience, purpose (short text) | typed, prefill, guide |
 | Style reels | one value (or a few) per category of the catalogue: visual, palette, typography, layout, tone, era, audience, sector | reels by hand or "Sorprendimi", prefill, a link, an image |
-| Brand | assets with role and policy: logos, character, colours (hex), fonts, phrases | upload, link (tokens: hex, fonts), account/organisation/guide |
+| Brand | assets with role and policy: logos, character, colours (hex), fonts, phrases | upload, link (tokens: hex, fonts), platform/account/guide |
 | References | analysed links (web reference results) | links pasted in Vibe or in the card |
 
-**Levels and one priority rule:** platform → organisation (later) → account → guide → project. The
+**Levels and one priority rule:** platform → account → guide → project (organisation: not now, see
+§6.1). The
 closest level wins; `must_use` locks a value at its level, and a locked reel shows a lock and does not
 spin. This is the brand chain that exists (`ResolveBrandContext` order) extended to the style values.
 
 **No new store:** project = moodboard + project brand assets; account = `UserStyleProfile` + user
-brand assets; guide = its own project's card; organisation = a new owner of the same two records,
-when organisations exist.
+brand assets; guide = its own project's card; platform = the superadmin's direction (platform brand
+assets and defaults). An organisation level is not planned now (§6.1).
 
 **One component, many entries:** the reels (G1 engine, wheels from the catalogue's categories, options
 from its tags, `incompatibleWith` honoured) in:
@@ -85,7 +86,8 @@ from its tags, `incompatibleWith` honoured) in:
   reels);
 - Vibe: the prefill maps its draft to tag ids and the card is shown for review; links fill it through
   the web reference tokens (hex palette, fonts → nearest tags as suggestions, never silent overwrites);
-- the account page: "Sorprendimi del tuo stile" replaces the onboarding questionnaire.
+- the account page: the account's card, set the same way. **The onboarding questionnaire is removed**
+  (§6.4): style lives only in project and brand configuration.
 
 **Prompt side (fits the single pipeline):** the card is the data of one style layer (today's
 STYLE CONTEXT C and GUIDELINES U, built from 4 builders, PROMPT_FLOW_MAP.md §5.1) and of one
@@ -101,8 +103,9 @@ STYLE CONTEXT C and GUIDELINES U, built from 4 builders, PROMPT_FLOW_MAP.md §5.
 3. **ASSETS block** in the prompt: per image, role, public URL, size, transparency, policy; and
    directives per output family:
    - site: logo in header and footer, hero as hero, product photos in their sections;
-   - game: the `character` image is the protagonist sprite (`drawImage` with that URL, scaled, flipped
-     or bobbing, never recoloured or redrawn); icons as pickups; the logo on the title screen.
+   - game: the `character` image is the protagonist: placed as is (`drawImage` with that URL, scaled,
+     flipped, bobbing) **or reinterpreted** in the game's own style, since the context is playful
+     (§6.2); icons as pickups; the logo on the title screen.
 4. **Manifest strategy `project_asset`** implemented in `ResolveArtifactMedia`: the model can request
    "use asset X" for a slot and the resolver places the public URL; unknown ids are refused, not
    replaced.
@@ -111,27 +114,38 @@ STYLE CONTEXT C and GUIDELINES U, built from 4 builders, PROMPT_FLOW_MAP.md §5.
 6. **Links stay inspiration:** images seen on a linked site are never downloaded or embedded (owner
    decision, STYLE_FROM_URL.md §8). Only what the user uploads is used as a graphic element.
 
-Limits to state in the UI: one PNG is one pose (no animation frames); transparent PNG recommended;
-size cap. Animated sprite sheets (AI or uploaded) are a later step.
+7. **Preparing a character image** (§6.3): a transparent PNG is the requirement for `character` and
+   `sprite`. An image that is not suitable (background, size, photo) can be turned into one by a
+   **"prepare character" step** on the existing image generation path (`GenerateProjectImage`, PP-024:
+   no new LLM path): the image goes in with a fixed, purpose-written prompt (cut-out, transparent
+   background, sprite proportions, the game's style) and the result is stored as the role's asset, the
+   original kept.
+
+Limits to state in the UI: one PNG is one pose (no animation frames); size cap. Animated sprite
+sheets are a later step.
 
 ## 5. Phases (TODO)
 
 | Step | What | Value |
 |---|---|---|
 | S1 | Public embeddable copies of brand images + ASSETS block + `project_asset` strategy | "use my logo / my PNG" works in sites and games; fixes the broken logo |
-| S2 | New roles (character, sprite, icon, product photo), game directives, guide inheritance of images, Arcade check | a guide's mascot becomes the protagonist of its games |
-| S3 | Style card component (reels) in the Hub; catalogue review (typography and tone are thin, palettes are names, not colours) | one place to set brief, style and brand |
+| S2 | New roles (character, sprite, icon, product photo), game directives (as is or reinterpreted), "prepare character" image step, guide inheritance of images, Arcade check | a guide's mascot becomes the protagonist of its games |
+| S3 | Style card component in the Hub: **few, high-value selectors** (compact; random, or step by step), each value chosen because it gives the model a clear, coherent instruction; catalogue reduced and reviewed accordingly (typography and tone are thin, palettes are names, not colours) | one place to set brief, style and brand |
 | S4 | Vibe prefill and links fill the card (suggestions); Arcade style reel = card reels | automatic mode writes the same card |
 | S5 | Expert "Nuovo": Hub on the card with overlay tutorial, first step | expert users start from a formal brief |
-| S6 | Account card replaces the onboarding questionnaire; organisation level later | account and organisation brand and style |
+| S6 | Account card; the onboarding questionnaire and its route are removed | account brand and style, one way to set them |
 
 HTML mockups for approval before S3 and S5 (method of `docs/design/ui-review-2026-12/`). S1–S2 come
 first: they are what the owner expects to already work. Each step follows PP-024–PP-029.
 
-## 6. Open questions for the owner
+## 6. Owner decisions (2026-12-08)
 
-1. Organisations: an entity of their own (members, shared brand) and when.
-2. May a game modify a brand image (recolour, crop, animate), or only place it as is? Proposed: as is,
-   with simple transforms.
-3. Upload limits for sprites and characters (format, pixel size, transparency required?).
-4. The onboarding questionnaire: removed, or kept as an optional "fill from questions"?
+1. **Levels: per account, not per organisation, for now.** The level above the account is the
+   platform direction set by the superadmin.
+2. **A game may use a brand image as a guideline:** placed as is, or reinterpreted, both fine in a
+   playful context.
+3. **Characters:** a transparent PNG may be the requirement, or a generation step prepares an image for
+   the purpose with purpose-written prompts (§4.7).
+4. **Remove the onboarding questionnaire.** Style is set only in project and brand configuration, in a
+   compact way: random, or step by step with optimised selectors — not many, each one of value, to
+   give the model clear indications and coherent results.
