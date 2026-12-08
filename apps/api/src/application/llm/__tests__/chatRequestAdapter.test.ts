@@ -192,3 +192,16 @@ describe("buildChatCompletionRequestBody", () => {
         expect(excluded).not.toHaveProperty("response_format");
     });
 });
+
+describe("buildChatCompletionRequestBody — reasoning effort", () => {
+    const input = { model: "google/gemini-3.8-flash", messages: [{ role: "user" as const, content: "hi" }], maxTokens: 100, temperature: 0.5 };
+
+    it("sends OpenRouter's reasoning.effort only when asked", () => {
+        expect(buildChatCompletionRequestBody({ ...input, provider: "openrouter", reasoningEffort: "low" })).toMatchObject({ reasoning: { effort: "low" } });
+        expect(buildChatCompletionRequestBody({ ...input, provider: "openrouter" })).not.toHaveProperty("reasoning");
+    });
+
+    it("never sends it to another provider", () => {
+        expect(buildChatCompletionRequestBody({ ...input, provider: "siliconflow", reasoningEffort: "low" })).not.toHaveProperty("reasoning");
+    });
+});

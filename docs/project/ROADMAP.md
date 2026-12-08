@@ -388,6 +388,16 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   (Batocera wiki "Themes"; RetroPie `es-theme-pixel`; "Art Book Next" for RetroPie/Batocera/ES-DE);
   NES.css (MIT, CSS only; its pixel icons are Nintendo-owned, so not reusable; Press Start 2P covers
   Latin only). Constraint: own art and names only, no recreation of an existing console UI.
+- TODO (owner 2026-12-08): **one modular prompt pipeline.** Measured in
+  [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md): only the generation family uses the layer
+  composer; classify, prefill, proposal, optimize, didactic, image prompts, enrichment and template
+  draft build 15 system prompts in 11 builders; the model is chosen in 7 places; journal and ledger are
+  written per flow; an edited brief can reach the model twice. Target (§7): one ordered layer registry
+  (plus K task contract and U guidelines), each flow a profile that turns layers on, off or auto, one
+  assembler, one model router, one dispatch that writes journal and ledger. Migration in 8 steps
+  (§7.2: journal hygiene and the brief fix first). Not started: features ship first; meanwhile new
+  code follows PP-024–PP-029 ([guardrails §10](../agents/PROMPTING_PIPELINE_AGENT_GUARDRAILS.md)) so
+  no new divergence is added.
 - TODO (owner 2026-12-07): **one source of truth for costs.** The ledger (`cost_transactions`,
   never deleted since 2026-12-07) becomes the only place costs are read from: "Spesa AI", Consumi,
   the background-run cost cap and the superadmin views. Review of 2026-12-07 found: two sources

@@ -18,6 +18,10 @@ export interface ProjectRepository {
     findByIdForUser(projectId: string, userId: string, options?: { includeDeleted?: boolean }): Promise<Project | null>;
     /** A project that was not deleted. */
     findById(projectId: string): Promise<Project | null>;
+    /** Sets or clears (null) the guide project; false if not found or not owned. Validation is ManageProject's. */
+    setParent(projectId: string, userId: string, parentProjectId: string | null): Promise<boolean>;
+    /** Whether any live project of the owner has this one as its guide. */
+    isGuide(projectId: string, userId: string): Promise<boolean>;
     /** Soft delete (owner, 2026-12-07): marks the project deleted; false if not found, not owned or already deleted. */
     softDeleteById(projectId: string, userId: string, at?: Date): Promise<boolean>;
     /** Removes the row for good (account deletion only); returns false if not found or not owned by userId. */

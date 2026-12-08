@@ -26,6 +26,7 @@ import type { LaunchWorkspacePipeline } from "../use-cases/LaunchWorkspacePipeli
 import type { OpenWorkSession } from "../use-cases/OpenWorkSession";
 import { BRAND_DOC_WAIT_FOR_PENDING_MS, type ResolveBrandDocumentContext } from "../use-cases/ResolveBrandDocumentContext";
 import type { VibeClassify } from "../use-cases/VibeClassify";
+import type { ResolveGuideContext } from "../guide/ResolveGuideContext";
 import type { VibePrefill } from "../use-cases/VibePrefill";
 
 export interface VibeAttachmentMeta {
@@ -123,6 +124,8 @@ export class VibePrefillStage {
         private readonly storage: IFileStorage,
         private readonly resolveBrandDocumentContext: ResolveBrandDocumentContext,
         private readonly zeroEffortFormProposalRepository: ZeroEffortFormProposalRepository,
+        /** The project's guide (KIOSK_MODE.md §9.1); absent: no guidelines (tests, older wiring). */
+        private readonly resolveGuideContext?: Pick<ResolveGuideContext, "execute">,
     ) { }
 
     async execute(input: {
@@ -138,6 +141,8 @@ export class VibePrefillStage {
         model?: string;
         uiLanguage?: string;
         continuingSessionId?: string;
+        /** "proposal": title and story only (VibePrefillInput.variant). */
+        variant?: "brief" | "proposal";
     }): Promise<{ result: VibePrefillResponse; workSessionId?: string }> {
         const { userId, projectId, attachmentMeta, documentContextPolicy } = input;
         const hasRequestAttachments = attachmentMeta.length > 0;
@@ -194,8 +199,14 @@ export class VibePrefillStage {
         // Reusable brand documents (user/platform scope) apply to every project — even a freshly
         // created one — so the brand book guides the prefill from intake. In-flight analyses are
         // awaited (bounded): the prefill quality depends on them.
-        const brandDocuments = await this.resolveBrandDocumentContext
-            .execute({ userId, projectId, waitForPendingMs: BRAND_DOC_WAIT_FOR_PENDING_MS })
+        const guide = this.resolveGuideContext
+            ? await this.resolveGuideContext.execute({ userId, projectId }).catch(() => null)
+            : null;
+        // The title-and-story proposal sends no context layers (VibePrefill.ts), so it does not wait
+        // for brand documents it would drop; the guidelines block above is what it follows.
+        const proposal = input.variant === "proposal";
+        const brandDocuments = proposal ? [] : await this.resolveBrandDocumentContext
+            .execute({ userId, projectId, guideProjectId: guide?.guideProjectId, waitForPendingMs: BRAND_DOC_WAIT_FOR_PENDING_MS })
             .catch(() => []);
         const brandDocumentLayer = buildBrandDocumentLayerD(brandDocuments, { maxChars: 6000 });
         if (brandDocumentLayer) {
@@ -225,15 +236,18 @@ export class VibePrefillStage {
             userId,
             projectId,
             uiLanguage: input.uiLanguage,
+            variant: input.variant,
+            guidelines: guide?.block || undefined,
         });
 
         // Attach document names that contributed to the brief (informational, shown to user).
-        if (layerDocNames.length > 0) {
+        if (layerDocNames.length > 0 && !proposal) {
             result.draft.attachedDocuments = layerDocNames;
         }
 
         // What the model PROPOSED, so that what is finally launched can later be diffed against it.
-        if (prefillWorkSession && !result.skipped) {
+        // Not a title-and-story proposal: it is not a brief, the run writes that.
+        if (prefillWorkSession && !result.skipped && !proposal) {
             await this.zeroEffortFormProposalRepository.record({
                 workSessionId: prefillWorkSession.id,
                 userId,

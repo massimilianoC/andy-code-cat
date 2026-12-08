@@ -51,13 +51,19 @@ export class ManageProject {
         return preset;
     }
 
-    async create(input: { userId: string; name: string; presetId?: string }): Promise<Project> {
+    async create(input: { userId: string; name: string; presetId?: string; parentProjectId?: string }): Promise<Project> {
         const preset = await this.resolvePreset(input.presetId);
+        // Checked before the row exists: a refused guide leaves no orphan project behind.
+        if (input.parentProjectId) await this.assertGuide(input.parentProjectId, input.userId);
         const project = await this.projectRepository.create(input.userId, input.name, input.presetId);
         if (preset) {
             await this.moodboardRepository.upsert(project.id, input.userId, buildPresetMoodboardSeed(input.name, preset));
         }
         await applyAccessibilityDefaults({ platformConfig: this.platformConfigRepository, projects: this.projectRepository }, project);
+        if (input.parentProjectId) {
+            await this.projectRepository.setParent(project.id, input.userId, input.parentProjectId);
+            return { ...project, parentProjectId: input.parentProjectId };
+        }
         return project;
     }
 
@@ -92,5 +98,37 @@ export class ManageProject {
             });
         }
         return project;
+    }
+
+    /** A live project of the owner that has no guide of its own (GUIDE_NOT_FOUND / GUIDE_NESTED otherwise). */
+    async assertGuide(guideProjectId: string, userId: string): Promise<void> {
+        const guide = await this.projectRepository.findByIdForUser(guideProjectId, userId);
+        if (!guide) throw new HttpError("Guide project not found", { statusCode: 404, code: "GUIDE_NOT_FOUND" });
+        if (guide.parentProjectId) {
+            throw new HttpError("A guide project cannot have a guide of its own", { statusCode: 400, code: "GUIDE_NESTED" });
+        }
+    }
+
+    /**
+     * Sets (or clears, with null) the guide a project inherits from (docs/specs/KIOSK_MODE.md §9.1).
+     * The guide is another live project of the same owner, one level deep: a guide has no guide, and a
+     * project that is already someone's guide cannot get one.
+     */
+    async setParent(input: { projectId: string; userId: string; parentProjectId: string | null }): Promise<Project> {
+        const notFound = () => new HttpError("Project not found", { statusCode: 404, code: "PROJECT_NOT_FOUND" });
+        const project = await this.projectRepository.findByIdForUser(input.projectId, input.userId);
+        if (!project) throw notFound();
+        if (input.parentProjectId) {
+            if (input.parentProjectId === input.projectId) {
+                throw new HttpError("A project cannot be its own guide", { statusCode: 400, code: "GUIDE_INVALID" });
+            }
+            await this.assertGuide(input.parentProjectId, input.userId);
+            if (await this.projectRepository.isGuide(input.projectId, input.userId)) {
+                throw new HttpError("This project is the guide of other projects", { statusCode: 400, code: "GUIDE_NESTED" });
+            }
+        }
+        if (!(await this.projectRepository.setParent(input.projectId, input.userId, input.parentProjectId))) throw notFound();
+        const { parentProjectId: _previous, ...rest } = project;
+        return input.parentProjectId ? { ...rest, parentProjectId: input.parentProjectId } : rest;
     }
 }

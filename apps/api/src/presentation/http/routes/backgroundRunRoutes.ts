@@ -171,7 +171,17 @@ export function createBackgroundRunRoutes(): Router {
                 project = await manageProject.create({
                     userId,
                     name: input.prompt.slice(0, PROJECT_NAME_FROM_PROMPT_CHARS).trim(),
+                    ...(input.presetId ? { presetId: input.presetId } : {}),
+                    ...(input.parentProjectId ? { parentProjectId: input.parentProjectId } : {}),
                 });
+            }
+            // A guide on a project the caller brought (the Sorprendimi draft): set unless already.
+            if (input.parentProjectId && input.projectId && project.parentProjectId !== input.parentProjectId) {
+                project = await manageProject.setParent({ projectId: project.id, userId, parentProjectId: input.parentProjectId });
+            }
+            // A pinned preset on a project the caller brought (validated there: unknown → 400).
+            if (input.presetId && input.projectId) {
+                project = await manageProject.update({ projectId: project.id, userId, presetId: input.presetId });
             }
             const run = await runs.create({
                 userId,
@@ -185,6 +195,7 @@ export function createBackgroundRunRoutes(): Router {
                     model: input.model,
                     generationMode: input.generationMode,
                     attachmentAssetIds: input.attachmentAssetIds?.length ? input.attachmentAssetIds : undefined,
+                    presetId: input.presetId,
                 }).filter(([, value]) => value !== undefined)) as typeof input,
             });
             res.status(201).json({ run: await present(run) });

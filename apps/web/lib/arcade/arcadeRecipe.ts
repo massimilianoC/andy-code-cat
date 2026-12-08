@@ -5,9 +5,19 @@
  * names, and the preset's ARCADE PLAYABILITY block does the rest.
  */
 
-import { ARCADE_GAME_PRESET_IDS, type ArcadeTouchButton, type ArcadeTouchLayout } from "@andy-code-cat/contracts";
+import {
+    ARCADE_GAME_PRESET_IDS,
+    buildGeneratorPrompt,
+    drawGeneratorSelection,
+    generatorConfigSchema,
+    type ArcadeTouchButton,
+    type ArcadeTouchLayout,
+    type GeneratorConfig,
+    type GeneratorOption,
+} from "@andy-code-cat/contracts";
 import type { LlmProviderCatalogDto } from "@/lib/api/llm";
 import { platformDefaultModel, type ModelRef } from "@/components/dashboard-v2/modelChoice";
+import { guideCandidates } from "@/lib/projectGuide";
 
 export { ARCADE_GAME_PRESET_IDS };
 
@@ -109,22 +119,6 @@ export const ARCADE_WHEELS = [
     { key: "twist", options: ARCADE_TWISTS },
 ] as const;
 
-function pick(options: ArcadeOption[], id: string): ArcadeOption {
-    return options.find((option) => option.id === id) ?? options[0]!;
-}
-
-export function randomArcadeRecipe(random: () => number = Math.random): ArcadeRecipe {
-    const draw = (options: ArcadeOption[]) => options[Math.min(options.length - 1, Math.floor(random() * options.length))]!.id;
-    return {
-        genre: draw(ARCADE_GENRES),
-        style: draw(ARCADE_STYLES),
-        setting: draw(ARCADE_SETTINGS),
-        hero: draw(ARCADE_HEROES),
-        twist: draw(ARCADE_TWISTS),
-        extra: "",
-    };
-}
-
 /**
  * "Surprise me": the wheels are drawn at random here, deterministically from `random`; the creative
  * part is left to the steps every Vibe run already has (the brief drafted by the prefill invents the
@@ -132,25 +126,54 @@ export function randomArcadeRecipe(random: () => number = Math.random): ArcadeRe
  */
 export const ARCADE_SURPRISE_LINE = "The player rolled the dice and wants to be surprised: add one signature mechanic of your own that fits the genre and the twist, give the game a title with personality, and write a two-sentence story for its start screen.";
 
+const asGeneratorOption = (option: ArcadeOption): GeneratorOption => ({ id: option.id, label: { it: option.it, en: option.en }, prompt: option.prompt });
+
+/**
+ * The Arcade's reels as a generator (docs/specs/KIOSK_MODE.md §9.2), the first instance of the
+ * kiosk engine: same wheels, same order, same prompt as before, byte for byte (golden test in
+ * arcadeGenerator.golden.test.ts). The genre is the format wheel; its touch layout travels as kindData.
+ */
+export const ARCADE_GENERATOR: GeneratorConfig = generatorConfigSchema.parse({
+    id: "arcade-default",
+    version: 1,
+    kind: "arcade",
+    wheels: [
+        {
+            key: "genre", label: { it: "Genere", en: "Genre" }, role: "format",
+            options: ARCADE_GENRES.map((genre) => ({
+                ...asGeneratorOption(genre),
+                kindData: { touch: genre.touch, buttons: genre.buttons, orientation: genre.touch === "swipe" || genre.touch === "tap" ? "portrait" : "landscape" },
+            })),
+        },
+        { key: "style", label: { it: "Stile", en: "Style" }, role: "style", options: ARCADE_STYLES.map(asGeneratorOption) },
+        { key: "setting", label: { it: "Mondo", en: "World" }, role: "content", options: ARCADE_SETTINGS.map(asGeneratorOption) },
+        { key: "hero", label: { it: "Eroe", en: "Hero" }, role: "content", options: ARCADE_HEROES.map(asGeneratorOption) },
+        { key: "twist", label: { it: "Twist", en: "Twist" }, role: "content", options: ARCADE_TWISTS.map(asGeneratorOption) },
+    ],
+    template: {
+        lines: [
+            `${ARCADE_PROMPT_PREFIX} {genre}.`,
+            "Visual style: {style}.",
+            "Setting: {setting}. Main character: {hero}, with an original name you invent.",
+            "Twist: {twist}.",
+            "Player's own idea: {extra}",
+            "Gameplay: a start screen with the title and a controls legend, at least three levels of rising difficulty, score and lives in the HUD, game over with an instant restart.",
+            "Controls: WASD or arrow keys to move, Space for the main action, Shift for the second action, Enter or Space to start, P to pause.",
+            'Touch: call AndyArcade.configure({ touch: "{genre.touch}", buttons: {genre.buttons}, orientation: "{genre.orientation}" }) as the ARCADE SDK rules say; do not draw touch controls yourself.',
+            "Everything must be original: if the idea recalls an existing game, keep only the mechanics and invent the title, characters and art.",
+        ],
+        surpriseLine: ARCADE_SURPRISE_LINE,
+    },
+});
+
+export function randomArcadeRecipe(random: () => number = Math.random): ArcadeRecipe {
+    const { values } = drawGeneratorSelection(ARCADE_GENERATOR, random);
+    return { genre: values.genre!, style: values.style!, setting: values.setting!, hero: values.hero!, twist: values.twist!, extra: "" };
+}
+
 export function buildArcadeGamePrompt(recipe: ArcadeRecipe, options: { surprise?: boolean } = {}): string {
-    const genre = ARCADE_GENRES.find((option) => option.id === recipe.genre) ?? ARCADE_GENRES[0]!;
-    const style = pick(ARCADE_STYLES, recipe.style);
-    const setting = pick(ARCADE_SETTINGS, recipe.setting);
-    const hero = pick(ARCADE_HEROES, recipe.hero);
-    const twist = pick(ARCADE_TWISTS, recipe.twist);
-    const lines = [
-        `${ARCADE_PROMPT_PREFIX} ${genre.prompt}.`,
-        `Visual style: ${style.prompt}.`,
-        `Setting: ${setting.prompt}. Main character: ${hero.prompt}, with an original name you invent.`,
-        twist.prompt ? `Twist: ${twist.prompt}.` : "",
-        recipe.extra.trim() ? `Player's own idea: ${recipe.extra.trim().slice(0, 600)}` : "",
-        "Gameplay: a start screen with the title and a controls legend, at least three levels of rising difficulty, score and lives in the HUD, game over with an instant restart.",
-        "Controls: WASD or arrow keys to move, Space for the main action, Shift for the second action, Enter or Space to start, P to pause.",
-        `Touch: call AndyArcade.configure({ touch: "${genre.touch}", buttons: ${JSON.stringify(genre.buttons)}, orientation: "${genre.touch === "swipe" || genre.touch === "tap" ? "portrait" : "landscape"}" }) as the ARCADE SDK rules say; do not draw touch controls yourself.`,
-        "Everything must be original: if the idea recalls an existing game, keep only the mechanics and invent the title, characters and art.",
-        options.surprise ? ARCADE_SURPRISE_LINE : "",
-    ];
-    return lines.filter(Boolean).join("\n");
+    const { extra, ...values } = recipe;
+    return buildGeneratorPrompt(ARCADE_GENERATOR, { values, extra }, options);
 }
 
 /**
@@ -203,6 +226,35 @@ export function saveArcadeModel(ref: ModelRef | null): void {
     try {
         if (ref) localStorage.setItem(ARCADE_MODEL_KEY, JSON.stringify(ref));
         else localStorage.removeItem(ARCADE_MODEL_KEY);
+    } catch {
+        // storage unavailable: the choice lasts for this visit
+    }
+}
+
+/**
+ * "Linee guida" of a new game (docs/specs/KIOSK_MODE.md §9.1): a guide project whose brief, style
+ * and brand the game inherits. The guide candidates of the Project Hub (no guide of their own, no
+ * leftover drafts), except the games themselves.
+ */
+export function arcadeGuideOptions<T extends { id: string; name: string; presetId?: string; parentProjectId?: string }>(projects: readonly T[]): T[] {
+    return guideCandidates(projects).filter((project) => !isArcadeProject(project));
+}
+
+export const ARCADE_GUIDE_KEY = "andy-arcade-guide";
+
+export function loadArcadeGuide(): string | null {
+    try {
+        const stored = localStorage.getItem(ARCADE_GUIDE_KEY);
+        return stored && /^[a-f0-9]{24}$/.test(stored) ? stored : null;
+    } catch {
+        return null;
+    }
+}
+
+export function saveArcadeGuide(projectId: string | null): void {
+    try {
+        if (projectId) localStorage.setItem(ARCADE_GUIDE_KEY, projectId);
+        else localStorage.removeItem(ARCADE_GUIDE_KEY);
     } catch {
         // storage unavailable: the choice lasts for this visit
     }

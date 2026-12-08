@@ -169,6 +169,14 @@ Sorprendimi / Scelgo io choice, no separate page, and on a tablet nothing scroll
   composer, with the chosen model; Crea passes its result to the run, which then skips its own
   briefing step. Without Sorprendimi the run briefs as today.
 
+  **Superseded 2026-12-08 (light proposal, approved by the owner):** Sorprendimi no longer writes the
+  brief. It asks the prefill for a title and a short story only (`variant: "proposal"`: a short system
+  prompt, at most 1,500 output tokens, OpenRouter `reasoning.effort: "low"`, retried once without it on
+  a 400). Measured 2.7–3.1 s and about €0.0016, against 26–37 s and €0.045 for the full brief. Crea
+  passes title and story as the player's idea and the draft project to the run, which writes the full
+  brief in its own briefing step. So the brief call is not moved: the proposal is a small extra call.
+  An abandoned proposal's draft is discarded through the guarded discard on exit.
+
 **Implemented (2026-12-07), web only.** `components/arcade/ArcadeLibrary.tsx` (with
 `ArcadeLibrary.module.css`) replaces the shelf grid and the new-game screen; the page keeps playing,
 pause, score entry, saves, the leaderboard sheet and the controls screen unchanged, and drives the

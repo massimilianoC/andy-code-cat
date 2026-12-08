@@ -45,15 +45,21 @@ import { MongoLeaderboardRepository } from "../../../infra/repositories/MongoLea
 import { MongoArcadeStateRepository } from "../../../infra/repositories/MongoArcadeStateRepository";
 import { MongoProjectRecordRepository } from "../../../infra/repositories/MongoProjectRecordRepository";
 
+/** A guide project (KIOSK_MODE.md §9.1): a project id of the same owner. */
+const guideProjectIdSchema = z.string().regex(/^[a-f0-9]{24}$/);
+
 const createProjectSchema = z.object({
     name: z.string().trim().min(3).max(80),
     presetId: z.string().optional(),
+    parentProjectId: guideProjectIdSchema.optional(),
 });
 
 const updateProjectSchema = z.object({
     name: z.string().trim().min(3).max(80).optional(),
     presetId: z.string().optional(),
-}).refine((value) => value.name !== undefined || value.presetId !== undefined, {
+    /** Set the guide, or clear it with null. */
+    parentProjectId: guideProjectIdSchema.nullable().optional(),
+}).refine((value) => value.name !== undefined || value.presetId !== undefined || value.parentProjectId !== undefined, {
     message: "At least one field must be provided",
 });
 
@@ -180,8 +186,8 @@ export function createProjectRoutes(): Router {
 
     router.post("/projects", async (req: RequestWithContext, res, next) => {
         try {
-            const { name, presetId } = createProjectSchema.parse(req.body);
-            const project = await manageProject.create({ userId: req.auth!.userId, name, presetId });
+            const { name, presetId, parentProjectId } = createProjectSchema.parse(req.body);
+            const project = await manageProject.create({ userId: req.auth!.userId, name, presetId, parentProjectId });
 
             res.status(201).json({ project });
         } catch (error) {
@@ -307,13 +313,14 @@ export function createProjectRoutes(): Router {
     // PATCH /v1/projects/:projectId — update mutable project metadata
     router.patch("/projects/:projectId", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
         try {
-            const { name, presetId } = updateProjectSchema.parse(req.body);
-            const project = await manageProject.update({
-                projectId: req.sandbox!.projectId,
-                userId: req.auth!.userId,
-                name,
-                presetId,
-            });
+            const { name, presetId, parentProjectId } = updateProjectSchema.parse(req.body);
+            const target = { projectId: req.sandbox!.projectId, userId: req.auth!.userId };
+            let project = name !== undefined || presetId !== undefined
+                ? await manageProject.update({ ...target, name, presetId })
+                : null;
+            if (parentProjectId !== undefined) {
+                project = await manageProject.setParent({ ...target, parentProjectId });
+            }
 
             res.json({ project });
         } catch (error) {

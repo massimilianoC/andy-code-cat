@@ -106,6 +106,12 @@
 .synFaint { color: var(--faint); }
 .meta { display: flex; gap: 1.1em; flex-wrap: wrap; font-size: .84em; color: var(--faint); border-top: 1px solid var(--line); padding-top: .55em; }
 .meta b { color: var(--muted); font-weight: 600; }
+/* "Linee guida": a plain select, reached with Tab (arrows choose while it has the focus) */
+.guide { display: inline-flex; align-items: center; gap: .5em; min-width: 0; }
+.guide span { font: 700 .9em var(--mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.guide select { min-width: 0; max-width: 16em; background: var(--panel); border: 1px solid var(--line); border-radius: .4em; padding: .2em .45em; font: inherit; color: var(--text); outline: 0; }
+.guide select:focus { border-color: var(--pink); }
+.guide select:disabled { opacity: .45; }
 
 /* composer: reels on the left, instructions on the right, the brief below; nothing scrolls */
 .composing .hero { height: clamp(11em, 42vh, 27em); grid-template-rows: minmax(0, 1fr); align-items: stretch; }

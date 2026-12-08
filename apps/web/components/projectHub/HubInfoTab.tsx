@@ -13,6 +13,7 @@ import { ownerSiteLink } from "@/app/workspace/features/header/publishUrl";
 import type { HubLocation } from "./projectHubNav";
 import { HubCover } from "./HubCover";
 import { AccessibilitySettings } from "./AccessibilitySettings";
+import { HubGuideCard } from "./HubGuideCard";
 import { HubCard, HubStat } from "./HubCard";
 import { useHubDirty } from "@/components/hub-v2/hubDirty";
 
@@ -135,6 +136,8 @@ export function HubInfoTab({ projectId, token, active, projectName, onRename, fa
                             {message ? <p role="status" className="text-xs text-muted-foreground">{message}</p> : null}
                         </div>
                     </HubCard>
+
+                    <HubGuideCard projectId={projectId} token={token} active={active} />
 
                     <HubCard
                         id="hub-info-data"

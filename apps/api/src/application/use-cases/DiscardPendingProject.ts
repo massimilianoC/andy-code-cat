@@ -49,6 +49,13 @@ export class DiscardPendingProject {
                 { statusCode: 409, code: "PROJECT_HAS_CONTENT" },
             );
         }
+        // A draft chosen as another project's guide carries that project's guidelines: not a leftover.
+        if (await this.projectRepository.isGuide(input.projectId, input.userId)) {
+            throw Object.assign(
+                new Error("Cannot discard a project that is the guide of other projects"),
+                { statusCode: 409, code: "PROJECT_IS_GUIDE" },
+            );
+        }
 
         // The one deletion. Everything above this line is the guard; everything the removal does
         // belongs to DeleteProject, so a project discarded here and a project deleted from the

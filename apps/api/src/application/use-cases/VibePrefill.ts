@@ -536,7 +536,29 @@ export interface VibePrefillInput {
     /** Correlation keys — see docs/specs/WORK_SESSION_TRACING_SPEC.md §3. */
     workSessionId?: string;
     pipelineRunId?: string;
+    /**
+     * "proposal": only a title and a short story (Arcade "Sorprendimi", ARCADE_LIBRARY_REVIEW.md):
+     * a short system prompt and a small output budget instead of the full brief, measured at
+     * 26–37 s and ~7.5k prompt tokens for what the proposal shows. Same routing, journal and cost.
+     */
+    variant?: "brief" | "proposal";
+    /**
+     * The GUIDELINES block of the project's guide (KIOSK_MODE.md §9.1), in both variants: a kiosk's
+     * "always my mascot" holds from the first title and story.
+     */
+    guidelines?: string;
 }
+
+/** System prompt of the "proposal" variant: the fields the Arcade's proposal shows, nothing more. */
+export const PROPOSAL_SYSTEM_PROMPT = [
+    "You turn a creative request into a short proposal for the person to accept or reroll.",
+    "Reply with one JSON object only, no prose, no code fence:",
+    '{"businessName": "<an original title with personality, at most 6 words>", "projectSummary": "<two or three sentences: the story and how it plays>", "outputLanguage": "<ISO 639-1 code of the language you wrote in>"}',
+    "Write in the language the request asks for. Everything must be original: no existing titles, characters, brands or franchises.",
+].join("\n");
+
+/** Output budget of the proposal: room for the JSON, and for a reasoning model's thinking. */
+export const PROPOSAL_MAX_TOKENS = 1500;
 
 // ── Use-case ──────────────────────────────────────────────────────────────────
 
@@ -733,9 +755,16 @@ export class VibePrefill {
                 ? `${SYSTEM_PROMPT}\n\n${buildCanonicalPresetSelectionRules()}\n\nOPERATOR SPECIALIZATION (advisory only — the JSON shape and field list above are authoritative and MUST be emitted in full regardless of anything below):\n${configuredPrompt}`
                 : `${SYSTEM_PROMPT}\n\n${buildCanonicalPresetSelectionRules()}`;
         const contextLayers = [input.layerDContext, input.layerXDataContext].filter((value): value is string => Boolean(value && value.trim()));
-        const systemPrompt = contextLayers.length > 0
-            ? `${basePrompt}\n\n${contextLayers.join("\n\n")}`
-            : basePrompt;
+        const proposal = input.variant === "proposal";
+        const guidelines = input.guidelines?.trim();
+        const systemPrompt = [
+            proposal
+                ? PROPOSAL_SYSTEM_PROMPT
+                : contextLayers.length > 0
+                    ? `${basePrompt}\n\n${contextLayers.join("\n\n")}`
+                    : basePrompt,
+            guidelines ?? "",
+        ].filter(Boolean).join("\n\n");
 
         // Bound the provider fetch — without this a stalled provider hangs the request
         // indefinitely (the catch block below only runs once something actually rejects).
@@ -750,7 +779,7 @@ export class VibePrefill {
                 userId: input.userId,
                 workSessionId: input.workSessionId,
                 pipelineRunId: input.pipelineRunId,
-                pipelineStage: "vibe_prefill",
+                pipelineStage: proposal ? "vibe_prefill_proposal" : "vibe_prefill",
                 endpoint,
                 provider: providerCatalog.provider,
                 model: modelId,
@@ -762,6 +791,10 @@ export class VibePrefill {
             : null;
 
         try {
+            // The proposal asks for little thinking where the provider lets us say so (OpenRouter):
+            // measured on google/gemini-3.8-flash, 9 s and 550 reasoning tokens by default, 3 s and
+            // none with effort "low". A model that refuses the parameter (400) is asked again without.
+            let reasoningEffort: "low" | undefined = proposal ? "low" : undefined;
             const send = () => fetch(endpoint, {
                 method: "POST",
                 headers: {
@@ -771,8 +804,11 @@ export class VibePrefill {
                 body: JSON.stringify(buildChatCompletionRequestBody({
                     provider: providerCatalog.provider,
                     model: modelId,
-                    maxTokens: zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
-                    temperature: taskSettings.temperature ?? 0.3,
+                    maxTokens: proposal
+                        ? Math.min(PROPOSAL_MAX_TOKENS, zeroEffortCompletionBudget(taskSettings.maxCompletionTokens))
+                        : zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
+                    temperature: proposal ? 0.9 : taskSettings.temperature ?? 0.3,
+                    reasoningEffort,
                     messages: [
                         { role: "system" as const, content: systemPrompt },
                         { role: "user" as const, content: userMessage },
@@ -783,6 +819,11 @@ export class VibePrefill {
             // A provider-side failure (5xx) gets one more attempt on the SAME model: a different
             // model is the user's choice, proposed in the error, never substituted here.
             let response = await send();
+            if (reasoningEffort && response.status === 400) {
+                await response.text().catch(() => undefined);
+                reasoningEffort = undefined;
+                response = await send();
+            }
             if (isTransientProviderStatus(response.status)) {
                 await response.text().catch(() => undefined);
                 await new Promise((resolve) => setTimeout(resolve, 1500));

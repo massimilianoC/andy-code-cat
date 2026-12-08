@@ -14,6 +14,9 @@ import { authMiddleware } from "../middlewares/authMiddleware";
 import { createWorkSessionMiddleware } from "../middlewares/workSessionMiddleware";
 import type { RequestWithContext } from "../types";
 import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
+import { MongoProjectPresetRepository } from "../../../infra/repositories/MongoProjectPresetRepository";
+import { MongoProjectMoodboardRepository } from "../../../infra/repositories/MongoProjectMoodboardRepository";
+import { ManageProject } from "../../../application/use-cases/ManageProject";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
 import { composeGetLlmCatalog } from "../../../composition/composeGenerationEngine";
 import { composeVibeClassifyStage, composeVibePrefillStage } from "../../../composition/composeVibeEntryStages";
@@ -68,6 +71,10 @@ const prefillBodySchema = z.object({
     formatHint: z.string().max(50).nullable().optional(),
     /** BCP-47 UI language from the client (e.g. "it", "en"). */
     uiLanguage: z.string().min(2).max(10).optional(),
+    /** "proposal": title and story only, fast (Arcade "Sorprendimi"). Default: the full brief. */
+    variant: z.enum(["brief", "proposal"]).optional(),
+    /** The guide project (KIOSK_MODE.md §9.1): set as the project's guide before the brief. */
+    parentProjectId: z.string().regex(/^[a-f0-9]{24}$/).nullable().optional(),
 });
 
 export function createVibecoreRoutes(): Router {
@@ -76,6 +83,7 @@ export function createVibecoreRoutes(): Router {
     const platformConfigRepository = new MongoPlatformConfigRepository();
     const getLlmCatalog = composeGetLlmCatalog();
     const projectRepository = new MongoProjectRepository();
+    const manageProject = new ManageProject(projectRepository, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
     const vibeClassifyStage = composeVibeClassifyStage(getLlmCatalog);
     const vibePrefillStage = composeVibePrefillStage(getLlmCatalog);
 
@@ -272,7 +280,16 @@ export function createVibecoreRoutes(): Router {
                 }
 
                 // Resolve (or create) the billing sandbox.
+                // A guide is checked before a draft is created for it: a refused guide leaves no draft behind.
+                const wantedGuide = parsed.data.parentProjectId;
+                if (wantedGuide) await manageProject.assertGuide(wantedGuide, userId);
                 const projectId = await ensureVibeProject(userId, parsed.data.projectId, parsed.data.prompt);
+                if (wantedGuide !== undefined) {
+                    const current = await projectRepository.findByIdForUser(projectId, userId);
+                    if ((current?.parentProjectId ?? null) !== wantedGuide) {
+                        await manageProject.setParent({ projectId, userId, parentProjectId: wantedGuide });
+                    }
+                }
                 const { attachmentPolicy, documentContextPolicy } = await resolvePoliciesForProject(userId, projectId);
 
                 const attachmentMeta = parsed.data.attachmentMeta ?? [];
@@ -297,6 +314,7 @@ export function createVibecoreRoutes(): Router {
                     model: parsed.data.model,
                     uiLanguage: parsed.data.uiLanguage,
                     continuingSessionId: req.workSession?.id ?? prefillHeaderSessionId,
+                    variant: parsed.data.variant,
                 });
 
                 // Merge, don't overwrite: `warnings` here are attachment-policy notices, while

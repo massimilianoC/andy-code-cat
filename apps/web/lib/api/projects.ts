@@ -32,6 +32,8 @@ export interface Project {
     coverAssetId?: string;
     /** Synopsis and tags, written once from the first run's brief, then the owner's (ARCADE_LIBRARY_REVIEW.md §5). */
     siteMeta?: ProjectSiteMetaDto;
+    /** The guide project this one inherits brief, style and brand from (KIOSK_MODE.md §9.1). */
+    parentProjectId?: string;
 }
 
 export interface PresetOutputSpec {
@@ -136,7 +138,8 @@ export function renameProject(token: string, projectId: string, name: string) {
     return updateProject(token, projectId, { name });
 }
 
-export function updateProject(token: string, projectId: string, input: { name?: string; presetId?: string }) {
+/** `parentProjectId`: set the guide project, or clear it with null. */
+export function updateProject(token: string, projectId: string, input: { name?: string; presetId?: string; parentProjectId?: string | null }) {
     return call<{ project: Project }>(
         "PATCH",
         `/v1/projects/${projectId}`,
