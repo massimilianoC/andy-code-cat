@@ -1,7 +1,7 @@
 # KIOSK — one foundation for Arcade and every hosted experience (analysis, 2026-12-07)
 
-> Status: **analysis, partly built**: G1 (generator engine) and G2 (guide project) exist, see §11;
-> the kiosk itself (G3) is not built yet. Owner's brief of 2026-12-07, revised the same day
+> Status: **analysis, partly built**: G1 (generator engine), G2 (guide project) and the kiosk MVP (G3,
+> on `feat/kiosk-mvp`, editor "Migliora" excluded) exist, see §11. Owner's brief of 2026-12-07, revised the same day
 > ("three roles only; reuse every existing engine; Arcade is a kiosk, the leaderboard does not define
 > it; minimal MVP, compromises accepted"). It answers the ROADMAP item "KIOSK mode".
 > Related: [ARCADE_MODE_MVP.md](ARCADE_MODE_MVP.md), [ARCADE_LIBRARY_REVIEW.md](ARCADE_LIBRARY_REVIEW.md),
@@ -275,3 +275,81 @@ owner.
   - **Helpers:** `apps/web/lib/projectGuide.ts` (leftover "Vibe draft — …" projects are never offered,
     in the Hub nor in the Arcade), `arcadeGuideOptions` in `arcadeRecipe.ts`, with tests.
   - **Known limits:** the select is not reachable with a gamepad; "Riprova" uses the guide selected now.
+- **G3 kiosk MVP** (`feat/kiosk-mvp`, 2026-12-08). §5 as built, with the §10 decisions:
+  - **Data** (`apps/api/src/domain/entities/Kiosk.ts`): `kiosks` holds `ownerUserId, slug, title,
+    itemIds[] (ordered, ≤ 48), guideProjectId, status (active|paused), skin "console", brand "owner"`;
+    at most 20 kiosks per account. Editors are **not** stored on the kiosk: `kiosk_editors` holds one
+    grant per (owner, editor) with `monthlyCreations`, `monthlyImprovements` and the usage of the
+    current UTC month, valid in **every** kiosk of the owner (§10.2: global per editor). At most 50
+    editors per owner, counts 0..100. Deleting an account removes its kiosks and every grant it gave
+    or holds; deleting a kiosk removes the shelf only.
+  - **Address** `/k/{slug}`: the slug rules of published sites (`customSlugSchema`), `k` reserved in
+    `RESERVED_ROOT_SEGMENTS`, and **one namespace** with site slugs (`publicSlugNamespace.ts`): a kiosk
+    and a live or deploying site never share a slug. Each side checks the other before writing and
+    again after (a kiosk insert or slug change that finds a site with the slug, or a deployment create
+    or slug change that finds a kiosk, undoes itself and answers 409), so a race cannot leave two
+    holders. `check-slug`, publish, the PATCH slug route and the Vibe auto-slug all see kiosks.
+  - **Owner screens** (`/dashboard/kiosks`, from the account menu; `components/kiosk/KioskOwnerPanel`):
+    create with title and address; shelf from the owner's projects (add, remove, move up; projects not
+    published are marked and stay hidden from guests); guide project (the G2 rule, `GUIDE_*` codes);
+    pause/resume; delete; the link with a **QR code** drawn in the browser (`uqr`, MIT, no
+    dependencies; downloadable SVG); editors by the e-mail of an existing account with their monthly
+    creations. API: `/v1/users/me/kiosks[/:id]`, `/v1/users/me/kiosk-editors[/:editorUserId]`. Every
+    shelf id and the guide are resolved against the owner's live projects on write.
+  - **Public read** `GET /v1/kiosks/:slug` (`ReadPublicKiosk`): 404 for an unknown or paused kiosk or
+    a blocked or deleted owner. Items: only the owner's live projects with a **live, unblocked**
+    deployment, in shelf order: title, synopsis and tags (`siteMeta`), cover (`/p/media/{id}`, public
+    for images), the published address (`resolvePublicSiteUrl`), and `leaderboard` from the published
+    version's `artifactProfile` (a version without a profile has none). Theme: the guide's colour
+    palette, else the owner's account palette (≤ 5 hex). The logo is **not** sent (known defect above).
+  - **Guest page** `/k/{slug}` (`apps/web/app/k/[slug]/page.tsx`): the shelf (`KioskShelf`, touch,
+    arrows, gamepad) and the Arcade shell pieces in guest mode — pause menu without "Migliora",
+    initials entry, leaderboard sheet, gamepad forwarding, hang detection. The frame loads the
+    **published URL** (never a draft). Its sandbox keeps the page's origin only when it is not the app
+    origin (`kioskFrameSandbox`); messages are accepted only from that frame and that origin, and the
+    shell posts only to it (`kioskFrame.ts`). Saves answer `STATE_UNAVAILABLE`: guests have none.
+    The shelf refreshes every minute.
+  - **Framing** (§8): every published page now sends `frame-ancestors 'self' <CORS_ORIGIN origins>`
+    in its CSP (never `*`; with `CORS_ORIGIN="*"` only `'self'`), the rest of the published CSP is
+    unchanged, and `X-Frame-Options` is removed from published responses (helmet keeps it on the app's
+    own responses). `nginx/sites-enabled/local.conf` and the api server block written by `install.sh`
+    no longer add `X-Frame-Options` on `/p/`. An installation whose nginx was written before this
+    keeps `X-Frame-Options: DENY` on `/p/`; current browsers let `frame-ancestors` win, but the
+    server config should be aligned.
+  - **Guest scores** `POST /v1/kiosks/:slug/items/:itemId/scores` and `GET …/leaderboard`
+    (`kioskRoutes.ts`, `KioskScores`): the form-submit stack on one number — per-IP (60/10 min) and
+    per-kiosk (600/10 min) limits before any work, JSON only (415), Origin or Referer of an app host
+    (403; the published sites cannot post), 2 KB body (413) parsed before the global JSON parser, a
+    strict envelope (player as in the Arcade, integer score), a honeypot answered 202 and dropped. The
+    score lands on the **owner's** board (`ManageLeaderboard`, scope `{owner, project, board}`), the
+    same board the owner's Arcade shows, with a stored `source {kioskId, ipHash}` (salted with the
+    form-submission salt) that no read returns. Only items a guest may see and that declare a
+    leaderboard have scores.
+  - **Editors** (`KioskEditorRuns`): `GET /v1/kiosks/:slug/viewer` tells a signed-in visitor their
+    role (owner, editor, guest), their monthly counts and their kiosk runs of the last 14 days.
+    `POST /v1/kiosks/:slug/runs` ("Nuovo gioco", `KioskEditorBar`): refused for non-editors (403) and
+    on a paused kiosk (409); for an editor the creation is **reserved atomically** against the monthly
+    count (429 `KIOSK_EDITOR_QUOTA_REACHED`) and given back if the start is refused. The run starts
+    through `StartVibeBackgroundRun` — extracted from `POST /v1/background-runs`, so both routes
+    refuse and create a run the same way — with `userId = owner` (billed, notified, deleted as the
+    owner's), `origin {kioskId, editorUserId}`, `generationMode: auto` and the kiosk's guide as
+    `parentProjectId`. The prompt is the Arcade's own (`kioskGamePrompt`: a random recipe, the
+    editor's idea as the player's own idea, or the surprise line): no new prompt builder (PP-024).
+    The new project joins the end of the shelf at once; guests see it once the run has published it.
+  - **Not built — "Migliora" for editors.** An improvement is a workspace turn, whose request is
+    assembled in the browser (`startProjectChatTurn`, `workspaceTurnRequest.ts`); building it on the
+    server for the kiosk would be a second assembly of the same turn (Rule Zero, PP-024). It needs an
+    owner decision: move the turn assembly server-side as the single path, or let the kiosk page reuse
+    the workspace assembly. Also, a turn does not republish, so the shelf would keep showing the old
+    published version until a publish. The improvement count is stored (0 from the owner screen) and
+    shown, but nothing spends it.
+  - **Tests:** contracts (`kiosk.contract.test.ts`); api unit (`kioskHelpers.test.ts`) and e2e on
+    MongoMemoryServer (`kioskRoutes.e2e.test.ts`: owner screens, slug namespace both ways, public
+    read filtering, framing headers, every score refusal, rate limits, editors;
+    `kioskEditorRuns.e2e.test.ts`: refused start gives the unit back, owner's run with origin and
+    guide, shelf append hidden until published, quota, paused kiosk); web (`kioskFrame.test.ts`,
+    `kioskOwnerAndEditor.test.ts`; `components/kiosk` is governed by `uiDesignRules.test.ts`).
+  - **Known limits:** in-memory rate-limit counters (one API instance, as the form route); a guest's
+    initials are remembered on the device (shared kiosk screens show recent players); no attract loop
+    or idle reset; the owner's colours theme the shell only; adding an editor tells the owner whether
+    an e-mail has an account (`KIOSK_EDITOR_ACCOUNT_NOT_FOUND`), behind auth and the write limiter.

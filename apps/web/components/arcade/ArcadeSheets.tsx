@@ -66,7 +66,8 @@ export type PauseItem = "resume" | "restart" | "leaderboard" | "improve" | "full
 export const PAUSE_ITEMS: PauseItem[] = ["resume", "restart", "leaderboard", "improve", "fullscreen", "shelf"];
 const PAUSE_ICONS: Record<PauseItem, string> = { resume: "▶", restart: "↻", leaderboard: "🏆", improve: "✨", fullscreen: "⛶", shelf: "◀" };
 
-export function ArcadePauseMenu({ title, focus, onChoose, hint }: { title: string; focus: number; onChoose: (item: PauseItem) => void; hint?: string }) {
+/** `items`: a subset for shells that offer less (a kiosk guest has no "improve"). */
+export function ArcadePauseMenu({ title, focus, onChoose, hint, items = PAUSE_ITEMS }: { title: string; focus: number; onChoose: (item: PauseItem) => void; hint?: string; items?: readonly PauseItem[] }) {
     const { t } = useTranslation();
     return (
         <div className="absolute inset-0 z-30 flex flex-col items-center overflow-y-auto overscroll-contain bg-black/80 px-6 py-4" role="dialog" aria-modal="true" aria-label={t("arcade.paused")}>
@@ -74,7 +75,7 @@ export function ArcadePauseMenu({ title, focus, onChoose, hint }: { title: strin
                 <p className="text-center text-3xl font-black tracking-widest text-yellow-300">⏸ {t("arcade.paused")}</p>
                 <p className="mb-5 truncate text-center text-slate-400 [@media(max-height:480px)]:mb-2">{title}</p>
                 <div className="grid gap-3 [@media(max-height:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-2">
-                    {PAUSE_ITEMS.map((item, index) => (
+                    {items.map((item, index) => (
                         <button key={item} type="button" onClick={() => onChoose(item)}
                             className={`flex min-h-12 items-center gap-3 rounded-xl border-4 border-solid px-5 text-left text-lg font-bold active:scale-95 ${index === focus ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 bg-slate-900/80 text-slate-100"}`}>
                             <span className="w-6 text-center">{PAUSE_ICONS[item]}</span>

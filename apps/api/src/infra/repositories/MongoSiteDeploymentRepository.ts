@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import type { Collection } from "mongodb";
 import { getDb } from "../db/mongo";
+import { isKioskSlugHeld, isPublicSlugTaken } from "./publicSlugNamespace";
 import type { SiteDeployment, SiteDeploymentStatus } from "../../domain/entities/SiteDeployment";
 import type { SiteDeploymentRepository, CreateSiteDeploymentInput, ListDeploymentsResult } from "../../domain/repositories/SiteDeploymentRepository";
 
@@ -46,11 +47,15 @@ function toEntity(doc: SiteDeploymentDocument): SiteDeployment {
     };
 }
 
+function slugTakenError(): Error {
+    return Object.assign(new Error("This slug is already in use by another deployment"), { statusCode: 409 });
+}
+
 /** A duplicate key on the slug index means another deployment holds the name: 409, not 500. */
 function rethrowSlugTaken(error: unknown): never {
     const e = error as { code?: number; keyPattern?: Record<string, unknown> };
     if (e?.code === 11000 && e.keyPattern && "customSlug" in e.keyPattern) {
-        throw Object.assign(new Error("This slug is already in use by another deployment"), { statusCode: 409 });
+        throw slugTakenError();
     }
     throw error;
 }
@@ -78,6 +83,12 @@ export class MongoSiteDeploymentRepository implements SiteDeploymentRepository {
             updatedAt: now,
         };
         await col.insertOne(doc).catch(rethrowSlugTaken);
+        // Shared namespace with kiosks (publicSlugNamespace.ts): a kiosk that claimed the name
+        // meanwhile wins, and this deployment gives it back.
+        if (doc.customSlug && await isKioskSlugHeld(await getDb(), doc.customSlug)) {
+            await col.deleteOne({ _id: doc._id });
+            throw slugTakenError();
+        }
         return toEntity(doc);
     }
 
@@ -153,17 +164,9 @@ export class MongoSiteDeploymentRepository implements SiteDeploymentRepository {
         return count > 0;
     }
 
+    /** Taken in the public slug namespace: by another deploying/live site, or by a kiosk. */
     async isCustomSlugTaken(slug: string, excludeDeploymentId?: string): Promise<boolean> {
-        const col = await this.col();
-        const filter: Record<string, unknown> = {
-            customSlug: slug,
-            status: { $in: ["deploying", "live"] },
-        };
-        if (excludeDeploymentId) {
-            filter["_id"] = { $ne: excludeDeploymentId };
-        }
-        const count = await col.countDocuments(filter);
-        return count > 0;
+        return isPublicSlugTaken(await getDb(), slug, { deploymentId: excludeDeploymentId });
     }
 
     async updateCustomSlug(id: string, customSlug: string | null): Promise<SiteDeployment | null> {
@@ -175,8 +178,16 @@ export class MongoSiteDeploymentRepository implements SiteDeploymentRepository {
         } else {
             (update as any)["$unset"] = { customSlug: "" };
         }
-        const result = await col.findOneAndUpdate({ _id: id }, update, { returnDocument: "after" }).catch(rethrowSlugTaken);
-        return result ? toEntity(result) : null;
+        const before = await col.findOneAndUpdate({ _id: id }, update, { returnDocument: "before" }).catch(rethrowSlugTaken);
+        if (!before) return null;
+        // Shared namespace with kiosks (publicSlugNamespace.ts): a kiosk that claimed the name
+        // meanwhile wins, and this deployment goes back to the slug it had.
+        if (customSlug !== null && await isKioskSlugHeld(await getDb(), customSlug)) {
+            await col.updateOne({ _id: id }, before.customSlug ? { $set: { customSlug: before.customSlug } } : { $unset: { customSlug: "" } });
+            throw slugTakenError();
+        }
+        const after = await col.findOne({ _id: id });
+        return after ? toEntity(after) : null;
     }
 
     async ensureIndexes(): Promise<void> {

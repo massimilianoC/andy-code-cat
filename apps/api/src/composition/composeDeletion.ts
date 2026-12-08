@@ -13,6 +13,8 @@ import { MongoUserPreferencesRepository } from "../infra/repositories/MongoUserP
 import { MongoUserStyleProfileRepository } from "../infra/repositories/MongoUserStyleProfileRepository";
 import { MongoSystemNotificationRepository } from "../infra/repositories/MongoSystemNotificationRepository";
 import { MongoServiceApiKeyRepository } from "../infra/repositories/MongoServiceApiKeyRepository";
+import { MongoKioskRepository } from "../infra/repositories/MongoKioskRepository";
+import { MongoKioskEditorRepository } from "../infra/repositories/MongoKioskEditorRepository";
 import { composeProjectDataRegistry } from "./composeProjectData";
 import { MongoProjectRepository } from "../infra/repositories/MongoProjectRepository";
 import { MongoProjectMoodboardRepository } from "../infra/repositories/MongoProjectMoodboardRepository";
@@ -88,6 +90,8 @@ export function composeDeleteUser(): DeleteUser {
         exports: new MongoExportRepository(),
         backgroundRuns: new MongoBackgroundRunRepository(),
         serviceApiKeys: new MongoServiceApiKeyRepository(),
+        kiosks: new MongoKioskRepository(),
+        kioskEditors: new MongoKioskEditorRepository(),
         costTransactions: new MongoCostTransactionRepository(),
         fileStorage: getFileStorage(),
     });
