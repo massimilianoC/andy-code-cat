@@ -1,6 +1,10 @@
 # Web reference module — reading public web pages as style references (U0–U1)
 
 Status: implemented (U0 guard, U1 capture + tokens + context block), not wired to any caller yet.
+**Not usable in production yet:** the browser capture refuses to run as root (Chrome would need
+`--no-sandbox`) and the API container runs as root. Production use waits for the isolated capturer
+(STYLE_FROM_URL.md §4) or a non-root container — both roadmap items. Until then a capture there
+returns `failed` with that reason.
 Owning analysis: `STYLE_FROM_URL.md` (branch `docs/style-from-url`, §3 pipeline, §4 SSRF, §8 owner
 decisions). Earlier proposal: [WEB_REFERENCE_FETCH_SPEC.md](WEB_REFERENCE_FETCH_SPEC.md).
 
@@ -23,10 +27,15 @@ composeReadWebReference(): ReadWebReference
 
 // application/webReference/ReadWebReference.ts
 class ReadWebReference {
-  execute(input: { urls: string[]; signal?: AbortSignal }): Promise<WebReferenceResult[]>
+  execute(input: {
+    urls: string[];
+    signal?: AbortSignal;
+    onProgress?: (result: WebReferenceResult, index: number) => void; // once per URL, when final
+  }): Promise<WebReferenceResult[]>
 }
 // throws WebReferenceInputError: NO_URLS | TOO_MANY_URLS (> 4 after trimming and de-duplication)
-// rejects with signal.reason when the signal aborts
+// on abort it still resolves: finished results are kept, the rest are `failed`, reason
+// "aborted before the page was read" (check signal.aborted to stop the caller's own work)
 
 // application/webReference/renderWebReferenceContext.ts (pure)
 renderWebReferenceContext(result: WebReferenceResult, budget = 1500): string
@@ -43,7 +52,7 @@ renderWebReferencesContext(results: WebReferenceResult[]): string
 | `outline` | section sequence (header, hero, features, testimonials, pricing, faq, contact, cta, footer …) with columns, media side, background tone — an outline, never the HTML |
 | `meta`, `tone`, `textSample` | title, description, lang, `og:*`; deterministic tone notes; ~1,500 chars of main text |
 | `images`, `logoCandidates` | references only (src, alt, rendered size), never downloaded |
-| `screenshots` | **in-memory JPEG Buffers**: desktop 1440×900, desktop full page (≤ 4,000 px tall), mobile 390×844 at 2× |
+| `screenshots` | **in-memory JPEG Buffers**: desktop 1440×900, desktop full page (≤ 4,000 px tall), mobile 390×844 at 2× (the same page re-laid out at phone width, no reload: width media queries apply, user-agent or touch-based mobile layouts do not) |
 | `trace` | static fetch (status, final URL, redirects, bytes) and capture (duration, transferred bytes, cap reached, blocked requests, refused hosts) |
 
 Screenshots are Buffers rather than temp files: the caller decides where they go (U2 stores them as
@@ -77,21 +86,46 @@ whose `connect.lookup` returns only the validated address (TLS SNI and Host stay
 redirects by hand, ≤ 5, each re-checked; 10 MB body, 64 KB headers, no compression; 15 s (clamped
 2–60 s); `text/html` and `application/xhtml+xml` only; user agent `AndyCodeCat-StyleReader/1.0 (+repo URL)`.
 
-**Browser** (`PuppeteerWebPageCapturer`): a fresh Chrome per URL with an incognito context, downloads
-denied. All its traffic goes through a per-capture **guarded egress proxy** on 127.0.0.1
+**Browser** (`PuppeteerWebPageCapturer`): one Chrome per process (callers queue on a semaphore whose
+queue honours their AbortSignal; the 30 s deadline starts once the slot is taken), a fresh Chrome per
+URL with an incognito context, downloads denied. A Chrome still launching when a capture ends is
+closed as soon as the launch settles (close bounded to 3 s, then SIGKILL); the slot is held until then. All its traffic goes through a per-capture **guarded egress proxy** on 127.0.0.1
 (`guardedEgressProxy.ts`): CONNECT tunnels and plain-HTTP forwarding only to guard-validated, pinned
 addresses, one resolution per host per capture, 25 MB transfer cap. Chrome runs with
 `--proxy-bypass-list=<-loopback>` and `--host-resolver-rules=MAP * ~NOTFOUND`, so it never resolves a
 name itself (DNS rebinding closed for the browser too); WebRTC may not use non-proxied UDP. Request
 interception is the first layer: non-http(s) schemes, data:/blob: navigations, WebSocket, media,
 prefetch and pings are aborted, every other host is checked by the same guard. 30 s per URL.
-`--no-sandbox` only when the process runs as root (the API container), as PuppeteerCaptureService.
+WebSocket is also stubbed in the page and blocked with CDP `Network.setBlockedURLs`; neither reaches a
+dedicated worker (measured in the browser test), so a worker's WebSocket is bounded by the proxy only:
+public, validated, pinned destinations, counted in the 25 MB.
+
+**Sandbox: fail closed.** Chrome is never started with `--no-sandbox`. As root (where Chrome refuses
+to start sandboxed) the capture is refused with `WebCaptureError("browser")`, so the result is
+`failed`; no flag or setting re-enables it. (PuppeteerCaptureService, which renders only our own
+HTML, always passes `--no-sandbox`; this module does not follow it.)
+
+**Untrusted in-page result.** The extraction script runs in the page's own JavaScript world, which the
+page controls. Its result reaches Node as `unknown` and `sanitizePageExtraction` validates it before
+use: enums from their lists, finite numbers in range, capped strings and arrays, `htmlHead` ≤ 60,000.
+Free text that can reach the context block is allow-listed (`safeText.ts`): font names (letters,
+digits, spaces, hyphens, ≤ 40 chars and 4 words, else "custom"), `lang` (BCP-47-like, else dropped),
+CSS variable values (colours, numbers/lengths, a few keywords; font stacks only for font variables),
+section roles from their enum. Title, description, alt texts and headings are capped and stripped of
+control/bidi characters, and are not rendered in the block. A short phrase of plain words can still
+pass as a "font name": the block frames every line as data, not instructions.
 
 Bot walls and challenges (Cloudflare, DataDome, PerimeterX, Imperva, Sucuri, DDoS-Guard, a captcha in
 place of the page) are detected, never bypassed: status `unreadable`.
 
-**Still open:** the isolated egress-only fetcher container (STYLE_FROM_URL.md §4, IT-Manager); per-user
-rate limits (20 URLs/day, one job at a time) belong to the caller in U2.
+**Still open:**
+- the isolated egress-only capturer container (STYLE_FROM_URL.md §4, IT-Manager) or a non-root API
+  container: until one exists, the capture cannot run in production (see the status line);
+- robots.txt is not read: a courtesy for single pasted URLs in U1, required for the multi-page follow (U4);
+- the browser path has no per-response 10 MB cap and no content-type allow-list (only the 25 MB total
+  per URL); the static fetch has both;
+- a dedicated worker's WebSocket is not blocked (bounded by the proxy, see above);
+- per-user rate limits (20 URLs/day, one job at a time) belong to the caller in U2.
 
 ## 4. Capture and tokens (U1)
 
@@ -125,19 +159,24 @@ chromatic button/link/gradient colours (a monochrome site's button colour otherw
 | Text sample / images | 1,500 chars / 24 |
 | Context block | ~1,500 chars per URL (least important lines dropped first) |
 
-URLs are processed one after the other (one browser at a time). Keep one `ReadWebReference` per
-process so the per-host spacing holds across calls.
+URLs are processed one after the other; across calls and instances, one Chrome per process. The
+per-host slot is reserved synchronously before any await, so concurrent calls on one instance never
+share it (past slots are pruned). Keep one `ReadWebReference` per process so the spacing holds across
+calls.
 
 ## 6. Code map and tests
 
 | Layer | Files |
 |---|---|
-| domain | `domain/webReference/` — `WebReference.ts` (types, ports, limits), `urlGuard.ts`, `ipAddress.ts`, `botWall.ts` |
+| domain | `domain/webReference/` — `WebReference.ts` (types, ports, limits), `urlGuard.ts`, `ipAddress.ts`, `botWall.ts`, `safeText.ts`, `sanitizeExtraction.ts` |
 | application | `application/webReference/` — `ReadWebReference.ts`, `styleTokens.ts`, `renderWebReferenceContext.ts` |
-| infra | `infra/webReference/` — `dnsHostResolver.ts`, `UndiciStaticPageFetcher.ts`, `guardedEgressProxy.ts`, `PuppeteerWebPageCapturer.ts`, `pageScripts.ts` |
+| infra | `infra/webReference/` — `dnsHostResolver.ts`, `UndiciStaticPageFetcher.ts`, `guardedEgressProxy.ts`, `PuppeteerWebPageCapturer.ts`, `pageScripts.ts`, `semaphore.ts` |
 | composition | `composition/composeReadWebReference.ts` |
 
 Tests never touch the internet: guard tests with hostile inputs and an injected resolver; token,
 context and use-case tests with fakes; fetcher and proxy tests against a local HTTP fixture server
-under names only the test resolver knows; a real-Chrome test of the whole module against a local
-fixture site (skipped, with a message, when no Chrome/Chromium binary is found).
+under names only the test resolver knows; capturer lifecycle tests with a fake launcher (root
+refusal, abort during launch, bounded close, one Chrome per process); prompt-injection tests (an
+instruction as a font name, CSS value or `lang`); a real-Chrome test of the whole module against a
+local fixture site (skipped, with a message, when no Chrome/Chromium binary is found or when running
+as root).
