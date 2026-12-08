@@ -381,6 +381,7 @@
       "queued": "In coda, parte tra pochi secondi…",
       "step": "Passo {{number}}/{{total}} · {{label}}",
       "steps": {
+        "reading_links": "Lettura dei link",
         "classifying": "Analisi della richiesta",
         "briefing": "Scrittura del brief",
         "launching": "Preparazione del Workspace",
@@ -751,6 +752,7 @@
       "creating": "Creazione del workspace…",
       "uploading": "Carico i file…",
       "analyzing": "Analizzo i dataset…",
+      "reading": "Sto leggendo il sito…",
       "redirecting": "Apertura…",
       "hints": {
         "classifying": [
@@ -780,12 +782,25 @@
           "Aspetto l'arricchimento strutturato…",
           "Leggo i dataset caricati…"
         ],
+        "reading": [
+          "Sto leggendo il sito…",
+          "Misuro palette e caratteri…",
+          "Osservo la struttura delle sezioni…"
+        ],
         "redirecting": [
           "Quasi pronto…",
           "Apertura workspace…"
         ]
       },
       "queuing": "Avvio in background…"
+    },
+    "links": {
+      "title": "Link di riferimento",
+      "ready": "letto",
+      "unreadable": "non leggibile: allega uno screenshot",
+      "unreadableWarning": "{{host}}: non leggibile, allega uno screenshot dello stile che ti piace.",
+      "ignored_one": "Leggo al massimo 4 link: {{count}} link non è stato letto.",
+      "ignored_other": "Leggo al massimo 4 link: {{count}} link non sono stati letti."
     },
     "tokenCounter": "~ {{count}} token",
     "prefillBanner": "✦ Pre-compilato dall'AI · Rivedi e genera",
@@ -3515,6 +3530,55 @@
         "title": "Asset della piattaforma",
         "desc": "Valgono per tutti gli utenti e i progetti. Vengono prima di quelli dell'utente e del progetto."
       }
+    }
+  },
+  "webReference": {
+    "card": {
+      "aria": "Riferimento di stile: {{host}}",
+      "palette": "Palette",
+      "role": {
+        "background": "sfondo",
+        "text": "testo",
+        "accent": "accento"
+      },
+      "fonts": "Titoli {{heading}} · testo {{body}}",
+      "fontSingle": "Carattere {{family}}",
+      "fontBody": "Testo {{family}}",
+      "theme": {
+        "light": "tema chiaro",
+        "dark": "tema scuro"
+      },
+      "corners": {
+        "sharp": "angoli vivi",
+        "soft": "angoli leggermente arrotondati",
+        "rounded": "angoli arrotondati",
+        "pill": "angoli a pillola",
+        "mixed": "angoli misti"
+      },
+      "density": {
+        "compact": "densità compatta",
+        "balanced": "densità equilibrata",
+        "airy": "densità ariosa",
+        "unknown": "densità non misurata"
+      },
+      "source": {
+        "static": "dal CSS del sito, approssimato",
+        "rendered": "misurato sulla pagina"
+      },
+      "screenshotAlt": "Anteprima di {{host}}",
+      "unreadableHint": "Non leggibile: allega uno screenshot dello stile che ti piace.",
+      "reread": "Rileggi",
+      "rereadAria": "Rileggi {{host}}",
+      "read": "Leggi",
+      "readAria": "Leggi {{host}}",
+      "rereading": "Leggo…",
+      "rereadLimit": "Limite giornaliero di letture raggiunto: riprova domani.",
+      "rereadFailed": "Non sono riuscito a leggere il link. Riprova.",
+      "notRead": "Non ancora letto come riferimento di stile."
+    },
+    "hub": {
+      "title": "Riferimenti di stile dai link",
+      "hint": "Cosa è stato estratto da ogni link. Rileggi conta nel limite giornaliero di letture."
     }
   }
 }

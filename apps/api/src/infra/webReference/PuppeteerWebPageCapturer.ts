@@ -91,7 +91,7 @@ export class PuppeteerWebPageCapturer implements PageCapturer {
 
     async capture(url: string, options: { signal?: AbortSignal } = {}): Promise<PageCapture> {
         // Fail closed: as root Chrome only starts without its sandbox, and that is not allowed here.
-        if (this.currentUid() === 0) throw new WebCaptureError("browser", ROOT_REFUSAL);
+        if (this.currentUid() === 0) throw new WebCaptureError("unavailable", ROOT_REFUSAL);
 
         const release = await CHROME_SLOT.acquire(options.signal);
         const started = Date.now();
@@ -117,7 +117,7 @@ export class PuppeteerWebPageCapturer implements PageCapturer {
 
             const work = (async (): Promise<PageCapture> => {
                 if (this.executablePath && !fs.existsSync(this.executablePath)) {
-                    throw new WebCaptureError("browser", `no browser at ${this.executablePath}`);
+                    throw new WebCaptureError("unavailable", `no browser at ${this.executablePath}`);
                 }
                 launching = this.launchBrowser(this.launchOptions(activeProxy));
                 const browser = await launching;

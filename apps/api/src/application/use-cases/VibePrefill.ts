@@ -538,6 +538,11 @@ export interface VibePrefillInput {
      * "always my mascot" holds from the first title and story.
      */
     guidelines?: string;
+    /**
+     * The STYLE REFERENCE block of the prompt's links (ResolveWebReferenceContext), the same text the
+     * generation's style block carries. The brief only; the proposal sends no context layers.
+     */
+    webReferences?: string;
 }
 
 /** System prompt of the "proposal" variant: the fields the Arcade's proposal shows, nothing more. */
@@ -755,6 +760,7 @@ export class VibePrefill {
                     ? `${basePrompt}\n\n${contextLayers.join("\n\n")}`
                     : basePrompt,
             guidelines ?? "",
+            proposal ? "" : input.webReferences?.trim() ?? "",
         ].filter(Boolean).join("\n\n");
 
         // Bound the provider fetch — without this a stalled provider hangs the request

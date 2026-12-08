@@ -381,6 +381,7 @@
       "queued": "Queued, starting in a few seconds…",
       "step": "Step {{number}}/{{total}} · {{label}}",
       "steps": {
+        "reading_links": "Reading the links",
         "classifying": "Reading the request",
         "briefing": "Writing the brief",
         "launching": "Preparing the Workspace",
@@ -751,6 +752,7 @@
       "creating": "Creating workspace…",
       "uploading": "Uploading files…",
       "analyzing": "Analysing datasets…",
+      "reading": "Reading the site…",
       "redirecting": "Opening…",
       "hints": {
         "classifying": [
@@ -780,12 +782,25 @@
           "Waiting for structured enrichment…",
           "Reading uploaded datasets…"
         ],
+        "reading": [
+          "Reading the site…",
+          "Measuring palette and fonts…",
+          "Looking at the section structure…"
+        ],
         "redirecting": [
           "Almost ready…",
           "Opening your workspace…"
         ]
       },
       "queuing": "Starting in the background…"
+    },
+    "links": {
+      "title": "Reference links",
+      "ready": "read",
+      "unreadable": "not readable: attach a screenshot",
+      "unreadableWarning": "{{host}}: not readable, attach a screenshot of the style you like.",
+      "ignored_one": "At most 4 links are read: {{count}} link was not read.",
+      "ignored_other": "At most 4 links are read: {{count}} links were not read."
     },
     "tokenCounter": "~ {{count}} tokens",
     "prefillBanner": "✦ Pre-filled by AI · Review and generate",
@@ -3515,6 +3530,55 @@
         "title": "Platform Assets",
         "desc": "Applies to all users and projects. Ordered before user and project scope."
       }
+    }
+  },
+  "webReference": {
+    "card": {
+      "aria": "Style reference: {{host}}",
+      "palette": "Palette",
+      "role": {
+        "background": "background",
+        "text": "text",
+        "accent": "accent"
+      },
+      "fonts": "Headings {{heading}} · body {{body}}",
+      "fontSingle": "Font {{family}}",
+      "fontBody": "Body {{family}}",
+      "theme": {
+        "light": "light theme",
+        "dark": "dark theme"
+      },
+      "corners": {
+        "sharp": "sharp corners",
+        "soft": "slightly rounded corners",
+        "rounded": "rounded corners",
+        "pill": "pill corners",
+        "mixed": "mixed corners"
+      },
+      "density": {
+        "compact": "compact density",
+        "balanced": "balanced density",
+        "airy": "airy density",
+        "unknown": "density not measured"
+      },
+      "source": {
+        "static": "from the site's CSS, approximate",
+        "rendered": "measured on the page"
+      },
+      "screenshotAlt": "Preview of {{host}}",
+      "unreadableHint": "Not readable: attach a screenshot of the style you like.",
+      "reread": "Read again",
+      "rereadAria": "Read {{host}} again",
+      "read": "Read",
+      "readAria": "Read {{host}}",
+      "rereading": "Reading…",
+      "rereadLimit": "Daily reading limit reached: try again tomorrow.",
+      "rereadFailed": "The link could not be read. Try again.",
+      "notRead": "Not read as a style reference yet."
+    },
+    "hub": {
+      "title": "Style references from links",
+      "hint": "What was extracted from each link. Read again counts toward the daily reading limit."
     }
   }
 }

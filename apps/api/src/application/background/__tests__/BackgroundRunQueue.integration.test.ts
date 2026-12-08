@@ -102,11 +102,12 @@ describe("background-run queue, engine and worker", () => {
         const ended = await engineFor(fake.steps).process(claimed!, "w-1", new AbortController().signal);
 
         expect(ended?.status).toBe("done");
-        expect(fake.calls).toEqual(["classifying", "briefing", "launching", "generating", "snapshotting", "publishing"]);
+        expect(fake.calls).toEqual(["reading_links", "classifying", "briefing", "launching", "generating", "snapshotting", "publishing"]);
         const stored = await repo.findByIdForUser(run.id, "user-a");
         const log = stored!.transitions.map((t) => `${t.status}:${t.phase}`);
         expect(log).toEqual([
             "queued:completed",
+            "reading_links:started", "reading_links:completed",
             "classifying:started", "classifying:completed",
             "briefing:started", "briefing:completed",
             "launching:started", "launching:completed",
@@ -131,7 +132,7 @@ describe("background-run queue, engine and worker", () => {
         const claimedByA = await repo.claimNext({ workerId: "w-a", leaseMs: 60_000, now: new Date() });
         void engineFor(crashed.steps).process(claimedByA!, "w-a", new AbortController().signal);
         await expect.poll(async () => (await repo.findByIdForUser(run.id, "user-a"))?.status).toBe("launching");
-        expect(crashed.calls).toEqual(["classifying", "briefing", "launching"]);
+        expect(crashed.calls).toEqual(["reading_links", "classifying", "briefing", "launching"]);
 
         // Not claimable while A's lease is live…
         expect(await repo.claimNext({ workerId: "w-b", leaseMs: 60_000, now: new Date() })).toBeNull();
@@ -248,7 +249,7 @@ describe("background-run queue, engine and worker", () => {
         const ended = await engineFor(fake.steps, 0.5).process(claimed!, "w-1", new AbortController().signal);
         expect(ended?.status).toBe("failed");
         expect(ended?.error?.code).toBe("BACKGROUND_RUN_COST_CEILING");
-        expect(fake.calls).toEqual(["classifying", "briefing"]);
+        expect(fake.calls).toEqual(["reading_links", "classifying"]);
         expect((await repo.findByIdForUser(run.id, "user-a"))?.costEur).toBeGreaterThan(0.5);
         expect(fake.finished.map((r) => r.status)).toEqual(["failed"]);
     });

@@ -19,6 +19,8 @@ const CACHE_TTL_MS = 10 * 60_000;
 
 /** Used only when nothing was measured yet. */
 const DEFAULT_STEP_MS: Record<BackgroundRunStep, number> = {
+    // Instant for a prompt without links (most of them); ~20–40 s per link otherwise.
+    reading_links: 2_000,
     classifying: 6_000,
     briefing: 30_000,
     launching: 3_000,

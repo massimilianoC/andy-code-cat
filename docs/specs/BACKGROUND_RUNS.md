@@ -91,10 +91,17 @@ golden-snapshot and e2e tests before anything else is built on it.
 One document per run, owned by `(userId, projectId)`, linked to `workSessionId` and `pipelineRunId`.
 
 ```
-queued ─▶ classifying ─▶ briefing ─▶ launching ─▶ generating ─▶ snapshotting ─▶ publishing ─▶ done
-   │            │            │            │             │              │              │
-   └────────────┴────────────┴────────────┴─────────────┴──────────────┴──────────────┴─▶ failed | cancelled
+queued ─▶ reading_links ─▶ classifying ─▶ briefing ─▶ launching ─▶ generating ─▶ snapshotting ─▶ publishing ─▶ done
+   │             │               │            │            │             │              │              │
+   └─────────────┴───────────────┴────────────┴────────────┴─────────────┴──────────────┴──────────────┴─▶ failed | cancelled
 ```
+
+**Reading the links (2026-12-08, STYLE_FROM_URL.md §8).** The first step reads the http(s) links of
+the prompt (at most 4) as style references through `ReadProjectWebReferences` and stores each reading
+on the project's `url_reference` asset; the brief and every generation render it from there. Without
+links it completes at once and stores nothing. A link that cannot be read never fails the run: its
+status and reason go to `outputs.webReferences` (shown on the run's notification) and the brief says
+the reference was not available. No model is called in this step.
 
 Each transition is written before the step starts and after it ends (same rule as the journal: a
 record written only on success cannot explain a run that never came back). Each step stores its

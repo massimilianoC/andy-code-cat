@@ -19,12 +19,31 @@ import {
     WEB_REFERENCE_LIMITS,
     WebFetchError,
     clampNavigationTimeout,
+    type StaticFetchOptions,
     type StaticPageFetcher,
     type StaticPageResponse,
 } from "../../domain/webReference/WebReference";
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const PAGE_CONTENT_TYPES = new Set(["text/html", "application/xhtml+xml"]);
+const STYLESHEET_CONTENT_TYPES = new Set(["text/css"]);
+
+type Kind = "page" | "stylesheet";
+
+interface KindRules {
+    kind: Kind;
+    contentTypes: Set<string>;
+    accept: string;
+    maxBytes: number;
+}
+
+function rulesFor(kind: Kind, maxBytes: number | undefined): KindRules {
+    if (kind === "stylesheet") {
+        const cap = Math.max(1, Math.min(maxBytes ?? WEB_REFERENCE_LIMITS.maxStylesheetBytes, WEB_REFERENCE_LIMITS.maxStylesheetBytes));
+        return { kind, contentTypes: STYLESHEET_CONTENT_TYPES, accept: "text/css,*/*;q=0.1", maxBytes: cap };
+    }
+    return { kind, contentTypes: PAGE_CONTENT_TYPES, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1", maxBytes: WEB_REFERENCE_LIMITS.maxBodyBytes };
+}
 /** For an error status the body is only read for wall detection. */
 const ERROR_BODY_BYTES = 256 * 1024;
 
@@ -69,7 +88,8 @@ export class UndiciStaticPageFetcher implements StaticPageFetcher {
         private readonly timeoutMs: number = WEB_REFERENCE_LIMITS.navigationTimeoutMs,
     ) { }
 
-    async fetch(url: string, options: { signal?: AbortSignal } = {}): Promise<StaticPageResponse> {
+    async fetch(url: string, options: StaticFetchOptions = {}): Promise<StaticPageResponse> {
+        const rules = rulesFor(options.as ?? "page", options.maxBytes);
         const timeoutMs = clampNavigationTimeout(this.timeoutMs);
         const deadline = AbortSignal.timeout(timeoutMs);
         const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
@@ -85,7 +105,7 @@ export class UndiciStaticPageFetcher implements StaticPageFetcher {
 
             let response: Hop;
             try {
-                response = await this.requestOnce(verdict, signal, timeoutMs);
+                response = await this.requestOnce(verdict, signal, timeoutMs, rules);
             } catch (error) {
                 throw this.toFetchError(error, options.signal, deadline);
             }
@@ -99,8 +119,8 @@ export class UndiciStaticPageFetcher implements StaticPageFetcher {
                 continue;
             }
 
-            if (response.status < 400 && !PAGE_CONTENT_TYPES.has(response.contentType)) {
-                throw new WebFetchError("content_type", `not a web page (${response.contentType || "no content type"})`);
+            if (response.status < 400 && !rules.contentTypes.has(response.contentType)) {
+                throw new WebFetchError("content_type", `not a ${rules.kind === "page" ? "web page" : "stylesheet"} (${response.contentType || "no content type"})`);
             }
             return {
                 requestedUrl: url,
@@ -115,8 +135,8 @@ export class UndiciStaticPageFetcher implements StaticPageFetcher {
         }
     }
 
-    private async requestOnce(verdict: Extract<GuardVerdict, { ok: true }>, signal: AbortSignal, timeoutMs: number): Promise<Hop> {
-        const maxBody = WEB_REFERENCE_LIMITS.maxBodyBytes;
+    private async requestOnce(verdict: Extract<GuardVerdict, { ok: true }>, signal: AbortSignal, timeoutMs: number, rules: KindRules): Promise<Hop> {
+        const maxBody = rules.maxBytes;
         const agent = new Agent({
             connect: { lookup: pinnedLookup(verdict.address, verdict.family), timeout: timeoutMs },
             headersTimeout: timeoutMs,
@@ -131,7 +151,7 @@ export class UndiciStaticPageFetcher implements StaticPageFetcher {
                 signal,
                 headers: {
                     "user-agent": STYLE_READER_USER_AGENT,
-                    accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1",
+                    accept: rules.accept,
                     // No compression: the byte limit counts what is really transferred.
                     "accept-encoding": "identity",
                 },
@@ -141,9 +161,9 @@ export class UndiciStaticPageFetcher implements StaticPageFetcher {
             const contentType = contentTypeHeader.split(";")[0]!.trim().toLowerCase();
             const location = REDIRECT_STATUSES.has(res.statusCode) ? headers["location"] ?? null : null;
 
-            // Redirects and non-page bodies are not read.
-            const isPage = res.statusCode < 300 && PAGE_CONTENT_TYPES.has(contentType);
-            const isError = res.statusCode >= 400;
+            // Redirects and bodies of another type are not read; an error body only for a page (walls).
+            const isPage = res.statusCode < 300 && rules.contentTypes.has(contentType);
+            const isError = res.statusCode >= 400 && rules.kind === "page";
             if (!isPage && !isError) {
                 await res.body.dump();
                 return { status: res.statusCode, headers, contentType, location, html: "", bytes: 0 };
@@ -153,7 +173,7 @@ export class UndiciStaticPageFetcher implements StaticPageFetcher {
             const declared = Number(headers["content-length"]);
             if (isPage && Number.isFinite(declared) && declared > cap) {
                 res.body.destroy();
-                throw new WebFetchError("too_large", `page larger than ${cap} bytes (content-length ${declared})`);
+                throw new WebFetchError("too_large", `${rules.kind} larger than ${cap} bytes (content-length ${declared})`);
             }
             const chunks: Buffer[] = [];
             let bytes = 0;
@@ -162,7 +182,7 @@ export class UndiciStaticPageFetcher implements StaticPageFetcher {
                 bytes += buffer.length;
                 if (bytes > cap) {
                     res.body.destroy();
-                    if (isPage) throw new WebFetchError("too_large", `page larger than ${cap} bytes`);
+                    if (isPage) throw new WebFetchError("too_large", `${rules.kind} larger than ${cap} bytes`);
                     break;
                 }
                 chunks.push(buffer);

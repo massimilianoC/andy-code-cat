@@ -42,7 +42,7 @@ There are 17 `fetch` calls to a provider, in 12 use cases. All text calls share 
 | 1 | Vibe classify | Home composer `apps/web/components/dashboard/VibeCoreEntry.tsx:688`; background run step | `POST /vibecore/classify` (`presentation/http/routes/vibecoreRoutes.ts:209`) | `VibeClassifyStage` → `VibeClassify` | `application/use-cases/VibeClassify.ts:292` |
 | 2 | Vibe prefill (brief) | `VibeCoreEntry.tsx:782`; background run step | `POST /vibecore/prefill` (`vibecoreRoutes.ts:261`) | `VibePrefillStage` → `VibePrefill` | `VibePrefill.ts:798` |
 | 3 | Vibe prefill "proposal" | Arcade "Sorprendimi" `apps/web/app/arcade/page.tsx:504` (`variant: "proposal"`) | same | same, `variant` | same |
-| 4 | Background Vibe run: classify → brief → launch → generate | Home `VibeCoreEntry.tsx:407`, Arcade `arcade/page.tsx:540` | `POST /background-runs` (`backgroundRunRoutes.ts:127`) | `application/background/VibeBackgroundRunSteps.ts:211,250,316,337` | rows 1, 2 and 5 |
+| 4 | Background Vibe run: read links (no LLM) → classify → brief → launch → generate | Home `VibeCoreEntry.tsx:407`, Arcade `arcade/page.tsx:540` | `POST /background-runs` (`backgroundRunRoutes.ts:127`) | `application/background/VibeBackgroundRunSteps.ts:211,250,316,337` | rows 1, 2 and 5 |
 | 5 | Workspace chat turn (generate / evolve) | Workspace send; auto-send of the canonical brief | `POST /llm/chat-preview[/stream]` (`llmRoutes.ts:357,376`) | `GenerateArtifact` → `ResolvePromptExecution` | `GenerateArtifact.ts:580,675` |
 | 6 | Focused edit / locate | Workspace element or code selection (`focusContext.mode ≠ project`) | same | same; Layer Q on | same |
 | 7 | Background workspace turn / Arcade improve | `apps/web/lib/workspace/workspaceTurnRequest.ts:75`; `components/arcade/ArcadeImproveSheet.tsx:21` | `POST /projects/:id/background-runs/turn` (`backgroundRunRoutes.ts:221`) | `WorkspaceTurnRunSteps.ts:134` → `GenerateArtifact` | same |
@@ -70,8 +70,20 @@ Beyond the expected list:
   are never read by the server as prompts (`application/prompting/taskPromptRegistry.ts:163,282,292`).
   `zero_effort_optimize` has no live caller: `launch/page.tsx:11` imports `optimizePrompt` and never
   calls it.
-- **The background run has no "review" step.** Its steps are classifying, briefing, launching,
-  generating, snapshotting and publishing (`VibeBackgroundRunSteps.ts:6-11`).
+- **The background run has no "review" step.** Its steps are reading_links, classifying, briefing,
+  launching, generating, snapshotting and publishing (`VibeBackgroundRunSteps.ts:6-12`).
+- **Web references ("copia questo stile", added 2026-12-08, no LLM call).** The links of a Vibe
+  prompt are read first: the run's `reading_links` step, and in the interactive flow
+  `POST /vibecore/read-links` (awaited, 45 s), both `ReadProjectWebReferences`
+  (`application/webReference/ReadProjectWebReferences.ts`). The prefill stage calls it again before
+  the brief; it is a no-op once the links are stored. The reading is stored on the project's
+  `url_reference` assets and rendered by **one** resolver, `buildWebReferenceContext`
+  (`application/webReference/ResolveWebReferenceContext.ts`), into the STYLE REFERENCE block; the
+  same text goes to the brief (row 2) and to every generation (rows 5–8, inside the style block C).
+  No new builder, model routing, journal or ledger: the two existing flows carry it (PP-024/PP-025).
+  Where no browser can run (production today), the tokens come from the site's declared CSS and the
+  block says so ("read from its HTML and CSS without rendering it (approximate)"); measured tokens
+  read "by painted area". Same block, same resolver, same position.
 - **Orphan endpoint that accepts a client cost.** `PATCH …/messages/:messageId/tasks/:taskId`
   writes `ResourceType.LLM_BACKGROUND` with `precomputedTotalEur` taken from the request body
   (`conversationRoutes.ts:189-194`). No web caller was found.
@@ -92,6 +104,7 @@ flowchart TD
   end
 
   HOME -->|classify| VC[/vibecore/classify/]
+  HOME -->|read links| RL[/vibecore/read-links/]
   HOME -->|prefill| VP[/vibecore/prefill/]
   ARC -->|proposal| VP
   HOME -->|start run| BR[/background-runs/]
@@ -106,9 +119,13 @@ flowchart TD
   ASSET --> UP[/assets upload, brand docs/]
   ADMIN --> TD[/admin/preset-registry/draft/]
 
-  BR --> W1[VibeBackgroundRunSteps] --> VC2[VibeClassifyStage] & VP2[VibePrefillStage] & LW2[WorkspaceLaunchStage] & GA
+  BR --> W1[VibeBackgroundRunSteps] --> RW[ReadProjectWebReferences, no LLM] & VC2[VibeClassifyStage] & VP2[VibePrefillStage] & LW2[WorkspaceLaunchStage] & GA
+  RL --> RW --> WR[(url_reference assets: webReference)]
+  WR --> WB[buildWebReferenceContext: STYLE REFERENCE block]
+  WB --> P2
+  WB --> COMP
   VC --> VC2 --> M1{{vibe-cascade}} --> P1[classify prompt: hard-coded + catalog]
-  VP --> VP2 --> M1 --> P2[prefill prompt: hard-coded + D + X + GUIDELINES]
+  VP --> VP2 --> M1 --> P2[prefill prompt: hard-coded + D + X + GUIDELINES + STYLE REFERENCE]
   LW2 --> LOCK
   BT --> W2[WorkspaceTurnRunSteps] --> GA
   CP --> GA[GenerateArtifact] --> RPE[ResolvePromptExecution]
@@ -147,7 +164,9 @@ flowchart TD
   - W: platform switch plus the project's choice (`:396-403`).
   - S: the preset's skill folder (`:376`).
   - T: the persisted classify hint (`:353-362`).
-  - C: style block **plus the guide's GUIDELINES** (`:166`).
+  - C: style block **plus the guide's GUIDELINES** (`:166`), **then the STYLE REFERENCE block** of
+    the project's read links (`buildWebReferenceContext` over the assets the resolver already
+    listed: stored readings only, never a fetch).
   - G: brand chain, 4,000 characters (`:367`).
   - D: brand documents first, then project assets, within `ENRICHMENT_LAYER_D_MAX_CHARS`, 21,000 by
     default (`:204-223`, `config.ts:124`).
@@ -192,8 +211,12 @@ flowchart TD
 - **System prompt** (`VibePrefill.ts:747-767`).
   - Brief: hard-coded `SYSTEM_PROMPT` plus preset rules. The operator template is an "advisory
     suffix" for websites, but **replaces** the base for data dashboards (`:752`). Then the Layer D
-    and X text, then GUIDELINES appended at the end without markers.
-  - Proposal: `PROPOSAL_SYSTEM_PROMPT` (`:553`) plus GUIDELINES. Context layers are dropped.
+    and X text, then GUIDELINES, then the STYLE REFERENCE block (`ResolveWebReferenceContext`, the
+    same text as generation's C), appended at the end without markers. `VibePrefillStage` first
+    makes sure the prompt's links were read (`ReadProjectWebReferences`, bounded at 45 s; a no-op
+    when the reading step already stored them).
+  - Proposal: `PROPOSAL_SYSTEM_PROMPT` (`:553`) plus GUIDELINES. Context layers are dropped; links
+    are neither read nor rendered.
   - Layer D is built in `VibeEntryStages.ts`: project assets capped at 8,000 characters (`:164`) and
     brand documents at 6,000 (`:211`). For the proposal, brand documents are skipped (`:208`), but
     project Layer D is still built (and may wait for enrichment), then discarded.
@@ -207,7 +230,9 @@ flowchart TD
 
 ### 3.4 Background run (row 4)
 
-The background run reuses rows 1, 2 and 5 exactly (`VibeBackgroundRunSteps.ts:219,255,402`). The
+The background run reuses rows 1, 2 and 5 exactly (`VibeBackgroundRunSteps.ts:219,255,402`), after
+a first `reading_links` step that calls no model (the prompt's links, stored on `url_reference`
+assets for the brief and the generation to render). The
 PipelineRun lock is created **at launch** (`LaunchWorkspacePipeline.ts:60-66`), after classify and
 brief have already chosen their model through the vibe-cascade.
 
@@ -307,7 +332,8 @@ Key: ● built by the composer. ◐ present but built by another function or pla
 | S skills | ● | — | — | — | — | — | — | — | — |
 | T format hint | ● | produces it | ◐ "Format hint:" in the user message | — | — | — | — | — | — |
 | C style | ● `buildStyleContextBlock` | — | — | — | ◐ own lines in the user message | — | ◐ image packet | — | — |
-| GUIDELINES (guide) | ◐ inside C, no own id | — | ◐ appended last, no marker | ◐ appended | — | — | ◐ `withGuideStyle` on generate; **— on suggest** | — | — |
+| GUIDELINES (guide) | ◐ inside C, no own id | — | ◐ appended after D/X, no marker | ◐ appended | — | — | ◐ `withGuideStyle` on generate; **— on suggest** | — | — |
+| STYLE REFERENCE (prompt links) | ◐ inside C after GUIDELINES, no own id | — | ◐ appended last, no marker; same text | — | — | — | — | — | — |
 | G brand chain | ● 4k | — | — | — | — | — | ◐ moodboard text only | — | — |
 | D documents | ● brand + project ≤21k | — | ◐ project 8k + brand 6k | — (built, then dropped) | ◐ project 6k, no brand | — | ◐ asset hints | produces it | — |
 | X grounded data | ● preset = data-dashboard | — | ◐ mode/template/hint, 5k | — | — | — | — | produces it | — |

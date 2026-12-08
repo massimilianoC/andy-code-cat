@@ -46,7 +46,12 @@ import { ListBrandAssets } from "../../../application/use-cases/ListBrandAssets"
 import { DeleteBrandAsset } from "../../../application/use-cases/DeleteBrandAsset";
 import { brandDocumentUploadMetaSchema, createBrandAssetTextSchema, promoteBrandAssetSchema, updateBrandAssetSchema } from "@andy-code-cat/contracts";
 import type { BrandAsset } from "../../../domain/entities/BrandAsset";
-import type { BrandAssetDto } from "@andy-code-cat/contracts";
+import type { BrandAssetDto, RereadWebReferenceResponse } from "@andy-code-cat/contracts";
+import rateLimit from "express-rate-limit";
+import type { ProjectAssetWebReference } from "../../../domain/entities/ProjectAsset";
+import { summarizeWebReference } from "../../../application/webReference/summarizeWebReference";
+import { composeReadProjectWebReferences } from "../../../composition/composeProjectWebReferences";
+import { PREFILL_LINK_READING_TIMEOUT_MS } from "../../../application/vibe/VibeEntryStages";
 
 function toBrandAssetDto(asset: BrandAsset): BrandAssetDto {
     const isFile = asset.valueType === "asset_ref" || asset.valueType === "document_ref";
@@ -140,6 +145,7 @@ function toDto(asset: {
             };
         } | null;
     } | null;
+    webReference?: ProjectAssetWebReference;
     createdAt: Date;
 }): ProjectAssetDto {
     return {
@@ -189,6 +195,7 @@ function toDto(asset: {
                 }
                 : null,
         } as AssetEnrichmentTraceDto : undefined,
+        webReference: asset.webReference ? summarizeWebReference(asset.webReference) : undefined,
         createdAt: asset.createdAt.toISOString(),
     };
 }
@@ -748,6 +755,74 @@ export function createProjectAssetRoutes(): Router {
                     userId: req.auth!.userId,
                 });
                 res.status(204).send();
+            } catch (error) {
+                next(error);
+            }
+        }
+    );
+
+    // ── Web references (url_reference assets read as style references, WEB_REFERENCE_MODULE.md §7) ──
+
+    // Same per-account bound as POST /vibecore/read-links; the daily reading limit is enforced by the step.
+    const rereadLimiter = rateLimit({
+        windowMs: 60 * 1000,
+        limit: 12,
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator: (req) => `reread-link:${(req as RequestWithContext).auth?.userId ?? ""}`,
+    });
+
+    // POST /v1/projects/:projectId/assets/:assetId/web-reference/read — "Rileggi": a new reading now.
+    // 429 over the daily limit (the stored reading is kept); 404 when the asset is not a link of the project.
+    router.post(
+        "/projects/:projectId/assets/:assetId/web-reference/read",
+        sandboxMiddleware,
+        rereadLimiter,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const result = await composeReadProjectWebReferences().reread({
+                    userId: req.auth!.userId,
+                    projectId: req.sandbox!.projectId,
+                    assetId: req.params.assetId!,
+                    timeoutMs: PREFILL_LINK_READING_TIMEOUT_MS,
+                });
+                if (!result) {
+                    res.status(404).json({ error: "Not a link of this project" });
+                    return;
+                }
+                if (result.refused) {
+                    res.status(429).json({ error: result.reason, code: "WEB_REFERENCE_DAILY_LIMIT" });
+                    return;
+                }
+                const body: RereadWebReferenceResponse = { reference: result.reference };
+                res.json(body);
+            } catch (error) {
+                next(error);
+            }
+        }
+    );
+
+    // GET /v1/projects/:projectId/assets/:assetId/web-reference/screenshot — the stored desktop view.
+    router.get(
+        "/projects/:projectId/assets/:assetId/web-reference/screenshot",
+        sandboxMiddleware,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const asset = await assetRepository.findById(req.params.assetId!, req.sandbox!.projectId, req.auth!.userId);
+                const filename = asset?.source === "url_reference" ? asset.webReference?.screenshots?.desktop : undefined;
+                // Only the name this module wrote: never a path a stored value could steer elsewhere.
+                if (!asset || !filename || filename !== `${asset.id}-web-desktop.jpg`) {
+                    res.status(404).json({ error: "No screenshot" });
+                    return;
+                }
+                const filePath = storage.uploadFilePath(req.auth!.userId, asset.projectId, filename);
+                if (!(await storage.fileExists(filePath))) {
+                    res.status(410).json({ error: "File no longer available" });
+                    return;
+                }
+                setAuthenticatedUserFileHeaders(res, "image/jpeg");
+                res.setHeader("Content-Type", "image/jpeg");
+                pipeFileToResponse(await storage.createReadStream(filePath), res, `web reference ${asset.id}`);
             } catch (error) {
                 next(error);
             }
