@@ -1,0 +1,187 @@
+/**
+ * ReadWebReference — reads up to four public web pages as style references
+ * (docs/specs/WEB_REFERENCE_MODULE.md, STYLE_FROM_URL.md §3 and §8).
+ *
+ * One reusable module: a background-run step, an awaited HTTP request and a test all call
+ * `execute`. No DB writes and no LLM call: the result is measured data (tokens, outline, meta,
+ * screenshots in memory) that `renderWebReferenceContext` turns into context + directives.
+ *
+ * Per URL: guard → static fetch (pinned IP, detects walls cheaply) → browser capture → tokens.
+ * URLs are processed one after the other (one browser at a time), with at least
+ * `perHostIntervalMs` between two top-level requests to the same host.
+ *
+ * Cancellation: when `signal` aborts, `execute` rejects with the signal's reason (results already
+ * computed are not returned); a background step treats it like any cancelled step.
+ */
+import { detectBotWall, isRefusalStatus } from "../../domain/webReference/botWall";
+import type { UrlGuard } from "../../domain/webReference/urlGuard";
+import {
+    WEB_REFERENCE_LIMITS,
+    WebCaptureError,
+    WebFetchError,
+    type PageCapturer,
+    type StaticPageFetcher,
+    type StaticPageResponse,
+    type WebReferenceResult,
+    type WebReferenceStatus,
+} from "../../domain/webReference/WebReference";
+import { deriveStyleTokens, deriveToneNotes } from "./styleTokens";
+
+export class WebReferenceInputError extends Error {
+    constructor(readonly code: "NO_URLS" | "TOO_MANY_URLS", message: string) {
+        super(message);
+        this.name = "WebReferenceInputError";
+    }
+}
+
+export interface ReadWebReferenceInput {
+    urls: string[];
+    signal?: AbortSignal;
+}
+
+export interface ReadWebReferenceDeps {
+    guard: UrlGuard;
+    fetcher: StaticPageFetcher;
+    capturer: PageCapturer;
+    /** Injected for tests. */
+    now?: () => number;
+    sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+}
+
+function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+        if (signal?.aborted) return reject(signal.reason);
+        const timer = setTimeout(() => { signal?.removeEventListener("abort", onAbort); resolve(); }, ms);
+        const onAbort = () => { clearTimeout(timer); reject(signal!.reason); };
+        signal?.addEventListener("abort", onAbort, { once: true });
+    });
+}
+
+function hostOf(url: string): string | null {
+    try {
+        return new URL(url).hostname.toLowerCase();
+    } catch {
+        return null;
+    }
+}
+
+export class ReadWebReference {
+    private readonly now: () => number;
+    private readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+    /** host → time of the last top-level request, across calls of this instance. */
+    private readonly lastRequestAt = new Map<string, number>();
+
+    constructor(private readonly deps: ReadWebReferenceDeps) {
+        this.now = deps.now ?? Date.now;
+        this.sleep = deps.sleep ?? defaultSleep;
+    }
+
+    async execute(input: ReadWebReferenceInput): Promise<WebReferenceResult[]> {
+        const urls = [...new Set(input.urls.map((url) => url.trim()).filter(Boolean))];
+        if (urls.length === 0) throw new WebReferenceInputError("NO_URLS", "no URL to read");
+        if (urls.length > WEB_REFERENCE_LIMITS.maxUrlsPerCall) {
+            throw new WebReferenceInputError("TOO_MANY_URLS", `at most ${WEB_REFERENCE_LIMITS.maxUrlsPerCall} URLs per call (got ${urls.length})`);
+        }
+        const results: WebReferenceResult[] = [];
+        for (const url of urls) {
+            input.signal?.throwIfAborted();
+            results.push(await this.readOne(url, input.signal));
+        }
+        return results;
+    }
+
+    /** 1 request per second per host (top-level requests: the static fetch and the navigation). */
+    private async waitTurn(host: string, signal?: AbortSignal): Promise<void> {
+        const last = this.lastRequestAt.get(host);
+        const wait = last === undefined ? 0 : last + WEB_REFERENCE_LIMITS.perHostIntervalMs - this.now();
+        if (wait > 0) await this.sleep(wait, signal);
+        this.lastRequestAt.set(host, this.now());
+    }
+
+    private async readOne(url: string, signal?: AbortSignal): Promise<WebReferenceResult> {
+        const started = this.now();
+        const result: WebReferenceResult = {
+            url,
+            finalUrl: null,
+            host: hostOf(url),
+            status: "failed",
+            reason: null,
+            meta: null,
+            tokens: null,
+            outline: [],
+            landmarks: [],
+            tone: null,
+            textSample: "",
+            images: [],
+            logoCandidates: [],
+            screenshots: null,
+            trace: { startedAt: new Date(started).toISOString(), durationMs: 0, staticFetch: null, capture: null },
+        };
+        const finish = (status: WebReferenceStatus, reason: string | null) => {
+            result.status = status;
+            result.reason = reason;
+            result.trace.durationMs = this.now() - started;
+            return result;
+        };
+
+        // 1. Guard (the fetcher and the capturer guard every hop and sub-request again).
+        const verdict = await this.deps.guard.check(url);
+        if (!verdict.ok) return finish(verdict.code === "dns_failed" ? "failed" : "refused", verdict.reason);
+        result.host = verdict.hostname;
+        result.finalUrl = verdict.url;
+
+        // 2. Static fetch: cheap, and it detects a wall or a block before the browser starts.
+        let page: StaticPageResponse;
+        try {
+            await this.waitTurn(verdict.hostname, signal);
+            page = await this.deps.fetcher.fetch(verdict.url, { signal });
+        } catch (error) {
+            if (signal?.aborted) throw signal.reason;
+            if (error instanceof WebFetchError) return finish(error.code === "refused" ? "refused" : "failed", error.message);
+            throw error;
+        }
+        result.finalUrl = page.finalUrl;
+        result.host = hostOf(page.finalUrl);
+        result.trace.staticFetch = { status: page.status, finalUrl: page.finalUrl, contentType: page.contentType, bytes: page.bytes, redirects: page.redirects };
+
+        const staticWall = detectBotWall({ status: page.status, headers: page.headers, html: page.html });
+        if (staticWall) return finish("unreadable", `${staticWall}: the site cannot be read automatically; ask the user for a screenshot`);
+        if (isRefusalStatus(page.status)) return finish("unreadable", `HTTP ${page.status}: the site refuses automated reading; ask the user for a screenshot`);
+        if (page.status >= 400) return finish("failed", `HTTP ${page.status}`);
+
+        // 3. Capture in the browser.
+        let capture;
+        try {
+            await this.waitTurn(result.host ?? verdict.hostname, signal);
+            capture = await this.deps.capturer.capture(page.finalUrl, { signal });
+        } catch (error) {
+            if (signal?.aborted) throw signal.reason;
+            if (error instanceof WebCaptureError) return finish(error.code === "refused" ? "refused" : "failed", `capture: ${error.message}`);
+            throw error;
+        }
+        result.finalUrl = capture.finalUrl;
+        result.trace.capture = capture.trace;
+        const extraction = capture.extraction;
+
+        const renderedWall = detectBotWall({
+            status: capture.status,
+            headers: capture.headers,
+            html: extraction.htmlHead,
+            visibleTextLength: extraction.visibleTextLength,
+        });
+        if (renderedWall) return finish("unreadable", `${renderedWall}: the site cannot be read automatically; ask the user for a screenshot`);
+        if (isRefusalStatus(capture.status)) return finish("unreadable", `HTTP ${capture.status} in the browser; ask the user for a screenshot`);
+
+        // 4. Deterministic tokens.
+        result.meta = extraction.meta;
+        result.tokens = deriveStyleTokens(extraction);
+        result.tone = deriveToneNotes(extraction);
+        result.outline = extraction.outline;
+        result.landmarks = extraction.landmarks;
+        result.textSample = extraction.textSample;
+        result.images = extraction.images;
+        result.logoCandidates = extraction.logoCandidates;
+        result.screenshots = capture.screenshots;
+        return finish("ready", null);
+    }
+}
