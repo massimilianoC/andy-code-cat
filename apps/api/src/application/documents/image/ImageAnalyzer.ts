@@ -37,6 +37,10 @@ export interface ImageAnalysisOutput {
         completionTokens: number;
         totalTokens: number;
     };
+    /** The provider's `usage` object as returned (OpenRouter puts its charge in `usage.cost`). */
+    providerUsage?: unknown;
+    /** The journal row of this call, so its ledger row can point at it. */
+    promptExecutionLogId?: string;
 }
 
 const VISION_PROMPT = `You are an asset classification specialist for a web design platform.
@@ -227,6 +231,8 @@ export async function analyzeImage(input: ImageAnalysisInput): Promise<ImageAnal
             designSignals,
             tokensUsed,
             usage: { promptTokens, completionTokens, totalTokens },
+            providerUsage: json.usage,
+            promptExecutionLogId: pendingLogId ?? undefined,
         };
     } catch (err) {
         if (pendingLogId) {

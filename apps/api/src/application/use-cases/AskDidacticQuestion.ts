@@ -1,7 +1,8 @@
-import { env } from "../../config";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { buildDidacticPrompt } from "../llm/didacticPrompts";
-import { estimateCost } from "../llm/costPolicy";
+import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
+import { llmCallCost } from "../cost/resolveLlmCallCost";
+import { ResourceType } from "../../domain/entities/CostTransaction";
 import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
 import type { DidacticQnaEntry, DidacticQnaFocus } from "../../domain/entities/DidacticQnaEntry";
 import type { DidacticQnaRepository } from "../../domain/repositories/DidacticQnaRepository";
@@ -50,62 +51,6 @@ export class AskDidacticQuestion {
          */
         private readonly promptExecutionLogRepository?: PromptExecutionLogRepository,
     ) {}
-
-    async execute(input: Input): Promise<Output> {
-        const { snapshot, llmContext, uiLanguage, question, focus } = input;
-
-        const { system, user } = buildDidacticPrompt({
-            mode: "ask",
-            artifacts: snapshot.artifacts,
-            promptingTrace: snapshot.metadata?.promptingTrace,
-            focus: focus
-                ? {
-                      kind: focus.kind,
-                      pfId: focus.pfId,
-                      outerHtml: focus.outerHtml,
-                      lineRange: focus.lineRange,
-                      selectedText: focus.selectedText,
-                  }
-                : undefined,
-            question,
-            uiLanguage,
-        });
-
-        const body = buildChatCompletionRequestBody({
-            provider: llmContext.provider,
-            model: llmContext.model,
-            messages: [
-                { role: "system", content: system },
-                { role: "user", content: user },
-            ],
-            maxTokens: llmContext.maxTokens,
-            temperature: llmContext.temperature,
-        });
-
-        const url = `${llmContext.baseUrl}/chat/completions`;
-        const headers: Record<string, string> = {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${llmContext.apiKey}`,
-        };
-
-        const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
-        if (!res.ok) {
-            const text = await res.text().catch(() => "unknown");
-            throw new Error(`LLM request failed: ${res.status} ${text}`);
-        }
-
-        const json = await res.json();
-        const answer = String(json.choices?.[0]?.message?.content ?? "");
-        const usage = json.usage
-            ? {
-                  promptTokens: Number(json.usage.prompt_tokens ?? 0),
-                  completionTokens: Number(json.usage.completion_tokens ?? 0),
-                  totalTokens: Number(json.usage.total_tokens ?? 0),
-              }
-            : undefined;
-
-        return { answer, usage, model: llmContext.model, provider: llmContext.provider };
-    }
 
     async streamTokens(
         input: Input,
@@ -189,6 +134,7 @@ export class AskDidacticQuestion {
             let fullAnswer = "";
             let usage: { promptTokens: number; completionTokens: number; totalTokens: number } | undefined;
             let finishReason: string | undefined;
+            let rawProviderUsage: unknown;
 
             while (true) {
                 const { done, value } = await reader.read();
@@ -216,6 +162,7 @@ export class AskDidacticQuestion {
                             finishReason = chunk.choices[0]!.finish_reason ?? undefined;
                         }
                         if (chunk.usage) {
+                            rawProviderUsage = chunk.usage;
                             usage = {
                                 promptTokens: Number(chunk.usage.prompt_tokens ?? 0),
                                 completionTokens: Number(chunk.usage.completion_tokens ?? 0),
@@ -228,19 +175,26 @@ export class AskDidacticQuestion {
                 }
             }
 
+            // One ledger row at the provider's own figure when it reports one (OpenRouter sends
+            // `usage.cost` in the final chunk). The route used to record this call with a provider
+            // cost of zero and no link to its journal row.
+            const priced = CostTransactionService.instance.record({
+                userId: input.userId,
+                projectId: input.projectId,
+                resourceType: ResourceType.LLM_DIDACTIC_ASK,
+                resourceSubtype: llmContext.model,
+                ...llmCallCost({
+                    provider: llmContext.provider,
+                    modelId: llmContext.model,
+                    providerUsage: rawProviderUsage,
+                    usage: usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+                }),
+                sourceRef: pendingLogId ? { promptExecutionLogId: pendingLogId } : {},
+                meta: { provider: llmContext.provider, model: llmContext.model, snapshotId: input.snapshotId },
+            });
+
             if (pendingLogId) {
-                const costEstimate = usage
-                    ? estimateCost(
-                        { capability: "chat", tokenUsage: usage },
-                        {
-                            textEurPer1kTokens: env.COST_POLICY_TEXT_EUR_PER_1K_TOKENS,
-                            imageEurPerAsset: env.COST_POLICY_IMAGE_EUR_PER_ASSET,
-                            videoEurPerAsset: env.COST_POLICY_VIDEO_EUR_PER_ASSET,
-                            usdToEurRate: env.COST_POLICY_USD_TO_EUR_RATE,
-                            providerMarkupFactor: env.COST_POLICY_PROVIDER_MARKUP_FACTOR,
-                        },
-                    )
-                    : undefined;
+                const costEstimate = costEstimateOf(priced);
 
                 // `rawResponse` is the streamed reply exactly as accumulated from the provider's own
                 // deltas — nothing here re-renders or repairs it before it is journalled.

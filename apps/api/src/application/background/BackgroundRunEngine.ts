@@ -13,6 +13,7 @@
 import type { BackgroundRun, BackgroundRunOutputs, BackgroundRunStep } from "../../domain/entities/BackgroundRun";
 import { isTerminalStatus, statusAfter, stepToRun } from "../../domain/entities/BackgroundRun";
 import type { BackgroundRunRepository } from "../../domain/repositories/BackgroundRunRepository";
+import type { CostScope } from "../../domain/repositories/ICostTransactionRepository";
 
 export type RunInterruptReason = "cancelled" | "shutdown" | "lease_lost";
 
@@ -46,6 +47,17 @@ export interface BackgroundRunStepContext {
     signal: AbortSignal;
 }
 
+/**
+ * The cost cap reads the cost ledger, the single source of truth for costs
+ * (COST_TRANSACTION_LEDGER_SPEC.md §0) — the figure the user's usage views show. Ledger writes are
+ * asynchronous, so the cap waits for the ones in flight (`flush`) before it sums: a step's last call
+ * is never missing from the measurement.
+ */
+export interface RunCostLedger {
+    flush(): Promise<void>;
+    sumCost(scope: CostScope): Promise<number>;
+}
+
 export interface BackgroundRunSteps {
     /**
      * Re-checks, before every step, that the run may still act: owner not blocked, project still
@@ -54,7 +66,7 @@ export interface BackgroundRunSteps {
     guard(ctx: BackgroundRunStepContext, step: BackgroundRunStep): Promise<void>;
     /** Does the step's work and returns what it produced. Must be resumable. */
     execute(step: BackgroundRunStep, ctx: BackgroundRunStepContext): Promise<Partial<BackgroundRunOutputs>>;
-    /** What the run has cost so far, EUR — read after every step. */
+    /** What the run has cost so far, EUR — read from the cost ledger after every step. */
     measureCostEur(ctx: BackgroundRunStepContext): Promise<number>;
     /** Called once when the run reached done or failed (notification). Never throws into the engine. */
     onFinished?(run: BackgroundRun): Promise<void>;

@@ -120,6 +120,7 @@
       "sitesChip": "{{count}} siti online su {{projects}} progetti",
       "submissionsChip": "{{count}} invii dei moduli",
       "totalLabel": "Totale",
+      "estimatedHint": "di cui {{amount}} stimati",
       "imagesLabel": "Immagini",
       "sitesLabel": "Siti online",
       "submissionsLabel": "Invii moduli",

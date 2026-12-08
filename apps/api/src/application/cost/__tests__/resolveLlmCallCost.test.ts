@@ -9,11 +9,11 @@ process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret";
 
 type Mod = typeof import("../resolveLlmCallCost");
 let readProviderCostUsd: Mod["readProviderCostUsd"];
-let resolveLlmCallCost: Mod["resolveLlmCallCost"];
-let toUserFacingCost: Mod["toUserFacingCost"];
+let readProviderCost: Mod["readProviderCost"];
+let llmCallCost: Mod["llmCallCost"];
 
 beforeAll(async () => {
-    ({ readProviderCostUsd, resolveLlmCallCost, toUserFacingCost } = await import("../resolveLlmCallCost"));
+    ({ readProviderCostUsd, readProviderCost, llmCallCost } = await import("../resolveLlmCallCost"));
 });
 
 /**
@@ -82,57 +82,42 @@ describe("readProviderCostUsd", () => {
     });
 });
 
-describe("resolveLlmCallCost", () => {
-    it("marks a measured cost as provider-sourced", () => {
-        const cost = resolveLlmCallCost({
+describe("readProviderCost — where the figure came from", () => {
+    it("labels the provider's own number as provider-sourced", () => {
+        expect(readProviderCost({
             provider: "openrouter",
             modelId: "z-ai/glm-5.3",
             providerUsage: { cost: 0.02 },
             usage: USAGE,
+        })).toEqual({ usd: 0.02, source: "provider" });
+    });
+});
+
+describe("llmCallCost", () => {
+    it("spreads the provider figure, its source and the tokens into a ledger input", () => {
+        expect(llmCallCost({
+            provider: "openrouter",
+            modelId: "z-ai/glm-5.3",
+            providerUsage: { cost: 0.0512 },
+            usage: USAGE,
+        })).toEqual({
+            providerCostUsd: 0.0512,
+            providerCostSource: "provider",
+            units: USAGE,
         });
-        expect(cost.providerCostUsd).toBe(0.02);
-        expect(cost.estimate.source).toBe("provider");
-        expect(cost.estimate.currency).toBe("EUR");
-        expect(cost.estimate.amount).toBeGreaterThan(0);
     });
 
-    it("falls back to the flat rate and says so", () => {
+    it("leaves the provider figure out when nothing can price the call, so the ledger marks an estimate", () => {
         // The distinction is the whole point: a reader must be able to tell a measured cost from
-        // a guessed one, and before this the didactic path recorded guesses as if measured.
-        const cost = resolveLlmCallCost({
+        // a guessed one.
+        const cost = llmCallCost({
             provider: "lmstudio",
             modelId: "local/model",
             providerUsage: {},
             usage: USAGE,
         });
         expect(cost.providerCostUsd).toBeUndefined();
-        expect(cost.estimate.source).toBe("flat-rate");
-        expect(cost.estimate.amount).toBeGreaterThan(0);
-    });
-});
-
-describe("toUserFacingCost", () => {
-    it("never reports zero for a call that was actually priced", () => {
-        // The regression this exists for: the didactic panel returned
-        // { providerCostEur: 0, totalEur: 0 } unconditionally, on the product's most expensive call.
-        const shown = toUserFacingCost(resolveLlmCallCost({
-            provider: "openrouter",
-            modelId: "z-ai/glm-5.3",
-            providerUsage: { cost: 0.0512 },
-            usage: USAGE,
-        }));
-        expect(shown.providerCostEur).toBeGreaterThan(0);
-        expect(shown.totalEur).toBeGreaterThan(0);
-    });
-
-    it("still reports the platform total when the provider gave no figure", () => {
-        const shown = toUserFacingCost(resolveLlmCallCost({
-            provider: "lmstudio",
-            modelId: "local/model",
-            providerUsage: {},
-            usage: USAGE,
-        }));
-        expect(shown.providerCostEur).toBe(0);
-        expect(shown.totalEur).toBeGreaterThan(0);
+        expect(cost.providerCostSource).toBeUndefined();
+        expect(cost.units).toEqual(USAGE);
     });
 });

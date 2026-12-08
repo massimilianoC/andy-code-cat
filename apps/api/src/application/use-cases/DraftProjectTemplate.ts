@@ -6,11 +6,12 @@ import type { UserRepository } from "../../domain/repositories/UserRepository";
 import type { GetLlmCatalog } from "./GetLlmCatalog";
 import { resolveComposerCascade } from "../llm/catalogModels";
 import { buildDraftProjectTemplateRequest } from "../prompting/draftProjectTemplateInstruction";
-import { estimateCost, type CostEstimate } from "../llm/costPolicy";
-import { getSiliconFlowPrice } from "../llm/siliconflowPricing";
+import type { CostEstimate } from "../../domain/entities/Conversation";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
+import { resolveProviderAuthHeader } from "../llm/providerAuth";
 import { env } from "../../config";
-import { CostTransactionService } from "../cost/CostTransactionService";
+import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
+import { llmCallCost } from "../cost/resolveLlmCallCost";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 
 const TASK_KEY = "draft_template_model";
@@ -30,13 +31,6 @@ export interface DraftProjectTemplateResult {
     costEstimate?: CostEstimate;
     durationMs: number;
     rawResponse?: string;
-}
-
-function resolveAuthHeader(providerKey: string, authType?: "api-key" | "bearer" | "none") {
-    if (authType === "none") return undefined;
-    const key = env.providerApiKeys[providerKey];
-    if (!key) return undefined;
-    return (authType ?? "bearer") === "api-key" ? key : `Bearer ${key}`;
 }
 
 function estimateTokens(messages: Array<{ content: string }>, outputText: string): DraftTemplateUsage {
@@ -140,7 +134,7 @@ export class DraftProjectTemplate {
         const providerCatalog = cascade.providerCatalog;
         const modelId = cascade.roleModel.id;
 
-        const authHeader = resolveAuthHeader(providerCatalog.provider, providerCatalog.authType);
+        const authHeader = resolveProviderAuthHeader(providerCatalog.provider, providerCatalog.authType);
         if (!authHeader && providerCatalog.authType !== "none") {
             throw new Error(`Missing API key for provider ${providerCatalog.provider}`);
         }
@@ -150,24 +144,59 @@ export class DraftProjectTemplate {
             { role: "user" as const, content: userPrompt },
         ];
 
-        const response = await fetch(`${providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                ...(authHeader ? { Authorization: authHeader } : {}),
+        const endpoint = `${providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`;
+        // Journalled before dispatch (PP-027); failing to journal does not block the draft.
+        const pendingLogId = await this.promptExecutionLogRepository.createPending({
+            taskKey: TASK_KEY,
+            projectId: INTERNAL_PROJECT_ID,
+            userId: input.userId,
+            endpoint,
+            provider: providerCatalog.provider,
+            model: modelId,
+            inputPrompt: input.instructions,
+            renderedSystemPrompt: systemPrompt,
+            renderedUserPrompt: userPrompt,
+            contextMeta: {
+                projectType: input.labelHint,
+                detectedDomain: [input.category ?? "template-model"].filter(Boolean),
+                assetIds: [],
+                usedMoodboard: false,
+                usedUserProfile: false,
             },
-            body: JSON.stringify(buildChatCompletionRequestBody({
-                provider: providerCatalog.provider,
-                model: modelId,
-                maxTokens: Math.min(taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
-                temperature: taskSettings.temperature,
-                messages,
-            })),
-        });
+        }).then((log) => log.id).catch(() => null);
+        const failJournal = async (errorMessage: string, rawResponse?: string) => {
+            if (!pendingLogId) return;
+            await this.promptExecutionLogRepository.complete(pendingLogId, {
+                status: "failed",
+                errorMessage,
+                durationMs: Date.now() - startedAt,
+                ...(rawResponse ? { rawResponse } : {}),
+            }).catch(() => undefined);
+        };
 
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(`Template drafting provider error ${response.status}`);
+        let payload: Record<string, any>;
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(authHeader ? { Authorization: authHeader } : {}),
+                },
+                body: JSON.stringify(buildChatCompletionRequestBody({
+                    provider: providerCatalog.provider,
+                    model: modelId,
+                    maxTokens: Math.min(taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
+                    temperature: taskSettings.temperature,
+                    messages,
+                })),
+            });
+            payload = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(`Template drafting provider error ${response.status}`);
+            }
+        } catch (error) {
+            await failJournal(error instanceof Error ? error.message : "Template drafting call failed");
+            throw error;
         }
 
         const rawResponse = String(payload?.choices?.[0]?.message?.content ?? "").trim();
@@ -179,66 +208,16 @@ export class DraftProjectTemplate {
             }
             : estimateTokens(messages, rawResponse);
 
-        let providerCostUsd: number | undefined;
-        if (providerCatalog.provider === "siliconflow") {
-            const sfPrice = getSiliconFlowPrice(modelId);
-            if (sfPrice && sfPrice.priceUnit === "per_m_tokens") {
-                providerCostUsd =
-                    (usage.promptTokens / 1_000_000) * sfPrice.input +
-                    (usage.completionTokens / 1_000_000) * sfPrice.output;
-            }
-        }
-
-        const costEstimate = estimateCost(
-            { capability: "chat", tokenUsage: usage, providerCostUsd },
-            {
-                textEurPer1kTokens: env.COST_POLICY_TEXT_EUR_PER_1K_TOKENS,
-                imageEurPerAsset: env.COST_POLICY_IMAGE_EUR_PER_ASSET,
-                videoEurPerAsset: env.COST_POLICY_VIDEO_EUR_PER_ASSET,
-                usdToEurRate: env.COST_POLICY_USD_TO_EUR_RATE,
-                providerMarkupFactor: env.COST_POLICY_PROVIDER_MARKUP_FACTOR,
-            },
-        );
-
-        const draft = parseDraft(rawResponse, input.category);
-
-        await this.promptExecutionLogRepository.create({
-            taskKey: TASK_KEY,
-            projectId: INTERNAL_PROJECT_ID,
-            userId: input.userId,
-            provider: providerCatalog.provider,
-            model: modelId,
-            inputPrompt: input.instructions,
-            optimizedPrompt: JSON.stringify(draft),
-            renderedSystemPrompt: systemPrompt,
-            renderedUserPrompt: userPrompt,
-            contextMeta: {
-                projectType: draft.labelEn ?? draft.label ?? input.labelHint,
-                detectedDomain: [input.category ?? "template-model"].filter(Boolean),
-                assetIds: [],
-                usedMoodboard: false,
-                usedUserProfile: false,
-            },
-            usage,
-            costEstimate,
-            status: "succeeded",
-            durationMs: Date.now() - startedAt,
-        }).catch(() => undefined);
-
         this.userRepository.incrementTokensConsumed(input.userId, usage.totalTokens).catch(() => undefined);
 
-        // Cost ledger (fire-and-forget)
-        CostTransactionService.instance.record({
+        // Cost ledger: the provider answered, so the call is paid for whether or not the draft parses.
+        const priced = CostTransactionService.instance.record({
             userId: input.userId,
             projectId: INTERNAL_PROJECT_ID,
             resourceType: ResourceType.LLM_TEMPLATE_DRAFT,
             resourceSubtype: modelId,
-            precomputedTotalEur: costEstimate.amount,
-            units: {
-                promptTokens: usage.promptTokens,
-                completionTokens: usage.completionTokens,
-                totalTokens: usage.totalTokens,
-            },
+            ...llmCallCost({ provider: providerCatalog.provider, modelId, providerUsage: payload?.usage, usage }),
+            sourceRef: pendingLogId ? { promptExecutionLogId: pendingLogId } : {},
             meta: {
                 taskKey: TASK_KEY,
                 provider: providerCatalog.provider,
@@ -246,6 +225,26 @@ export class DraftProjectTemplate {
                 category: input.category,
             },
         });
+        const costEstimate = costEstimateOf(priced);
+
+        let draft: Partial<ProjectPreset>;
+        try {
+            draft = parseDraft(rawResponse, input.category);
+        } catch (error) {
+            await failJournal(error instanceof Error ? error.message : "Template draft could not be parsed", rawResponse);
+            throw error;
+        }
+
+        if (pendingLogId) {
+            await this.promptExecutionLogRepository.complete(pendingLogId, {
+                status: "succeeded",
+                usage,
+                costEstimate,
+                optimizedPrompt: JSON.stringify(draft),
+                durationMs: Date.now() - startedAt,
+                rawResponse,
+            }).catch(() => undefined);
+        }
 
         return {
             draft,

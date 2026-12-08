@@ -51,6 +51,7 @@ import {
     RunInterrupt,
     type BackgroundRunStepContext,
     type BackgroundRunSteps,
+    type RunCostLedger,
 } from "./BackgroundRunEngine";
 
 /** How often the streamed size of a generation is written to the run (the progress bar). */
@@ -75,6 +76,8 @@ export interface VibeBackgroundRunDependencies {
     generateArtifact: GenerateArtifact;
     snapshots: PreviewSnapshotRepository;
     journal: PromptExecutionLogRepository;
+    /** What the cost cap reads. */
+    costLedger: RunCostLedger;
     publishProject: PublishProject;
     deployments: SiteDeploymentRepository;
     /** The address a deployment is shown and shared at (PlatformConfig.publicSites). */
@@ -162,9 +165,11 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
     }
 
     async measureCostEur({ run }: BackgroundRunStepContext): Promise<number> {
-        // The run owns its project from creation, so the project's journal is the run's cost.
-        const summary = await this.deps.journal.summarizeByProject(run.projectId, run.userId);
-        return summary.totalCost;
+        // The run owns its project from creation, so the project's ledger rows are the run's cost:
+        // every call it made (classification, brief, generation, enrichment of its attachments),
+        // not only the journalled generations.
+        await this.deps.costLedger.flush();
+        return this.deps.costLedger.sumCost({ projectId: run.projectId, userId: run.userId });
     }
 
     async onFinished(run: BackgroundRun): Promise<void> {

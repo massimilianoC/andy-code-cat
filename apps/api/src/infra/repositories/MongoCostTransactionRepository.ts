@@ -1,18 +1,23 @@
 import { randomUUID } from "crypto";
 import type { Collection, Document } from "mongodb";
-import { ObjectId } from "mongodb";
 import { getDb } from "../db/mongo";
 import type {
     ICostTransactionRepository,
     CostSummary,
     CostTypeBreakdown,
     CostTrendPoint,
+    CostScope,
     PageOpts,
     PagedResult,
     AdminCostFilter,
+    LedgerCostBucket,
+    LedgerModelUsage,
+    LedgerSourceCosts,
+    LedgerUsageSummary,
+    LedgerUserActivity,
 } from "../../domain/repositories/ICostTransactionRepository";
 import { DELETED_USER_ID } from "../../domain/repositories/ICostTransactionRepository";
-import type { CostTransaction, CostSourceRef } from "../../domain/entities/CostTransaction";
+import { MEDIA_GENERATION_RESOURCE_TYPES, type CostTransaction, type CostSourceRef } from "../../domain/entities/CostTransaction";
 
 const COLLECTION = "cost_transactions";
 
@@ -29,6 +34,9 @@ function toDoc(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Dat
     return {
         txId: tx.txId,
         userId: tx.userId,
+        // The actor defaults to the account that pays: every call made today is the owner's own.
+        actorUserId: tx.actorUserId ?? tx.userId,
+        ...(tx.kioskId ? { kioskId: tx.kioskId } : {}),
         projectId: tx.projectId,
         resourceType: tx.resourceType,
         resourceSubtype: tx.resourceSubtype,
@@ -37,6 +45,7 @@ function toDoc(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Dat
         infraCostEur: tx.infraCostEur,
         platformMarkupEur: tx.platformMarkupEur,
         totalEur: tx.totalEur,
+        ...(tx.costBasis ? { costBasis: tx.costBasis } : {}),
         ratesSnapshot: tx.ratesSnapshot,
         units: tx.units,
         sourceRef: tx.sourceRef,
@@ -47,16 +56,38 @@ function toDoc(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Dat
     };
 }
 
-async function buildSumPipeline(match: Document): Promise<CostSummary> {
+/** The `$match` of a scope, settled rows only. */
+function scopeMatch(scope: CostScope): Document {
+    const match: Document = { status: "settled" };
+    if (scope.userId) match.userId = scope.userId;
+    if (scope.projectId) match.projectId = scope.projectId;
+    if (scope.promptExecutionLogId) match["sourceRef.promptExecutionLogId"] = scope.promptExecutionLogId;
+    return match;
+}
+
+const isMedia = { $in: ["$resourceType", [...MEDIA_GENERATION_RESOURCE_TYPES]] };
+const isEstimate = { $eq: ["$costBasis", "estimate"] };
+const tokensOf = { $ifNull: ["$units.totalTokens", 0] };
+
+/** Sum, count and tokens of a group of rows. */
+const costBucket = {
+    totalEur: { $sum: "$totalEur" },
+    totalTokens: { $sum: tokensOf },
+    txCount: { $sum: 1 },
+};
+
+function toBucket(row: { totalEur?: number; totalTokens?: number; txCount?: number } | undefined): LedgerCostBucket {
+    return { totalEur: row?.totalEur ?? 0, totalTokens: row?.totalTokens ?? 0, txCount: row?.txCount ?? 0 };
+}
+
+async function collection(): Promise<Collection<CostTransactionDocument>> {
     const db = await getDb();
-    const col = db.collection<CostTransactionDocument>(COLLECTION);
-    const rows = await col.aggregate<{
-        totalEur: number;
-        providerCostEur: number;
-        infraCostEur: number;
-        platformMarkupEur: number;
-        txCount: number;
-    }>([
+    return db.collection<CostTransactionDocument>(COLLECTION);
+}
+
+async function buildSumPipeline(match: Document): Promise<CostSummary> {
+    const col = await collection();
+    const rows = await col.aggregate<Omit<CostSummary, "estimatedEur"> & { estimatedEur?: number }>([
         { $match: { ...match, status: "settled" } },
         {
             $group: {
@@ -65,6 +96,7 @@ async function buildSumPipeline(match: Document): Promise<CostSummary> {
                 providerCostEur: { $sum: "$providerCostEur" },
                 infraCostEur: { $sum: "$infraCostEur" },
                 platformMarkupEur: { $sum: "$platformMarkupEur" },
+                estimatedEur: { $sum: { $cond: [isEstimate, "$totalEur", 0] } },
                 txCount: { $sum: 1 },
             },
         },
@@ -76,13 +108,13 @@ async function buildSumPipeline(match: Document): Promise<CostSummary> {
         providerCostEur: row?.providerCostEur ?? 0,
         infraCostEur: row?.infraCostEur ?? 0,
         platformMarkupEur: row?.platformMarkupEur ?? 0,
+        estimatedEur: row?.estimatedEur ?? 0,
         txCount: row?.txCount ?? 0,
     };
 }
 
 async function buildBreakdownPipeline(match: Document): Promise<CostTypeBreakdown[]> {
-    const db = await getDb();
-    const col = db.collection<CostTransactionDocument>(COLLECTION);
+    const col = await collection();
     const rows = await col.aggregate<{
         _id: string;
         totalEur: number;
@@ -116,8 +148,7 @@ async function buildBreakdownPipeline(match: Document): Promise<CostTypeBreakdow
 }
 
 async function buildTrendPipeline(match: Document, days: number): Promise<CostTrendPoint[]> {
-    const db = await getDb();
-    const col = db.collection<CostTransactionDocument>(COLLECTION);
+    const col = await collection();
     const fromDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
     const rows = await col.aggregate<{ _id: string; totalEur: number; txCount: number }>([
@@ -137,8 +168,7 @@ async function buildTrendPipeline(match: Document, days: number): Promise<CostTr
 
 export class MongoCostTransactionRepository implements ICostTransactionRepository {
     private async col(): Promise<Collection<CostTransactionDocument>> {
-        const db = await getDb();
-        const col = db.collection<CostTransactionDocument>(COLLECTION);
+        const col = await collection();
         // Indexes are created lazily — idempotent in MongoDB
         await Promise.all([
             col.createIndex({ userId: 1, createdAt: -1 }),
@@ -148,6 +178,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
             col.createIndex({ createdAt: -1 }),
             col.createIndex({ status: 1 }),
             col.createIndex({ txId: 1 }, { unique: true }),
+            col.createIndex({ kioskId: 1, createdAt: -1 }, { sparse: true }),
             col.createIndex({ "sourceRef.conversationId": 1 }, { sparse: true }),
             col.createIndex({ "sourceRef.promptExecutionLogId": 1 }, { sparse: true }),
             col.createIndex({ "sourceRef.assetId": 1 }, { sparse: true }),
@@ -189,6 +220,15 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         return buildSumPipeline(match);
     }
 
+    async sumCost(scope: CostScope): Promise<number> {
+        const col = await collection();
+        const rows = await col.aggregate<{ totalEur: number }>([
+            { $match: scopeMatch(scope) },
+            { $group: { _id: null, totalEur: { $sum: "$totalEur" } } },
+        ]).toArray();
+        return rows[0]?.totalEur ?? 0;
+    }
+
     async breakdownByTypeForProject(projectId: string): Promise<CostTypeBreakdown[]> {
         return buildBreakdownPipeline({ projectId });
     }
@@ -219,6 +259,155 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
 
     async trendPlatform(days: number): Promise<CostTrendPoint[]> {
         return buildTrendPipeline({}, days);
+    }
+
+    async usageSummary(scope: CostScope, topModels = 10): Promise<LedgerUsageSummary> {
+        const col = await collection();
+        type ModelRow = {
+            _id: { kind?: string; provider?: string; model?: string };
+            calls?: number;
+            totalEur?: number;
+            totalTokens?: number;
+            costPercentiles?: Array<number | null>;
+            tokenMedian?: number | null;
+        };
+        const rows = await col.aggregate<{
+            totals: Array<{ totalEur?: number; textEur?: number; mediaEur?: number; estimatedEur?: number; totalTokens?: number; textCalls?: number; mediaCalls?: number }>;
+            models: ModelRow[];
+        }>([
+            { $match: scopeMatch(scope) },
+            {
+                $facet: {
+                    totals: [{
+                        $group: {
+                            _id: null,
+                            totalEur: { $sum: "$totalEur" },
+                            textEur: { $sum: { $cond: [isMedia, 0, "$totalEur"] } },
+                            mediaEur: { $sum: { $cond: [isMedia, "$totalEur", 0] } },
+                            estimatedEur: { $sum: { $cond: [isEstimate, "$totalEur", 0] } },
+                            totalTokens: { $sum: tokensOf },
+                            textCalls: { $sum: { $cond: [isMedia, 0, 1] } },
+                            mediaCalls: { $sum: { $cond: [isMedia, 1, 0] } },
+                        },
+                    }],
+                    models: [
+                        {
+                            $group: {
+                                _id: {
+                                    kind: { $cond: [isMedia, "media", "text"] },
+                                    provider: { $ifNull: ["$meta.provider", "unknown"] },
+                                    model: { $ifNull: ["$meta.model", { $ifNull: ["$resourceSubtype", "unknown"] }] },
+                                },
+                                calls: { $sum: 1 },
+                                totalEur: { $sum: "$totalEur" },
+                                totalTokens: { $sum: tokensOf },
+                                // MongoDB 7+: typical and large calls, not only the mean.
+                                costPercentiles: { $percentile: { input: "$totalEur", p: [0.5, 0.9], method: "approximate" } },
+                                tokenMedian: { $median: { input: "$units.totalTokens", method: "approximate" } },
+                            },
+                        },
+                        { $sort: { totalEur: -1, calls: -1 } },
+                        // `$limit` must be positive; a caller that wants totals only asks for 0.
+                        { $limit: Math.max(1, topModels) },
+                    ],
+                },
+            },
+        ]).toArray();
+
+        const totals = rows[0]?.totals?.[0];
+        const models: LedgerModelUsage[] = (rows[0]?.models ?? []).slice(0, topModels).map((row) => ({
+            kind: row._id.kind === "media" ? "media" : "text",
+            provider: row._id.provider ?? "unknown",
+            model: row._id.model ?? "unknown",
+            calls: row.calls ?? 0,
+            totalEur: row.totalEur ?? 0,
+            totalTokens: row.totalTokens ?? 0,
+            ...(typeof row.costPercentiles?.[0] === "number" ? { medianEur: row.costPercentiles[0] } : {}),
+            ...(typeof row.costPercentiles?.[1] === "number" ? { p90Eur: row.costPercentiles[1] } : {}),
+            ...(typeof row.tokenMedian === "number" ? { medianTokens: row.tokenMedian } : {}),
+        }));
+        return {
+            totalEur: totals?.totalEur ?? 0,
+            textEur: totals?.textEur ?? 0,
+            mediaEur: totals?.mediaEur ?? 0,
+            estimatedEur: totals?.estimatedEur ?? 0,
+            totalTokens: totals?.totalTokens ?? 0,
+            textCalls: totals?.textCalls ?? 0,
+            mediaCalls: totals?.mediaCalls ?? 0,
+            topModels: models,
+        };
+    }
+
+    async activityByUser(userId: string, windowStart: Date): Promise<LedgerUserActivity> {
+        const col = await collection();
+        type Row = { _id: unknown; totalEur?: number; totalTokens?: number; txCount?: number; mediaEur?: number; lastAt?: Date };
+        const rows = await col.aggregate<{ byProject: Row[]; byMonth: Row[]; byDay: Row[]; window: Row[] }>([
+            { $match: scopeMatch({ userId }) },
+            {
+                $facet: {
+                    byProject: [{
+                        $group: {
+                            _id: "$projectId",
+                            ...costBucket,
+                            mediaEur: { $sum: { $cond: [isMedia, "$totalEur", 0] } },
+                            lastAt: { $max: "$createdAt" },
+                        },
+                    }],
+                    byMonth: [
+                        { $group: { _id: { $dateToString: { format: "%Y-%m", date: "$createdAt", timezone: "UTC" } }, ...costBucket } },
+                        { $sort: { _id: 1 } },
+                    ],
+                    byDay: [
+                        { $match: { createdAt: { $gte: windowStart } } },
+                        { $group: { _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } }, ...costBucket } },
+                        { $sort: { _id: 1 } },
+                    ],
+                    window: [{ $match: { createdAt: { $gte: windowStart } } }, { $group: { _id: null, ...costBucket } }],
+                },
+            },
+        ]).toArray();
+        const result = rows[0];
+        return {
+            byProject: (result?.byProject ?? []).map((row) => ({
+                projectId: String(row._id),
+                ...toBucket(row),
+                mediaEur: row.mediaEur ?? 0,
+                lastAt: row.lastAt,
+            })),
+            byMonth: (result?.byMonth ?? []).map((row) => ({ month: String(row._id), ...toBucket(row) })),
+            byDay: (result?.byDay ?? []).map((row) => ({ day: String(row._id), ...toBucket(row) })),
+            window: toBucket(result?.window?.[0]),
+        };
+    }
+
+    async costsForSources(ids: { promptExecutionLogIds: readonly string[]; assetIds: readonly string[] }): Promise<LedgerSourceCosts> {
+        const result: LedgerSourceCosts = { byPromptExecutionLogId: {}, byAssetId: {} };
+        if (ids.promptExecutionLogIds.length === 0 && ids.assetIds.length === 0) return result;
+        const col = await collection();
+        const rows = await col.aggregate<{ _id: { log?: string; asset?: string; media?: boolean }; totalEur: number }>([
+            {
+                $match: {
+                    status: "settled",
+                    $or: [
+                        { "sourceRef.promptExecutionLogId": { $in: [...ids.promptExecutionLogIds] } },
+                        { "sourceRef.assetId": { $in: [...ids.assetIds] } },
+                    ],
+                },
+            },
+            { $group: { _id: { log: "$sourceRef.promptExecutionLogId", asset: "$sourceRef.assetId", media: isMedia }, totalEur: { $sum: "$totalEur" } } },
+        ]).toArray();
+        const logIds = new Set(ids.promptExecutionLogIds);
+        const assetIds = new Set(ids.assetIds);
+        for (const row of rows) {
+            if (row._id.log && logIds.has(row._id.log)) {
+                result.byPromptExecutionLogId[row._id.log] = (result.byPromptExecutionLogId[row._id.log] ?? 0) + row.totalEur;
+            }
+            // A generated asset costs its generation; an upload's enrichment rows are not its price.
+            if (row._id.media && row._id.asset && assetIds.has(row._id.asset)) {
+                result.byAssetId[row._id.asset] = (result.byAssetId[row._id.asset] ?? 0) + row.totalEur;
+            }
+        }
+        return result;
     }
 
     async listByProject(projectId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>> {
@@ -265,8 +454,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
     }
 
     async summarizeProjectsByUser(userId: string, resourceTypes?: readonly string[]): Promise<Record<string, number>> {
-        const db = await getDb();
-        const col = db.collection<CostTransactionDocument>(COLLECTION);
+        const col = await collection();
         const rows = await col.aggregate<{ _id: string; totalEur: number }>([
             { $match: { userId, status: "settled", ...(resourceTypes ? { resourceType: { $in: [...resourceTypes] } } : {}) } },
             { $group: { _id: "$projectId", totalEur: { $sum: "$totalEur" } } },
@@ -280,8 +468,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
     }
 
     async topProjectsByUser(userId: string, limit = 10): Promise<Array<{ projectId: string; totalEur: number }>> {
-        const db = await getDb();
-        const col = db.collection<CostTransactionDocument>(COLLECTION);
+        const col = await collection();
         const rows = await col.aggregate<{ _id: string; totalEur: number }>([
             { $match: { userId, status: "settled" } },
             { $group: { _id: "$projectId", totalEur: { $sum: "$totalEur" } } },
@@ -292,8 +479,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
     }
 
     async topProjectsPlatform(fromDate?: Date, toDate?: Date, limit = 20): Promise<Array<{ projectId: string; totalEur: number }>> {
-        const db = await getDb();
-        const col = db.collection<CostTransactionDocument>(COLLECTION);
+        const col = await collection();
         const match: Document = { status: "settled" };
         if (fromDate || toDate) {
             match.createdAt = {};
@@ -310,8 +496,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
     }
 
     async voidTransaction(txId: string, voidedByTxId: string): Promise<void> {
-        const db = await getDb();
-        const col = db.collection<CostTransactionDocument>(COLLECTION);
+        const col = await collection();
         await col.updateOne(
             { txId } as unknown as Parameters<typeof col.updateOne>[0],
             { $set: { status: "voided", voidedByTxId } } as Document,
@@ -319,11 +504,15 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
     }
 
     async anonymizeUser(userId: string): Promise<number> {
-        const db = await getDb();
-        const col = db.collection<CostTransactionDocument>(COLLECTION);
+        const col = await collection();
         const result = await col.updateMany(
             { userId } as unknown as Document,
             { $set: { userId: DELETED_USER_ID, anonymizedAt: new Date() } } as Document,
+        );
+        // The person also leaves the rows where they were the actor on someone else's project.
+        await col.updateMany(
+            { actorUserId: userId } as unknown as Document,
+            { $set: { actorUserId: DELETED_USER_ID } } as Document,
         );
         return result.modifiedCount ?? 0;
     }

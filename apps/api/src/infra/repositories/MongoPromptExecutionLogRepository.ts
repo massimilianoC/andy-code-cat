@@ -9,7 +9,7 @@ import type {
     PromptExecutionModelSummary,
 } from "../../domain/entities/PromptExecutionLog";
 import type { PromptExecutionLogRepository } from "../../domain/repositories/PromptExecutionLogRepository";
-import type { UserGenerationActivity, UserGenerationBucket } from "../../application/use-cases/admin/GetAdminUserAnalytics";
+import type { UserRunActivity, UserRunBucket } from "../../application/use-cases/admin/GetAdminUserAnalytics";
 
 const COLLECTION = "prompt_execution_logs";
 
@@ -186,17 +186,16 @@ export class MongoPromptExecutionLogRepository implements PromptExecutionLogRepo
 
     /**
      * Generations of one user grouped by project, by month (UTC) and inside a recent window.
-     * Cost and tokens count succeeded runs only, as `summarize` does; failures are counted apart.
+     * Activity only: what ran and what failed. Costs and tokens are the cost ledger's
+     * (`ICostTransactionRepository.activityByUser`).
      */
-    async summarizeUserActivity(userId: string, windowStart: Date): Promise<UserGenerationActivity> {
+    async summarizeUserActivity(userId: string, windowStart: Date): Promise<UserRunActivity> {
         const col = await this.col();
         const bucket = {
             runs: { $sum: { $cond: [{ $eq: ["$status", "succeeded"] }, 1, 0] } },
             failedRuns: { $sum: { $cond: [{ $eq: ["$status", "failed"] }, 1, 0] } },
-            totalCost: { $sum: { $cond: [{ $eq: ["$status", "succeeded"] }, { $ifNull: ["$costEstimate.amount", 0] }, 0] } },
-            totalTokens: { $sum: { $cond: [{ $eq: ["$status", "succeeded"] }, { $ifNull: ["$usage.totalTokens", 0] }, 0] } },
         };
-        type Row = { _id: unknown; runs?: number; failedRuns?: number; totalCost?: number; totalTokens?: number; lastAt?: Date; firstAt?: Date };
+        type Row = { _id: unknown; runs?: number; failedRuns?: number; lastAt?: Date; firstAt?: Date };
         const rows = await col.aggregate<{ byProject: Row[]; byMonth: Row[]; byDay: Row[]; window: Row[]; span: Row[] }>([
             { $match: { userId } },
             {
@@ -216,11 +215,9 @@ export class MongoPromptExecutionLogRepository implements PromptExecutionLogRepo
                 },
             },
         ]).toArray();
-        const toBucket = (row: Row | undefined): UserGenerationBucket => ({
+        const toBucket = (row: Row | undefined): UserRunBucket => ({
             runs: row?.runs ?? 0,
             failedRuns: row?.failedRuns ?? 0,
-            totalCost: row?.totalCost ?? 0,
-            totalTokens: row?.totalTokens ?? 0,
         });
         const result = rows[0];
         const span = result?.span[0];
@@ -233,19 +230,6 @@ export class MongoPromptExecutionLogRepository implements PromptExecutionLogRepo
             firstAt: span?.firstAt,
             lastAt: span?.lastAt,
         };
-    }
-
-    async summarizeCostsByUser(userId: string): Promise<Record<string, number>> {
-        const col = await this.col();
-        const rows = await col.aggregate<{ _id: string; totalCost: number }>([
-            { $match: { userId, status: "succeeded" } },
-            { $group: { _id: "$projectId", totalCost: { $sum: { $ifNull: ["$costEstimate.amount", 0] } } } },
-        ]).toArray();
-        const result: Record<string, number> = {};
-        for (const row of rows) {
-            result[row._id] = row.totalCost;
-        }
-        return result;
     }
 
     async listRecentByProject(projectId: string, userId: string, limit = 8): Promise<PromptExecutionLog[]> {

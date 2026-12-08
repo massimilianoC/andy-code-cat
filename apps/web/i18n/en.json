@@ -120,6 +120,7 @@
       "sitesChip": "{{count}} live sites of {{projects}} projects",
       "submissionsChip": "{{count}} form submissions",
       "totalLabel": "All-time",
+      "estimatedHint": "{{amount}} of it estimated",
       "imagesLabel": "Images",
       "sitesLabel": "Live sites",
       "submissionsLabel": "Form submissions",

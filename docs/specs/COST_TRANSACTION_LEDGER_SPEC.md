@@ -4,6 +4,62 @@
 **Author:** Architecture team  
 **Date:** 2026-05-14  
 **Branch target:** `feat/cost-transaction-ledger`
+**Amended:** 2026-12-08 — §0 (single source of truth), `costBasis` / `actorUserId` / `kioskId`, one rate table
+
+---
+
+## 0. Single Source of Truth (2026-12-08)
+
+The ledger is the only place a cost is read from. Every figure the product shows or enforces is a
+sum of `cost_transactions` rows; nothing sums the journal's `costEstimate`, an asset's
+`generationMetadata.cost` or a client-reported amount any more.
+
+**Writers.** Every LLM, vision or image call writes exactly one ledger row, through
+`CostTransactionService` (the only writer and the only pricing code), as soon as the provider has
+answered — before parsing, so a reply the app cannot use is still on the ledger. A call the provider
+never answered writes no row. A call interrupted mid-stream writes a row for the tokens it consumed.
+
+**Pricing.** `CostTransactionService.record()` prices the call synchronously with the cached rate
+table and returns that price (`PricedCost`); the row it writes carries the same numbers. The figure
+the caller shows or journals (`costEstimateOf(priced)`) is therefore the ledger's figure.
+
+| `costBasis` | Base cost | When |
+|---|---|---|
+| `provider` | the provider's own charge (OpenRouter `usage.cost`) × `usdToEurRate` | the provider reported a charge; an explicit 0 is recorded as 0 |
+| `price-table` | the per-model price table (`siliconflowPricing.ts`) × `usdToEurRate` | the provider reports no charge but the model is in the table |
+| `estimate` | the flat rate (§5.2) on what the call consumed | nothing priced the call; `providerCostEur` then holds the flat-rate base |
+
+Infra share, markup and fixed fee apply on top of every basis (§5.2). A local placeholder image
+(no provider called) writes no row.
+
+**One rate table.** `PlatformConfig.costRates` (superadmin, Cost Policy) with per-type overrides;
+the `COST_POLICY_*` environment variables are bootstrap defaults only (§4). Rates are loaded at API
+and worker start (`warmRates`), refreshed every five minutes, and applied at once when a superadmin
+saves them (`setRates`).
+
+**Actor and kiosk.** Every row carries `actorUserId` (who started the call; defaults to `userId`, the
+account that pays) and, when the call ran for a kiosk, `kioskId`. No kiosk logic reads them yet;
+they exist so that kiosk euro budgets can be summed from the same rows.
+
+**Readers.**
+
+| View | Endpoint | Reads |
+|---|---|---|
+| Home "Spesa AI · 30 giorni" (KpiStrip), Consumi (UsageDashboard) | `GET /v1/users/me/usage` | `usageSummary({userId})`, `activityByUser`, `costsForSources` |
+| Superadmin user analytics | `GET /v1/admin/users/:id/analytics` | same use case (`GetAdminUserAnalytics`) |
+| Project analytics (Hub, workspace) | `GET /v1/projects/:id/assets/analytics` | `usageSummary({projectId,userId})`, `costsForSources` |
+| Superadmin project / platform AI analytics | `GET /v1/admin/projects/:id/ai-analytics`, `GET /v1/admin/ai-analytics` | same (`GetProjectAiAnalytics`, `GetAdminAiAnalytics`) |
+| Workspace header total | `GET /v1/projects/:id/llm/prompt-usage-summary`, `GET /v1/projects/:id/cost` | `usageSummary`, `sumByProject` |
+| Costs tab, cost drawer, project list, superadmin cost dashboard | `/v1/projects/:id/cost*`, `/v1/users/me/cost*`, `/v1/admin/cost/*` | the ledger (unchanged) |
+| Background-run cost cap | `VibeBackgroundRunSteps` / `WorkspaceTurnRunSteps.measureCostEur` | `flush()` then `sumCost({projectId,userId})` / `sumCost({promptExecutionLogId})` |
+
+The journal (`prompt_execution_logs`) and the generated assets still supply **activity**: how many
+generations ran or failed, queued and failed images, and the request list. A request journalled
+before ledger rows carried their journal id shows the figure its own row recorded at the time.
+
+**Old rows** stay valid: a row without `costBasis` counts as measured. The optional script
+`apps/api/src/scripts/backfill-cost-ledger-fields.ts` (dry run by default, `--apply` to write) adds
+`costBasis` and `actorUserId` to old rows and never changes an amount.
 
 ---
 
@@ -56,8 +112,10 @@ interface CostTransaction {
   txId: string;                    // human-readable "TX-YYYYMMDD-XXXXXXXX"
 
   // ── Sandbox ─────────────────────────────────────────────────────────
-  userId: ObjectId;                // JWT sub — always required
+  userId: ObjectId;                // JWT sub — always required; the account that pays
   projectId: ObjectId;             // x-project-id — always required
+  actorUserId?: string;            // who started the call; written as userId when not given (§0)
+  kioskId?: string;                // the kiosk the call ran for, when it ran for one (§0)
 
   // ── Resource classification ──────────────────────────────────────────
   resourceType: ResourceType;      // see §3.2
@@ -69,6 +127,7 @@ interface CostTransaction {
   infraCostEur: number;            // platform infrastructure share (compute, bandwidth, storage)
   platformMarkupEur: number;       // = (providerCostEur + infraCostEur) × rates.platformMarkupPct
   totalEur: number;                // = providerCostEur + infraCostEur + platformMarkupEur
+  costBasis?: "provider" | "price-table" | "estimate"; // how the base was priced (§0); absent on rows older than 2026-12-08
 
   // ── Rate snapshot (immutable copy of rates at time of transaction) ───
   ratesSnapshot: CostRatesSnapshot;
@@ -234,12 +293,15 @@ interface PlatformCostRates {
 
 When computing a transaction cost, the system resolves rates in this order:
 
-1. **Provider-reported cost** (`usage.cost` from OpenRouter) → converts to EUR with `usdToEurRate`
-2. **`providerModelOverrides[modelId]`** from `PlatformConfig.costRates` (live DB config)
-3. **`siliconflowPricing.ts` static table** (bundled code fallback)
-4. **Flat-rate tokens** (`textEurPer1kTokens × totalTokens / 1000`)
+1. **Provider-reported cost** (`usage.cost` from OpenRouter) → converts to EUR with `usdToEurRate` (`costBasis: "provider"`)
+2. **`siliconflowPricing.ts` static table** (`costBasis: "price-table"`)
+3. **Flat rate** on what the call consumed (`costBasis: "estimate"`)
 
-Infra cost and markup are **always applied** on top of whichever base cost is resolved.
+`providerModelOverrides` (§4.1) is not implemented; the static table is the only price table.
+
+Infra cost and markup are **always applied** on top of whichever base cost is resolved. Steps 1–2 are
+`readProviderCost()` in `application/cost/resolveLlmCallCost.ts`; step 3 and the rest are
+`priceCost()` in `CostTransactionService.ts`. There is no other pricing code.
 
 ---
 
@@ -284,26 +346,34 @@ interface CostTransactionService {
 ```typescript
 // Pseudocode — actual implementation in CostTransactionService.ts
 
-function computeBreakdown(input, rates): CostBreakdown {
-  const providerCostEur = (input.providerCostUsd ?? 0) * rates.usdToEurRate;
-
-  let baseCostEur = providerCostEur;
-  if (baseCostEur === 0) {
-    // flat-rate fallback
+function priceCost(input, rates): PricedCost {
+  let baseCostEur: number;
+  let costBasis: CostBasis;
+  if (input.providerCostUsd !== undefined) {
+    // a provider figure exists — 0 included: an explicit 0 is a free call, not an unknown one
+    baseCostEur = input.providerCostUsd * rates.usdToEurRate;
+    costBasis = input.providerCostSource ?? "provider";        // or "price-table"
+  } else {
+    // nothing priced the call: the flat rate
     baseCostEur =
       ((input.units.totalTokens ?? 0) / 1000) * rates.textEurPer1kTokens +
       (input.units.imageCount ?? 0) * rates.imageEurPerAsset +
-      (input.units.videoSeconds ?? 0) * rates.videoEurPerAsset +
-      ((input.units.computeMs ?? 0)) * rates.computeEurPerMs;
+      ((input.units.videoSeconds ?? 0) / 60) * rates.videoEurPerAsset;
+    costBasis = "estimate";
   }
 
   const infraCostEur = baseCostEur * rates.infraCostPct;
-  const platformMarkupEur = (baseCostEur + infraCostEur) * rates.platformMarkupPct;
+  const platformMarkupEur = (baseCostEur + infraCostEur) * rates.platformMarkupPct + rates.fixedFeeEur;
   const totalEur = baseCostEur + infraCostEur + platformMarkupEur;
 
-  return { providerCostUsd: input.providerCostUsd ?? 0, providerCostEur, infraCostEur, platformMarkupEur, totalEur };
+  // providerCostEur stores baseCostEur — on an estimate row it is the flat-rate base
+  return { costBasis, providerCostUsd: input.providerCostUsd ?? 0, providerCostEur: baseCostEur, infraCostEur, platformMarkupEur, totalEur };
 }
 ```
+
+`platformMarkupPct`, `infraCostPct`, `fixedFeeEur`, `textEurPer1kTokens` and the asset rate can be
+overridden per `ResourceType` (`costRates.perType`). `perType.useProviderCost` is stored but not
+read: a provider figure, when one exists, is always preferred.
 
 ---
 
@@ -328,6 +398,22 @@ Existing metadata on the originating object is **not removed** — it remains as
 
 > **Rule:** `CostTransactionService.record()` MUST be called before returning the response to the client
 > for all synchronous LLM calls, and as the **final step** of any async background job finalization.
+
+**Writers as of 2026-12-08** (supersedes the table above; one row per provider call, see §0):
+
+| Call | Location | ResourceType | Base |
+|---|---|---|---|
+| Generation (single and stream, incl. interrupted streams) | `use-cases/GenerateArtifact.ts` | `LLM_CHAT` | `usage.cost` or price table |
+| Prompt optimisation | `use-cases/OptimizeUserPrompt.ts` | `LLM_PROMPT_OPT` | same |
+| Vibe classify / prefill | `use-cases/VibeClassify.ts`, `VibePrefill.ts` | `LLM_PREPROMPT`, `LLM_BACKGROUND` | same |
+| Template draft | `use-cases/DraftProjectTemplate.ts` | `LLM_TEMPLATE_DRAFT` | same |
+| Image prompt optimisation / direction suggestion | `prompting/OptimizeImagePrompt.ts`, `SuggestProjectImageIdea.ts` | `IMAGE_PROMPT_OPT`, `IMAGE_SUGGEST` | same |
+| Image generation | `use-cases/GenerateProjectImage.ts` | `IMAGE_GEN` | price table, else flat rate; placeholder writes nothing |
+| Asset enrichment (image analysis, document brief, semantic) | `documents/enrichment/AssetEnrichmentPipeline.ts` | `LLM_BACKGROUND` | `usage.cost` or price table |
+| Didactic knowledge / ask | `use-cases/GenerateDidacticKnowledge.ts`, `AskDidacticQuestion.ts` | `LLM_DIDACTIC_KNOWLEDGE`, `LLM_DIDACTIC_ASK` | same |
+
+The conversation task route (`PATCH .../tasks/:taskId`) writes nothing to the ledger: the call it
+reports was already recorded by the writer that made it, and the amount is the client's.
 
 ---
 

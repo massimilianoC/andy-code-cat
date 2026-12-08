@@ -1,11 +1,11 @@
 import { createHash } from "crypto";
 import { describeError } from "../errors/describeError";
-import { resolveLlmCallCost, toUserFacingCost } from "../cost/resolveLlmCallCost";
+import { llmCallCost } from "../cost/resolveLlmCallCost";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { instrumentArtifactHtml, validateAnchors } from "../didactic/instrumentArtifactHtml";
 import { buildDidacticPrompt, DIDACTIC_OUTPUT_CONTRACT } from "../llm/didacticPrompts";
 import { parseJsonWithRepairs } from "../llm/llmParser";
-import { CostTransactionService } from "../cost/CostTransactionService";
+import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
 import { ExecutionLogger } from "../services/ExecutionLogger";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import type { DidacticArtifactKnowledge, DidacticTopic, DidacticQuiz } from "../../domain/entities/DidacticArtifactKnowledge";
@@ -217,21 +217,37 @@ export class GenerateDidacticKnowledge {
                 : undefined;
             const finishReason = String(json.choices?.[0]?.finish_reason ?? "") || undefined;
 
-            // The one costing model, not a fourth hand-rolled copy of it. This call used to price
-            // itself at the flat rate and record a provider cost of zero, on what is the single
-            // most expensive operation the product performs.
-            const callCost = usage
-                ? resolveLlmCallCost({
+            // Priced once, with the one rate table: the ledger row, the journal and the number
+            // returned to the panel are the same figure. The provider answered, so the call is
+            // paid for — the write starts now, before parsing, so a reply this app cannot parse
+            // is still on the ledger. It is awaited before replying (see below).
+            const priced = CostTransactionService.instance.price({
+                userId: input.userId,
+                projectId: input.projectId,
+                resourceType: ResourceType.LLM_DIDACTIC_KNOWLEDGE,
+                resourceSubtype: llmContext.model,
+                ...llmCallCost({
                     provider: llmContext.provider,
                     modelId: llmContext.model,
                     providerUsage: json.usage,
-                    usage,
-                    capability: "chat",
-                })
-                : undefined;
+                    usage: usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+                }),
+                sourceRef: { promptExecutionLogId: pendingLogId ?? undefined },
+                meta: { provider: llmContext.provider, model: llmContext.model, snapshotId: input.snapshotId },
+            });
+            // Awaited further down, unlike almost every other call site, because this response
+            // tells the panel to re-read the ledger the moment it arrives: a fire-and-forget write
+            // raced the refresh that followed it. The catch keeps the original guarantee — a
+            // ledger failure never fails a generation that is already paid for.
+            const ledgerWrite = CostTransactionService.instance.recordAsync(priced).then(
+                () => undefined,
+                (err: unknown) => {
+                    console.error("[GenerateDidacticKnowledge] cost ledger write failed:", describeError(err));
+                },
+            );
 
             if (pendingLogId) {
-                const journalCostEstimate = callCost?.estimate;
+                const journalCostEstimate = costEstimateOf(priced);
 
                 // `rawResponse` is the reply exactly as the provider sent it, before
                 // parseDidacticJson's repair chain touches it — see the field's own doc comment on
@@ -305,7 +321,7 @@ export class GenerateDidacticKnowledge {
             const durationMs = Date.now() - startMs;
             // What was actually spent, not a placeholder. This returned zero unconditionally, so
             // the panel told the user a generation costing several cents had cost nothing.
-            const costEstimate = callCost ? toUserFacingCost(callCost) : undefined;
+            const costEstimate = { providerCostEur: priced.providerCostEur, totalEur: priced.totalEur };
 
             ExecutionLogger.instance.emit({
                 projectId: input.projectId,
@@ -329,33 +345,9 @@ export class GenerateDidacticKnowledge {
                 },
             });
 
-            // Awaited, unlike almost every other call site, because this response tells the panel
-            // to re-read the ledger the moment it arrives. `record()` is fire-and-forget by
-            // design, so the HTTP reply raced the insert and the refresh that followed it read the
-            // ledger a beat too early: the didactic cost was correct in Mongo, correct in the
-            // header total, and missing from the transactions list the drawer had already fetched.
-            // A read-after-write cannot be served by a write nobody waited for. The catch keeps
-            // the original guarantee — a ledger failure never fails a generation that is already
-            // paid for and already persisted.
-            await CostTransactionService.instance.recordAsync({
-                userId: input.userId,
-                projectId: input.projectId,
-                resourceType: ResourceType.LLM_DIDACTIC_KNOWLEDGE,
-                resourceSubtype: llmContext.model,
-                providerCostUsd: callCost?.providerCostUsd,
-                // The ledger keeps this total rather than recomputing, so the row, the journal and
-                // the number returned to the panel are the same number.
-                precomputedTotalEur: callCost?.estimate.amount,
-                units: usage ? {
-                    promptTokens: usage.promptTokens,
-                    completionTokens: usage.completionTokens,
-                    totalTokens: usage.totalTokens,
-                } : {},
-                sourceRef: { promptExecutionLogId: pendingLogId ?? undefined },
-                meta: { provider: llmContext.provider, model: llmContext.model, snapshotId: input.snapshotId },
-            }).catch((err: unknown) => {
-                console.error("[GenerateDidacticKnowledge] cost ledger write failed:", describeError(err));
-            });
+            // The read-after-write the panel relies on: the drawer re-reads the ledger the moment
+            // this reply arrives.
+            await ledgerWrite;
 
             return { knowledge: saved, costEstimate, shortfall };
         } catch (error) {

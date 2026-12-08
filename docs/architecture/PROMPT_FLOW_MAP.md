@@ -23,6 +23,11 @@ below are from the files as they now stand. Every claim carries a `file:line`. P
 5. **Journal and cost ledger are per-flow code.** Five call sites write the journal after the
    call. Two flows (suggest-image, the free-text half of the image packet) write no ledger entry,
    and seven private `resolveAuthHeader` copies exist.
+   *Resolved 2026-12-08 (§7.2 step 1, `feat/cost-ledger-ssot`): every call journals with
+   `createPending` before dispatch (a post-call `create` remains only for refusals that dispatch
+   nothing), every call writes one ledger row through `CostTransactionService`, the ledger is the
+   only cost source (COST_TRANSACTION_LEDGER_SPEC.md §0), and every flow uses `providerAuth`. The
+   calls are still per-flow code: one dispatch for all flows is §7.2 step 8.*
 
 So the owner's concern holds outside the generation core. The generation core itself was cleaned up
 by the SSOT program (I0–I15).
@@ -70,6 +75,8 @@ Beyond the expected list:
 - **Orphan endpoint that accepts a client cost.** `PATCH …/messages/:messageId/tasks/:taskId`
   writes `ResourceType.LLM_BACKGROUND` with `precomputedTotalEur` taken from the request body
   (`conversationRoutes.ts:189-194`). No web caller was found.
+  *Resolved 2026-12-08: the route no longer writes to the ledger. It still stores the reported
+  figure on the task record, as display data only.*
 
 ## 2. Routing flowchart
 
@@ -159,8 +166,11 @@ flowchart TD
 - **Journal.** `createPending` before dispatch (`GenerateArtifact.ts:506`), with
   `taskKey:"chat"`, `pipelineStage:"generate"` **also for focused edits** (`:507,513`), and
   `contextMeta.usedMoodboard:false` and `usedUserProfile:false` hard-coded although Layer C used them
-  (`:522-524`). `complete` at `:1333`.
-- **Ledger.** `LLM_CHAT` (`GenerateArtifact.ts:1360-1363`).
+  (`:522-524`). `complete` at `:1333`. *Fixed 2026-12-08: focused edits are journalled as
+  `pipelineStage:"focused_edit"`, and `usedMoodboard`/`usedUserProfile` say whether Layer C was built
+  from them (`ResolvePromptExecution`).*
+- **Ledger.** `LLM_CHAT` (`GenerateArtifact.ts`, `finalize`), written as soon as the provider answers;
+  an interrupted stream also writes its row.
 
 ### 3.2 Vibe classify (row 1)
 
@@ -222,7 +232,8 @@ is held by the route, not by the lock.
   Layer D comes from `buildProjectLayerDContext` (6,000 characters) or, when storage is missing, from
   `buildProjectKnowledgeLayer` directly (`OptimizeUserPrompt.ts:403-421`). There is no guide and no
   brand.
-- **Journal.** `promptExecutionLogRepository.create` **after** the call (`:249`).
+- **Journal.** `promptExecutionLogRepository.create` **after** the call (`:249`). *Since
+  2026-12-08: `createPending` before dispatch, `complete` after.*
 - **Ledger.** `LLM_PROMPT_OPT` (`:277-280`).
 
 ### 3.6 Didactic (rows 10–11)
@@ -234,7 +245,8 @@ is held by the route, not by the lock.
 - **System prompt.** Hard-coded `buildDidacticPrompt` (`application/llm/didacticPrompts.ts:47`).
 - **Journal.** `createPending` (`AskDidacticQuestion.ts:156`, `GenerateDidacticKnowledge.ts:181`).
 - **Ledger.** In the route for ask (`didacticRoutes.ts:285`) and in the use case for knowledge
-  (`GenerateDidacticKnowledge.ts:343`).
+  (`GenerateDidacticKnowledge.ts:343`). *Since 2026-12-08 both in the use case, at the provider's
+  cost (`LLM_DIDACTIC_ASK` was recorded at 0 before); the dead non-stream ask path is deleted.*
 
 ### 3.7 Image flows (rows 12–14)
 
@@ -252,7 +264,9 @@ is held by the route, not by the lock.
   (`GenerateProjectImage.ts:291`).
 - **Ledger.** `IMAGE_PROMPT_OPT` (`OptimizeImagePrompt.ts:250`) and `IMAGE_GEN`
   (`GenerateProjectImage.ts:481`). **Suggest-image has none** (`SuggestProjectImageIdea.ts` has no
-  `CostTransactionService`).
+  `CostTransactionService`). *Since 2026-12-08: both text calls journal with `createPending`
+  before dispatch; suggest-image writes `IMAGE_SUGGEST`; `IMAGE_GEN` is written when the provider
+  answers, and a local placeholder image writes none.*
 
 ### 3.8 Enrichment (rows 15–16)
 
@@ -268,12 +282,14 @@ is held by the route, not by the lock.
   `brand-doc:<userId>` (`EnrichBrandDocument.ts:85`), so their journal rows land under a project that
   does not exist.
 - **Ledger.** `recordEnrichmentCost` → `LLM_BACKGROUND` (`AssetEnrichmentPipeline.ts:119,487`).
+  *Since 2026-12-08 priced like every other call (provider cost, then price table, then the one rate
+  table), no longer from the `.env` flat rate, and linked to the journal row.*
 
 ### 3.9 Template draft (row 17)
 
 - **Model.** `resolveComposerCascade`, with the task setting as the request
   (`DraftProjectTemplate.ts:116-128`).
-- **Journal.** Written after the call (`:205`).
+- **Journal.** Written after the call (`:205`). *Since 2026-12-08: `createPending` before dispatch.*
 - **Ledger.** `LLM_TEMPLATE_DRAFT` (`:234`).
 
 ## 4. Matrix: layers × flows
@@ -478,7 +494,9 @@ optimise and suggest, template draft and enrichment (three calls).
 
 ### 7.2 Migration steps, ranked (lowest risk and highest value first)
 
-1. **Journal and ledger hygiene. No prompt change.**
+1. **Journal and ledger hygiene. No prompt change.** *Done 2026-12-08 (`feat/cost-ledger-ssot`),
+   all items below, together with the single cost source (COST_TRANSACTION_LEDGER_SPEC.md §0). The
+   task-cost PATCH keeps updating the task record but no longer writes to the ledger.*
    - Add the missing ledger entry for suggest-image.
    - Switch the five post-call `create` writes to `createPending`.
    - Fix `usedMoodboard`/`usedUserProfile` (`GenerateArtifact.ts:522-524`).
@@ -526,6 +544,7 @@ optimise and suggest, template draft and enrichment (three calls).
   governance F text, in production. The archived review measured 0 documents on 2026-11-30.
 - **Brand-document journalling.** Whether project-scoped readers (analytics, Workshop) ever surface
   the rows filed under `brand-doc:<userId>`. I did not trace them at runtime.
-- **The task-cost PATCH.** Who, if anyone, still calls it (no caller found in `apps/web`).
+- **The task-cost PATCH.** Who, if anyone, still calls it (no caller found in `apps/web`). Since
+  2026-12-08 it no longer writes to the ledger, so the question is only whether to delete it.
 - **Measurements.** Actual token or cost impact of the divergences (no LLM calls, no DB reads, by
   instruction).

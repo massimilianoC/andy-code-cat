@@ -60,9 +60,6 @@ export interface ProjectAssetRepository {
 
     summarizeGenerationByProject(projectId: string, userId: string): Promise<AssetGenerationUsageSummary>;
 
-    /** Returns a map of projectId -> total image generation cost (EUR) for all assets of a user. */
-    summarizeGenerationCostsByUser(userId: string): Promise<Record<string, number>>;
-
     listRecentGeneratedByProject(projectId: string, userId: string, limit?: number): Promise<ProjectAsset[]>;
 
     summarizeGenerationAll(): Promise<AssetGenerationUsageSummary>;

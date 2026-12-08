@@ -188,14 +188,15 @@ export function createAdminRoutes(): Router {
         userRepo,
         getLlmCatalog,
     );
-    const getAdminAiAnalytics = new GetAdminAiAnalytics(promptExecutionLogRepo, assetRepo);
-    const getProjectAiAnalytics = new GetProjectAiAnalytics(promptExecutionLogRepo, assetRepo);
+    const costLedger = new MongoCostTransactionRepository();
+    const getAdminAiAnalytics = new GetAdminAiAnalytics(promptExecutionLogRepo, assetRepo, costLedger);
+    const getProjectAiAnalytics = new GetProjectAiAnalytics(promptExecutionLogRepo, assetRepo, costLedger);
     const getAdminUserAnalytics = new GetAdminUserAnalytics(userRepo, projectRepo, deploymentRepo, {
         promptLogs: promptExecutionLogRepo,
         assets: assetRepo,
         backgroundRuns: new MongoBackgroundRunRepository(),
         formSubmissions: new MongoFormSubmissionRepository(),
-        costLedger: new MongoCostTransactionRepository(),
+        costLedger,
     });
 
     // All admin routes require auth + superadmin role

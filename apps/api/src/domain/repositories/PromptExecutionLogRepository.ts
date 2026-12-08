@@ -26,8 +26,6 @@ export interface PromptExecutionLogRepository {
     findActiveByIdempotencyKey(projectId: string, userId: string, idempotencyKey: string, staleAfterMs: number): Promise<PromptExecutionLog | null>;
     summarizeByProject(projectId: string, userId: string): Promise<PromptExecutionUsageSummary>;
     summarizeAll(): Promise<PromptExecutionUsageSummary>;
-    /** Returns a map of projectId -> total cost (EUR) for all succeeded runs for a user. */
-    summarizeCostsByUser(userId: string): Promise<Record<string, number>>;
     listRecentByProject(projectId: string, userId: string, limit?: number): Promise<PromptExecutionLog[]>;
     listRecentAll(limit?: number): Promise<PromptExecutionLog[]>;
     /**

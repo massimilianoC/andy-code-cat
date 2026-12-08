@@ -94,7 +94,11 @@ function createUseCase(platformConfig: unknown = null, overrides?: {
     const assetRepository = overrides?.assetRepository ?? { listByProject: vi.fn(async () => overrides?.assets ?? []) };
     const platformConfigRepository = { get: vi.fn(async () => platformConfig) };
     const userRepository = { incrementTokensConsumed: vi.fn(async () => undefined) };
-    const promptExecutionLogRepository = { create: vi.fn(async () => undefined) };
+    const promptExecutionLogRepository = {
+        create: vi.fn(async () => undefined),
+        createPending: vi.fn(async () => ({ id: "log-1" })),
+        complete: vi.fn(async () => ({ id: "log-1" })),
+    };
     const getLlmCatalog = {
         execute: vi.fn(async () => overrides?.catalog ?? {
             source: "env",
@@ -178,7 +182,10 @@ describe("OptimizeUserPrompt", () => {
         expect(result.rawResponse).toContain("Landing page concreta");
         expect(thinkingChunks.join("")).toContain("Landing page concreta");
         expect(answerChunks).toEqual([]);
-        expect(promptExecutionLogRepository.create).toHaveBeenCalledWith(expect.objectContaining({
+        // Journalled before dispatch, completed after: never a single post-call write.
+        expect(promptExecutionLogRepository.createPending).toHaveBeenCalledOnce();
+        expect(promptExecutionLogRepository.create).not.toHaveBeenCalled();
+        expect(promptExecutionLogRepository.complete).toHaveBeenCalledWith("log-1", expect.objectContaining({
             optimizedPrompt: "Landing page concreta con hero fotografico e CTA chiara.",
             status: "succeeded",
         }));

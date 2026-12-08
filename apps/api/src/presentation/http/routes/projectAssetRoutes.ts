@@ -6,6 +6,7 @@ import { authMiddleware } from "../middlewares/authMiddleware";
 import { createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
 import { MongoProjectAssetRepository } from "../../../infra/repositories/MongoProjectAssetRepository";
+import { MongoCostTransactionRepository } from "../../../infra/repositories/MongoCostTransactionRepository";
 import { MongoProjectMoodboardRepository } from "../../../infra/repositories/MongoProjectMoodboardRepository";
 import { MongoUserStyleProfileRepository } from "../../../infra/repositories/MongoUserStyleProfileRepository";
 import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
@@ -244,7 +245,7 @@ export function createProjectAssetRoutes(): Router {
         promptExecutionLogRepository,
     );
     const getLlmPromptConfig = new GetLlmPromptConfig(promptConfigRepository);
-    const getProjectAiAnalytics = new GetProjectAiAnalytics(promptExecutionLogRepository, assetRepository);
+    const getProjectAiAnalytics = new GetProjectAiAnalytics(promptExecutionLogRepository, assetRepository, new MongoCostTransactionRepository());
     const regenerateStockProjectImage = new RegenerateStockProjectImage(
         assetRepository,
         storage,
