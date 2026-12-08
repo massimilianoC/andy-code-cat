@@ -104,6 +104,13 @@ export interface Project {
      * costs and for the superadmin. An account deletion removes it for good.
      */
     deletedAt?: Date;
+    /**
+     * The guide project this one inherits from (docs/specs/KIOSK_MODE.md §9.1): its moodboard
+     * (brief, style notes, audience, tags) becomes the GUIDELINES of every brief and generation, and
+     * its project-scope brand assets join the brand chain (platform → user → guide → project). Same
+     * owner, one level: a guide has no guide of its own.
+     */
+    parentProjectId?: string;
 }
 
 /**

@@ -91,6 +91,11 @@ export interface VibePrefillRequest {
     uiLanguage?: string;
     /** "proposal": only a title and a short story, fast (Arcade "Sorprendimi"). Default: the full brief. */
     variant?: "brief" | "proposal";
+    /**
+     * The guide project (docs/specs/KIOSK_MODE.md §9.1), set as the project's guide before the brief;
+     * null clears the guide of the draft passed as `projectId` (a new proposal chosen without one).
+     */
+    parentProjectId?: string | null;
 }
 
 /**

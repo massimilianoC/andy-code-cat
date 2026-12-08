@@ -5,7 +5,8 @@ export interface BrandAssetRepository {
     listPlatform(): Promise<BrandAsset[]>;
     listByUser(userId: string): Promise<BrandAsset[]>;
     listByProject(projectId: string, userId: string): Promise<BrandAsset[]>;
-    resolveForContext(opts: { userId?: string; projectId?: string }): Promise<BrandAsset[]>;
+    /** Platform, the user's, the guide project's (same owner) and the project's own assets. */
+    resolveForContext(opts: { userId?: string; projectId?: string; guideProjectId?: string }): Promise<BrandAsset[]>;
     create(input: CreateBrandAssetInput): Promise<BrandAsset>;
     update(id: string, patch: UpdateBrandAssetInput): Promise<BrandAsset>;
     delete(id: string): Promise<boolean>;

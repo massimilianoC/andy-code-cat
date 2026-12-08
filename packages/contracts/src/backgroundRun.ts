@@ -73,6 +73,8 @@ export const createBackgroundRunSchema = z.object({
      * set on the project at start, and the classification step asks no model. Unknown → 400.
      */
     presetId: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{0,59}$/).optional(),
+    /** The guide project the run's project inherits from (docs/specs/KIOSK_MODE.md §9.1). */
+    parentProjectId: z.string().trim().regex(/^[a-f0-9]{24}$/).optional(),
 }).strict().refine((input) => !input.attachmentAssetIds?.length || Boolean(input.projectId), {
     message: "attachmentAssetIds need the projectId they were uploaded to",
     path: ["attachmentAssetIds"],

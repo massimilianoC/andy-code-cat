@@ -60,6 +60,8 @@ function projectRepo(over: Partial<ProjectRepository> = {}): ProjectRepository {
         recordDataExportResponsibility: vi.fn(async () => true),
         deleteById: vi.fn(async () => true),
         softDeleteById: vi.fn(async () => true),
+        setParent: vi.fn(async () => true),
+        isGuide: vi.fn(async () => false),
         rename: vi.fn(),
         update: vi.fn(),
         updateFormSettings: vi.fn(),

@@ -1,3 +1,4 @@
+import { ResolveGuideContext, withGuideStyle } from "../guide/ResolveGuideContext";
 import { randomUUID } from "crypto";
 import type { LlmFocusContext } from "@andy-code-cat/contracts";
 import type { AssetGenerationMetadata, ProjectAsset } from "../../domain/entities/ProjectAsset";
@@ -137,11 +138,16 @@ export class GenerateProjectImage {
             const project = await this.projectRepository.findByIdForUser(input.projectId, input.userId).catch(() => null);
 
             if (project) {
-                const [moodboard, userProfile, allAssets] = await Promise.all([
+                const [ownMoodboard, userProfile, allAssets, guide] = await Promise.all([
                     this.moodboardRepository.findByProjectId(input.projectId).catch(() => null),
                     this.userStyleProfileRepository.findByUserId(input.userId).catch(() => null),
                     this.assetRepository.listByProject(input.projectId, input.userId).catch(() => []),
+                    new ResolveGuideContext(this.projectRepository, this.moodboardRepository)
+                        .execute({ userId: input.userId, project })
+                        .catch(() => null),
                 ]);
+                // A guide project's style (KIOSK_MODE.md §9.1) reaches images too, where the project is silent.
+                const moodboard = withGuideStyle(ownMoodboard, guide?.moodboard ?? null);
 
                 const packet = buildImagePromptContextPacket({
                     project,

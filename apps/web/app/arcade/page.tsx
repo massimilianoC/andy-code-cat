@@ -17,7 +17,7 @@ import {
     type BackgroundRunDto, type LeaderboardEntryDto, type LeaderboardProjectSummaryDto,
 } from "@andy-code-cat/contracts";
 import { getToken } from "@/lib/token-store";
-import { listProjects, renameProject, type Project } from "@/lib/api/projects";
+import { listProjects, renameProject, updateProject, type Project } from "@/lib/api/projects";
 import { discardPendingProjectOnExit } from "@/lib/api/recovery";
 import { listBackgroundRuns, startBackgroundRun } from "@/lib/api/backgroundRuns";
 import { prefillGuidedDraft } from "@/lib/api/vibecore";
@@ -41,9 +41,10 @@ import {
     useArcadeGamepad, type ArcadeAction, type GamepadBindings,
 } from "@/lib/arcade/gamepad";
 import {
-    ARCADE_PROMPT_PREFIX, arcadeModelOptions, arcadeRunModel, buildArcadeGamePrompt, isArcadeProject, loadArcadeModel,
-    saveArcadeModel, type ArcadeRecipe,
+    ARCADE_PROMPT_PREFIX, arcadeGuideOptions, arcadeModelOptions, arcadeRunModel, buildArcadeGamePrompt, isArcadeProject, loadArcadeGuide,
+    loadArcadeModel, saveArcadeGuide, saveArcadeModel, type ArcadeRecipe,
 } from "@/lib/arcade/arcadeRecipe";
+import { validGuideId } from "@/lib/projectGuide";
 import { getLlmProviders, type LlmProviderCatalogDto } from "@/lib/api/llm";
 import type { ModelRef } from "@/components/dashboard-v2/modelChoice";
 import {
@@ -161,6 +162,11 @@ export default function ArcadePage() {
     const modelIndex = Math.max(0, modelOptions.findIndex((option) => modelChoice
         ? option.ref?.provider === modelChoice.provider && option.ref?.model === modelChoice.model
         : option.ref === null));
+    // "Linee guida" (KIOSK_MODE.md §9.1): a guide project the new game inherits brief, style and
+    // brand from, or none. The owner's live non-game projects; null until the list has loaded.
+    const [guideProjects, setGuideProjects] = useState<Project[] | null>(null);
+    const [guideChoice, setGuideChoice] = useState<string | null>(null);
+    const guideId = guideProjects ? validGuideId(guideChoice, guideProjects) : null;
 
     // Controls
     const [remap, setRemap] = useState<{ padIndex: number; step: number; bindings: GamepadBindings } | null>(null);
@@ -187,6 +193,8 @@ export default function ArcadePage() {
             ]);
             const games = all.filter(isArcadeProject);
             setProjects(games);
+            // Not the draft a "Sorprendimi" proposal is being written on: it becomes the game.
+            setGuideProjects(arcadeGuideOptions(all).filter((project) => project.id !== proposalProjectRef.current));
             // Workspace turns on a game ("Migliora questo gioco", or a chat message in the workspace).
             const gameIds = new Set(games.map((project) => project.id));
             const turns = recent.filter((run) => run.kind === "turn" && gameIds.has(run.projectId));
@@ -433,6 +441,7 @@ export default function ArcadePage() {
     useEffect(() => {
         if (!token) return;
         setModelChoice(loadArcadeModel());
+        setGuideChoice(loadArcadeGuide());
         let cancelled = false;
         void getLlmProviders(token)
             .then((response) => {
@@ -451,6 +460,15 @@ export default function ArcadePage() {
         saveArcadeModel(next.ref);
     }, [modelOptions, modelIndex]);
 
+    const chooseGuide = useCallback((projectId: string | null) => {
+        setGuideChoice(projectId);
+        saveArcadeGuide(projectId);
+    }, []);
+    // A stored guide that is no longer among the owner's projects (deleted, or now has a guide) goes.
+    useEffect(() => {
+        if (guideProjects && guideChoice && !guideId) chooseGuide(null);
+    }, [guideProjects, guideChoice, guideId, chooseGuide]);
+
     // One run, with the model of the model reel: the same background Vibe run as before.
     // "Surprise me" spun the reels in the composer; the surprise line leaves title and story to the run's brief.
     // "Sorprendimi": after the reels stop, Andy drafts a title and a story for the drawn recipe with
@@ -460,11 +478,14 @@ export default function ArcadePage() {
     // pressing Crea — it is discarded (owner, 2026-12-07), through the guarded discard: the server
     // refuses a project that already has a version.
     const proposalProjectRef = useRef<string | null>(null);
+    /** The guide the proposal's draft was given (null = none). */
+    const proposalGuideRef = useRef<string | null>(null);
     const tokenRef = useRef(token);
     tokenRef.current = token;
     const discardProposal = useCallback(() => {
         const projectId = proposalProjectRef.current;
         proposalProjectRef.current = null;
+        proposalGuideRef.current = null;
         if (projectId && tokenRef.current) discardPendingProjectOnExit(tokenRef.current, projectId);
     }, []);
     const leaveArcade = useCallback(() => {
@@ -490,8 +511,12 @@ export default function ArcadePage() {
                 // Title and story only: a short prompt and a small answer instead of the full brief
                 // (26–37 s before). "Crea" starts a run that drafts the full brief itself.
                 variant: "proposal",
+                // The proposal already follows the guide: the server sets it on the draft before the
+                // brief, and clears it (null) when a new proposal on the same draft is asked without one.
+                parentProjectId: guideId,
             });
             if (result.projectId) proposalProjectRef.current = result.projectId;
+            proposalGuideRef.current = guideId;
             if (result.skipped) return null;
             const title = isGenericProjectName(result.draft.businessName) ? "" : result.draft.businessName.trim();
             const story = (result.draft.projectSummary || result.draft.primaryGoal || "").trim();
@@ -502,15 +527,22 @@ export default function ArcadePage() {
         } catch {
             return null;
         }
-    }, [token, modelChoice, providers, activeProvider, lang]);
+    }, [token, modelChoice, providers, activeProvider, lang, guideId]);
 
     const startArcadeRun = useCallback(async (prompt: string, projectId?: string): Promise<boolean> => {
         if (!token || creating) return false;
         setCreating(true);
         try {
             const model = arcadeRunModel(modelChoice, providers, activeProvider);
-            await startBackgroundRun(token, { prompt, uiLanguage: lang, generationMode: "auto", provider: model?.provider, model: model?.model, ...(projectId ? { projectId } : {}) });
-            if (projectId) proposalProjectRef.current = null;
+            // The proposal's draft got the guide chosen then; "Nessuna" chosen since clears it (the
+            // run only sets a guide, it never removes one).
+            if (projectId && !guideId && proposalGuideRef.current) await updateProject(token, projectId, { parentProjectId: null });
+            await startBackgroundRun(token, {
+                prompt, uiLanguage: lang, generationMode: "auto", provider: model?.provider, model: model?.model,
+                ...(projectId ? { projectId } : {}),
+                ...(guideId ? { parentProjectId: guideId } : {}),
+            });
+            if (projectId) { proposalProjectRef.current = null; proposalGuideRef.current = null; }
             setNotice(t("arcade.forgingStarted"));
             await loadLibrary(token);
             return true;
@@ -520,7 +552,7 @@ export default function ArcadePage() {
         } finally {
             setCreating(false);
         }
-    }, [token, creating, lang, t, loadLibrary, modelChoice, providers, activeProvider]);
+    }, [token, creating, lang, t, loadLibrary, modelChoice, providers, activeProvider, guideId]);
 
     // With Andy's proposal in the brief, the run gets that title and story as the player's idea (the
     // surprise line would ask it to invent new ones) and the project the proposal was billed to.
@@ -606,7 +638,8 @@ export default function ArcadePage() {
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
             const target = event.target as HTMLElement | null;
-            if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA") {
+            // A form field keeps its keys (the arrows of the "Linee guida" select choose an option).
+            if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.tagName === "SELECT") {
                 if (event.key === "Escape") target.blur();
                 return;
             }
@@ -832,6 +865,9 @@ export default function ArcadePage() {
                     modelOptions={modelOptions}
                     modelIndex={modelIndex}
                     onTurnModel={turnModel}
+                    guideOptions={guideProjects ?? []}
+                    guideId={guideId}
+                    onGuideChange={chooseGuide}
                     creating={creating}
                     onPlay={(project) => void openGame(project)}
                     onBoard={(project) => void showBoard(project, "shelf")}

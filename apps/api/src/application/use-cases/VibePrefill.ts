@@ -542,6 +542,11 @@ export interface VibePrefillInput {
      * 26–37 s and ~7.5k prompt tokens for what the proposal shows. Same routing, journal and cost.
      */
     variant?: "brief" | "proposal";
+    /**
+     * The GUIDELINES block of the project's guide (KIOSK_MODE.md §9.1), in both variants: a kiosk's
+     * "always my mascot" holds from the first title and story.
+     */
+    guidelines?: string;
 }
 
 /** System prompt of the "proposal" variant: the fields the Arcade's proposal shows, nothing more. */
@@ -751,11 +756,15 @@ export class VibePrefill {
                 : `${SYSTEM_PROMPT}\n\n${buildCanonicalPresetSelectionRules()}`;
         const contextLayers = [input.layerDContext, input.layerXDataContext].filter((value): value is string => Boolean(value && value.trim()));
         const proposal = input.variant === "proposal";
-        const systemPrompt = proposal
-            ? PROPOSAL_SYSTEM_PROMPT
-            : contextLayers.length > 0
-                ? `${basePrompt}\n\n${contextLayers.join("\n\n")}`
-                : basePrompt;
+        const guidelines = input.guidelines?.trim();
+        const systemPrompt = [
+            proposal
+                ? PROPOSAL_SYSTEM_PROMPT
+                : contextLayers.length > 0
+                    ? `${basePrompt}\n\n${contextLayers.join("\n\n")}`
+                    : basePrompt,
+            guidelines ?? "",
+        ].filter(Boolean).join("\n\n");
 
         // Bound the provider fetch — without this a stalled provider hangs the request
         // indefinitely (the catch block below only runs once something actually rejects).

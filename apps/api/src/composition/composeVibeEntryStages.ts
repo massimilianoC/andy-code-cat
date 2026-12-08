@@ -14,6 +14,7 @@ import { LaunchWorkspacePipeline } from "../application/use-cases/LaunchWorkspac
 import { OpenWorkSession } from "../application/use-cases/OpenWorkSession";
 import { PrepareGenerationWorkspace } from "../application/use-cases/PrepareGenerationWorkspace";
 import { ResolveBrandDocumentContext } from "../application/use-cases/ResolveBrandDocumentContext";
+import { ResolveGuideContext } from "../application/guide/ResolveGuideContext";
 import { ResolvePipelineModelLock } from "../application/use-cases/ResolvePipelineModelLock";
 import { VibeClassify } from "../application/use-cases/VibeClassify";
 import { VibePrefill } from "../application/use-cases/VibePrefill";
@@ -54,6 +55,7 @@ export function composeVibePrefillStage(getLlmCatalog: GetLlmCatalog = composeGe
         getFileStorage(),
         new ResolveBrandDocumentContext(new MongoBrandAssetRepository()),
         new MongoZeroEffortFormProposalRepository(),
+        new ResolveGuideContext(new MongoProjectRepository(), new MongoProjectMoodboardRepository()),
     );
 }
 

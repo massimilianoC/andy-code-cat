@@ -17,6 +17,7 @@ import {
 } from "@andy-code-cat/contracts";
 import type { LlmProviderCatalogDto } from "@/lib/api/llm";
 import { platformDefaultModel, type ModelRef } from "@/components/dashboard-v2/modelChoice";
+import { guideCandidates } from "@/lib/projectGuide";
 
 export { ARCADE_GAME_PRESET_IDS };
 
@@ -130,7 +131,7 @@ const asGeneratorOption = (option: ArcadeOption): GeneratorOption => ({ id: opti
 /**
  * The Arcade's reels as a generator (docs/specs/KIOSK_MODE.md §9.2), the first instance of the
  * kiosk engine: same wheels, same order, same prompt as before, byte for byte (golden test in
- * arcade.test.ts). The genre is the format wheel; its touch layout travels as kindData.
+ * arcadeGenerator.golden.test.ts). The genre is the format wheel; its touch layout travels as kindData.
  */
 export const ARCADE_GENERATOR: GeneratorConfig = generatorConfigSchema.parse({
     id: "arcade-default",
@@ -225,6 +226,35 @@ export function saveArcadeModel(ref: ModelRef | null): void {
     try {
         if (ref) localStorage.setItem(ARCADE_MODEL_KEY, JSON.stringify(ref));
         else localStorage.removeItem(ARCADE_MODEL_KEY);
+    } catch {
+        // storage unavailable: the choice lasts for this visit
+    }
+}
+
+/**
+ * "Linee guida" of a new game (docs/specs/KIOSK_MODE.md §9.1): a guide project whose brief, style
+ * and brand the game inherits. The guide candidates of the Project Hub (no guide of their own, no
+ * leftover drafts), except the games themselves.
+ */
+export function arcadeGuideOptions<T extends { id: string; name: string; presetId?: string; parentProjectId?: string }>(projects: readonly T[]): T[] {
+    return guideCandidates(projects).filter((project) => !isArcadeProject(project));
+}
+
+export const ARCADE_GUIDE_KEY = "andy-arcade-guide";
+
+export function loadArcadeGuide(): string | null {
+    try {
+        const stored = localStorage.getItem(ARCADE_GUIDE_KEY);
+        return stored && /^[a-f0-9]{24}$/.test(stored) ? stored : null;
+    } catch {
+        return null;
+    }
+}
+
+export function saveArcadeGuide(projectId: string | null): void {
+    try {
+        if (projectId) localStorage.setItem(ARCADE_GUIDE_KEY, projectId);
+        else localStorage.removeItem(ARCADE_GUIDE_KEY);
     } catch {
         // storage unavailable: the choice lasts for this visit
     }

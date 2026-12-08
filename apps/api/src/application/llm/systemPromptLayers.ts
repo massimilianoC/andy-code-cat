@@ -837,7 +837,9 @@ export function buildGlobalBrandLayer(context: ResolvedBrandContext, opts?: { ma
     const lines: string[] = [
         "## GLOBAL BRAND IDENTITY",
         "",
-        "Scope hierarchy: Platform → User → Project  |  must_use items are mandatory.",
+        context.entries.some((e) => e.fromGuide)
+            ? "Scope hierarchy: Platform → User → Guide → Project  |  must_use items are mandatory."
+            : "Scope hierarchy: Platform → User → Project  |  must_use items are mandatory.",
         "",
     ];
 
@@ -845,7 +847,7 @@ export function buildGlobalBrandLayer(context: ResolvedBrandContext, opts?: { ma
         const label = roleName.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
         lines.push(`### ${label}`);
         for (const e of entries) {
-            const prefix = `[${POLICY_LABEL[e.policy]} / ${SCOPE_LABEL[e.scope]}]`;
+            const prefix = `[${POLICY_LABEL[e.policy]} / ${e.fromGuide ? "Guide" : SCOPE_LABEL[e.scope]}]`;
             const value = e.displayValue || "(not set)";
             const desc = e.description ? `  — ${e.description}` : "";
             if (e.valueType === "asset_ref") {

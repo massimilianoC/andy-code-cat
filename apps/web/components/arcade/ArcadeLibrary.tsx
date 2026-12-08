@@ -48,6 +48,11 @@ export interface ArcadeLibraryProps {
     modelOptions: ArcadeModelOption[];
     modelIndex: number;
     onTurnModel: (delta: number) => void;
+    /** "Linee guida": the projects a new game can inherit brief, style and brand from. */
+    guideOptions: Project[];
+    /** The chosen guide, null for none. */
+    guideId: string | null;
+    onGuideChange: (projectId: string | null) => void;
     creating: boolean;
     onPlay: (project: Project) => void;
     onBoard: (project: Project) => void;
@@ -110,7 +115,7 @@ function usePhone(): boolean {
 }
 
 export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>(function ArcadeLibrary(props, ref) {
-    const { token, games, recentGames, best, writing, failed, loading, error, lang, modelOptions, modelIndex, onTurnModel, creating, onPlay, onBoard, onControls, onExit, onCreate, onPropose, onRetry, improving, onImprove } = props;
+    const { token, games, recentGames, best, writing, failed, loading, error, lang, modelOptions, modelIndex, onTurnModel, guideOptions, guideId, onGuideChange, creating, onPlay, onBoard, onControls, onExit, onCreate, onPropose, onRetry, improving, onImprove } = props;
     const { t } = useTranslation();
     const phone = usePhone();
     const [sort, setSort] = useState<ArcadeSort>("recent");
@@ -363,7 +368,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
         if (!phone || !sheetOpen) return;
         const target = event.target as HTMLElement;
         const onGrab = target.dataset.grab === "1";
-        if (!onGrab && target.closest("textarea,button,[data-reels]")) return;
+        if (!onGrab && target.closest("textarea,button,select,[data-reels]")) return;
         if (onGrab || (detRef.current?.scrollTop ?? 0) <= 0) sheetDrag.current = { y: event.touches[0]!.clientY, dy: 0 };
     };
     const onSheetTouchMove = (event: ReactTouchEvent) => {
@@ -622,7 +627,17 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                         />
                     </div>
                 </div>
-                <div className={css.meta}><span>{t("arcade.createHint")}</span></div>
+                <div className={css.meta}>
+                    <label className={css.guide} title={t("arcade.lib.guideHint")}>
+                        <span>{t("arcade.lib.guide")}</span>
+                        <select value={guideId ?? ""} disabled={busy} onFocus={() => setComposing(true)}
+                            onChange={(event) => onGuideChange(event.target.value || null)}>
+                            <option value="">{t("arcade.lib.guideNone")}</option>
+                            {guideOptions.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                        </select>
+                    </label>
+                    <span>{t("arcade.createHint")}</span>
+                </div>
             </>
         );
     }
