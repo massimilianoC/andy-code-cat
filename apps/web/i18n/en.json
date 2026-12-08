@@ -380,6 +380,7 @@
       "queued": "Queued, starting in a few seconds…",
       "step": "Step {{number}}/{{total}} · {{label}}",
       "steps": {
+        "reading_links": "Reading the links",
         "classifying": "Reading the request",
         "briefing": "Writing the brief",
         "launching": "Preparing the Workspace",
@@ -750,6 +751,7 @@
       "creating": "Creating workspace…",
       "uploading": "Uploading files…",
       "analyzing": "Analysing datasets…",
+      "reading": "Reading the site…",
       "redirecting": "Opening…",
       "hints": {
         "classifying": [
@@ -779,12 +781,25 @@
           "Waiting for structured enrichment…",
           "Reading uploaded datasets…"
         ],
+        "reading": [
+          "Reading the site…",
+          "Measuring palette and fonts…",
+          "Looking at the section structure…"
+        ],
         "redirecting": [
           "Almost ready…",
           "Opening your workspace…"
         ]
       },
       "queuing": "Starting in the background…"
+    },
+    "links": {
+      "title": "Reference links",
+      "ready": "read",
+      "unreadable": "not readable: attach a screenshot",
+      "unreadableWarning": "{{host}}: not readable, attach a screenshot of the style you like.",
+      "ignored_one": "At most 4 links are read: {{count}} link was not read.",
+      "ignored_other": "At most 4 links are read: {{count}} links were not read."
     },
     "tokenCounter": "~ {{count}} tokens",
     "prefillBanner": "✦ Pre-filled by AI · Review and generate",

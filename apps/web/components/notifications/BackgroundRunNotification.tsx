@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { ExternalLink, PenSquare } from "lucide-react";
 import { backgroundRunStepCount, backgroundRunWorkspacePath, computeBackgroundRunProgress, type BackgroundRunDto } from "@andy-code-cat/contracts";
 import { Button } from "@/components/ui/button";
+import { WebReferenceStatusList } from "@/components/dashboard/WebReferenceStatusList";
 import { cancelBackgroundRun } from "@/lib/api/backgroundRuns";
 import { updateDeploymentSlug } from "@/lib/api/publish";
 import { getAccessToken } from "@/lib/token-store";
@@ -108,6 +109,7 @@ export function BackgroundRunNotificationBody({ run }: { run: BackgroundRunDto }
                         : t("notifications.backgroundRun.step", { number: progress.stepNumber, total: backgroundRunStepCount(run.kind), label: stepLabel })}
                     {run.cancelRequested ? ` · ${t("notifications.backgroundRun.cancelling")}` : ""}
                 </div>
+                {run.webReferences && <WebReferenceStatusList references={run.webReferences} />}
                 <progress
                     value={progress.percent}
                     max={100}
@@ -148,6 +150,10 @@ export function BackgroundRunNotificationBody({ run }: { run: BackgroundRunDto }
         return (
             <div className="mt-1">
                 <div className="text-xs text-muted-foreground">{t(run.kind === "turn" ? "notifications.backgroundRun.turnDone" : "notifications.backgroundRun.done")}</div>
+                {/* A link that could not be read did not stop the run: say so, with the next step. */}
+                {run.webReferences?.some((reference) => reference.status !== "ready") && (
+                    <WebReferenceStatusList references={run.webReferences} className="mt-1" />
+                )}
                 <NotificationLinks links={links} />
                 {slug && slugState.status !== "saved" && (
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

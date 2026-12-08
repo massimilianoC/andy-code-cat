@@ -12,7 +12,9 @@ import { ProviderModelPicker } from "@/components/llm/ProviderModelPicker";
 import { ModeSelector, type EntryMode } from "./ModeSelector";
 import { VibeCoreBackground } from "./VibeCoreBackground";
 import { ScrollBlurOverlay } from "./ScrollBlurOverlay";
-import { classifyVibeIntent, getVibeConfig, prefillGuidedDraft } from "@/lib/api/vibecore";
+import { classifyVibeIntent, getVibeConfig, prefillGuidedDraft, readVibeLinks } from "@/lib/api/vibecore";
+import { extractPromptUrls, type WebReferenceOutcomeDto } from "@andy-code-cat/contracts";
+import { WebReferenceStatusList } from "./WebReferenceStatusList";
 import { getGuidedPipelineConfig } from "@/lib/api/pipelines";
 import { createProject, deleteProject, getProjectAsset, startBackgroundRun, uploadProjectAsset, updateProject } from "@/lib/api";
 import { BACKGROUND_RUN_PROMPT_MAX_CHARS, isGenericProjectName } from "@andy-code-cat/contracts";
@@ -74,7 +76,7 @@ const ACCEPTED_MIME_TYPES = [
 /** Browser/OS combinations that report an empty file.type for these extensions. */
 const FALLBACK_EXTENSIONS = [".rtf", ".odt"];
 
-type EntryPhase = "idle" | "classifying" | "creating" | "uploading" | "analyzing" | "prefilling" | "redirecting" | "queuing";
+type EntryPhase = "idle" | "classifying" | "creating" | "uploading" | "analyzing" | "reading" | "prefilling" | "redirecting" | "queuing";
 type EntryGenerationMode = Extract<VibeGenerationMode, "auto">;
 
 /** i18n keys for phase labels — translated at render time. */
@@ -84,6 +86,7 @@ const PHASE_LABEL_KEYS: Record<EntryPhase, string> = {
     creating:    "vibecore.phase.creating",
     uploading:   "vibecore.phase.uploading",
     analyzing:   "vibecore.phase.analyzing",
+    reading:     "vibecore.phase.reading",
     prefilling:  "vibecore.phase.prefilling",
     redirecting: "vibecore.phase.redirecting",
     queuing:     "vibecore.phase.queuing",
@@ -325,6 +328,8 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
     const [error, setError] = useState<string | null>(null);
     const [errorDetails, setErrorDetails] = useState<VibeErrorDetails | null>(null);
     const [serverWarnings, setServerWarnings] = useState<string[]>([]);
+    /** The prompt's links as the reading step left them (STYLE_FROM_URL.md §8), shown while the brief is written. */
+    const [linkStatuses, setLinkStatuses] = useState<WebReferenceOutcomeDto[]>([]);
     const [isDragOver, setIsDragOver] = useState(false);
     const [providersCatalog, setProvidersCatalog] = useState<LlmProviderCatalogDto[]>([]);
     // New interface: the composer row stays on one line (see the bottom row below).
@@ -673,8 +678,10 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
         setError(null);
         setErrorDetails(null);
         setServerWarnings([]);
+        setLinkStatuses([]);
         let createdProjectId: string | null = null;
         let handoffCompleted = false;
+        const linkWarnings: string[] = [];
 
         try {
             // Layer Φ: classify intent
@@ -777,6 +784,25 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                 await waitForStructuredAssetReadiness(token, projectId, uploadedStructuredAssetIds);
             }
 
+            // The prompt's links are read as style references before the brief (STYLE_FROM_URL.md
+            // §8). The server finds them and reads them; here the check only decides whether to show
+            // the phase. A link that cannot be read never stops the flow: the person is told to
+            // attach a screenshot, and the brief proceeds.
+            if (extractPromptUrls(prompt).length > 0) {
+                setEntryPhase("reading");
+                const read = await readVibeLinks(token, { projectId, prompt: prompt.trim() }).catch(() => null);
+                if (read) {
+                    setLinkStatuses(read.references);
+                    for (const reference of read.references.filter((r) => r.status !== "ready")) {
+                        linkWarnings.push(t("vibecore.links.unreadableWarning", { host: reference.host ?? reference.url }));
+                    }
+                    if (read.ignoredUrls.length > 0) {
+                        linkWarnings.push(t("vibecore.links.ignored", { count: read.ignoredUrls.length }));
+                    }
+                    if (linkWarnings.length > 0) setServerWarnings((prev) => [...new Set([...prev, ...linkWarnings])]);
+                }
+            }
+
             // LLM prefill pass — now includes Layer D document context from uploaded assets
             setEntryPhase("prefilling");
             const prefillResult = await prefillGuidedDraft(token, {
@@ -802,6 +828,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
             });
             const serverWarningsForHandoff = [
                 ...(classification?.warnings ?? []),
+                ...linkWarnings,
                 ...(prefillResult?.warnings ?? []),
             ].filter((w, i, a) => a.indexOf(w) === i);
             if (prefillResult?.warnings?.length) {
@@ -1330,6 +1357,11 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                         </div>
                     )}
                 </form>
+
+                {/* The prompt's links as read, while the brief is written (STYLE_FROM_URL.md §8). */}
+                {isLoading && linkStatuses.length > 0 && (
+                    <WebReferenceStatusList references={linkStatuses} className="mt-3 items-center" />
+                )}
 
                 {/* Loading hints — 3 pulsing dots + cycling keyword phrase */}
                 {isLoading && (() => {
