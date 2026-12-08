@@ -30,6 +30,9 @@ import { MongoProjectMoodboardRepository } from "../infra/repositories/MongoProj
 import { MongoProjectPresetRepository } from "../infra/repositories/MongoProjectPresetRepository";
 import { MongoProjectRepository } from "../infra/repositories/MongoProjectRepository";
 import { MongoPromptExecutionLogRepository } from "../infra/repositories/MongoPromptExecutionLogRepository";
+import { MongoCostTransactionRepository } from "../infra/repositories/MongoCostTransactionRepository";
+import { CostTransactionService } from "../application/cost/CostTransactionService";
+import type { CostScope } from "../domain/repositories/ICostTransactionRepository";
 import { MongoSiteDeploymentRepository } from "../infra/repositories/MongoSiteDeploymentRepository";
 import { MongoUserRepository } from "../infra/repositories/MongoUserRepository";
 
@@ -42,6 +45,12 @@ export function composeBackgroundRunSteps(runs: BackgroundRunRepository): Backgr
     const users = new MongoUserRepository();
     const snapshots = new MongoPreviewSnapshotRepository();
     const journal = new MongoPromptExecutionLogRepository();
+    // The cost cap reads the ledger, after the writes still in flight have landed.
+    const ledgerRows = new MongoCostTransactionRepository();
+    const costLedger = {
+        flush: () => CostTransactionService.instance.flush(),
+        sumCost: (scope: CostScope) => ledgerRows.sumCost(scope),
+    };
 
     const vibe = new VibeBackgroundRunSteps({
         runs,
@@ -60,6 +69,7 @@ export function composeBackgroundRunSteps(runs: BackgroundRunRepository): Backgr
         generateArtifact,
         snapshots,
         journal,
+        costLedger,
         publishProject: composePublishProject(),
         deployments: new MongoSiteDeploymentRepository(),
         publicUrlOf: async (deployment) =>
@@ -76,6 +86,7 @@ export function composeBackgroundRunSteps(runs: BackgroundRunRepository): Backgr
         generateArtifact,
         snapshots,
         journal,
+        costLedger,
         notifyFinished: notifyBackgroundRunFinished,
         generationTimeoutMs: env.BACKGROUND_RUN_GENERATION_TIMEOUT_MS,
     });

@@ -8,9 +8,10 @@ import type { GetLlmCatalog } from "../use-cases/GetLlmCatalog";
 import { resolveComposerCascade } from "../llm/catalogModels";
 import { buildContextAwareImagePrompt, type ImagePromptContextPacket } from "./buildImagePromptContext";
 import { buildOptimizeImagePromptRequest } from "./optimizeImagePromptInstruction";
-import { CostTransactionService } from "../cost/CostTransactionService";
-import { resolveLlmCallCost } from "../cost/resolveLlmCallCost";
+import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
+import { llmCallCost } from "../cost/resolveLlmCallCost";
 import { ResourceType } from "../../domain/entities/CostTransaction";
+import { resolveProviderAuthHeader } from "../llm/providerAuth";
 
 const TASK_KEY = "optimize_image_prompt";
 const FALLBACK_PROVIDER = "siliconflow";
@@ -38,13 +39,6 @@ export interface OptimizeImagePromptResult {
         contextSummary: string;
         selectedAssetIds: string[];
     };
-}
-
-function resolveAuthHeader(providerKey: string, authType?: "api-key" | "bearer" | "none") {
-    if (authType === "none") return undefined;
-    const key = env.providerApiKeys[providerKey];
-    if (!key) return undefined;
-    return (authType ?? "bearer") === "api-key" ? key : `Bearer ${key}`;
 }
 
 function estimateTokens(input: { messages: Array<{ content: string }>; outputText: string }): OptimizerUsage {
@@ -136,6 +130,7 @@ export class OptimizeImagePrompt {
             };
         }
 
+        let pendingLogId: string | null = null;
         try {
             const catalog = await this.getLlmCatalog.execute();
             // Single shared cascade (see AGENTS.md Rule Zero's second corollary): a caller-supplied
@@ -165,7 +160,7 @@ export class OptimizeImagePrompt {
             const providerCatalog = cascade.providerCatalog;
             const modelId = cascade.roleModel.id;
 
-            const authHeader = resolveAuthHeader(providerCatalog.provider, providerCatalog.authType);
+            const authHeader = resolveProviderAuthHeader(providerCatalog.provider, providerCatalog.authType);
             if (!authHeader && providerCatalog.authType !== "none") {
                 await persistFailure(`Missing API key for provider ${providerCatalog.provider}`);
                 return {
@@ -184,7 +179,31 @@ export class OptimizeImagePrompt {
                 { role: "user", content: userPrompt },
             ] as const;
 
-            const response = await fetch(`${providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+            const endpoint = `${providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`;
+            // Journalled before dispatch (PP-027): a row written only after the call cannot explain a
+            // call that never came back. Failing to journal must not fail the optimisation, which
+            // already degrades to the fallback prompt on any error.
+            pendingLogId = await this.promptExecutionLogRepository.createPending({
+                taskKey: TASK_KEY,
+                projectId: input.projectId,
+                userId: input.userId,
+                endpoint,
+                provider: providerCatalog.provider,
+                model: modelId,
+                inputPrompt: input.rawPrompt,
+                renderedSystemPrompt: systemPrompt,
+                renderedUserPrompt: userPrompt,
+                contextMeta: {
+                    projectPresetId: input.projectPresetId,
+                    projectType: input.packet.projectType,
+                    detectedDomain: [input.packet.projectName],
+                    assetIds: input.packet.selectedAssetIds,
+                    usedMoodboard: input.usedMoodboard,
+                    usedUserProfile: input.usedUserProfile,
+                },
+            }).then((log) => log.id).catch(() => null);
+
+            const response = await fetch(endpoint, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -213,59 +232,33 @@ export class OptimizeImagePrompt {
                 }
                 : estimateTokens({ messages: [...messages], outputText: optimizedPrompt });
 
-            const { providerCostUsd, estimate: costEstimate } = resolveLlmCallCost({
-                provider: providerCatalog.provider,
-                modelId,
-                providerUsage: payload?.usage,
-                usage,
-                capability: "chat",
-            });
-
-            await this.promptExecutionLogRepository.create({
-                taskKey: TASK_KEY,
-                projectId: input.projectId,
+            // ── Cost ledger: the one row of this call, priced once; the journal shows the same figure ──
+            const priced = CostTransactionService.instance.record({
                 userId: input.userId,
-                provider: providerCatalog.provider,
-                model: modelId,
-                inputPrompt: input.rawPrompt,
-                optimizedPrompt,
-                renderedSystemPrompt: systemPrompt,
-                renderedUserPrompt: userPrompt,
-                contextMeta: {
-                    projectPresetId: input.projectPresetId,
-                    projectType: input.packet.projectType,
-                    detectedDomain: [input.packet.projectName],
-                    assetIds: input.packet.selectedAssetIds,
-                    usedMoodboard: input.usedMoodboard,
-                    usedUserProfile: input.usedUserProfile,
+                projectId: input.projectId,
+                resourceType: ResourceType.IMAGE_PROMPT_OPT,
+                resourceSubtype: modelId,
+                ...llmCallCost({ provider: providerCatalog.provider, modelId, providerUsage: payload?.usage, usage }),
+                sourceRef: pendingLogId ? { promptExecutionLogId: pendingLogId } : {},
+                meta: {
+                    taskKey: TASK_KEY,
+                    provider: providerCatalog.provider,
+                    model: modelId,
                 },
-                usage,
-                costEstimate,
-                status: "succeeded",
-                durationMs: Date.now() - startedAt,
-            }).catch(() => { });
+            });
+            const costEstimate = costEstimateOf(priced);
 
-            // ── Cost ledger: image prompt optimization LLM call (fire-and-forget) ──
-            if (costEstimate) {
-                CostTransactionService.instance.record({
-                    userId: input.userId,
-                    projectId: input.projectId,
-                    resourceType: ResourceType.IMAGE_PROMPT_OPT,
-                    resourceSubtype: modelId,
-                    providerCostUsd: providerCostUsd,
-                    precomputedTotalEur: costEstimate.amount,
-                    units: {
-                        promptTokens: usage.promptTokens,
-                        completionTokens: usage.completionTokens,
-                        totalTokens: usage.totalTokens,
-                    },
-                    meta: {
-                        provider: providerCatalog.provider,
-                        model: modelId,
-                    },
-                });
+            if (pendingLogId) {
+                await this.promptExecutionLogRepository.complete(pendingLogId, {
+                    status: "succeeded",
+                    usage,
+                    costEstimate,
+                    optimizedPrompt,
+                    durationMs: Date.now() - startedAt,
+                    finishReason: payload?.choices?.[0]?.finish_reason ?? undefined,
+                    rawResponse: String(payload?.choices?.[0]?.message?.content ?? ""),
+                }).catch(() => { });
             }
-            // ── end cost ledger ───────────────────────────────────────────────
 
             return {
                 optimizedPrompt,
@@ -280,7 +273,16 @@ export class OptimizeImagePrompt {
             };
         } catch (error) {
             const message = error instanceof Error ? error.message : "Image prompt optimization failed";
-            await persistFailure(message);
+            if (pendingLogId) {
+                await this.promptExecutionLogRepository.complete(pendingLogId, {
+                    status: "failed",
+                    errorMessage: message,
+                    optimizedPrompt: fallbackPrompt,
+                    durationMs: Date.now() - startedAt,
+                }).catch(() => { });
+            } else {
+                await persistFailure(message);
+            }
             return {
                 optimizedPrompt: fallbackPrompt,
                 provider: input.provider ?? taskSettings.provider ?? FALLBACK_PROVIDER,

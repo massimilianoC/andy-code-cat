@@ -10,7 +10,10 @@ export interface TokenUsage {
 
 export interface CostEstimate {
     currency: "EUR";
+    /** The ledger row's `totalEur` for this call (CostTransactionService prices both). */
     amount: number;
+    /** "provider": priced from a provider charge; "flat-rate": an estimate, no provider cost existed. */
+    source?: "provider" | "flat-rate";
     breakdown: {
         tokenCost: number;
         imageCost: number;

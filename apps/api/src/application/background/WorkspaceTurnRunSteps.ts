@@ -27,6 +27,7 @@ import {
     RunInterrupt,
     type BackgroundRunStepContext,
     type BackgroundRunSteps,
+    type RunCostLedger,
 } from "./BackgroundRunEngine";
 
 const PROGRESS_WRITE_EVERY_MS = 2_000;
@@ -44,6 +45,8 @@ export interface WorkspaceTurnRunDependencies {
     generateArtifact: GenerateArtifact;
     snapshots: PreviewSnapshotRepository;
     journal: PromptExecutionLogRepository;
+    /** What the cost cap reads. */
+    costLedger: RunCostLedger;
     notifyFinished: (run: BackgroundRun, project: Project | null) => Promise<void>;
     generationTimeoutMs: number;
 }
@@ -78,10 +81,15 @@ export class WorkspaceTurnRunSteps implements BackgroundRunSteps {
         throw new BackgroundRunStepError("BACKGROUND_RUN_STEP_UNKNOWN", `A workspace turn has no ${step} step.`);
     }
 
-    /** A turn costs what its own generation cost (the project's earlier history is not this run's). */
+    /**
+     * A turn costs what its own generation cost (the project's earlier history is not this run's):
+     * the ledger rows written for the turn's journal row.
+     */
     async measureCostEur({ run }: BackgroundRunStepContext): Promise<number> {
         const row = await this.deps.journal.findActiveByIdempotencyKey(run.projectId, run.userId, workspaceTurnGenerationKey(run.id), NEVER_STALE_MS);
-        return row?.status === "succeeded" ? row.costEstimate?.amount ?? 0 : 0;
+        if (!row) return 0;
+        await this.deps.costLedger.flush();
+        return this.deps.costLedger.sumCost({ projectId: run.projectId, userId: run.userId, promptExecutionLogId: row.id });
     }
 
     async onFinished(run: BackgroundRun): Promise<void> {

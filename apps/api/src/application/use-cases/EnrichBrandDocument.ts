@@ -64,7 +64,6 @@ class CaptureAssetRepository implements ProjectAssetRepository {
     totalProjectSize(): never { return this.unsupported(); }
     countByProject(): never { return this.unsupported(); }
     summarizeGenerationByProject(): never { return this.unsupported(); }
-    summarizeGenerationCostsByUser(): never { return this.unsupported(); }
     listRecentGeneratedByProject(): never { return this.unsupported(); }
     summarizeGenerationAll(): never { return this.unsupported(); }
     listRecentGeneratedAll(): never { return this.unsupported(); }

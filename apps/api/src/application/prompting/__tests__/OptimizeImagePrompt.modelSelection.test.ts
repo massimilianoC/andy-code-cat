@@ -9,7 +9,8 @@ vi.hoisted(() => {
 });
 
 vi.mock("../../cost/CostTransactionService", () => ({
-    CostTransactionService: { instance: { record: vi.fn(async () => undefined) } },
+    CostTransactionService: { instance: { record: vi.fn(() => ({ totalEur: 0 })) } },
+    costEstimateOf: vi.fn(() => ({ currency: "EUR", amount: 0, source: "flat-rate" })),
 }));
 
 import { OptimizeImagePrompt } from "../OptimizeImagePrompt";
@@ -61,7 +62,11 @@ const packet = {
 
 function build(providers: LlmProviderCatalog[]) {
     const platformConfigRepository = { get: vi.fn(async () => null) };
-    const promptExecutionLogRepository = { create: vi.fn(async () => ({})) };
+    const promptExecutionLogRepository = {
+        create: vi.fn(async () => ({})),
+        createPending: vi.fn(async () => ({ id: "log-1" })),
+        complete: vi.fn(async () => ({})),
+    };
     const getLlmCatalog = { execute: vi.fn(async () => ({ providers })) };
     return new OptimizeImagePrompt(
         platformConfigRepository as never,

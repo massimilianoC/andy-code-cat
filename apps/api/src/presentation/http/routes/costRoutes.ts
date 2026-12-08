@@ -197,8 +197,8 @@ export function createCostRoutes(): Router {
                 updatedByUserId: req.auth!.userId,
             });
 
-            // Bust the CostTransactionService rate cache so updated rates apply immediately
-            CostTransactionService.instance.invalidateRatesCache();
+            // The saved rates price the very next call: there is one rate table, and this is it.
+            CostTransactionService.instance.setRates(updated.costRates);
 
             res.json({ costRates: updated.costRates });
         } catch (error) {

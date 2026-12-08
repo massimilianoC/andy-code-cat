@@ -317,6 +317,8 @@ export interface AiUsageAnalyticsDto {
         totalCost: number;
         llmCost: number;
         imageCost: number;
+        /** The part of `totalCost` priced at the flat rate: no provider cost existed for those calls. */
+        estimatedCost?: number;
         totalTokens: number;
         llmRuns: number;
         imageRuns: number;

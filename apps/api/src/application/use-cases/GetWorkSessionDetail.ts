@@ -179,6 +179,7 @@ export class GetWorkSessionDetail {
                 providerCostEur: tx.providerCostEur,
                 infraCostEur: tx.infraCostEur,
                 platformMarkupEur: tx.platformMarkupEur,
+                ...(tx.costBasis ? { costBasis: tx.costBasis } : {}),
                 ratesSnapshot: tx.ratesSnapshot,
                 units: tx.units,
                 sourceRef: tx.sourceRef,

@@ -415,6 +415,15 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   (`conversationRoutes` task completion), two rate tables (`.env` for asset enrichment,
   `PlatformConfig.costRates` elsewhere), a possible double count of chat tasks. Add the actor and the
   kiosk to every row (needed by KIOSK euro budgets). Spec: [COST_TRANSACTION_LEDGER_SPEC.md](../specs/COST_TRANSACTION_LEDGER_SPEC.md).
+  **Implemented 2026-12-08 on `feat/cost-ledger-ssot`, awaiting merge** (spec §0): every reader
+  (Spesa AI, Consumi, project analytics, workspace header, superadmin views, run cap) sums the
+  ledger; every call writes one row as soon as the provider answers, marked `costBasis`
+  provider / price-table / estimate; one rate table (`PlatformConfig.costRates`, env as defaults);
+  the task route writes no cost; `actorUserId` and `kioskId` on every row; journal hygiene of
+  [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md) §7.2 step 1 done. Old rows stay valid;
+  optional backfill `apps/api/src/scripts/backfill-cost-ledger-fields.ts` (dry run by default),
+  not run anywhere. Open: `perType.useProviderCost` not honoured; the workspace-turn cap counts
+  the turn's latest journal row only.
 - TODO (owner 2026-12-04): **KIOSK mode** — a branded Arcade for in-store or trade-fair experiences.
   Same dynamics as the Arcade (shelf, gamepad/touch runtime, leaderboard), but every game carries the
   customer's brand: characters, PNG assets, colours, template, phrases, product and character names,
