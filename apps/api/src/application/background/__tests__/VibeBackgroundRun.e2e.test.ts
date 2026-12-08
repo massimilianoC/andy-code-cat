@@ -464,4 +464,85 @@ describe("background run — the Vibe flow carried by the worker", () => {
             expect((await db.collection("projects").findOne({ _id: new ObjectId(projectId) }))?.presetId).toBe("slideshow");
         }, 120_000);
     });
+
+    describe("a guide project (KIOSK_MODE.md §9.1): its guidelines and brand reach the brief and the generation", () => {
+        let kiosk: string;
+        let guideId: string;
+        const auth = () => `Bearer ${token(kiosk)}`;
+
+        beforeAll(async () => {
+            const oid = new ObjectId();
+            await (await getDb()).collection("users").insertOne({ _id: oid, email: "kiosk@example.com", passwordHash: "x", emailVerified: true, isBlocked: false, roles: ["user"], createdAt: new Date() });
+            kiosk = oid.toHexString();
+            const guide = await request(app).post("/v1/projects").set("Authorization", auth()).send({ name: "Forno Rossi — linee guida" });
+            guideId = guide.body.project.id;
+            const moodboard = await request(app).put(`/v1/projects/${guideId}/moodboard`).set("Authorization", auth()).set("x-project-id", guideId)
+                .send({ projectBrief: "Sempre la mascotte Briciola, un gattino panettiere", styleNotes: "Pixel art calda, mai neon" });
+            expect(moodboard.status).toBe(200);
+            const brand = await request(app).post(`/v1/projects/${guideId}/brand-assets`).set("Authorization", auth()).set("x-project-id", guideId)
+                .send({ role: "brand_tagline", policy: "must_use", valueType: "text", textValue: "Il pane di quartiere dal 1952" });
+            expect(brand.status).toBe(201);
+        });
+
+        it("refuses a guide of someone else, itself, and a guide of a guide", async () => {
+            const own = await request(app).post("/v1/projects").set("Authorization", auth()).send({ name: "Un progetto" });
+            const ownId = own.body.project.id as string;
+            const patch = (id: string, parentProjectId: string | null, who = kiosk) => request(app).patch(`/v1/projects/${id}`)
+                .set("Authorization", `Bearer ${token(who)}`).set("x-project-id", id).send({ parentProjectId });
+
+            const foreign = await request(app).post("/v1/projects").set("Authorization", `Bearer ${token(stranger)}`).send({ name: "Non tuo" });
+            expect((await patch(ownId, foreign.body.project.id)).body.code).toBe("GUIDE_NOT_FOUND");
+            expect((await patch(ownId, ownId)).body.code).toBe("GUIDE_INVALID");
+
+            const set = await patch(ownId, guideId);
+            expect(set.status).toBe(200);
+            expect(set.body.project.parentProjectId).toBe(guideId);
+            // The guide now has a child: it cannot get a guide; the child cannot be a guide.
+            expect((await patch(guideId, ownId)).body.code).toBe("GUIDE_NESTED");
+            const grandchild = await request(app).post("/v1/projects").set("Authorization", auth()).send({ name: "Nipote", parentProjectId: ownId });
+            expect(grandchild.body.code).toBe("GUIDE_NESTED");
+            // Refused before the row exists: no orphan project.
+            const names = (await request(app).get("/v1/projects").set("Authorization", auth())).body.projects.map((p: { name: string }) => p.name);
+            expect(names).not.toContain("Nipote");
+
+            const cleared = await patch(ownId, null);
+            expect(cleared.status).toBe(200);
+            expect(cleared.body.project.parentProjectId).toBeUndefined();
+        });
+
+        it("a run started with the guide: the brief and the generation carry its guidelines and its brand", async () => {
+            const res = await request(app).post("/v1/background-runs").set("Authorization", auth())
+                .send({ prompt: "Un gioco arcade per il forno, con i dolci che cadono dal cielo", uiLanguage: "it", parentProjectId: guideId });
+            expect(res.status).toBe(201);
+            const db = await getDb();
+            expect((await db.collection("projects").findOne({ _id: new ObjectId(res.body.run.projectId) }))?.parentProjectId).toBe(guideId);
+
+            const bodies: Array<{ stream: boolean; system: string }> = [];
+            const spy = stubProvider();
+            const stubbed = spy.getMockImplementation()!;
+            spy.mockImplementation(async (input: unknown, init?: unknown) => {
+                const raw = String((init as RequestInit | undefined)?.body ?? "");
+                if (raw.includes("dolci che cadono") || raw.includes("Briciola")) {
+                    const body = JSON.parse(raw) as { stream?: boolean; messages: Array<{ role: string; content: string }> };
+                    bodies.push({ stream: body.stream === true, system: body.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n") });
+                }
+                return stubbed(input as never, init as never);
+            });
+            let run = (await getRun(res.body.run.id, kiosk)).body.run as BackgroundRunDto;
+            for (let round = 0; round < 6 && run.status !== "done" && run.status !== "failed"; round += 1) {
+                await runWorkerOnce();
+                run = (await getRun(res.body.run.id, kiosk)).body.run as BackgroundRunDto;
+            }
+            expect(run.error).toBeUndefined();
+            expect(run.status).toBe("done");
+
+            const brief = bodies.find((b) => !b.stream && b.system.includes("GUIDELINES"));
+            expect(brief?.system).toContain("Sempre la mascotte Briciola");
+            const generation = bodies.find((b) => b.stream);
+            expect(generation?.system).toContain("## GUIDELINES");
+            expect(generation?.system).toContain("Pixel art calda, mai neon");
+            expect(generation?.system).toContain("Il pane di quartiere dal 1952");
+            expect(generation?.system).toMatch(/\[MUST USE \/ Guide\]|Guide\]/);
+        }, 120_000);
+    });
 });
