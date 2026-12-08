@@ -26,6 +26,7 @@ export const fixtureResolver: HostResolver = async (hostname) => {
         "fixture.test": ["127.0.0.1"],
         "assets.fixture.test": ["127.0.0.1"],
         "internal.test": ["10.0.0.5"],
+        "socket.internal.test": ["10.0.0.6"],
         "metadata.test": ["169.254.169.254"],
     };
     const answer = table[hostname];
@@ -41,7 +42,8 @@ export interface FixtureServer {
     port: number;
     /** e.g. http://fixture.test:PORT */
     origin: string;
-    requests: Array<{ url: string; headers: http.IncomingHttpHeaders }>;
+    /** Every request; WebSocket handshakes are recorded with `upgrade: true` (and refused). */
+    requests: Array<{ url: string; headers: http.IncomingHttpHeaders; upgrade?: boolean }>;
     close(): Promise<void>;
 }
 
@@ -50,6 +52,10 @@ export async function startFixtureServer(handler: (req: http.IncomingMessage, re
     const server = http.createServer((req, res) => {
         requests.push({ url: req.url ?? "", headers: req.headers });
         handler(req, res);
+    });
+    server.on("upgrade", (req, socket) => {
+        requests.push({ url: req.url ?? "", headers: req.headers, upgrade: true });
+        socket.destroy();
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
     const { port } = server.address() as AddressInfo;

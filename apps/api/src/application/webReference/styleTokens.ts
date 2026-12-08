@@ -13,6 +13,7 @@ import type {
     StyleTokens,
     ToneNotes,
 } from "../../domain/webReference/WebReference";
+import { oneOf, safeCssValue, safeCssVariableName, safeFontFamily, safeLang } from "../../domain/webReference/safeText";
 
 // ---------------------------------------------------------------------------------------------
 // Colour math
@@ -148,9 +149,9 @@ const SERIF_NAMES = /georgia|times|garamond|playfair|merriweather|lora|baskervil
 const MONO_NAMES = /mono|courier|consolas|menlo|fira code|jetbrains/i;
 const DISPLAY_SCRIPT = /pacifico|lobster|dancing script|caveat|great vibes|satisfy|permanent marker/i;
 
-/** First family of a font stack, unquoted. */
+/** First family of a font stack, unquoted, through the font-name allow-list ("custom" otherwise). */
 export function primaryFamily(stack: string): string {
-    return (stack.split(",")[0] ?? "").trim().replace(/^["']|["']$/g, "");
+    return safeFontFamily(stack.split(",")[0] ?? "");
 }
 
 /** serif / sans-serif / monospace / script, from the stack's generic family or well-known names. */
@@ -189,7 +190,7 @@ function deriveTypography(extraction: PageExtraction): StyleTokens["typography"]
     return {
         heading,
         body: bodyToken,
-        button: button ? { family: primaryFamily(button.family), sizePx: Math.round(button.sizePx), weight: button.weight, textTransform: button.textTransform } : null,
+        button: button ? { family: primaryFamily(button.family), sizePx: Math.round(button.sizePx), weight: button.weight, textTransform: oneOf(button.textTransform, ["none", "uppercase", "lowercase", "capitalize", "full-width"] as const, "none") } : null,
         scale: { h1: round(h1), h2: round(h2), h3: round(h3), body: round(body) },
         pairing,
         webFonts: extraction.loadedFonts.slice(0, 6),
@@ -245,8 +246,14 @@ function deriveSpacing(extraction: PageExtraction): StyleTokens["spacing"] {
 const TOKEN_NAME = /colou?r|primary|secondary|accent|brand|bg|background|surface|foreground|text|font|radius|rounded|space|spacing|gap|shadow|border/i;
 
 function deriveCssVariables(extraction: PageExtraction): StyleTokens["cssVariables"] {
+    // Only CSS-looking values survive (colours, lengths, short font stacks): page text never does.
     return extraction.cssVariables
-        .filter((v) => TOKEN_NAME.test(v.name) && !/^--tw-/.test(v.name) && v.value.length > 0 && v.value.length <= 80 && !/url\(/i.test(v.value))
+        .flatMap((v) => {
+            const name = safeCssVariableName(v.name);
+            if (!name || !TOKEN_NAME.test(name) || /^--tw-/.test(name)) return [];
+            const value = safeCssValue(v.value, { fontStackAllowed: /font|family|typeface/i.test(name) });
+            return value ? [{ name, value }] : [];
+        })
         .slice(0, 16);
 }
 
@@ -280,7 +287,7 @@ export function deriveToneNotes(extraction: PageExtraction): ToneNotes {
     const headingSamples = [extraction.typography.h1, extraction.typography.h2].filter((s): s is FontSample => Boolean(s));
     const headings = extraction.outline.map((s) => s.heading ?? "").filter((h) => /[a-z]/i.test(h));
     return {
-        lang: extraction.meta.lang || "unknown",
+        lang: safeLang(extraction.meta?.lang) || "unknown",
         averageSentenceWords: sentences.length ? Math.round(words / sentences.length) : null,
         address: you && we ? "both" : you ? "direct (you)" : we ? "collective (we)" : "impersonal",
         exclamations: exclamationCount === 0 ? "none" : exclamationCount / Math.max(1, sentences.length) > 0.2 ? "many" : "few",

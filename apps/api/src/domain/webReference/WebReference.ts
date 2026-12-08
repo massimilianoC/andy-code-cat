@@ -102,9 +102,11 @@ export interface FontSample {
     italic: boolean;
 }
 
-export type SectionRole =
-    | "header" | "nav" | "hero" | "features" | "about" | "team" | "testimonials" | "pricing" | "faq"
-    | "gallery" | "logos" | "stats" | "blog" | "contact" | "newsletter" | "cta" | "content" | "footer";
+export const SECTION_ROLES = [
+    "header", "nav", "hero", "features", "about", "team", "testimonials", "pricing", "faq",
+    "gallery", "logos", "stats", "blog", "contact", "newsletter", "cta", "content", "footer",
+] as const;
+export type SectionRole = (typeof SECTION_ROLES)[number];
 
 export interface OutlineSection {
     role: SectionRole;
@@ -196,7 +198,11 @@ export interface PageCapture {
     finalUrl: string;
     status: number;
     headers: Record<string, string>;
-    extraction: PageExtraction;
+    /**
+     * What the in-page script returned. Untrusted: it ran in the page's own JavaScript world, which the
+     * page controls. The use case validates and clamps it (sanitizePageExtraction) before any use.
+     */
+    extraction: unknown;
     screenshots: PageScreenshots;
     trace: CaptureTrace;
 }

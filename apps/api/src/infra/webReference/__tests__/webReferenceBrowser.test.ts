@@ -24,7 +24,10 @@ const CHROME = [
     "/usr/bin/chromium-browser",
 ].find((candidate): candidate is string => Boolean(candidate) && fs.existsSync(candidate!));
 
+// The capturer refuses to run as root (no unsandboxed Chrome): there the suite cannot run.
+const RUNS_AS_ROOT = typeof process.getuid === "function" && process.getuid() === 0;
 if (!CHROME) console.warn("[webReferenceBrowser] SKIPPED: no Chrome/Chromium binary (set PUPPETEER_EXECUTABLE_PATH)");
+if (RUNS_AS_ROOT) console.warn("[webReferenceBrowser] SKIPPED: running as root; the capturer refuses an unsandboxed Chrome");
 
 const HERO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#0ea5e9"/></svg>`;
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect width="120" height="40" fill="#e11d48"/></svg>`;
@@ -69,12 +72,18 @@ footer { background: #0c0a09; color: #a8a29e; padding: 48px; }
 <img src="http://internal.test/track.gif" alt="" width="1" height="1">
 <script>
   try { new WebSocket("ws://fixture.test:${port}/live"); } catch (e) {}
+  // A worker has the native constructor and escapes the page-level blocks: its WebSocket to a private
+  // host must still be refused by the guarded proxy.
+  try {
+    var code = "try { new WebSocket('ws://socket.internal.test/live-worker'); } catch (e) {}";
+    new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+  } catch (e) {}
   fetch("http://metadata.test/latest/meta-data/").catch(function () {});
 </script>
 </body></html>`;
 }
 
-describe.skipIf(!CHROME)("web reference in a real browser (local fixture site)", () => {
+describe.skipIf(!CHROME || RUNS_AS_ROOT)("web reference in a real browser (local fixture site)", () => {
     let server: FixtureServer;
     let useCase: ReadWebReference;
 
@@ -146,8 +155,10 @@ describe.skipIf(!CHROME)("web reference in a real browser (local fixture site)",
         expect(trace.refusedHosts.map((r) => r.host)).toEqual(expect.arrayContaining(["internal.test", "metadata.test"]));
         expect(trace.blockedRequests).toBeGreaterThan(0);
         expect(trace.transferCapReached).toBe(false);
-        // No request ever reached the fixture for the WebSocket.
-        expect(server.requests.some((r) => r.url === "/live")).toBe(false);
+        // No WebSocket handshake from the page ever reached the fixture (the server records upgrades).
+        expect(server.requests.filter((r) => r.upgrade).map((r) => r.url)).toEqual([]);
+        // The worker's WebSocket to a private host was refused by the proxy (the real boundary).
+        expect(trace.refusedHosts.map((r) => r.host)).toContain("socket.internal.test");
 
         const block = renderWebReferenceContext(result!);
         expect(block).toContain(`## STYLE REFERENCE (fixture.test)`);

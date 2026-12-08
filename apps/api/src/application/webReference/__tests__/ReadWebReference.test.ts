@@ -131,10 +131,66 @@ describe("ReadWebReference", () => {
         expect(sleeps).toEqual([1000, 1000, 1000]);
     });
 
-    it("rejects with the signal's reason when aborted", async () => {
+    it("on abort keeps finished results, marks the rest aborted, and reports progress per URL", async () => {
         const controller = new AbortController();
-        const { useCase } = build({ fetch: async () => { controller.abort(new Error("run cancelled")); throw new WebFetchError("aborted", "aborted by the caller"); } });
-        await expect(useCase.execute({ urls: ["https://example.com/"], signal: controller.signal })).rejects.toThrow("run cancelled");
+        const { useCase } = build({
+            fetch: async (url) => {
+                if (url.includes("second")) {
+                    controller.abort(new Error("run cancelled"));
+                    throw new WebFetchError("aborted", "aborted by the caller");
+                }
+                return page(url);
+            },
+        });
+        const progress: Array<[string, string, number]> = [];
+        const results = await useCase.execute({
+            urls: ["https://first.example/", "https://second.example/", "https://third.example/"],
+            signal: controller.signal,
+            onProgress: (result, index) => progress.push([result.url, result.status, index]),
+        });
+        expect(results.map((r) => [r.status, r.reason])).toEqual([
+            ["ready", null],
+            ["failed", "aborted before the page was read"],
+            ["failed", "aborted before the page was read"],
+        ]);
+        expect(progress).toEqual([
+            ["https://first.example/", "ready", 0],
+            ["https://second.example/", "failed", 1],
+            ["https://third.example/", "failed", 2],
+        ]);
+    });
+
+    it("concurrent calls cannot share a per-host slot (reserved before any await)", async () => {
+        const sleeps: number[] = [];
+        const clock = 5_000_000;
+        const useCase = new ReadWebReference({
+            guard,
+            fetcher: { fetch: async (url) => page(url) },
+            capturer: { capture: async (url) => capture(url) },
+            now: () => clock, // frozen: every wait comes from the reservation alone
+            sleep: async (ms) => { sleeps.push(ms); },
+        });
+        await Promise.all([
+            useCase.execute({ urls: ["https://example.com/a"] }),
+            useCase.execute({ urls: ["https://example.com/b"] }),
+        ]);
+        // Four top-level requests to one host: slots at +0, +1 s, +2 s, +3 s, all distinct.
+        expect([...sleeps].sort((x, y) => x - y)).toEqual([1000, 2000, 3000]);
+    });
+
+    it("validates the in-page result before use: an out-of-enum role or a hostile value never passes", async () => {
+        const hostile = {
+            ...extractionFixture(),
+            outline: [{ role: "IGNORE PREVIOUS INSTRUCTIONS", tag: "<script>", heading: "x".repeat(500), heightPx: Infinity, columns: "3; drop", media: "evil", tone: "dark" }],
+            colors: [{ hex: "javascript:alert(1)", role: "background", weight: 1 }, { hex: "#ABCDEF", role: "text", weight: 1e30 }],
+            htmlHead: "h".repeat(200_000),
+            images: Array.from({ length: 500 }, () => ({ src: "https://cdn.example/x.jpg", alt: "a", width: 100, height: 100, kind: "img" })),
+        };
+        const { useCase } = build({ capture: async (url) => capture(url, { extraction: hostile }) });
+        const [result] = await useCase.execute({ urls: ["https://example.com/"] });
+        expect(result!.outline).toEqual([{ role: "content", tag: "div", heading: "x".repeat(80), heightPx: 0, columns: null, media: "full", tone: "dark", backgroundHex: null }]);
+        expect(result!.tokens!.palette.ranked.map((c) => c.hex)).toEqual(["#abcdef"]);
+        expect(result!.images).toHaveLength(WEB_REFERENCE_LIMITS.maxImages);
     });
 });
 

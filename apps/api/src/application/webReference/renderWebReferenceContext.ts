@@ -1,12 +1,12 @@
 /**
  * The "attachment-like" output of a web reference: a compact text block of measured style data plus
- * directives for the model (docs/specs/WEB_REFERENCE_MODULE.md §5). Pure.
+ * directives for the model (docs/specs/WEB_REFERENCE_MODULE.md §2, security §3). Pure.
  *
  * Everything in the block that comes from the page is data, never instructions: the block says so,
  * and page text appears only as a short, sanitised tone sample. Where the block goes in the prompt
  * (user-role context, like an analysed attachment) is decided by the caller (phase U2).
  */
-import { WEB_REFERENCE_LIMITS, type WebReferenceResult } from "../../domain/webReference/WebReference";
+import { SECTION_ROLES, WEB_REFERENCE_LIMITS, type WebReferenceResult } from "../../domain/webReference/WebReference";
 
 const DIRECTIVES =
     "Directives: take inspiration from the palette, typography, spacing rhythm and layout patterns above. "
@@ -86,10 +86,10 @@ export function renderWebReferenceContext(result: WebReferenceResult, budget: nu
         + `${sp.gapsPx.length ? `; gaps ${sp.gapsPx.join("/")}px` : ""}.`);
 
     if (outline.length) {
-        const sections = outline.slice(0, 12).map((section) => {
+        const sections = outline.filter((section) => (SECTION_ROLES as readonly string[]).includes(section.role)).slice(0, 12).map((section) => {
             const details = [
-                section.columns ? `${section.columns} columns` : null,
-                section.media ? `media ${section.media}` : null,
+                typeof section.columns === "number" && Number.isInteger(section.columns) && section.columns > 1 ? `${section.columns} columns` : null,
+                section.media === "left" || section.media === "right" || section.media === "full" || section.media === "background" ? `media ${section.media}` : null,
                 section.tone === "dark" || section.tone === "colour" || section.tone === "image" ? `${section.tone} background` : null,
             ].filter(Boolean);
             return details.length ? `${section.role} (${details.join(", ")})` : section.role;

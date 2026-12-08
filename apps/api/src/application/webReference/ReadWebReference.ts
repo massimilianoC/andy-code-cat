@@ -10,10 +10,12 @@
  * URLs are processed one after the other (one browser at a time), with at least
  * `perHostIntervalMs` between two top-level requests to the same host.
  *
- * Cancellation: when `signal` aborts, `execute` rejects with the signal's reason (results already
- * computed are not returned); a background step treats it like any cancelled step.
+ * Progress and cancellation: `onProgress` is called once per URL as soon as its result is final. When
+ * `signal` aborts, `execute` still resolves: finished results are kept, the URL in progress and the
+ * ones not started are `failed` with reason "aborted". A caller that must stop checks `signal.aborted`.
  */
 import { detectBotWall, isRefusalStatus } from "../../domain/webReference/botWall";
+import { sanitizePageExtraction } from "../../domain/webReference/sanitizeExtraction";
 import type { UrlGuard } from "../../domain/webReference/urlGuard";
 import {
     WEB_REFERENCE_LIMITS,
@@ -37,7 +39,11 @@ export class WebReferenceInputError extends Error {
 export interface ReadWebReferenceInput {
     urls: string[];
     signal?: AbortSignal;
+    /** Called once per URL, in order, when its result is final (also for aborted ones). */
+    onProgress?: (result: WebReferenceResult, index: number) => void;
 }
+
+const ABORTED_REASON = "aborted before the page was read";
 
 export interface ReadWebReferenceDeps {
     guard: UrlGuard;
@@ -83,24 +89,48 @@ export class ReadWebReference {
             throw new WebReferenceInputError("TOO_MANY_URLS", `at most ${WEB_REFERENCE_LIMITS.maxUrlsPerCall} URLs per call (got ${urls.length})`);
         }
         const results: WebReferenceResult[] = [];
-        for (const url of urls) {
-            input.signal?.throwIfAborted();
-            results.push(await this.readOne(url, input.signal));
+        for (const [index, url] of urls.entries()) {
+            let result: WebReferenceResult;
+            if (input.signal?.aborted) {
+                result = this.abortedResult(url);
+            } else {
+                try {
+                    result = await this.readOne(url, input.signal);
+                } catch (error) {
+                    if (!input.signal?.aborted) throw error;
+                    result = this.abortedResult(url);
+                }
+            }
+            results.push(result);
+            input.onProgress?.(result, index);
         }
         return results;
     }
 
-    /** 1 request per second per host (top-level requests: the static fetch and the navigation). */
+    /**
+     * 1 request per second per host (top-level requests: the static fetch and the navigation).
+     * The slot is reserved synchronously, before any await, so concurrent calls cannot share one.
+     */
     private async waitTurn(host: string, signal?: AbortSignal): Promise<void> {
+        const interval = WEB_REFERENCE_LIMITS.perHostIntervalMs;
+        const now = this.now();
+        for (const [known, at] of this.lastRequestAt) {
+            if (at + interval < now) this.lastRequestAt.delete(known); // past slots no longer constrain anything
+        }
         const last = this.lastRequestAt.get(host);
-        const wait = last === undefined ? 0 : last + WEB_REFERENCE_LIMITS.perHostIntervalMs - this.now();
-        if (wait > 0) await this.sleep(wait, signal);
-        this.lastRequestAt.set(host, this.now());
+        const slot = last === undefined ? now : Math.max(now, last + interval);
+        this.lastRequestAt.set(host, slot);
+        if (slot > now) await this.sleep(slot - now, signal);
     }
 
-    private async readOne(url: string, signal?: AbortSignal): Promise<WebReferenceResult> {
-        const started = this.now();
-        const result: WebReferenceResult = {
+    private abortedResult(url: string): WebReferenceResult {
+        const result = this.emptyResult(url, this.now());
+        result.reason = ABORTED_REASON;
+        return result;
+    }
+
+    private emptyResult(url: string, started: number): WebReferenceResult {
+        return {
             url,
             finalUrl: null,
             host: hostOf(url),
@@ -117,6 +147,11 @@ export class ReadWebReference {
             screenshots: null,
             trace: { startedAt: new Date(started).toISOString(), durationMs: 0, staticFetch: null, capture: null },
         };
+    }
+
+    private async readOne(url: string, signal?: AbortSignal): Promise<WebReferenceResult> {
+        const started = this.now();
+        const result = this.emptyResult(url, started);
         const finish = (status: WebReferenceStatus, reason: string | null) => {
             result.status = status;
             result.reason = reason;
@@ -161,7 +196,8 @@ export class ReadWebReference {
         }
         result.finalUrl = capture.finalUrl;
         result.trace.capture = capture.trace;
-        const extraction = capture.extraction;
+        // The in-page result is untrusted (the page controls its JavaScript world): validated first.
+        const extraction = sanitizePageExtraction(capture.extraction);
 
         const renderedWall = detectBotWall({
             status: capture.status,

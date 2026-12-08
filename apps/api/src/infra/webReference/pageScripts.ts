@@ -412,7 +412,9 @@ export const EXTRACT_PAGE = `(function (opts) {
     if (!um) continue;
     var br = bgEl.getBoundingClientRect();
     if (br.width < 100 || br.height < 100) continue;
-    images.push({ src: um[1].indexOf("data:") === 0 ? "data:…" : um[1].slice(0, 500), alt: "", width: Math.round(br.width), height: Math.round(br.height), kind: "background" });
+    var absolute = um[1];
+    try { absolute = new URL(um[1], location.href).href; } catch (e) {}
+    images.push({ src: um[1].indexOf("data:") === 0 ? "data:…" : absolute.slice(0, 500), alt: "", width: Math.round(br.width), height: Math.round(br.height), kind: "background" });
   }
   images.sort(function (a, b) { return b.width * b.height - a.width * a.height; });
   images = images.slice(0, opts.maxImages);
