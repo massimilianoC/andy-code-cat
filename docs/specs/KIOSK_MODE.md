@@ -176,6 +176,24 @@ Option { id, label{it,en}, prompt?,              // content: a prompt line
 - Schema in `packages/contracts` (zod), limits enforced; the Arcade's five reels become the default
   config `arcade-default`, with a golden test that the prompt is byte-identical to today's.
 
+**State (2026-12-07, branch `feat/generator-config`): G1 done.**
+
+- Schema and engine in `packages/contracts/src/generator.ts`: `generatorConfigSchema` (≤ 8 wheels, ≤ 24
+  options, placeholders checked against the wheels, one format wheel at most, locks on known options),
+  `drawGeneratorSelection` (incompatibilities, locked wheels, fixed choices),
+  `buildGeneratorPrompt`, `generatorPresetId` and `generatorStyleTags`.
+- The Arcade is the config `ARCADE_GENERATOR` (`apps/web/lib/arcade/arcadeRecipe.ts`).
+  `buildArcadeGamePrompt` and `randomArcadeRecipe` are thin wrappers. A golden test compares them
+  with the frozen pre-engine builder on all 52,416 combinations, with surprise and the player's idea,
+  and on 500 seeded draws.
+- Background runs take `presetId`: it is set on the project at start (unknown → 400 `UNKNOWN_PRESET`),
+  the classification step asks no model, and the brief cannot change it.
+- The Arcade's genres carry no `presetId` yet, on purpose: the classifier also reads the style reel
+  (low-poly 3D → `game3d`), so pinning by genre alone would change which preset some games get. Decide
+  it with G2.
+- Still open from §9.2: `origin.generatorId` on runs (the shell still recognises its runs by the
+  prompt prefix), and style tags written to the moodboard.
+
 ### 9.3 Generators drafted by the model
 
 From the guide's brief and brand, one call proposes a `GeneratorConfig` (precedent:

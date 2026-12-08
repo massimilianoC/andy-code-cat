@@ -68,6 +68,11 @@ export const createBackgroundRunSchema = z.object({
     projectId: z.string().trim().min(1).max(64).optional(),
     /** The uploaded attachments, in that project: the run waits for their analysis before the brief. */
     attachmentAssetIds: z.array(z.string().trim().min(1).max(64)).max(BACKGROUND_RUN_MAX_ATTACHMENTS).optional(),
+    /**
+     * A preset the run is pinned to (a generator's format wheel, docs/specs/KIOSK_MODE.md §9.2):
+     * set on the project at start, and the classification step asks no model. Unknown → 400.
+     */
+    presetId: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{0,59}$/).optional(),
 }).strict().refine((input) => !input.attachmentAssetIds?.length || Boolean(input.projectId), {
     message: "attachmentAssetIds need the projectId they were uploaded to",
     path: ["attachmentAssetIds"],

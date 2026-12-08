@@ -209,6 +209,13 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
     // ── classifying ────────────────────────────────────────────────────────
 
     private async classify({ run }: BackgroundRunStepContext): Promise<Partial<BackgroundRunOutputs>> {
+        // Pinned by the caller (a generator's format wheel): already the project's preset, set and
+        // validated when the run started. Nothing to guess, no model call.
+        if (run.input.presetId) {
+            return {
+                classification: { templateId: run.input.presetId, formatHint: null, confidence: 1, skipped: true, resolvedMode: "website" },
+            };
+        }
         const { result, workSessionId } = await this.deps.classify.execute({
             userId: run.userId,
             projectId: run.projectId,
@@ -286,6 +293,8 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
                 result.draft,
                 { projectName, defaultOutputLanguage: run.input.uiLanguage ?? "en" },
             ),
+            // A pinned preset is the caller's, not the brief's to change.
+            ...(run.input.presetId ? { presetId: run.input.presetId } : {}),
             requestedProviderId: run.input.provider ?? undefined,
             requestedModelId: run.input.model ?? undefined,
             // Same as the launch page: the canonical brief is already the structured output of the
