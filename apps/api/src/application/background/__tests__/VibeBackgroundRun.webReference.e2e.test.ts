@@ -135,9 +135,20 @@ describe("background run with a link in the prompt — copia questo stile", () =
         const { UndiciStaticPageFetcher } = await import("../../../infra/webReference/UndiciStaticPageFetcher");
         const { WebCaptureError } = await import("../../../domain/webReference/WebReference");
         const { ROOT_REFUSAL } = await import("../../../infra/webReference/PuppeteerWebPageCapturer");
-        fixture = await startFixtureServer((_req, res) => {
+        fixture = await startFixtureServer((req, res) => {
+            if (req.url === "/pasticceria.css") {
+                res.writeHead(200, { "content-type": "text/css" });
+                res.end(":root { --brand: #be185d; } body { background: #fdf2f8; color: #3f0d23; font-family: Lato, sans-serif; } h1 { font-family: \"DM Serif Display\", serif; } .btn { background: var(--brand); border-radius: 999px; }");
+                return;
+            }
             res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-            res.end("<!doctype html><html lang=\"it\"><head><title>Studio Rossi</title></head><body><main><h1>Progettiamo spazi</h1></main></body></html>");
+            if (req.url === "/pasticceria") {
+                res.end("<!doctype html><html lang=\"it\"><head><title>Dolce</title><link rel=\"stylesheet\" href=\"/pasticceria.css\"></head><body><main><h1>Dolci di casa</h1><p>Ogni mattina sforniamo cornetti, crostate e biscotti con burro e uova del territorio, come faceva la nonna.</p></main></body></html>");
+            } else if (req.url === "/app") {
+                res.end("<!doctype html><html><head><title>App</title><script src=\"/_next/static/chunks/main.js\"></script></head><body><div id=\"__next\"></div></body></html>");
+            } else {
+                res.end("<!doctype html><html lang=\"it\"><head><title>Studio Rossi</title></head><body><main><h1>Progettiamo spazi</h1></main></body></html>");
+            }
         });
         const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
         const guard = fixtureGuard();
@@ -257,17 +268,39 @@ describe("background run with a link in the prompt — copia questo stile", () =
         expect(foreign.status).toBe(403);
     });
 
-    it("a server that cannot render pages (Chrome refused as root) never fails the run: the link is unreadable", async () => {
+    it("a server that cannot render pages (Chrome refused as root): the run gets static tokens from the site's CSS", async () => {
         captureMode = "root";
-        const link = `${fixture.origin}/altro`;
+        const link = `${fixture.origin}/pasticceria`;
         const res = await request(app).post("/v1/background-runs").set("Authorization", `Bearer ${token(owner)}`)
             .send({ prompt: `Una landing per una pasticceria, stile ${link}`, uiLanguage: "it" });
         stubProvider();
         const run = await runWorkerUntilSettled(res.body.run.id);
         expect(run.error).toBeUndefined();
         expect(run.status).toBe("done");
+        expect(run.webReferences).toEqual([expect.objectContaining({ url: link, status: "ready", reason: null })]);
+        expect(fixture.requests.filter((r) => r.url === "/pasticceria.css")).toHaveLength(1);
+        const brief = bodies.filter((b) => !b.stream && b.system.includes("businessName")).pop();
+        const generation = bodies.filter((b) => b.stream).pop();
+        for (const system of [brief!.system, generation!.system]) {
+            expect(system).toContain("## STYLE REFERENCE (fixture.test)\nInspiration from a public web page, read from its HTML and CSS without rendering it (approximate).");
+            expect(system).toContain("Palette (declared in the site's CSS, approximate): background #fdf2f8");
+            expect(system).toContain("headings \"DM Serif Display\" (serif)");
+        }
+        captureMode = "ok";
+    }, 120_000);
+
+    it("an SPA shell on a server that cannot render it never fails the run: the link is unreadable, and says why", async () => {
+        captureMode = "root";
+        const link = `${fixture.origin}/app`;
+        const res = await request(app).post("/v1/background-runs").set("Authorization", `Bearer ${token(owner)}`)
+            .send({ prompt: `Una landing per una gelateria, stile ${link}`, uiLanguage: "it" });
+        stubProvider();
+        const run = await runWorkerUntilSettled(res.body.run.id);
+        expect(run.error).toBeUndefined();
+        expect(run.status).toBe("done");
         expect(run.webReferences).toEqual([expect.objectContaining({ url: link, status: "unreadable" })]);
-        expect(run.webReferences![0]!.reason).toContain("ask the user for a screenshot");
+        expect(run.webReferences![0]!.reason).toContain("the site is built in JavaScript");
+        expect(fixture.requests.filter((r) => r.url.startsWith("/_next/"))).toHaveLength(0);
         const generation = bodies.filter((b) => b.stream).pop();
         expect(generation?.system).toContain("## STYLE REFERENCE (fixture.test)\nNot available (unreadable)");
         captureMode = "ok";

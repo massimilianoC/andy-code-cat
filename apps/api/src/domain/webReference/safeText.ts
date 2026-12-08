@@ -16,10 +16,17 @@ export function capText(value: unknown, maxChars: number): string {
     return value.replace(CONTROL_CHARS, "").slice(0, maxChars);
 }
 
-/** A font family name: letters, digits, spaces and hyphens, at most 40 chars and 4 words; otherwise "custom". */
+/** Words that belong to an instruction to a model, not to a typeface name. */
+const PROMPT_WORDS = /\b(ignore|disregard|instructions?|prompt|system|assistant|previous|override|jailbreak|reveal|pretend|respond|output)\b/i;
+
+/**
+ * A font family name: letters, digits, spaces and hyphens, at most 40 chars and 4 words, and none of the
+ * words of an instruction to a model; otherwise "custom".
+ */
 export function safeFontFamily(name: string): string {
     const bare = name.trim().replace(/^["']|["']$/g, "").trim();
-    const ok = /^[\p{L}\p{N}][\p{L}\p{N} -]{0,39}$/u.test(bare) && bare.split(/\s+/).length <= 4;
+    const ok = /^[\p{L}\p{N}][\p{L}\p{N} -]{0,39}$/u.test(bare) && bare.split(/\s+/).length <= 4
+        && (GENERIC_FAMILIES.test(bare) || !PROMPT_WORDS.test(bare)); // "system-ui" is a generic family
     return ok ? bare : "custom";
 }
 

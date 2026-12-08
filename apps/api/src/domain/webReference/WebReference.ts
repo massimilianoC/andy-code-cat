@@ -29,6 +29,15 @@ export const WEB_REFERENCE_LIMITS = Object.freeze({
     maxImages: 24,
     /** Budget of the context block per URL. */
     contextBudgetChars: 1_500,
+    /** Static style reading: linked stylesheets (`<link rel=stylesheet>` and one level of `@import`). */
+    maxStylesheets: 8,
+    maxStylesheetBytes: 2 * 1024 * 1024,
+    maxStylesheetTotalBytes: 4 * 1024 * 1024,
+    /** All stylesheet requests of one page, together. */
+    stylesheetsTimeoutMs: 20_000,
+    /** `<style>` blocks and `style=""` attributes read from the HTML. */
+    maxInlineStyleBytes: 512 * 1024,
+    maxStyleAttributes: 500,
 });
 
 export const STYLE_READER_USER_AGENT = "AndyCodeCat-StyleReader/1.0 (+https://github.com/massimilianoC/andy-code-cat)";
@@ -50,9 +59,23 @@ export interface StaticPageResponse {
     status: number;
     contentType: string;
     headers: Record<string, string>;
-    /** Decoded body (HTML pages only; for an error status, the beginning of the body). */
+    /**
+     * Decoded body: the HTML of a page, the CSS of a stylesheet (`as: "stylesheet"`); for an error
+     * status, the beginning of the body (pages) or nothing (stylesheets).
+     */
     html: string;
     bytes: number;
+}
+
+export interface StaticFetchOptions {
+    signal?: AbortSignal;
+    /**
+     * What is expected: a web page (default; text/html or xhtml) or a stylesheet (text/css only).
+     * Both go through the same guard, pinning and redirect re-check.
+     */
+    as?: "page" | "stylesheet";
+    /** Body cap for a stylesheet (≤ maxStylesheetBytes). */
+    maxBytes?: number;
 }
 
 export type WebFetchErrorCode =
@@ -74,7 +97,7 @@ export class WebFetchError extends Error {
 
 export interface StaticPageFetcher {
     /** Throws WebFetchError. A non-2xx HTML status is returned, not thrown (the caller classifies it). */
-    fetch(url: string, options?: { signal?: AbortSignal }): Promise<StaticPageResponse>;
+    fetch(url: string, options?: StaticFetchOptions): Promise<StaticPageResponse>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -239,6 +262,12 @@ export interface PaletteColor {
 }
 
 export interface StyleTokens {
+    /**
+     * `rendered`: measured in a browser (computed styles, painted area). `static`: read from the HTML
+     * and the CSS the site declares, without running it (approximate). Readings stored before this
+     * field existed are rendered ones.
+     */
+    source?: "static" | "rendered";
     theme: "light" | "dark";
     palette: {
         background: string | null;
@@ -306,6 +335,32 @@ export interface WebReferenceResult {
         startedAt: string;
         durationMs: number;
         staticFetch: { status: number; finalUrl: string; contentType: string; bytes: number; redirects: string[] } | null;
+        /** The static style reading (HTML + linked CSS), when the page was fetched. */
+        staticStyles?: StaticStylesTrace | null;
         capture: CaptureTrace | null;
+        /** Why the browser capture did not run or failed, when the static reading was used instead. */
+        captureError?: string | null;
     };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Static style reading (no browser): the HTML and the CSS it links, never executed
+// ---------------------------------------------------------------------------------------------
+
+/** Frameworks recognised from `<script src>` names and HTML markers only (no script is downloaded). */
+export const FRAMEWORK_HINTS = ["next", "nuxt", "react", "vue", "angular", "svelte", "astro", "gatsby", "tailwind", "wordpress", "shopify", "wix", "squarespace"] as const;
+export type FrameworkHint = (typeof FRAMEWORK_HINTS)[number];
+
+export interface StaticStylesTrace {
+    /** Stylesheets read, in order (URL and bytes). */
+    stylesheets: Array<{ url: string; bytes: number }>;
+    /** Stylesheets not read, with the reason (refused by the guard, too large, not CSS, over the cap…; ≤ 12). */
+    skipped: Array<{ url: string; reason: string }>;
+    inlineStyleBytes: number;
+    styleAttributes: number;
+    frameworkHints: FrameworkHint[];
+    /** The HTML is an empty shell filled by JavaScript (little visible text, an app root, scripts). */
+    javascriptShell: boolean;
+    /** The static reading gave usable tokens. */
+    usable: boolean;
 }
