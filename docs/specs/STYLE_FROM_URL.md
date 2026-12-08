@@ -33,7 +33,9 @@ Same engine, two consumers.
 All work runs in the worker, never inside an HTTP request.
 
 1. **URL guard** (§4). Up to 4 URLs per request. MVP: only the pasted pages, no crawling.
-2. **Capture**, per URL, in a fresh incognito browser context:
+2. **Static fetch first** (pinned-IP HTTP client, §4): meta, `lang`, nav links, main text for the
+   tone. It is cheap, and it detects a bot wall or a block before the browser starts.
+3. **Capture**, per URL, in a fresh incognito browser context with no persistent cookies:
    - screenshots: desktop 1440×900 (first view + full page capped at ~4000 px), mobile 390×844;
    - computed styles read in the page:
      - colours by area (backgrounds, text, buttons and links = accents);
@@ -45,15 +47,24 @@ All work runs in the worker, never inside an HTTP request.
    - structure outline: landmarks and the sequence of sections (header, hero, features, testimonials,
      pricing, CTA, footer), from the cleaned DOM — an outline, never the HTML itself;
    - text sample for the tone (~1,500 chars of main content).
-3. **Deterministic tokens** (no LLM): palette (CSS colours weighted by area, cross-checked with the
+   Before measuring and shooting (llmserver's pitfalls):
+   - **cookie walls:** remove or hide the overlays with CSS;
+   - **lazy loading:** scroll programmatically, then wait for network idle, with a cap;
+   - **late web fonts:** wait for `document.fonts.ready`;
+   - **an SPA with an empty static DOM:** rendering is what fixes it.
+   **Bot walls / Cloudflare challenges are never bypassed:** the result is "sito non leggibile
+   automaticamente", and the user is asked for a screenshot or an upload instead.
+4. **Deterministic tokens** (no LLM): palette (CSS colours weighted by area, cross-checked with the
    screenshot pixels), font pairing, radius/spacing scale → JSON `styleTokens`.
-4. **One vision call** per URL: screenshots + tokens + outline → the **style card**:
+5. **One vision call** per URL: screenshots + tokens + outline → the **style card**:
    - ≤ 300 words: mood, layout patterns, typography, imagery, density, tone of voice, do/don't;
    - moodboard tags mapped to the existing taxonomy.
-   Same task setting and cost ledger as the image analysis.
-5. **Store** on the `url_reference` asset (extract once): screenshots as derived files, `styleTokens`,
-   style card as `renderedFragment`, status pending → ready/failed. A re-fetch is an explicit button.
-6. **Use:**
+   Same task setting and cost ledger as the image analysis. **Colours always come from the DOM**: a
+   vision model gets hex values wrong, so it only describes layout, hierarchy and components.
+6. **Store** on the `url_reference` asset (extract once): screenshots as derived files, `styleTokens`,
+   style card as `renderedFragment`, status pending → ready/failed. A re-fetch is an explicit button;
+   identical normalised URLs reuse the capture for 24 h (hash cache).
+7. **Use:**
    - **Vibe:** the card enters the generation as inspiration context;
    - **Brand page:** tokens and card become a *proposal* of brand assets, and the user accepts item by
      item with a policy (palette `must_use`, font `prefer`…).
@@ -77,15 +88,25 @@ headless browser resolves DNS and follows sub-requests by itself.
   blocked by firewall. The worker sends it a job and gets files back.
 - **Guard in code (always, also as a second layer):**
   - only `http`/`https`, ports 80/443, no credentials in the URL;
-  - DNS resolved and every address checked (IPv4 and IPv6 private ranges), redirects ≤ 3, each hop
-    re-checked;
+  - DNS: every A/AAAA record checked (private, loopback, link-local, 169.254/16, ULA, IPv4-mapped
+    IPv6), redirects followed by hand (≤ 5), each hop re-checked;
+  - **DNS rebinding:** the HTTP client connects to the IP that was validated (a pinned lookup, as
+    llmServer's `web-url-fetch.service.ts` does with undici). The browser cannot be pinned the same way,
+    so it goes through an egress proxy applying the same rules (or `--host-resolver-rules`), and runs in
+    the isolated container;
   - Puppeteer request interception: every sub-request checked; downloads, WebSocket, `file:` and
     `data:` navigations blocked;
-  - limits: 15 s navigation, 5 MB HTML, 25 MB total transfer, 30 s per URL, images only for the
-    screenshot.
-- **Identity:** honest user agent `AndyCodeCat-StyleReader/1.0`. Fetches are one user's explicit
-  request (like opening the page in a browser), not crawling: robots.txt is not a gate for the MVP, but
-  is respected for any later multi-page follow.
+  - limits:
+    - 15 s navigation (clamped 2–60 s), 30 s per URL;
+    - 10 MB per response, 64 KB of headers, 25 MB total transfer;
+    - only allowed content types;
+    - images only for the screenshot;
+  - 1 request per second per host.
+- **Identity:** an honest, generic user agent with an info URL (`AndyCodeCat-StyleReader/1.0 (+…)`).
+  Pasted pages are one user's explicit request (like opening the page in a browser). robots.txt is
+  respected as a courtesy, and always for the multi-page follow.
+- **Reuse:** llmServer's SSRF guard (`src/common/services/web-url-fetch.service.ts`) is AGPL-3.0 like
+  this repository: it can be adapted here, crediting its origin.
 - **Rate:** per-user limit (e.g. 20 URLs/day), one job at a time per user.
 
 ## 5. Copying a style vs copying a site
@@ -121,7 +142,7 @@ The existing brand UI is the base; nothing becomes brand without the user's clic
 | U1 | Capture service + deterministic tokens + outline, tested on local fixture pages | 2–3 d |
 | U2 | `url_reference` enrichment (vision style card, ledger), Vibe chips, run wait, Layer D | 2–3 d |
 | U3 | Brand page: proposal → brand assets (user scope and guide project) | 3 d |
-| U4 | Multi-page (nav links, ≤ 3, robots.txt), refresh, cache | 1–2 d |
+| U4 | Multi-page: home + 2–4 pages from the main nav (same origin, one per template; sitemap only to pick different page types), refresh | 1–2 d |
 
 U3 pairs with kiosk G2: the guide project's brand is exactly what the Brand page writes.
 
@@ -134,7 +155,15 @@ U3 pairs with kiosk G2: the guide project's brand is exactly what the Brand page
    only for the first tests on localhost?
 5. Cost: one vision call per URL (estimate €0.01–0.03), charged to the user like the image analysis?
 
-## 9. Input from llmserver
+## 9. Input from llmserver (2026-12-08)
 
-Pending: tips on fetch/cleaning, SSRF, page selection, visual extraction, caching and reusable
-services were asked to the llmserver session on 2026-12-08.
+Integrated above. In short:
+- llmServer does no crawling: it prefers structured sources (sitemap, REST, Markdown export), and for
+  single URLs uses a static fetch (undici, no JS). Headless is needed here anyway, because a style
+  needs computed styles and screenshots.
+- Pitfalls: SPA, cookie walls, lazy loading, late fonts, bot walls (§3). Never bypass a bot wall.
+- SSRF with a pinned IP and an egress proxy for the browser (§4).
+- 3–5 pages are enough for a style; home and "chi siamo" are enough for the tone (U4).
+- Colours from the DOM, the vision model only for the description (§3).
+- Cache 24 h, 1 req/s per host, no persistent cookies.
+- No rendering or screenshot endpoint exists in the llm-runtime: the capture is ours.
