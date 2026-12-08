@@ -21,6 +21,7 @@
     "local:dev:down": "docker compose down",
     "local:dev:logs": "docker compose logs -f --tail=100",
     "local:dev:restart:api": "docker compose up -d --no-deps api",
+    "local:dev:webcapture": "docker compose -f docker-compose.yml -f docker-compose.webcapture.yml up -d --no-deps api worker",
     "_comment_local_deploy": "--- LOCAL DEPLOY TEST (docker-compose.deploy.yml) — prod builds, named volumes ---",
     "local:up": "docker compose -f docker-compose.deploy.yml up -d",
     "local:down": "docker compose -f docker-compose.deploy.yml down",
