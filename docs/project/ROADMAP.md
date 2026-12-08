@@ -388,6 +388,14 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   (Batocera wiki "Themes"; RetroPie `es-theme-pixel`; "Art Book Next" for RetroPie/Batocera/ES-DE);
   NES.css (MIT, CSS only; its pixel icons are Nintendo-owned, so not reusable; Press Start 2P covers
   Latin only). Constraint: own art and names only, no recreation of an existing console UI.
+- TODO (owner 2026-12-08): **style card and usable brand images.** Brief, style and brand as one
+  card filled by reels like "Sorprendimi" (Hub, Expert "Nuovo" with an overlay tutorial, Guided, Vibe
+  automatic, Arcade), at the levels platform → organisation → account → guide → project, replacing the
+  onboarding questionnaire. Verified gap: a logo or a character PNG is not used in generations today
+  (brand images enter as authenticated URLs; uploads are never listed; `project_asset` media is
+  downgraded to stock). Analysis and phases S1–S6:
+  [STYLE_CARD_AND_BRAND_ASSETS.md](../specs/STYLE_CARD_AND_BRAND_ASSETS.md) — S1–S2 (usable logos and
+  characters, guide inheritance) first.
 - TODO (owner 2026-12-08): **one modular prompt pipeline.** Measured in
   [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md): only the generation family uses the layer
   composer; classify, prefill, proposal, optimize, didactic, image prompts, enrichment and template
