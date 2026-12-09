@@ -12,7 +12,7 @@
  *   POST /v1/kiosks/:slug/runs                                 "Nuovo gioco" (editors and owner)
  *   GET|POST            /v1/users/me/kiosks                    the owner's kiosks
  *   GET|PATCH|DELETE    /v1/users/me/kiosks/:kioskId
- *   POST                /v1/users/me/kiosks/:kioskId/pending/:projectId/approve|reject
+ *   POST                /v1/users/me/kiosks/:kioskId/pending/:itemId/approve|reject
  *                                                              the approval queue of guest creations
  *
  * The score route is the anonymous form-submit stack (publishedFormSubmitRoutes.ts) applied to one
@@ -381,7 +381,7 @@ export function createKioskRoutes(): Router {
     // A malformed project id names nothing waiting: the same 404 as an id that is not queued.
     const approval = (action: "approvePending" | "rejectPending") => async (req: RequestWithContext, res: Response, next: NextFunction) => {
         try {
-            const projectId = String(req.params.projectId);
+            const projectId = String(req.params.itemId);
             if (!PROJECT_ID_RE.test(projectId)) {
                 res.status(404).json({ error: "Not waiting for approval in this kiosk", code: "KIOSK_PENDING_NOT_FOUND" });
                 return;
@@ -391,8 +391,8 @@ export function createKioskRoutes(): Router {
             next(error);
         }
     };
-    router.post("/users/me/kiosks/:kioskId/pending/:projectId/approve", writeLimiter, authMiddleware, approval("approvePending"));
-    router.post("/users/me/kiosks/:kioskId/pending/:projectId/reject", writeLimiter, authMiddleware, approval("rejectPending"));
+    router.post("/users/me/kiosks/:kioskId/pending/:itemId/approve", writeLimiter, authMiddleware, approval("approvePending"));
+    router.post("/users/me/kiosks/:kioskId/pending/:itemId/reject", writeLimiter, authMiddleware, approval("rejectPending"));
 
     return router;
 }

@@ -392,7 +392,7 @@ owner.
     original: a reel off leaves the copy and its sentences leave the template lines (the rest of a
     line stays); the format reel stays on; at most `KIOSK_MAX_REELS_ON` reels on; one option at least;
     a locked option stays on. A copy whose id is not in the library cannot be edited (none exist yet).
-  - **Approval API:** `POST /v1/users/me/kiosks/:kioskId/pending/:projectId/approve` moves the id from
+  - **Approval API:** `POST /v1/users/me/kiosks/:kioskId/pending/:itemId/approve` (`:itemId`, not `:projectId`: that name marks the project-sandboxed routes, `projectPathScope.e2e`) moves the id from
     `pendingItemIds` to the end of `itemIds` in one conditional write (`$pull` + `$addToSet`, only
     while queued and below `KIOSK_MAX_ITEMS`: `KIOSK_SHELF_FULL` 409); the project must still be a live
     project of the owner (`KIOSK_ITEM_INVALID` 400). `…/reject` only takes it off the queue. Unknown or
