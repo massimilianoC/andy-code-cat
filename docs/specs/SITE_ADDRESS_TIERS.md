@@ -1,6 +1,6 @@
 # Site Address Tiers: Nickname, Folders and Dedicated Labels
 
-**Status:** Proposal (2026-12-09). Nothing built.
+**Status:** Planned: owner decisions in §4 (2026-12-09). Nothing built.
 **Risk tier:** high (public addresses of every site, SEO, slug namespace, entitlements).
 **Related:** [SEO_PUBLISHED_SITES.md](SEO_PUBLISHED_SITES.md) (one indexed address per site, the
 resolver `sitePublicationAddress`), [SERVICE_PLANS_AND_PAYMENTS.md](SERVICE_PLANS_AND_PAYMENTS.md)
@@ -91,16 +91,42 @@ and the downgrade/301 take about 2 days.
   re-rendered (existing path).
 - **Staging:** the instance-wide noindex applies.
 
-## 4. Open decisions
+## 4. Decisions (owner, 2026-12-09)
 
-1. Is the nickname free and part of the account? (recommended: yes)
-2. T0 without a nickname: do we allow it (`<d>/s/{id}/`), or must the nickname be chosen at the first
-   publication? (recommended: require the nickname on premium editions; allow T0 on the mass-market
-   edition)
-3. Customer index page at `{nick}.<d>/`: an automatic list of their public sites, or 404 by default?
-   (recommended: the list, opt-out)
-4. How long a nickname and a lapsed T2 label are held before release. (recommended: 60 days)
-5. Kiosks under the nickname by default? (recommended: yes)
+1. **Two modes, one switch per installation:** `PlatformConfig.publicSites.addressMode`, set by the
+   superadmin and seeded by the installer.
+   - **`nickname`** (andysite.app): every account reserves its nickname at signup. A site is a
+     folder `{nick}.<d>/{slug}/`, and so is a kiosk (`{nick}.<d>/k/{slug}`). This is T1. T0 random
+     folders are not needed.
+   - **`site-label`** (sitowebinun.click, and every installation until it switches): today's
+     behaviour. The project reserves its own third level `{slug}.<d>`. This is T2.
+   - Existing sites keep their third level when an installation switches to `nickname`, with no
+     migration.
+2. **Nickname at signup, exclusive.**
+   - On Andy the nickname belongs to the user; on Grrag the same rule applies to the organisation.
+   - A user who wants another nickname opens another account. Grouping accounts comes later (see 6).
+3. **Protection against takeover.**
+   - A nickname is never reassigned while its account exists, including a soft-deleted account in its
+     restore window. That account's sites answer 410, not someone else's content.
+   - After the final deletion, the name is quarantined for 12 months before it can be taken again,
+     so old links and QR codes never lead to a stranger. The superadmin can release a name earlier,
+     and every release is logged.
+   - Look-alike and reserved labels are refused (the existing list).
+4. **Protection against bot squatting.**
+   - A nickname is held for only 24 h until the e-mail is verified, then released.
+   - Signups are rate-limited per IP and per network, behind a captcha, with a disposable-domain
+     blocklist.
+   - An account that never verifies, or never publishes within N days, loses its nickname. The
+     installation sets N; about 60 days is proposed.
+   - These rules come from the shared signup/anti-abuse module (§5).
+5. **Dedicated third level (T2) on a `nickname` installation:** a paid add-on, later, to be evaluated.
+6. **Later, not now:** one person with several nicknames, either by grouping accounts (an organisation
+   or workspace with several nicknames, aligned with Grrag's organisations) or through a third-level
+   manager in the user's dashboard and in the superadmin. Until then: one account, one nickname. The
+   superadmin can rename or release a name.
+
+**Still open:** the customer index page at `{nick}.<d>/`, a list of their public sites or a 404
+(recommended: the list, opt-out); and the value of N.
 
 ## 5. Shared with Grrag (llmserver, 2026-12-09)
 
