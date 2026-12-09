@@ -32,7 +32,7 @@ Read in this order before making changes:
 | Document | Description |
 | --- | --- |
 | [docs/architecture/PROMPT_FLOW_MAP.md](architecture/PROMPT_FLOW_MAP.md) | Every LLM call path measured from the code (2026-12-08): routing, model choice, layers per flow, divergences, and the plan to one modular pipeline |
-| [docs/architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) | Account, cost and payments module architecture (proposal 2026-12-09): one measured cost (micro-USD), one rate card (pay or local), one FX, integer money, one provider gateway, spend session with live meter and stop; duplicates resolved; phases C0–C3 |
+| [docs/architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) | Account, cost and payments module architecture (planned 2026-12-09, local first): one row per provider attempt, integer money, versioned rate card, spend modes and wallet, live meter and stop, Stripe top-ups, statements, flat-rate invoices; phases C0–C5 |
 | [docs/architecture/DATA_MODEL.md](architecture/DATA_MODEL.md) | The MongoDB collections by area, with their repository and specification (kept in sync by a test) |
 | [docs/architecture/BOOTSTRAP_ARCHITECTURE.md](architecture/BOOTSTRAP_ARCHITECTURE.md) | Current implementation shape: services, route surface, frontend modes, media/storage, and governance baseline |
 | [docs/architecture/PLATFORM_CAPABILITY_RUNTIME.md](architecture/PLATFORM_CAPABILITY_RUNTIME.md) | Declarative capability boundary, runtimePlan registry, separate browser assets, generated-JS gate, and mailto privacy contract |
