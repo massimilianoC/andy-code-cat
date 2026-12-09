@@ -1207,6 +1207,8 @@ invoicing API (Fatture in Cloud or Aruba, to be chosen).
 
 ## 11. Andy as a client of the shared payments service (SP4-pay, owner 2026-12-09)
 
+Module structure, units and the duplicates resolved: [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) (phases C0–C3; SP4-pay = C3). §3.3 and §4.0 (rate card in Andy, consumption = `totalEur`) are superseded by it.
+
 **Decided:**
 - **Stripe** collects the money. **pay** (an in-house service in front of the ledger) is the only API
   the apps call; the ledger behind it is Lago, with an in-house Postgres ledger as plan B. Andy does not
