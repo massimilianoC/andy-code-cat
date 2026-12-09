@@ -98,7 +98,7 @@ and the downgrade/301 take about 2 days.
    - **`nickname`** (andysite.app): every account reserves its nickname at signup. A site is a
      folder `{nick}.<d>/{slug}/`, and so is a kiosk (`{nick}.<d>/k/{slug}`). This is T1. T0 random
      folders are not needed.
-   - **`site-label`** (sitowebinun.click, and every installation until it switches): today's
+   - **`site-label`** (a second, mass-market installation, and every installation until it switches): today's
      behaviour. The project reserves its own third level `{slug}.<d>`. This is T2.
    - Existing sites keep their third level when an installation switches to `nickname`, with no
      migration.
