@@ -93,9 +93,11 @@ On a fresh deployment (empty database) there is no superadmin account. Register 
 `/register`, then verify and promote it with `mongosh` as shown below. `install.sh` prints the
 one-line version of this command at the end of its output.
 
-No verification e-mail is sent. With `AUTH_BYPASS_EMAIL_VERIFICATION=false` (the `install.sh`
-default) an account can log in only once it is marked verified — by the command below for the
-first superadmin, and in `/admin/users` for everyone after that.
+E-mail verification is on by default (Admin → Configurazione). With `MAIL_TRANSPORT=smtp`
+configured, a new account receives a verification link; without a mail transport nothing is sent
+and an account can log in only once it is marked verified — by the command below for the first
+superadmin, and in `/admin/users` for everyone after that. `AUTH_BYPASS_EMAIL_VERIFICATION=true` is
+a development override only.
 
 A guided `/install` wizard is specified in
 [docs/specs/FIRST_INSTALL_SETUP_SPEC.md](../specs/FIRST_INSTALL_SETUP_SPEC.md) but is not

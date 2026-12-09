@@ -178,8 +178,11 @@ starved by reports or notices.
 - **Priorities.** Every kind has an explicit priority in `EMAIL_TYPE_PRIORITY`
   (`packages/contracts/src/emailLog.ts`), next to the one list of kinds (`EMAIL_TYPES`); a kind
   without a priority does not compile and fails the contract test.
-  - `critical`: verification, one-time codes, password reset, account security. *No such kind is
-    queued yet* (sign-up verification is done by a superadmin today); the tier is ready for them.
+  - `critical`: verification, one-time codes, password reset, account security:
+    `account_verify_email`, `account_signup_existing`, `account_password_reset`,
+    `account_password_changed` (SERVICE_PLANS_AND_PAYMENTS.md SP1). A mail carrying a token stores
+    `secretExpiresAt`: its body is removed when handed over and on final failure (no manual retry),
+    and once the token has expired it becomes `expired` instead of being sent.
   - `transactional`: `form_owner_notice` (owner's notice of a form submission); approval notices
     when they exist.
   - `bulk`: `cost_statement_closed` (monthly statement link); reports and digests.

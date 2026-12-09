@@ -11,7 +11,8 @@ stored, not enforced), [KIOSK_MODE.md](KIOSK_MODE.md) (guest spending cap per ki
 The first adopters use Andy without any way to top up a budget. Their spending has to be charged
 **after the fact, once a month**, from a statement both sides can check. Today Andy shows live
 totals (Spesa AI, Consumi, project analytics) but has no closed period, no statement, no spend
-mode and no alert: `UserLimits.maxMonthlyCostEur` is stored and never enforced.
+mode and no alert. `UserLimits` has no monthly cost cap yet: `maxMonthlyCostEur` is proposed in
+COST_TRANSACTION_LEDGER_SPEC.md §8 and added with SERVICE_PLANS_AND_PAYMENTS.md SP3.
 
 ## 2. What already exists (reused, not rebuilt)
 

@@ -40,21 +40,20 @@ Goals:
 - The web app opens a mandatory password change dialog for those users.
 - After a successful password change, all sessions are revoked and the user must sign in again.
 
-## Email Verification Rollout
+## Email Verification and Password Reset (SP1)
 
-The email verification model exists, but the runtime bypass remains intentional until delivery infrastructure is ready.
+Built as phase SP1 of [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md) §2
+("SP1 as built" lists every endpoint, limit and code).
 
-Current state:
-
-- `AUTH_BYPASS_EMAIL_VERIFICATION=true` keeps bootstrap and production stable while delivery is not hardened.
-- The login and refresh flows already enforce email verification when the bypass is disabled.
-
-Recommended production rollout:
-
-1. Implement trusted email delivery with retry handling and audit logging.
-2. Add verification token issuance, storage, expiry, and resend throttling.
-3. Add operational monitoring for send failures and bounce/reject conditions.
-4. Switch `AUTH_BYPASS_EMAIL_VERIFICATION=false` only after the end-to-end flow is validated.
+- `PlatformConfig.emailVerificationRequired` is the switch read by login and refresh (default on for
+  a new installation). `AUTH_BYPASS_EMAIL_VERIFICATION=true` is a development override only.
+- Sign-up sends a verification link; `/register/verify` posts it; the sign-in page offers "Invia di
+  nuovo" to an unverified account. "Password dimenticata?" leads to `/login/forgot` and the e-mailed
+  link to `/login/reset`.
+- The e-mails are `critical` under the daily cap (PROJECT_HUB_SPEC.md §6.1) and need
+  `MAIL_TRANSPORT=smtp`; without it the superadmin verifies accounts by hand in `/admin/users`.
+- A password reset, a password change and a superadmin password reset revoke every session and every
+  access token issued before them (`User.sessionsRevokedAt`, checked by `authMiddleware`).
 
 ## API Contract Summary
 
@@ -69,6 +68,10 @@ Response includes:
 - `projects` (may be empty: a new account owns no project until it starts one from Vibe or a template)
 - `requiresPasswordChange`
 - `emailVerificationRequired`
+
+Refusals after a correct password: 403 `ACCOUNT_SUSPENDED` (blocked, no tokens) and 403
+`EMAIL_NOT_VERIFIED` (while verification is required). An unknown address and a wrong password get
+the same 401, in the same time.
 
 A login is not bound to a project. Project-scoped requests carry `x-project-id`, verified by the
 sandbox middleware on every call.

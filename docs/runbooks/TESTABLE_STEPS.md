@@ -18,7 +18,9 @@
 ### Step 2 - Register
 
 - `POST /v1/auth/register` — body: email, password, firstName, lastName
-- Expected: `201 { user }` (no project is created; the first one comes from Vibe or a template)
+- Expected: `202 { accepted: true }` for a new and a known address alike (no project is created; the
+  first one comes from Vibe or a template). With verification on, confirm the address from the
+  e-mailed link (`/register/verify#t=…`) or as superadmin before Step 3.
 
 ### Step 3 - Login
 
