@@ -1,8 +1,13 @@
 import { adminUpdateUserProfileSchema } from "@andy-code-cat/contracts";
+import type { AuthTokens } from "../../auth/AuthTokens";
 import type { UserRepository } from "../../../domain/repositories/UserRepository";
 
 export class UpdateUserProfile {
-    constructor(private readonly userRepository: UserRepository) { }
+    constructor(
+        private readonly userRepository: UserRepository,
+        /** Verification and reset links mailed to the old address die with an address change. */
+        private readonly authTokens?: Pick<AuthTokens, "voidUnused">,
+    ) { }
 
     async execute(targetUserId: string, rawInput: unknown) {
         const input = adminUpdateUserProfileSchema.parse(rawInput);
@@ -31,6 +36,9 @@ export class UpdateUserProfile {
 
         if (!updated) {
             throw Object.assign(new Error("Failed to update user profile"), { statusCode: 500 });
+        }
+        if (normalizedEmail && normalizedEmail !== user.email) {
+            await this.authTokens?.voidUnused(targetUserId);
         }
 
         return {

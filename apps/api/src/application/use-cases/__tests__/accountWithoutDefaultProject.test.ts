@@ -40,7 +40,7 @@ describe("an account without a default project", () => {
         const result = await new RegisterUser(userRepository).execute({ email: "new@example.com", password: PASSWORD });
 
         expect(create).toHaveBeenCalledTimes(1);
-        expect(result.user.email).toBe("new@example.com");
+        expect(result).toEqual({ accepted: true });
         expect(result).not.toHaveProperty("defaultProject");
     });
 

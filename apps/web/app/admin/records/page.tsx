@@ -27,6 +27,7 @@ const STATUS_VARIANT: Record<EmailLogEntryDto["status"], "success" | "secondary"
     queued: "secondary",
     sending: "outline",
     failed: "destructive",
+    expired: "outline",
 };
 
 function when(iso?: string): string {
@@ -121,6 +122,7 @@ function EmailLogPanel() {
                         <option value="sending">{t("adminPages.records.emails.status.sending")}</option>
                         <option value="sent">{t("adminPages.records.emails.status.sent")}</option>
                         <option value="failed">{t("adminPages.records.emails.status.failed")}</option>
+                        <option value="expired">{t("adminPages.records.emails.status.expired")}</option>
                     </select>
                 </div>
                 <div className="flex flex-col gap-1">

@@ -40,5 +40,16 @@ export interface User {
     llmPreferences?: UserLlmPreferences;
     /** Lifetime total tokens consumed via LLM calls (integer, accumulated). */
     tokensConsumedLifetime?: number;
+    /**
+     * Raised by one on every revocation (password reset or change, admin reset, block). Access and
+     * refresh tokens carry the version they were issued under (`tv` claim) and are refused once it
+     * differs, so a stolen token does not outlive the revocation by up to its TTL. Absent means 0.
+     */
+    tokenVersion?: number;
     createdAt: Date;
+}
+
+/** The version a token must carry to be accepted for this account (absent counts as 0). */
+export function currentTokenVersion(user: Pick<User, "tokenVersion">): number {
+    return user.tokenVersion ?? 0;
 }

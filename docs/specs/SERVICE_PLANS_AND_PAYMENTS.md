@@ -1,6 +1,7 @@
 # Service Plans, Limits and Payments
 
-**Status:** Proposal (2026-12-09). Nothing in this document is built yet; §1 describes the code as it is.
+**Status:** Proposal (2026-12-09). **SP1 built 2026-12-09** (§2.6 "SP1 as built"); SP2–SP6 are not
+built. §1 describes the code as it was before SP1.
 **Risk tier:** critical (authentication, account security, payments, secrets, paid provider calls;
 AGENTS.md "Proportional Spec-First Delivery").
 **Takes over:** the plan and limit enforcement left open in [SUPER_ADMIN_SPEC.md](SUPER_ADMIN_SPEC.md)
@@ -33,7 +34,9 @@ open-source site. Real domains, prices and keys are kept out of this repository.
 3. **First adopters are charged monthly from the statements** (MONTHLY_BILLING B1), no top-up yet.
    Account blocking exists and is reused (§5.5 explains how a billing hold differs from an abuse block).
 
-## 1. What exists today (verified in code, develop 2026-12-09)
+## 1. What existed before SP1 (verified in code, develop 2026-12-09)
+
+The account findings below are fixed by SP1 (§2.6); the rest still holds.
 
 **Accounts.** `RegisterUser` creates the account with `emailVerified = AUTH_BYPASS_EMAIL_VERIFICATION`
 and answers **409 "Email already in use"** for a known address (an enumeration oracle). No e-mail is sent:
@@ -77,7 +80,7 @@ needs it too. The e-mails are new kinds in `EMAIL_TYPES`, all `critical`.
 
 ### 2.1 Tokens
 
-One collection `auth_tokens { userId, purpose, tokenHash, expiresAt, usedAt?, attempts, createdAt }`,
+One collection `auth_tokens { userId, purpose, tokenHash, emailHash, expiresAt, usedAt?, attempts, createdAt }`,
 TTL index on `expiresAt`. Purposes: `verify_email` (24 h), `password_reset` (30 min), `login_otp`
 (10 min). A link token is 32 random bytes (base64url), stored as sha256; an OTP is 6 digits stored as
 HMAC-SHA256 with a server key (a plain hash of 6 digits is reversible by enumeration). Single use; a new
@@ -143,6 +146,89 @@ computes a dummy hash for an unknown address so the timing matches; `LoginUser` 
 before issuing tokens. A honeypot field on the register form (as the form and kiosk routes do);
 a challenge provider (captcha) only as an adapter, off by default, if abuse appears. Known limit, as
 elsewhere: in-memory counters assume one API instance.
+
+### 2.6 SP1 as built (2026-12-09)
+
+**Endpoints** (`presentation/http/routes/authRoutes.ts`; schemas in `packages/contracts/src/auth.ts`):
+
+| Endpoint | Answer | Limits (`AUTH_RATE_LIMITS`) |
+|---|---|---|
+| `POST /v1/auth/register` | always **202** `{ accepted: true }` (was 201 `{ user }` / 409); 403 while `registrationOpen` is false | 10 per IP per hour (unchanged) |
+| `POST /v1/auth/verify-email { token }` | 200 `{ verified: true }`; 400 `TOKEN_INVALID` | `tokenChecksPerIp` 30 per 15 min |
+| `POST /v1/auth/verify-email/resend { email }` | always 202 `{ accepted: true }`, answered before the lookup (the work runs after the answer) | `accountMailsPerEmail` 3 and `accountMailsPerIp` 10 per hour, own counters |
+| `POST /v1/auth/password-reset/request { email }` | always 202 `{ accepted: true }`, answered before the lookup | 3 per address and 10 per IP per hour, own counters |
+| `POST /v1/auth/password-reset/confirm { token, newPassword }` | 200 `{ reauthRequired: true }`; 400 `TOKEN_INVALID`; 400 `VALIDATION_ERROR` for a weak password (the link stays usable) | 30 per IP per 15 min |
+| `POST /v1/auth/login` | as before; 403 `ACCOUNT_SUSPENDED` for a blocked account (no tokens, no session); 403 `EMAIL_NOT_VERIFIED` with an Italian `userMessage` | as before |
+| `POST /v1/auth/refresh` | 403 `ACCOUNT_SUSPENDED` / `EMAIL_NOT_VERIFIED` (codes added); 401 `SESSION_REVOKED` for a token older than the account's last revocation | as before |
+
+**Tokens.** `auth_tokens` (`MongoAuthTokenRepository`, indexes ensured at boot: unique `tokenHash`,
+`userId+purpose`, unique partial `slot`, TTL on `expiresAt`) with purposes `verify_email` (24 h) and
+`password_reset` (30 min) (`AUTH_TOKEN_TTL_MS`); `login_otp` comes with SP2. `AuthTokens`
+(application/auth) issues 32 random bytes in base64url and stores the sha256 only. Issuing is atomic:
+the account's one unused token of a purpose holds the `slot` `<userId>:<purpose>` (unique), and a new
+issue is one upsert on it, so concurrent issues leave exactly one usable token; using a token removes
+its slot. Consuming is atomic too (`findOneAndUpdate` on unused and unexpired: two concurrent uses, one
+wins). Each token stores `emailHash`, the hash of the address it was mailed to, and is refused when the
+account's address differs at use; a superadmin address change (`UpdateUserProfile`) also deletes the
+account's unused tokens.
+
+**E-mails** (`application/auth/AccountEmails.ts`, Italian text, all `critical` in
+`EMAIL_TYPE_PRIORITY`): `account_verify_email`, `account_signup_existing` (at most one per address per
+24 h, counted on the outbox), `account_password_reset`, `account_password_changed`. Links go to the
+web app origin: the first https origin of `CORS_ORIGIN`, else its first http origin, else
+`PUBLIC_API_BASE_URL` (`accountAppOrigin`, `composition/composeAccount.ts`); pages `/register/verify`,
+`/login/forgot`, `/login/reset` (`ACCOUNT_LINK_PATHS`). The outbox idempotency key names the token
+record, never the token. Without `MAIL_TRANSPORT=smtp` no token is issued and nothing is queued: the
+superadmin's manual verification (`PATCH /v1/admin/users/:userId/profile { emailVerified }`) is the way
+in, as before.
+
+**Mail hygiene.** Outbox items carrying a token store `secretExpiresAt`. The body is removed when the
+item is handed over (as every item) and on final failure (`markFailed` with no retry; `requeueFailed`
+then refuses it). The drainer turns every queued item past its `secretExpiresAt` into the new status
+**`expired`** (body removed, no daily-cap slot taken) at each tick and when it claims one; the
+superadmin's e-mail log filters and labels it. Nothing logs a token (asserted over the end-to-end test run).
+
+**Enumeration and timing.** Registration hashes the password before looking the address up, on every
+path, and a honeypot field (`hp`, hidden on the form) answers 202 and creates nothing. A concurrent
+registration that loses the unique index answers like a known address. The account mails asked by
+address (registration, resend, reset request) are queued after the answer is written
+(`AfterAnswer`, `application/auth/AfterAnswer.ts`: next event-loop turn, failures logged without the
+address); the resend and the reset request answer before even looking the address up. Sign-in compares the password
+against `DUMMY_PASSWORD_HASH` (same bcrypt cost) for an unknown address; an unknown address and a
+wrong password get the same 401 body.
+
+**Sessions.** `User.tokenVersion` (absent = 0) is carried in every access and refresh token as the
+`tv` claim. Every revocation raises it atomically (`$inc`): the reset confirm, `ChangePassword`, the
+superadmin's password reset and a block. Each of them revokes first (raise the version, delete every
+session) and only then sets the password, so no old token outlives the new password. `authMiddleware`
+and `RefreshSession` refuse a token whose `tv` differs (401 `SESSION_REVOKED`), so a stolen access
+token does not outlive a reset by up to its TTL. A refresh racing a revocation signs its new pair with
+the version it checked the presented token against, never a fresher one: whatever it mints carries the
+old version and is refused. The reset confirm also marks the address verified, voids the other reset
+links and sends `account_password_changed`.
+
+**The verification switch.** `PlatformConfig.emailVerificationRequired` is read by `LoginUser` and
+`RefreshSession` (`platformEmailVerificationPolicy`); absent (no document) it is **true**, and a new
+config document is created with true. `AUTH_BYPASS_EMAIL_VERIFICATION` defaults to `false` and, set to
+`true`, overrides the switch (development only; production logs an insecure-setting warning; new
+accounts are then created verified). **Existing installations:** before SP1 the stored value was read
+by nothing. At its first boot with SP1 the api adopts, once, the behaviour the installation had into
+the stored value (`emailVerificationRequired = AUTH_BYPASS_EMAIL_VERIFICATION !== "true"`, unset
+counting as the old default `"true"`) and marks the document (`emailVerificationSwitchSince`); from
+then on only the stored value (the admin toggle) decides. An installation without a config document
+gets the default (on). Existing unverified accounts stay unable to sign in while the switch is on, and
+can now verify themselves from the sign-in page ("Invia di nuovo") when mail is configured.
+
+**Web.** `/login` shows the "verify your e-mail" state with "Invia di nuovo" on
+`EMAIL_NOT_VERIFIED`, a suspended notice on `ACCOUNT_SUSPENDED`, a "Password dimenticata?" link and,
+after sign-up, the same notice for a new and a known address, with the address prefilled from the
+tab's sessionStorage (an address never travels in a URL). Pages `/register/verify`, `/login/forgot`,
+`/login/reset` read the token from the fragment and remove it from the address bar; `/register/verify`
+posts it only when the person presses "Conferma" (a mail scanner opening the link spends nothing).
+Built from `components/account/` (`AccountPageCard`, `AccountNotice`, `AccountEmailRequestForm`,
+governed by the UI rules test) and the public layout; no new reserved root segment.
+
+**Not in SP1:** 2FA (SP2), captcha adapter (§2.5, only if abuse appears), terms acceptance (SP5).
 
 ## 3. Plan catalogue and limits (phase SP3)
 

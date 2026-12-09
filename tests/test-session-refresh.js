@@ -34,6 +34,7 @@ async function testSessionRefresh() {
     try {
         // Step 1: Register new user
         console.log('1. Registering new user...');
+        const registeredEmail = `test-${Date.now()}@example.com`;
         const registerRes = await makeRequest(
             {
                 hostname: 'localhost',
@@ -43,14 +44,15 @@ async function testSessionRefresh() {
                 headers: { 'Content-Type': 'application/json' }
             },
             {
-                email: `test-${Date.now()}@example.com`,
+                email: registeredEmail,
                 password: 'Testpassword123!',
                 firstName: 'Test',
                 lastName: 'User'
             }
         );
 
-        if (registerRes.status !== 201) {
+        // 202 for a new and a known address alike (no account details in the answer).
+        if (registerRes.status !== 202) {
             console.error('   ✗ Register failed:', registerRes.body);
             process.exit(1);
         }
@@ -68,7 +70,7 @@ async function testSessionRefresh() {
                 headers: { 'Content-Type': 'application/json' }
             },
             {
-                email: registerRes.body.user.email,
+                email: registeredEmail,
                 password: 'Testpassword123!'
             }
         );

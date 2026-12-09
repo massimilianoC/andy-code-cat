@@ -1,4 +1,4 @@
-import type { EmailType as ContractEmailType } from "@andy-code-cat/contracts";
+import type { EmailStatusDto, EmailType as ContractEmailType } from "@andy-code-cat/contracts";
 
 /** One message to one recipient (some providers block multi-recipient sends as policy violations). */
 export interface EmailMessage {
@@ -32,7 +32,8 @@ export class EmailSendError extends Error {
  * (MONTHLY_BILLING_SPEC.md B1).
  */
 export type EmailType = ContractEmailType;
-export type EmailStatus = "queued" | "sending" | "sent" | "failed";
+/** `expired`: a mail carrying a secret whose validity ended before it was sent; never sent, no body. */
+export type EmailStatus = EmailStatusDto;
 
 /**
  * One outgoing e-mail and, after it is sent or given up, its record. The body (`message`) is
@@ -60,6 +61,15 @@ export interface EmailOutboxItem {
     sentAt?: Date;
     /** When the item was given up; its body is kept 14 days after it for a manual retry. */
     failedAt?: Date;
+    /**
+     * Set when the message carries a secret (a link token or a code) valid until then
+     * (SERVICE_PLANS_AND_PAYMENTS.md §2.1). Its body is removed as soon as it is handed to the
+     * transport and on final failure (no manual retry), and it is marked `expired` instead of being
+     * sent once this time has passed.
+     */
+    secretExpiresAt?: Date;
+    /** When an item carrying a secret was dropped unsent because the secret had expired. */
+    expiredAt?: Date;
 }
 
 /** What the owner sees of one e-mail sent for them (e.g. the notice of a form submission). */
@@ -92,4 +102,6 @@ export interface NewEmailOutboxItem {
     ownerUserId: string;
     projectId?: string;
     message: EmailMessage;
+    /** The message carries a secret valid until then (see EmailOutboxItem.secretExpiresAt). */
+    secretExpiresAt?: Date;
 }

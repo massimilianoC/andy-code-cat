@@ -24,17 +24,20 @@ export class AdminResetUserPassword {
             ? CURRENT_PASSWORD_POLICY_VERSION - 1
             : CURRENT_PASSWORD_POLICY_VERSION;
 
+        const passwordHash = await hashPassword(input.newPassword);
+        // The sessions end, and so do the tokens already issued to them, before the password changes.
+        await this.userRepository.bumpTokenVersion(targetUserId);
+        await this.sessionRepository.deleteAllByUserId(targetUserId);
+
         const updated = await this.userRepository.updatePassword(
             targetUserId,
-            await hashPassword(input.newPassword),
+            passwordHash,
             passwordPolicyVersion,
         );
 
         if (!updated) {
             throw Object.assign(new Error("Failed to reset password"), { statusCode: 500 });
         }
-
-        await this.sessionRepository.deleteAllByUserId(targetUserId);
 
         return {
             userId: updated.id,

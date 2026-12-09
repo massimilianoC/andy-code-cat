@@ -26,7 +26,7 @@ export class EmailOutboxDrainer {
     private lastHeldReport = "";
 
     constructor(private readonly deps: {
-        outbox: Pick<EmailOutboxRepository, "claimDue" | "releaseClaim" | "countDue" | "markSent" | "markFailed" | "dropFailedBodies">;
+        outbox: Pick<EmailOutboxRepository, "claimDue" | "releaseClaim" | "countDue" | "markSent" | "markFailed" | "dropFailedBodies" | "markExpired" | "expireSecrets">;
         dailySends: Pick<EmailDailySendRepository, "get" | "reserve" | "noteCriticalHeld">;
         /** The effective daily cap, read at every tick. */
         dailyCap: () => Promise<number>;
@@ -39,6 +39,10 @@ export class EmailOutboxDrainer {
         const now = this.deps.now?.() ?? new Date();
         // Bodies of given-up e-mails are kept 14 days for a manual retry, then dropped.
         await this.deps.outbox.dropFailedBodies(new Date(now.getTime() - FAILED_BODY_KEEP_MS));
+        // A mail whose token or code has expired is never delivered (a dead link held back by the
+        // daily cap): it becomes `expired` and loses its body (SERVICE_PLANS_AND_PAYMENTS.md §2.1).
+        const expired = await this.deps.outbox.expireSecrets(now);
+        if (expired > 0) console.warn("[email] mails with an expired token dropped unsent", { count: expired });
         const day = emailCapDay(now);
         const cap = await this.deps.dailyCap();
         const limits = emailDailyLimits(cap);
@@ -54,6 +58,11 @@ export class EmailOutboxDrainer {
         for (const item of items) {
             if (!item.message) {
                 await this.deps.outbox.markFailed(item.id, { code: "NO_BODY", message: "Message body missing" }, null, now);
+                handled += 1;
+                continue;
+            }
+            if (item.secretExpiresAt && item.secretExpiresAt.getTime() <= now.getTime()) {
+                await this.deps.outbox.markExpired(item.id, now);
                 handled += 1;
                 continue;
             }

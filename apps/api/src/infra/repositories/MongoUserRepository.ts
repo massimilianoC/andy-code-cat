@@ -18,6 +18,7 @@ interface UserDocument {
     llmPreferences?: User["llmPreferences"];
     limits?: UserLimits;
     tokensConsumedLifetime?: number;
+    tokenVersion?: number;
     createdAt: Date;
 }
 
@@ -35,6 +36,7 @@ function mapDocument(doc: UserDocument): User {
         limits: doc.limits,
         llmPreferences: doc.llmPreferences,
         tokensConsumedLifetime: doc.tokensConsumedLifetime,
+        ...(typeof doc.tokenVersion === "number" ? { tokenVersion: doc.tokenVersion } : {}),
         createdAt: doc.createdAt
     };
 }
@@ -92,7 +94,12 @@ export class MongoUserRepository implements UserRepository {
         return doc ? mapDocument(doc) : null;
     }
 
-    async updatePassword(userId: string, passwordHash: string, passwordPolicyVersion: number): Promise<User | null> {
+    async updatePassword(
+        userId: string,
+        passwordHash: string,
+        passwordPolicyVersion: number,
+        options: { emailVerified?: boolean } = {},
+    ): Promise<User | null> {
         const collection = await this.collection();
         const _id = new ObjectId(userId);
 
@@ -102,12 +109,23 @@ export class MongoUserRepository implements UserRepository {
                 $set: {
                     passwordHash,
                     passwordPolicyVersion,
+                    ...(options.emailVerified !== undefined ? { emailVerified: options.emailVerified } : {}),
                 }
             }
         );
 
         const updated = await collection.findOne({ _id });
         return updated ? mapDocument(updated) : null;
+    }
+
+    async bumpTokenVersion(userId: string): Promise<number | null> {
+        const collection = await this.collection();
+        const updated = await collection.findOneAndUpdate(
+            { _id: new ObjectId(userId) },
+            { $inc: { tokenVersion: 1 } },
+            { returnDocument: "after", projection: { tokenVersion: 1 } },
+        );
+        return updated ? updated.tokenVersion ?? 0 : null;
     }
 
     async updateProfile(userId: string, input: UpdateUserProfileInput): Promise<User | null> {

@@ -373,7 +373,7 @@ export function createProjectRoutes(): Router {
     router.post("/projects/:projectId/sessions", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
         try {
             const tokenId = randomUUID();
-            const refreshToken = signRefreshToken({ sub: req.auth!.userId, sid: tokenId });
+            const refreshToken = signRefreshToken({ sub: req.auth!.userId, sid: tokenId, tv: req.auth!.tokenVersion ?? 0 });
             const refreshPayload = verifyRefreshToken(refreshToken);
             await sessionRepository.create({
                 userId: req.auth!.userId,

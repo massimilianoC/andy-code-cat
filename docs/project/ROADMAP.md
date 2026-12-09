@@ -428,7 +428,9 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   enforcement of every `UserLimits` field plus a monthly cost cap, a payment-provider port with Stripe
   first (statements charged monthly, grace then suspension), pricing page, terms and abuse handling;
   today's users move to a `first-adopter` plan. Proposal with phases SP1–SP6 and open owner decisions:
-  [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md).
+  [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md). **SP1 built 2026-12-09**
+  (verification e-mail, password reset, enumeration-safe answers, blocked sign-in, the verification
+  switch read from PlatformConfig); SP2–SP6 open.
 - TODO (owner 2026-12-08): **one modular prompt pipeline.** Measured in
   [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md): only the generation family uses the layer
   composer; classify, prefill, proposal, optimize, didactic, image prompts, enrichment and template

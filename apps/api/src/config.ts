@@ -25,7 +25,12 @@ const envSchema = z.object({
     JWT_REFRESH_SECRET: z.string().min(16),
     JWT_ACCESS_TTL: z.string().default("2h"),
     JWT_REFRESH_TTL: z.string().default("30d"),
-    AUTH_BYPASS_EMAIL_VERIFICATION: z.string().default("true"),
+    /**
+     * Development override only (SERVICE_PLANS_AND_PAYMENTS.md §2.2): "true" lets unverified accounts
+     * sign in and marks new accounts verified, whatever PlatformConfig.emailVerificationRequired (the
+     * switch) says. Off unless set; production warns at boot when it is on.
+     */
+    AUTH_BYPASS_EMAIL_VERIFICATION: z.string().default("false"),
     LLM_CATALOG_SOURCE: z.enum(["env", "mongo"]).default("env"),
     LLM_AUTO_SEED_ON_STARTUP: z.string().default("true"),
     LLM_DEFAULT_PROVIDER: z.string().default("siliconflow"),
@@ -184,6 +189,7 @@ export function insecureProductionSettings(data: {
     STORAGE_ADAPTER: string;
     MINIO_ACCESS_KEY?: string;
     MINIO_SECRET_KEY?: string;
+    AUTH_BYPASS_EMAIL_VERIFICATION?: string;
 }): string[] {
     if (data.NODE_ENV !== "production") return [];
     const warnings: string[] = [];
@@ -200,6 +206,11 @@ export function insecureProductionSettings(data: {
         ((data.MINIO_ACCESS_KEY?.trim() || "minioadmin") === "minioadmin" || (data.MINIO_SECRET_KEY?.trim() || "minioadmin") === "minioadmin")
     ) {
         warnings.push("MinIO uses the public minioadmin credentials. Set MINIO_ACCESS_KEY and MINIO_SECRET_KEY.");
+    }
+    if (data.AUTH_BYPASS_EMAIL_VERIFICATION === "true") {
+        warnings.push(
+            "AUTH_BYPASS_EMAIL_VERIFICATION=true is a development override: unverified accounts can sign in whatever the superadmin setting says. Remove it and use Admin → Configurazione → \"Verifica email obbligatoria\".",
+        );
     }
     return warnings;
 }
