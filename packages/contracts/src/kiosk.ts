@@ -334,3 +334,25 @@ export interface KioskViewerDto {
     /** The visitor's kiosk runs of the last days, newest first (editors and owner). */
     runs: KioskRunDto[];
 }
+
+// ── Owner hub ──────────────────────────────────────────────────────────────────────────────────
+// The Kiosk Hub (KIOSK_MODE.md §12.6 K2): the owner's edits and the approval queue.
+
+/**
+ * The owner's PATCH of a kiosk: the shared update, and `slug: null` takes the address away (the
+ * kiosk is then reachable by nobody but its owner, as Arcade before it is published).
+ */
+export const kioskOwnerUpdateSchema = updateKioskSchema.innerType()
+    .extend({ slug: kioskSlugSchema.nullable().optional() })
+    .strict()
+    .refine((input) => Object.keys(input).length > 0, "Nothing to update");
+export type KioskOwnerUpdateInput = z.infer<typeof kioskOwnerUpdateSchema>;
+
+/** Refusals of the approval queue (POST …/pending/:projectId/approve|reject). */
+export const KIOSK_APPROVAL_ERROR_CODES = [
+    /** The project is not waiting for approval in this kiosk. */
+    "KIOSK_PENDING_NOT_FOUND",
+    /** The shelf already holds KIOSK_MAX_ITEMS items: remove one, then approve. */
+    "KIOSK_SHELF_FULL",
+] as const;
+export type KioskApprovalErrorCode = (typeof KIOSK_APPROVAL_ERROR_CODES)[number];

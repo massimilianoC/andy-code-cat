@@ -2,7 +2,7 @@ import { ObjectId, type Collection, type UpdateFilter } from "mongodb";
 import { ARCADE_KIOSK_SETTINGS, DEFAULT_KIOSK_SETTINGS, kioskSettingsOf, type KioskSettings, type KioskSkin, type KioskStatus } from "@andy-code-cat/contracts";
 import { getDb } from "../db/mongo";
 import type { Kiosk } from "../../domain/entities/Kiosk";
-import type { CreateKioskRecord, KioskPatch, KioskRepository } from "../../domain/repositories/KioskRepository";
+import type { CreateKioskRecord, KioskApprovalOutcome, KioskPatch, KioskRepository } from "../../domain/repositories/KioskRepository";
 import { isPublicSlugTaken, isSiteSlugHeld } from "./publicSlugNamespace";
 import { KIOSK_PROJECT, PROJECTS_COLLECTION } from "./projectKinds";
 
@@ -214,5 +214,35 @@ export class MongoKioskRepository implements KioskRepository {
     async deleteByOwner(ownerUserId: string): Promise<number> {
         if (!ObjectId.isValid(ownerUserId)) return 0;
         return (await (await this.col()).deleteMany({ ...KIOSK_PROJECT, ownerUserId: new ObjectId(ownerUserId) })).deletedCount;
+    }
+
+    // ── Approval (owner side) ──
+    async approvePending(id: string, ownerUserId: string, projectId: string, maxItems: number): Promise<KioskApprovalOutcome> {
+        const filter = kioskFilter(id, ownerUserId);
+        if (!filter) return "notPending";
+        const col = await this.col();
+        // One write: still queued, and room on the shelf. $addToSet never doubles an item.
+        const result = await col.updateOne(
+            { ...filter, "kiosk.pendingItemIds": projectId, $expr: { $lt: [{ $size: { $ifNull: ["$kiosk.itemIds", []] } }, maxItems] } },
+            {
+                $pull: { "kiosk.pendingItemIds": projectId },
+                $addToSet: { "kiosk.itemIds": projectId },
+                $set: { "kiosk.updatedAt": new Date() },
+            } as UpdateFilter<KioskProjectDocument>,
+        );
+        if (result.modifiedCount === 1) return "approved";
+        // Why not: read after the refused write (a concurrent approval reads as not pending).
+        const queued = await col.countDocuments({ ...filter, "kiosk.pendingItemIds": projectId });
+        return queued > 0 ? "shelfFull" : "notPending";
+    }
+
+    async rejectPending(id: string, ownerUserId: string, projectId: string): Promise<boolean> {
+        const filter = kioskFilter(id, ownerUserId);
+        if (!filter) return false;
+        const result = await (await this.col()).updateOne(
+            { ...filter, "kiosk.pendingItemIds": projectId },
+            { $pull: { "kiosk.pendingItemIds": projectId }, $set: { "kiosk.updatedAt": new Date() } } as UpdateFilter<KioskProjectDocument>,
+        );
+        return result.modifiedCount === 1;
     }
 }

@@ -59,7 +59,9 @@ describe("kiosk editor runs", () => {
         await database.collection("projects").insertOne({ _id: new ObjectId(guide), ownerUserId: owner, name: "Brand guide", createdAt: now });
         const kiosk = await request(app).post("/v1/users/me/kiosks").set(auth(owner)).send({ slug: "sala-giochi", title: "Sala giochi" });
         await request(app).patch(`/v1/users/me/kiosks/${kiosk.body.kiosk.id}`).set(auth(owner)).send({ guideProjectId: guide });
-        await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "editor@example.test", monthlyCreations: 1, monthlyImprovements: 0 });
+        // The owner routes for grants are retired (KIOSK_MODE.md §12.1.9): the grant is written as stored data.
+        const { MongoKioskEditorRepository } = await import("../../../../infra/repositories/MongoKioskEditorRepository");
+        await new MongoKioskEditorRepository().create({ ownerUserId: owner.toHexString(), editorUserId: editor.toHexString(), monthlyCreations: 1, monthlyImprovements: 0 });
     }, 60_000);
 
     afterAll(async () => {
