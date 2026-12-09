@@ -13,6 +13,7 @@ import {
     isAccessTokenExpired,
     isRefreshTokenExpired,
 } from "../token-store";
+import { getApiBaseUrl } from "./apiBase";
 
 export interface ApiErrorResponse {
     error?: string;
@@ -92,10 +93,8 @@ export function setSharedRefreshPromise(p: Promise<string> | null): void {
     _refreshPromise = p;
 }
 
-export function getApiBaseUrl(): string {
-    const configured = (process.env.NEXT_PUBLIC_API_URL ?? "").trim();
-    return configured.length > 0 ? configured : "http://localhost:4000";
-}
+// The one reader of NEXT_PUBLIC_API_URL (same-origin / absolute / dev default): lib/api/apiBase.ts.
+export { getApiBaseUrl };
 
 // ── Refresh ───────────────────────────────────────────────────────────────────
 

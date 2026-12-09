@@ -1,12 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { decideWebRoute } from "./lib/publishedSiteRouting";
+import { getApiInternalUrl } from "./lib/api/apiBase";
 
 /**
- * Internal address of the API as seen from the web server. "api" is the service name in every
- * compose stack (dev and deploy); override it only for a non-compose dev setup.
+ * Internal address of the API as seen from the web server: `API_INTERNAL_URL` (lib/api/apiBase.ts;
+ * "api" is the service name in every compose stack). Override it only for a non-compose dev setup.
  */
-const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://api:4000";
-
 export function middleware(request: NextRequest) {
     const { pathname, search } = request.nextUrl;
     const decision = decideWebRoute(pathname);
@@ -16,7 +15,7 @@ export function middleware(request: NextRequest) {
         // it must see the host the browser asked for, not api:4000.
         const headers = new Headers(request.headers);
         headers.set("x-forwarded-host", request.headers.get("host") ?? request.nextUrl.host);
-        return NextResponse.rewrite(new URL(`${decision.apiPath}${search}`, API_INTERNAL_URL), { request: { headers } });
+        return NextResponse.rewrite(new URL(`${decision.apiPath}${search}`, getApiInternalUrl()), { request: { headers } });
     }
     if (decision.kind === "strip-trailing-slash") {
         // A plain URL, not nextUrl.clone(): NextURL re-applies the incoming trailing slash when it

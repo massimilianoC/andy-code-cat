@@ -10,6 +10,11 @@ export default defineConfig({
             "@": path.resolve(__dirname),
         },
     },
+    // tsconfig.json keeps "jsx": "preserve" for Next; tests that import a component need the JSX
+    // compiled, with React 17+'s automatic runtime (no `import React` in every component).
+    oxc: {
+        jsx: { runtime: "automatic" },
+    },
     test: {
         globals: true,
         environment: "node",

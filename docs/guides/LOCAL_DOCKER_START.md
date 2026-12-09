@@ -49,6 +49,23 @@ Use this for isolated runtime testing or a prod-like image.
 docker compose -f docker-compose.deploy.yml up --build -d
 ```
 
+### The web image and the API address (promotable images)
+
+`NEXT_PUBLIC_API_URL` is baked into the web image at build time and read in one place only
+(`apps/web/lib/api/apiBase.ts`):
+
+| Value | The browser calls | Use |
+|---|---|---|
+| `same-origin` (Dockerfile and deploy-compose default) | its own origin (`window.location.origin`) | deployed stacks: one image serves any host, so the image proven on staging is the one deployed to production |
+| an absolute URL | that URL | local development (`http://localhost:4000`, dev compose), a split `api.` host (`install.sh` domain mode) |
+| unset or empty | `http://localhost:4000` | local development |
+
+With `same-origin` the reverse proxy in front of the app host must route `/v1`, `/version`,
+`/health` and `/p/` to the API (`nginx/sites-enabled/local.conf` does; so must a production host's
+own config). The server-side render never carries an origin: URLs it renders are origin-relative.
+The web server itself (middleware, kiosk manifest, instance indexing) reaches the API at
+`API_INTERNAL_URL` (default `http://api:4000`, the compose service name).
+
 ---
 
 ## Safe Rebuild (after Dockerfile or dependency changes)

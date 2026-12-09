@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./apiBase";
 import { call, ApiError, getValidAccessToken } from "./call";
 import type {
     DidacticKnowledgeStatusDto,
@@ -38,7 +39,7 @@ export async function streamDidacticAsk(
     onEvent: (event: DidacticStreamEvent) => void,
     signal?: AbortSignal
 ) {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const baseUrl = getApiBaseUrl();
 
     const effectiveToken = await getValidAccessToken(token);
 
