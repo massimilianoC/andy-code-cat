@@ -87,12 +87,15 @@ export const kioskSettingsSchema = z.object({
 }).strict();
 export type KioskSettings = z.infer<typeof kioskSettingsSchema>;
 
-/** A new kiosk: the Libreria view, only the owner creates, guest creations need approval. */
+/**
+ * A new kiosk: the Libreria view, every function on (ready for a demo; Sorprendimi says what it
+ * costs), only the owner creates until Accesso opens it to guests, guest creations need approval.
+ */
 export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
     view: "libreria",
     guestCanSwitchView: false,
     cardFields: ["description", "tags"],
-    functions: ["leaderboards", "controls"],
+    functions: [...KIOSK_FUNCTIONS],
     shelfSource: "manual",
     access: "owner",
     publishMode: "approve",

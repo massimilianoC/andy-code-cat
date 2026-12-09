@@ -3698,7 +3698,7 @@
       },
       "surprise": {
         "title": "Sorprendimi",
-        "hint": "I dadi: un'estrazione dai rulli accesi, poi Andy scrive l'idea."
+        "hint": "I dadi: un'estrazione dai rulli accesi, poi Andy scrive o migliora l'idea. Ogni lancio è una chiamata ad Andy: qualche centesimo a tuo carico (per gli ospiti conta nel tetto di spesa)."
       },
       "create": {
         "title": "Crea",
@@ -3812,7 +3812,7 @@
         "invalid": "Questa modifica renderebbe il generatore non valido."
       },
       "surprise": "Sorprendimi",
-      "surpriseHint": "i dadi: un'estrazione dai rulli accesi"
+      "surpriseHint": "i dadi, poi Andy scrive l'idea: qualche centesimo a lancio, a tuo carico"
     },
     "errors": {
       "KIOSK_SLUG_TAKEN": "Questo indirizzo è già usato da un sito o da un kiosk.",
