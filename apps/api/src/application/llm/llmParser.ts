@@ -66,8 +66,11 @@ function repairInvalidJsonEscapes(input: string): string {
         if (escaped) {
             const valid = ch === '"' || ch === "\\" || ch === "/" || ch === "b" || ch === "f" || ch === "n" || ch === "r" || ch === "t" || ch === "u";
             if (!valid) {
-                // Keep literal backslash when model emits invalid escapes like "\ "
-                out += "\\\\";
+                // An escape JSON does not know, like \' or "\ ": the backslash already written becomes
+                // an escaped one, so the string keeps it. JavaScript inside the string needs it: a
+                // model writing 'L\'idea' means the JS escape, and dropping the backslash (as the
+                // jsonrepair fallback does) leaves 'L'idea', which is not JavaScript.
+                out += "\\";
                 out += ch;
             } else {
                 out += ch;
