@@ -2,6 +2,7 @@ import { ObjectId, type Collection, type Filter } from "mongodb";
 import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSiteMeta, ProjectTemplateResolution } from "../../domain/entities/Project";
 import type { ProjectRepository, AdminProjectFilters, AdminProjectListResult } from "../../domain/repositories/ProjectRepository";
 import { getDb } from "../db/mongo";
+import { ARTIFACT_PROJECT, PROJECTS_COLLECTION } from "./projectKinds";
 
 interface ProjectDocument {
     _id: ObjectId;
@@ -18,10 +19,15 @@ interface ProjectDocument {
     createdAt: Date;
     deletedAt?: Date;
     parentProjectId?: string;
+    /** Absent on every project this repository reads (projectKinds.ts). */
+    kind?: "kiosk";
 }
 
-/** Every read and write of the owner and the public sees only projects that were not deleted. */
-const LIVE = { deletedAt: { $exists: false } } as const;
+/**
+ * Every read and write of the owner and the public sees only projects that were not deleted, and only
+ * projects with an artifact: kiosks are read and written by the kiosk repository (projectKinds.ts).
+ */
+const LIVE = { ...ARTIFACT_PROJECT, deletedAt: { $exists: false } } as const;
 
 function mapDocument(doc: ProjectDocument): Project {
     return {
@@ -47,7 +53,7 @@ function mapDocument(doc: ProjectDocument): Project {
 export class MongoProjectRepository implements ProjectRepository {
     private async collection(): Promise<Collection<ProjectDocument>> {
         const db = await getDb();
-        return db.collection<ProjectDocument>("projects");
+        return db.collection<ProjectDocument>(PROJECTS_COLLECTION);
     }
 
     async create(ownerUserId: string, name: string, presetId?: string): Promise<Project> {
@@ -75,7 +81,7 @@ export class MongoProjectRepository implements ProjectRepository {
     async listForUser(userId: string, options: { includeDeleted?: boolean } = {}): Promise<Project[]> {
         const collection = await this.collection();
         const ownerObjectId = new ObjectId(userId);
-        const docs = await collection.find({ ownerUserId: ownerObjectId, ...(options.includeDeleted ? {} : LIVE) }).sort({ createdAt: -1 }).toArray();
+        const docs = await collection.find({ ownerUserId: ownerObjectId, ...(options.includeDeleted ? ARTIFACT_PROJECT : LIVE) }).sort({ createdAt: -1 }).toArray();
         return docs.map(mapDocument);
     }
 
@@ -84,7 +90,7 @@ export class MongoProjectRepository implements ProjectRepository {
         const doc = await collection.findOne({
             _id: new ObjectId(projectId),
             ownerUserId: new ObjectId(userId),
-            ...(options.includeDeleted ? {} : LIVE),
+            ...(options.includeDeleted ? ARTIFACT_PROJECT : LIVE),
         });
         return doc ? mapDocument(doc) : null;
     }
@@ -123,6 +129,7 @@ export class MongoProjectRepository implements ProjectRepository {
         const result = await collection.deleteOne({
             _id: new ObjectId(projectId),
             ownerUserId: new ObjectId(userId),
+            ...ARTIFACT_PROJECT,
         });
         return result.deletedCount > 0;
     }
@@ -233,7 +240,7 @@ export class MongoProjectRepository implements ProjectRepository {
 
     async listAllPaginated(page: number, limit: number, filters?: AdminProjectFilters): Promise<AdminProjectListResult> {
         const collection = await this.collection();
-        const query: Filter<ProjectDocument> = {};
+        const query: Filter<ProjectDocument> = { ...ARTIFACT_PROJECT };
         if (filters?.ownerId) {
             query.ownerUserId = new ObjectId(filters.ownerId);
         }
@@ -259,7 +266,7 @@ export class MongoProjectRepository implements ProjectRepository {
 
     async adminDeleteById(projectId: string): Promise<boolean> {
         const collection = await this.collection();
-        const result = await collection.deleteOne({ _id: new ObjectId(projectId) });
+        const result = await collection.deleteOne({ _id: new ObjectId(projectId), ...ARTIFACT_PROJECT });
         return result.deletedCount > 0;
     }
 }
