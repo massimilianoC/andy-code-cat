@@ -14,7 +14,7 @@ import { MongoSessionRepository } from "../../../infra/repositories/MongoSession
 import { MongoProjectPresetRepository } from "../../../infra/repositories/MongoProjectPresetRepository";
 import { MongoSiteDeploymentRepository } from "../../../infra/repositories/MongoSiteDeploymentRepository";
 import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
-import { resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../application/publish/publicSiteAddress";
+import { resolveBetaSiteUrl, resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../application/publish/publicSiteAddress";
 import { MongoPreviewSnapshotRepository } from "../../../infra/repositories/MongoPreviewSnapshotRepository";
 import { MongoCostTransactionRepository } from "../../../infra/repositories/MongoCostTransactionRepository";
 import { MongoMediaResolutionTraceRepository } from "../../../infra/repositories/MongoMediaResolutionTraceRepository";
@@ -135,11 +135,13 @@ export function createProjectRoutes(): Router {
 
             // publishedUrl is the site's public address (resolvePublicSiteUrl), not the stored
             // /p/{publishId} path — the dashboard card links to what the publish dialog shows.
+            // betaUrl is the same site by path, in subdomain mode only (resolveBetaSiteUrl): the
+            // card's QR menu offers both (PUBLISHED_SITE_ADDRESSES.md, KIOSK_MODE.md §12.1.5).
             const publicSites = resolvePublicSitesConfig(platformConfig);
-            const deploymentByProject = new Map<string, string>();
+            const deploymentByProject = new Map<string, { publicUrl: string; betaUrl: string | null }>();
             for (const d of liveDeployments) {
                 if (!deploymentByProject.has(d.projectId)) {
-                    deploymentByProject.set(d.projectId, resolvePublicSiteUrl(d, publicSites));
+                    deploymentByProject.set(d.projectId, { publicUrl: resolvePublicSiteUrl(d, publicSites), betaUrl: resolveBetaSiteUrl(d, publicSites) });
                 }
             }
 
@@ -148,7 +150,8 @@ export function createProjectRoutes(): Router {
                 return {
                     ...p,
                     totalCostEur: costMap[p.id] ?? 0,
-                    publishedUrl: deploymentByProject.get(p.id) ?? null,
+                    publishedUrl: deploymentByProject.get(p.id)?.publicUrl ?? null,
+                    betaUrl: deploymentByProject.get(p.id)?.betaUrl ?? null,
                     // Records collected by the project's services (forms, scores, saves, records).
                     dataRecords: dataCounts[p.id] ?? 0,
                     activeThumbnailSnapshotId: activeSnap?.thumbnailPath ? activeSnap.id : undefined,

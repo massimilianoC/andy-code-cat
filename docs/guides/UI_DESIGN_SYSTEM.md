@@ -50,12 +50,12 @@ This manual answers three questions for anyone adding a feature, a setting or a 
 ## 2. Information architecture
 
 ```
-Global app bar (every page)  ─ Andy · release · search ⌘K · Arcade · Esperto ▾ · 🔔 · avatar ▾
+Global app bar (every page)  ─ Andy · release · search ⌘K · Arcade ▾ · Esperto ▾ · 🔔 · avatar ▾
 │
 ├─ Home / Dashboard
 │    Vibe full screen (mode bar: Vibe · Guidata · Esperto · …)  ← sticky, content slides over it
 │    Usage recap strip  → tab Consumi
-│    Tabs: Progetti · Template · Consumi · Guida
+│    Tabs: Progetti · Template · Kiosk · Consumi · Guida
 │
 ├─ Workspace (one project)
 │    Workspace bar ─ ← · Project ▾ · Build/Didattica · [versions v12 ▾] · € · Export ▾ · [Pubblica ●]
@@ -143,11 +143,11 @@ background on the row.
 
 | Accent | Value | Sections |
 |---|---|---|
-| sky | `#7dd3fc` | Info · Utenti · Email in uscita |
+| sky | `#7dd3fc` | Info · Utenti · Email in uscita · Accesso (kiosk) |
 | amber | `#fbbf24` | Brief e stile · Costi e tariffe |
 | emerald | `#34d399` | Dati / Moduli · Progetti |
-| pink | `#f472b6` | Arcade · Prompt e pipeline · Brand |
-| violet | `#a78bfa` | Record · Modelli |
+| pink | `#f472b6` | Arcade · Prompt e pipeline · Brand · Esperienza (kiosk) |
+| violet | `#a78bfa` | Record · Modelli · Crea (kiosk) |
 | blue | `#60a5fa` | Analytics · Panoramica · Pubblicazione |
 | orange | `#fb923c` | Media · Preset · Media e chiavi API |
 | slate | `#94a3b8` / `#cbd5e1` | Export · Esportazioni dati · Impostazioni |
@@ -208,6 +208,8 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | `SegmentedControl` | 2–5 mutually exclusive options (Build/Didattica, Anteprima/Codice/Prompt, viewport, modes) | `.seg` |
 | `StatusPill` | publish status (Online / Bozza / Da aggiornare / Da sistemare) — card **and** Pubblica button | `.pill` |
 | `KpiStrip` | 3–5 metrics, whole strip clickable to its detail | `.recap` |
+| `QrCodeMenu` | QR ▾: QR code of the public address, or of the beta address when there is one, as SVG; copy the public link. One component for project cards, kiosk cards and the Kiosk Hub (`components/shell/QrCodeMenu.tsx`) | kiosk mockup `#qr2` |
+| `ArcadeMenu` | the app bar's Arcade split button: Arcade, recent kiosks, *Nuovo kiosk*, *Tutti i kiosk*; a row opens the Kiosk Hub, ↗ starts the kiosk in a new tab (`components/shell/ArcadeMenu.tsx`) | kiosk mockup `#m-arc` |
 | `ProjectCard` | full-bleed image, gradient, status, title, meta, signals, hover actions, ⓘ details | `.pc` |
 | `ProjectActionsMenu` | single list of project actions used by card ⋯ and workspace *Project ▾* | `#c0m`, `#m-proj` |
 | `ModelChip` + `ModelPickerDialog` | compact model selector (Automatico + 5 recent) + full picker dialog | `.model`, `#modelModal` |
@@ -219,9 +221,9 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | `ChatMessage` | user bubble (*Tu*, primary tint, right) vs Andy card (avatar, name, left) | `workspace-alt.html` `.um` / `.am` |
 | `PublishMenu` | publish status, URL, beta URL, copy, slug, update, unpublish | `#m-pub` |
 | `VersionMenu` | version list, activate, recover, delete | `#m-ver` |
-| `SidebarNav` | **reference component.** Icon tile in section accent (§4.1b) + label 13–13.5 px medium + pill counter (primary pill = new items, red pill = failures), group labels 11.5 px uppercase, active = primary tile + left bar | hub `.nav`, admin `.nav a` |
+| `SidebarNav` | **reference component.** `HubSidebar` takes its groups of sections from the caller; `ProjectHub`/`ProjectHubDialog` take a `sections` prop (rows + panels), so the Kiosk Hub is the Project Hub with the kiosk's sections (KIOSK_MODE §12.1.4). Icon tile in section accent (§4.1b) + label 13–13.5 px medium + pill counter (primary pill = new items, red pill = failures), group labels 11.5 px uppercase, active = primary tile + left bar | hub `.nav`, admin `.nav a` |
 | `FindInPage` | "Cerca una funzione": lights matching sections, highlights rows, Enter = next | `findhl.js` |
-| `SettingsGroup` / `SettingsRow` | label (+hint) left, control right; one save bar per page | `.sg`, `.row` |
+| `SettingsGroup` / `SettingsRow` | label (+hint) left, control right; one save bar per page. Built for the Hub panels as `HubSettingsGroup`, `HubSettingsRows`, `HubSettingRow`, with `HubSwitch`, `HubSegmented`, `HubChoiceCards` and `HubTextSetting` (own *Salva*, reports unsaved input to the Hub's guard) in `components/hub-v2/HubControls.tsx` | `.sg`, `.row` |
 | `SaveBar` | appears only when there are unsaved changes | `.savebar` |
 | `DataTable` | compact rows, chip filters, row ⋯ menu, export in a menu | `.tb` |
 | `SidePanel` | detail/editor of a row without leaving the table | admin/hub side panels |

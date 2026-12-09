@@ -37,4 +37,16 @@ export interface KioskRepository {
     deleteById(id: string, ownerUserId: string): Promise<boolean>;
     /** Account deletion: every kiosk of the owner. */
     deleteByOwner(ownerUserId: string): Promise<number>;
+
+    // ── Approval (owner side) ──
+    /**
+     * Moves a guest creation from the approval queue to the end of the shelf, in one atomic write:
+     * only while it is queued and the shelf has room (`maxItems`).
+     */
+    approvePending(id: string, ownerUserId: string, projectId: string, maxItems: number): Promise<KioskApprovalOutcome>;
+    /** Takes a guest creation off the approval queue; the project stays among the owner's projects. */
+    rejectPending(id: string, ownerUserId: string, projectId: string): Promise<boolean>;
 }
+
+/** What an approval did: moved, or why not (the kiosk itself is checked by the caller). */
+export type KioskApprovalOutcome = "approved" | "notPending" | "shelfFull";
