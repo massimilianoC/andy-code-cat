@@ -5,8 +5,8 @@
  * exists for automated testing.  It is created on first use via the register
  * endpoint; subsequent calls simply log in.
  *
- * AUTH_BYPASS_EMAIL_VERIFICATION=true must be set in the running stack so the
- * bot account is immediately active after registration.
+ * AUTH_BYPASS_EMAIL_VERIFICATION=true (the development override) must be set in the
+ * running stack so the bot account is immediately active after registration.
  */
 import type { Page } from "@playwright/test";
 
@@ -27,7 +27,7 @@ export async function loginTestUser(page: Page): Promise<void> {
     await page.goto(`${BASE_URL}/login`);
     await page.waitForLoadState("domcontentloaded");
 
-    // Try to register (may return 409 if already exists — that's fine)
+    // Register: 202 whether or not the account already exists
     await page.evaluate(
         async ({ apiUrl, email, password }) => {
             await fetch(`${apiUrl}/v1/auth/register`, {

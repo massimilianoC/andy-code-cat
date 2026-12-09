@@ -23,11 +23,47 @@
     "submitting": "Accesso in corso...",
     "failed": "Login fallito",
     "noAccount": "Non hai un account?",
-    "createAccount": "Crea account →"
+    "createAccount": "Crea account →",
+    "forgot": "Password dimenticata?",
+    "registeredNotice": "Ti abbiamo inviato un'e-mail: apri il link per confermare l'indirizzo, poi accedi. Se l'indirizzo aveva già un account, nella mail trovi come entrare.",
+    "suspended": "Questo account è sospeso. Contatta l'amministratore della piattaforma.",
+    "unverified": {
+      "title": "Conferma il tuo indirizzo e-mail",
+      "body": "L'account non è ancora attivo: apri il link che ti abbiamo inviato. Non lo trovi? Controlla lo spam o chiedine uno nuovo.",
+      "resend": "Invia di nuovo",
+      "resending": "Invio...",
+      "resent": "Se l'account è da confermare, ti abbiamo inviato un nuovo link; quello precedente non vale più."
+    },
+    "forgotPage": {
+      "title": "Password dimenticata",
+      "description": "Scrivi l'indirizzo del tuo account: ti invieremo un link per sceglierne una nuova.",
+      "submit": "Invia il link",
+      "submitting": "Invio...",
+      "sent": "Se l'indirizzo corrisponde a un account, riceverai a breve un link. Vale 30 minuti e una sola volta.",
+      "back": "← Torna all'accesso"
+    },
+    "resetPage": {
+      "title": "Nuova password",
+      "description": "Scegli la nuova password. Tutte le sessioni aperte verranno chiuse.",
+      "newPassword": "Nuova password *",
+      "confirm": "Ripeti la password *",
+      "mismatch": "Le due password non coincidono.",
+      "submit": "Imposta la password",
+      "submitting": "Salvataggio...",
+      "done": "Password cambiata. Ora puoi accedere con la nuova password.",
+      "invalid": "Il link non è valido o è scaduto. Chiedine uno nuovo.",
+      "missing": "Il link è incompleto: aprilo di nuovo dall'e-mail o chiedine uno nuovo.",
+      "requestNew": "Chiedi un nuovo link",
+      "login": "Vai all'accesso"
+    }
+  },
+  "accountPages": {
+    "failed": "Operazione non riuscita. Riprova.",
+    "tooMany": "Troppi tentativi. Riprova tra un'ora."
   },
   "register": {
     "title": "Crea account",
-    "description": "Il sistema crea automaticamente un progetto default al termine della registrazione.",
+    "description": "Dopo la registrazione ti inviamo un'e-mail per confermare l'indirizzo.",
     "firstName": "Nome",
     "lastName": "Cognome",
     "email": "Email *",
@@ -36,7 +72,17 @@
     "submit": "Crea account",
     "submitting": "Creazione...",
     "haveAccount": "Hai già un account?",
-    "login": "Accedi →"
+    "login": "Accedi →",
+    "website": "Sito web",
+    "verifyPage": {
+      "title": "Conferma dell'indirizzo e-mail",
+      "verifying": "Verifica in corso...",
+      "done": "Indirizzo confermato. Ora puoi accedere.",
+      "invalid": "Il link non è valido, è già stato usato o è scaduto.",
+      "missing": "Il link è incompleto: aprilo di nuovo dall'e-mail.",
+      "resendHint": "Scrivi il tuo indirizzo per ricevere un nuovo link.",
+      "login": "Vai all'accesso"
+    }
   },
   "dashboard": {
     "newProject": "Nuovo progetto",
@@ -3186,7 +3232,8 @@
           "queued": "In coda",
           "sending": "In invio",
           "sent": "Inviata",
-          "failed": "Non riuscita"
+          "failed": "Non riuscita",
+          "expired": "Scaduta (non inviata)"
         },
         "projectId": "Id progetto",
         "recipient": "Destinatario esatto",

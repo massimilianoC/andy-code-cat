@@ -77,7 +77,11 @@ let _refreshPromise: Promise<string> | null = null;
 function isAnonymousAuthPath(path: string): boolean {
     return path === "/v1/auth/login"
         || path === "/v1/auth/register"
-        || path === "/v1/auth/refresh";
+        || path === "/v1/auth/refresh"
+        || path === "/v1/auth/verify-email"
+        || path === "/v1/auth/verify-email/resend"
+        || path === "/v1/auth/password-reset/request"
+        || path === "/v1/auth/password-reset/confirm";
 }
 
 function notifySessionNeedsRelogin(): void {
