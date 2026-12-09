@@ -45,7 +45,26 @@ export type UpdateProjectSeoInput = z.infer<typeof updateProjectSeoSchema>;
 export type SiteSeoTitleSource = "override" | "model" | "name" | "heading";
 export type SiteSeoDescriptionSource = "override" | "model" | "synopsis" | "content" | "none";
 export type SiteSeoImageSource = "override" | "cover" | "thumbnail";
-export type SiteSeoNoindexReason = "owner" | "no-publication-domain";
+/** "instance": the installation indexes nothing (PlatformConfig.seo.indexing false, e.g. staging). */
+export type SiteSeoNoindexReason = "instance" | "owner" | "no-publication-domain";
+
+/**
+ * Installation-wide indexing (PlatformConfig.seo, set from /admin/config). With `indexing` false the
+ * whole instance is never indexed (a staging instance): every published site answers noindex, its
+ * robots.txt disallows everything and it has no sitemap, and the app's own pages answer
+ * `X-Robots-Tag: noindex, nofollow` with a robots.txt that disallows everything. It is an input of
+ * the one SEO resolver (`sitePublicationAddress`), not a second path.
+ */
+export const platformSeoSettingsSchema = z.object({
+    indexing: z.boolean(),
+}).strict();
+export type PlatformSeoSettings = z.infer<typeof platformSeoSettingsSchema>;
+export const DEFAULT_PLATFORM_SEO_SETTINGS: PlatformSeoSettings = { indexing: true };
+
+/** GET /v1/platform/indexing — public: read by the web server for the app's own robots answers. */
+export interface PlatformIndexingDto {
+    indexing: boolean;
+}
 
 /** GET /v1/projects/:projectId/seo — what the live site carries (or will carry once published). */
 export interface SiteSeoViewDto {

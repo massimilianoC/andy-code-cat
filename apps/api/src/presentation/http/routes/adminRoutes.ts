@@ -72,6 +72,7 @@ import type { BrandAsset } from "../../../domain/entities/BrandAsset";
 import type { BrandAssetDto } from "@andy-code-cat/contracts";
 import type { RequestWithContext } from "../types";
 import { resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../application/publish/publicSiteAddress";
+import { resolvePlatformSeoSettings } from "../../../application/seo/platformSeoSettings";
 import { composePublishProject } from "../../../composition/composeVibeEntryStages";
 import { composeAuthTokens } from "../../../composition/composeAccount";
 
@@ -246,12 +247,12 @@ export function createAdminRoutes(): Router {
 
     // ── Platform config ────────────────────────────────────────────────────────
     const publishProject = composePublishProject();
-    const rerenderPublishedSites = async () => {
+    const rerenderPublishedSites = async (reason: "public-sites-config" | "platform-seo-config") => {
         try {
-            const result = await publishProject.rerenderAllLive("public-sites-config");
-            console.info("[published-site] heads re-rendered after the public-sites change", result);
+            const result = await publishProject.rerenderAllLive(reason);
+            console.info(`[published-site] heads re-rendered after a ${reason} change`, result);
         } catch (error) {
-            console.error("[published-site] re-render after the public-sites change failed", { error: error instanceof Error ? error.message : "unknown" });
+            console.error(`[published-site] re-render after a ${reason} change failed`, { error: error instanceof Error ? error.message : "unknown" });
         }
     };
 
@@ -266,12 +267,17 @@ export function createAdminRoutes(): Router {
 
     router.patch("/admin/config", async (req: RequestWithContext, res, next) => {
         try {
-            const before = JSON.stringify(resolvePublicSitesConfig(await configRepo.get()));
+            const stored = await configRepo.get();
+            const before = JSON.stringify(resolvePublicSitesConfig(stored));
+            const indexingBefore = resolvePlatformSeoSettings(stored).indexing;
             const updated = await setPlatformConfig.execute(req.auth!.userId, req.body);
             if (JSON.stringify(updated.publicSites) !== before) {
                 // Every canonical and og:url changed with the addresses: the live heads are re-rendered
                 // in the background (SEO_PUBLISHED_SITES.md); each failure is logged on its project.
-                void rerenderPublishedSites();
+                void rerenderPublishedSites("public-sites-config");
+            } else if (updated.seo.indexing !== indexingBefore) {
+                // Installation-wide indexing switched: every live head's robots tag changes.
+                void rerenderPublishedSites("platform-seo-config");
             }
             res.json(updated);
         } catch (err) {

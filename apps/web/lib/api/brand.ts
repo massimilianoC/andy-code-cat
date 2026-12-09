@@ -1,6 +1,7 @@
 /**
  * Brand Identity API client — platform, user, and project scopes.
  */
+import { getApiBaseUrl } from "./apiBase";
 import { call, ApiError, getValidAccessToken, refreshAccessToken } from "./call";
 import type { BrandAssetDto } from "@andy-code-cat/contracts";
 export type { BrandAssetDto };
@@ -29,7 +30,7 @@ export interface UpdateBrandBody {
 }
 
 function baseUrl(): string {
-    return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    return getApiBaseUrl();
 }
 
 async function uploadFile(

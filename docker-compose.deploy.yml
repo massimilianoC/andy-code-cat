@@ -103,7 +103,9 @@ services:
       dockerfile: apps/web/Dockerfile
       target: prod
       args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000}
+        # "same-origin": the browser calls the API on the app's own origin through nginx, so the image
+        # serves any host (staging → production). See apps/web/lib/api/apiBase.ts.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-same-origin}
         RELEASE_VERSION: ${RELEASE_VERSION:-unknown}
     container_name: andy-code-cat-web
     restart: unless-stopped

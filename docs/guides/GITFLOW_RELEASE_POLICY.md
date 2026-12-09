@@ -101,6 +101,7 @@ proven end to end on a separate **staging instance** before it reaches productio
   release's own new features.
 - **Until the staging instance exists**, releases follow the previous flow and the release notes say
   that staging was skipped.
+- **Prerequisites (built):** the web image is built with `NEXT_PUBLIC_API_URL=same-origin`, so the same image moves from staging to production; staging sets `PlatformConfig.seo.indexing` to false in /admin/config (Motori di ricerca), which makes the whole instance noindex (SEO_PUBLISHED_SITES.md).
 
 ## Allowed Commits On Release Branches
 

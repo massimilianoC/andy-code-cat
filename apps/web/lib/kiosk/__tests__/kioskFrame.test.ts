@@ -37,6 +37,9 @@ describe("kiosk frame", () => {
         expect(resolveKioskItemUrl("https://neon.example.test/", "https://api.example.test")).toBe("https://neon.example.test/");
         expect(resolveKioskMediaUrl(null, "https://api.example.test")).toBeNull();
         expect(resolveKioskMediaUrl("/p/media/a1", "https://api.example.test")).toBe("https://api.example.test/p/media/a1");
+        // Same-origin API on the server (base ""): left origin-relative, never a thrown URL error.
+        expect(resolveKioskItemUrl("/p/aa11bb22/", "")).toBe("/p/aa11bb22/");
+        expect(resolveKioskMediaUrl("/p/media/a1", "")).toBe("/p/media/a1");
     });
 
     it("themes with valid colours only", () => {

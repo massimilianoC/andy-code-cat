@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SiteDeploymentDto } from "../../../../../lib/api";
-import { resolvePublicDeploymentUrl } from "../publishUrl";
+import { ownerSiteLink, resolvePublicDeploymentUrl } from "../publishUrl";
 
 const deployment: SiteDeploymentDto = {
     id: "deployment-1",
@@ -46,6 +46,20 @@ describe("workspace public deployment URL", () => {
             apiBaseUrl: "https://app.example.test:8443",
             browserUrl: "https://app.example.test:8443/workspace/project-1",
         })).toBe("https://app.example.test:8443/my-site/");
+    });
+
+    it("same-origin API: the page's origin in the browser, an origin-relative path on the server", () => {
+        vi.stubEnv("NEXT_PUBLIC_API_URL", "same-origin");
+        try {
+            // Server render: no origin to guess, the browser resolves the href itself.
+            expect(resolvePublicDeploymentUrl({ ...deployment, customSlug: "my-site", publicUrl: "/my-site" })).toBe("/my-site/");
+            vi.stubGlobal("window", { location: { origin: "https://app.example.test", href: "https://app.example.test/dashboard" } });
+            expect(resolvePublicDeploymentUrl(deployment)).toBe("https://app.example.test/p/f74d7bf6/");
+            expect(ownerSiteLink("/my-site/")).toBe("https://app.example.test/my-site/?from=andy");
+        } finally {
+            vi.unstubAllEnvs();
+            vi.unstubAllGlobals();
+        }
     });
 
     it("uses an absolute subdomain-mode address as it is", () => {

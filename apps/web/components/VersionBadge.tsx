@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { apiUrl } from "@/lib/api/apiBase";
 
 /**
  * Shows the release version this build was cut from, next to the brand mark.
@@ -18,7 +19,6 @@ import { useEffect, useState } from "react";
  */
 
 const WEB_VERSION = process.env.NEXT_PUBLIC_RELEASE_VERSION ?? "unknown";
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
 
 type VersionState =
     | { kind: "checking" }
@@ -33,7 +33,8 @@ export function VersionBadge({ className }: { className?: string }) {
         let cancelled = false;
 
         // Mounted at the app root, not under /v1 — every /v1 router applies auth middleware.
-        fetch(`${API_URL}/version`)
+        // Resolved here, after mount: with a same-origin API the base is the page's own origin.
+        fetch(apiUrl("/version"))
             .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
             .then((body: { version?: string }) => {
                 if (cancelled) return;

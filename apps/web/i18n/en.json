@@ -1830,6 +1830,7 @@
         "indexable": "Indexable",
         "indexableHint": "Search engines may index the site at its canonical address.",
         "noDomain": "This installation has no publication domain: no site is indexed for now.",
+        "instance": "This installation is not indexed (search engines turned off by the administrator, e.g. a test instance): no site is indexed.",
         "canonical": "Canonical address",
         "canonicalHint": "The one indexed address; the others point to it.",
         "none": "none"
@@ -2819,6 +2820,14 @@
         "registrationHint": "When off, the /register endpoint returns 403 for regular signups. The superadmin can still create users via the admin panel.",
         "verification": "Email verification required",
         "verificationHint": "When on, unverified users are blocked from accessing the platform."
+      },
+      "seo": {
+        "title": "Search engines",
+        "desc": "Whether this installation may appear in search engines. Turn it off on a staging or test instance.",
+        "indexing": "Index this installation",
+        "indexingHint": "Published sites follow their own SEO settings (indexed only on their publication address, unless the owner turns it off).",
+        "indexingOffHint": "Nothing on this installation is indexed: every published site and every app page answers noindex, and robots.txt disallows everything. The live sites' headers are updated in the background.",
+        "save": "Save search engines"
       },
       "a11y": {
         "title": "Accessibility",

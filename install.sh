@@ -128,8 +128,11 @@ else
     # PUBLIC_API_BASE_URL is the API as end-user browsers reach it: written into saved artifact HTML
     # (/p/media/...) and used for the links in e-mails. Without it the API falls back to
     # http://localhost:4000, which no browser outside this machine can open.
+    # NEXT_PUBLIC_API_URL is baked into the web image. "same-origin": the browser calls the API on the
+    # app's own origin (nginx routes /v1, /version, /health and /p/ there), so the image serves any host.
+    # Domain mode keeps the split app./api. hosts, where the API is on its own origin.
     if [[ "$MODE" == "local" ]]; then
-        NEXT_PUBLIC_API_URL="http://localhost"
+        NEXT_PUBLIC_API_URL="same-origin"
         PUBLIC_API_BASE_URL="http://localhost"
         CORS_ORIGIN="http://localhost"
         MINIO_ENDPOINT="http://minio:9000"

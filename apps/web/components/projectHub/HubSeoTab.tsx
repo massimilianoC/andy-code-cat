@@ -138,7 +138,8 @@ export function HubSeoTab({ projectId, token, active }: HubSeoTabProps) {
                 <HubSettingsRows>
                     <HubSettingRow
                         label={t("hub.seo.indexing.indexable")}
-                        hint={computed.noindexReason === "no-publication-domain" ? t("hub.seo.indexing.noDomain") : t("hub.seo.indexing.indexableHint")}
+                        hint={computed.noindexReason === "instance" ? t("hub.seo.indexing.instance")
+                            : computed.noindexReason === "no-publication-domain" ? t("hub.seo.indexing.noDomain") : t("hub.seo.indexing.indexableHint")}
                     >
                         <Badge variant={computed.indexable ? "success" : "secondary"}>{computed.robots}</Badge>
                         <HubSwitch checked={overrides.indexable} label={t("hub.seo.indexing.indexable")} disabled={busy} onChange={(indexable) => void save({ indexable })} />
