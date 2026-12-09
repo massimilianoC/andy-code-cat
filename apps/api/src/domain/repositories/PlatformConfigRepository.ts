@@ -12,6 +12,8 @@ export interface UpdatePlatformConfigInput {
     backgroundRuns?: Partial<{ maxPerUser: number; poolSize: number; maxCostEur: number }>;
     /** Merged field by field into the stored accessibility settings. */
     accessibility?: PlatformConfig["accessibility"];
+    /** Merged field by field into the stored statement settings. */
+    costStatements?: PlatformConfig["costStatements"];
     registrationOpen?: boolean;
     emailVerificationRequired?: boolean;
     defaultUserLimits?: Partial<UserLimits>;

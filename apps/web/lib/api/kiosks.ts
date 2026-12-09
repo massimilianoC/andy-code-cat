@@ -16,6 +16,7 @@ import type {
     LeaderboardEntryDto,
     LeaderboardSubmitResultDto,
 } from "@andy-code-cat/contracts";
+import { KIOSK_GUEST_TICKET_HEADER } from "@andy-code-cat/contracts";
 import { call, getApiBaseUrl } from "./call";
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -65,9 +66,12 @@ export function startKioskGuestRun(slug: string, input: KioskGuestRunInput) {
     return call<{ run: KioskGuestRunDto }>("POST", `${slugPath(slug)}/guest-runs`, input);
 }
 
-/** A guest run's progress, with the ticket its start returned. */
+/**
+ * A guest run's progress, with the ticket its start returned. The ticket travels in a header, never
+ * in the URL, so no access log on the way records it.
+ */
 export function getKioskGuestRun(slug: string, runId: string, ticket: string) {
-    return call<{ run: KioskGuestRunStateDto }>("GET", `${slugPath(slug)}/guest-runs/${encodeURIComponent(runId)}?ticket=${encodeURIComponent(ticket)}`);
+    return call<{ run: KioskGuestRunStateDto }>("GET", `${slugPath(slug)}/guest-runs/${encodeURIComponent(runId)}`, undefined, { [KIOSK_GUEST_TICKET_HEADER]: ticket });
 }
 
 // ── Owner screens ────────────────────────────────────────────────────────────────────────────

@@ -76,8 +76,11 @@ export const createBackgroundRunSchema = z.object({
      * set on the project at start, and the classification step asks no model. Unknown → 400.
      */
     presetId: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{0,59}$/).optional(),
-    /** The guide project the run's project inherits from (docs/specs/KIOSK_MODE.md §9.1). */
-    parentProjectId: z.string().trim().regex(/^[a-f0-9]{24}$/).optional(),
+    /**
+     * The guide project the run's project inherits from (docs/specs/KIOSK_MODE.md §9.1). `null`:
+     * none, said explicitly — inside a kiosk the kiosk's guide applies only when this is absent.
+     */
+    parentProjectId: z.string().trim().regex(/^[a-f0-9]{24}$/).nullable().optional(),
     /**
      * The owner creating inside one of their kiosks (KIOSK_MODE.md §12.7): the run records the
      * kiosk as its origin (its costs carry the kiosk's id) and the item joins a hand-picked shelf.
@@ -165,6 +168,11 @@ export interface BackgroundRunDto {
     /** Queued while no worker is running: it will not start until one is (shown to the person). */
     waitingForWorker?: boolean;
     kind: BackgroundRunKind;
+    /**
+     * The kiosk the run was started for (the owner's run inside a kiosk, a guest's run, the Arcade's
+     * own runs since 2026.12.10): how a kiosk's screens recognise their runs (KIOSK_MODE.md §11).
+     */
+    kioskId?: string;
     projectId: string;
     /** The project's name as it is now (it is renamed from the brief during the run). */
     projectName?: string;

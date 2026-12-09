@@ -1,7 +1,7 @@
 import { ObjectId, type Collection, type UpdateFilter } from "mongodb";
 import { ARCADE_KIOSK_SETTINGS, DEFAULT_KIOSK_SETTINGS, kioskSettingsOf, type KioskSettings, type KioskSkin, type KioskStatus } from "@andy-code-cat/contracts";
 import { getDb } from "../db/mongo";
-import type { Kiosk } from "../../domain/entities/Kiosk";
+import { KIOSK_MAX_REJECTED_ITEMS, type Kiosk } from "../../domain/entities/Kiosk";
 import type { CreateKioskRecord, KioskApprovalOutcome, KioskPatch, KioskRepository } from "../../domain/repositories/KioskRepository";
 import { isPublicSlugTaken, isSiteSlugHeld } from "./publicSlugNamespace";
 import { KIOSK_PROJECT, PROJECTS_COLLECTION } from "./projectKinds";
@@ -26,6 +26,8 @@ interface KioskProjectDocument {
         settings?: Partial<KioskSettings>;
         itemIds: string[];
         pendingItemIds?: string[];
+        /** Rejected guest creations, newest last, bounded (absent on kiosks stored before: none). */
+        rejectedItemIds?: string[];
         /** The id of the old `kiosks` record it was moved from (migration only). */
         legacyId?: string;
         /** Guest creations taken in `month` (UTC "YYYY-MM"); another month reads as zero. */
@@ -49,6 +51,7 @@ function toEntity(doc: KioskProjectDocument): Kiosk {
         title: doc.name,
         itemIds: [...(doc.kiosk.itemIds ?? [])],
         pendingItemIds: [...(doc.kiosk.pendingItemIds ?? [])],
+        rejectedItemIds: [...(doc.kiosk.rejectedItemIds ?? [])],
         guideProjectId: doc.parentProjectId ?? null,
         status: doc.kiosk.status,
         skin: doc.kiosk.skin,
@@ -229,13 +232,17 @@ export class MongoKioskRepository implements KioskRepository {
         const col = await this.col();
         if (!shelve) {
             // An automatic shelf: off the queue only; the shelf's size is not this kiosk's list.
-            return (await this.rejectPending(id, ownerUserId, projectId)) ? "approved" : "notPending";
+            const result = await col.updateOne(
+                { ...filter, "kiosk.pendingItemIds": projectId },
+                { $pull: { "kiosk.pendingItemIds": projectId, "kiosk.rejectedItemIds": projectId }, $set: { "kiosk.updatedAt": new Date() } } as UpdateFilter<KioskProjectDocument>,
+            );
+            return result.modifiedCount === 1 ? "approved" : "notPending";
         }
         // One write: still queued, and room on the shelf. $addToSet never doubles an item.
         const result = await col.updateOne(
             { ...filter, "kiosk.pendingItemIds": projectId, $expr: { $lt: [{ $size: { $ifNull: ["$kiosk.itemIds", []] } }, maxItems] } },
             {
-                $pull: { "kiosk.pendingItemIds": projectId },
+                $pull: { "kiosk.pendingItemIds": projectId, "kiosk.rejectedItemIds": projectId },
                 $addToSet: { "kiosk.itemIds": projectId },
                 $set: { "kiosk.updatedAt": new Date() },
             } as UpdateFilter<KioskProjectDocument>,
@@ -249,9 +256,15 @@ export class MongoKioskRepository implements KioskRepository {
     async rejectPending(id: string, ownerUserId: string, projectId: string): Promise<boolean> {
         const filter = kioskFilter(id, ownerUserId);
         if (!filter) return false;
+        // Off the queue and onto the bounded list of rejections, in one write: what the guest's run
+        // reads as "rejected" (KioskGuestCreation.state). $slice keeps the newest.
         const result = await (await this.col()).updateOne(
             { ...filter, "kiosk.pendingItemIds": projectId },
-            { $pull: { "kiosk.pendingItemIds": projectId }, $set: { "kiosk.updatedAt": new Date() } } as UpdateFilter<KioskProjectDocument>,
+            {
+                $pull: { "kiosk.pendingItemIds": projectId },
+                $push: { "kiosk.rejectedItemIds": { $each: [projectId], $slice: -KIOSK_MAX_REJECTED_ITEMS } },
+                $set: { "kiosk.updatedAt": new Date() },
+            } as UpdateFilter<KioskProjectDocument>,
         );
         return result.modifiedCount === 1;
     }

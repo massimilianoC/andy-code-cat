@@ -14,6 +14,8 @@ export function RootClientWrapper({ children }: { children: ReactNode }) {
     // The Arcade is full-screen: the floating trigger would cover the game's HUD. Runs that land
     // while playing are announced by the Arcade itself.
     const isArcade = pathname === "/arcade" || (pathname?.startsWith("/arcade/") ?? false);
+    // A cost report is a page to read and print: nothing floats over it.
+    const isReport = pathname?.startsWith("/dashboard/reports/") ?? false;
 
     // The new interface puts the bell in its global bar (components/shell), on the home and in the
     // Superadmin frame: no floating trigger there (it covered the admin header actions).
@@ -25,7 +27,7 @@ export function RootClientWrapper({ children }: { children: ReactNode }) {
                 <NotificationsProvider>
                     <SessionRefreshModal />
                     {children}
-                    <NotificationPanel hideTrigger={isWorkspace || isArcade || hasBarBell} />
+                    <NotificationPanel hideTrigger={isWorkspace || isArcade || hasBarBell || isReport} />
                 </NotificationsProvider>
             </SessionProvider>
         </I18nProvider>

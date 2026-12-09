@@ -52,6 +52,7 @@ they exist so that kiosk euro budgets can be summed from the same rows.
 | Workspace header total | `GET /v1/projects/:id/llm/prompt-usage-summary`, `GET /v1/projects/:id/cost` | `usageSummary`, `sumByProject` |
 | Costs tab, cost drawer, project list, superadmin cost dashboard | `/v1/projects/:id/cost*`, `/v1/users/me/cost*`, `/v1/admin/cost/*` | the ledger (unchanged) |
 | Background-run cost cap | `VibeBackgroundRunSteps` / `WorkspaceTurnRunSteps.measureCostEur` | `flush()` then `sumCost({projectId,userId})` / `sumCost({promptExecutionLogId})` |
+| Monthly cost statements (Consumi → Report mensili, superadmin → Report costi, worker close) | `/v1/users/me/cost-statements*`, `/v1/admin/cost-statements*` | `listForStatement` (MONTHLY_BILLING_SPEC.md §8) |
 
 The journal (`prompt_execution_logs`) and the generated assets still supply **activity**: how many
 generations ran or failed, queued and failed images, and the request list. A request journalled

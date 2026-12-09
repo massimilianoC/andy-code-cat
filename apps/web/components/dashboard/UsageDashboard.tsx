@@ -134,7 +134,8 @@ function TrendRow({ title, icon, amount, sub, children }: { title: string; icon:
     );
 }
 
-function Card({ title, icon, amount, sub, children }: { title: string; icon: React.ReactNode; amount?: string; sub?: string; children: React.ReactNode }) {
+/** A block of the Consumi tab: titled, with an optional figure; also used by the monthly reports. */
+export function UsageCard({ title, icon, amount, sub, children }: { title: string; icon: React.ReactNode; amount?: string; sub?: string; children: React.ReactNode }) {
     return (
         <div className="rounded-2xl border border-border bg-card/80 p-4 shadow-sm min-w-0 flex flex-col gap-2">
             <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -273,7 +274,7 @@ export function UsageDashboard({ token }: { token: string }) {
                             </dl>
                         </div>
 
-                        <Card title={t("dashboard.usage.topProjects")} icon={<Activity className="w-3.5 h-3.5" />}>
+                        <UsageCard title={t("dashboard.usage.topProjects")} icon={<Activity className="w-3.5 h-3.5" />}>
                             <Leaderboard
                                 empty={t("dashboard.usage.none")}
                                 rows={topProjects.map((project) => {
@@ -294,9 +295,9 @@ export function UsageDashboard({ token }: { token: string }) {
                                     };
                                 })}
                             />
-                        </Card>
+                        </UsageCard>
 
-                        <Card title={t("dashboard.usage.topModels")} icon={<Sparkles className="w-3.5 h-3.5" />}>
+                        <UsageCard title={t("dashboard.usage.topModels")} icon={<Sparkles className="w-3.5 h-3.5" />}>
                             <Leaderboard
                                 empty={t("dashboard.usage.none")}
                                 rows={(() => {
@@ -331,7 +332,7 @@ export function UsageDashboard({ token }: { token: string }) {
                                     }));
                                 })()}
                             />
-                        </Card>
+                        </UsageCard>
                     </div>
                 </div>
             )}

@@ -5,7 +5,10 @@
  */
 import {
     ARCADE_GENERATOR,
+    BACKGROUND_RUN_STEPS,
     KIOSK_GUEST_RUN_PHASES,
+    type BackgroundRunDto,
+    type BackgroundRunEstimateDto,
     type GeneratorConfig,
     type KioskExperienceDto,
     type KioskGuestRunPhase,
@@ -121,6 +124,8 @@ export interface KioskGuestRunRef {
     ticket: string;
     phase: KioskGuestRunPhase;
     title?: string;
+    /** When this page started it (ISO): the clock of its "being written" row. */
+    startedAt?: string;
 }
 
 const RUNS_KEY = (slug: string) => `andy-kiosk-guest-runs:v1:${slug}`;
@@ -134,6 +139,7 @@ export function readKioskGuestRuns(slug: string, storage: Pick<Storage, "getItem
         if (!Array.isArray(parsed)) return [];
         return parsed
             .filter((run): run is KioskGuestRunRef => Boolean(run) && typeof run.runId === "string" && typeof run.ticket === "string" && typeof run.phase === "string")
+            .map((run) => (run.startedAt === undefined || typeof run.startedAt === "string" ? run : { ...run, startedAt: undefined }))
             // A run kept by an earlier page ("awaitingApproval") is still waiting: polled again.
             .map((run) => (PHASES.has(run.phase) ? run : { ...run, phase: "pending" as const }))
             .slice(0, MAX_KEPT_RUNS);
@@ -154,6 +160,52 @@ export function upsertKioskGuestRun(runs: readonly KioskGuestRunRef[], next: Kio
 /** Still to poll: a run the worker has not finished, or one waiting for the owner's approval. */
 export function kioskGuestRunPending(run: Pick<KioskGuestRunRef, "phase">): boolean {
     return run.phase === "working" || run.phase === "pending";
+}
+
+// ── The visitor's runs as the Arcade library's "being written" rows ──────────────────────────
+
+/**
+ * How long a guest's creation is expected to take: the platform's default for a whole run. A guest
+ * reads no estimate (nor the run's steps), so the row's clock counts from when this page started it.
+ */
+export const KIOSK_GUEST_RUN_EXPECTED_MS = 5 * 60_000;
+
+const GUEST_RUN_ESTIMATE: BackgroundRunEstimateDto = {
+    steps: Object.fromEntries(BACKGROUND_RUN_STEPS.map((step) => [
+        step, { expectedMs: step === "generating" ? KIOSK_GUEST_RUN_EXPECTED_MS : 0, basis: "default" as const, samples: 0 },
+    ])) as BackgroundRunEstimateDto["steps"],
+    totalMs: KIOSK_GUEST_RUN_EXPECTED_MS,
+    generationExpectedTokens: 0,
+};
+
+/**
+ * The visitor's own runs still being made (those this page holds a ticket for, or the owner's own
+ * here), in the shape the Arcade library's `writing` rows read: the title (the proposal's, then the
+ * brief's) and a progress estimated from when this page started it. Nothing a guest is not told:
+ * no prompt, no cost, no project.
+ */
+export function kioskGuestRunsAsWriting(runs: readonly KioskGuestRunRef[], now: number): BackgroundRunDto[] {
+    return runs
+        .filter((run) => run.phase === "working")
+        .map((run) => {
+            const startedMs = run.startedAt ? Date.parse(run.startedAt) : Number.NaN;
+            const at = new Date(Number.isFinite(startedMs) ? Math.min(startedMs, now) : now).toISOString();
+            return {
+                id: run.runId,
+                kind: "vibe",
+                projectId: "",
+                ...(run.title ? { projectName: run.title } : {}),
+                status: "generating",
+                prompt: "",
+                estimate: GUEST_RUN_ESTIMATE,
+                createdAt: at,
+                updatedAt: at,
+                startedAt: at,
+                costEur: 0,
+                cancelRequested: false,
+                transitions: [{ status: "generating", phase: "started", at }],
+            };
+        });
 }
 
 function safeSessionStorage(): Storage | null {

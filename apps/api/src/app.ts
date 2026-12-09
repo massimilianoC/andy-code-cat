@@ -1,8 +1,9 @@
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
-import morgan from "morgan";
+import { KIOSK_GUEST_TICKET_HEADER } from "@andy-code-cat/contracts";
 import { env } from "./config";
+import { accessLog } from "./presentation/http/middlewares/accessLog";
 import { createHealthRoutes } from "./presentation/http/routes/healthRoutes";
 import { createAuthRoutes } from "./presentation/http/routes/authRoutes";
 import { createProjectRoutes } from "./presentation/http/routes/projectRoutes";
@@ -21,6 +22,7 @@ import { createPresetRoutes } from "./presentation/http/routes/presetRoutes";
 import { errorHandler } from "./presentation/http/middlewares/errorHandler";
 import { createAdminRoutes } from "./presentation/http/routes/adminRoutes";
 import { createMyUsageRoutes } from "./presentation/http/routes/myUsageRoutes";
+import { createCostStatementRoutes } from "./presentation/http/routes/costStatementRoutes";
 import { createPipelineRoutes } from "./presentation/http/routes/pipelineRoutes";
 import { createPipelineRunRoutes } from "./presentation/http/routes/pipelineRunRoutes";
 import { createWorkSessionRoutes } from "./presentation/http/routes/workSessionRoutes";
@@ -62,14 +64,15 @@ export function createApp() {
             callback(null, false);
         },
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Content-Type", "Authorization", "x-project-id"],
+        allowedHeaders: ["Content-Type", "Authorization", "x-project-id", KIOSK_GUEST_TICKET_HEADER],
         optionsSuccessStatus: 204,
     };
 
     app.use(helmet());
     app.use(cors(corsOptions));
     app.options("*", cors(corsOptions));
-    app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
+    // morgan's formats with credential query parameters blanked; no header but Referer and UA printed.
+    app.use(accessLog(env.NODE_ENV === "production"));
 
     // Publish routes are created up-front so the PUBLIC check-slug router can be
     // mounted before any router that applies a global authMiddleware. The auth-protected
@@ -106,6 +109,8 @@ export function createApp() {
     // that apply global authMiddleware, otherwise the public route is blocked)
     app.use("/v1", createUserProfileRoutes());
     app.use("/v1", createMyUsageRoutes());
+    // Monthly cost statements: own guards per route (account routes and superadmin routes).
+    app.use("/v1", createCostStatementRoutes());
     app.use("/v1", createProjectRoutes());
     app.use("/v1", createFormServiceRoutes());
     app.use("/v1", createConversationRoutes());

@@ -10,6 +10,40 @@ database.
 
 ---
 
+## 2026.12.09.5 — Monthly cost reports; kiosk loose ends closed
+
+### Monthly cost reports
+
+- **A statement per account and month**, built only from the cost ledger: totals (exact and the
+  amount to charge, rounded to the cent), by project (deleted projects stay readable), by kind, by
+  model, by day, kiosk guest spending per kiosk, the rates found on the rows and the rows themselves.
+  Months follow Europe/Rome. Same rows, same statement: its canonical JSON carries a sha256.
+- **Draft and closed.** The current month is a draft computed on the fly; the worker closes each
+  month on day 3 of the next one into `cost_monthly_statements`, never rewritten afterwards and
+  checked against its hash on every read.
+- **Where:** dashboard → *Usage* → *Monthly reports* (open in a new tab, print, CSV, Excel with seven
+  sheets); the superadmin's *Cost reports* lists every account for a month.
+- **E-mail on close** with the report link, off by default (superadmin switch).
+
+### Kiosk
+
+- A rejection is recorded: an approved item later taken off the shelf reads "unavailable" to its
+  guest, not "rejected".
+- The guest's run ticket travels in a header (`X-Kiosk-Ticket`); the query parameter is still
+  accepted for one release and redacted from the API access log.
+- The Arcade recognises its own runs by its kiosk, not by the prompt's wording, and "Guidelines:
+  none" is honoured inside a kiosk.
+- A guest's creation shows in the Arcade list as "being written", with Andy's proposed title; each
+  visitor sees only their own.
+- The controls remap of the Arcade is available in every kiosk (stored per device).
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No data migration; the worker creates the
+  `cost_monthly_statements` indexes and closes past months at start.
+
+---
+
 ## 2026.12.09.4 — Kiosks ready for a demo
 
 ### Changes

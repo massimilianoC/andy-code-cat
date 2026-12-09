@@ -50,7 +50,10 @@ export interface KioskRepository {
      * (an automatic shelf), only off the queue.
      */
     approvePending(id: string, ownerUserId: string, projectId: string, maxItems: number, shelve: boolean): Promise<KioskApprovalOutcome>;
-    /** Takes a guest creation off the approval queue; the project stays among the owner's projects. */
+    /**
+     * Takes a guest creation off the approval queue and records the rejection (bounded, newest
+     * kept); the project stays among the owner's projects.
+     */
     rejectPending(id: string, ownerUserId: string, projectId: string): Promise<boolean>;
 
     // ── Guest creation ────────────────────────────────────────────────────────────────────────

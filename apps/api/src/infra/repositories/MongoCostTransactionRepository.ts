@@ -414,6 +414,17 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         return result;
     }
 
+    async listForStatement(range: { from: Date; to: Date; userId?: string }): Promise<CostTransaction[]> {
+        const col = await collection();
+        const query: Document = { createdAt: { $gte: range.from, $lt: range.to } };
+        if (range.userId) query.userId = range.userId;
+        const docs = await col
+            .find(query as unknown as Parameters<typeof col.find>[0], { projection: { sourceRef: 0 } })
+            .sort({ createdAt: 1, txId: 1 })
+            .toArray();
+        return docs.map((doc) => toEntity({ ...doc, sourceRef: {} } as CostTransactionDocument));
+    }
+
     async listByProject(projectId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>> {
         const col = await this.col();
         const skip = (opts.page - 1) * opts.limit;

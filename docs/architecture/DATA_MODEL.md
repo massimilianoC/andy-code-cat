@@ -84,3 +84,4 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | `prompt_execution_logs` | `MongoPromptExecutionLogRepository` | every model call, its prompt, reply and cost | `docs/specs/EXECUTION_LOG_SPEC.md` |
 | `execution_logs` | `MongoExecutionLogRepository` | technical execution log (TTL) | `docs/specs/EXECUTION_LOG_SPEC.md` |
 | `cost_transactions` | `MongoCostTransactionRepository` | the cost ledger per project | `docs/specs/COST_TRANSACTION_LEDGER_SPEC.md` |
+| `cost_monthly_statements` | `MongoCostMonthlyStatementRepository` | closed monthly cost statements per account (canonical JSON + sha256, never updated) | `docs/specs/MONTHLY_BILLING_SPEC.md` |

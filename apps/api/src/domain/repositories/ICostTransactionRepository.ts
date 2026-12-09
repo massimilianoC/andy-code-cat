@@ -136,6 +136,12 @@ export interface ICostTransactionRepository {
     /** Settled cost per journal row and per generated asset, for lists of requests. */
     costsForSources(ids: { promptExecutionLogIds: readonly string[]; assetIds: readonly string[] }): Promise<LedgerSourceCosts>;
 
+    /**
+     * Every row (settled and voided) written in `[from, to)`, of one account when `userId` is set,
+     * oldest first (createdAt, then txId): the input of a monthly cost statement.
+     */
+    listForStatement(range: { from: Date; to: Date; userId?: string }): Promise<CostTransaction[]>;
+
     listByProject(projectId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>>;
     listByUser(userId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>>;
     listAll(filter: AdminCostFilter, opts: PageOpts): Promise<PagedResult<CostTransaction>>;

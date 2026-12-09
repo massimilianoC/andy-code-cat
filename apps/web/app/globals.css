@@ -1257,6 +1257,18 @@ a.link:hover {
     .ws-v2 .workspace-chat-panel { min-height: 0; border-bottom: 0; }
     .ws-v2 .workspace-chat-body { min-height: 0; }
 }
+/* Monthly cost report (components/cost-reports): printed as black text on white paper, whatever
+   the dark theme on screen. Surfaces lose their fill, lines stay visible. */
+@media print {
+    @page { margin: 14mm; }
+    body:has(.cost-report) { background: white; color: black; }
+    .cost-report,
+    .cost-report * { color: black !important; background: transparent !important; box-shadow: none !important; }
+    .cost-report table,
+    .cost-report th,
+    .cost-report td,
+    .cost-report dl > div { border-color: gray !important; }
+}
 @media (max-width: 767px) {
     .ws-v2 .workspace-shell { grid-template-columns: minmax(0, 1fr) !important; }
     .ws-v2 .workspace-resizer { display: none; }

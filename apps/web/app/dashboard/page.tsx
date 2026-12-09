@@ -31,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { VibeCoreEntry } from "@/components/dashboard/VibeCoreEntry";
 import { UsageDashboard } from "@/components/dashboard/UsageDashboard";
+import { MonthlyCostReports } from "@/components/cost-reports/MonthlyCostReports";
 import { PROJECTS_CHANGED_EVENT, useNotifications } from "@/lib/notifications";
 import type { EntryMode } from "@/components/dashboard/ModeSelector";
 import {
@@ -674,7 +675,7 @@ export default function DashboardPage() {
                                 onOpen={(kiosk) => setKioskHub({ kioskId: kiosk.id, section: "info" })}
                                 onCreate={() => setKioskCreateOpen(true)} />
                         ) : null}
-                        {dashTab === "usage" ? <UsageDashboard token={token} /> : null}
+                        {dashTab === "usage" ? <><UsageDashboard token={token} /><MonthlyCostReports token={token} /></> : null}
                         {dashTab === "guide" ? (
                             <GuideTab onSeen={markGuideSeen} />
                         ) : null}

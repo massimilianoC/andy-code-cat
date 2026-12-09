@@ -13,6 +13,7 @@ import {
     ARCADE_GENERATOR,
     ARCADE_GENRES,
     ARCADE_HEROES,
+    ARCADE_PROMPT_PREFIX,
     ARCADE_SETTINGS,
     ARCADE_STYLES,
     ARCADE_TWISTS,
@@ -30,6 +31,18 @@ export { ARCADE_PROMPT_PREFIX, ARCADE_SURPRISE_LINE, type ArcadeGenre, type Arca
 
 export function isArcadeProject(project: { presetId?: string }): boolean {
     return Boolean(project.presetId && (ARCADE_GAME_PRESET_IDS as readonly string[]).includes(project.presetId));
+}
+
+/**
+ * A creation run of the Arcade (KIOSK_MODE.md §11): one that carries the default kiosk's id, as
+ * /arcade starts them since 2026.12.10, whatever its generator writes. A run of another kiosk is
+ * not. A run without a kiosk (started before, or while the default kiosk is unknown or paused) is
+ * recognised by the Arcade generator's opening line, the old rule. Workspace turns never are.
+ */
+export function isArcadeRun(run: { kind?: string; kioskId?: string; prompt: string }, defaultKioskId: string | null): boolean {
+    if (run.kind === "turn") return false;
+    if (run.kioskId && defaultKioskId) return run.kioskId === defaultKioskId;
+    return run.prompt.startsWith(ARCADE_PROMPT_PREFIX);
 }
 
 export interface ArcadeRecipe {

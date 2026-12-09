@@ -395,7 +395,8 @@ owner.
   - **Approval API:** `POST /v1/users/me/kiosks/:kioskId/pending/:itemId/approve` (`:itemId`, not `:projectId`: that name marks the project-sandboxed routes, `projectPathScope.e2e`) moves the id from
     `pendingItemIds` to the end of `itemIds` in one conditional write (`$pull` + `$addToSet`, only
     while queued and below `KIOSK_MAX_ITEMS`: `KIOSK_SHELF_FULL` 409); the project must still be a live
-    project of the owner (`KIOSK_ITEM_INVALID` 400). `…/reject` only takes it off the queue. Unknown or
+    project of the owner (`KIOSK_ITEM_INVALID` 400). `…/reject` takes it off the queue and records the
+    rejection in `kiosk.rejectedItemIds` (same write; see "Pending items closed" below). Unknown or
     not queued: `KIOSK_PENDING_NOT_FOUND` 404. Repository methods in the "Approval (owner side)" block.
   - **Editor grants retired (owner side):** the editors UI, `/v1/users/me/kiosk-editors*` and
     `ManageKioskEditors` are removed; the `kiosk_editors` data is untouched and still read by
@@ -423,9 +424,10 @@ owner.
     kiosk's generator through the contracts' `generatorRun`, the one composition the web composer uses
     too, and pins the preset of the format row; started through `StartVibeBackgroundRun` with
     `userId = owner`, `origin {kioskId, guest: true}`, `generationMode: auto`, the kiosk's guide as
-    `parentProjectId`), `GET /v1/kiosks/:slug/guest-runs/:runId?ticket=` (the phase only: `working`,
-    `pending` while queued, `ready` only when guests see the item — resolved as the public read
-    resolves it —, `rejected`, `unavailable`, `failed`, and the title once done). `KioskGuestCreation`
+    `parentProjectId`), `GET /v1/kiosks/:slug/guest-runs/:runId` with the ticket in `X-Kiosk-Ticket`
+    (the phase only: `working`, `pending` while queued, `ready` only when guests see the item —
+    resolved as the public read resolves it —, `rejected` only when recorded, `unavailable`, `failed`,
+    and the title: the proposal's while it is made, then the brief's). `KioskGuestCreation`
     holds the rules; refusal codes are `KIOSK_GUEST_*` (contracts, "Guest creation" block).
   - **Placement and publishing (review fix, 2026-12-09):** the run's project (the proposal's draft,
     or a new draft) is placed before the run starts: publish mode `approve` puts it in
@@ -498,17 +500,64 @@ owner.
       the stored shelf still equals it (one conditional update), else `409 KIOSK_SHELF_CHANGED` and
       the Hub reloads the kiosk, so a guest's item appended meanwhile is never overwritten. A PATCH
       without `itemIdsBase` keeps the old last-write behaviour.
-    - Run tickets (24 h) only read the phase of that run of that kiosk; a run of another kiosk or an
-      owner's run answers 404. The ticket travels in the query string, so request logs may carry it:
-      it grants that read only.
+    - Run tickets (24 h) only read the phase and title of that run of that kiosk; a run of another
+      kiosk or an owner's run answers 404. The ticket travels in the `X-Kiosk-Ticket` request header,
+      which no access log format prints (morgan's and nginx's print the URL, Referer and User-Agent
+      only). `?ticket=` is still read for one release, for pages opened before (the header wins);
+      the API's access log prints it as `ticket=[redacted]` (`accessLog.ts`, `:safe-url`), while
+      nginx's `main` format still prints the full request line: to remove with the parameter.
     - Known limits: in-memory rate-limit counters (one API instance); a guest's ledger rows written
-      before `kioskGuest` existed do not count toward the cap; `rejected` is read from "held, off
-      the queue, not shown", so an approved item the owner later took off the shelf reads the same.
+      before `kioskGuest` existed do not count toward the cap.
   - **Tests:** api `kioskGuest.e2e.test.ts` (allGames shelf, card fields only when on, no pending
     item or score, every refusal, honeypot, preset, forged and reused tickets, quota, spending cap,
     concurrent reservation, pending vs immediate, drafts removed, progress view, owner's start, ledger
     attribution); `kioskRoutes.e2e.test.ts` (editor routes retired, grants kept); web
     `kioskGuest.test.ts` (adapter, gating, view, errors, stored runs), `library.test.ts`, golden.
+
+- **Pending items closed** (`fix/kiosk-pending-items`, 2026-12-09). The open points of the K1–K4
+  review, as built; no new prompt path (PP-024..029), no migration (a missing field reads as empty):
+  - **"Rejected" is recorded, not inferred.** `POST …/pending/:itemId/reject` pulls the id from
+    `pendingItemIds` and pushes it onto `kiosk.rejectedItemIds` in the same conditional write
+    (`$push` with `$slice: -KIOSK_MAX_REJECTED_ITEMS`, 100: the newest kept; a run ticket lives a
+    day, so only recent rejections are ever asked about). An approval pulls the id from that list.
+    A guest's run reads `rejected` only when its project is in it (`guestRunPhase`); an approved
+    item the owner later takes off the shelf, or one gone, reads `unavailable`; put back on the
+    shelf it reads `ready` again. The list is internal (not in `KioskDto`).
+  - **Run ticket in a header.** See the security notes above: `KIOSK_GUEST_TICKET_HEADER`
+    (contracts), read by the route before the deprecated query parameter, allowed by CORS
+    (`allowedHeaders`), sent by `getKioskGuestRun` (web). Remove `?ticket=` in the next release.
+  - **/arcade knows its runs by the default kiosk's id.** `BackgroundRunDto.kioskId` carries a
+    run's `origin.kioskId` (the owner's own list only). `/arcade` starts its runs (and "Riprova")
+    with `kioskId` = the default kiosk's id while that kiosk is active, through the owner's kiosk
+    start (`KioskGuestCreation.ownerStart`); `isArcadeRun` (`arcadeRecipe.ts`) matches a run by that
+    id, and by `ARCADE_PROMPT_PREFIX` only for a run without a kiosk (older runs, a paused or
+    unreadable default kiosk). A run of another kiosk is never the Arcade's, whatever its prompt.
+    Since inside a kiosk the kiosk's guide applies when the request names none, the "Linee guida"
+    choice is now sent explicitly: `parentProjectId: null` (newly accepted by
+    `createBackgroundRunSchema`) means "Nessuna" and the kiosk's guide is not applied over it.
+  - **Retired i18n keys.** `kiosk.owner.*`, `kiosk.editor.*`, `kiosk.status.*` and
+    `kiosk.runStatus.*` (the owner panel and editor bar retired in K2/K3) removed from `it.json` and
+    `en.json`; a web test checks that every kiosk key the code names exists in both languages.
+  - **Guest runs "being written" in the Arcade view.** The run state DTO stays minimal (`runId`,
+    `phase`, `title`), read only with the run's ticket, so a page lists only the runs it started.
+    A guest proposal now names its draft after the proposed title (as `/arcade` names its own;
+    the run renames it from the brief later), so `title` is known while the run is made. The page
+    keeps each run's start time in its `sessionStorage` entry; `kioskGuestRunsAsWriting` turns the
+    working runs into the `BackgroundRunDto` rows `ArcadeLibrary` reads as `writing` (title, a
+    progress estimated over `KIOSK_GUEST_RUN_EXPECTED_MS` from that start; no prompt, cost or
+    project). In the Arcade view the banner leaves working runs to those rows.
+  - **Kiosk controls screen = the Arcade's.** `components/arcade/ArcadeControls.tsx` (extracted from
+    `/arcade`, which now uses it too): keyboard and default gamepad bindings, connected pads, remap
+    one action at a time (`lib/arcade/remap.ts`) and reset. Bindings are stored per device in
+    `localStorage` (`gamepad.ts`), shared by `/arcade` and every kiosk on that browser; nothing on
+    the server. The gamepad stops driving the page while a pad is remapped.
+  - **Tests:** api `kioskGuest.e2e.test.ts` (rejection recorded and bounded, approved-then-removed
+    reads `unavailable`, header and legacy query, CORS preflight, both access log formats never
+    print the ticket, the proposal's title while working, `kioskId` on the owner's run and in the
+    list, `parentProjectId: null` inside a kiosk); web `kioskPendingItems.test.ts` (header client,
+    writing rows, stored start time, `isArcadeRun`, remap steps, kiosk dictionary).
+  - **Open questions:** none left from K1–K4. Still open by design: "Migliora" for editors/guests
+    (above), the Hub's Brief/Analytics/Costi/Media sections for kiosks.
 
 **2026-12-09 — defaults of a new kiosk:** every function on (leaderboards, Sorprendimi, Crea, improve, saves, controls), so a kiosk is demo-ready; guests still create only once Accesso is set to "Anche gli ospiti". The Sorprendimi switch says what it costs (one light call to Andy per roll, a few cents, counted in the guest spending cap).
 

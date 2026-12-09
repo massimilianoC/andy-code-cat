@@ -106,7 +106,7 @@ export interface KioskGuestCreationDependencies {
         | "addGuestDraft" | "takeGuestDraft" | "takeExpiredGuestDrafts">;
     startVibeRun: Pick<StartVibeBackgroundRun, "execute">;
     runs: Pick<BackgroundRunRepository, "findByIdForUser">;
-    projects: Pick<ProjectRepository, "findByIdForUser">;
+    projects: Pick<ProjectRepository, "findByIdForUser" | "rename">;
     drafts: KioskGuestDraftStore;
     /** The Guided prefill, "proposal" variant, on the owner's draft: title and summary, or null. */
     propose(input: { ownerUserId: string; projectId: string; prompt: string; uiLanguage?: string }): Promise<{ title: string; summary: string } | null>;
@@ -142,13 +142,20 @@ export function kioskGenerator(kiosk: Pick<Kiosk, "settings">): GeneratorConfig 
 
 /**
  * A finished guest run as its guest reads it (KIOSK_MODE.md §12.8): `ready` only when guests see the
- * item now; `pending` while it waits in the approval queue; a held run (approval mode) that left the
- * queue without reaching guests was `rejected`; any other run guests do not see is `unavailable`.
+ * item now; `pending` while it waits in the approval queue; `rejected` only when the owner's
+ * rejection is recorded on the kiosk (`rejectedItemIds`); any other run guests do not see —
+ * an approved item the owner later took off the shelf, a project gone — is `unavailable`.
  */
-export function guestRunPhase(facts: { queued: boolean; visible: boolean; held: boolean }): KioskGuestRunPhase {
+export function guestRunPhase(facts: { queued: boolean; visible: boolean; rejected: boolean }): KioskGuestRunPhase {
     if (facts.queued) return "pending";
     if (facts.visible) return "ready";
-    return facts.held ? "rejected" : "unavailable";
+    return facts.rejected ? "rejected" : "unavailable";
+}
+
+/** The name a guest may read: never a generic one, never a draft's placeholder. */
+function guestVisibleTitle(name: string | undefined): string | undefined {
+    if (!name || isGenericProjectName(name) || name.startsWith(KIOSK_GUEST_DRAFT_PREFIX)) return undefined;
+    return name;
 }
 
 export class KioskGuestCreation {
@@ -229,15 +236,24 @@ export class KioskGuestCreation {
             if (await this.deps.kiosks.takeGuestDraft(kiosk.id, projectId, now)) await this.deps.drafts.remove(kiosk.ownerUserId, projectId).catch(() => undefined);
             throw refusal(503, "KIOSK_GUEST_PROPOSAL_FAILED", "Andy could not write a proposal now");
         }
+        const title = isGenericProjectName(proposal.title) ? "" : proposal.title.trim();
+        // The draft is named after the proposal (as the Arcade names its own), so the guest's "being
+        // written" row reads as the creation; without a title it keeps the draft's placeholder.
+        // Best effort: the run renames the project from its brief anyway.
+        await this.deps.projects.rename(projectId, kiosk.ownerUserId, (title || this.draftName(kiosk)).slice(0, 120)).catch(() => null);
         return {
-            title: isGenericProjectName(proposal.title) ? "" : proposal.title.trim(),
+            title,
             summary: proposal.summary.trim(),
             ticket: signKioskGuestTicket(this.deps.ticketKey, "proposal", kiosk.id, projectId, expiresAt),
         };
     }
 
+    private draftName(kiosk: Pick<Kiosk, "title">): string {
+        return `${KIOSK_GUEST_DRAFT_PREFIX}${kiosk.title}`.slice(0, 120);
+    }
+
     private newDraft(kiosk: Kiosk): Promise<string> {
-        return this.deps.drafts.create(kiosk.ownerUserId, `${KIOSK_GUEST_DRAFT_PREFIX}${kiosk.title}`.slice(0, 120), kiosk.guideProjectId);
+        return this.deps.drafts.create(kiosk.ownerUserId, this.draftName(kiosk), kiosk.guideProjectId);
     }
 
     /**
@@ -325,7 +341,11 @@ export class KioskGuestCreation {
         };
     }
 
-    /** A guest's run as its progress view shows it; only with the run's own ticket. */
+    /**
+     * A guest's run as its progress view and its "being written" row show it; only with the run's
+     * own ticket, so a page reads only the runs it started. The phase and the title (the proposal's,
+     * then the brief's) only: never the prompt, the costs or the owner's data.
+     */
     async state(slug: string, runId: string, ticket: string): Promise<KioskGuestRunStateDto> {
         const notFound = () => refusal(404, "KIOSK_GUEST_RUN_NOT_FOUND", "Not found");
         const kiosk = await this.deps.read.kiosk(slug);
@@ -334,32 +354,34 @@ export class KioskGuestCreation {
         const run = await this.deps.runs.findByIdForUser(runId, kiosk.ownerUserId);
         if (!run || run.origin?.kioskId !== kiosk.id || !run.origin.guest) throw notFound();
         void this.sweepDrafts(kiosk);
-        if (!isTerminalStatus(run.status)) return { runId, phase: "working" };
-        if (run.status !== "done") return { runId, phase: "failed" };
         const project = await this.deps.projects.findByIdForUser(run.projectId, kiosk.ownerUserId).catch(() => null);
+        const title = guestVisibleTitle(project?.name);
+        const named = (phase: KioskGuestRunPhase): KioskGuestRunStateDto => ({ runId, phase, ...(title ? { title } : {}) });
+        if (!isTerminalStatus(run.status)) return named("working");
+        if (run.status !== "done") return named("failed");
         if (!project) return { runId, phase: "unavailable" };
         const queued = kiosk.pendingItemIds.includes(run.projectId);
         // What guests see, resolved as the public read resolves it (shelf, live deployment).
         const visible = !queued && Boolean(await this.deps.read.item(kiosk, run.projectId).catch(() => null));
-        const title = isGenericProjectName(project.name) || project.name.startsWith(KIOSK_GUEST_DRAFT_PREFIX) ? undefined : project.name;
-        return {
-            runId,
-            phase: guestRunPhase({ queued, visible, held: run.input.publish === false }),
-            ...(title ? { title } : {}),
-        };
+        // "rejected" only from the owner's recorded rejection, never inferred from what is missing.
+        return named(guestRunPhase({ queued, visible, rejected: kiosk.rejectedItemIds.includes(run.projectId) }));
     }
 
     /**
      * The owner creating inside their own kiosk: the normal run start, without the guest caps, with
-     * the kiosk as the run's origin and its guide; the item joins a hand-picked shelf at once.
+     * the kiosk as the run's origin and its guide (unless the request names one, or none with
+     * `parentProjectId: null`: the Arcade's own "Linee guida" choice); the item joins a hand-picked
+     * shelf at once.
      */
     async ownerStart(userId: string, kioskId: string, input: CreateBackgroundRunInput): Promise<BackgroundRun> {
         const kiosk = await this.deps.kiosks.findByIdForOwner(kioskId, userId);
         if (!kiosk) throw kioskNotFound();
         if (kiosk.status !== "active") throw refusal(409, "KIOSK_PAUSED", "This kiosk is paused");
+        const { parentProjectId, ...rest } = input;
+        const guide = parentProjectId === undefined ? kiosk.guideProjectId : parentProjectId;
         const run = await this.deps.startVibeRun.execute(userId, {
-            ...input,
-            ...(!input.parentProjectId && kiosk.guideProjectId ? { parentProjectId: kiosk.guideProjectId } : {}),
+            ...rest,
+            ...(guide ? { parentProjectId: guide } : {}),
         }, { kioskId: kiosk.id, editorUserId: userId });
         if (kiosk.settings.shelfSource === "manual") {
             await this.deps.kiosks.appendItem(kiosk.id, userId, run.projectId, KIOSK_MAX_ITEMS);
