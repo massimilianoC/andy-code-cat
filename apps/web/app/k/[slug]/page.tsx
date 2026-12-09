@@ -9,6 +9,9 @@
  *   generator's reels;
  * - Libreria: the items as cards (KioskShelf), Crea opening the GeneratorComposer.
  *
+ * The signed-in owner also sees their work in progress ("In sviluppo", §11) in both views: cards in
+ * the Libreria, rows in the Arcade library, each opening the project's workspace. Guests never do.
+ *
  * Both play an item's PUBLISHED page (never a draft) in a frame on the published sites' origin, with
  * the Arcade's pause menu, initials entry, leaderboard sheet and gamepad handling; scores go to the
  * public kiosk score route, which stores them on the owner's board.
@@ -227,7 +230,10 @@ export default function KioskPage() {
     const fullscreen = useDocumentFullscreen();
     const items = useMemo(() => kiosk?.items ?? [], [kiosk]);
     const itemById = useMemo(() => new Map(items.map((entry) => [entry.projectId, entry])), [items]);
-    const entries = useMemo(() => kioskShelfEntries(items, features.create, owner ? inProgress : []), [items, features.create, owner, inProgress]);
+    /** The work in progress both views show: the signed-in owner's, never a guest's. */
+    const ownerDrafts = useMemo<KioskInProgressItemDto[]>(() => (owner ? inProgress : []), [owner, inProgress]);
+    const draftById = useMemo(() => new Map(ownerDrafts.map((entry) => [entry.projectId, entry])), [ownerDrafts]);
+    const entries = useMemo(() => kioskShelfEntries(items, features.create, ownerDrafts), [items, features.create, ownerDrafts]);
     /** An "In sviluppo" card opens the project's workspace, never the site. */
     const openDraft = useCallback((draft: Pick<KioskInProgressItemDto, "projectId">) => {
         router.push(kioskDraftHref(draft.projectId));
@@ -766,8 +772,10 @@ export default function KioskPage() {
                     lang={lang}
                     creating={creating}
                     loadBoard={(projectId) => getKioskLeaderboard(slug, projectId).then(({ entries: top }) => top)}
-                    coverOf={(project) => resolveKioskMediaUrl(itemById.get(project.id)?.coverUrl ?? null)}
+                    coverOf={(project) => resolveKioskMediaUrl((itemById.get(project.id) ?? draftById.get(project.id))?.coverUrl ?? null)}
                     isNew={(project) => itemById.get(project.id)?.isNew === true}
+                    drafts={ownerDrafts}
+                    onOpenDraft={openDraft}
                     onPlay={playProject}
                     onBoard={boardOf}
                     onControls={() => setControlsOpen(true)}

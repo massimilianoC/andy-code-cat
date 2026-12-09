@@ -12,6 +12,10 @@
  * The reels are a generator's (ArcadeReels): the Arcade's own, or a kiosk's in its Arcade view
  * (docs/specs/KIOSK_MODE.md §12.6 K3), where `features` turns off what the kiosk does not offer and
  * `guest` hides what only the owner's library knows (engine chips, plays here).
+ *
+ * `drafts` lists the signed-in owner's work in progress (KIOSK_MODE.md §11, "In sviluppo", the same
+ * items as the Libreria's draft cards): rows marked as such that open the project's workspace with
+ * `onOpenDraft`, never a game. The page passes them for the owner only; a guest gets none.
  */
 
 import {
@@ -19,9 +23,10 @@ import {
     type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type TouchEvent as ReactTouchEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { Hammer } from "lucide-react";
 import {
     ARCADE_GENERATOR, computeBackgroundRunProgress, drawGeneratorSelection,
-    type BackgroundRunDto, type GeneratorConfig, type GeneratorSelection, type LeaderboardEntryDto, type LeaderboardProjectSummaryDto,
+    type BackgroundRunDto, type GeneratorConfig, type GeneratorSelection, type KioskInProgressItemDto, type LeaderboardEntryDto, type LeaderboardProjectSummaryDto,
 } from "@andy-code-cat/contracts";
 import type { Project } from "@/lib/api/projects";
 import { getLeaderboard } from "@/lib/api/arcade";
@@ -30,14 +35,21 @@ import type { ArcadeAction } from "@/lib/arcade/gamepad";
 import type { ArcadeModelOption } from "@/lib/arcade/arcadeRecipe";
 import { defaultComposerValues, proposalAsBrief } from "@/lib/generators/composer";
 import { isNewGame } from "@/lib/arcade/shelf";
+import { kioskDraftStateKey } from "@/lib/kiosk/kioskGuest";
 import {
-    buildArcadeRows, keepSelection, loadArcadeSort, nextArcadeSort, saveArcadeSort, sortArcadeGames,
+    arcadeRowIntent, buildArcadeRows, keepSelection, loadArcadeSort, nextArcadeSort, saveArcadeSort, sortArcadeGames,
     ARCADE_SORTS, type ArcadeLibraryRow, type ArcadeSort,
 } from "@/lib/arcade/library";
 import { ArcadeReels, reelPosition } from "./ArcadeReels";
 import css from "./ArcadeLibrary.module.css";
 
-type Row = ArcadeLibraryRow<Project, BackgroundRunDto>;
+type Draft = KioskInProgressItemDto;
+type Row = ArcadeLibraryRow<Project, BackgroundRunDto, Draft>;
+
+/** A work in progress as the cover reads a game (`coverOf` answers for it as for a game). */
+function draftAsProject(draft: Draft): Project {
+    return { id: draft.projectId, name: draft.title, ownerUserId: "", createdAt: draft.updatedAt };
+}
 
 export interface ArcadeLibraryHandle {
     /** A gamepad or keyboard action from the page (the page owns the input listeners). */
@@ -114,6 +126,10 @@ export interface ArcadeLibraryProps {
     improving?: ReadonlySet<string>;
     /** Opens "Migliora questo gioco" for a game. */
     onImprove?: (project: Project) => void;
+    /** The signed-in owner's work in progress ("In sviluppo"); none for a guest. */
+    drafts?: readonly Draft[];
+    /** Opens a work in progress: its project's workspace, not a game. */
+    onOpenDraft?: (draft: Draft) => void;
 }
 
 const SPIN_MS = 1100;
@@ -163,7 +179,7 @@ function usePhone(): boolean {
 
 export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>(function ArcadeLibrary(props, ref) {
     const { token, games, recentGames, best, writing, failed, loading, error, lang, modelOptions, modelIndex = 0, onTurnModel, guideOptions, guideId = null, onGuideChange, creating, onPlay, onBoard, onControls, onExit, onCreate, onPropose, onRetry, improving, onImprove } = props;
-    const { brand, createLabel, guest, loadBoard, coverOf, isNew, onSwitchView, switchLabel } = props;
+    const { brand, createLabel, guest, loadBoard, coverOf, isNew, onSwitchView, switchLabel, drafts, onOpenDraft } = props;
     const { t } = useTranslation();
     const generator = props.generator ?? ARCADE_GENERATOR;
     const features = { create: true, surprise: true, leaderboards: true, controls: true, ...props.features };
@@ -199,7 +215,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
     useEffect(() => () => spinTimers.current.forEach((timer) => window.clearTimeout(timer)), []);
 
     const sorted = useMemo(() => sortArcadeGames(games, sort, { recent: recentGames, best, locale: lang }), [games, sort, recentGames, best, lang]);
-    const rows = useMemo<Row[]>(() => buildArcadeRows(sorted, writing, failed, { composer: features.create }), [sorted, writing, failed, features.create]);
+    const rows = useMemo<Row[]>(() => buildArcadeRows(sorted, writing, failed, { composer: features.create, drafts }), [sorted, writing, failed, features.create, drafts]);
 
     // Keep the same row selected when the list changes (a run lands, the order changes).
     const previousRows = useRef<Row[]>(rows);
@@ -391,11 +407,13 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
         else if (action === "b") onExit?.();
         // Enter on the keyboard is START: it confirms the selected row, as A does (owner, 2026-12-07).
         else if (action === "a" || action === "start") {
-            if (current?.kind === "new") openComposer();
-            else if (current?.kind === "game") onPlay(current.game);
-            else if (current?.kind === "failed") onRetry(current.run);
+            const intent = arcadeRowIntent(current);
+            if (intent === "compose") openComposer();
+            else if (intent === "play" && current?.kind === "game") onPlay(current.game);
+            else if (intent === "retry" && current?.kind === "failed") onRetry(current.run);
+            else if (intent === "openDraft" && current?.kind === "draft") onOpenDraft?.(current.draft);
         }
-    }, [rows, sel, composing, reelFocus, turnReel, spin, create, onControls, sheetOpen, move, openComposer, changeSort, sort, onBoard, onExit, onPlay, onRetry, lastReel, features.controls, features.leaderboards]);
+    }, [rows, sel, composing, reelFocus, turnReel, spin, create, onControls, sheetOpen, move, openComposer, changeSort, sort, onBoard, onExit, onPlay, onRetry, onOpenDraft, lastReel, features.controls, features.leaderboards]);
 
     /** Back to the list as it opens: composer and sheet closed, the composer's text and reels dropped. */
     const reset = useCallback(() => {
@@ -500,9 +518,10 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
             if (dragMoved.current) return;
             const pill = (event.target as HTMLElement).closest("[data-pill]");
             if (r.kind === "new") { openComposer(); return; }
-            if (pill) { setSel(index); if (r.kind === "game") onPlay(r.game); if (r.kind === "failed") onRetry(r.run); return; }
+            if (pill) { setSel(index); if (r.kind === "game") onPlay(r.game); if (r.kind === "failed") onRetry(r.run); if (r.kind === "draft") onOpenDraft?.(r.draft); return; }
             if (phone) { setSel(index); setComposing(false); setSheetOpen(true); return; }
             if (selected && r.kind === "game") onPlay(r.game);
+            else if (selected && r.kind === "draft") onOpenDraft?.(r.draft);
             else { setSel(index); setComposing(false); }
         };
         if (r.kind === "new") {
@@ -537,6 +556,19 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                 </div>
             );
         }
+        if (r.kind === "draft") {
+            const draft = r.draft;
+            return (
+                <div key={`draft-${draft.projectId}`} data-row={index} data-in-progress={draft.state} className={`${css.row} ${css.rowDraft} ${selected ? css.sel : ""}`} style={style} onClick={choose}>
+                    <Thumb project={draftAsProject(draft)} className={css.th!} coverOf={coverOf} />
+                    <span className={css.tx}>
+                        <span className={css.t}><span>{draft.title}</span><span className={css.wip}><Hammer aria-hidden />{t("kiosk.inProgress")}</span></span>
+                        <span className={css.s}>{t(kioskDraftStateKey(draft.state))}</span>
+                    </span>
+                    <button type="button" data-pill className={css.get}>{t("card.menu.open")}</button>
+                </div>
+            );
+        }
         const game = r.game;
         const top = best.get(game.id);
         const artifact = game.artifactStatus?.artifact ?? null;
@@ -554,8 +586,12 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
             </div>
         );
     });
-    // "Your games · n" sits before the first game row.
-    const railChildren = listRows.flatMap((element, index) => (index === firstGame ? [<div key="sep" className={css.sep}>{t("arcade.lib.yourGames")} · {sorted.length}</div>, element] : [element]));
+    // "In sviluppo · n" sits before the owner's first work in progress, "Your games · n" before the first game row.
+    const firstDraft = rows.findIndex((r) => r.kind === "draft");
+    const railChildren = listRows.flatMap((element, index) => (
+        index === firstDraft ? [<div key="sep-draft" className={css.sep}>{t("kiosk.inProgress")} · {drafts?.length ?? 0}</div>, element]
+            : index === firstGame ? [<div key="sep" className={css.sep}>{t("arcade.lib.yourGames")} · {sorted.length}</div>, element]
+                : [element]));
 
     const isComposer = row?.kind === "new";
     const busy = spinning || creating || proposing;
@@ -608,6 +644,33 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                     {game.createdAt ? <span>{guest ? t("kioskGuest.published") : t("arcade.lib.created")} <b>{fmtDate(game.createdAt)}</b></span> : null}
                     {!guest && recentGames.includes(game.id) ? <span>{t("arcade.lib.playedHere")}</span> : null}
                     {typeof game.totalCostEur === "number" && game.totalCostEur > 0 ? <span>{t("arcade.lib.cost")} <b>{fmtEur(game.totalCostEur)}</b></span> : null}
+                </div>
+            </>
+        );
+    } else if (row?.kind === "draft") {
+        const draft = row.draft;
+        const open = () => onOpenDraft?.(draft);
+        detail = (
+            <>
+                <div className={css.hero}>
+                    <button type="button" className={`${css.pv} ${css.pvDraft}`} onClick={open} aria-label={t("card.openWorkspace")}>
+                        <Thumb project={draftAsProject(draft)} className={css.pvFill!} coverOf={coverOf} />
+                        <span className={css.pvTag}>{t("kiosk.inProgress")}</span>
+                    </button>
+                </div>
+                <div className={css.head}>
+                    <div>
+                        <h2 className={css.tt}>{draft.title}</h2>
+                        <div className={css.chips}><span className={`${css.chip} ${css.chipWip}`}><Hammer aria-hidden /> {t("kiosk.inProgress")}</span></div>
+                    </div>
+                    <div className={css.acts}>
+                        <button type="button" className={`${css.btn} ${css.btnP}`} onClick={open}>{t("card.openWorkspace")} <span className={`${css.k} ${css.kA}`}>A</span></button>
+                    </div>
+                </div>
+                <div className={css.syn}>{draft.synopsis || null}</div>
+                <div className={css.meta}>
+                    <span>{t(kioskDraftStateKey(draft.state))}</span>
+                    {draft.updatedAt ? <span><b>{fmtDate(draft.updatedAt)}</b></span> : null}
                 </div>
             </>
         );
@@ -713,7 +776,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
     type LegendEntry = [ArcadeAction, string, string, string?, boolean?];
     const legendEntries: Array<LegendEntry | null> = isComposer && composing
         ? [["right", "◀▶", t("arcade.lib.legend.reel")], ["down", "▲▼", t("arcade.lib.legend.turn")], canSurprise ? ["x", "X", t("arcade.surprise"), css.kX] : null, ["start", "START", createText], ["b", "B", t("arcade.library"), css.kB]]
-        : [["down", "▲▼", t("arcade.lib.legend.choose")], ["a", "A", t("arcade.play"), css.kA], ["x", "X", t("arcade.lib.legend.sort"), css.kX], features.leaderboards ? ["y", "Y", t("arcade.leaderboard"), css.kY, true] : null, features.controls ? ["select", "SELECT", t("arcade.controls"), undefined, true] : null];
+        : [["down", "▲▼", t("arcade.lib.legend.choose")], ["a", "A", row?.kind === "draft" ? t("card.openWorkspace") : t("arcade.play"), css.kA], ["x", "X", t("arcade.lib.legend.sort"), css.kX], features.leaderboards ? ["y", "Y", t("arcade.leaderboard"), css.kY, true] : null, features.controls ? ["select", "SELECT", t("arcade.controls"), undefined, true] : null];
     const legend = legendEntries.filter((entry): entry is LegendEntry => entry !== null);
 
     return (

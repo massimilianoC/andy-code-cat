@@ -617,10 +617,16 @@ owner.
     the same card (`KioskShelfCard`, prop `inProgress`): a "In sviluppo" badge, the state line, a
     dashed border, none of a published game's fields; it opens `/workspace/{id}`. The page asks only
     once it knows the visitor is the owner, and refreshes with the shelf. Editors were retired
-    (§12.1.9), so the owner is the only account with creation rights on a kiosk. Not in the Arcade
-    view yet (`ArcadeLibrary` has no such state). Tests: `kioskGuest.e2e.test.ts` (owner sees draft and
-    update, not the queue, a versionless draft or another kiosk's; stranger 404; public read
-    unchanged), web `KioskShelf.test.tsx` and `kioskGuest.test.ts`.
+    (§12.1.9), so the owner is the only account with creation rights on a kiosk. The Arcade view
+    shows the same items (2026-12-10): `ArcadeLibrary` takes `drafts` and `onOpenDraft` (optional,
+    passed by the page for the owner only), and lists them as rows of their own kind (`draft` in
+    `buildArcadeRows`, after the runs and before the games, under an "In sviluppo · n" separator) with
+    the same badge and state line, a dashed gold mark and a detail pane whose action opens the
+    workspace; A, START, Enter or a click on the focused row open it (`arcadeRowIntent`), never a game,
+    and the selection follows the row across refreshes (`keepSelection`). Tests:
+    `kioskGuest.e2e.test.ts` (owner sees draft and update, not the queue, a versionless draft or
+    another kiosk's; stranger 404; public read unchanged), web `KioskShelf.test.tsx`,
+    `kioskGuest.test.ts`, `library.test.ts` and `ArcadeLibrary.test.tsx`.
   - **Media:** the kiosk's library (logo, mascot, any image) is the project media of the kiosk's id.
     The cover is the project document's `coverAssetId` (set only through the kiosk-aware cover route,
     which passes the kind to `setCover`), exposed as `KioskDto.coverAssetId` for the kiosk card and,
