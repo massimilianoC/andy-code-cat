@@ -180,11 +180,32 @@ describe("kiosks", () => {
 
         it("lists only the caller's kiosks and refuses someone else's", async () => {
             const mine = await request(app).get("/v1/users/me/kiosks").set(auth(owner));
-            expect(mine.body.kiosks.map((k: { id: string }) => k.id)).toEqual([kioskId]);
-            expect((await request(app).get("/v1/users/me/kiosks").set(auth(stranger))).body.kiosks).toEqual([]);
+            // Arcade, the default kiosk, comes first and is created on first use.
+            expect(mine.body.kiosks.map((k: { id: string; isDefault: boolean }) => [k.id === kioskId, k.isDefault])).toEqual([[false, true], [true, false]]);
+            expect((await request(app).get("/v1/users/me/kiosks").set(auth(stranger))).body.kiosks.map((k: { isDefault: boolean }) => k.isDefault)).toEqual([true]);
             expect((await request(app).get(`/v1/users/me/kiosks/${kioskId}`).set(auth(stranger))).status).toBe(404);
             expect((await request(app).patch(`/v1/users/me/kiosks/${kioskId}`).set(auth(stranger)).send({ title: "mine" })).status).toBe(404);
             expect((await request(app).delete(`/v1/users/me/kiosks/${kioskId}`).set(auth(stranger))).status).toBe(404);
+        });
+
+        it("gives each owner one Arcade without an address, which cannot be deleted, and stores settings", async () => {
+            const [first, second] = await Promise.all([
+                request(app).get("/v1/users/me/kiosks/default").set(auth(owner)),
+                request(app).get("/v1/users/me/kiosks/default").set(auth(owner)),
+            ]);
+            expect(first.status).toBe(200);
+            expect(second.body.kiosk.id).toBe(first.body.kiosk.id);
+            expect(first.body.kiosk).toMatchObject({ isDefault: true, slug: null, path: null, title: "Arcade", settings: { view: "arcade", shelfSource: "allGames" } });
+            const arcadeId = first.body.kiosk.id as string;
+            const refused = await request(app).delete(`/v1/users/me/kiosks/${arcadeId}`).set(auth(owner));
+            expect(refused.status).toBe(409);
+            expect(refused.body.code).toBe("KIOSK_DEFAULT_UNDELETABLE");
+
+            const patched = await request(app).patch(`/v1/users/me/kiosks/${kioskId}`).set(auth(owner)).send({ settings: { view: "arcade", createLabel: "Crea il tuo gioco" } });
+            expect(patched.status).toBe(200);
+            expect(patched.body.kiosk.settings).toMatchObject({ view: "arcade", createLabel: "Crea il tuo gioco", access: "owner" });
+            expect((await request(app).get(`/v1/users/me/kiosks/${kioskId}`).set(auth(owner))).body.kiosk.settings.view).toBe("arcade");
+            await request(app).patch(`/v1/users/me/kiosks/${kioskId}`).set(auth(owner)).send({ settings: { view: "libreria", createLabel: "" } });
         });
 
         it("keeps on the shelf only the owner's own projects, and a valid guide", async () => {

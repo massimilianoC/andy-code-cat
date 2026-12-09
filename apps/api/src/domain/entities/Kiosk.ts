@@ -21,6 +21,8 @@ export interface Kiosk {
     title: string;
     /** Project ids, in shelf order. */
     itemIds: string[];
+    /** Guest creations waiting for the owner's approval; guests never see them. */
+    pendingItemIds: string[];
     /** The guide project items created here inherit from (§9.1); null for none. */
     guideProjectId: string | null;
     status: KioskStatus;

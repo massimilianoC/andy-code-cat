@@ -348,6 +348,15 @@ export function createKioskRoutes(): Router {
         }
     });
 
+    // Before "/:kioskId", which would read "default" as an id.
+    router.get("/users/me/kiosks/default", readLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            res.json({ kiosk: await manageKiosks.getDefault(req.auth!.userId) });
+        } catch (error) {
+            next(error);
+        }
+    });
+
     router.get("/users/me/kiosks/:kioskId", readLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
         try {
             res.json({ kiosk: await manageKiosks.get(String(req.params.kioskId), req.auth!.userId) });

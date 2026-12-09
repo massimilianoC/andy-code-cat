@@ -5,6 +5,7 @@
  * owner. Whether an item is published is decided at read time, because publishing changes.
  */
 import {
+    DEFAULT_KIOSK_TITLE,
     KIOSK_MAX_PER_OWNER,
     kioskPath,
     type CreateKioskInput,
@@ -28,6 +29,7 @@ export function toKioskDto(kiosk: Kiosk): KioskDto {
         skin: kiosk.skin,
         brand: kiosk.brand,
         itemIds: [...kiosk.itemIds],
+        pendingItemIds: [...kiosk.pendingItemIds],
         guideProjectId: kiosk.guideProjectId,
         path: kiosk.slug ? kioskPath(kiosk.slug) : null,
         createdAt: kiosk.createdAt.toISOString(),
@@ -48,8 +50,16 @@ export interface ManageKiosksDependencies {
 export class ManageKiosks {
     constructor(private readonly deps: ManageKiosksDependencies) { }
 
+    /** Every kiosk of the owner, Arcade (the default, created on first use) first. */
     async list(ownerUserId: string): Promise<KioskDto[]> {
-        return (await this.deps.kiosks.listByOwner(ownerUserId)).map(toKioskDto);
+        await this.deps.kiosks.ensureDefault(ownerUserId, DEFAULT_KIOSK_TITLE);
+        const kiosks = await this.deps.kiosks.listByOwner(ownerUserId);
+        return [...kiosks.filter((kiosk) => kiosk.isDefault), ...kiosks.filter((kiosk) => !kiosk.isDefault)].map(toKioskDto);
+    }
+
+    /** The owner's Arcade (KIOSK_MODE.md §12.8), created with the Arcade settings on first use. */
+    async getDefault(ownerUserId: string): Promise<KioskDto> {
+        return toKioskDto(await this.deps.kiosks.ensureDefault(ownerUserId, DEFAULT_KIOSK_TITLE));
     }
 
     async get(kioskId: string, ownerUserId: string): Promise<KioskDto> {
@@ -93,6 +103,11 @@ export class ManageKiosks {
     }
 
     async remove(kioskId: string, ownerUserId: string): Promise<void> {
+        const kiosk = await this.deps.kiosks.findByIdForOwner(kioskId, ownerUserId);
+        if (!kiosk) throw kioskNotFound();
+        if (kiosk.isDefault) {
+            throw new HttpError("Arcade is the account's default kiosk and cannot be deleted", { statusCode: 409, code: "KIOSK_DEFAULT_UNDELETABLE" });
+        }
         // Items are the owner's projects and stay; only the shelf goes (§3 "Delete").
         if (!(await this.deps.kiosks.deleteById(kioskId, ownerUserId))) throw kioskNotFound();
     }

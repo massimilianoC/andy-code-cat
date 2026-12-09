@@ -103,7 +103,7 @@ describe("kiosk editor runs", () => {
 
     it("puts the new item on the shelf, hidden from guests until it is published", async () => {
         const kiosks = await request(app).get("/v1/users/me/kiosks").set(auth(owner));
-        expect(kiosks.body.kiosks[0].itemIds).toEqual([projectId]);
+        expect(kiosks.body.kiosks.find((k: { slug: string | null }) => k.slug === "sala-giochi").itemIds).toEqual([projectId]);
         expect((await request(app).get("/v1/kiosks/sala-giochi")).body.kiosk.items).toEqual([]);
     });
 
@@ -116,7 +116,8 @@ describe("kiosk editor runs", () => {
 
     it("refuses runs on a paused kiosk", async () => {
         const kiosks = await request(app).get("/v1/users/me/kiosks").set(auth(owner));
-        await request(app).patch(`/v1/users/me/kiosks/${kiosks.body.kiosks[0].id}`).set(auth(owner)).send({ status: "paused" });
+        const sala = kiosks.body.kiosks.find((k: { slug: string | null }) => k.slug === "sala-giochi");
+        await request(app).patch(`/v1/users/me/kiosks/${sala.id}`).set(auth(owner)).send({ status: "paused" });
         const res = await request(app).post("/v1/kiosks/sala-giochi/runs").set(auth(owner)).send({ prompt: PROMPT });
         expect(res.status).toBe(409);
         expect(res.body.code).toBe("KIOSK_PAUSED");

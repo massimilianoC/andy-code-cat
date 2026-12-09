@@ -25,6 +25,9 @@ interface KioskProjectDocument {
         /** Stored as written; read through kioskSettingsOf, so missing or stale fields read as defaults. */
         settings?: Partial<KioskSettings>;
         itemIds: string[];
+        pendingItemIds?: string[];
+        /** The id of the old `kiosks` record it was moved from (migration only). */
+        legacyId?: string;
         status: KioskStatus;
         skin: KioskSkin;
         brand: "owner";
@@ -41,6 +44,7 @@ function toEntity(doc: KioskProjectDocument): Kiosk {
         settings: kioskSettingsOf(doc.kiosk.settings, doc.kiosk.isDefault ? ARCADE_KIOSK_SETTINGS : DEFAULT_KIOSK_SETTINGS),
         title: doc.name,
         itemIds: [...(doc.kiosk.itemIds ?? [])],
+        pendingItemIds: [...(doc.kiosk.pendingItemIds ?? [])],
         guideProjectId: doc.parentProjectId ?? null,
         status: doc.kiosk.status,
         skin: doc.kiosk.skin,
