@@ -1215,7 +1215,9 @@ The earlier plan, "Andy as a client of a shared payments service", is shelved to
 service.
 - **Phases and module:** C0–C5 in
   [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md).
-- **Top-ups (C3):** one-off packs of 5, 10, 20, 50 and 100 € through Stripe Checkout, inside the
-  Account Hub.
+- **Top-ups (C3):** one-off packs of 5, 10, 20, 50 and 100 €, bought on an **external WooCommerce
+  store** that is the single entry point for payments, free credits and invoices of every app. Andy
+  holds only a store connector: a signed purchase link with auto-login, signed paid and refunded
+  webhooks, and later redeem codes and trial grants.
 - **Later and optional:** auto-recharge and subscriptions; any external meter or billing service
   becomes an adapter, outside the core.
