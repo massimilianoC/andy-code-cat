@@ -2,10 +2,14 @@
 
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
-import { KIOSK_CARD_FIELDS, KIOSK_FUNCTIONS, KIOSK_VIEWS, type KioskFunction } from "@andy-code-cat/contracts";
+import {
+    DEFAULT_KIOSK_TOTEM, KIOSK_CARD_FIELDS, KIOSK_FUNCTIONS, KIOSK_TOTEM_ATTRACT_MAX_SEC, KIOSK_TOTEM_ATTRACT_MIN_SEC, KIOSK_TOTEM_RESET_MAX_MIN,
+    KIOSK_TOTEM_RESET_MIN_MIN, KIOSK_VIEWS, type KioskFunction, type KioskTotemSettings,
+} from "@andy-code-cat/contracts";
 import { toggleInOrder } from "@/lib/kiosk/kioskHub";
+import { totemNumber, totemPatch } from "@/lib/kiosk/kioskTotem";
 import { Button } from "@/components/ui/button";
-import { HubChoiceCards, HubSettingRow, HubSettingsGroup, HubSettingsRows, HubSwitch } from "@/components/hub-v2/HubControls";
+import { HubChoiceCards, HubSettingRow, HubSettingsGroup, HubSettingsRows, HubSwitch, HubTextSetting } from "@/components/hub-v2/HubControls";
 import type { KioskSectionProps } from "./KioskHubDialog";
 
 /** One switch per Arcade function, shared by Esperienza and Crea (the same setting). */
@@ -17,6 +21,49 @@ export function KioskFunctionRow({ fn, kiosk, saveSettings }: Pick<KioskSectionP
             <HubSwitch checked={on} label={t(`kioskHub.functions.${fn}.title`)}
                 onChange={() => void saveSettings({ functions: toggleInOrder(kiosk.settings.functions, fn, KIOSK_FUNCTIONS) })} />
         </HubSettingRow>
+    );
+}
+
+/**
+ * Totem mode (KIOSK_MODE.md §6 step B): a kiosk on a physical screen — attract screen after
+ * `attractAfterSec` on an idle shelf, back to the shelf after `resetAfterMin` without input
+ * elsewhere, the screen kept on. The timings and the wake lock show only while it is on.
+ */
+function KioskTotemSettingsGroup({ kiosk, saveSettings }: Pick<KioskSectionProps, "kiosk" | "saveSettings">) {
+    const { t } = useTranslation();
+    const totem = { ...DEFAULT_KIOSK_TOTEM, ...kiosk.settings.totem };
+    const save = (change: Partial<KioskTotemSettings>) => saveSettings(totemPatch(totem, change));
+    return (
+        <HubSettingsGroup title={t("kioskHub.totem.title")} hint={t("kioskHub.totem.hint")}>
+            <HubSettingsRows>
+                <HubSettingRow label={t("kioskHub.totem.enabled")} hint={t("kioskHub.totem.enabledHint")}>
+                    <HubSwitch checked={totem.enabled} label={t("kioskHub.totem.enabled")} onChange={(enabled) => void save({ enabled })} />
+                </HubSettingRow>
+                {totem.enabled ? (
+                    <>
+                        <HubSettingRow label={t("kioskHub.totem.attract")} hint={t("kioskHub.totem.attractHint")} htmlFor="kiosk-hub-attract">
+                            <HubTextSetting id="kiosk-hub-attract" type="number" min={KIOSK_TOTEM_ATTRACT_MIN_SEC} max={KIOSK_TOTEM_ATTRACT_MAX_SEC} step={5}
+                                prefix={t("kioskHub.totem.seconds")} value={String(totem.attractAfterSec)}
+                                onSave={(value) => {
+                                    const seconds = totemNumber(value, KIOSK_TOTEM_ATTRACT_MIN_SEC, KIOSK_TOTEM_ATTRACT_MAX_SEC);
+                                    return seconds === null ? Promise.resolve(false) : save({ attractAfterSec: seconds });
+                                }} />
+                        </HubSettingRow>
+                        <HubSettingRow label={t("kioskHub.totem.reset")} hint={t("kioskHub.totem.resetHint")} htmlFor="kiosk-hub-reset">
+                            <HubTextSetting id="kiosk-hub-reset" type="number" min={KIOSK_TOTEM_RESET_MIN_MIN} max={KIOSK_TOTEM_RESET_MAX_MIN} step={1}
+                                prefix={t("kioskHub.totem.minutes")} value={String(totem.resetAfterMin)}
+                                onSave={(value) => {
+                                    const minutes = totemNumber(value, KIOSK_TOTEM_RESET_MIN_MIN, KIOSK_TOTEM_RESET_MAX_MIN);
+                                    return minutes === null ? Promise.resolve(false) : save({ resetAfterMin: minutes });
+                                }} />
+                        </HubSettingRow>
+                        <HubSettingRow label={t("kioskHub.totem.wakeLock")} hint={t("kioskHub.totem.wakeLockHint")}>
+                            <HubSwitch checked={totem.wakeLock} label={t("kioskHub.totem.wakeLock")} onChange={(wakeLock) => void save({ wakeLock })} />
+                        </HubSettingRow>
+                    </>
+                ) : null}
+            </HubSettingsRows>
+        </HubSettingsGroup>
     );
 }
 
@@ -67,6 +114,8 @@ export function KioskHubExperience({ kiosk, saveSettings }: KioskSectionProps) {
                     {KIOSK_FUNCTIONS.map((fn) => <KioskFunctionRow key={fn} fn={fn} kiosk={kiosk} saveSettings={saveSettings} />)}
                 </HubSettingsRows>
             </HubSettingsGroup>
+
+            <KioskTotemSettingsGroup kiosk={kiosk} saveSettings={saveSettings} />
         </>
     );
 }

@@ -3584,7 +3584,8 @@
       "short": "QR",
       "public": "Public address",
       "beta": "Beta address",
-      "copy": "Copy public link"
+      "copy": "Copy public link",
+      "app": "Address in the app (/k/)"
     },
     "nav": {
       "group": "Kiosk",
@@ -3612,6 +3613,9 @@
       "link": "Link",
       "copy": "Copy",
       "qrHint": "To print next to the screen.",
+      "thirdLevelHint": "A third-level address, like published sites: it leads to the kiosk.",
+      "appLink": "In the app",
+      "appLinkHint": "The same kiosk at the app's address; always works.",
       "danger": "Delete",
       "delete": "Delete kiosk",
       "deleteHint": "Your projects stay yours: only the shelf and the address go.",
@@ -3626,6 +3630,20 @@
       "fieldsHint": "cover and title are always there",
       "functions": "Functions",
       "functionsHint": "Arcade's pieces, on or off for this kiosk"
+    },
+    "totem": {
+      "title": "Totem mode",
+      "hint": "for a screen at a fair or in a shop, with nobody beside it",
+      "enabled": "Totem",
+      "enabledHint": "An attract screen when nobody plays, back to the shelf after a pause, a fullscreen button.",
+      "attract": "Attract screen after",
+      "attractHint": "On the shelf with no touch or key for this long, covers and titles start to roll.",
+      "reset": "Back to the shelf after",
+      "resetHint": "In a game or a window with no touch or key, everything closes after a countdown. Unsent text is lost.",
+      "seconds": "sec",
+      "minutes": "min",
+      "wakeLock": "Screen always on",
+      "wakeLockHint": "Asks the device not to turn the screen off while the kiosk is open."
     },
     "fields": {
       "cover": "Cover",
@@ -3794,6 +3812,17 @@
     "create": "Create",
     "description": "Write an idea or roll the dice, then choose the features.",
     "open": "Compose with the dice"
+  },
+  "kioskTotem": {
+    "attractHint": "Touch or press a key to play",
+    "idleTitle": "Anyone still there?",
+    "idleBody": "Back to the shelf in {{seconds}} seconds.",
+    "idleContinue": "Continue",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "installHint": "For a totem, install the kiosk as an app (browser menu → Install app or Add to Home Screen): it opens full screen.",
+    "installPrompt": "Install the kiosk as an app: it opens full screen.",
+    "install": "Install"
   },
   "kioskGuest": {
     "createDefault": "Create new",

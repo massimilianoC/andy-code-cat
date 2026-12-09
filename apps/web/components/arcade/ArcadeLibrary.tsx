@@ -42,6 +42,8 @@ type Row = ArcadeLibraryRow<Project, BackgroundRunDto>;
 export interface ArcadeLibraryHandle {
     /** A gamepad or keyboard action from the page (the page owns the input listeners). */
     handle(action: ArcadeAction): void;
+    /** Closes the composer and the sheet and drops what was typed (a kiosk's idle reset). */
+    reset(): void;
 }
 
 /** What the library offers; everything is on unless turned off (a kiosk's functions). */
@@ -72,6 +74,11 @@ export interface ArcadeLibraryProps {
     /** Switches to the other view (a kiosk that lets guests switch). */
     onSwitchView?: () => void;
     switchLabel?: string;
+    /** A fullscreen button in the top bar (a kiosk in totem mode), with its current label. */
+    onFullscreen?: () => void;
+    fullscreenLabel?: string;
+    /** The composer or the sheet opened or closed (a kiosk's totem mode). */
+    onBusyChange?: (busy: boolean) => void;
     games: Project[];
     recentGames: string[];
     best: ReadonlyMap<string, LeaderboardProjectSummaryDto>;
@@ -390,7 +397,30 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
         }
     }, [rows, sel, composing, reelFocus, turnReel, spin, create, onControls, sheetOpen, move, openComposer, changeSort, sort, onBoard, onExit, onPlay, onRetry, lastReel, features.controls, features.leaderboards]);
 
-    useImperativeHandle(ref, () => ({ handle }), [handle]);
+    /** Back to the list as it opens: composer and sheet closed, the composer's text and reels dropped. */
+    const reset = useCallback(() => {
+        proposalSeq.current += 1;
+        spinTimers.current.forEach((timer) => window.clearTimeout(timer));
+        spinTimers.current = [];
+        setSpinning(false);
+        setShown(null);
+        setProposing(false);
+        setAndyBrief(null);
+        setMine("");
+        setSurprise(false);
+        setRecipe({ values: defaultComposerValues(generator), extra: "" });
+        setComposing(false);
+        setSheetOpen(false);
+        setReelFocus(0);
+        const firstGame = rows.findIndex((entry) => entry.kind === "game");
+        setSel(firstGame >= 0 ? firstGame : 0);
+    }, [generator, rows]);
+
+    useImperativeHandle(ref, () => ({ handle, reset }), [handle, reset]);
+
+    // A kiosk's totem mode counts an open composer or sheet as "in use" (idle reset, not attract).
+    const onBusyChange = props.onBusyChange;
+    useEffect(() => { onBusyChange?.(composing || sheetOpen); }, [composing, sheetOpen, onBusyChange]);
 
     // The pointer hides while a controller or the keyboard is used, and comes back with the mouse.
     useEffect(() => {
@@ -693,6 +723,7 @@ export const ArcadeLibrary = forwardRef<ArcadeLibraryHandle, ArcadeLibraryProps>
                 <span className={css.spacer} />
                 <button type="button" className={`${css.tb} ${css.sortBtn}`} onClick={() => changeSort(nextArcadeSort(sort))}><span className={`${css.k} ${css.kX}`}>X</span> <b>{sortLabel(sort)}</b></button>
                 {onSwitchView ? <button type="button" className={css.tb} onClick={onSwitchView}>{switchLabel}</button> : null}
+                {props.onFullscreen ? <button type="button" className={css.tb} onClick={props.onFullscreen} title={props.fullscreenLabel}>⛶ <span className={css.optHide}>{props.fullscreenLabel}</span></button> : null}
                 {features.controls ? <button type="button" className={`${css.tb} ${css.ctrlBtn}`} onClick={onControls}><span className={css.k}>SELECT</span> {t("arcade.controls")}</button> : null}
                 {onExit ? <button type="button" className={css.tb} onClick={onExit} title={t("arcade.dashboard")}>✕ <span className={css.optHide}>{t("arcade.lib.exit")}</span></button> : null}
                 {features.create ? <button type="button" className={`${css.tb} ${css.newBtn}`} onClick={openComposer}>＋ {createLabel || t("arcade.lib.new")}</button> : null}

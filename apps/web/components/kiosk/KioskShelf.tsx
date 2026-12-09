@@ -12,10 +12,9 @@ import { useTranslation } from "react-i18next";
 import type { KioskCardField, KioskPublicItemDto } from "@andy-code-cat/contracts";
 import { Gamepad2, Plus, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { projectCardGradient } from "@/components/dashboard-v2/ProjectCardV2";
 import { cn } from "@/lib/utils";
-import { resolveKioskMediaUrl } from "@/lib/api/kiosks";
 import type { KioskShelfEntry } from "@/lib/kiosk/kioskGuest";
+import { KioskItemCover } from "./KioskItemCover";
 
 export const KIOSK_SHELF_COLUMNS = 3;
 
@@ -64,7 +63,6 @@ export function KioskShelf(props: {
                     );
                 }
                 const { item } = entry;
-                const cover = resolveKioskMediaUrl(item.coverUrl);
                 const meta = [
                     shows("author") && item.author ? item.author : null,
                     shows("date") && item.publishedAt ? new Date(item.publishedAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : null,
@@ -73,14 +71,7 @@ export function KioskShelf(props: {
                 return (
                     <li key={item.projectId}>
                         <Button type="button" variant="ghost" onClick={() => onOpen(item)} onFocus={() => onFocus(index)} className={cn(CARD, "group", ring(index))}>
-                            {cover ? (
-                                // eslint-disable-next-line @next/next/no-img-element -- public media of the API origin
-                                <img src={cover} alt="" loading="lazy" className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-top" />
-                            ) : (
-                                <span className={cn("absolute inset-0 flex items-center justify-center bg-gradient-to-br", projectCardGradient(item.projectId))}>
-                                    <span className="select-none text-8xl font-bold text-white/40">{item.title.charAt(0).toUpperCase()}</span>
-                                </span>
-                            )}
+                            <KioskItemCover item={item} />
                             <span className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/90 via-black/50 to-transparent" />
                             <span className="pointer-events-none absolute left-3 top-3 flex gap-1.5">
                                 {shows("newBadge") && item.isNew ? <span className="rounded-full bg-black/70 px-2.5 py-0.5 text-caption font-bold text-warning">{t("kioskGuest.newBadge")}</span> : null}
