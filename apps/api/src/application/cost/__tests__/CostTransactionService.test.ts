@@ -291,6 +291,15 @@ describe("CostTransactionService", () => {
             await service.flush(); // a failed write does not leave flush() hanging
         });
 
+        it("an attempt keeps the time it happened (a replayed row is not dated at the replay)", async () => {
+            const { service, created } = createService(LIVE_RATES);
+            const occurredAt = new Date("2026-12-10T08:00:00Z");
+            await service.recordAttempt(service.price({ ...call, providerCostUsd: 1, attemptId: "a-1", occurredAt }));
+            await service.recordAsync({ ...call, providerCostUsd: 1 });
+            expect(created[0]).toMatchObject({ createdAt: occurredAt });
+            expect(created[1]).not.toHaveProperty("createdAt");
+        });
+
         it("recordAttempt twice for one attempt returns the one stored row", async () => {
             const rows = new Map<string, Record<string, unknown>>();
             const repo = {

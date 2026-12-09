@@ -87,6 +87,12 @@ const envSchema = z.object({
     COST_POLICY_USD_TO_EUR_RATE: z.coerce.number().positive().default(0.92),
     /** Multiplier applied on top of provider-reported EUR cost (1.1 = +10% safety margin). */
     COST_POLICY_PROVIDER_MARKUP_FACTOR: z.coerce.number().positive().default(1.1),
+    /**
+     * Ask OpenRouter to report usage and cost on every call the provider gateway sends
+     * (`usage: {include: true}` in the request body). Off by default: turn it on only after
+     * checking the cost basis of the production OpenRouter streaming rows (C0, owner risk 1).
+     */
+    PROVIDER_USAGE_ACCOUNTING: z.string().default("false"),
     // --- CORS ---
     // Comma-separated list of allowed origins, or "*" for development.
     // Production example: https://app.yourdomain.com
@@ -276,4 +282,5 @@ export const env = {
     enrichmentImageAnalysis: parsed.data.ENRICHMENT_IMAGE_ANALYSIS === "true",
     enrichmentInjectLayerD: parsed.data.ENRICHMENT_INJECT_LAYER_D === "true",
     vibeClassifierEnabled: parsed.data.VIBE_CLASSIFIER_ENABLED === "true",
+    providerUsageAccounting: parsed.data.PROVIDER_USAGE_ACCOUNTING === "true",
 };

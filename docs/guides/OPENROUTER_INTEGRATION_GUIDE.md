@@ -70,6 +70,11 @@ COST_POLICY_PROVIDER_MARKUP_FACTOR=1.1
 
 # Flat-rate fallback (used only when the provider does not report usage.cost)
 COST_POLICY_TEXT_EUR_PER_1K_TOKENS=0.2
+
+# Ask OpenRouter for usage and cost on every call sent through the provider gateway
+# (adds `usage: {include: true}` to the request body; SiliconFlow bodies are untouched).
+# Default off: enable only after checking the cost basis of the OpenRouter streaming rows.
+PROVIDER_USAGE_ACCOUNTING=false
 ```
 
 > **Security**: the `OPEN_ROUTER_API_KEY` must never be exposed to the frontend. The backend injects it into the `Authorization: Bearer <key>` header at call time.
