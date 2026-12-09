@@ -27,7 +27,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
     ARCADE_HANG_AFTER_MS, BACKGROUND_RUN_TERMINAL_STATUSES, generatorRun, isGenericProjectName,
-    type GeneratorSelection, type KioskInProgressItemDto, type KioskPublicDto, type KioskPublicItemDto, type KioskView, type LeaderboardEntryDto,
+    type ArcadeGameConfig, type GeneratorSelection, type KioskInProgressItemDto, type KioskPublicDto, type KioskPublicItemDto, type KioskView, type LeaderboardEntryDto,
 } from "@andy-code-cat/contracts";
 import { getToken } from "@/lib/token-store";
 import {
@@ -54,7 +54,8 @@ import {
 import { ArcadeControls } from "@/components/arcade/ArcadeControls";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLibrary, type ArcadeLibraryHandle } from "@/components/arcade/ArcadeLibrary";
-import { ArcadeLeaderboardSheet, ArcadePauseMenu, type PauseItem } from "@/components/arcade/ArcadeSheets";
+import { ArcadeLeaderboardSheet, ArcadePauseMenu, ArcadeRotateHint, type PauseItem } from "@/components/arcade/ArcadeSheets";
+import { shouldShowRotateHint, useArcadeFitMode, useDeviceOrientation, useRotateHold } from "@/lib/arcade/viewport";
 import { GeneratorComposerDialog, type ComposerRun } from "@/components/generator/GeneratorComposer";
 import { KIOSK_SHELF_COLUMNS, KioskShelf } from "@/components/kiosk/KioskShelf";
 import { KioskAttract, KioskFullscreenButton, KioskIdleCountdown, KioskInstallHint, useDocumentFullscreen } from "@/components/kiosk/KioskTotem";
@@ -110,6 +111,13 @@ export default function KioskPage() {
 
     const [item, setItem] = useState<KioskPublicItemDto | null>(null);
     const [frameKey, setFrameKey] = useState(0);
+    /** What the game declared with AndyArcade.configure() (its orientation drives the rotate hint). */
+    const [gameConfig, setGameConfig] = useState<ArcadeGameConfig | null>(null);
+    const [rotateDismissed, setRotateDismissed] = useState(false);
+    /** The game sized its canvas with AndyArcade.fit() (SDK v5): the fit mode applies to it. */
+    const [gameFitted, setGameFitted] = useState(false);
+    const device = useDeviceOrientation();
+    const { fitMode, toggleFitMode } = useArcadeFitMode();
     const [paused, setPaused] = useState(false);
     const [pauseFocus, setPauseFocus] = useState(0);
     const [pendingScore, setPendingScore] = useState<number | null>(null);
@@ -365,6 +373,25 @@ export default function KioskPage() {
         if (target) frameRef.current?.contentWindow?.postMessage(shellMessage(message), target);
     }, [target]);
 
+    // A game that wants the device held the other way is covered and paused (lib/arcade/viewport.ts).
+    const rotateHint = Boolean(item) && shouldShowRotateHint({
+        declared: gameConfig?.orientation, current: device.orientation, rotatable: device.rotatable, dismissed: rotateDismissed,
+        covered: paused || hung || pendingScore !== null || Boolean(sheet),
+    });
+    const rotateHold = useRotateHold(rotateHint, paused, frameKey, postToGame);
+
+    // The fit mode reaches a game that uses AndyArcade.fit(), when it says so and on every change.
+    useEffect(() => {
+        if (gameFitted) postToGame({ type: "fitMode", mode: fitMode });
+    }, [gameFitted, fitMode, postToGame]);
+
+    /** A new frame: nothing declared yet, the rotate hint not dismissed. */
+    const resetGameView = useCallback(() => {
+        setGameConfig(null);
+        setGameFitted(false);
+        setRotateDismissed(false);
+    }, []);
+
     const openItem = useCallback((next: KioskPublicItemDto) => {
         if (touch) void enterFullscreen();
         // A play, for the Kiosk Hub's Analytics (a count per item, nothing about the guest).
@@ -374,10 +401,11 @@ export default function KioskPage() {
         setPendingScore(null);
         setSheet(null);
         setHung(false);
+        resetGameView();
         sdkVersion.current = 0;
         lastAliveAt.current = Date.now();
         setFrameKey((key) => key + 1);
-    }, [touch, slug]);
+    }, [touch, slug, resetGameView]);
 
     const backToShelf = useCallback(() => {
         // A totem stays full screen on its shelf.
@@ -387,14 +415,17 @@ export default function KioskPage() {
         setPendingScore(null);
         setSheet(null);
         setHung(false);
+        resetGameView();
         void loadKiosk();
-    }, [loadKiosk, totemOn]);
+    }, [loadKiosk, totemOn, resetGameView]);
 
     const restart = useCallback(() => {
         setPaused(false);
         setPendingScore(null);
         setSheet(null);
         setHung(false);
+        setGameConfig(null);
+        setGameFitted(false);
         sdkVersion.current = 0;
         lastAliveAt.current = Date.now();
         setFrameKey((key) => key + 1);
@@ -414,12 +445,13 @@ export default function KioskPage() {
 
     const pause = useCallback(() => {
         if (paused) return;
-        postToGame({ type: "pause" });
+        // Already paused under the rotate hint: a second "pause" would press P again.
+        if (!rotateHold.current) postToGame({ type: "pause" });
         setPaused(true);
         setPauseFocus(0);
         frameRef.current?.blur();
         window.focus();
-    }, [paused, postToGame]);
+    }, [paused, postToGame, rotateHold]);
 
     const resume = useCallback(() => {
         setPaused(false);
@@ -429,14 +461,15 @@ export default function KioskPage() {
     }, [postToGame]);
 
     const boards = Boolean(item?.leaderboard) && features.leaderboards;
-    const pauseItems: PauseItem[] = boards ? ["resume", "restart", "leaderboard", "fullscreen", "shelf"] : ["resume", "restart", "fullscreen", "shelf"];
+    const pauseItems: PauseItem[] = ["resume", "restart", ...(boards ? ["leaderboard" as const] : []), "fullscreen", ...(gameFitted ? ["fit" as const] : []), "shelf"];
     const choosePause = useCallback((choice: PauseItem) => {
         if (choice === "resume") resume();
         if (choice === "restart") restart();
         if (choice === "leaderboard" && item) void showBoard(item, "pause");
         if (choice === "fullscreen") void (document.fullscreenElement ? leaveFullscreen() : enterFullscreen());
+        if (choice === "fit") toggleFitMode();
         if (choice === "shelf") backToShelf();
-    }, [resume, restart, item, showBoard, backToShelf]);
+    }, [resume, restart, item, showBoard, backToShelf, toggleFitMode]);
 
     const submitScore = useCallback(async (name?: string) => {
         if (!item || pendingScore === null || saving) return;
@@ -522,6 +555,8 @@ export default function KioskPage() {
             if (message.type === "exit") backToShelf();
             if (message.type === "menu") pause();
             if (message.type === "haptic") navigator.vibrate?.(message.ms);
+            if (message.type === "config") setGameConfig(message.config);
+            if (message.type === "fitted") setGameFitted(true);
             // A guest has no saves: the game is told at once and plays without them.
             if (message.type === "save" || message.type === "load" || message.type === "remove") {
                 postToGame({ type: "saveResult", id: message.id, ok: false, code: "STATE_UNAVAILABLE" });
@@ -813,8 +848,12 @@ export default function KioskPage() {
                             </div>
                         </div>
                     ) : null}
+                    {rotateHint && gameConfig && gameConfig.orientation !== "any" ? (
+                        <ArcadeRotateHint want={gameConfig.orientation} onDismiss={() => { setRotateDismissed(true); frameRef.current?.focus(); }} />
+                    ) : null}
                     {paused && !sheet ? (
                         <ArcadePauseMenu title={item.title} focus={pauseFocus} onChoose={choosePause} items={pauseItems}
+                            labels={{ fit: t(fitMode === "fit" ? "arcade.pause.fitExpand" : "arcade.pause.fitKeep") }}
                             hint={touch ? undefined : t("arcade.pauseHint")} />
                     ) : null}
                     {pendingScore !== null ? (

@@ -97,7 +97,7 @@ export const ANDY_RUNTIME_MODULES: readonly AndyModuleDefinition[] = [
     { id: "forms-capture", version: 1, dependencies: ["core", "forms-ui"], activation: { kind: "forms", mode: "capture" }, source: ANDY_FORMS_CAPTURE_SOURCE, budgetBytes: 9_216 },
     {
         id: "arcade",
-        version: 4,
+        version: 5,
         dependencies: ["core"],
         activation: { kind: "reference", pattern: /\bAndyArcade\b|\bAndy\s*\.\s*arcade\b/ },
         source: ARCADE_MODULE_SOURCE,
