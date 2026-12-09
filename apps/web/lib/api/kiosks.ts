@@ -1,16 +1,18 @@
 /**
- * Kiosks (docs/specs/KIOSK_MODE.md §5): the public shelf and scores, the signed-in visitor's role
- * and runs, the owner's kiosks and editors.
+ * Kiosks (docs/specs/KIOSK_MODE.md §5, §12.6): the public shelf, scores and guest creation, the
+ * owner's kiosks and editors. The owner creates inside a kiosk through startBackgroundRun with `kioskId`.
  */
 import type {
     AddKioskEditorInput,
     CreateKioskInput,
-    KioskCreateRunInput,
     KioskDto,
     KioskEditorDto,
+    KioskGuestProposalDto,
+    KioskGuestProposalInput,
+    KioskGuestRunDto,
+    KioskGuestRunInput,
+    KioskGuestRunStateDto,
     KioskPublicDto,
-    KioskRunDto,
-    KioskViewerDto,
     LeaderboardEntryDto,
     LeaderboardSubmitResultDto,
     UpdateKioskEditorInput,
@@ -20,6 +22,7 @@ import { call, getApiBaseUrl } from "./call";
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 const slugPath = (slug: string) => `/v1/kiosks/${encodeURIComponent(slug)}`;
+const GUEST_PROPOSAL_TIMEOUT_MS = 3 * 60 * 1000;
 
 // ── Public (no account) ──────────────────────────────────────────────────────────────────────
 
@@ -52,20 +55,32 @@ export function resolveKioskMediaUrl(path: string | null, apiBase: string = getA
     return path ? new URL(path, apiBase).toString() : null;
 }
 
-// ── Signed-in visitor (owner, editors) ───────────────────────────────────────────────────────
+// ── Guest creation (no account; the owner pays, within the kiosk's caps) ────────────────────
 
-export function getKioskViewer(token: string, slug: string) {
-    return call<{ viewer: KioskViewerDto }>("GET", `${slugPath(slug)}/viewer`, undefined, bearer(token));
+/** Sorprendimi: Andy's title and summary for the drawn reels and the guest's own text. */
+export function proposeAsKioskGuest(slug: string, input: KioskGuestProposalInput) {
+    // Andy writes it while the guest waits: the prefill's own bound, not the default one.
+    return call<{ proposal: KioskGuestProposalDto }>("POST", `${slugPath(slug)}/guest-proposals`, input, undefined, false, GUEST_PROPOSAL_TIMEOUT_MS);
 }
 
-export function startKioskRun(token: string, slug: string, input: KioskCreateRunInput) {
-    return call<{ run: KioskRunDto; onShelf: boolean }>("POST", `${slugPath(slug)}/runs`, input, bearer(token));
+export function startKioskGuestRun(slug: string, input: KioskGuestRunInput) {
+    return call<{ run: KioskGuestRunDto }>("POST", `${slugPath(slug)}/guest-runs`, input);
+}
+
+/** A guest run's progress, with the ticket its start returned. */
+export function getKioskGuestRun(slug: string, runId: string, ticket: string) {
+    return call<{ run: KioskGuestRunStateDto }>("GET", `${slugPath(slug)}/guest-runs/${encodeURIComponent(runId)}?ticket=${encodeURIComponent(ticket)}`);
 }
 
 // ── Owner screens ────────────────────────────────────────────────────────────────────────────
 
 export function listMyKiosks(token: string) {
     return call<{ kiosks: KioskDto[] }>("GET", "/v1/users/me/kiosks", undefined, bearer(token));
+}
+
+/** The account's default kiosk (Arcade): its functions, generator and button text. */
+export function getMyDefaultKiosk(token: string) {
+    return call<{ kiosk: KioskDto }>("GET", "/v1/users/me/kiosks/default", undefined, bearer(token));
 }
 
 export function createKiosk(token: string, input: CreateKioskInput) {

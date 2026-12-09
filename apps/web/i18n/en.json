@@ -3598,5 +3598,30 @@
     "create": "Create",
     "description": "Write an idea or roll the dice, then choose the features.",
     "open": "Compose with the dice"
+  },
+  "kioskGuest": {
+    "createDefault": "Create new",
+    "createCardHint": "Spin the reels or roll the dice",
+    "restoreMine": "Restore my text",
+    "published": "Published",
+    "newBadge": "NEW",
+    "toArcade": "Arcade view",
+    "toLibreria": "Library view",
+    "controlsTitle": "Controls",
+    "dismiss": "Close",
+    "phase": {
+      "working": "Andy is making it",
+      "awaitingApproval": "Waiting for approval",
+      "ready": "It's on the shelf",
+      "failed": "It didn't work. Try again."
+    },
+    "error": {
+      "quota": "This month's creations are used up.",
+      "budget": "This month's budget is used up.",
+      "busy": "Andy is busy. Try again in a few minutes.",
+      "off": "Creating is off here right now.",
+      "expired": "The proposal has expired. Roll the dice again.",
+      "generic": "It didn't start. Try again."
+    }
   }
 }

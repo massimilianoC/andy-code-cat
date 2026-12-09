@@ -66,16 +66,16 @@ export function shelfGames<P extends { id: string; activeSnapshotId?: string }>(
     return projects.filter((project) => Boolean(project.activeSnapshotId) && !writing.has(project.id));
 }
 
-/** A row of the library list: the composer first, then games being written, failed runs, games. */
+/** A row of the library list: the composer first (unless creating is off), then games being written, failed runs, games. */
 export type ArcadeLibraryRow<G, R> =
     | { kind: "new" }
     | { kind: "writing"; run: R }
     | { kind: "failed"; run: R }
     | { kind: "game"; game: G };
 
-export function buildArcadeRows<G, R>(games: readonly G[], writing: readonly R[], failed: readonly R[]): Array<ArcadeLibraryRow<G, R>> {
+export function buildArcadeRows<G, R>(games: readonly G[], writing: readonly R[], failed: readonly R[], options: { composer?: boolean } = {}): Array<ArcadeLibraryRow<G, R>> {
     return [
-        { kind: "new" },
+        ...(options.composer === false ? [] : [{ kind: "new" as const }]),
         ...writing.map((run) => ({ kind: "writing" as const, run })),
         ...failed.map((run) => ({ kind: "failed" as const, run })),
         ...games.map((game) => ({ kind: "game" as const, game })),

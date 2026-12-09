@@ -29,6 +29,11 @@ function gradientIndex(id: string): number {
     return hash % GRADIENTS.length;
 }
 
+/** The card's fallback cover for a project without an image (the kiosk's Libreria cards too). */
+export function projectCardGradient(id: string): string {
+    return GRADIENTS[gradientIndex(id)]!;
+}
+
 export interface ProjectCardV2Props {
     project: Project;
     template?: { label: string; category?: string };

@@ -24,12 +24,18 @@ export interface ComposerRun {
 export interface GeneratorComposerProps {
     config: GeneratorConfig;
     lang: "it" | "en";
-    /** Andy's short proposal for a request (Sorprendimi, second step); without it the dice only draw. */
-    onPropose?: (prompt: string) => Promise<{ title: string; summary: string } | null>;
+    /**
+     * Andy's short proposal for a request (Sorprendimi, second step); without it the dice only draw.
+     * The second argument is what the request was built from, for a place that asks the server to
+     * build it (a kiosk guest sends the drawn values and the seed, never a prompt).
+     */
+    onPropose?: (prompt: string, request: { values: ComposerValues; seed: string }) => Promise<{ title: string; summary: string } | null>;
     /** Starts what the place starts (a Vibe run, a kiosk run, a save); false keeps the composer open. */
     onSubmit: (run: ComposerRun) => Promise<boolean>;
     onCancel?: () => void;
     cancelLabel?: string;
+    /** The button's text when the place names it (a kiosk's call to action); else the generator's. */
+    submitLabel?: string;
 }
 
 /**
@@ -38,7 +44,7 @@ export interface GeneratorComposerProps {
  * generator, so the same component reads "gioco", "sito" or "presentazione". Sorprendimi draws every
  * row that is not locked, then Andy writes the brief, or improves the text already written.
  */
-export function GeneratorComposer({ config, lang, onPropose, onSubmit, onCancel, cancelLabel }: GeneratorComposerProps) {
+export function GeneratorComposer({ config, lang, onPropose, onSubmit, onCancel, cancelLabel, submitLabel }: GeneratorComposerProps) {
     const { t } = useTranslation();
     const [values, setValues] = useState<ComposerValues>(() => defaultComposerValues(config));
     const [brief, setBrief] = useState("");
@@ -70,7 +76,7 @@ export function GeneratorComposer({ config, lang, onPropose, onSubmit, onCancel,
         if (!onPropose) return;
         const seq = ++proposalSeq.current;
         setWriting(true);
-        const proposal = await onPropose(composerProposalPrompt(config, next, seed, lang)).catch(() => null);
+        const proposal = await onPropose(composerProposalPrompt(config, next, seed, lang), { values: next, seed }).catch(() => null);
         if (seq !== proposalSeq.current) return;
         setWriting(false);
         const text = proposal ? proposalAsBrief(proposal.title, proposal.summary) : "";
@@ -231,7 +237,7 @@ export function GeneratorComposer({ config, lang, onPropose, onSubmit, onCancel,
                 {onCancel ? <Button type="button" variant="ghost" onClick={onCancel} disabled={submitting}>{cancelLabel ?? t("composer.cancel")}</Button> : null}
                 <Button type="button" onClick={() => void submit()} disabled={writing || submitting}>
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
-                    {copy?.cta[lang] ?? t("composer.create")}
+                    {submitLabel || (copy?.cta[lang] ?? t("composer.create"))}
                 </Button>
             </div>
         </div>
