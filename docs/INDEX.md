@@ -89,6 +89,7 @@ Read in this order before making changes:
 | Document | Description |
 | --- | --- |
 | [docs/specs/COST_TRANSACTION_LEDGER_SPEC.md](specs/COST_TRANSACTION_LEDGER_SPEC.md) | Centralized cost-transaction ledger — atomic per-event billing, configurable rates, policy enforcement, and SuperAdmin cost UI |
+| [docs/specs/SITE_ADDRESS_TIERS.md](specs/SITE_ADDRESS_TIERS.md) | Site address tiers (proposal 2026-12-09): customer nickname as third level, sites and kiosks in folders, dedicated third level as an entitlement, address policy per installation |
 | [docs/specs/SEO_PUBLISHED_SITES.md](specs/SEO_PUBLISHED_SITES.md) | SEO of published sites: one indexed address per site on the installation's publication domain, metadata recomputed on save, SEO tab in the Project Hub; owner decisions 2026-12-09; phase 1 as built |
 | [docs/specs/MULTI_DOMAIN_PUBLICATION.md](specs/MULTI_DOMAIN_PUBLICATION.md) | Multi-domain publication (proposal 2026-12-09): several publication domains on one installation, user registration and publication domain, superadmin moves (new sites only, or everything with a 301 from the old addresses), a sender and an app origin per domain, global label namespace; phases M1–M4 and open owner decisions |
 | [docs/specs/MONTHLY_BILLING_SPEC.md](specs/MONTHLY_BILLING_SPEC.md) | Monthly billing: B1 built (monthly cost statements per account from the ledger: draft/closed, report page, CSV/Excel, admin Report costi, e-mail on close off by default); B2–B3 proposal (spend modes, 50/80/100 % alerts) |
