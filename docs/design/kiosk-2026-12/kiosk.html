@@ -29,7 +29,7 @@
 .kph h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
 .kph .r{margin-left:auto;display:flex;gap:6px}
 .lead{color:var(--muted);font-size:13.5px;margin-bottom:18px;max-width:760px}
-.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px;align-items:start}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px;align-items:stretch;grid-auto-rows:1fr}
 .kc{border:1px solid var(--border-2);border-radius:12px;background:var(--surface);cursor:pointer;transition:box-shadow .12s}
 .kc:hover{box-shadow:0 0 0 3px rgba(124,116,255,.18)}
 .kc .cov{aspect-ratio:16/8;position:relative;border-radius:11px 11px 0 0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:10px;background:linear-gradient(135deg,#1d1633,#0f1720)}
@@ -38,16 +38,17 @@
 .kc .cov .st .pill{background:rgba(0,0,0,.62)}
 .kc .cov .md{position:absolute;top:8px;right:8px}
 .kc .cov .md .pill{background:rgba(0,0,0,.62);color:#fff}
-.kc .inf{padding:10px 12px;display:flex;gap:8px;align-items:flex-start}
-.kc .inf .n{font-weight:600;font-size:14.5px}
-.kc .inf .m{font-size:12.5px;color:var(--faint);display:flex;gap:6px;align-items:center;margin-top:1px}
-.kc .inf .sig{margin-left:auto;display:flex;gap:2px}
+.kc .inf{padding:10px 12px;display:flex;gap:8px;align-items:flex-start;height:62px}
+.kc .inf>div:first-child{min-width:0;flex:1}
+.kc .inf .n{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc .inf .m{font-size:12.5px;color:var(--faint);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kc .inf .sig{margin-left:auto;display:flex;gap:2px;flex-shrink:0;white-space:nowrap}
 .kc .cov .hov{position:absolute;bottom:8px;right:8px;display:flex;gap:3px;opacity:0;transition:opacity .12s}
 .kc:hover .cov .hov,.kc .cov .hov:has(.menu.open){opacity:1}
 .kc .cov .hov .ib{background:rgba(0,0,0,.62);color:#fff;height:26px;min-width:26px}
 .kc .cov .hov .ib:hover{background:rgba(0,0,0,.85)}
 .kc .cov .hov .menu{bottom:calc(100% + 6px);top:auto}
-.kc.new{border-style:dashed;display:grid;place-items:center;min-height:190px;color:var(--muted);background:none}
+.kc.new{border-style:dashed;display:grid;place-items:center;color:var(--muted);background:none}
 .kc.new:hover{color:var(--text)}
 
 /* ── Kiosk Hub = the Project Hub, declined ────────────────────── */
@@ -224,12 +225,12 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
 
       <div class="kc" data-exp>
         <div class="cov"><i class="c3"></i><i class="c5"></i><i class="c2"></i><i class="c6"></i><span class="st"><span class="pill ok"><span class="dot"></span>Online</span></span><span class="md"><span class="pill">🎮 Arcade</span></span><span class="hov"><span class="wrap"><button class="ib tt" data-menu="qr2" data-tip="QR code"><svg class="i s" data-i="qr"></svg><svg class="i xs" data-i="chev"></svg></button><div class="menu r" id="qr2"><div class="lbl">QR code</div><button class="it"><svg class="i s" data-i="globe"></svg>Indirizzo pubblico<span class="k">SVG</span></button><button class="it"><svg class="i s" data-i="hammer"></svg>Indirizzo beta<span class="k">SVG</span></button><hr><button class="it"><svg class="i s" data-i="copy"></svg>Copia link pubblico</button></div></span><button class="ib tt" data-tip="Apri come ospite" data-go="guest"><svg class="i s" data-i="play"></svg></button></span></div>
-        <div class="inf"><div><div class="n">Sala giochi Biblioteca</div><div class="m">/k/sala-biblioteca · 6 giochi · aggiornato ieri</div></div><div class="sig"><span class="sigi"><svg class="i s" data-i="globe"></svg>pubblico</span><span class="sigi"><svg class="i s" data-i="euro"></svg>3,40</span></div></div>
+        <div class="inf"><div><div class="n">Sala giochi Biblioteca</div><div class="m">/k/sala-biblioteca · 6 giochi · aggiornato ieri</div></div><div class="sig"><span class="sigi tt" data-tip="gli ospiti creano"><svg class="i s" data-i="globe"></svg></span><span class="sigi"><svg class="i s" data-i="euro"></svg>3,40</span></div></div>
       </div>
 
       <div class="kc" data-exp>
         <div class="cov"><i class="c2"></i><i class="c4"></i><i class="c1"></i><i class="c3"></i><span class="st"><span class="pill ok"><span class="dot"></span>Online</span></span><span class="md"><span class="pill">🗂️ Libreria</span></span><span class="hov"><span class="wrap"><button class="ib tt" data-menu="qr3" data-tip="QR code"><svg class="i s" data-i="qr"></svg><svg class="i xs" data-i="chev"></svg></button><div class="menu r" id="qr3"><div class="lbl">QR code</div><button class="it"><svg class="i s" data-i="globe"></svg>Indirizzo pubblico<span class="k">SVG</span></button><button class="it"><svg class="i s" data-i="hammer"></svg>Indirizzo beta<span class="k">SVG</span></button><hr><button class="it"><svg class="i s" data-i="copy"></svg>Copia link pubblico</button></div></span><button class="ib tt" data-tip="Apri come ospite" data-go="guest"><svg class="i s" data-i="play"></svg></button></span></div>
-        <div class="inf"><div><div class="n">Laboratorio 3B</div><div class="m">/k/lab-3b · 11 progetti · crea solo io</div></div><div class="sig"><span class="sigi"><svg class="i s" data-i="shield"></svg>solo io</span></div></div>
+        <div class="inf"><div><div class="n">Laboratorio 3B</div><div class="m">/k/lab-3b · 11 progetti · crea solo io</div></div><div class="sig"><span class="sigi tt" data-tip="crea solo il proprietario"><svg class="i s" data-i="shield"></svg></span></div></div>
       </div>
 
       <div class="kc" data-exp>
