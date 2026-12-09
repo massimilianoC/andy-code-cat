@@ -1,175 +1,211 @@
 # Account, Cost and Payments: Module Architecture
 
-**Status:** Planned (2026-12-09): pay's contract answered (§5); price authority = pay. Nothing built.
+**Status:** Planned (2026-12-09, revised): **local first**. Nothing built.
 **Risk tier:** critical (money, credit enforcement, provider calls).
+**Owner direction (2026-12-09):**
+- **Andy is fully independent.** Its credits and costs module lives in Andy's own account manager, with
+  no external service in the build or at runtime. The open-source distribution never depends on a
+  billing service.
+- **The shared payments service planned with the sibling products is shelved.** What came out of it
+  is a **shared credits-and-payments skill**, kept privately by the owner: rules, two neutral ports,
+  copy-and-adapt examples, conformance cases. Each app implements it on its own, without making it
+  complicated.
+- **Payments:** one-off top-ups through Stripe, inside the Account Hub. Lago, OpenMeter, WooCommerce
+  or a shared service may come later as optional adapters, outside the core.
+
 **Ties together:**
 - [ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md): where the account lives;
   limits that only narrow.
-- [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md) §11: Andy as a client of the
-  shared payments service "pay".
-- [COST_TRANSACTION_LEDGER_SPEC.md](../specs/COST_TRANSACTION_LEDGER_SPEC.md): the cost ledger.
-- [MONTHLY_BILLING_SPEC.md](../specs/MONTHLY_BILLING_SPEC.md): statements.
+- [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md): plans, account basics.
+- [COST_TRANSACTION_LEDGER_SPEC.md](../specs/COST_TRANSACTION_LEDGER_SPEC.md),
+  [MONTHLY_BILLING_SPEC.md](../specs/MONTHLY_BILLING_SPEC.md).
 - The ROADMAP TODO "cost ledger completeness".
 
-**Inventory behind it:** the code as read on 2026-12-09, summarised in §8.
+**Inventory behind it:** the code as read on 2026-12-09 (§8). A Fable design review on the same day
+fed §1–§4.
 
-## 1. Principles: one of each
+## 1. Rules (from the shared skill; they hold even without payments)
 
-1. **One measured quantity.** Each provider call is recorded as **what the provider charged, in its
-   currency (USD), as an integer in micro-units**, plus its units (tokens, images, seconds) and how the
-   figure is known (`costBasis`: provider, price-table, estimate).
-   - Every other figure is derived from this one, never stored as a second truth.
-2. **One price authority.** The customer's price (service credits) is set by **one rate card**.
-   - On hosted instances the rate card is **pay's**, and Andy never applies a margin.
-   - On installs without pay (`PAY_MODE=off`, open source), a local rate card with the same shape is
-     used: today's cost rates, moved behind the same port.
-3. **One FX rate per moment.** USD→EUR comes from the rate card's version: pay's when hosted, the
-   config's when off. It is frozen on each ledger row (`ratesSnapshot`, which already exists).
-4. **Integers for money.**
-   - Cost: **micro-USD**.
-   - Customer amounts: **service credits**, integers (pay: 1 € = 100 credits in the packs).
-   - Internal EUR views: **micro-EUR**, as the statements already do.
-   - No float money anywhere; no `toFixed` arithmetic.
-5. **One gateway for every provider call** (the ROADMAP completeness TODO). Each LLM, image or
-   embedding call goes through it. The gateway:
-   - writes the ledger row, awaited and idempotent;
-   - feeds the live meter;
-   - honours the stop signal.
-6. **One spend session per paid user action.** It holds the budget, the running cost, the warning
-   threshold and the stop threshold. Every call of that action reports to it.
-7. **Two audiences, two units.**
-   - **Customers see service credits only**, never provider cost, margin or USD (SERVICE_PLANS
-     §0.8).
-   - **The superadmin sees cost** (USD and EUR) **and credits.**
-8. **One calendar.** Months are Europe/Rome everywhere: statements, kiosk caps, plan periods. Today
-   kiosk caps use UTC.
-9. **One formatter.** `formatCredits`, `formatMoney(micro, currency)` and `formatUnits`, in one web
-   module, with i18n.
+1. **One row per attempt towards a paid provider.** The row is written whether the attempt succeeded,
+   was interrupted, failed or was refused before the call. It is written and **awaited** before the
+   answer, with an outbox and a reconciler if the database is down.
+2. **Integer money.**
+   - Cost in **micro-USD**, credits in **micro-credits** (1 credit = 10^6).
+   - Euro in **cents** (micro-EUR inside statements).
+   - Decimals only in presentation.
+   - **1 € = 100 credits** (owner).
+3. **Unknown cost is not 0.** `cost.source` is one of `provider`, `price-table`, `estimate`,
+   `unknown`, `none`. `unknown` has no amount, is listed apart and gets reconciled.
+4. **Append-only.** No update or delete on cost rows or credit movements; corrections are new rows
+   (adjustment, reversal). A test checks it.
+5. **Idempotent.** Each row gets an id chosen by Andy before writing, with a unique index. Top-ups are
+   unique on the payment id.
+6. **One gateway to the providers,** and a CI test that fails on any provider call that does not
+   record its row.
+7. **Frozen prices.** Markup and FX (ECB, per period) are versioned; each row carries the version that
+   priced it, and only one rate card is active. The margin is computed once, in Andy's rate card.
+8. **Action and calls.** A user action (a generation, an edit, a guest creation) groups its calls under
+   one `actionId`, and the budget is for their sum. Fixed fees apply once per action.
+9. **Prepaid accounts consume only what is paid.**
+   - A budget is fixed at the start of the action.
+   - A **live meter** runs during it, from streamed tokens (the proportional calculation the ledger
+     does today, done at runtime) and the known cost of each call before it is made.
+   - At budget minus a margin, the action **stops** and keeps a draft.
+   - The **estimate from history is only a warning, never a refusal.**
+   - Overshoot is a few cents at most.
+10. **Refusals before the provider.** Zero balance, blocked account or exceeded caps mean no call,
+    and a `rejected_*` row at zero cost.
+11. **Credit only from verified sources:**
+    - the signed payment webhook, never the browser return page;
+    - an admin command, with an audit entry;
+    - a free trial, once per verified mailbox.
+12. **No personal data leaves Andy** beyond what Stripe needs. Billing data lives in one place.
+13. **Customer wording:** "servizio con crediti prepagati inclusi", "crediti di servizio". Never
+    provider cost, markup or "crediti AI" in the customer views.
 
-## 2. Who owns what
+**One calendar** (Europe/Rome) and **one formatter** (`lib/money/format.ts`).
 
-| Concern | pay (shared service) | Andy |
-|---|---|---|
-| Card data, checkout, top-ups, auto-recharge, refunds, disputes | owns | links to pay's checkout; shows webhook outcomes |
-| Balance, grants, expiry, trial grants | owns | shows; asks for a trial grant at verification (anti-abuse in the shared signup module) |
-| Rate card, margin, FX for prices | owns (versioned) | reads the version for estimates and internal views; never computes a price when hosted |
-| Caps per account, day, user or guest, minute, and concurrent actions | owns, enforces at `access` | shows them; adds its own **narrowing** caps from the project tree (kiosk caps, member caps) |
-| Provider cost per call, units, per-project detail | receives events | **owns the cost ledger** (source of the events) |
-| Live meter and stop during an action | gives the budget at start | **owns** (spend session) |
-| Invoices (SdI) | exports monthly | none |
-| Customer views | — | Account Hub "Piano e crediti", the bell, live meter |
+## 2. The two ports (the skill's shape, neutral names)
+
+```ts
+interface BudgetSource {                    // who decides how much may be spent
+  startAction(a: { accountId; userId?; feature; actionId; estimateCostUsdMicro? }): Promise<Action>
+  balance(accountId): Promise<{ balanceMicro: bigint; mode: SpendMode }>
+}
+interface Action {
+  allowed: boolean; reason?: string; warning?: "estimate_exceeds_balance"
+  budgetCostUsdMicro?: bigint               // absent = no limit (unlimited mode)
+  track(costUsdMicro: bigint): void         // live meter
+  shouldStop(): boolean
+  record(row: UsageRow): Promise<void>      // the ledger row (rule 1)
+  close(): Promise<void>
+}
+interface UsageSink { write(rows: UsageRow[]): Promise<void> }   // idempotent on id
+type SpendMode = "unlimited" | "prepaid" | "blocked"
+```
+
+**Default implementation, local.** The account's **spend mode** is set by the superadmin:
+- `unlimited`: measured, never blocked. For accounts invoiced by hand, and the default for existing
+  accounts.
+- `prepaid`: credits from the wallet (lots: top-ups, trials, promos, adjustments; expiring lots used
+  first).
+- `blocked`: no paid action.
+
+The rows go to Andy's ledger. The budget of a new action is the balance minus the budgets left to the
+account's other open actions, so concurrent actions cannot overspend; there is no cap on how many run.
+The **narrowing caps** of the project tree (kiosk guest caps, per-run cap, member caps) lower the budget
+further. Guest ids rotate, so guest caps are enforced per kiosk and per IP in Andy.
+
+**Optional adapters** sit outside the core, are enabled by configuration and are written only when
+needed: Lago, OpenMeter, WooCommerce, or a shared service. The core never imports them, and the public
+repository never holds owner-named packages.
 
 ## 3. Module layout (clean architecture)
 
 ```
 domain/billing/
-  Money.ts              MicroUsd, MicroEur, Credits (branded integers), conversions that take a RateSnapshot
-  RateSnapshot.ts       { version, usdToEur, creditsPerUsd(feature), source: "pay" | "local" }
-  SpendSession.ts       { actionId, accountId, feature, budget, spent, warnAt, stopAt, state }
-  UsageEvent.ts         the pay usage event (CloudEvents data), built from a ledger row
-  ports/
-    PaymentsGateway.ts  access, holds?, sendEvents, balance, packs, checkoutUrl, ledger, linkCodes, closeAccount
-    RateCardSource.ts   current RateSnapshot
+  Money.ts            MicroUsd, MicroCredits, Cents (branded bigint), conversions taking a RateCardVersion
+  RateCard.ts         versioned: markup per feature, fixed fee per action, ECB FX for the period
+  SpendMode.ts, WalletLot.ts, UsageRow.ts (outcome, cost.source, actionId, rateCardVersion)
+  ports/BudgetSource.ts, ports/UsageSink.ts, ports/TopUpProvider.ts
 application/billing/
-  StartPaidAction.ts    estimate (history) → gateway.access → SpendSession (or a refusal with its reason)
-  EstimateFromHistory.ts  median cost of feature × model × account, from the ledger; a warning only
-  SpendMeter.ts         running cost from stream deltas; warn / stop events; finish → correct with the real cost
-  ProviderGateway.ts    THE call wrapper: provider adapters, ledger write, meter ticks, AbortSignal from the session
-  CostLedger.ts         today's CostTransactionService.record(), awaited and idempotent, micro-USD; no pricing
-  UsageOutbox.ts        ledger rows → pay events (id = row id), retries with the same id
-  HandlePayWebhook.ts   Standard Webhooks signature check → notifications and Account Hub state
-  EffectiveLimits.ts    the narrowing walk of the project tree (Account Hub spec §2) + pay's reasons
+  ProviderGateway.ts    THE call wrapper: row per attempt (awaited), meter ticks, pre-call check, AbortSignal
+  LocalBudgetSource.ts  spend modes + wallet + open-action budgets + narrowing caps
+  SpendMeter.ts         running cost from stream deltas; warn / stop; correction with the real cost
+  EstimateFromHistory.ts  median cost per feature × model × account; a warning only
+  Wallet.ts             lots, balance from the ledger, expiry, reversal
+  TopUps.ts             packs, checkout, credit on the signed webhook, refunds, disputes (from the skill's Stripe example)
 infra/billing/
-  PayHttpGateway.ts     hosted / self
-  LocalGateway.ts       off: unlimited or local caps, local rate card (today's cost rates)
-  MongoUsageOutbox.ts
+  StripeTopUpProvider.ts   Checkout `payment` mode, webhook verification, live/test keys
+  MongoUsageOutbox.ts      an unsent marker beside the ledger rows
 presentation/http/
-  payWebhookRoutes.ts
-  accountBillingRoutes.ts   balance, packs, checkout link, auto-recharge status, movements (from pay)
+  stripeWebhookRoutes.ts   raw body, signature, idempotent on the Stripe event id
+  accountBillingRoutes.ts  balance, packs, checkout link, movements, statements
 web/
-  lib/money/format.ts       the only money formatter
-  components/billing/LiveCost.tsx      the live meter (workspace, kiosk, background runs)
-  components/account/PlanAndCredits.tsx  the Account Hub section
+  lib/money/format.ts
+  components/billing/LiveCost.tsx           workspace, kiosk, background runs
+  components/account/PlanAndCredits.tsx     Account Hub section
 ```
 
-- **`priceCost()` is split.** Its USD→EUR step stays as an internal view. Its infra, markup and fixed
-  fee move into `LocalGateway`'s rate card, used only when off. When hosted it is never called, so
-  the margin cannot be applied twice.
-- **What is reused unchanged:** the ledger repository and its aggregations (they gain micro-USD
-  fields), `ratesSnapshot`, the statements' micro-EUR conversion, the kiosk caps (they become credits),
-  and `backgroundRunLimits` (a platform safety cap in micro-USD).
+- **`priceCost()` is replaced** by the versioned `RateCard`. Its FX step becomes the ECB rate of the
+  period, and its markup becomes the rate card's per feature.
+- **Reused unchanged:**
+  - the ledger repository and its aggregations, which gain integer fields;
+  - `ratesSnapshot`, which becomes the version id;
+  - the statements' micro-EUR conversion;
+  - the kiosk caps;
+  - `backgroundRunLimits`.
 
 ## 4. Flows
 
-**Paid action** (create, edit, proposal, image, kiosk guest, SEO metadata):
-1. `StartPaidAction(account, feature, context)`:
-   - the estimate comes from history and is only a warning;
-   - `gateway.access` returns `{allowed, reason, budget, warning}`;
-   - when not allowed, the action does not start and the reason is shown;
-   - otherwise a `SpendSession` is opened.
-2. Every provider call of the action goes through `ProviderGateway` with the session:
-   - stream deltas are turned into a running cost by `SpendMeter`, using the model's catalogue price;
-   - at `warnAt` the customer gets the warning event on the run's SSE channel;
-   - at `stopAt` (budget minus about one typical call) the AbortSignal fires and the partial result
-     is saved as a draft.
-3. At the end of each call, the provider's real cost corrects the running figure and the ledger row
-   is written, awaited. The outbox then sends the event.
-4. The session closes, and the live cost becomes the action's cost in the Hub.
+**A paid action**
+1. `startAction` runs at the start of the action. For a background run that is when the worker claims
+   it, never at enqueue; the session is persisted on the run.
+2. Each provider call goes through `ProviderGateway`:
+   - a **pre-call check on known cost** (prompt tokens × catalogue price, or the image price) against
+     the remaining budget. This is the meter's early stop, not an estimate refusal;
+   - stream deltas feed the meter;
+   - the warning goes out on the run's SSE channel;
+   - at the stop threshold the AbortSignal fires.
+3. After an abort, the real cost is read from the provider's generation lookup when available;
+   otherwise the row is recorded with `estimate`.
+4. A stopped generation keeps its partial result as a failed attempt: it never replaces the current
+   version, and it can be resumed after a top-up.
 
-**Webhook:** the signature is verified, the event is deduplicated by `webhook-id`, then routed to a
-notification and the Account Hub state.
+**Top-up**
+1. The customer picks a pack in the Account Hub.
+2. Stripe Checkout opens.
+3. The signed `checkout.session.completed` webhook adds a wallet lot, once per payment id, after the
+   amount is checked.
+4. Asynchronous payments, refunds (by difference) and disputes become reversal lots.
+5. Billing data (tax code, SdI or PEC) is collected at checkout for invoicing.
 
-**Off mode:** `LocalGateway.access` applies only Andy's narrowing caps. The local rate card turns
-cost into the credits shown, so open-source installs behave the same with no pay.
+**Who pays (proposal, owner to confirm):**
+- retries and failed runs caused by Andy are recorded with `charge: false`;
+- a stopped partial is paid for what it consumed.
 
-## 5. Contract with pay (answered, standard commit b006bd3)
+## 5. Invoices and statements
 
-- **Andy talks only to pay.** The ledger behind pay (Lago, with an in-house Postgres ledger as plan B)
-  is pay's business; Andy never calls it (owner, 2026-12-09).
-- **Price authority: pay's rate card** (owner, 2026-12-09: start with the ready standard). Keeping
-  the margin in Andy, with pay as a wallet only, stays a possible later evolution. Andy would barely
-  change, because it already meters provider cost.
-- **`access` returns:**
-  - `budget` (credits) and `budget_cost_usd_micro` (the same budget converted by pay into provider
-    cost for that feature): the meter stops on the latter;
-  - `pricing: cost | fixed`: with `fixed`, there is no stop on cost;
-  - `rate_card_version`, snapshotted on the ledger rows.
-- **`GET /v1/rate-card`:** read-only, internal, never shown to customers (version, USD→EUR, price model
-  per feature). Andy uses it for estimates and the superadmin's views.
-- **Events carry `cost_usd_micro`** (integer, preferred) and `rate_card_version`.
-- **Invoices:** pay prepares the e-invoices (the seller is on the flat-rate scheme, no VAT). Andy has no
-  invoice code.
+- **C4, statements:** frozen with a hash, in a customer variant (credits) and an internal variant
+  (cost, margin). Europe/Rome month, closed on day 3, as B1 already does.
+- **C5, invoices:** the flat-rate scheme (no VAT, stamp duty above the threshold). Andy prepares the
+  FatturaPA XML for the owner's invoicing tool from the top-up records. Free credits (trial, promo)
+  are never invoiced and are kept apart in the reports.
+- **Open points for the owner, the accountant and the invoicing provider:** the transmitter and the
+  file name; private customers; foreign customers; stamp duty.
 
 ## 6. Duplicates and inconsistencies resolved (from the inventory)
 
 | Today | Becomes |
 |---|---|
 | Float EUR on the ledger, rounded with `toFixed(6)`; cents rounded in float in the kiosk | micro-USD measured and integer derived values; float money forbidden by a lint/architecture test |
-| Static FX 0.92 (env or DB), frozen per row | the rate snapshot's FX (pay or local), still frozen per row |
-| Margin in Andy (`priceCost` infra, markup, fixed fee) and margin in pay | margin only in the active rate card (pay when hosted, local when off) |
+| Static FX 0.92 (env or DB), frozen per row | ECB rate per period in the versioned rate card, frozen per row |
+| Margin computed in `priceCost` (infra, markup, fixed fee) from two defaults, applied to float EUR | one versioned local rate card (§1.3); an adapter, if one is ever used, receives cost and never a second margin |
 | Two markup defaults (`..._MARKUP_FACTOR` and `platformMarkupPct`), infra hard-coded, three saved fields never read | one local rate card schema, validated with Zod and ranges; unused fields removed |
-| Two rate editors (classic config page, `CostPolicyEditor`) | one, `CostPolicyEditor`, for the local rate card; when hosted it shows pay's version read-only |
+| Two rate editors (classic config page, `CostPolicyEditor`) | one, `CostPolicyEditor`, editing the versioned rate card |
 | 17 provider calls in 12 use cases recording by hand; three SSE parsers; failed calls unrecorded; `record()` fire-and-forget | `ProviderGateway` + an architecture test; one stream parser that asks for usage (`usage: {include: true}`) |
 | Three token counters (ledger units, `User.tokensConsumedLifetime`, journal `costEstimate`) | ledger units only; `tokensConsumedLifetime` is derived or removed; the journal keeps only a reference to ledger rows |
 | Workspace header `Math.max(server total, client running sum)`; a client-sent `costEstimate` stored for background tasks | the server's live meter is the only running figure; no client-sent costs |
 | About 12 euro formatters, USD shown to users, "Costo LLM" labels covering images | `lib/money/format.ts`; customers see credits; labels "Costo del servizio" |
 | `UserLimits` stored but never enforced; tokens (`maxMonthlyTokensK`) and EUR (`maxMonthlyCostEur`) planned side by side | the narrowing caps of the project tree, expressed in credits; token limits retired |
 | Customers see provider, infra and margin (HubCostsTab, CostDetailDrawer, workspace) | the same components with an audience prop: credits for customers, full detail for the superadmin |
-| Statements charge `totalEur` (margin included) for first adopters | hosted, prepaid: pay's movements are the customer's statement; Andy's statement stays an internal cost report per project (provider cost, credits billed); postpaid statements only for accounts the owner invoices by hand |
+| Statements charge `totalEur` (margin included); customers see cost lines | frozen statement with a customer variant (credits, no provider cost or margin) and an internal variant (C4); the wallet movements are the customer's prepaid record |
 | Kiosk caps on UTC months, statements on Europe/Rome | Europe/Rome everywhere |
 | Docs disagree (SERVICE_PLANS §3.3/§4.0 rate card in Andy and `totalEur`; COST_LEDGER §5.1/§8 describe unbuilt behaviour) | this document is the reference; those sections are marked superseded when phase C1 starts |
 
-## 7. Phases
+## 7. Phases (the skill's path)
 
 | Phase | Content | Depends on |
 |---|---|---|
-| **C0 Ledger completeness** | `ProviderGateway`, one stream parser asking for usage, awaited idempotent `record()`, failures recorded, micro-USD fields, `voidTransaction` used, architecture test, daily reconciliation with the provider | — (ROADMAP TODO) |
-| **C1 Money module** | `Money`/`RateSnapshot`, `RateCardSource` + `LocalGateway` rate card (`priceCost` split), one formatter, audience prop on the cost views (credits for customers), Europe/Rome months, one rate editor | C0 |
-| **C2 Live meter** | `SpendSession` + `SpendMeter`, warning and stop with a draft kept, `LiveCost` on the workspace, kiosk and runs; background-run cap moved onto the session | C0, C1 |
-| **C3 pay client (SP4-pay)** | `PayHttpGateway`, `StartPaidAction` at every paid use case, outbox, webhooks, Account Hub "Piano e crediti" | C2, the Account Hub (AH1), the staging stack |
+| **C0 Ledger completeness** | `ProviderGateway`, one row per attempt with outcome, ids chosen by Andy, awaited write + outbox + reconciler, usage requested explicitly (OpenRouter `usage: {include: true}`), one token counter, Europe/Rome month, CI egress test, append-only test | — |
+| **C1 Money module** | integers, versioned rate card with ECB FX, spend modes, wallet lots, one formatter, audience prop on the cost views, one rate editor | C0 |
+| **C2 Budget and stop** | actions, local budget source, live meter, pre-call check, stop with draft, estimate as warning, guest caps per kiosk and IP, persisted sessions for runs | C0, C1 |
+| **C3 Top-ups** | Stripe connector from the skill's example, packs 5–100 €, webhooks, refunds, disputes, test mode on the beta; Account Hub "Piano e crediti" | C2, AH1, the staging stack |
+| **C4 Statements** | frozen customer and internal variants | C1 |
+| **C5 Invoices** | flat-rate scheme XML for the invoicing tool | C3, the accountant's answers |
 
-C0–C2 are useful before pay exists: correct costs, a live cost on screen and a clean stop for the
-kiosk and run caps.
+C0–C2 are useful with no payments at all: correct costs, a live cost on screen, clean stops for kiosk
+and run caps, and the €1 demo as a `prepaid` grant set by the superadmin.
 
 ## 8. Inventory summary (2026-12-09)
 
