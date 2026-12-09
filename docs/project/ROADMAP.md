@@ -220,6 +220,9 @@ Non-goal for this track:
 
 ## R3.5 — User Settings Panel & API Key Management
 
+> **2026-12-09:** the settings panel becomes the **Account Hub** on the project tree (platform → account → kiosk → project), proposal in [ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md), phases AH0–AH5, awaiting owner decisions §10. TODO.
+
+
 **Status: 🔲 Planned — prerequisite for R4 BaaS integrations.**
 
 Introduces user-owned API keys for programmatic/server-to-server access, and a unified `/settings` panel where both regular users and superadmins manage configuration within their own data domain — no duplicate interfaces, role-scoped tabs.

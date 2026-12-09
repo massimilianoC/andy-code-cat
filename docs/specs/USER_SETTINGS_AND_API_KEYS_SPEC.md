@@ -1,6 +1,6 @@
 # User Settings Panel & API Key Management
 
-_Status: Planned — R3.5_  
+_Status: Planned — R3.5. Part 3 (`/settings`) superseded by [ACCOUNT_HUB_AND_PROJECT_TREE.md](ACCOUNT_HUB_AND_PROJECT_TREE.md) (2026-12-09); API keys stay, with the shared token format._  
 _Last updated: 2026-04-28_
 
 ---
