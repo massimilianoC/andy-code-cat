@@ -3580,5 +3580,23 @@
       "title": "Style references from links",
       "hint": "What was extracted from each link. Read again counts toward the daily reading limit."
     }
+  },
+  "composer": {
+    "briefTitle": "Your idea",
+    "briefHint": "write something and the dice improve it; leave it empty and Andy writes it",
+    "surprise": "Surprise me",
+    "featuresTitle": "Choose the features",
+    "featuresHint": "one option per row",
+    "writing": "Andy is writing the brief…",
+    "improved": "Andy improved your idea with the drawn features",
+    "written": "Written by Andy from the drawn features",
+    "restore": "Restore my text",
+    "proposalFailed": "Andy could not write the brief: the features are drawn, write it yourself or try again.",
+    "startFailed": "It did not start: try again in a moment.",
+    "keys": "▲ ▼ row · ◀ ▶ option · Y dice",
+    "cancel": "Cancel",
+    "create": "Create",
+    "description": "Write an idea or roll the dice, then choose the features.",
+    "open": "Compose with the dice"
   }
 }

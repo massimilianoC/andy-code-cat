@@ -21,11 +21,15 @@ export const GENERATOR_EXTRA_MAX_CHARS = 600;
 const PLACEHOLDER = /\{([a-z][a-zA-Z0-9_-]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)?)\}/g;
 
 const localizedLabel = z.object({ it: z.string().min(1).max(60), en: z.string().min(1).max(60) });
+const localizedText = z.object({ it: z.string().min(1).max(160), en: z.string().min(1).max(160) });
+/** One emoji (or a short symbol) shown beside a label: data, never sent to the model. */
+const icon = z.string().min(1).max(16);
 const key = z.string().regex(/^[a-z][a-zA-Z0-9_-]{0,31}$/);
 
 export const generatorOptionSchema = z.object({
     id: key,
     label: localizedLabel,
+    icon: icon.optional(),
     /** Wording sent to the model; empty drops the lines that use it. */
     prompt: z.string().max(600),
     /** Format wheels: the preset the run is pinned to instead of classified. */
@@ -42,6 +46,7 @@ export type GeneratorOption = z.infer<typeof generatorOptionSchema>;
 export const generatorWheelSchema = z.object({
     key,
     label: localizedLabel,
+    icon: icon.optional(),
     /** format: picks the preset; content: writes prompt lines; style: writes style tags (and lines). */
     role: z.enum(["format", "content", "style"]),
     /** Locked by the guidelines (a brand's palette): never drawn, the player cannot turn it. */
@@ -54,6 +59,18 @@ export const generatorConfigSchema = z.object({
     id: key,
     version: z.literal(1),
     kind: z.enum(["arcade", "slides", "site", "other"]),
+    icon: icon.optional(),
+    /**
+     * The words of the GeneratorComposer (KIOSK_MODE.md §12.7), so one component reads "gioco",
+     * "sito" or "presentazione": its title, the brief's placeholder, the heading of the features and
+     * the button. UI text only, never sent to the model.
+     */
+    copy: z.object({
+        title: localizedText,
+        briefPlaceholder: localizedText,
+        featuresTitle: localizedText,
+        cta: localizedText,
+    }).optional(),
     wheels: z.array(generatorWheelSchema).min(1).max(GENERATOR_MAX_WHEELS),
     template: z.object({
         lines: z.array(z.string().max(1200)).min(1).max(24),
