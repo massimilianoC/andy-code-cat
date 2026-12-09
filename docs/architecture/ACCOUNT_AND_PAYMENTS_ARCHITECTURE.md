@@ -10,8 +10,12 @@
   is a **shared credits-and-payments skill**, kept privately by the owner: rules, two neutral ports,
   copy-and-adapt examples, conformance cases. Each app implements it on its own, without making it
   complicated.
-- **Payments:** one-off top-ups through Stripe, inside the Account Hub. Lago, OpenMeter, WooCommerce
-  or a shared service may come later as optional adapters, outside the core.
+- **Payments (owner, 2026-12-09, final):** an **external WooCommerce store** is the single entry point
+  for payments, free credits and invoices of every app. Apps hold **no payment code**. They only
+  receive **signed, idempotent grants**: paid top-ups, gift codes, trial and promo grants (0 € orders),
+  and reversals for refunds and disputes. Only the store decides what is paid and what is free. The
+  app certifies the customer's identity to the store; the store never trusts an e-mail. Andy's side is
+  a small **store connector** (§4). The store plugin is a separate GPL project with neutral names.
 
 **Ties together:**
 - [ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md): where the account lives;
@@ -107,19 +111,19 @@ domain/billing/
   Money.ts            MicroUsd, MicroCredits, Cents (branded bigint), conversions taking a RateCardVersion
   RateCard.ts         versioned: markup per feature, fixed fee per action, ECB FX for the period
   SpendMode.ts, WalletLot.ts, UsageRow.ts (outcome, cost.source, actionId, rateCardVersion)
-  ports/BudgetSource.ts, ports/UsageSink.ts, ports/TopUpProvider.ts
+  ports/BudgetSource.ts, ports/UsageSink.ts, ports/GrantSource.ts
 application/billing/
   ProviderGateway.ts    THE call wrapper: row per attempt (awaited), meter ticks, pre-call check, AbortSignal
   LocalBudgetSource.ts  spend modes + wallet + open-action budgets + narrowing caps
   SpendMeter.ts         running cost from stream deltas; warn / stop; correction with the real cost
   EstimateFromHistory.ts  median cost per feature × model × account; a warning only
   Wallet.ts             lots, balance from the ledger, expiry, reversal
-  TopUps.ts             packs, checkout, credit on the signed webhook, refunds, disputes (from the skill's Stripe example)
+  Grants.ts             store grants → wallet lots (paid / free), reversals, pack-table check, alert on mismatch
 infra/billing/
-  StripeTopUpProvider.ts   Checkout `payment` mode, webhook verification, live/test keys
+  StoreConnector.ts        prepare-purchase (server-to-server, per-app key) → one-time URL; redeem code; request trial grant
   MongoUsageOutbox.ts      an unsent marker beside the ledger rows
 presentation/http/
-  stripeWebhookRoutes.ts   raw body, signature, idempotent on the Stripe event id
+  storeWebhookRoutes.ts    raw body, Standard Webhooks signature, 5-minute window, seen-id store, idempotent on order or code id
   accountBillingRoutes.ts  balance, packs, checkout link, movements, statements
 web/
   lib/money/format.ts
@@ -152,13 +156,27 @@ web/
 4. A stopped generation keeps its partial result as a failed attempt: it never replaces the current
    version, and it can be resumed after a top-up.
 
-**Top-up**
-1. The customer picks a pack in the Account Hub.
-2. Stripe Checkout opens.
-3. The signed `checkout.session.completed` webhook adds a wallet lot, once per payment id, after the
-   amount is checked.
-4. Asynchronous payments, refunds (by difference) and disputes become reversal lots.
-5. Billing data (tax code, SdI or PEC) is collected at checkout for invoicing.
+**Top-up (store connector)**
+1. The customer presses "Ricarica" in the Account Hub.
+2. Andy calls the store plugin's `prepare-purchase` with its per-app key, passing the opaque account
+   ref and the pack. The plugin upserts the store customer bound to `andy:<accountRef>` (synthetic
+   login e-mail, the verified address as billing e-mail, no password).
+3. The plugin returns a one-time URL: a single-use login token (60 s) plus a cart locked to that
+   pack.
+4. The customer pays on the store's **standard checkout**, where the e-invoice plugin collects the
+   tax code, VAT number and SDI or PEC, and the gateways handle Stripe, PayPal and Satispay.
+5. On a paid order, the plugin sends Andy a signed `order.paid` with a minimal payload (order id,
+   account ref, sku, credits, amount). Andy checks the credits against its own pack table, then adds
+   a wallet lot, once per order id.
+6. A refund in the store sends a signed `order.refunded`, which Andy records as a reversal lot. The
+   balance may go negative, and new paid actions are then refused.
+
+**Gift codes and trials (plugin v1):**
+- **Codes:** redeemed inside the logged-in Account Hub in one atomic server-side call, rate-limited
+  per account and per IP.
+- **Trial at verification:** Andy asks the store for a 0 € trial grant, once per verified mailbox
+  (`external_ref` = HMAC of the mailbox).
+- **Superadmin promos:** issued as store promo grants, so free credits are documented in the store too.
 
 **Who pays (proposal, owner to confirm):**
 - retries and failed runs caused by Andy are recorded with `charge: false`;
@@ -166,13 +184,12 @@ web/
 
 ## 5. Invoices and statements
 
-- **C4, statements:** frozen with a hash, in a customer variant (credits) and an internal variant
-  (cost, margin). Europe/Rome month, closed on day 3, as B1 already does.
-- **C5, invoices:** the flat-rate scheme (no VAT, stamp duty above the threshold). Andy prepares the
-  FatturaPA XML for the owner's invoicing tool from the top-up records. Free credits (trial, promo)
-  are never invoiced and are kept apart in the reports.
-- **Open points for the owner, the accountant and the invoicing provider:** the transmitter and the
-  file name; private customers; foreign customers; stamp duty.
+- **Invoices are the store's:** its e-invoice and flat-rate plugin, one issuer for every app. For now
+  the owner may also invoice by hand. Andy has no invoice code.
+- **Free credits** (trial, promo, gift) are 0 € store orders or codes, never invoiced, and kept apart
+  in Andy's reports.
+- **C4 statements:** frozen with a hash, in a customer variant (credits) and an internal variant
+  (cost, margin), as B1 already does.
 
 ## 6. Duplicates and inconsistencies resolved (from the inventory)
 
@@ -200,9 +217,9 @@ web/
 | **C0 Ledger completeness** | `ProviderGateway`, one row per attempt with outcome, ids chosen by Andy, awaited write + outbox + reconciler, usage requested explicitly (OpenRouter `usage: {include: true}`), one token counter, Europe/Rome month, CI egress test, append-only test | — |
 | **C1 Money module** | integers, versioned rate card with ECB FX, spend modes, wallet lots, one formatter, audience prop on the cost views, one rate editor | C0 |
 | **C2 Budget and stop** | actions, local budget source, live meter, pre-call check, stop with draft, estimate as warning, guest caps per kiosk and IP, persisted sessions for runs | C0, C1 |
-| **C3 Top-ups** | Stripe connector from the skill's example, packs 5–100 €, webhooks, refunds, disputes, test mode on the beta; Account Hub "Piano e crediti" | C2, AH1, the staging stack |
+| **C3 Store connector** | prepare-purchase link, signed `order.paid` / `order.refunded` receiver, pack-table check, wallet lots; later redeem codes and trial requests; Account Hub "Piano e crediti"; test store for the beta | C2, AH1, store plugin v0, the staging stack |
 | **C4 Statements** | frozen customer and internal variants | C1 |
-| **C5 Invoices** | flat-rate scheme XML for the invoicing tool | C3, the accountant's answers |
+| **C5 Invoices** | none in Andy: the store's e-invoice plugin (or by hand for now) | — |
 
 C0–C2 are useful with no payments at all: correct costs, a live cost on screen, clean stops for kiosk
 and run caps, and the €1 demo as a `prepaid` grant set by the superadmin.
