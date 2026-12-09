@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+    ARCADE_KIOSK_SETTINGS,
+    DEFAULT_KIOSK_SETTINGS,
+    KIOSK_FUNCTIONS,
     KIOSK_MAX_ITEMS,
+    kioskSettingsOf,
+    kioskSettingsSchema,
     addKioskEditorSchema,
     createKioskSchema,
     kioskPath,
@@ -49,5 +54,29 @@ describe("kiosk contract", () => {
         for (const body of [{ player: "<script>", score: 1 }, { player: "ANA", score: -1 }, { player: "ANA", score: 1.5 }, { player: "ANA", score: 1, extra: 1 }]) {
             expect(kioskScoreSubmitSchema.safeParse(body).success, JSON.stringify(body)).toBe(false);
         }
+    });
+});
+
+describe("kiosk settings (KIOSK_MODE.md §12)", () => {
+    it("reads a kiosk stored before settings existed as the defaults", () => {
+        expect(kioskSettingsOf(undefined)).toEqual(DEFAULT_KIOSK_SETTINGS);
+        expect(kioskSettingsOf(undefined, ARCADE_KIOSK_SETTINGS).functions).toEqual([...KIOSK_FUNCTIONS]);
+    });
+
+    it("keeps each valid stored field and drops the invalid or unknown ones", () => {
+        const settings = kioskSettingsOf({ view: "arcade", functions: ["create", "nope"], legacy: 1, createLabel: "Crea il tuo gioco" });
+        expect(settings.view).toBe("arcade");
+        expect(settings.functions).toEqual(DEFAULT_KIOSK_SETTINGS.functions);
+        expect(settings.createLabel).toBe("Crea il tuo gioco");
+        expect(settings).not.toHaveProperty("legacy");
+    });
+
+    it("accepts a settings patch on update and refuses more than six reels on", () => {
+        expect(updateKioskSchema.safeParse({ settings: { view: "arcade", access: "guests" } }).success).toBe(true);
+        expect(updateKioskSchema.safeParse({ settings: { functions: ["create", "create"] } }).success).toBe(false);
+        const wheel = (key: string) => ({ key, label: { it: key, en: key }, role: "content", options: [{ id: "a", label: { it: "a", en: "a" }, prompt: "a" }] });
+        const generator = (n: number) => ({ id: "g", version: 1, kind: "site", wheels: Array.from({ length: n }, (_, i) => wheel(`w${i}`)), template: { lines: ["{w0}"], surpriseLine: "" } });
+        expect(kioskSettingsSchema.shape.generator.safeParse(generator(6)).success).toBe(true);
+        expect(kioskSettingsSchema.shape.generator.safeParse(generator(7)).success).toBe(false);
     });
 });

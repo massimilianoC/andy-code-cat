@@ -21,13 +21,15 @@ export function toKioskDto(kiosk: Kiosk): KioskDto {
     return {
         id: kiosk.id,
         slug: kiosk.slug,
+        isDefault: kiosk.isDefault,
+        settings: kiosk.settings,
         title: kiosk.title,
         status: kiosk.status,
         skin: kiosk.skin,
         brand: kiosk.brand,
         itemIds: [...kiosk.itemIds],
         guideProjectId: kiosk.guideProjectId,
-        path: kioskPath(kiosk.slug),
+        path: kiosk.slug ? kioskPath(kiosk.slug) : null,
         createdAt: kiosk.createdAt.toISOString(),
         updatedAt: kiosk.updatedAt.toISOString(),
     };
@@ -84,6 +86,7 @@ export class ManageKiosks {
             ...(input.itemIds !== undefined ? { itemIds: input.itemIds } : {}),
             ...(input.guideProjectId !== undefined ? { guideProjectId: input.guideProjectId } : {}),
             ...(input.status !== undefined ? { status: input.status } : {}),
+            ...(input.settings !== undefined ? { settings: input.settings } : {}),
         });
         if (!updated) throw kioskNotFound();
         return toKioskDto(updated);
