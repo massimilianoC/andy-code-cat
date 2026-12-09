@@ -69,8 +69,21 @@ export interface ProjectSiteMeta {
     audience?: string;
     language?: string;
     source: "brief" | "user";
+    /** Brief-derived only: the brief field the synopsis came from (`sourceRequest` is never published). */
+    synopsisFrom?: "projectSummary" | "primaryGoal" | "sourceRequest";
     fromSnapshotId?: string;
     updatedAt: Date;
+}
+
+/**
+ * The owner's SEO overrides of the published site (SEO_PUBLISHED_SITES.md): project data, never
+ * version data. Absent fields are computed at publish; `indexable` absent means true.
+ */
+export interface ProjectSeo {
+    title?: string;
+    description?: string;
+    imageAssetId?: string;
+    indexable?: boolean;
 }
 
 export interface Project {
@@ -97,6 +110,8 @@ export interface Project {
     accessibility?: { layer?: boolean; companion?: boolean; byDefault?: boolean };
     /** Absent until the first version of a project with a brief, or the owner's first edit. */
     siteMeta?: ProjectSiteMeta;
+    /** The owner's SEO overrides; absent until the owner edits them in the Hub's SEO tab. */
+    seo?: ProjectSeo;
     createdAt: Date;
     /**
      * Set when the owner deleted the project (soft delete, owner 2026-12-07): it is gone from every

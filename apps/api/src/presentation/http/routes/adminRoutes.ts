@@ -71,6 +71,7 @@ import type { BrandAsset } from "../../../domain/entities/BrandAsset";
 import type { BrandAssetDto } from "@andy-code-cat/contracts";
 import type { RequestWithContext } from "../types";
 import { resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../application/publish/publicSiteAddress";
+import { composePublishProject } from "../../../composition/composeVibeEntryStages";
 
 
 function getRequiredRouteParam(value: string | undefined, name: string): string {
@@ -242,6 +243,16 @@ export function createAdminRoutes(): Router {
     });
 
     // ── Platform config ────────────────────────────────────────────────────────
+    const publishProject = composePublishProject();
+    const rerenderPublishedSites = async () => {
+        try {
+            const result = await publishProject.rerenderAllLive("public-sites-config");
+            console.info("[published-site] heads re-rendered after the public-sites change", result);
+        } catch (error) {
+            console.error("[published-site] re-render after the public-sites change failed", { error: error instanceof Error ? error.message : "unknown" });
+        }
+    };
+
     router.get("/admin/config", async (_req, res, next) => {
         try {
             const config = await getPlatformConfig.execute();
@@ -253,7 +264,13 @@ export function createAdminRoutes(): Router {
 
     router.patch("/admin/config", async (req: RequestWithContext, res, next) => {
         try {
+            const before = JSON.stringify(resolvePublicSitesConfig(await configRepo.get()));
             const updated = await setPlatformConfig.execute(req.auth!.userId, req.body);
+            if (JSON.stringify(updated.publicSites) !== before) {
+                // Every canonical and og:url changed with the addresses: the live heads are re-rendered
+                // in the background (SEO_PUBLISHED_SITES.md); each failure is logged on its project.
+                void rerenderPublishedSites();
+            }
             res.json(updated);
         } catch (err) {
             next(err);

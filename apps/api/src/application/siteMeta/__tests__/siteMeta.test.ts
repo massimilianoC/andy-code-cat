@@ -28,6 +28,7 @@ describe("project synopsis and tags from the first run's brief", () => {
             audience: "Players of all ages who like short arcade runs",
             language: "it",
             source: "brief",
+            synopsisFrom: "projectSummary",
             fromSnapshotId: "snap1",
             updatedAt: NOW,
         });
@@ -35,6 +36,9 @@ describe("project synopsis and tags from the first run's brief", () => {
 
     it("falls back to the goal, and returns null when the brief says nothing", () => {
         expect(deriveSiteMetaFromBrief({ primaryGoal: "Un sito per la pizzeria" }, { now: NOW })?.synopsis).toBe("Un sito per la pizzeria");
+        // The field the synopsis came from is recorded: one from the raw prompt is never published (SEO).
+        expect(deriveSiteMetaFromBrief({ primaryGoal: "Un sito per la pizzeria" }, { now: NOW })?.synopsisFrom).toBe("primaryGoal");
+        expect(deriveSiteMetaFromBrief({ sourceRequest: "fammi un sito per la pizzeria di mio zio" }, { now: NOW })?.synopsisFrom).toBe("sourceRequest");
         expect(deriveSiteMetaFromBrief({ contactInfo: [], styleAttributes: [] }, { now: NOW })).toBeNull();
         expect(deriveSiteMetaFromBrief({ projectSummary: 42, styleAttributes: "x" }, { now: NOW })).toBeNull();
     });

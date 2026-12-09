@@ -35,7 +35,7 @@ describe("CreatePreviewSnapshot — artifactProfile (M1)", () => {
         });
 
         const profile = snapshot.metadata?.artifactProfile;
-        expect(profile?.scannerVersion).toBe(1);
+        expect(profile?.scannerVersion).toBe(2);
         expect(profile?.capabilities).toContain("arcade");
         expect(profile?.diagnostics.map((d) => d.code)).toContain("ARCADE_CONFIGURE_MISSING");
         expect(snapshot.metadata?.model).toBe("m");
