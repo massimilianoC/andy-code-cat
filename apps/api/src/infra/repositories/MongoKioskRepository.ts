@@ -190,7 +190,9 @@ export class MongoKioskRepository implements KioskRepository {
             else $unset.parentProjectId = "";
         }
         const update = Object.keys($unset).length > 0 ? { $set, $unset } : { $set };
-        const before = await col.findOneAndUpdate(filter, update, { returnDocument: "before" }).catch(rethrowSlugTaken);
+        // The shelf the client edited must still be the stored one (exact array, order included).
+        const guarded = patch.itemIds !== undefined && patch.itemIdsBase !== undefined ? { ...filter, "kiosk.itemIds": patch.itemIdsBase } : filter;
+        const before = await col.findOneAndUpdate(guarded, update, { returnDocument: "before" }).catch(rethrowSlugTaken);
         if (!before) return null;
         if (typeof patch.slug === "string" && patch.slug !== before.kiosk.slug && await isSiteSlugHeld(db, patch.slug)) {
             await col.updateOne({ _id: before._id }, before.kiosk.slug ? { $set: { "kiosk.slug": before.kiosk.slug } } : { $unset: { "kiosk.slug": "" } });
@@ -221,10 +223,14 @@ export class MongoKioskRepository implements KioskRepository {
     }
 
     // ── Approval (owner side) ──
-    async approvePending(id: string, ownerUserId: string, projectId: string, maxItems: number): Promise<KioskApprovalOutcome> {
+    async approvePending(id: string, ownerUserId: string, projectId: string, maxItems: number, shelve: boolean): Promise<KioskApprovalOutcome> {
         const filter = kioskFilter(id, ownerUserId);
         if (!filter) return "notPending";
         const col = await this.col();
+        if (!shelve) {
+            // An automatic shelf: off the queue only; the shelf's size is not this kiosk's list.
+            return (await this.rejectPending(id, ownerUserId, projectId)) ? "approved" : "notPending";
+        }
         // One write: still queued, and room on the shelf. $addToSet never doubles an item.
         const result = await col.updateOne(
             { ...filter, "kiosk.pendingItemIds": projectId, $expr: { $lt: [{ $size: { $ifNull: ["$kiosk.itemIds", []] } }, maxItems] } },
@@ -287,6 +293,15 @@ export class MongoKioskRepository implements KioskRepository {
             { $push: { "kiosk.pendingItemIds": projectId }, $set: { "kiosk.updatedAt": new Date() } } as UpdateFilter<KioskProjectDocument>,
         );
         return result.modifiedCount === 1;
+    }
+
+    async withdrawItem(id: string, ownerUserId: string, projectId: string): Promise<void> {
+        const filter = kioskFilter(id, ownerUserId);
+        if (!filter) return;
+        await (await this.col()).updateOne(
+            filter,
+            { $pull: { "kiosk.itemIds": projectId, "kiosk.pendingItemIds": projectId }, $set: { "kiosk.updatedAt": new Date() } } as UpdateFilter<KioskProjectDocument>,
+        );
     }
 
     async addGuestDraft(kioskId: string, projectId: string, expiresAt: Date): Promise<void> {

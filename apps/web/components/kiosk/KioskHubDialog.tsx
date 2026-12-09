@@ -5,8 +5,9 @@ import { useTranslation } from "react-i18next";
 import { Info, LayoutGrid, MonitorPlay, Play, Sparkles, Users } from "lucide-react";
 import type { KioskDto, KioskOwnerUpdateInput, KioskSettings } from "@andy-code-cat/contracts";
 import type { Project } from "@/lib/api/projects";
-import { decidePendingItem, deleteKiosk, updateKiosk } from "@/lib/api/kiosks";
-import { kioskLaunchHref, kioskShelfIds } from "@/lib/kiosk/kioskHub";
+import { decidePendingItem, deleteKiosk, getMyKiosk, updateKiosk } from "@/lib/api/kiosks";
+import { ApiError } from "@/lib/api/call";
+import { kioskLaunchHref, kioskReach, kioskShelfIds } from "@/lib/kiosk/kioskHub";
 import { librarySourceOf } from "@/lib/generators/library";
 import { Button } from "@/components/ui/button";
 import { ProjectHubDialog } from "@/components/projectHub/ProjectHubDialog";
@@ -60,9 +61,13 @@ export function KioskHubDialog({
             return true;
         } catch (e) {
             setError(kioskErrorText(e, t));
+            // The shelf changed meanwhile (a guest's creation, another tab): show the fresh one.
+            if (e instanceof ApiError && e.code === "KIOSK_SHELF_CHANGED") {
+                await getMyKiosk(token, kiosk.id).then(({ kiosk: fresh }) => onChanged(fresh)).catch(() => undefined);
+            }
             return false;
         }
-    }, [onChanged, t]);
+    }, [onChanged, t, token, kiosk.id]);
     const save = useCallback((patch: KioskOwnerUpdateInput) => run(() => updateKiosk(token, kiosk.id, patch)), [run, token, kiosk.id]);
     const saveSettings = useCallback((patch: Partial<KioskSettings>) => save({ settings: patch }), [save]);
     const decide = useCallback((projectId: string, decision: "approve" | "reject") => run(() => decidePendingItem(token, kiosk.id, projectId, decision)), [run, token, kiosk.id]);
@@ -92,6 +97,7 @@ export function KioskHubDialog({
         { key: "create", label: t("kioskHub.nav.create"), icon: <Sparkles className="h-4 w-4" />, tile: HUB_TILE.record, count: reels, render: () => withError(<KioskHubCreate {...props} />) },
     ];
     const launch = kioskLaunchHref(kiosk);
+    const reach = kioskReach(kiosk);
 
     return (
         <ProjectHubDialog
@@ -103,9 +109,9 @@ export function KioskHubDialog({
                 groups: [{ label: t("kioskHub.nav.group"), items }],
                 active: section,
                 onSelect: (key) => { setError(null); onSection(key as KioskHubSection); },
-                status: kiosk.status === "active"
-                    ? <span className="text-success">● {t("kioskHub.status.active")}{kiosk.path ? ` · ${kiosk.path}` : ""}</span>
-                    : <span className="text-faint">{t("kioskHub.status.paused")}</span>,
+                status: reach === "online"
+                    ? <span className="text-success">● {t("kioskHub.status.active")} · {kiosk.path}</span>
+                    : <span className="text-faint">{t(`kioskHub.status.${reach}`)}</span>,
                 actions: (
                     <Button type="button" variant="outline" size="bar" disabled={!launch} className="gap-1.5"
                         title={launch ? t("kioskHub.card.openAsGuest") : t("kioskHub.card.cannotOpen")}

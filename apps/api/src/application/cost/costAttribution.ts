@@ -16,6 +16,8 @@ export interface CostAttribution {
     kioskId: string;
     /** The account that asked for it, when not the paying owner (a kiosk editor's run). */
     actorUserId?: string;
+    /** The work is an anonymous guest's (a guest run, a guest proposal): its rows are `kioskGuest`. */
+    guest?: true;
 }
 
 const storage = new AsyncLocalStorage<CostAttribution>();

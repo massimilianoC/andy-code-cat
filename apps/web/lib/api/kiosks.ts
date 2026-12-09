@@ -81,6 +81,11 @@ export function getMyDefaultKiosk(token: string) {
     return call<{ kiosk: KioskDto }>("GET", "/v1/users/me/kiosks/default", undefined, bearer(token));
 }
 
+/** One kiosk of the owner, as stored now (the Hub reloads it when its shelf changed meanwhile). */
+export function getMyKiosk(token: string, kioskId: string) {
+    return call<{ kiosk: KioskDto }>("GET", `/v1/users/me/kiosks/${encodeURIComponent(kioskId)}`, undefined, bearer(token));
+}
+
 export function createKiosk(token: string, input: CreateKioskInput) {
     return call<{ kiosk: KioskDto }>("POST", "/v1/users/me/kiosks", input, bearer(token));
 }

@@ -37,6 +37,7 @@ function toDoc(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Dat
         // The actor defaults to the account that pays: every call made today is the owner's own.
         actorUserId: tx.actorUserId ?? tx.userId,
         ...(tx.kioskId ? { kioskId: tx.kioskId } : {}),
+        ...(tx.kioskGuest ? { kioskGuest: true as const } : {}),
         projectId: tx.projectId,
         resourceType: tx.resourceType,
         resourceSubtype: tx.resourceSubtype,
@@ -63,6 +64,7 @@ function scopeMatch(scope: CostScope): Document {
     if (scope.projectId) match.projectId = scope.projectId;
     if (scope.promptExecutionLogId) match["sourceRef.promptExecutionLogId"] = scope.promptExecutionLogId;
     if (scope.kioskId) match.kioskId = scope.kioskId;
+    if (scope.kioskGuest) match.kioskGuest = true;
     if (scope.since) match.createdAt = { $gte: scope.since };
     return match;
 }

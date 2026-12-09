@@ -1,5 +1,5 @@
 import {
-    buildGeneratorPrompt, drawGeneratorSelection, generatorOption, generatorPresetId, generatorProposalPrompt, GENERATOR_EXTRA_MAX_CHARS,
+    drawGeneratorSelection, generatorOption, generatorProposalPrompt, GENERATOR_EXTRA_MAX_CHARS,
     type GeneratorConfig,
 } from "@andy-code-cat/contracts";
 
@@ -35,14 +35,5 @@ export function proposalAsBrief(title: string, summary: string): string {
     return [title.trim(), summary.trim()].filter(Boolean).join("\n").slice(0, GENERATOR_EXTRA_MAX_CHARS);
 }
 
-/**
- * The run the composer starts: the generator's prompt with the brief as the person's idea, and the
- * preset its format row pins. The surprise line goes only when the dice were thrown and Andy did not
- * already write the brief (the same rule as the Arcade).
- */
-export function composerRun(config: GeneratorConfig, values: ComposerValues, brief: string, options: { surprised: boolean; proposed: boolean }): { prompt: string; presetId?: string } {
-    const selection = { values, extra: brief };
-    const prompt = buildGeneratorPrompt(config, selection, { surprise: options.surprised && !options.proposed });
-    const presetId = generatorPresetId(config, selection);
-    return presetId ? { prompt, presetId } : { prompt };
-}
+// The run the composer starts (prompt and preset) is the contracts' generatorRun: the API composes a
+// kiosk guest's run with the same function, from the values the guest page sends.

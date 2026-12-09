@@ -105,6 +105,12 @@ export interface BackgroundRunInput {
     attachmentAssetIds?: string[];
     /** A `vibe` run pinned to a preset (a generator's format wheel): no classification call. */
     presetId?: string;
+    /**
+     * `false`: the publishing step publishes nothing and the run ends done with its version only. Set
+     * by the server alone (never from a request body): a kiosk guest's creation that waits for the
+     * owner's approval is published by the approval (KIOSK_MODE.md §12.8).
+     */
+    publish?: false;
     /** A `turn` run: the workspace's generation request and the user message it answers. */
     turn?: WorkspaceTurnRun;
     /** A `turn` run: the work session the workspace was in (resolved like chat-preview resolves it). */

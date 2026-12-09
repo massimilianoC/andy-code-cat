@@ -4,8 +4,8 @@
  *
  * - A kiosk is public while it is active and its owner's account is usable (not blocked, not gone).
  * - The shelf is the kiosk's own list (shelf source "manual") or every game of the owner (shelf
- *   source "allGames": the Arcade's filter, a game preset), newest first; never an item waiting for
- *   the owner's approval.
+ *   source "allGames": the Arcade's filter, a game preset), the newest KIOSK_MAX_ITEMS of them; never
+ *   an item waiting for the owner's approval (nor one it rejected: approval mode never publishes it).
  * - An item is shown while it is a live project of the kiosk's owner with a live, unblocked
  *   deployment (§10.1: guests see only published items), at the published address.
  * - Its leaderboard is on when the published version declares one (artifactProfile capability
@@ -150,11 +150,14 @@ export class ReadPublicKiosk {
             const resolved = await Promise.all(kiosk.itemIds.map((projectId) => settle(this.item(kiosk, projectId))));
             return resolved.filter((item): item is PublicKioskItem => item !== null);
         }
+        // The newest KIOSK_MAX_ITEMS games only, cut before any deployment or version is read: a
+        // public read costs at most that many lookups, however many games the owner has.
         const games = (await this.deps.projects.listForUser(kiosk.ownerUserId))
             .filter((project) => onKioskShelf(kiosk, project))
-            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+            .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+            .slice(0, KIOSK_MAX_ITEMS);
         const resolved = await Promise.all(games.map((project) => settle(this.published(kiosk, project))));
-        return resolved.filter((item): item is PublicKioskItem => item !== null).slice(0, KIOSK_MAX_ITEMS);
+        return resolved.filter((item): item is PublicKioskItem => item !== null);
     }
 
     async execute(slug: string): Promise<KioskPublicDto> {

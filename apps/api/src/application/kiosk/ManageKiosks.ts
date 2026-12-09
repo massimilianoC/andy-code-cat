@@ -14,6 +14,7 @@ import {
     type KioskOwnerUpdateInput,
 } from "@andy-code-cat/contracts";
 import type { Kiosk } from "../../domain/entities/Kiosk";
+import type { Project } from "../../domain/entities/Project";
 import type { KioskRepository } from "../../domain/repositories/KioskRepository";
 import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
 import type { ManageProject } from "../use-cases/ManageProject";
@@ -46,6 +47,13 @@ export interface ManageKiosksDependencies {
     kiosks: KioskRepository;
     projects: Pick<ProjectRepository, "findByIdForUser">;
     guides: Pick<ManageProject, "assertGuide">;
+    /**
+     * Publishes the project's active version, as the dashboard's publish does (auto slug): the
+     * approval of a guest creation. Throws the publish's own refusal.
+     */
+    publishActiveVersion: (ownerUserId: string, project: Project) => Promise<void>;
+    /** Removes every guest draft of the kiosk (paused, address taken away, deleted). Never throws. */
+    sweepGuestDrafts: (kiosk: Pick<Kiosk, "id" | "ownerUserId">) => Promise<unknown>;
 }
 
 export class ManageKiosks {
@@ -95,11 +103,23 @@ export class ManageKiosks {
             ...(input.title !== undefined ? { title: input.title } : {}),
             ...(input.slug !== undefined ? { slug: input.slug } : {}),
             ...(input.itemIds !== undefined ? { itemIds: input.itemIds } : {}),
+            ...(input.itemIds !== undefined && input.itemIdsBase !== undefined ? { itemIdsBase: input.itemIdsBase } : {}),
             ...(input.guideProjectId !== undefined ? { guideProjectId: input.guideProjectId } : {}),
             ...(input.status !== undefined ? { status: input.status } : {}),
             ...(input.settings !== undefined ? { settings: input.settings } : {}),
         });
-        if (!updated) throw kioskNotFound();
+        if (!updated) {
+            // The shelf the Hub edited is no longer the stored one (a guest's item was appended, or
+            // another tab saved): nothing was written; the Hub reloads and shows the fresh shelf.
+            if (input.itemIdsBase && await this.deps.kiosks.findByIdForOwner(kioskId, ownerUserId)) {
+                throw new HttpError("The shelf changed meanwhile: reload it, then edit", { statusCode: 409, code: "KIOSK_SHELF_CHANGED" });
+            }
+            throw kioskNotFound();
+        }
+        // Guests can no longer reach the kiosk: their proposals' drafts go now, not at expiry.
+        if ((input.status === "paused" && current.status !== "paused") || (input.slug === null && current.slug)) {
+            await this.deps.sweepGuestDrafts(updated);
+        }
         return toKioskDto(updated);
     }
 
@@ -109,6 +129,8 @@ export class ManageKiosks {
         if (kiosk.isDefault) {
             throw new HttpError("Arcade is the account's default kiosk and cannot be deleted", { statusCode: 409, code: "KIOSK_DEFAULT_UNDELETABLE" });
         }
+        // The guests' drafts first (the kiosk tracks them), through the guarded discard.
+        await this.deps.sweepGuestDrafts(kiosk);
         // Items are the owner's projects and stay; only the shelf goes (§3 "Delete").
         if (!(await this.deps.kiosks.deleteById(kioskId, ownerUserId))) throw kioskNotFound();
     }
@@ -116,21 +138,38 @@ export class ManageKiosks {
     // ── Approval queue (KIOSK_MODE.md §12.8, publish mode "La approvo io") ─────────────────────
 
     /**
-     * A guest creation leaves the queue for the end of the shelf. The project is resolved against
-     * the owner's live projects first: a deleted one is refused, never put on the shelf.
+     * A guest creation is approved: its active version is published (the dashboard's publish, auto
+     * slug) and only then it leaves the queue — for the end of a hand-picked shelf, or just off the
+     * queue on an automatic shelf (which lists every published game). The project is resolved against
+     * the owner's live projects first: a deleted one is refused. A refused publish leaves it queued
+     * and answers the reason.
      */
     async approvePending(kioskId: string, ownerUserId: string, projectId: string): Promise<KioskDto> {
         const kiosk = await this.deps.kiosks.findByIdForOwner(kioskId, ownerUserId);
         if (!kiosk) throw kioskNotFound();
         if (!kiosk.pendingItemIds.includes(projectId)) throw pendingNotFound(projectId);
-        if (!(await this.deps.projects.findByIdForUser(projectId, ownerUserId))) {
+        const project = await this.deps.projects.findByIdForUser(projectId, ownerUserId);
+        if (!project) {
             throw new HttpError("The creation is no longer one of your projects", { statusCode: 400, code: "KIOSK_ITEM_INVALID", details: { projectId } });
         }
-        const outcome = await this.deps.kiosks.approvePending(kioskId, ownerUserId, projectId, KIOSK_MAX_ITEMS);
-        if (outcome === "notPending") throw pendingNotFound(projectId);
-        if (outcome === "shelfFull") {
-            throw new HttpError(`The shelf holds at most ${KIOSK_MAX_ITEMS} items`, { statusCode: 409, code: "KIOSK_SHELF_FULL", details: { max: KIOSK_MAX_ITEMS } });
+        const shelve = kiosk.settings.shelfSource === "manual";
+        // Checked before publishing too, so a full shelf publishes nothing (the write re-checks it).
+        if (shelve && !kiosk.itemIds.includes(projectId) && kiosk.itemIds.length >= KIOSK_MAX_ITEMS) throw shelfFull();
+        try {
+            await this.deps.publishActiveVersion(ownerUserId, project);
+        } catch (error) {
+            const { code, statusCode, message } = error as { code?: unknown; statusCode?: unknown; message?: unknown };
+            const reason = typeof code === "string" ? code : "PUBLISH_FAILED";
+            console.warn("[kiosk] approval publish refused", { kioskId, projectId, reason, status: typeof statusCode === "number" ? statusCode : null });
+            throw new HttpError("The creation could not be published: it stays waiting for approval", {
+                statusCode: 409,
+                code: "KIOSK_APPROVAL_PUBLISH_FAILED",
+                details: { projectId, reason, ...(typeof message === "string" ? { message: message.slice(0, 200) } : {}) },
+            });
         }
+        const outcome = await this.deps.kiosks.approvePending(kioskId, ownerUserId, projectId, KIOSK_MAX_ITEMS, shelve);
+        if (outcome === "notPending") throw pendingNotFound(projectId);
+        if (outcome === "shelfFull") throw shelfFull();
         return this.get(kioskId, ownerUserId);
     }
 
@@ -140,6 +179,10 @@ export class ManageKiosks {
         if (!(await this.deps.kiosks.rejectPending(kioskId, ownerUserId, projectId))) throw pendingNotFound(projectId);
         return this.get(kioskId, ownerUserId);
     }
+}
+
+function shelfFull(): HttpError {
+    return new HttpError(`The shelf holds at most ${KIOSK_MAX_ITEMS} items`, { statusCode: 409, code: "KIOSK_SHELF_FULL", details: { max: KIOSK_MAX_ITEMS } });
 }
 
 function pendingNotFound(projectId: string): HttpError {

@@ -5,7 +5,8 @@
  */
 import { env } from "../config";
 import { ReadPublicKiosk } from "../application/kiosk/ReadPublicKiosk";
-import { KioskGuestCreation, type KioskGuestDraftStore } from "../application/kiosk/KioskGuestCreation";
+import { KioskGuestCreation, sweepKioskGuestDrafts, type KioskGuestDraftStore } from "../application/kiosk/KioskGuestCreation";
+import { ManageKiosks } from "../application/kiosk/ManageKiosks";
 import { resolveKioskTicketKey } from "../application/kiosk/kioskGuestTicket";
 import { resolvePublicSitesConfig } from "../application/publish/publicSiteAddress";
 import { DiscardPendingProject } from "../application/use-cases/DiscardPendingProject";
@@ -28,7 +29,7 @@ import { MongoUserRepository } from "../infra/repositories/MongoUserRepository";
 import { composeBackgroundRunStart } from "./composeBackgroundRunStart";
 import { composeDeleteProject } from "./composeDeletion";
 import { composeGetLlmCatalog } from "./composeGenerationEngine";
-import { composeVibePrefillStage } from "./composeVibeEntryStages";
+import { composePublishProject, composeVibePrefillStage } from "./composeVibeEntryStages";
 
 export function composeReadPublicKiosk(): ReadPublicKiosk {
     const platformConfig = new MongoPlatformConfigRepository();
@@ -45,15 +46,12 @@ export function composeReadPublicKiosk(): ReadPublicKiosk {
     });
 }
 
-export function composeKioskGuestCreation(options: { read?: ReadPublicKiosk; startVibeRun?: StartVibeBackgroundRun } = {}): KioskGuestCreation {
+/** The owner's drafts made for guests: created with the kiosk's guide, removed by the guarded discard. */
+function composeKioskGuestDraftStore(): KioskGuestDraftStore {
     const projects = new MongoProjectRepository();
-    const platformConfig = new MongoPlatformConfigRepository();
-    const manageProject = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), platformConfig);
+    const manageProject = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
     const discard = new DiscardPendingProject(projects, new MongoPreviewSnapshotRepository(), composeDeleteProject());
-    const costs = new MongoCostTransactionRepository();
-    const prefill = composeVibePrefillStage(composeGetLlmCatalog());
-
-    const drafts: KioskGuestDraftStore = {
+    return {
         async create(ownerUserId, name, guideProjectId) {
             const project = await manageProject.create({ userId: ownerUserId, name, ...(guideProjectId ? { parentProjectId: guideProjectId } : {}) });
             return project.id;
@@ -62,6 +60,41 @@ export function composeKioskGuestCreation(options: { read?: ReadPublicKiosk; sta
             await discard.execute({ projectId, userId: ownerUserId });
         },
     };
+}
+
+/**
+ * The owner's kiosks: approving a guest creation publishes it as the dashboard does (the project's
+ * active version, auto slug), and pausing, unaddressing or deleting a kiosk removes its guests' drafts.
+ */
+export function composeManageKiosks(): ManageKiosks {
+    const kiosks = new MongoKioskRepository();
+    const projects = new MongoProjectRepository();
+    const guides = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
+    const publishProject = composePublishProject();
+    const drafts = composeKioskGuestDraftStore();
+    return new ManageKiosks({
+        kiosks,
+        projects,
+        guides,
+        async publishActiveVersion(ownerUserId, project) {
+            await publishProject.execute({
+                projectId: project.id,
+                userId: ownerUserId,
+                presetId: project.presetId,
+                formSettings: project.serviceConfig?.forms,
+                accessibility: project.accessibility,
+            });
+        },
+        sweepGuestDrafts: (kiosk) => sweepKioskGuestDrafts({ kiosks, drafts }, kiosk, "all"),
+    });
+}
+
+export function composeKioskGuestCreation(options: { read?: ReadPublicKiosk; startVibeRun?: StartVibeBackgroundRun } = {}): KioskGuestCreation {
+    const projects = new MongoProjectRepository();
+    const platformConfig = new MongoPlatformConfigRepository();
+    const costs = new MongoCostTransactionRepository();
+    const prefill = composeVibePrefillStage(composeGetLlmCatalog());
+    const drafts = composeKioskGuestDraftStore();
 
     return new KioskGuestCreation({
         read: options.read ?? composeReadPublicKiosk(),
@@ -87,7 +120,8 @@ export function composeKioskGuestCreation(options: { read?: ReadPublicKiosk; sta
             const title = isGenericProjectName(result.draft.businessName) ? "" : result.draft.businessName.trim();
             return { title, summary: (result.draft.projectSummary || result.draft.primaryGoal || "").trim() };
         },
-        spentSince: (kioskId, since) => costs.sumCost({ kioskId, since }),
+        // Only the guests' rows: the owner's own runs inside the kiosk are not the guests' budget.
+        spentSince: (kioskId, since) => costs.sumCost({ kioskId, kioskGuest: true, since }),
         ticketKey: resolveKioskTicketKey(env),
     });
 }

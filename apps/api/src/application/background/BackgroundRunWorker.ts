@@ -114,7 +114,11 @@ export class BackgroundRunWorker {
         // A kiosk's run (a guest's, or the owner's inside a kiosk): every ledger row it writes
         // carries the kiosk, for the kiosk's spending cap and its costs (KIOSK_MODE.md §12.6).
         const attribution = run.origin
-            ? { kioskId: run.origin.kioskId, ...(run.origin.editorUserId ? { actorUserId: run.origin.editorUserId } : {}) }
+            ? {
+                kioskId: run.origin.kioskId,
+                ...(run.origin.editorUserId ? { actorUserId: run.origin.editorUserId } : {}),
+                ...(run.origin.guest ? { guest: true as const } : {}),
+            }
             : null;
         const done = runWithCostAttribution(attribution, () => this.engine.process(run, this.options.workerId, controller.signal))
             .then((ended) => {

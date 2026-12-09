@@ -318,6 +318,8 @@ export class CostTransactionService {
             userId: input.userId,
             actorUserId: input.actorUserId ?? attribution?.actorUserId ?? input.userId,
             ...(kioskId ? { kioskId } : {}),
+            // A guest's work (not the owner's own inside the kiosk): the guest spending cap's rows.
+            ...(kioskId && attribution?.guest && attribution.kioskId === kioskId ? { kioskGuest: true as const } : {}),
             projectId: input.projectId,
             resourceType: input.resourceType,
             resourceSubtype: input.resourceSubtype,

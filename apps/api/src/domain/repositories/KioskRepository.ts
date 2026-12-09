@@ -12,6 +12,11 @@ export type KioskPatch = Partial<Pick<Kiosk, "title" | "itemIds" | "guideProject
     slug?: string | null;
     /** Changed settings only; the stored others are kept. */
     settings?: Partial<KioskSettings>;
+    /**
+     * With `itemIds`: the shelf the change was made on. The update is applied only while the stored
+     * shelf still equals it (one conditional write); otherwise nothing is written and update answers null.
+     */
+    itemIdsBase?: string[];
 };
 
 export interface KioskRepository {
@@ -40,10 +45,11 @@ export interface KioskRepository {
 
     // ── Approval (owner side) ──
     /**
-     * Moves a guest creation from the approval queue to the end of the shelf, in one atomic write:
-     * only while it is queued and the shelf has room (`maxItems`).
+     * Takes a guest creation off the approval queue, in one atomic write: with `shelve`, onto the end
+     * of the hand-picked shelf, only while it is queued and the shelf has room (`maxItems`); without
+     * (an automatic shelf), only off the queue.
      */
-    approvePending(id: string, ownerUserId: string, projectId: string, maxItems: number): Promise<KioskApprovalOutcome>;
+    approvePending(id: string, ownerUserId: string, projectId: string, maxItems: number, shelve: boolean): Promise<KioskApprovalOutcome>;
     /** Takes a guest creation off the approval queue; the project stays among the owner's projects. */
     rejectPending(id: string, ownerUserId: string, projectId: string): Promise<boolean>;
 
@@ -59,6 +65,8 @@ export interface KioskRepository {
     releaseGuestCreation(kioskId: string, month: string): Promise<void>;
     /** A guest's item waiting for the owner's approval (publish mode "approve"): never on the shelf. */
     appendPendingItem(id: string, ownerUserId: string, projectId: string, maxItems: number): Promise<boolean>;
+    /** Takes a project off the shelf and the queue (a guest start placed it, then the run did not start). */
+    withdrawItem(id: string, ownerUserId: string, projectId: string): Promise<void>;
     /** Remembers the draft project of a guest's proposal until `expiresAt`; no run takes it → removed. */
     addGuestDraft(kioskId: string, projectId: string, expiresAt: Date): Promise<void>;
     /** Takes a live draft for a run or a new proposal, once: false when it is not there or expired. */

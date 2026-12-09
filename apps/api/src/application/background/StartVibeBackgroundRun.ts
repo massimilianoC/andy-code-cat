@@ -32,8 +32,12 @@ export interface StartVibeBackgroundRunDependencies {
 export class StartVibeBackgroundRun {
     constructor(private readonly deps: StartVibeBackgroundRunDependencies) { }
 
-    /** `userId` is the run's owner; `origin` names the kiosk and the account that asked, when not the owner in person. */
-    async execute(userId: string, parsed: CreateBackgroundRunInput, origin?: BackgroundRunOrigin): Promise<BackgroundRun> {
+    /**
+     * `userId` is the run's owner; `origin` names the kiosk and the account that asked, when not the
+     * owner in person. `holdPublish`: the run ends with its version unpublished (server callers only:
+     * a kiosk guest's creation awaiting the owner's approval).
+     */
+    async execute(userId: string, parsed: CreateBackgroundRunInput, origin?: BackgroundRunOrigin, options: { holdPublish?: boolean } = {}): Promise<BackgroundRun> {
         const d = this.deps;
         // "Automatico" (no model named): the run is pinned now to the platform default the
         // pickers show, and every step — classification, brief, generation — runs on it. Left
@@ -100,7 +104,8 @@ export class StartVibeBackgroundRun {
                 generationMode: input.generationMode,
                 attachmentAssetIds: input.attachmentAssetIds?.length ? input.attachmentAssetIds : undefined,
                 presetId: input.presetId,
-            }).filter(([, value]) => value !== undefined)) as typeof input,
+                publish: options.holdPublish ? false : undefined,
+            }).filter(([, value]) => value !== undefined)) as unknown as BackgroundRun["input"],
         });
     }
 }

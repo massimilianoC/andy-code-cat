@@ -38,12 +38,21 @@ const guestGame = new ObjectId().toHexString();     // a guest creation waiting 
 const secondGame = new ObjectId().toHexString();    // another one, rejected
 const deletedGame = new ObjectId().toHexString();   // queued, then deleted by the owner
 const strangersGame = new ObjectId().toHexString();
+const listedGame = new ObjectId().toHexString();    // published by hand (project list)
 
 const auth = (id: ObjectId) => ({ Authorization: `Bearer ${jwt.sign({ sub: id.toHexString(), roles: ["user"] }, process.env.JWT_ACCESS_SECRET!, { expiresIn: "1h" })}` });
 
 async function db() {
     const { getDb } = await import("../../../../infra/db/mongo");
     return getDb();
+}
+
+/** An active version of a project, as a finished guest run leaves it (not published). */
+async function activeVersion(projectId: string) {
+    await (await db()).collection("preview_snapshots").insertOne({
+        _id: `snap-${projectId}` as never, projectId, conversationId: "c1", isActive: true,
+        artifacts: { html: "<main><h1>Gioco</h1></main>", css: "main{}", js: "window.game = true;" }, createdAt: new Date(),
+    });
 }
 
 /** The guest side appends to the queue; here the queue is written as stored data. */
@@ -77,6 +86,7 @@ describe("Kiosk Hub (owner)", () => {
             { _id: new ObjectId(secondGame), ownerUserId: owner, name: "Quiz dei pianeti", presetId: "videogame", createdAt: now },
             { _id: new ObjectId(deletedGame), ownerUserId: owner, name: "Gone", presetId: "videogame", createdAt: now, deletedAt: now },
             { _id: new ObjectId(strangersGame), ownerUserId: stranger, name: "Not yours", presetId: "videogame", createdAt: now },
+            { _id: new ObjectId(listedGame), ownerUserId: owner, name: "Gatto pubblicato", presetId: "videogame", createdAt: now },
         ]);
         const created = await request(app).post("/v1/users/me/kiosks").set(auth(owner)).send({ slug: "sala-biblioteca", title: "Sala giochi Biblioteca" });
         expect(created.status).toBe(201);
@@ -93,12 +103,14 @@ describe("Kiosk Hub (owner)", () => {
     const pending = (id: string, projectId: string, action: "approve" | "reject") => `/v1/users/me/kiosks/${id}/pending/${projectId}/${action}`;
 
     describe("approval queue", () => {
-        it("approves a queued creation onto the end of the shelf, once", async () => {
+        it("approves a queued creation: publishes its version, then the end of the shelf, once", async () => {
             await request(app).patch(`/v1/users/me/kiosks/${kioskId}`).set(auth(owner)).send({ itemIds: [secondGame] });
             await queue(kioskId, [guestGame, deletedGame]);
+            await activeVersion(guestGame);
             const approved = await request(app).post(pending(kioskId, guestGame, "approve")).set(auth(owner));
-            expect(approved.status).toBe(200);
+            expect(approved.status, JSON.stringify(approved.body)).toBe(200);
             expect(approved.body.kiosk).toMatchObject({ itemIds: [secondGame, guestGame], pendingItemIds: [deletedGame] });
+            expect(await (await db()).collection("site_deployments").countDocuments({ projectId: guestGame, status: "live" })).toBe(1);
             const again = await request(app).post(pending(kioskId, guestGame, "approve")).set(auth(owner));
             expect(again.status).toBe(404);
             expect(again.body.code).toBe("KIOSK_PENDING_NOT_FOUND");
@@ -147,6 +159,67 @@ describe("Kiosk Hub (owner)", () => {
         });
     });
 
+    describe("shelf edits", () => {
+        const patch = (body: unknown) => request(app).patch(`/v1/users/me/kiosks/${kioskId}`).set(auth(owner)).send(body as object);
+
+        it("applies the Hub's change only on the shelf it edited, and answers 409 when it changed meanwhile", async () => {
+            await (await db()).collection("projects").updateOne({ _id: new ObjectId(kioskId) }, { $set: { "kiosk.itemIds": [secondGame] } });
+            const ok = await patch({ itemIds: [secondGame, guestGame], itemIdsBase: [secondGame] });
+            expect(ok.status).toBe(200);
+            expect(ok.body.kiosk.itemIds).toEqual([secondGame, guestGame]);
+
+            // A guest's creation joins the shelf while the Hub shows the old one.
+            const { MongoKioskRepository } = await import("../../../../infra/repositories/MongoKioskRepository");
+            expect(await new MongoKioskRepository().appendItem(kioskId, owner.toHexString(), listedGame, KIOSK_MAX_ITEMS)).toBe(true);
+            const stale = await patch({ itemIds: [guestGame], itemIdsBase: [secondGame, guestGame] });
+            expect(stale.status).toBe(409);
+            expect(stale.body.code).toBe("KIOSK_SHELF_CHANGED");
+            const fresh = (await request(app).get(`/v1/users/me/kiosks/${kioskId}`).set(auth(owner))).body.kiosk;
+            expect(fresh.itemIds).toEqual([secondGame, guestGame, listedGame]);
+            // On the fresh shelf the same edit goes through.
+            expect((await patch({ itemIds: [guestGame, listedGame], itemIdsBase: fresh.itemIds })).status).toBe(200);
+        });
+
+        it("stays compatible: itemIds alone still saves; a base without itemIds is refused", async () => {
+            const plain = await patch({ itemIds: [guestGame] });
+            expect(plain.status).toBe(200);
+            expect(plain.body.kiosk.itemIds).toEqual([guestGame]);
+            expect((await patch({ itemIdsBase: [guestGame] })).status).toBe(400);
+        });
+    });
+
+    describe("guest drafts", () => {
+        /** A guest's proposal draft (no version), tracked on the kiosk with a live ticket. */
+        async function draftOn(id: string): Promise<string> {
+            const draft = new ObjectId();
+            await (await db()).collection("projects").insertOne({ _id: draft, ownerUserId: owner, name: "Vibe draft — Sala", createdAt: new Date() });
+            await (await db()).collection("projects").updateOne({ _id: new ObjectId(id) }, { $push: { "kiosk.guestDrafts": { projectId: draft.toHexString(), expiresAt: new Date(Date.now() + 30 * 60_000) } } } as never);
+            return draft.toHexString();
+        }
+        const removed = async (projectId: string) => (await (await db()).collection("projects").findOne({ _id: new ObjectId(projectId) }))?.deletedAt instanceof Date;
+
+        it("removes them when the kiosk is paused, loses its address or is deleted", async () => {
+            const created = await request(app).post("/v1/users/me/kiosks").set(auth(owner)).send({ slug: "sala-bozze", title: "Sala bozze" });
+            const id = created.body.kiosk.id as string;
+            const kioskDocOf = async () => (await db()).collection("projects").findOne({ _id: new ObjectId(id) });
+
+            const paused = await draftOn(id);
+            expect((await request(app).patch(`/v1/users/me/kiosks/${id}`).set(auth(owner)).send({ status: "paused" })).status).toBe(200);
+            expect(await removed(paused)).toBe(true);
+            expect((await kioskDocOf())?.kiosk.guestDrafts).toEqual([]);
+
+            await request(app).patch(`/v1/users/me/kiosks/${id}`).set(auth(owner)).send({ status: "active" });
+            const unaddressed = await draftOn(id);
+            expect((await request(app).patch(`/v1/users/me/kiosks/${id}`).set(auth(owner)).send({ slug: null })).status).toBe(200);
+            expect(await removed(unaddressed)).toBe(true);
+
+            const deleted = await draftOn(id);
+            expect((await request(app).delete(`/v1/users/me/kiosks/${id}`).set(auth(owner))).status).toBe(204);
+            expect(await removed(deleted)).toBe(true);
+            expect(await kioskDocOf()).toBeNull();
+        });
+    });
+
     describe("address", () => {
         it("publishes Arcade by giving it a slug, and takes any address away with null", async () => {
             const arcade = (await request(app).get("/v1/users/me/kiosks/default").set(auth(owner))).body.kiosk;
@@ -188,12 +261,12 @@ describe("Kiosk Hub (owner)", () => {
             const database = await db();
             const now = new Date();
             await database.collection("site_deployments").insertOne({
-                _id: "dep-hub" as never, publishId: "ab12cd34", customSlug: "gatto", projectId: guestGame, userId: owner.toHexString(),
+                _id: "dep-hub" as never, publishId: "ab12cd34", customSlug: "gatto", projectId: listedGame, userId: owner.toHexString(),
                 snapshotId: "s", status: "live", url: "/p/ab12cd34", filesDeployed: ["index.html"], createdAt: now, updatedAt: now,
             });
             const byId = async () => {
                 const list = await request(app).get("/v1/projects").set(auth(owner));
-                return (list.body.projects as Array<{ id: string; publishedUrl: string | null; betaUrl: string | null }>).find((p) => p.id === guestGame)!;
+                return (list.body.projects as Array<{ id: string; publishedUrl: string | null; betaUrl: string | null }>).find((p) => p.id === listedGame)!;
             };
             expect(await byId()).toMatchObject({ publishedUrl: "/gatto/", betaUrl: null });
 

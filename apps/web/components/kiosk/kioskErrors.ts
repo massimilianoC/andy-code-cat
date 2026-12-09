@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/api/call";
 /** Refusals the owner's kiosk screens explain in their own words; others show the server's message. */
 const KNOWN = new Set([
     "KIOSK_SLUG_TAKEN", "KIOSK_LIMIT_REACHED", "KIOSK_ITEM_INVALID", "KIOSK_DEFAULT_UNDELETABLE", "KIOSK_PENDING_NOT_FOUND", "KIOSK_SHELF_FULL",
+    "KIOSK_SHELF_CHANGED", "KIOSK_APPROVAL_PUBLISH_FAILED",
     "GUIDE_NOT_FOUND", "GUIDE_NESTED", "GUIDE_INVALID", "VALIDATION_ERROR",
 ]);
 

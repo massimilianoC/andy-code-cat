@@ -418,28 +418,44 @@ owner.
   - **Guest creation (critical tier):** `POST /v1/kiosks/:slug/guest-proposals` (Sorprendimi:
     `{values, seed, uiLanguage?, proposalTicket?}`; the server builds the request with the kiosk's
     generator, `generatorProposalPrompt`, and runs the Guided prefill's `proposal` variant as the
-    owner), `POST /v1/kiosks/:slug/guest-runs` (`{prompt, presetId?, uiLanguage?, proposalTicket?}`,
-    the composer's prompt; started through `StartVibeBackgroundRun` with `userId = owner`,
-    `origin {kioskId, guest: true}`, `generationMode: auto`, the kiosk's guide as `parentProjectId`),
-    `GET /v1/kiosks/:slug/guest-runs/:runId?ticket=` (the phase only: working, awaiting approval,
-    ready, failed, and the title once done). `KioskGuestCreation` holds the rules; refusal codes are
-    `KIOSK_GUEST_*` (contracts, "Guest creation" block).
-  - **Placement:** publish mode `approve` puts the new project in `pendingItemIds` (the owner's queue);
-    `immediate` appends it to the shelf. Guests see it once the run has published it.
+    owner), `POST /v1/kiosks/:slug/guest-runs` (`{values, brief, surprised, proposed, uiLanguage?,
+    proposalTicket?}`: the composer's state, never a prompt; the server composes the prompt with the
+    kiosk's generator through the contracts' `generatorRun`, the one composition the web composer uses
+    too, and pins the preset of the format row; started through `StartVibeBackgroundRun` with
+    `userId = owner`, `origin {kioskId, guest: true}`, `generationMode: auto`, the kiosk's guide as
+    `parentProjectId`), `GET /v1/kiosks/:slug/guest-runs/:runId?ticket=` (the phase only: `working`,
+    `pending` while queued, `ready` only when guests see the item — resolved as the public read
+    resolves it —, `rejected`, `unavailable`, `failed`, and the title once done). `KioskGuestCreation`
+    holds the rules; refusal codes are `KIOSK_GUEST_*` (contracts, "Guest creation" block).
+  - **Placement and publishing (review fix, 2026-12-09):** the run's project (the proposal's draft,
+    or a new draft) is placed before the run starts: publish mode `approve` puts it in
+    `pendingItemIds`, `immediate` appends it to a hand-picked shelf (an automatic shelf needs no
+    placement). No room → `409 KIOSK_GUEST_QUEUE_FULL`, nothing started, the count given back. In
+    `approve` the run is started with publishing held (`input.publish: false`, set by the server
+    only; the publishing step then publishes nothing and the run ends `done`): an unapproved or
+    rejected creation is never published, so it can appear on no shelf, automatic ones included.
+    The owner's approval publishes the project's active version through `PublishProject` (the
+    dashboard's publish, auto slug) and only then moves it to the end of a hand-picked shelf (or just
+    off the queue on an automatic shelf, whose size is not the hand-picked list's); a refused publish
+    leaves it queued and answers `409 KIOSK_APPROVAL_PUBLISH_FAILED` with `details.reason`.
+    `immediate` publishes as any Vibe run.
   - **Owner inside the kiosk:** `POST /v1/background-runs` with `kioskId` (owner only, kiosk active):
     the normal start without guest caps, origin `{kioskId, editorUserId: owner}`, the kiosk's guide,
     appended to a hand-picked shelf.
   - **Ledger attribution:** ledger rows had a `kioskId` field nothing filled. `costAttribution.ts`
     (AsyncLocalStorage) now stamps `kioskId` (and the actor) on every row written inside a kiosk run
     (the worker wraps `engine.process`) or a guest proposal, in the one writer
-    (`CostTransactionService`). `sumCost({kioskId, since})` reads the monthly spending.
+    (`CostTransactionService`). A guest's work (the run of an `origin.guest` run, a guest proposal)
+    also stamps `kioskGuest: true`; `sumCost({kioskId, kioskGuest: true, since})` reads the guests'
+    monthly spending, so the owner's own runs inside the kiosk are not the guests' budget.
   - **Web:** `/k/[slug]` shows the Arcade view (`ArcadeLibrary` fed by the items through
     `kioskItemAsProject`, the kiosk's functions as `features`, never improve or saves) or the
     Libreria view (`KioskShelf` in the ProjectCardV2 look, the card fields, arrows and gamepad); the
     switch only with `guestCanSwitchView`. Crea (guests when `guestCanCreate`, or the signed-in owner)
     is in the header, the first card and the Arcade composer, with `createLabel` or "Crea nuovo" and
     `experience.generator ?? ARCADE_GENERATOR`; a banner follows the run ("Andy lo sta preparando",
-    then "In attesa di approvazione" or "È sullo scaffale"), tickets kept in `sessionStorage`. The
+    then one line per server phase — waiting for approval, on the shelf, not approved, done but not
+    on the shelf, failed: `kioskGuestRunBanner`), tickets kept in `sessionStorage`. The
     reels are `ArcadeReels`, driven by a `GeneratorConfig` (the Arcade's prompt stays byte-identical:
     golden test). `/arcade` reads `GET /v1/users/me/kiosks/default` for functions, generator and
     button text, and falls back to today's behaviour on error. Sorprendimi now sends the player's text
@@ -453,23 +469,41 @@ owner.
       Origin or Referer (403), a 16 KB body (413), a strict envelope (400), a honeypot `hp` (202,
       nothing done). Refusals answer a code, never what was sent; logs carry slug and code only.
     - Then `KioskGuestCreation`: the kiosk must be active, access `guests`, `create` on (Sorprendimi
-      also needs `surprise`); `presetId` only from the generator's format row; the monthly spending
-      cap from the ledger rows carrying the kiosk's id since the first of the UTC month (proposals
-      count); the monthly count reserved atomically on the kiosk (`kiosk.guestUsage {month,
-      creations}`, one conditional update) and given back when the start is refused. A 429 from the
-      run start (the owner's runs in flight) reads `KIOSK_GUEST_BUSY`, never the owner's limits.
+      also needs `surprise`); every reel value must be an option of the kiosk's generator (an
+      unknown reel or option → `400 KIOSK_GUEST_INVALID`; a free `prompt` or `presetId` field is
+      refused by the strict envelope); the preset only from the generator's format row; the monthly
+      spending cap from the guests' ledger rows (`kioskGuest`) carrying the kiosk's id since the
+      first of the UTC month (proposals count); the monthly count reserved atomically on the kiosk
+      (`kiosk.guestUsage {month, creations}`, one conditional update) and given back when the start
+      is refused. A 429 from the run start (the owner's runs in flight) reads `KIOSK_GUEST_BUSY`,
+      never the owner's limits.
+    - **The spending cap is soft, the count is hard:** the cap is checked at each start and
+      proposal, against what the ledger holds then; runs already in flight keep spending, so a month
+      may close above the cap by what those runs cost. The monthly count of creations is reserved
+      atomically and never exceeded: it bounds what guests can start.
     - Drafts: a proposal creates (or reuses) an owner draft named "Vibe draft — …", tracked in
       `kiosk.guestDrafts` with a 30-minute expiry **before** the paid call. A run takes it only with
       the signed ticket the proposal returned (HMAC-SHA256, key derived from `EXPORT_JWT_SECRET`,
       bound to kind, kiosk, id and expiry, compared in constant time) and only once (atomic pull). A
       failed proposal removes its draft at once; an expired one is removed on the kiosk's next guest
       request or read, through the guarded discard (never a project with a version, never a guide).
-      No proposal prompt ever comes from the browser.
+      When the owner pauses the kiosk, takes its address away or deletes it, every draft goes at
+      once, through the same discard. No prompt, of a proposal or of a run, ever comes from the browser.
+    - Scores: submit and leaderboard read honour the kiosk's `leaderboards` function on the server
+      (off → `403 KIOSK_LEADERBOARDS_OFF`); pending items are never scored nor listed.
+    - Public read load: `GET /v1/kiosks/:slug` has a per-kiosk limit (600/min, any IP) besides the
+      per-IP one; an automatic shelf is cut to the newest `KIOSK_MAX_ITEMS` games before any
+      deployment or version is read.
+    - Hub shelf edits carry `itemIdsBase` (the shelf they were made on): the PATCH writes only while
+      the stored shelf still equals it (one conditional update), else `409 KIOSK_SHELF_CHANGED` and
+      the Hub reloads the kiosk, so a guest's item appended meanwhile is never overwritten. A PATCH
+      without `itemIdsBase` keeps the old last-write behaviour.
     - Run tickets (24 h) only read the phase of that run of that kiosk; a run of another kiosk or an
       owner's run answers 404. The ticket travels in the query string, so request logs may carry it:
       it grants that read only.
-    - Known limits: in-memory rate-limit counters (one API instance); the owner's own runs inside
-      the kiosk also carry its id, so they count toward the guest spending cap (open question).
+    - Known limits: in-memory rate-limit counters (one API instance); a guest's ledger rows written
+      before `kioskGuest` existed do not count toward the cap; `rejected` is read from "held, off
+      the queue, not shown", so an approved item the owner later took off the shelf reads the same.
   - **Tests:** api `kioskGuest.e2e.test.ts` (allGames shelf, card fields only when on, no pending
     item or score, every refusal, honeypot, preset, forged and reused tickets, quota, spending cap,
     concurrent reservation, pending vs immediate, drafts removed, progress view, owner's start, ledger
