@@ -5,7 +5,7 @@
  * never the brief or any generated content. The web reads the links from `metadata`; the text is
  * for any client that only shows title and message.
  */
-import { backgroundRunWorkspacePath } from "@andy-code-cat/contracts";
+import { backgroundRunWorkspacePath, isBackgroundTurnVersionRefused } from "@andy-code-cat/contracts";
 import { pendingPublishHold, type BackgroundRun } from "../../domain/entities/BackgroundRun";
 import type { Project } from "../../domain/entities/Project";
 import { SystemNotifier } from "../services/SystemNotifier";
@@ -103,13 +103,18 @@ export async function notifyBackgroundRunFinished(run: BackgroundRun, project: P
         return;
     }
     if (run.status === "failed") {
+        // A turn whose version was refused did answer: the title says what is missing, the
+        // message is the refusal as the user reads it.
+        const versionRefused = run.kind === "turn" && isBackgroundTurnVersionRefused(run.error);
         await SystemNotifier.instance.emitAsync({
             projectId: run.projectId,
             userId: run.userId,
             audience: "both",
             domain: "system",
             severity: "error",
-            title: `Generazione in background non riuscita: ${name}`,
+            title: versionRefused
+                ? `Nuova versione non salvata: ${name}`
+                : `Generazione in background non riuscita: ${name}`,
             message: run.error?.message ?? "La generazione si è interrotta.",
             sourceEventType: "background_run_failed",
             metadata: { ...metadata, errorCode: run.error?.code, failedStep: run.error?.step },

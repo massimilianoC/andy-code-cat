@@ -3,14 +3,21 @@
  * used to stream from the page, carried by the worker so the user can leave the page.
  *
  *   generating   → GenerateArtifact with the workspace's own request (same schema, same engine, the
- *                  run's idempotency key); the result is kept for the workspace to apply
+ *                  run's idempotency key); the result is kept for the workspace to apply. A version
+ *                  the commit refused (invalid JavaScript, sandbox, stale base…) fails the turn with
+ *                  the refusal as the user reads it: the answer stays in the conversation, the
+ *                  version does not exist, and saying nothing would leave the user waiting for it
  *   snapshotting → the version the turn committed, verified against preview_snapshots (a turn that
  *                  answered without a site has none, and that is a valid turn)
  *
  * No publish: a turn changes the workspace, never the live site. The workspace already stored the
  * user message; this run answers it.
  */
-import { BACKGROUND_RUN_PREVIEW_TEXT_MAX_CHARS } from "@andy-code-cat/contracts";
+import {
+    BACKGROUND_RUN_PREVIEW_TEXT_MAX_CHARS,
+    BACKGROUND_TURN_VERSION_REFUSED_DETAIL,
+    type LlmChatPreviewResult,
+} from "@andy-code-cat/contracts";
 import type { BackgroundRun, BackgroundRunOutputs, BackgroundRunStep } from "../../domain/entities/BackgroundRun";
 import type { Project } from "../../domain/entities/Project";
 import type { BackgroundRunRepository } from "../../domain/repositories/BackgroundRunRepository";
@@ -54,6 +61,21 @@ export interface WorkspaceTurnRunDependencies {
 /** Idempotency key of a turn's generation: one per run. */
 export function workspaceTurnGenerationKey(runId: string): string {
     return `bgturn-${runId}`;
+}
+
+/**
+ * The refusal of the version a turn generated, as a run failure: the code of the refusal and its
+ * normalized user message (never its internal details). The kept result still carries the answer,
+ * which the workspace applies (`isBackgroundTurnVersionRefused`).
+ */
+export function refusedVersionError(result: Pick<LlmChatPreviewResult, "persisted"> | null | undefined): BackgroundRunStepError | null {
+    const refusal = result?.persisted?.snapshotError;
+    if (!refusal) return null;
+    return new BackgroundRunStepError(
+        refusal.code || "BACKGROUND_RUN_VERSION_REFUSED",
+        refusal.userMessage?.trim() || "La nuova versione non è stata salvata.",
+        { [BACKGROUND_TURN_VERSION_REFUSED_DETAIL]: true },
+    );
 }
 
 function turnOf(run: BackgroundRun) {
@@ -122,6 +144,9 @@ export class WorkspaceTurnRunSteps implements BackgroundRunSteps {
             throw new BackgroundRunDeferred("The generation of an earlier attempt is still in flight.", GENERATION_IN_FLIGHT_RETRY_MS);
         }
         if (previous?.status === "succeeded") {
+            // A version refused by that call is said now, not lost in the resume.
+            const refused = refusedVersionError(await this.deps.runs.findTurnResult(run.id, run.userId));
+            if (refused) throw refused;
             // GenerateArtifact persisted the turn with that call; the workspace reloads it from the store.
             return { generation: { promptExecutionId: previous.id, userMessageId: turn.userMessageId } };
         }
@@ -170,8 +195,11 @@ export class WorkspaceTurnRunSteps implements BackgroundRunSteps {
                     : "The generation stopped before the model finished answering.",
             );
         }
-        // Kept for the workspace: it applies the turn exactly as it applied a streamed one.
+        // Kept for the workspace: it applies the turn exactly as it applied a streamed one — a
+        // refused version included, so the page shows the answer next to the refusal.
         await this.deps.runs.saveTurnResult(run.id, workerId, outcome.result);
+        const refused = refusedVersionError(outcome.result);
+        if (refused) throw refused;
         const persisted = outcome.result.persisted;
         return {
             generation: {
@@ -185,7 +213,8 @@ export class WorkspaceTurnRunSteps implements BackgroundRunSteps {
 
     private async verifySnapshot({ run }: BackgroundRunStepContext): Promise<Partial<BackgroundRunOutputs>> {
         const snapshotId = run.outputs.generation?.snapshotId;
-        // A turn that answered without a site, or whose version was refused, has no version: valid.
+        // A turn that answered without a site has no version: valid. A refused version never gets
+        // here: it failed the generating step.
         if (!snapshotId) return {};
         const snapshot = await this.deps.snapshots.findById(run.projectId, snapshotId);
         if (!snapshot) throw new BackgroundRunStepError("BACKGROUND_RUN_SNAPSHOT_MISSING", "The generated version is not in the store.");

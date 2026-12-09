@@ -205,6 +205,18 @@ export interface BackgroundRunDto {
     error?: { code: string; message: string; step?: BackgroundRunStatus; details?: Record<string, unknown> };
 }
 
+/**
+ * Marker in `error.details` of a workspace turn whose generated version was refused when it was
+ * committed (invalid JavaScript, sandbox, stale base…). The answer is saved in the conversation and
+ * the turn's result is kept, so the workspace applies it as it applies any turn and shows the
+ * refusal; `error.message` is the refusal as the user reads it.
+ */
+export const BACKGROUND_TURN_VERSION_REFUSED_DETAIL = "versionRefused";
+
+export function isBackgroundTurnVersionRefused(error: { details?: Record<string, unknown> } | undefined | null): boolean {
+    return error?.details?.[BACKGROUND_TURN_VERSION_REFUSED_DETAIL] === true;
+}
+
 export const BACKGROUND_RUN_STEP_COUNT = BACKGROUND_RUN_STEPS.length;
 
 /** Steps of a run of this kind, for counters like "step 1/2". */
