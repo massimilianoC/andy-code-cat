@@ -203,7 +203,7 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | `AccountMenu` | Brand, style preferences, language, Consumi, guide, Superadmin, logout | `#m-acc` |
 | `NotificationBell` | today's `NotificationPanel` content in a popover | `#m-notif` |
 | `ModeBar` | extensible list of creation modes; config-driven (`id, label, hint, icon, route`) | `.modes` |
-| `GeneratorComposer` | brief first (*La tua idea* + 🎲 *Sorprendimi*), then *Scegli le caratteristiche*: one row per reel, accent icon tile + label + chips (emoji + text, chosen = primary); every word from the `GeneratorConfig`; popup or inline; lock state when a run already used the choices. Used by kiosk, Vibe, Guided, Project Hub Brief e stile (KIOSK_MODE §12.7) | kiosk mockup `.cdlg` |
+| `GeneratorComposer` | brief first (*La tua idea* + 🎲 *Sorprendimi*), then *Scegli le caratteristiche*: one row per reel, accent icon tile + label + chips (emoji + text, chosen = primary); every word from the `GeneratorConfig`; popup or inline; lock state when a run already used the choices. Used by kiosk, Vibe, Guided, Expert (new project) and as **the** Project Hub *Brief e stile* panel; style rows = the moodboard's style-tag categories (KIOSK_MODE §12.7) | kiosk mockup `.cdlg` |
 | `IconButton` | `Button` variant `size="icon-sm"` 28 px, ghost, tooltip required | `.ib` |
 | `SegmentedControl` | 2–5 mutually exclusive options (Build/Didattica, Anteprima/Codice/Prompt, viewport, modes) | `.seg` |
 | `StatusPill` | publish status (Online / Bozza / Da aggiornare / Da sistemare) — card **and** Pubblica button | `.pill` |

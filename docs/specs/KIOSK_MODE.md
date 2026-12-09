@@ -549,8 +549,18 @@ attributes (genre, hero, twist) are not generalised; the **structure** is, and i
   use in the kiosk; there is no separate template list (this replaces `templateIds`). A kiosk with
   several categories uses the format reel as the category; `incompatibleWith` keeps the other reels
   sensible for each.
-- **Sorprendimi** = the dice: one draw from the reels that are on, plus the generator's surprise line,
-  then (switchable) Andy's proposed title and story, as in Arcade today. Same in every kiosk.
+- **Sorprendimi** = the dice, always both steps (owner, 2026-12-09):
+  1. **random draw** of every reel that is on (a reel locked by the brand never moves), in the
+     browser, no model;
+  2. **Andy writes the brief** in field 1 with one short call, the one Arcade already makes (Guided
+     prefill, `variant: "proposal"`, the single pipeline): with an empty field, from the drawn
+     features and the templates of the mode; with text written by the player ("negozio di gatti"),
+     **improving that text** with the drawn features.
+
+  Today the Arcade sends the proposal an empty idea (`extra: ""`), so the player's text is ignored by
+  the proposal: this changes to pass it. "↩ Ripristina il mio testo" brings back what the player
+  wrote; editing the brief makes it the player's again. There is one brief field: no separate
+  "Andy propone" box.
 - **Guest side.** Arcade view: today's composer, same look, fed by the kiosk's generator and button
   text. Libreria view: *Crea nuovo* in the header and as the first card opens the
   **GeneratorComposer** popup (below). After *Crea*: "Andy lo sta preparando", appearing on the
@@ -569,13 +579,28 @@ comes from the generator, so the same component reads "gioco", "sito" or "presen
 | Kiosk, Libreria view (popup) | the kiosk's copy | *Crea il gioco* (the kiosk's button text) | a guest run, approval per kiosk |
 | Vibe mode (popup from the prompt) | a library generator, picked by category | *Avvia Vibe* | today's Vibe run, preset pinned by the format row |
 | Guided mode (first step) | same | *Continua con la Guidata* | the Guided questions open already filled (prefill) |
-| Project Hub, Brief e stile (inline) | the project's category | *Salva nel brief* | the selection is saved with the brief |
+| Expert mode, new project (before the workspace) | same | *Apri il workspace* · *Salta* | the workspace opens with brief and style set; *Salta* = today's empty workspace |
+| Project Hub, **Brief e stile** (inline) | the project's category | *Salva nel brief* | **it becomes this panel** (below) |
+
+**It becomes the project's Brief e stile panel** (owner, 2026-12-09). `HubBriefTab` today is a brief
+textarea, style notes, "eredita dal profilo", Brand identity and ten groups of style-tag chips
+(era, visual, palette, typography, layout, tone, audience, feature, sector, reference). The panel is
+rebuilt as the GeneratorComposer, inline, on the same data:
+
+- field 1 = `projectBrief`; the style rows of the generator **are** the moodboard's tag categories
+  (the style-tag catalog, `*Tags` fields): one list of style chips, not two;
+- up to 6 rows visible (the generator's); the other tag categories under *Altre caratteristiche*;
+  style notes, inherit and Brand identity unchanged under *Note di stile e brand*;
+- the store stays `ProjectMoodboard`; the content rows' selection is added to it.
 
 **Lock.** In the Project Hub, choices that a run already used show **locked** ("Scelte usate per
 generare la versione 3"): the chips are read-only and the next generation reuses them. *Sblocca
 per cambiarle* opens them; new choices apply from the next generation, past versions keep theirs.
 The selection is stored with the brief (`ProjectMoodboard`) with the id of the run that used it;
 no new store.
+
+Order of work: the GeneratorComposer and the Brief e stile panel come first (they touch every
+project), then Vibe, Guided and Expert, then the kiosk popup in K3.
 
 Contract additions to `GeneratorConfig` (data only): `icon` on the generator, wheels and options;
 `copy` on the generator (`title`, `briefPlaceholder`, `featuresTitle`, `cta`, localized). The engine
