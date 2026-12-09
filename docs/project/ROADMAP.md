@@ -174,8 +174,8 @@ SSOT_REFACTOR_PROGRESS.md (retired).
 - [x] Custom slug availability check and slug update flow
 - [ ] Wildcard subdomain publish ({slug}.yourdomain.com) end-to-end hardening
 - [ ] Custom domain mapping (BYOD — bring your own domain)
-- [ ] nginx dynamic vhost generation
-- [ ] SSL automation (Let's Encrypt)
+- Dropped 2026-12-09: nginx dynamic vhost generation (the infrastructure team owns the edge proxy; see [MULTI_DOMAIN_PUBLICATION.md](../specs/MULTI_DOMAIN_PUBLICATION.md))
+- Dropped 2026-12-09: SSL automation (certificates are the infrastructure team's)
 - [ ] Verification gate: path publish remains stable from a freshly generated VibeCore/Guided Mode project
 - [ ] Verification gate: unresolved media placeholders block publish/export and emit user/admin notifications
 
@@ -396,6 +396,14 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   downgraded to stock). Analysis and phases S1–S6:
   [STYLE_CARD_AND_BRAND_ASSETS.md](../specs/STYLE_CARD_AND_BRAND_ASSETS.md) — S1–S2 (usable logos and
   characters, guide inheritance) first.
+- TODO (owner 2026-12-09): **multi-domain publication.** One installation, several publication
+  domains: users publish on the domain they registered from; the superadmin moves a user with "only new
+  sites" or "everything, with a 301 from the old addresses"; third level only, one indexed address per
+  site, kiosks follow their owner; a mail sender and an app origin per domain. Proposal with phases
+  M1 (dual-domain acceptance, app origin per domain, SMTP key sets) → M2 (per-user domain) → M3 (moves
+  and superadmin UI) → M4 (editions, later) and open owner decisions:
+  [MULTI_DOMAIN_PUBLICATION.md](../specs/MULTI_DOMAIN_PUBLICATION.md). Supersedes the April
+  multi-domain plan; DNS, certificates and the edge proxy stay with the infrastructure team.
 - TODO (owner 2026-12-09): **monthly billing for first adopters** (no top-up yet): a statement per
   account and month closed from the ledger, postpaid/blocked spend modes, soft thresholds with
   50/80/100 % alerts. Proposal with owner decisions: [MONTHLY_BILLING_SPEC.md](../specs/MONTHLY_BILLING_SPEC.md)

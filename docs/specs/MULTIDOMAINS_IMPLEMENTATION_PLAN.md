@@ -1,6 +1,6 @@
 # Multi-Domain Deployment — Implementation Plan
 
-**Status:** Planned — R3 sub-milestones  
+**Status:** Superseded (2026-12-09) by [MULTI_DOMAIN_PUBLICATION.md](MULTI_DOMAIN_PUBLICATION.md). Not an authority for current or planned behaviour: the infrastructure team owns DNS, certificates and the edge proxy, so vhost generation and SSL automation are dropped.  
 **Branch target:** `feat/multi-domain` (branches from `develop`)  
 **Author:** Architecture team  
 **Date:** 2026-04-27  
