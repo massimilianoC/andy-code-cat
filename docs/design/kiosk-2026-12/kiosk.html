@@ -218,8 +218,11 @@
 .opt2:hover{border-color:var(--primary)}
 .opt2.on{background:var(--primary);border-color:var(--primary);color:#fff}
 .opt2.lk{opacity:.85;cursor:default}
-.andy{border:1px solid var(--border-2);border-radius:9px;padding:8px 10px;margin:14px 0 0;font-size:13px;background:var(--primary-bg)}
-.andy small{display:block;color:var(--faint);font-size:11.5px;margin-bottom:2px}
+.bsrc{display:none;align-items:center;gap:8px;font-size:12.5px;color:var(--primary-2);margin:-2px 0 6px}
+.bsrc.on{display:flex}
+.bsrc button{font-size:12px;color:var(--muted);text-decoration:underline;margin-left:auto}
+.briefrow textarea.andyw{border-color:var(--primary);background:var(--primary-bg)}
+.briefrow textarea.writing{opacity:.6}
 .cdlg .act{display:flex;gap:8px;align-items:center;margin-top:16px}
 .cdlg .keys{font-size:12px;color:var(--faint);margin-right:auto}
 .lockbar{display:none;align-items:center;gap:10px;padding:8px 10px;margin-bottom:14px;border-radius:9px;border:1px solid var(--border-2);background:var(--surface-2);font-size:13px}
@@ -229,6 +232,10 @@
 .cdlg.locked .opt2.on{pointer-events:none}
 .cdlg.locked .dicebtn,.cdlg.locked textarea,.cdlg.locked #go{opacity:.55;pointer-events:none}
 .cdlg.unlocked .lockbar{display:flex;background:var(--warn-bg)}
+.more{display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:8px}
+.more.on{display:block}
+.more details{padding:5px 2px;font-size:13px}
+.more summary{cursor:pointer}
 .cdlg .done{display:none;text-align:center;padding:30px 0}
 .cdlg.sent .done{display:block}.cdlg.sent .form{display:none}.cdlg.sent .done{display:block}.cdlg.sent .form{display:none}
 .vgrid .vc:nth-child(2){outline:3px solid #fde047;outline-offset:2px}
@@ -512,19 +519,23 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
   <div class="scrim" id="createDlg">
     <div class="cdlg" role="dialog" aria-modal="true" aria-labelledby="cdT">
       <div class="mkbar">solo mockup · lo stesso componente in:
-        <button data-ctx="kiosk" class="on">Kiosk · gioco</button><button data-ctx="vibe">Vibe · sito</button><button data-ctx="guided">Guidata · presentazione</button><button data-ctx="hub">Project Hub · brief e stile</button></div>
+        <button data-ctx="kiosk" class="on">Kiosk · gioco</button><button data-ctx="vibe">Vibe · sito</button><button data-ctx="guided">Guidata · presentazione</button><button data-ctx="expert">Expert · nuovo progetto</button><button data-ctx="hub">Project Hub · brief e stile</button></div>
       <div class="in">
         <div class="form">
           <div class="hd2"><span class="tile" id="cdIcon">🎮</span><h3 id="cdT">Crea il tuo gioco</h3><span class="pill" id="cdCat">Giochi</span><button class="ib x" data-close-dlg aria-label="Chiudi">✕</button></div>
           <div class="lockbar" id="lockbar"><span>🔒 Scelte usate per generare la <b>versione 3</b> il 9 dic. La prossima generazione le riusa.</span><button class="btn" id="unlock">Sblocca per cambiarle</button></div>
-          <div class="step"><span class="n">1</span><b id="cdBriefT">La tua idea</b><span id="cdBriefS">una frase basta; oppure lancia i dadi</span></div>
+          <div class="step"><span class="n">1</span><b id="cdBriefT">La tua idea</b><span id="cdBriefS">scrivi qualcosa e i dadi lo migliorano; lascia vuoto e lo scrive Andy</span></div>
+          <div class="bsrc" id="bsrc"><span id="bsrcT">✨ Scritto da Andy</span><button id="restore">↩ Ripristina il mio testo</button></div>
           <div class="briefrow"><textarea id="cdBrief" placeholder="Di cosa parla il tuo gioco?"></textarea><button class="dicebtn" id="dice"><span class="em">🎲</span>Sorprendimi</button></div>
           <div class="step"><span class="n">2</span><b id="cdFeatT">Scegli le caratteristiche del tuo gioco</b><span>tocca un’opzione per riga</span></div>
           <div class="feats" id="feats"></div>
-          <div class="andy" id="andy" style="display:none"><small>Andy propone</small><b id="andyT"></b> — <span id="andyS"></span></div>
+          <div class="more" id="more">
+            <details><summary>Altre caratteristiche <span class="faint">epoca · tipografia · layout · pubblico · settore · riferimenti</span></summary><div class="faint" style="padding:6px 0 0 4px;font-size:12.5px">Gli stessi chip, dal catalogo dei tag di stile di oggi.</div></details>
+            <details><summary>Note di stile e brand <span class="faint">testo libero, eredita dal profilo, logo e colori</span></summary><div class="faint" style="padding:6px 0 0 4px;font-size:12.5px">Le parti di oggi del pannello, invariate.</div></details>
+          </div>
           <div class="act">
             <span class="keys">▲ ▼ riga · ◀ ▶ opzione · Y dadi · A crea · B chiudi</span>
-            <button class="btn ghost" data-close-dlg>Annulla</button>
+            <button class="btn ghost" data-close-dlg id="cancel">Annulla</button>
             <button class="btn pri" id="go">Crea il gioco</button>
           </div>
         </div>
@@ -580,34 +591,44 @@ const GENS={
  kiosk:{icon:'🎮',title:'Crea il tuo gioco',cat:'Giochi',brief:'Di cosa parla il tuo gioco?',feat:'Scegli le caratteristiche del tuo gioco',cta:'Crea il gioco',
   done:'Ci vogliono un paio di minuti. Comparirà sullo scaffale dopo l’approvazione del kiosk<br><small class="faint">(con “Subito” in Accesso, appena pronto)</small>',
   rows:[['🕹️','Genere','formato',[['🦘','Platform'],['🧩','Puzzle'],['❓','Quiz'],['🏎️','Corsa']]],['🎨','Stile','dal brand 🔒',[['👾','Pixel art']]],['🗺️','Mondo','',[['📚','Biblioteca'],['🚀','Spazio'],['🌲','Foresta'],['🏙️','Città']]],['🦸','Eroe','',[['🐱','Gatto'],['🤖','Robot'],['👩‍🏫','Bibliotecaria'],['🐉','Draghetto']]]],
-  andy:(v)=>[`${v[2]} in fuga`,`${v[3]} deve attraversare ${v[2].toLowerCase()} prima che si spengano le luci.`]},
+  andy:(v,seed)=>seed?`${seed[0].toUpperCase()+seed.slice(1)}: un ${v[0].toLowerCase()} in stile ${v[1].toLowerCase()} ambientato in ${v[2].toLowerCase()}, con ${v[3].toLowerCase()} come protagonista. Tre livelli di difficoltà crescente e un finale a sorpresa.`:`«${v[2]} in fuga» — ${v[3]} deve attraversare ${v[2].toLowerCase()} prima che si spengano le luci: un ${v[0].toLowerCase()} in ${v[1].toLowerCase()}, tre livelli e un boss finale.`},
  vibe:{icon:'🌐',title:'Nuovo sito',cat:'Siti',brief:'Per chi è il sito e cosa deve fare?',feat:'Scegli le caratteristiche del tuo sito',cta:'Avvia Vibe',
   done:'Vibe ha iniziato: trovi il progetto in dashboard con lo stato “In lavorazione”.',
   rows:[['🧭','Tipo di sito','formato · template',[['🏪','Vetrina'],['📄','Landing'],['📰','Blog'],['🍽️','Ristorante'],['🎓','Corso']]],['💬','Tono','',[['🤝','Amichevole'],['🎩','Elegante'],['⚡','Energico'],['🧘','Calmo']]],['🎨','Stile','',[['⬜','Minimal'],['🌈','Colorato'],['🌑','Scuro'],['📜','Classico']]],['🧱','Sezioni','',[['⭐','Recensioni'],['📅','Prenota'],['🖼️','Galleria'],['✉️','Contatti']]]],
-  andy:(v)=>[`${v[0]} ${v[2].toLowerCase()}`,`Un sito ${v[0].toLowerCase()} dal tono ${v[1].toLowerCase()}, con ${v[3].toLowerCase()} in evidenza.`]},
- hub:{icon:'🧭',title:'Brief e stile · Pizzeria da Gino',cat:'Siti',brief:'Per chi è il sito e cosa deve fare?',feat:'Le caratteristiche del sito',cta:'Salva nel brief',locked:true,preset:[3,0,3,1],
+  andy:(v,seed)=>seed?`Sito ${v[0].toLowerCase()} per ${seed.toLowerCase()}: tono ${v[1].toLowerCase()}, stile ${v[2].toLowerCase()}. In evidenza ${v[3].toLowerCase()}, poi chi siamo, orari e come arrivare. Obiettivo: far venire in negozio e far contattare.`:`Sito ${v[0].toLowerCase()} per una piccola attività di quartiere: tono ${v[1].toLowerCase()}, stile ${v[2].toLowerCase()}, con ${v[3].toLowerCase()} in evidenza e un invito chiaro a contattare.`},
+ hub:{icon:'🧭',title:'Brief e stile · Pizzeria da Gino',cat:'Siti',more:true,brief:'Per chi è il sito e cosa deve fare?',feat:'Le caratteristiche del sito',cta:'Salva nel brief',locked:true,preset:[3,0,3,1],
   briefText:'Sito per una pizzeria di quartiere: menù, prenotazioni, orari.',
   done:'Salvato nel brief del progetto: la prossima generazione usa queste scelte. Le versioni già fatte restano come sono.',
   rows:null,andy:null},
+ expert:{icon:'🧑‍💻',title:'Nuovo progetto · Expert',cat:'Siti',brief:'Per chi è il sito e cosa deve fare?',feat:'Le caratteristiche del sito',cta:'Apri il workspace',cancel:'Salta: workspace vuoto',more:true,
+  done:'Il workspace si apre con il brief e lo stile già impostati: la prima richiesta li usa.',rows:null,andy:null},
  guided:{icon:'📊',title:'Nuova presentazione',cat:'Presentazioni',brief:'Qual è l’argomento e cosa vuoi ottenere?',feat:'Scegli le caratteristiche della tua presentazione',cta:'Continua con la Guidata',
   done:'La modalità Guidata continua con le domande sul brief, già compilate con queste scelte.',
   rows:[['🎯','Obiettivo','formato · template',[['📢','Pitch'],['🏫','Lezione'],['📈','Report'],['🎉','Evento']]],['👥','Pubblico','',[['💼','Investitori'],['🧒','Studenti'],['🏢','Colleghi'],['🌍','Tutti']]],['⏱️','Durata','',[['⚡','5 slide'],['🕐','10 slide'],['📚','20 slide']]],['🎨','Stile','',[['⬜','Minimal'],['🌈','Vivace'],['🏛️','Istituzionale']]]],
-  andy:(v)=>[`${v[0]} per ${v[1].toLowerCase()}`,`${v[2]}, stile ${v[3].toLowerCase()}: un messaggio chiaro per slide.`]},
+  andy:(v,seed)=>seed?`${v[0]} su «${seed}» per ${v[1].toLowerCase()}: ${v[2]}, stile ${v[3].toLowerCase()}. Apertura con il problema, tre punti chiave, chiusura con una richiesta precisa.`:`${v[0]} per ${v[1].toLowerCase()}: ${v[2]}, stile ${v[3].toLowerCase()}, un messaggio chiaro per slide e una chiusura con la prossima azione.`},
 };
 const ACC=['#7dd3fc','#fbbf24','#34d399','#f472b6','#a78bfa','#60a5fa'];
-let ctx='kiosk',sel=[],fRow=-1,spinning=false;
+let ctx='kiosk',sel=[],fRow=-1,spinning=false,mine='',andyText=null;
 const dlg=document.getElementById('createDlg'),featsEl=document.getElementById('feats');
-GENS.hub.rows=GENS.vibe.rows;GENS.hub.andy=GENS.vibe.andy;
+GENS.hub.rows=GENS.expert.rows=GENS.vibe.rows;GENS.hub.andy=GENS.expert.andy=GENS.vibe.andy;
 function g(){return GENS[ctx]}
 function setCtx(c){ctx=c;const G=g();sel=G.preset?[...G.preset]:G.rows.map(()=>0);fRow=-1;
  const box=dlg.querySelector('.cdlg');box.classList.toggle('locked',!!G.locked);box.classList.remove('unlocked');
- cdIcon.textContent=G.icon;cdT.textContent=G.title;cdCat.textContent=G.cat;cdBrief.placeholder=G.brief;cdBrief.value=G.briefText||'';cdFeatT.textContent=G.feat;go.textContent=G.cta;cdDone.innerHTML=G.done;
- document.getElementById('andy').style.display='none';document.querySelectorAll('[data-ctx]').forEach(b=>b.classList.toggle('on',b.dataset.ctx===c));paint()}
+ cdIcon.textContent=G.icon;cdT.textContent=G.title;cdCat.textContent=G.cat;cdBrief.placeholder=G.brief;more.classList.toggle('on',!!G.more);cancel.textContent=G.cancel||'Annulla';cdBrief.value=G.briefText||'';cdFeatT.textContent=G.feat;go.textContent=G.cta;cdDone.innerHTML=G.done;
+ mine='';andyText=null;cdBrief.classList.remove('andyw');bsrc.classList.remove('on');document.querySelectorAll('[data-ctx]').forEach(b=>b.classList.toggle('on',b.dataset.ctx===c));paint()}
 function paint(){const G=g();cdBrief.classList.toggle('f',fRow===-1);
  featsEl.innerHTML=G.rows.map(([ic,l,hint,opts],i)=>`<div class="frow ${i===fRow?'f':''}"><div class="fl"><span class="ti" style="color:${ACC[i%ACC.length]};box-shadow:inset 0 0 0 1px ${ACC[i%ACC.length]}55">${ic}</span><span>${l}${hint?`<small>${hint}</small>`:''}</span></div><div class="opts">${opts.map(([e,t],j)=>`<button class="opt2 ${j===sel[i]?'on':''} ${opts.length===1?'lk':''}" data-r="${i}" data-o="${j}"><span class="e">${e}</span>${t}</button>`).join('')}</div></div>`).join('');
- featsEl.querySelectorAll('.opt2').forEach(b=>b.onclick=()=>{sel[+b.dataset.r]=+b.dataset.o;fRow=+b.dataset.r;document.getElementById('andy').style.display='none';paint()})}
+ featsEl.querySelectorAll('.opt2').forEach(b=>b.onclick=()=>{sel[+b.dataset.r]=+b.dataset.o;fRow=+b.dataset.r;paint()})}
 function vals(){return g().rows.map((r,i)=>r[3][sel[i]][1])}
-function dice(){if(spinning)return;spinning=true;let k=0;const t=setInterval(()=>{g().rows.forEach((r,i)=>{if(r[3].length>1)sel[i]=Math.floor(Math.random()*r[3].length)});paint();if(++k>10){clearInterval(t);spinning=false;const [a,b]=g().andy(vals());andyT.textContent=a;andyS.textContent=b;document.getElementById('andy').style.display='';if(!cdBrief.value)cdBrief.value=b}},80)}
+function dice(){if(spinning)return;spinning=true;
+ // the player's own text is the seed; a text Andy wrote for the previous spin is not
+ if(andyText===null||cdBrief.value!==andyText)mine=cdBrief.value.trim();
+ let k=0;const t=setInterval(()=>{g().rows.forEach((r,i)=>{if(r[3].length>1)sel[i]=Math.floor(Math.random()*r[3].length)});paint();if(++k>10){clearInterval(t);
+  cdBrief.classList.add('writing');bsrcT.textContent='✨ Andy sta scrivendo il brief…';bsrc.classList.add('on');restore.style.display='none';
+  setTimeout(()=>{spinning=false;cdBrief.classList.remove('writing');andyText=g().andy(vals(),mine);cdBrief.value=andyText;cdBrief.classList.add('andyw');
+   bsrcT.textContent=mine?'✨ Andy ha migliorato la tua idea con le caratteristiche estratte':'✨ Scritto da Andy dalle caratteristiche estratte';restore.style.display=mine?'':'none'},700)}},80)}
+restore.onclick=()=>{cdBrief.value=mine;andyText=null;cdBrief.classList.remove('andyw');bsrc.classList.remove('on')};
+cdBrief.addEventListener('input',()=>{if(andyText!==null){andyText=null;cdBrief.classList.remove('andyw');bsrc.classList.remove('on')}});
 document.getElementById('dice').onclick=dice;
 document.getElementById('unlock').onclick=()=>{const box=dlg.querySelector('.cdlg');box.classList.remove('locked');box.classList.add('unlocked');document.querySelector('#lockbar span').innerHTML='🔓 Sbloccate: le nuove scelte valgono dalla prossima generazione; le versioni già fatte non cambiano.';document.getElementById('unlock').style.display='none'};
 document.getElementById('go').onclick=()=>dlg.querySelector('.cdlg').classList.add('sent');
