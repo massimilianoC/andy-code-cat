@@ -38,7 +38,9 @@ export function KioskHubProjects({ kiosk, projects, save, saveSettings }: KioskS
     const manual = kiosk.settings.shelfSource === "manual";
     const shelf = kioskShelfIds(kiosk, projects);
     const offShelf = projects.filter((project) => !kiosk.itemIds.includes(project.id) && !kiosk.pendingItemIds.includes(project.id));
-    const setItems = (itemIds: string[]) => void save({ itemIds });
+    // With the shelf the edit was made on: a guest's item appended meanwhile is never overwritten
+    // (409 KIOSK_SHELF_CHANGED, then the Hub shows the fresh shelf).
+    const setItems = (itemIds: string[]) => void save({ itemIds, itemIdsBase: kiosk.itemIds });
 
     return (
         <>

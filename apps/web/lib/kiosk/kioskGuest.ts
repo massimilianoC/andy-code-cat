@@ -5,6 +5,7 @@
  */
 import {
     ARCADE_GENERATOR,
+    KIOSK_GUEST_RUN_PHASES,
     type GeneratorConfig,
     type KioskExperienceDto,
     type KioskGuestRunPhase,
@@ -91,7 +92,24 @@ export function kioskGuestErrorKey(code: string): string {
         case "KIOSK_NOT_FOUND":
         case "KIOSK_PAUSED": return "kioskGuest.error.off";
         case "KIOSK_GUEST_TICKET_INVALID": return "kioskGuest.error.expired";
+        case "KIOSK_GUEST_QUEUE_FULL": return "kioskGuest.error.full";
         default: return "kioskGuest.error.generic";
+    }
+}
+
+/**
+ * The banner line of a run the visitor started (KIOSK_MODE.md §12.8): its text, its mark, and
+ * whether it can be closed. "ready" is said only when guests see the item now (the server decides).
+ */
+export function kioskGuestRunBanner(phase: KioskGuestRunPhase): { key: string; mark: string; dismissible: boolean } {
+    const key = `kioskGuest.phase.${phase}`;
+    switch (phase) {
+        case "working": return { key, mark: "⏳", dismissible: false };
+        case "pending": return { key, mark: "🕓", dismissible: true };
+        case "ready": return { key, mark: "✨", dismissible: true };
+        case "rejected":
+        case "unavailable": return { key, mark: "ℹ️", dismissible: true };
+        case "failed": return { key, mark: "⚠️", dismissible: true };
     }
 }
 
@@ -108,11 +126,17 @@ export interface KioskGuestRunRef {
 const RUNS_KEY = (slug: string) => `andy-kiosk-guest-runs:v1:${slug}`;
 const MAX_KEPT_RUNS = 5;
 
+const PHASES = new Set<string>(KIOSK_GUEST_RUN_PHASES);
+
 export function readKioskGuestRuns(slug: string, storage: Pick<Storage, "getItem"> | null = safeSessionStorage()): KioskGuestRunRef[] {
     try {
         const parsed = JSON.parse(storage?.getItem(RUNS_KEY(slug)) ?? "[]") as unknown;
         if (!Array.isArray(parsed)) return [];
-        return parsed.filter((run): run is KioskGuestRunRef => Boolean(run) && typeof run.runId === "string" && typeof run.ticket === "string" && typeof run.phase === "string").slice(0, MAX_KEPT_RUNS);
+        return parsed
+            .filter((run): run is KioskGuestRunRef => Boolean(run) && typeof run.runId === "string" && typeof run.ticket === "string" && typeof run.phase === "string")
+            // A run kept by an earlier page ("awaitingApproval") is still waiting: polled again.
+            .map((run) => (PHASES.has(run.phase) ? run : { ...run, phase: "pending" as const }))
+            .slice(0, MAX_KEPT_RUNS);
     } catch {
         return [];
     }
@@ -127,9 +151,9 @@ export function upsertKioskGuestRun(runs: readonly KioskGuestRunRef[], next: Kio
     return [next, ...runs.filter((run) => run.runId !== next.runId)].slice(0, MAX_KEPT_RUNS);
 }
 
-/** Still to poll: a run the worker has not finished. */
+/** Still to poll: a run the worker has not finished, or one waiting for the owner's approval. */
 export function kioskGuestRunPending(run: Pick<KioskGuestRunRef, "phase">): boolean {
-    return run.phase === "working";
+    return run.phase === "working" || run.phase === "pending";
 }
 
 function safeSessionStorage(): Storage | null {

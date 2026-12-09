@@ -22,7 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
-    ARCADE_HANG_AFTER_MS, BACKGROUND_RUN_TERMINAL_STATUSES, isGenericProjectName,
+    ARCADE_HANG_AFTER_MS, BACKGROUND_RUN_TERMINAL_STATUSES, generatorRun, isGenericProjectName,
     type GeneratorSelection, type KioskPublicDto, type KioskPublicItemDto, type KioskView, type LeaderboardEntryDto,
 } from "@andy-code-cat/contracts";
 import { getToken } from "@/lib/token-store";
@@ -35,7 +35,7 @@ import { prefillGuidedDraft } from "@/lib/api/vibecore";
 import { discardPendingProjectOnExit } from "@/lib/api/recovery";
 import { ApiError } from "@/lib/api/call";
 import type { Project } from "@/lib/api/projects";
-import { composerProposalPrompt, composerRun } from "@/lib/generators/composer";
+import { composerProposalPrompt } from "@/lib/generators/composer";
 import { parseArcadeGameMessage } from "@/lib/arcade/arcadeRuntime";
 import { ACTION_KEY, ARCADE_ACTIONS, DEFAULT_BINDINGS, describeBinding, forwardedGameKey, useArcadeGamepad, type ArcadeAction } from "@/lib/arcade/gamepad";
 import { inputGuardPassed, scoreEntryCommand } from "@/lib/arcade/scoreEntry";
@@ -44,13 +44,13 @@ import {
     KIOSK_FRAME_ALLOW, acceptsFrameMessage, expectedMessageOrigin, kioskFrameSandbox, kioskThemeVars, moveShelfFocus, postTarget, shellMessage,
 } from "@/lib/kiosk/kioskFrame";
 import {
-    kioskCreateLabel, kioskGeneratorOf, kioskGuestErrorKey, kioskGuestFeatures, kioskGuestRunPending, kioskItemAsProject, kioskItemRecords,
+    kioskCreateLabel, kioskGeneratorOf, kioskGuestErrorKey, kioskGuestFeatures, kioskGuestRunBanner, kioskGuestRunPending, kioskItemAsProject, kioskItemRecords,
     kioskShelfEntries, kioskViewOf, readKioskGuestRuns, saveKioskGuestRuns, upsertKioskGuestRun, type KioskGuestRunRef,
 } from "@/lib/kiosk/kioskGuest";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLibrary, type ArcadeLibraryHandle } from "@/components/arcade/ArcadeLibrary";
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, type PauseItem } from "@/components/arcade/ArcadeSheets";
-import { GeneratorComposerDialog } from "@/components/generator/GeneratorComposer";
+import { GeneratorComposerDialog, type ComposerRun } from "@/components/generator/GeneratorComposer";
 import { KIOSK_SHELF_COLUMNS, KioskShelf } from "@/components/kiosk/KioskShelf";
 import { Button } from "@/components/ui/button";
 
@@ -222,15 +222,19 @@ export default function KioskPage() {
         }
     }, [generator, owner, token, lang, slug, t]);
 
-    const start = useCallback(async (prompt: string, presetId?: string): Promise<boolean> => {
+    /**
+     * The owner starts the composed prompt as any run of theirs; a guest sends only what the composer
+     * was set to (reels, brief, dice), and the server composes the prompt with the kiosk's generator.
+     */
+    const start = useCallback(async (composed: ComposerRun): Promise<boolean> => {
         if (creating) return false;
         setCreating(true);
         try {
             if (owner && token) {
                 const draft = ownerDraft.current;
                 const { run } = await startBackgroundRun(token, {
-                    prompt, uiLanguage: lang, generationMode: "auto", kioskId: owner.kioskId,
-                    ...(presetId ? { presetId } : {}),
+                    prompt: composed.prompt, uiLanguage: lang, generationMode: "auto", kioskId: owner.kioskId,
+                    ...(composed.presetId ? { presetId: composed.presetId } : {}),
                     ...(draft ? { projectId: draft } : {}),
                 });
                 ownerDraft.current = null;
@@ -238,7 +242,8 @@ export default function KioskPage() {
             } else {
                 const ticket = proposalTicket.current;
                 const { run } = await startKioskGuestRun(slug, {
-                    prompt, uiLanguage: lang, ...(presetId ? { presetId } : {}), ...(ticket ? { proposalTicket: ticket } : {}),
+                    values: composed.values, brief: composed.brief, surprised: composed.surprised, proposed: composed.proposed,
+                    uiLanguage: lang, ...(ticket ? { proposalTicket: ticket } : {}),
                 });
                 proposalTicket.current = null;
                 track({ runId: run.runId, ticket: run.ticket, phase: "working" });
@@ -263,7 +268,7 @@ export default function KioskPage() {
         }
     }, [token]);
 
-    // Progress of the runs started here, until they are on the shelf, waiting for approval, or failed.
+    // Progress of the runs started here: polled while they are made and while the owner has not decided.
     const pendingRuns = useMemo(() => runs.filter(kioskGuestRunPending), [runs]);
     useEffect(() => {
         if (!pendingRuns.length) return;
@@ -578,8 +583,8 @@ export default function KioskPage() {
     const boardOf = useCallback((project: Project) => { const found = itemById.get(project.id); if (found?.leaderboard) void showBoard(found, "shelf"); }, [itemById, showBoard]);
     const createFromReels = useCallback((selection: GeneratorSelection, surprise: boolean, proposed: boolean) => {
         if (!generator) return Promise.resolve(false);
-        const run = composerRun(generator, selection.values, selection.extra, { surprised: surprise, proposed });
-        return start(run.prompt, run.presetId);
+        const run = generatorRun(generator, selection.values, selection.extra, { surprised: surprise, proposed });
+        return start({ ...run, values: selection.values, brief: selection.extra, surprised: surprise, proposed });
     }, [generator, start]);
     const proposeFromReels = useCallback(async (values: Record<string, string>, seed: string) => {
         const proposal = await propose(values, seed);
@@ -590,15 +595,18 @@ export default function KioskPage() {
     // ── Render ───────────────────────────────────────────────────────────────────────────────
     const banner = runs.length ? (
         <div className="fixed inset-x-0 top-2 z-50 mx-auto flex w-fit max-w-[92vw] flex-col gap-1.5" role="status" aria-live="polite">
-            {runs.slice(0, 3).map((run) => (
-                <div key={run.runId} className="flex items-center gap-3 rounded-lg border border-solid border-border-strong bg-surface px-3 py-2 text-label text-foreground shadow-lg">
-                    <span className="min-w-0 flex-1 truncate">
-                        {run.phase === "working" ? "⏳ " : run.phase === "failed" ? "⚠️ " : "✨ "}
-                        {run.title ? <b>{run.title}: </b> : null}{t(`kioskGuest.phase.${run.phase}`)}
-                    </span>
-                    {run.phase !== "working" ? <Button type="button" size="xs" variant="ghost" onClick={() => dismissRun(run.runId)}>{t("kioskGuest.dismiss")}</Button> : null}
-                </div>
-            ))}
+            {runs.slice(0, 3).map((run) => {
+                const line = kioskGuestRunBanner(run.phase);
+                return (
+                    <div key={run.runId} className="flex items-center gap-3 rounded-lg border border-solid border-border-strong bg-surface px-3 py-2 text-label text-foreground shadow-lg">
+                        <span className="min-w-0 flex-1 truncate">
+                            {`${line.mark} `}
+                            {run.title ? <b>{run.title}: </b> : null}{t(line.key)}
+                        </span>
+                        {line.dismissible ? <Button type="button" size="xs" variant="ghost" onClick={() => dismissRun(run.runId)}>{t("kioskGuest.dismiss")}</Button> : null}
+                    </div>
+                );
+            })}
         </div>
     ) : null;
 
@@ -760,7 +768,7 @@ export default function KioskPage() {
                     lang={lang}
                     submitLabel={createLabel}
                     onPropose={features.surprise ? (_prompt, request) => propose(request.values, request.seed) : undefined}
-                    onSubmit={(run) => start(run.prompt, run.presetId)}
+                    onSubmit={start}
                 />
             ) : null}
         </div>

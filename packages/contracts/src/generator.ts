@@ -166,6 +166,35 @@ export function generatorPresetId(config: GeneratorConfig, selection: GeneratorS
     return format ? generatorOption(format, selection.values[format.key]).presetId : undefined;
 }
 
+/**
+ * The run a composer starts (KIOSK_MODE.md §12.7): the generator's prompt with the brief as the
+ * person's idea, and the preset its format row pins. The surprise line goes only when the dice were
+ * thrown and Andy did not already write the brief (the same rule as the Arcade). One implementation
+ * for the GeneratorComposer, the Arcade and the API, which builds a kiosk guest's run with it.
+ */
+export function generatorRun(
+    config: GeneratorConfig,
+    values: Record<string, string>,
+    brief: string,
+    options: { surprised: boolean; proposed: boolean },
+): { prompt: string; presetId?: string } {
+    const selection = { values, extra: brief };
+    const prompt = buildGeneratorPrompt(config, selection, { surprise: options.surprised && !options.proposed });
+    const presetId = generatorPresetId(config, selection);
+    return presetId ? { prompt, presetId } : { prompt };
+}
+
+/**
+ * The keys of `values` that name no wheel of the generator, or name an option the wheel does not
+ * have. A missing wheel is not listed: it reads as its default (generatorOption).
+ */
+export function generatorUnknownValues(config: GeneratorConfig, values: Record<string, string>): string[] {
+    const wheels = new Map(config.wheels.map((wheel) => [wheel.key, wheel]));
+    return Object.entries(values)
+        .filter(([key, id]) => !wheels.get(key)?.options.some((option) => option.id === id))
+        .map(([key]) => key);
+}
+
 /** Every preset the format wheel can pin (KIOSK_MODE.md §12.7: the templates a kiosk may use). */
 export function generatorPresetIds(config: GeneratorConfig): string[] {
     const format = config.wheels.find((wheel) => wheel.role === "format");

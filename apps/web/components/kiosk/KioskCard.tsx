@@ -8,7 +8,7 @@ import type { Project } from "@/lib/api/projects";
 import { Button } from "@/components/ui/button";
 import { QrCodeMenu } from "@/components/shell/QrCodeMenu";
 import { relativeTime } from "@/components/dashboard-v2/format";
-import { kioskLaunchHref, kioskShelfIds } from "@/lib/kiosk/kioskHub";
+import { kioskLaunchHref, kioskReach, kioskShelfIds } from "@/lib/kiosk/kioskHub";
 import { cn } from "@/lib/utils";
 import { KioskProjectThumb } from "./KioskProjectThumb";
 
@@ -34,6 +34,8 @@ export function KioskCard({ kiosk, projects, onOpen }: { kiosk: KioskDto; projec
     }, [kiosk, projects]);
     const launch = kioskLaunchHref(kiosk);
     const link = kioskPublicLink(kiosk);
+    // "Online" only when guests can open it: Arcade without an address is the owner's own.
+    const reach = kioskReach(kiosk);
     const meta = [
         kiosk.isDefault ? t("kioskHub.card.default") : kiosk.path ?? t("kioskHub.card.noAddress"),
         t("kioskHub.card.items", { count: shelf.length }),
@@ -66,13 +68,13 @@ export function KioskCard({ kiosk, projects, onOpen }: { kiosk: KioskDto; projec
 
             {/* Status and view */}
             <span className="pointer-events-none absolute left-3 top-3 flex gap-1.5">
-                {kiosk.status === "active" ? (
+                {reach === "online" ? (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-0.5 text-caption font-medium text-success">
                         <span className="h-1.5 w-1.5 rounded-full bg-success" />
                         {t("kioskHub.status.active")}
                     </span>
                 ) : (
-                    <span className="inline-flex rounded-full bg-black/70 px-2.5 py-0.5 text-caption font-medium text-muted-strong">{t("kioskHub.status.paused")}</span>
+                    <span className="inline-flex rounded-full bg-black/70 px-2.5 py-0.5 text-caption font-medium text-muted-strong">{t(`kioskHub.status.${reach}`)}</span>
                 )}
                 <span className="inline-flex items-center gap-1 rounded-full bg-black/70 px-2.5 py-0.5 text-caption font-medium text-white">
                     {kiosk.settings.view === "arcade" ? <Gamepad2 className="h-3 w-3" aria-hidden /> : <LayoutGrid className="h-3 w-3" aria-hidden />}

@@ -3592,7 +3592,8 @@
     },
     "status": {
       "active": "Online",
-      "paused": "In pausa"
+      "paused": "In pausa",
+      "personal": "Personale"
     },
     "view": {
       "arcade": {
@@ -3760,7 +3761,7 @@
       "spendCap": "Tetto di spesa al mese",
       "spendCapHint": "Raggiunto il tetto, nessuno crea fino al mese dopo.",
       "queue": "Da approvare ({{count}})",
-      "queueHint": "approvato, va in fondo allo scaffale; rifiutato, resta tra i tuoi progetti",
+      "queueHint": "approvato, viene pubblicato e va sullo scaffale; rifiutato, resta tra i tuoi progetti, non pubblicato",
       "queueEmpty": "Niente da approvare.",
       "approve": "Approva",
       "reject": "Rifiuta"
@@ -3820,6 +3821,8 @@
       "KIOSK_DEFAULT_UNDELETABLE": "Arcade è il tuo kiosk predefinito: non si può eliminare.",
       "KIOSK_PENDING_NOT_FOUND": "Questa creazione non è più in attesa.",
       "KIOSK_SHELF_FULL": "Lo scaffale è pieno: togli un progetto, poi approva.",
+      "KIOSK_SHELF_CHANGED": "Nel frattempo lo scaffale è cambiato: ecco com'è ora. Rifai la modifica.",
+      "KIOSK_APPROVAL_PUBLISH_FAILED": "Non è stato possibile pubblicarlo: resta da approvare. Aprilo nel workspace per controllarlo.",
       "GUIDE_NOT_FOUND": "Il progetto guida non esiste più.",
       "GUIDE_NESTED": "Questo progetto ha già una guida: non può farne da guida.",
       "GUIDE_INVALID": "Questo progetto non può fare da guida.",
@@ -3857,8 +3860,10 @@
     "dismiss": "Chiudi",
     "phase": {
       "working": "Andy lo sta preparando",
-      "awaitingApproval": "In attesa di approvazione",
+      "pending": "In attesa dell'approvazione del proprietario",
       "ready": "È sullo scaffale",
+      "rejected": "Il proprietario non l'ha approvato",
+      "unavailable": "È pronto, ma non è sullo scaffale",
       "failed": "Non è riuscito. Riprova."
     },
     "error": {
@@ -3867,6 +3872,7 @@
       "busy": "Andy è occupato. Riprova tra qualche minuto.",
       "off": "Qui ora non si può creare.",
       "expired": "La proposta è scaduta. Lancia di nuovo i dadi.",
+      "full": "Questo kiosk ora non accetta altre creazioni.",
       "generic": "Non è partito. Riprova."
     }
   }

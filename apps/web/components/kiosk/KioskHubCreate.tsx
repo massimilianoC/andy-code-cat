@@ -8,6 +8,7 @@ import { GENERATOR_LIBRARY, librarySourceOf, type GeneratorCategory } from "@/li
 import { isLibraryCopy, libraryCopy, reelSelectionOf, setOptionOn, setReelOn, type ReelEdit, type ReelRefusal } from "@/lib/generators/reelEditor";
 import { Button } from "@/components/ui/button";
 import { HubChoiceCards, HubSettingRow, HubSettingsGroup, HubSettingsRows, HubSwitch, HubTextSetting } from "@/components/hub-v2/HubControls";
+import { kioskGeneratorChoices } from "@/lib/kiosk/kioskHub";
 import { cn } from "@/lib/utils";
 import { KioskFunctionRow } from "./KioskHubExperience";
 import type { KioskSectionProps } from "./KioskHubDialog";
@@ -27,10 +28,13 @@ export function KioskHubCreate({ kiosk, saveSettings }: KioskSectionProps) {
     // No copy yet: the library default (Arcade's), every reel on.
     const copy: GeneratorConfig | null = stored ?? (original ? libraryCopy(original) : null);
     const selection = copy && original ? reelSelectionOf(copy, original) : {};
+    // Arcade (the default kiosk) makes games only: its own library lists nothing else.
+    const choices = kioskGeneratorChoices(kiosk, GENERATOR_LIBRARY);
 
     const pick = (category: GeneratorCategory) => {
         if (source?.category === category && stored) return;
-        const entry = GENERATOR_LIBRARY.find((candidate) => candidate.category === category)!;
+        const entry = choices.find((candidate) => candidate.category === category);
+        if (!entry) return;
         setRefusal(null);
         void saveSettings({ generator: libraryCopy(entry.generator) });
     };
@@ -57,7 +61,7 @@ export function KioskHubCreate({ kiosk, saveSettings }: KioskSectionProps) {
 
             <HubSettingsGroup title={t("kioskHub.create.generator")} hint={t("kioskHub.create.generatorHint")}>
                 <HubChoiceCards<GeneratorCategory> label={t("kioskHub.create.generator")} value={source?.category ?? null}
-                    options={GENERATOR_LIBRARY.map((entry) => ({
+                    options={choices.map((entry) => ({
                         value: entry.category,
                         label: t(`kioskHub.create.library.${entry.category}.title`),
                         hint: t(`kioskHub.create.library.${entry.category}.hint`, { count: entry.generator.wheels.length }),

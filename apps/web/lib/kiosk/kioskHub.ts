@@ -26,11 +26,34 @@ export function kioskLaunchHref(kiosk: Pick<KioskDto, "isDefault" | "status" | "
     return kiosk.status === "active" && kiosk.path ? kiosk.path : null;
 }
 
-/** The projects on a kiosk's shelf: hand-picked in order, or every game of the owner (Arcade). */
-export function kioskShelfIds<P extends { id: string; presetId?: string }>(kiosk: Pick<KioskDto, "itemIds" | "settings">, projects: readonly P[]): string[] {
-    return kiosk.settings.shelfSource === "allGames"
-        ? projects.filter((project) => isArcadeProject(project)).map((project) => project.id)
-        : [...kiosk.itemIds];
+/**
+ * The projects on a kiosk's shelf: hand-picked in order, or every game of the owner (Arcade) but
+ * the guest creations still waiting for approval (guests never see those).
+ */
+export function kioskShelfIds<P extends { id: string; presetId?: string }>(kiosk: Pick<KioskDto, "itemIds" | "pendingItemIds" | "settings">, projects: readonly P[]): string[] {
+    if (kiosk.settings.shelfSource !== "allGames") return [...kiosk.itemIds];
+    const pending = new Set(kiosk.pendingItemIds);
+    return projects.filter((project) => isArcadeProject(project) && !pending.has(project.id)).map((project) => project.id);
+}
+
+/**
+ * What a kiosk's card and Hub say of it: "online" only when guests can open it (active, with an
+ * address); a kiosk without an address is the owner's own ("personal", Arcade before it is published).
+ */
+export type KioskReach = "online" | "personal" | "paused";
+
+export function kioskReach(kiosk: Pick<KioskDto, "status" | "path">): KioskReach {
+    if (kiosk.status === "paused") return "paused";
+    return kiosk.path ? "online" : "personal";
+}
+
+/**
+ * The generators the Hub's Crea section offers: every library generator, but only games for the
+ * default kiosk (Arcade), whose own library lists games only — so /arcade never makes a project it
+ * would then hide.
+ */
+export function kioskGeneratorChoices<E extends { generator: { kind: string } }>(kiosk: Pick<KioskDto, "isDefault">, library: readonly E[]): E[] {
+    return kiosk.isDefault ? library.filter((entry) => entry.generator.kind === "arcade") : [...library];
 }
 
 /** Adds or removes `value`, keeping the canonical order of `order` (settings lists compare as sets). */

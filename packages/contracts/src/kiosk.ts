@@ -139,10 +139,8 @@ export function kioskSettingsOf(stored: unknown, base: KioskSettings = DEFAULT_K
 // proposal) and the run start are anonymous, paid calls, so their bodies are small, strict and
 // bounded here, and the caps (monthly count, monthly spending) are the kiosk's.
 
-/** Body cap of the guest creation routes: a prompt of the generator plus the brief, with room. */
+/** Body cap of the guest creation routes: the reels' values plus the brief, with room. */
 export const KIOSK_GUEST_BODY_MAX_BYTES = 16 * 1024;
-/** A guest's run prompt: the generator's lines and a brief of ≤ 600 characters fit with room. */
-export const KIOSK_GUEST_PROMPT_MAX_CHARS = 6000;
 /** A signed ticket (`payload.signature`, base64url): reuse of a proposal's draft, a run's progress. */
 export const KIOSK_GUEST_TICKET_MAX_CHARS = 512;
 
@@ -168,12 +166,18 @@ export const kioskGuestProposalSchema = z.object({
 export type KioskGuestProposalInput = z.input<typeof kioskGuestProposalSchema>;
 
 /**
- * A guest's run: the composer's prompt (composerRun over the kiosk's generator), the preset its
- * format row pins (one of the generator's), and the ticket of the proposal whose draft it uses.
+ * A guest's run: what the composer was set to, never a prompt. The server builds the prompt with the
+ * kiosk's generator (generatorRun, the composer's own composition) and pins the preset its format
+ * row names; every value must be an option of the generator (unknown → 400). `brief` is the guest's
+ * own text; `surprised` (the dice were thrown) and `proposed` (Andy wrote the brief) decide the
+ * surprise line. `proposalTicket` names the proposal whose draft the run uses.
  */
 export const kioskGuestRunSchema = z.object({
-    prompt: z.string().trim().min(BACKGROUND_RUN_PROMPT_MIN_CHARS).max(KIOSK_GUEST_PROMPT_MAX_CHARS),
-    presetId: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{0,59}$/).optional(),
+    values: z.record(guestKeySchema, guestKeySchema)
+        .refine((values) => Object.keys(values).length <= GENERATOR_MAX_WHEELS, "Too many reels"),
+    brief: z.string().max(GENERATOR_EXTRA_MAX_CHARS).default(""),
+    surprised: z.boolean().default(false),
+    proposed: z.boolean().default(false),
     uiLanguage: guestLanguageSchema.optional(),
     proposalTicket: guestTicketSchema.optional(),
     hp: guestHoneypotSchema,
@@ -196,6 +200,8 @@ export const KIOSK_GUEST_ERROR_CODES = [
     "KIOSK_GUEST_RUN_NOT_FOUND",
     /** The owner's runs in flight are at their limit: a guest may try again later. */
     "KIOSK_GUEST_BUSY",
+    /** The approval queue (or the hand-picked shelf) has no room: nothing was started. */
+    "KIOSK_GUEST_QUEUE_FULL",
 ] as const;
 export type KioskGuestErrorCode = (typeof KIOSK_GUEST_ERROR_CODES)[number];
 
@@ -215,8 +221,12 @@ export interface KioskGuestRunDto {
     awaitsApproval: boolean;
 }
 
-/** working: being made · awaitingApproval: done, the owner approves it · ready: on the shelf once published · failed. */
-export const KIOSK_GUEST_RUN_PHASES = ["working", "awaitingApproval", "ready", "failed"] as const;
+/**
+ * working: being made · pending: waiting for the owner's approval · ready: guests see it now ·
+ * rejected: the owner did not approve it · unavailable: done, but guests do not see it (not on the
+ * shelf or not published) · failed: the run did not finish.
+ */
+export const KIOSK_GUEST_RUN_PHASES = ["working", "pending", "ready", "rejected", "unavailable", "failed"] as const;
 export type KioskGuestRunPhase = (typeof KIOSK_GUEST_RUN_PHASES)[number];
 
 /** The state of a guest's run: never the prompt, the costs or the owner's data. */
@@ -236,6 +246,9 @@ const projectIdSchema = z.string().regex(/^[a-f0-9]{24}$/, "Invalid project id")
 
 export const kioskSlugSchema = customSlugSchema;
 
+const shelfIdsSchema = z.array(projectIdSchema).max(KIOSK_MAX_ITEMS)
+    .refine((ids) => new Set(ids).size === ids.length, "Duplicate items");
+
 export const createKioskSchema = z.object({
     slug: kioskSlugSchema,
     title: z.string().trim().min(1).max(KIOSK_TITLE_MAX_CHARS),
@@ -246,9 +259,12 @@ export const updateKioskSchema = z.object({
     title: z.string().trim().min(1).max(KIOSK_TITLE_MAX_CHARS).optional(),
     slug: kioskSlugSchema.optional(),
     /** The shelf, in order. Every id must be a live project of the owner. */
-    itemIds: z.array(projectIdSchema).max(KIOSK_MAX_ITEMS)
-        .refine((ids) => new Set(ids).size === ids.length, "Duplicate items")
-        .optional(),
+    itemIds: shelfIdsSchema.optional(),
+    /**
+     * The shelf the client edited (sent with `itemIds`): the change is applied only while the stored
+     * shelf still equals it, else 409 KIOSK_SHELF_CHANGED (an item appended meanwhile is kept).
+     */
+    itemIdsBase: shelfIdsSchema.optional(),
     /** The guide project new items inherit from (§9.1); null clears it. */
     guideProjectId: projectIdSchema.nullable().optional(),
     status: z.enum(KIOSK_STATUSES).optional(),
@@ -319,6 +335,10 @@ export const KIOSK_ERROR_CODES = [
     "KIOSK_RATE_LIMITED",
     "KIOSK_TEMPORARILY_UNAVAILABLE",
     "KIOSK_DEFAULT_UNDELETABLE",
+    /** The shelf changed since the Hub read it (a guest's item, another tab): reload, then edit. */
+    "KIOSK_SHELF_CHANGED",
+    /** The kiosk's leaderboards function is off: no score is read or taken. */
+    "KIOSK_LEADERBOARDS_OFF",
 ] as const;
 
 /** The default kiosk's title when it is created (the owner may rename it). */
@@ -439,7 +459,9 @@ export interface KioskViewerDto {
 export const kioskOwnerUpdateSchema = updateKioskSchema.innerType()
     .extend({ slug: kioskSlugSchema.nullable().optional() })
     .strict()
-    .refine((input) => Object.keys(input).length > 0, "Nothing to update");
+    .refine((input) => Object.keys(input).length > 0, "Nothing to update")
+    // `itemIdsBase` only makes sense with the `itemIds` it is the base of.
+    .refine((input) => !input.itemIdsBase || Boolean(input.itemIds), { message: "itemIdsBase goes with itemIds", path: ["itemIdsBase"] });
 export type KioskOwnerUpdateInput = z.infer<typeof kioskOwnerUpdateSchema>;
 
 /** Refusals of the approval queue (POST …/pending/:projectId/approve|reject). */
@@ -448,5 +470,7 @@ export const KIOSK_APPROVAL_ERROR_CODES = [
     "KIOSK_PENDING_NOT_FOUND",
     /** The shelf already holds KIOSK_MAX_ITEMS items: remove one, then approve. */
     "KIOSK_SHELF_FULL",
+    /** Approving publishes the creation; the publish was refused (`details.reason`): it stays queued. */
+    "KIOSK_APPROVAL_PUBLISH_FAILED",
 ] as const;
 export type KioskApprovalErrorCode = (typeof KIOSK_APPROVAL_ERROR_CODES)[number];

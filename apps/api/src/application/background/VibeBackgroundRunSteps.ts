@@ -505,6 +505,9 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
 
     private async publish({ run }: BackgroundRunStepContext): Promise<Partial<BackgroundRunOutputs>> {
         const { snapshotId } = requireOutput(run.outputs.snapshot, "publishing", "verified version");
+        // Publishing held by the starter (a kiosk guest's creation awaiting approval): the version
+        // is kept, nothing goes public; the owner's approval publishes it.
+        if (run.input.publish === false) return {};
         const project = await this.deps.projects.findByIdForUser(run.projectId, run.userId);
         const live = await this.deps.deployments.findActiveByProjectId(run.projectId);
         let deployment;

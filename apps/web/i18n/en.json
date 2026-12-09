@@ -3592,7 +3592,8 @@
     },
     "status": {
       "active": "Online",
-      "paused": "Paused"
+      "paused": "Paused",
+      "personal": "Personal"
     },
     "view": {
       "arcade": {
@@ -3760,7 +3761,7 @@
       "spendCap": "Monthly spending cap",
       "spendCapHint": "Once reached, nobody creates until next month.",
       "queue": "To approve ({{count}})",
-      "queueHint": "approved goes to the end of the shelf; rejected stays among your projects",
+      "queueHint": "approved is published and goes on the shelf; rejected stays among your projects, unpublished",
       "queueEmpty": "Nothing to approve.",
       "approve": "Approve",
       "reject": "Reject"
@@ -3820,6 +3821,8 @@
       "KIOSK_DEFAULT_UNDELETABLE": "Arcade is your default kiosk: it cannot be deleted.",
       "KIOSK_PENDING_NOT_FOUND": "This creation is no longer waiting.",
       "KIOSK_SHELF_FULL": "The shelf is full: remove a project, then approve.",
+      "KIOSK_SHELF_CHANGED": "The shelf changed meanwhile: here it is as it is now. Make the change again.",
+      "KIOSK_APPROVAL_PUBLISH_FAILED": "It couldn't be published, so it stays waiting for approval. Open it in the workspace to check it.",
       "GUIDE_NOT_FOUND": "The guide project no longer exists.",
       "GUIDE_NESTED": "This project has a guide of its own: it cannot be a guide.",
       "GUIDE_INVALID": "This project cannot be a guide.",
@@ -3857,8 +3860,10 @@
     "dismiss": "Close",
     "phase": {
       "working": "Andy is making it",
-      "awaitingApproval": "Waiting for approval",
+      "pending": "Waiting for the owner's approval",
       "ready": "It's on the shelf",
+      "rejected": "The owner did not approve it",
+      "unavailable": "Done, but it isn't on the shelf",
       "failed": "It didn't work. Try again."
     },
     "error": {
@@ -3867,6 +3872,7 @@
       "busy": "Andy is busy. Try again in a few minutes.",
       "off": "Creating is off here right now.",
       "expired": "The proposal has expired. Roll the dice again.",
+      "full": "This kiosk can't take more creations right now.",
       "generic": "It didn't start. Try again."
     }
   }

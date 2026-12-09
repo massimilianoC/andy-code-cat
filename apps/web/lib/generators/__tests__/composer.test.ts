@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { composerProposalPrompt, composerRun, defaultComposerValues, drawComposerValues, proposalAsBrief } from "../composer";
+import { generatorRun as composerRun, generatorUnknownValues } from "@andy-code-cat/contracts";
+import { composerProposalPrompt, defaultComposerValues, drawComposerValues, proposalAsBrief } from "../composer";
 import { SITE_GENERATOR } from "../site";
 
 describe("GeneratorComposer: what a selection means", () => {
@@ -48,5 +49,23 @@ describe("GeneratorComposer: what a selection means", () => {
         expect(proposalAsBrief(" Micio Shop ", "Un negozio di gatti.")).toBe("Micio Shop\nUn negozio di gatti.");
         expect(proposalAsBrief("", "Solo il riassunto.")).toBe("Solo il riassunto.");
         expect(proposalAsBrief("t", "x".repeat(900))).toHaveLength(600);
+    });
+
+    it("names the values a server refuses: a reel the generator lacks, an option the reel lacks", () => {
+        const values = defaultComposerValues(SITE_GENERATOR);
+        expect(generatorUnknownValues(SITE_GENERATOR, values)).toEqual([]);
+        // A missing reel reads as its default, so it is not refused.
+        expect(generatorUnknownValues(SITE_GENERATOR, { type: "booking" })).toEqual([]);
+        expect(generatorUnknownValues(SITE_GENERATOR, { ...values, type: "phishing" })).toEqual(["type"]);
+        expect(generatorUnknownValues(SITE_GENERATOR, { ...values, genre: "maze" })).toEqual(["genre"]);
+    });
+
+    it("composes the run the kiosk API composes: same prompt, same preset, from the same values", () => {
+        // The kiosk guest page sends these values; the API calls this very function (one implementation).
+        const values = { ...defaultComposerValues(SITE_GENERATOR), type: "booking" };
+        const run = composerRun(SITE_GENERATOR, values, "negozio di gatti", { surprised: true, proposed: false });
+        expect(run).toEqual(composerRun(SITE_GENERATOR, { ...values }, "negozio di gatti", { surprised: true, proposed: false }));
+        expect(run.presetId).toBe("form");
+        expect(run.prompt.split("\n").at(-1)).toContain("rolled the dice");
     });
 });

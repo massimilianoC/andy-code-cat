@@ -51,19 +51,11 @@ import {
 } from "@andy-code-cat/contracts";
 import { env } from "../../../config";
 import { KioskScores } from "../../../application/kiosk/KioskScores";
-import { ManageKiosks } from "../../../application/kiosk/ManageKiosks";
 import { ManageLeaderboard } from "../../../application/leaderboard/ManageLeaderboard";
-import { ManageProject } from "../../../application/use-cases/ManageProject";
 import { resolveFormIpHashSalt } from "../../../application/forms/SubmitPublishedForm";
 import { appHostnames } from "../../../application/publish/publicSiteAddress";
-import { composeKioskGuestCreation, composeReadPublicKiosk } from "../../../composition/composeKiosk";
-import { MongoKioskRepository } from "../../../infra/repositories/MongoKioskRepository";
+import { composeKioskGuestCreation, composeManageKiosks, composeReadPublicKiosk } from "../../../composition/composeKiosk";
 import { MongoLeaderboardRepository } from "../../../infra/repositories/MongoLeaderboardRepository";
-import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
-import { MongoProjectMoodboardRepository } from "../../../infra/repositories/MongoProjectMoodboardRepository";
-import { MongoProjectPresetRepository } from "../../../infra/repositories/MongoProjectPresetRepository";
-import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
-import { MongoUserRepository } from "../../../infra/repositories/MongoUserRepository";
 import { authMiddleware } from "../middlewares/authMiddleware";
 import type { RequestWithContext } from "../types";
 
@@ -80,6 +72,21 @@ export const DEFAULT_KIOSK_SCORE_LIMITS: KioskScoreLimits = {
     perIp: 60,
     perKiosk: 600,
     windowMs: 10 * 60_000,
+};
+
+/**
+ * The public read of one kiosk (GET /v1/kiosks/:slug), besides the per-IP read limit: every guest
+ * page polls it every minute, and each read resolves up to KIOSK_MAX_ITEMS deployments, so one kiosk
+ * (a crowd, or many IPs) has a ceiling of its own.
+ */
+export interface KioskReadLimits {
+    perKiosk: number;
+    windowMs: number;
+}
+
+export const DEFAULT_KIOSK_READ_LIMITS: KioskReadLimits = {
+    perKiosk: 600,
+    windowMs: 60_000,
 };
 
 /**
@@ -131,7 +138,12 @@ const MESSAGES: Partial<Record<KioskRefusalCode, string>> = {
     KIOSK_GUEST_PROPOSAL_FAILED: "Andy could not write a proposal now",
     KIOSK_GUEST_RUN_NOT_FOUND: "Not found",
     KIOSK_GUEST_BUSY: "Andy is busy, try again in a few minutes",
+    KIOSK_GUEST_QUEUE_FULL: "This kiosk cannot take more creations now",
+    KIOSK_LEADERBOARDS_OFF: "Leaderboards are off in this kiosk",
 };
+
+/** A refused score read or write: a function switched off is 403, anything else not found. */
+const scoreRefusalStatus = (code: string) => (code === "KIOSK_LEADERBOARDS_OFF" ? 403 : 404);
 
 /** Refusals of the public routes: a code, never an echo of what was sent; logs carry slug, item and code. */
 function refuse(req: Request, res: Response, status: number, code: KioskRefusalCode) {
@@ -164,10 +176,11 @@ export function fromAppOrigin(req: Request, appHosts: readonly string[]): boolea
 }
 
 /** The public routes: mount before express.json() and before every router that applies authMiddleware. */
-export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; guestLimits?: KioskGuestLimits } = {}): Router {
+export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; guestLimits?: KioskGuestLimits; readLimits?: KioskReadLimits } = {}): Router {
     const router = Router();
     const limits = options.limits ?? DEFAULT_KIOSK_SCORE_LIMITS;
     const guestLimits = options.guestLimits ?? DEFAULT_KIOSK_GUEST_LIMITS;
+    const readLimits = options.readLimits ?? DEFAULT_KIOSK_READ_LIMITS;
     const read = composeReadPublicKiosk();
     const guestCreation = composeKioskGuestCreation({ read });
     const scores = new KioskScores({
@@ -182,6 +195,14 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
         limit: 120,
         standardHeaders: true,
         legacyHeaders: false,
+        handler: (req, res) => refuse(req, res, 429, "KIOSK_RATE_LIMITED"),
+    });
+    const readPerKioskLimiter = rateLimit({
+        windowMs: readLimits.windowMs,
+        limit: readLimits.perKiosk,
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator: (req) => `kiosk-read:${String(req.params.slug ?? "").slice(0, 32)}`,
         handler: (req, res) => refuse(req, res, 429, "KIOSK_RATE_LIMITED"),
     });
     const perIpLimiter = rateLimit({
@@ -361,7 +382,7 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
         }
     });
 
-    router.get("/kiosks/:slug", readLimiter, validPath, async (req: Request, res: Response) => {
+    router.get("/kiosks/:slug", readLimiter, readPerKioskLimiter, validPath, async (req: Request, res: Response) => {
         try {
             const kiosk = await read.execute(String(req.params.slug));
             // Proposals' drafts no run took in time go (the guest page reads this every minute).
@@ -388,7 +409,7 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
         try {
             const result = await scores.top(String(req.params.slug), String(req.params.itemId), query.data.boardId, query.data.limit);
             if ("refused" in result) {
-                refuse(req, res, 404, result.refused);
+                refuse(req, res, scoreRefusalStatus(result.refused), result.refused);
                 return;
             }
             res.setHeader("Cache-Control", "no-store");
@@ -426,7 +447,7 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
                     score: envelope.data.score,
                 }, req.ip ?? "");
                 if ("refused" in result) {
-                    refuse(req, res, 404, result.refused);
+                    refuse(req, res, scoreRefusalStatus(result.refused), result.refused);
                     return;
                 }
                 res.status(201).setHeader("Cache-Control", "no-store").json(result);
@@ -444,10 +465,7 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
 /** The signed-in routes (the owner's kiosks and approval queue). Mount after express.json(). */
 export function createKioskRoutes(): Router {
     const router = Router();
-    const kiosks = new MongoKioskRepository();
-    const projects = new MongoProjectRepository();
-    const guides = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
-    const manageKiosks = new ManageKiosks({ kiosks, projects, guides });
+    const manageKiosks = composeManageKiosks();
     const readLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
     const writeLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
 

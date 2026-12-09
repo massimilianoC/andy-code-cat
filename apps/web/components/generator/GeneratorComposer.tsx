@@ -3,12 +3,12 @@
 import { useCallback, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Dices, Loader2, Undo2 } from "lucide-react";
-import type { GeneratorConfig } from "@andy-code-cat/contracts";
+import { generatorRun, type GeneratorConfig } from "@andy-code-cat/contracts";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
-    composerProposalPrompt, composerRun, defaultComposerValues, drawComposerValues, proposalAsBrief, type ComposerValues,
+    composerProposalPrompt, defaultComposerValues, drawComposerValues, proposalAsBrief, type ComposerValues,
 } from "@/lib/generators/composer";
 
 /** Section accents of the design system (UI_DESIGN_SYSTEM.md §4.1b), for the rows' icon tiles only. */
@@ -19,6 +19,10 @@ export interface ComposerRun {
     presetId?: string;
     brief: string;
     values: ComposerValues;
+    /** The dice were thrown. */
+    surprised: boolean;
+    /** Andy wrote the brief (the proposal, unchanged). With `surprised`, decides the surprise line. */
+    proposed: boolean;
 }
 
 export interface GeneratorComposerProps {
@@ -100,8 +104,8 @@ export function GeneratorComposer({ config, lang, onPropose, onSubmit, onCancel,
         setSubmitting(true);
         setError(null);
         const proposed = andyText !== null && brief === andyText;
-        const run = composerRun(config, values, brief, { surprised, proposed });
-        const started = await onSubmit({ ...run, brief, values }).catch(() => false);
+        const run = generatorRun(config, values, brief, { surprised, proposed });
+        const started = await onSubmit({ ...run, brief, values, surprised, proposed }).catch(() => false);
         setSubmitting(false);
         if (!started) setError(t("composer.startFailed"));
     };

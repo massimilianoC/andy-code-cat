@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ARCADE_GENERATOR, type KioskExperienceDto, type KioskPublicItemDto } from "@andy-code-cat/contracts";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { ARCADE_GENERATOR, KIOSK_GUEST_RUN_PHASES, type KioskExperienceDto, type KioskPublicItemDto } from "@andy-code-cat/contracts";
 import {
-    kioskCreateLabel, kioskGeneratorOf, kioskGuestErrorKey, kioskGuestFeatures, kioskGuestRunPending, kioskItemAsProject, kioskItemRecords,
+    kioskCreateLabel, kioskGeneratorOf, kioskGuestErrorKey, kioskGuestFeatures, kioskGuestRunBanner, kioskGuestRunPending, kioskItemAsProject, kioskItemRecords,
     kioskShelfEntries, kioskViewOf, readKioskGuestRuns, saveKioskGuestRuns, upsertKioskGuestRun,
 } from "../kioskGuest";
 
@@ -93,9 +95,36 @@ describe("the guest's runs for the visit", () => {
     it("keeps the newest first, replaces a run's progress, and polls only unfinished runs", () => {
         const first = upsertKioskGuestRun([], { runId: "r1", ticket: "t1", phase: "working" });
         const second = upsertKioskGuestRun(first, { runId: "r2", ticket: "t2", phase: "working" });
-        const updated = upsertKioskGuestRun(second, { runId: "r1", ticket: "t1", phase: "awaitingApproval" });
+        const updated = upsertKioskGuestRun(second, { runId: "r1", ticket: "t1", phase: "ready" });
         expect(updated.map((run) => run.runId)).toEqual(["r1", "r2"]);
         expect(updated.filter(kioskGuestRunPending).map((run) => run.runId)).toEqual(["r2"]);
+    });
+
+    it("keeps polling a run waiting for the owner's approval, and stops once the owner decided", () => {
+        expect(kioskGuestRunPending({ phase: "pending" })).toBe(true);
+        for (const phase of ["ready", "rejected", "unavailable", "failed"] as const) expect(kioskGuestRunPending({ phase }), phase).toBe(false);
+    });
+
+    it("maps every phase to its banner line: ready only when guests see it, closable once the run is done", () => {
+        expect(kioskGuestRunBanner("working")).toEqual({ key: "kioskGuest.phase.working", mark: "⏳", dismissible: false });
+        expect(kioskGuestRunBanner("pending")).toMatchObject({ key: "kioskGuest.phase.pending", dismissible: true });
+        expect(kioskGuestRunBanner("ready")).toMatchObject({ key: "kioskGuest.phase.ready", mark: "✨" });
+        expect(kioskGuestRunBanner("rejected")).toMatchObject({ key: "kioskGuest.phase.rejected", dismissible: true });
+        expect(kioskGuestRunBanner("unavailable")).toMatchObject({ key: "kioskGuest.phase.unavailable", dismissible: true });
+        expect(kioskGuestRunBanner("failed")).toMatchObject({ key: "kioskGuest.phase.failed", mark: "⚠️" });
+    });
+
+    it("has a text in both languages for every phase and for a full queue", () => {
+        for (const file of ["it.json", "en.json"].map((name) => path.resolve(__dirname, "../../../i18n", name))) {
+            const dict = JSON.parse(readFileSync(file, "utf8")) as { kioskGuest: { phase: Record<string, string>; error: Record<string, string> } };
+            for (const phase of KIOSK_GUEST_RUN_PHASES) expect(dict.kioskGuest.phase[phase], `${file} ${phase}`).toBeTruthy();
+            expect(dict.kioskGuest.error[kioskGuestErrorKey("KIOSK_GUEST_QUEUE_FULL").split(".").at(-1)!]).toBeTruthy();
+        }
+    });
+
+    it("reads a run kept by the earlier page as waiting for approval", () => {
+        const storage = { getItem: () => JSON.stringify([{ runId: "r", ticket: "t", phase: "awaitingApproval" }]) };
+        expect(readKioskGuestRuns("old", storage)).toEqual([{ runId: "r", ticket: "t", phase: "pending" }]);
     });
 
     it("stores them per kiosk and ignores anything malformed", () => {

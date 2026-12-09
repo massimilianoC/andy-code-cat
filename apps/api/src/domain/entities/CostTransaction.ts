@@ -77,6 +77,11 @@ export interface CostTransaction {
     actorUserId?: string;
     /** The kiosk the call ran for (KIOSK_MODE.md euro budgets). Absent outside kiosks. */
     kioskId?: string;
+    /**
+     * Spent for an anonymous guest of the kiosk (a guest's run or Sorprendimi proposal): the rows the
+     * kiosk's guest spending cap sums. The owner's own runs inside the kiosk carry `kioskId` only.
+     */
+    kioskGuest?: true;
     projectId: string;
 
     resourceType: ResourceType;

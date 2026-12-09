@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ARCADE_KIOSK_SETTINGS, DEFAULT_KIOSK_SETTINGS, KIOSK_CARD_FIELDS, type KioskDto } from "@andy-code-cat/contracts";
 import {
-    arcadeMenuEntries, kioskHubHref, kioskLaunchHref, kioskShelfIds, moveItemDown, parseKioskHubTarget, pendingProjects, toggleInOrder,
+    arcadeMenuEntries, kioskGeneratorChoices, kioskHubHref, kioskLaunchHref, kioskReach, kioskShelfIds, moveItemDown, parseKioskHubTarget, pendingProjects, toggleInOrder,
 } from "../kioskHub";
 
 const kiosk = (id: string, patch: Partial<KioskDto> = {}): KioskDto => ({
@@ -46,6 +46,23 @@ describe("Kiosk Hub", () => {
     it("reads the shelf by hand or as every game of the owner", () => {
         expect(kioskShelfIds(kiosk("k", { itemIds: ["s1", "g1"] }), projects)).toEqual(["s1", "g1"]);
         expect(kioskShelfIds(kiosk("k", { itemIds: ["s1"], settings: ARCADE_KIOSK_SETTINGS }), projects)).toEqual(["g1", "g2"]);
+    });
+
+    it("never lists a guest creation waiting for approval on the automatic shelf", () => {
+        expect(kioskShelfIds(kiosk("k", { settings: ARCADE_KIOSK_SETTINGS, pendingItemIds: ["g2"] }), projects)).toEqual(["g1"]);
+    });
+
+    it("says Online only for an active kiosk with an address; without one it is the owner's own", () => {
+        expect(kioskReach({ status: "active", path: "/k/fiera" })).toBe("online");
+        expect(kioskReach({ status: "active", path: null })).toBe("personal");
+        expect(kioskReach({ status: "paused", path: "/k/fiera" })).toBe("paused");
+        expect(kioskReach({ status: "paused", path: null })).toBe("paused");
+    });
+
+    it("offers Arcade (the default kiosk) only game generators, any other kiosk the whole library", () => {
+        const library = [{ category: "games", generator: { kind: "arcade" } }, { category: "sites", generator: { kind: "site" } }, { category: "slides", generator: { kind: "slides" } }];
+        expect(kioskGeneratorChoices({ isDefault: true }, library).map((entry) => entry.category)).toEqual(["games"]);
+        expect(kioskGeneratorChoices({ isDefault: false }, library).map((entry) => entry.category)).toEqual(["games", "sites", "slides"]);
     });
 
     it("toggles a card field or a function keeping the canonical order", () => {
