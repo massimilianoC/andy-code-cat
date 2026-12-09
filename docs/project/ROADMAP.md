@@ -399,7 +399,8 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
 - TODO (owner 2026-12-09): **monthly billing for first adopters** (no top-up yet): a statement per
   account and month closed from the ledger, postpaid/blocked spend modes, soft thresholds with
   50/80/100 % alerts. Proposal with owner decisions: [MONTHLY_BILLING_SPEC.md](../specs/MONTHLY_BILLING_SPEC.md)
-  (phases B1–B3; depends on the ledger gaps of the next item).
+  (phases B1–B3; depends on the ledger gaps of the next item). **B1 built 2026-12-09** (statements,
+  report page, CSV/Excel, admin Report costi; defaults in the spec §7); B2–B3 open.
 - TODO (owner 2026-12-08): **one modular prompt pipeline.** Measured in
   [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md): only the generation family uses the layer
   composer; classify, prefill, proposal, optimize, didactic, image prompts, enrichment and template

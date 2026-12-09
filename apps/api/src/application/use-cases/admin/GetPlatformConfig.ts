@@ -4,6 +4,7 @@ import { resolveMediaProviderPolicy } from "../../media/mediaProviderPolicy";
 import { resolvePublicSitesConfig } from "../../publish/publicSiteAddress";
 import { resolveBackgroundRunLimits } from "../../background/backgroundRunLimits";
 import { resolveAccessibilityPlatform } from "../../accessibility/accessibilitySettings";
+import { resolveCostStatementSettings } from "../../cost/statements/costStatementSettings";
 import {
     DEFAULT_PRODUCT_ATTACHMENT_POLICY,
     DEFAULT_PRODUCT_DOCUMENT_CONTEXT_POLICY,
@@ -113,6 +114,7 @@ export class GetPlatformConfig {
             mediaProviderPolicy: resolveMediaProviderPolicy(effective),
             backgroundRuns: resolveBackgroundRunLimits(effective),
             accessibility: resolveAccessibilityPlatform(effective),
+            costStatements: resolveCostStatementSettings(effective),
             updatedAt: effective.updatedAt.toISOString(),
             updatedByUserId: effective.updatedByUserId,
         };

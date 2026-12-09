@@ -19,6 +19,7 @@ export * from "./pipelineRun";
 export * from "./modelRouting";
 export * from "./promptExecution";
 export * from "./cost";
+export * from "./costStatement";
 export * from "./vibecore";
 export * from "./userTemplates";
 export * from "./datasets";

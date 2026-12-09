@@ -26,6 +26,7 @@ interface PlatformConfigDocument {
     mediaProviderPolicy?: PlatformConfig["mediaProviderPolicy"];
     backgroundRuns?: PlatformConfig["backgroundRuns"];
     accessibility?: PlatformConfig["accessibility"];
+    costStatements?: PlatformConfig["costStatements"];
 }
 
 function toEntity(doc: PlatformConfigDocument): PlatformConfig {
@@ -42,6 +43,7 @@ function toEntity(doc: PlatformConfigDocument): PlatformConfig {
         mediaProviderPolicy: doc.mediaProviderPolicy,
         backgroundRuns: doc.backgroundRuns,
         ...(doc.accessibility ? { accessibility: doc.accessibility } : {}),
+        ...(doc.costStatements ? { costStatements: doc.costStatements } : {}),
     };
 }
 
@@ -215,6 +217,9 @@ export class MongoPlatformConfigRepository implements PlatformConfigRepository {
         }
         if (input.accessibility !== undefined) {
             setFields.accessibility = { ...(existingDoc?.accessibility ?? {}), ...input.accessibility };
+        }
+        if (input.costStatements !== undefined) {
+            setFields.costStatements = { ...(existingDoc?.costStatements ?? {}), ...input.costStatements };
         }
         if (input.mediaProviderPolicy !== undefined) {
             setFields.mediaProviderPolicy = {

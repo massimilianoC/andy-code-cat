@@ -11,6 +11,7 @@ import {
     Mail,
     MessageSquareCode,
     Palette,
+    ReceiptText,
     Send,
     Server,
     Users,
@@ -34,6 +35,7 @@ export type AdminSectionKey =
     | "presets"
     | "settings"
     | "costs"
+    | "costReports"
     | "publishing"
     | "media"
     | "brand"
@@ -75,6 +77,7 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     { key: "presets", group: "ai", href: "/admin/presets", icon: LayoutTemplate, tile: TILE.orange },
     { key: "settings", group: "platform", href: "/admin/config", icon: Server, tile: TILE.slate },
     { key: "costs", group: "platform", href: "/admin/costs", icon: Euro, tile: TILE.amber },
+    { key: "costReports", group: "platform", href: "/admin/cost-reports", icon: ReceiptText, tile: TILE.amber },
     { key: "publishing", group: "platform", href: "/admin/publishing", icon: Send, tile: TILE.blue },
     { key: "media", group: "platform", href: "/admin/integrations", icon: KeyRound, tile: TILE.orange },
     { key: "brand", group: "platform", href: "/admin/brand", icon: Palette, tile: TILE.pink },

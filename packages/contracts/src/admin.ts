@@ -1,4 +1,5 @@
 import { accessibilityPlatformSchema, type AccessibilityPlatformSettings } from "./accessibility";
+import { costStatementSettingsSchema, type CostStatementSettings } from "./costStatement";
 import { z } from "zod";
 import { PUBLISH_URL_MODES, type PublishUrlMode } from "./publish";
 
@@ -150,6 +151,8 @@ export const setPlatformConfigSchema = z.object({
     backgroundRuns: backgroundRunLimitsSchema.partial().strict().optional(),
     /** Optional accessibility layer and visitor companion (ACCESSIBILITY_LAYER_SPEC.md); merged field by field. */
     accessibility: accessibilityPlatformSchema.partial().strict().optional(),
+    /** Monthly cost statements (MONTHLY_BILLING_SPEC.md B1): e-mail on close, off until a superadmin turns it on. */
+    costStatements: costStatementSettingsSchema.partial().strict().optional(),
     registrationOpen: z.boolean().optional(),
     emailVerificationRequired: z.boolean().optional(),
     defaultUserLimits: setUserLimitsSchema.optional(),
@@ -509,6 +512,7 @@ export interface PlatformConfigDto {
     updatedByUserId?: string;
     backgroundRuns: BackgroundRunLimitsDto;
     accessibility: AccessibilityPlatformSettings;
+    costStatements: CostStatementSettings;
     mediaProviderPolicy?: {
         stockImage: {
             primaryProvider: "pexels" | "pixabay" | "unsplash" | "loremflickr" | "picsum";

@@ -144,7 +144,7 @@ background on the row.
 | Accent | Value | Sections |
 |---|---|---|
 | sky | `#7dd3fc` | Info · Utenti · Email in uscita · Accesso (kiosk) |
-| amber | `#fbbf24` | Brief e stile · Costi e tariffe |
+| amber | `#fbbf24` | Brief e stile · Costi e tariffe · Report costi |
 | emerald | `#34d399` | Dati / Moduli · Progetti |
 | pink | `#f472b6` | Arcade · Prompt e pipeline · Brand · Esperienza (kiosk) |
 | violet | `#a78bfa` | Record · Modelli · Crea (kiosk) |
@@ -228,6 +228,7 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | `DataTable` | compact rows, chip filters, row ⋯ menu, export in a menu | `.tb` |
 | `SidePanel` | detail/editor of a row without leaving the table | admin/hub side panels |
 | `InfoPopover` | ⓘ technical details | `.det` |
+| `CostReportActions` + `CostStatementReport` | a monthly cost report's actions (↗ report in a new tab, CSV, Excel), the same in Consumi, the superadmin's Report costi and the report page; the printable report itself (`components/cost-reports/`, MONTHLY_BILLING_SPEC.md §8) | — |
 | `AndySprite` | mascot states: `idle` (lick paw, blink), `working` (typewriter) | `andy.js` |
 
 New UI that needs one of these uses it; new UI that needs something else adds it here first.
