@@ -8,7 +8,7 @@
  * - Its leaderboard is on when the published version declares one (artifactProfile capability
  *   `leaderboard`, §10.4); a version without a profile (written before the scanner) has none.
  */
-import type { KioskPublicDto, KioskPublicItemDto } from "@andy-code-cat/contracts";
+import type { KioskExperienceDto, KioskPublicDto, KioskPublicItemDto } from "@andy-code-cat/contracts";
 import type { Kiosk } from "../../domain/entities/Kiosk";
 import type { Project } from "../../domain/entities/Project";
 import type { SiteDeployment } from "../../domain/entities/SiteDeployment";
@@ -58,6 +58,20 @@ function activePalette(assets: readonly BrandAsset[]): string[] {
     return paletteColors(palette?.textValue);
 }
 
+/** What a guest's view shows and allows (KIOSK_MODE.md §12): the settings, never the caps. */
+export function kioskExperience(kiosk: Kiosk): KioskExperienceDto {
+    const { settings } = kiosk;
+    return {
+        view: settings.view,
+        guestCanSwitchView: settings.guestCanSwitchView,
+        cardFields: [...settings.cardFields],
+        functions: [...settings.functions],
+        createLabel: settings.createLabel,
+        guestCanCreate: kiosk.status === "active" && settings.access === "guests" && settings.functions.includes("create"),
+        generator: settings.generator,
+    };
+}
+
 export class ReadPublicKiosk {
     constructor(private readonly deps: ReadPublicKioskDependencies) { }
 
@@ -93,7 +107,7 @@ export class ReadPublicKiosk {
         const items = resolved
             .filter((item): item is PublicKioskItem => item !== null)
             .map((item) => this.toItemDto(item, config));
-        return { slug: kiosk.slug, title: kiosk.title, skin: kiosk.skin, theme: { colors }, items };
+        return { slug: slug, title: kiosk.title, skin: kiosk.skin, experience: kioskExperience(kiosk), theme: { colors }, items };
     }
 
     private toItemDto({ project, deployment, leaderboard }: PublicKioskItem, config: PublicSitesConfig): KioskPublicItemDto {

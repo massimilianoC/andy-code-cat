@@ -1,8 +1,8 @@
 import { ObjectId, type Collection, type UpdateFilter } from "mongodb";
-import type { KioskSkin, KioskStatus } from "@andy-code-cat/contracts";
+import { ARCADE_KIOSK_SETTINGS, DEFAULT_KIOSK_SETTINGS, kioskSettingsOf, type KioskSettings, type KioskSkin, type KioskStatus } from "@andy-code-cat/contracts";
 import { getDb } from "../db/mongo";
 import type { Kiosk } from "../../domain/entities/Kiosk";
-import type { CreateKioskRecord, KioskRepository } from "../../domain/repositories/KioskRepository";
+import type { CreateKioskRecord, KioskPatch, KioskRepository } from "../../domain/repositories/KioskRepository";
 import { isPublicSlugTaken, isSiteSlugHeld } from "./publicSlugNamespace";
 import { KIOSK_PROJECT, PROJECTS_COLLECTION } from "./projectKinds";
 
@@ -19,7 +19,11 @@ interface KioskProjectDocument {
     parentProjectId?: string;
     kind: "kiosk";
     kiosk: {
-        slug: string;
+        /** Absent until the kiosk has an address (Arcade starts without one). */
+        slug?: string;
+        isDefault?: boolean;
+        /** Stored as written; read through kioskSettingsOf, so missing or stale fields read as defaults. */
+        settings?: Partial<KioskSettings>;
         itemIds: string[];
         status: KioskStatus;
         skin: KioskSkin;
@@ -32,7 +36,9 @@ function toEntity(doc: KioskProjectDocument): Kiosk {
     return {
         id: doc._id.toHexString(),
         ownerUserId: doc.ownerUserId.toHexString(),
-        slug: doc.kiosk.slug,
+        slug: doc.kiosk.slug ?? null,
+        isDefault: doc.kiosk.isDefault === true,
+        settings: kioskSettingsOf(doc.kiosk.settings, doc.kiosk.isDefault ? ARCADE_KIOSK_SETTINGS : DEFAULT_KIOSK_SETTINGS),
         title: doc.name,
         itemIds: [...(doc.kiosk.itemIds ?? [])],
         guideProjectId: doc.parentProjectId ?? null,
@@ -68,9 +74,15 @@ export class MongoKioskRepository implements KioskRepository {
 
     /** Called once by the boot index step (infra/db/ensureDatabaseIndexes.ts). */
     async ensureIndexes(): Promise<void> {
-        await (await this.col()).createIndex(
+        const col = await this.col();
+        // Only kiosks with an address hold a slug: a kiosk without one (Arcade) indexes nothing.
+        await col.createIndex(
             { "kiosk.slug": 1 },
-            { name: "projects_kiosk_slug_unique", unique: true, partialFilterExpression: KIOSK_PROJECT },
+            { name: "projects_kiosk_slug_unique", unique: true, partialFilterExpression: { ...KIOSK_PROJECT, "kiosk.slug": { $type: "string" } } },
+        );
+        await col.createIndex(
+            { ownerUserId: 1 },
+            { name: "projects_kiosk_default_unique", unique: true, partialFilterExpression: { ...KIOSK_PROJECT, "kiosk.isDefault": true } },
         );
     }
 
@@ -85,7 +97,7 @@ export class MongoKioskRepository implements KioskRepository {
             name: input.title,
             createdAt: now,
             kind: "kiosk",
-            kiosk: { slug: input.slug, itemIds: [], status: "active", skin: "console", brand: "owner", updatedAt: now },
+            kiosk: { slug: input.slug, settings: { ...DEFAULT_KIOSK_SETTINGS }, itemIds: [], status: "active", skin: "console", brand: "owner", updatedAt: now },
         };
         await col.insertOne(doc).catch(rethrowSlugTaken);
         // A site that claimed the same name meanwhile keeps it: this kiosk backs off.
@@ -119,21 +131,50 @@ export class MongoKioskRepository implements KioskRepository {
         return docs.map(toEntity);
     }
 
+    async ensureDefault(ownerUserId: string, title: string): Promise<Kiosk> {
+        const owner = new ObjectId(ownerUserId);
+        const col = await this.col();
+        const filter = { ...KIOSK_PROJECT, ownerUserId: owner, "kiosk.isDefault": true };
+        const existing = await col.findOne(filter);
+        if (existing) return toEntity(existing);
+        const now = new Date();
+        try {
+            await col.insertOne({
+                _id: new ObjectId(),
+                ownerUserId: owner,
+                name: title,
+                createdAt: now,
+                kind: "kiosk",
+                kiosk: { isDefault: true, settings: { ...ARCADE_KIOSK_SETTINGS }, itemIds: [], status: "active", skin: "console", brand: "owner", updatedAt: now },
+            });
+        } catch (error) {
+            // A concurrent first call created it: read that one.
+            if ((error as { code?: number })?.code !== 11000) throw error;
+        }
+        const created = await col.findOne(filter);
+        if (!created) throw new Error("Default kiosk not found after creation");
+        return toEntity(created);
+    }
+
     async countByOwner(ownerUserId: string): Promise<number> {
         if (!ObjectId.isValid(ownerUserId)) return 0;
         return (await this.col()).countDocuments({ ...KIOSK_PROJECT, ownerUserId: new ObjectId(ownerUserId) });
     }
 
-    async update(id: string, ownerUserId: string, patch: Partial<Pick<Kiosk, "title" | "slug" | "itemIds" | "guideProjectId" | "status">>): Promise<Kiosk | null> {
+    async update(id: string, ownerUserId: string, patch: KioskPatch): Promise<Kiosk | null> {
         const filter = kioskFilter(id, ownerUserId);
         if (!filter) return null;
         const db = await getDb();
         const col = await this.col();
-        if (patch.slug !== undefined && await isPublicSlugTaken(db, patch.slug, { kioskId: id })) throw slugTaken();
+        if (typeof patch.slug === "string" && await isPublicSlugTaken(db, patch.slug, { kioskId: id })) throw slugTaken();
         const $set: Record<string, unknown> = { "kiosk.updatedAt": new Date() };
         const $unset: Record<string, ""> = {};
         if (patch.title !== undefined) $set.name = patch.title;
-        if (patch.slug !== undefined) $set["kiosk.slug"] = patch.slug;
+        if (typeof patch.slug === "string") $set["kiosk.slug"] = patch.slug;
+        else if (patch.slug === null) $unset["kiosk.slug"] = "";
+        for (const [key, value] of Object.entries(patch.settings ?? {})) {
+            if (value !== undefined) $set[`kiosk.settings.${key}`] = value;
+        }
         if (patch.itemIds !== undefined) $set["kiosk.itemIds"] = patch.itemIds;
         if (patch.status !== undefined) $set["kiosk.status"] = patch.status;
         if (patch.guideProjectId !== undefined) {
@@ -143,8 +184,8 @@ export class MongoKioskRepository implements KioskRepository {
         const update = Object.keys($unset).length > 0 ? { $set, $unset } : { $set };
         const before = await col.findOneAndUpdate(filter, update, { returnDocument: "before" }).catch(rethrowSlugTaken);
         if (!before) return null;
-        if (patch.slug !== undefined && patch.slug !== before.kiosk.slug && await isSiteSlugHeld(db, patch.slug)) {
-            await col.updateOne({ _id: before._id }, { $set: { "kiosk.slug": before.kiosk.slug } });
+        if (typeof patch.slug === "string" && patch.slug !== before.kiosk.slug && await isSiteSlugHeld(db, patch.slug)) {
+            await col.updateOne({ _id: before._id }, before.kiosk.slug ? { $set: { "kiosk.slug": before.kiosk.slug } } : { $unset: { "kiosk.slug": "" } });
             throw slugTaken();
         }
         const after = await col.findOne({ _id: before._id });

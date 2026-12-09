@@ -1,4 +1,4 @@
-import type { KioskSkin, KioskStatus } from "@andy-code-cat/contracts";
+import type { KioskSettings, KioskSkin, KioskStatus } from "@andy-code-cat/contracts";
 
 /**
  * A kiosk (docs/specs/KIOSK_MODE.md §5): a shelf of the owner's published projects at `/k/{slug}`.
@@ -11,8 +11,13 @@ import type { KioskSkin, KioskStatus } from "@andy-code-cat/contracts";
 export interface Kiosk {
     id: string;
     ownerUserId: string;
-    /** Shares the published-site slug namespace (§10.3): never the slug of a live site. */
-    slug: string;
+    /** Shares the published-site slug namespace (§10.3): never the slug of a live site. Null until
+     *  the owner gives the kiosk an address (Arcade starts without one, §12.8). */
+    slug: string | null;
+    /** The account's default kiosk, Arcade (§12.4): at most one per owner. */
+    isDefault: boolean;
+    /** View, functions, access, caps, button text and generator (§12); defaults filled on read. */
+    settings: KioskSettings;
     title: string;
     /** Project ids, in shelf order. */
     itemIds: string[];
