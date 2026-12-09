@@ -229,7 +229,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         return col;
     }
 
-    async create(tx: Omit<CostTransaction, "id" | "createdAt">): Promise<CostTransaction> {
+    async create(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Date }): Promise<CostTransaction> {
         const col = await this.col();
         // An attempt's row is stored under its attempt id: a second write of it is a duplicate key.
         const id = tx.attemptId ?? randomUUID();

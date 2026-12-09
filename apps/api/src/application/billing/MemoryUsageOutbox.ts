@@ -22,7 +22,7 @@ export class MemoryUsageOutbox implements UsageOutbox {
     }
 
     async spool(row: UsageAttemptRow): Promise<void> {
-        this.spooled.set(row.attemptId, row);
+        this.spooled.set(row.input.attemptId, row);
     }
 
     async drain(sink: UsageSink): Promise<number> {

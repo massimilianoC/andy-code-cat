@@ -20,7 +20,7 @@ export const testLedger: { rows: UsageAttemptRow[] } = { rows: [] };
 /** Idempotent on attemptId, like the real ledger. */
 export const testUsageSink: UsageSink = {
     async write(row) {
-        if (testLedger.rows.some((existing) => existing.attemptId === row.attemptId)) return;
+        if (testLedger.rows.some((existing) => existing.input.attemptId === row.input.attemptId)) return;
         testLedger.rows.push(row);
     },
 };

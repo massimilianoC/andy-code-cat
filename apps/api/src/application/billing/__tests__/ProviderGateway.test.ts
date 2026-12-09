@@ -1,4 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.hoisted(() => {
+    process.env.NODE_ENV = "test";
+    process.env.JWT_ACCESS_SECRET ??= "test-access-secret-min-32-chars-!!xyz";
+    process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret-min-32-chars-!!xy";
+    process.env.EXPORT_JWT_SECRET ??= "test-export-secret-min-32-chars-!!xyz";
+    process.env.MONGODB_URI ??= "mongodb://127.0.0.1:27017/placeholder";
+});
 import {
     ProviderGatewayService,
     configureProviderGateway,
@@ -79,7 +87,7 @@ function memorySink(): UsageSink & { rows: UsageAttemptRow[]; writes: number } {
         writes: 0,
         async write(row: UsageAttemptRow) {
             sink.writes += 1;
-            if (!sink.rows.some((existing) => existing.attemptId === row.attemptId)) sink.rows.push(row);
+            if (!sink.rows.some((existing) => existing.input.attemptId === row.input.attemptId)) sink.rows.push(row);
         },
     };
     return sink;
@@ -104,6 +112,14 @@ function setup(send: (request: ProviderTransportRequest) => Promise<ProviderTran
     return { gateway: new ProviderGatewayService(deps), sink, outbox, sent, deps };
 }
 
+/** The single (or first) row, with the attempt's identity lifted from its input for matching. */
+function first(rows: UsageAttemptRow[]) {
+    const row = rows[0];
+    if (!row) throw new Error("no ledger row written");
+    const { attemptId, outcome, actionId, providerRequestId } = row.input;
+    return { ...row, attemptId, outcome, actionId, providerRequestId };
+}
+
 const ZERO = { providerCostUsd: 0, providerCostEur: 0, infraCostEur: 0, platformMarkupEur: 0, totalEur: 0 };
 
 afterEach(() => {
@@ -124,12 +140,13 @@ describe("ProviderGateway.callJson — the outcome table", () => {
         expect(result.outcome).toBe("succeeded");
         expect(result.usage).toEqual({ promptTokens: 100, completionTokens: 50, totalTokens: 150 });
         expect(sink.rows).toHaveLength(1);
-        const row = sink.rows[0];
-        expect(row).toBe(result.priced);
+        const row = first(sink.rows);
+        expect(row.input).toBe(result.priced.input);
         expect(row.attemptId).toBe("attempt-1");
         expect(row.actionId).toBe("attempt-1");
         expect(row.providerRequestId).toBe("gen-123");
         expect(row.costBasis).toBe("provider");
+        expect(row.input.occurredAt).toEqual(new Date("2026-12-10T10:00:00Z"));
         const expected = price({ ...row.input });
         expect(row.totalEur).toBe(expected.totalEur);
         expect(row.providerCostUsd).toBe(0.002);
@@ -160,8 +177,8 @@ describe("ProviderGateway.callJson — the outcome table", () => {
             usage: { prompt_tokens: 1_000_000, completion_tokens: 0, total_tokens: 1_000_000 },
         }));
         await gateway.callJson(SILICONFLOW, REQUEST);
-        expect(sink.rows[0].costBasis).toBe("price-table");
-        expect(sink.rows[0].providerCostUsd).toBeCloseTo(0.25, 10);
+        expect(first(sink.rows).costBasis).toBe("price-table");
+        expect(first(sink.rows).providerCostUsd).toBeCloseTo(0.25, 10);
     });
 
     it("2xx without usage and an estimate fallback: priced as an estimate, as today", async () => {
@@ -169,7 +186,7 @@ describe("ProviderGateway.callJson — the outcome table", () => {
         await gateway.callJson(OPENROUTER, REQUEST, {
             pricing: { kind: "chat", usageFallback: { kind: "estimate", messages: [{ role: "user", content: "y".repeat(400) }] } },
         });
-        const row = sink.rows[0];
+        const row = first(sink.rows);
         expect(row.outcome).toBe("succeeded");
         expect(row.costBasis).toBe("estimate");
         expect(row.input.units?.totalTokens).toBeGreaterThan(0);
@@ -179,13 +196,13 @@ describe("ProviderGateway.callJson — the outcome table", () => {
     it("2xx, nothing priced, no usage reported: succeeded, basis unknown, zero amounts", async () => {
         const { gateway, sink } = setup(async () => jsonResponse(200, { choices: [{ message: { content: "" } }] }));
         await gateway.callJson(OPENROUTER, REQUEST);
-        expect(sink.rows[0]).toMatchObject({ outcome: "succeeded", costBasis: "unknown", ...ZERO });
+        expect(first(sink.rows)).toMatchObject({ outcome: "succeeded", costBasis: "unknown", ...ZERO });
     });
 
     it("2xx, nothing priced, usage reported as 0: succeeded, basis none, zero amounts", async () => {
         const { gateway, sink } = setup(async () => jsonResponse(200, { choices: [], usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 } }));
         await gateway.callJson(OPENROUTER, REQUEST, { pricing: { kind: "chat", usageFallback: { kind: "zero" } } });
-        expect(sink.rows[0]).toMatchObject({ outcome: "succeeded", costBasis: "none", ...ZERO });
+        expect(first(sink.rows)).toMatchObject({ outcome: "succeeded", costBasis: "none", ...ZERO });
     });
 
     it("non-2xx: failed, basis none, zero amounts — and the response passes through with ok:false", async () => {
@@ -193,8 +210,8 @@ describe("ProviderGateway.callJson — the outcome table", () => {
         const result = await gateway.callJson(OPENROUTER, REQUEST);
         expect(result).toMatchObject({ ok: false, status: 429, outcome: "failed", json: { error: { message: "rate limited" } } });
         expect(result.text).toContain("rate limited");
-        expect(sink.rows[0]).toMatchObject({ outcome: "failed", costBasis: "none", ...ZERO });
-        expect(sink.rows[0].input.meta).toMatchObject({ httpStatus: 429, errorKind: "http", provider: "openrouter" });
+        expect(first(sink.rows)).toMatchObject({ outcome: "failed", costBasis: "none", ...ZERO });
+        expect(first(sink.rows).input.meta).toMatchObject({ httpStatus: 429, errorKind: "http", provider: "openrouter" });
     });
 
     it("non-2xx with a non-JSON body: json undefined, text kept", async () => {
@@ -213,20 +230,20 @@ describe("ProviderGateway.callJson — the outcome table", () => {
             rowsWhenThrown = sink.rows.length;
         });
         expect(rowsWhenThrown).toBe(1);
-        expect(sink.rows[0]).toMatchObject({ outcome: "failed", costBasis: "none", ...ZERO });
-        expect(sink.rows[0].input.meta).toMatchObject({ errorKind: "network" });
+        expect(first(sink.rows)).toMatchObject({ outcome: "failed", costBasis: "none", ...ZERO });
+        expect(first(sink.rows).input.meta).toMatchObject({ errorKind: "network" });
     });
 
     it("abort or timeout before the response: interrupted/unknown row written, then the error is rethrown", async () => {
         const { gateway, sink } = setup(async () => { throw abortError(); });
         await expect(gateway.callJson(OPENROUTER, REQUEST)).rejects.toThrow("aborted");
-        expect(sink.rows[0]).toMatchObject({ outcome: "interrupted", costBasis: "unknown", ...ZERO });
+        expect(first(sink.rows)).toMatchObject({ outcome: "interrupted", costBasis: "unknown", ...ZERO });
 
         const timeout = new Error("timed out");
         timeout.name = "TimeoutError";
         const second = setup(async () => { throw timeout; });
         await expect(second.gateway.callJson(OPENROUTER, REQUEST)).rejects.toBe(timeout);
-        expect(second.sink.rows[0]).toMatchObject({ outcome: "interrupted", costBasis: "unknown" });
+        expect(first(second.sink.rows)).toMatchObject({ outcome: "interrupted", costBasis: "unknown" });
     });
 
     it("2xx whose body breaks off: interrupted, priced on the fallback, error rethrown", async () => {
@@ -235,8 +252,8 @@ describe("ProviderGateway.callJson — the outcome table", () => {
         await expect(gateway.callJson(OPENROUTER, REQUEST, {
             pricing: { kind: "chat", usageFallback: { kind: "estimate", messages: [{ role: "user", content: "z".repeat(800) }] } },
         })).rejects.toThrow("terminated");
-        expect(sink.rows[0]).toMatchObject({ outcome: "interrupted", costBasis: "estimate" });
-        expect(sink.rows[0].input.meta).toMatchObject({ interrupted: true, errorKind: "read-error" });
+        expect(first(sink.rows)).toMatchObject({ outcome: "interrupted", costBasis: "estimate" });
+        expect(first(sink.rows).input.meta).toMatchObject({ interrupted: true, errorKind: "read-error" });
     });
 
     it("image pricing: the per-image price table, units imageCount", async () => {
@@ -246,7 +263,7 @@ describe("ProviderGateway.callJson — the outcome table", () => {
             REQUEST,
             { pricing: { kind: "image", images: 1 }, describe: (json) => ({ imageCount: (json as { data: unknown[] }).data.length }) },
         );
-        const row = sink.rows[0];
+        const row = first(sink.rows);
         expect(row).toMatchObject({ outcome: "succeeded", costBasis: "price-table", providerCostUsd: 0.0014, providerRequestId: "sf-1" });
         expect(row.input.units).toEqual({ imageCount: 1 });
         expect(row.input.meta).toMatchObject({ imageCount: 1, httpStatus: 200 });
@@ -259,8 +276,8 @@ describe("ProviderGateway.recordRejection", () => {
         const { gateway, sink, outbox } = setup(send);
         await gateway.recordRejection(OPENROUTER, "kiosk cap reached");
         expect(send).not.toHaveBeenCalled();
-        expect(sink.rows[0]).toMatchObject({ outcome: "rejected", costBasis: "none", ...ZERO });
-        expect(sink.rows[0].input.meta).toMatchObject({ rejectionReason: "kiosk cap reached" });
+        expect(first(sink.rows)).toMatchObject({ outcome: "rejected", costBasis: "none", ...ZERO });
+        expect(first(sink.rows).input.meta).toMatchObject({ rejectionReason: "kiosk cap reached" });
         expect(outbox.markers.size).toBe(0);
     });
 });
@@ -294,7 +311,7 @@ describe("ProviderGateway.callStream — the outcome table", () => {
             providerRequestId: "gen-9",
             usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
         });
-        const row = sink.rows[0];
+        const row = first(sink.rows);
         expect(row).toMatchObject({ outcome: "succeeded", costBasis: "provider", providerCostUsd: 0.0004, providerRequestId: "gen-9" });
         expect(row.input.meta).toMatchObject({ streaming: true, finishReason: "stop", httpStatus: 200 });
         expect(row.input.meta).not.toHaveProperty("interrupted");
@@ -310,9 +327,9 @@ describe("ProviderGateway.callStream — the outcome table", () => {
         expect(result.kind).toBe("stopped");
         expect(result.outcome).toBe("interrupted");
         expect(result.content).toBe("Hello ");
-        expect(sink.rows[0]).toMatchObject({ outcome: "interrupted", costBasis: "estimate" });
-        expect(sink.rows[0].totalEur).toBeGreaterThan(0);
-        expect(sink.rows[0].input.meta).toMatchObject({ interrupted: true, finishReason: "interrupted", streaming: true });
+        expect(first(sink.rows)).toMatchObject({ outcome: "interrupted", costBasis: "estimate" });
+        expect(first(sink.rows).totalEur).toBeGreaterThan(0);
+        expect(first(sink.rows).input.meta).toMatchObject({ interrupted: true, finishReason: "interrupted", streaming: true });
     });
 
     it("read error after data: kind read-error, interrupted, never throws", async () => {
@@ -322,15 +339,15 @@ describe("ProviderGateway.callStream — the outcome table", () => {
         if (result.kind === "read-error") expect((result.error as Error).message).toBe("socket hang up");
         expect(result.content).toBe("Hello ");
         // No usage arrived and the fallback is zero: nothing can be priced.
-        expect(sink.rows[0]).toMatchObject({ outcome: "interrupted", costBasis: "unknown", ...ZERO });
-        expect(sink.rows[0].input.meta).toMatchObject({ errorKind: "read-error", interrupted: true });
+        expect(first(sink.rows)).toMatchObject({ outcome: "interrupted", costBasis: "unknown", ...ZERO });
+        expect(first(sink.rows).input.meta).toMatchObject({ errorKind: "read-error", interrupted: true });
     });
 
     it("abort mid-stream: kind stopped, interrupted", async () => {
         const { gateway, sink } = setup(async () => sseResponse(chunks, { failAfter: 3, error: abortError() }));
         const result = await gateway.callStream(OPENROUTER, REQUEST, {});
         expect(result.kind).toBe("stopped");
-        expect(sink.rows[0].outcome).toBe("interrupted");
+        expect(first(sink.rows).outcome).toBe("interrupted");
     });
 
     it("non-2xx: kind http-error with the body, failed/none", async () => {
@@ -338,7 +355,7 @@ describe("ProviderGateway.callStream — the outcome table", () => {
         const { gateway, sink } = setup(async () => response);
         const result = await gateway.callStream(OPENROUTER, REQUEST, {});
         expect(result).toMatchObject({ kind: "http-error", status: 503, errorBody: "overloaded", outcome: "failed" });
-        expect(sink.rows[0]).toMatchObject({ outcome: "failed", costBasis: "none", ...ZERO });
+        expect(first(sink.rows)).toMatchObject({ outcome: "failed", costBasis: "none", ...ZERO });
     });
 
     it("abort before the response: kind aborted-before-response, interrupted/unknown", async () => {
@@ -349,9 +366,9 @@ describe("ProviderGateway.callStream — the outcome table", () => {
             return sseResponse(chunks);
         });
         const result = await gateway.callStream(OPENROUTER, { ...REQUEST, signal: controller.signal }, {});
-        expect(sent[0].signal?.aborted).toBe(true);
+        expect(sent[0]!.signal?.aborted).toBe(true);
         expect(result.kind).toBe("aborted-before-response");
-        expect(sink.rows[0]).toMatchObject({ outcome: "interrupted", costBasis: "unknown", ...ZERO });
+        expect(first(sink.rows)).toMatchObject({ outcome: "interrupted", costBasis: "unknown", ...ZERO });
     });
 
     it("connect timeout: the call is aborted and recorded as interrupted/unknown", async () => {
@@ -360,14 +377,14 @@ describe("ProviderGateway.callStream — the outcome table", () => {
         }));
         const result = await gateway.callStream(OPENROUTER, REQUEST, {}, { connectTimeoutMs: 5 });
         expect(result.kind).toBe("aborted-before-response");
-        expect(sink.rows[0]).toMatchObject({ outcome: "interrupted", costBasis: "unknown" });
+        expect(first(sink.rows)).toMatchObject({ outcome: "interrupted", costBasis: "unknown" });
     });
 
     it("network error before the response: failed/none row written, then rethrown", async () => {
         const failure = new TypeError("fetch failed");
         const { gateway, sink } = setup(async () => { throw failure; });
         await expect(gateway.callStream(OPENROUTER, REQUEST, {})).rejects.toBe(failure);
-        expect(sink.rows[0]).toMatchObject({ outcome: "failed", costBasis: "none" });
+        expect(first(sink.rows)).toMatchObject({ outcome: "failed", costBasis: "none" });
     });
 });
 
@@ -442,7 +459,7 @@ describe("ProviderGateway — ledger write, spool and markers", () => {
 
         failing = false;
         expect(await gateway.drainSpool()).toBe(1);
-        expect(sink.rows.map((row) => row.attemptId)).toEqual(["attempt-1"]);
+        expect(sink.rows.map((row) => row.input.attemptId)).toEqual(["attempt-1"]);
         expect(outbox.spooled.size).toBe(0);
     });
 
@@ -493,7 +510,7 @@ describe("ProviderGateway — ledger write, spool and markers", () => {
         const outbox = new MemoryUsageOutbox();
         const { gateway, sink } = setup(ok, { outbox });
         await gateway.callJson(OPENROUTER, REQUEST);
-        await outbox.spool(sink.rows[0]);
+        await outbox.spool(first(sink.rows)!);
         await gateway.drainSpool();
         expect(sink.writes).toBe(2);
         expect(sink.rows).toHaveLength(1);
@@ -508,8 +525,8 @@ describe("ProviderGateway — attribution and request body", () => {
         await gateway.callJson({ ...OPENROUTER, actionId: "action-explicit", retryOf: "attempt-0" }, REQUEST);
         await runWithCostAttribution({ kioskId: "k", actionId: "action-als" } as Parameters<typeof runWithCostAttribution>[0], () => gateway.callJson(OPENROUTER, REQUEST));
         await gateway.callJson(OPENROUTER, REQUEST);
-        expect(sink.rows.map((row) => row.actionId)).toEqual(["action-explicit", "action-als", "attempt-3"]);
-        expect(sink.rows[0].input.meta).toMatchObject({ retryOf: "attempt-0" });
+        expect(sink.rows.map((row) => row.input.actionId)).toEqual(["action-explicit", "action-als", "attempt-3"]);
+        expect(first(sink.rows).input.meta).toMatchObject({ retryOf: "attempt-0" });
     });
 
     it("the flag adds usage:{include:true} for OpenRouter only, keeping what the body had", async () => {
@@ -517,15 +534,15 @@ describe("ProviderGateway — attribution and request body", () => {
         await on.gateway.callJson(OPENROUTER, { ...REQUEST, body: { model: "m", usage: { foo: 1 } } });
         await on.gateway.callJson(SILICONFLOW, REQUEST);
         await on.gateway.callStream(OPENROUTER, REQUEST, {}).catch(() => undefined);
-        expect(JSON.parse(on.sent[0].body)).toEqual({ model: "m", usage: { foo: 1, include: true } });
-        expect(JSON.parse(on.sent[1].body)).toEqual(REQUEST.body);
-        expect(JSON.parse(on.sent[2].body).usage).toEqual({ include: true });
+        expect(JSON.parse(on.sent[0]!.body)).toEqual({ model: "m", usage: { foo: 1, include: true } });
+        expect(JSON.parse(on.sent[1]!.body)).toEqual(REQUEST.body);
+        expect(JSON.parse(on.sent[2]!.body).usage).toEqual({ include: true });
 
         const off = setup(ok);
         await off.gateway.callJson(OPENROUTER, REQUEST);
-        expect(JSON.parse(off.sent[0].body)).toEqual(REQUEST.body);
-        expect(on.sent[0].endpoint).toBe(REQUEST.endpoint);
-        expect(on.sent[0].headers).toEqual(REQUEST.headers);
+        expect(JSON.parse(off.sent[0]!.body)).toEqual(REQUEST.body);
+        expect(on.sent[0]!.endpoint).toBe(REQUEST.endpoint);
+        expect(on.sent[0]!.headers).toEqual(REQUEST.headers);
     });
 });
 
@@ -542,7 +559,7 @@ describe("providerGateway() in a unit test file", () => {
             expect(fetchStub).toHaveBeenCalledOnce();
             expect(result.ok).toBe(true);
             expect(testLedger.rows).toHaveLength(1);
-            expect(testLedger.rows[0]).toMatchObject({ attemptId: result.attemptId, costBasis: "provider", providerCostUsd: 0.01 });
+            expect(first(testLedger.rows)).toMatchObject({ attemptId: result.attemptId, costBasis: "provider", providerCostUsd: 0.01 });
         } finally {
             vi.unstubAllGlobals();
         }

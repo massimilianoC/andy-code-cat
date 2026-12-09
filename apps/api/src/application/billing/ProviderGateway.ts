@@ -29,30 +29,24 @@ import { currentCostAttribution } from "../cost/costAttribution";
 import { readProviderCost, type LlmTokenUsage, type ProviderCost } from "../cost/resolveLlmCallCost";
 import { resolveUsageWithFallback, type LlmMessage } from "../llm/llmMessageBuilder";
 import { getSiliconFlowPrice } from "../llm/siliconflowPricing";
-import type { CostSourceRef, ResourceType } from "../../domain/entities/CostTransaction";
+import type { AttemptOutcome, CostSourceRef, ResourceType } from "../../domain/entities/CostTransaction";
 import type { ProviderTransport } from "../../domain/billing/ports/ProviderTransport";
 import type { AttemptMarker, UsageOutbox } from "../../domain/billing/ports/UsageOutbox";
-import type {
-    AttemptCostBasis,
-    AttemptOutcome,
-    UsageAttemptInput,
-    UsageAttemptRow,
-    UsageSink,
-} from "../../domain/billing/ports/UsageSink";
+import type { UsageAttemptInput, UsageAttemptRow, UsageSink } from "../../domain/billing/ports/UsageSink";
 import { isAbortError, readChatCompletionStream } from "./chatCompletionStream";
 import { costLedgerUsageSink } from "./costLedgerUsageSink";
 import { fetchProviderTransport } from "./fetchProviderTransport";
 import { MemoryUsageOutbox } from "./MemoryUsageOutbox";
 import { providerGatewayDefaults } from "./providerGatewayDefaults";
 
-export type { AttemptOutcome } from "../../domain/billing/ports/UsageSink";
+export type { AttemptOutcome } from "../../domain/entities/CostTransaction";
 
-/** A priced attempt: a cost-service `PricedCost` plus the attempt's identity and outcome. */
+/** A priced attempt: a cost-service `PricedCost` whose input carries the attempt's identity and outcome. */
 export type PricedAttempt = UsageAttemptRow;
 
-// An attempt row is something the cost service can record: its input is a RecordCostInput.
-const _rowIsRecordable: UsageAttemptInput extends RecordCostInput ? true : never = true;
-void _rowIsRecordable;
+// A priced attempt is a PricedCost: `costEstimateOf` and `recordAttempt` take it as it is.
+const _attemptIsPricedCost: PricedAttempt extends PricedCost ? true : never = true;
+void _attemptIsPricedCost;
 
 export interface ProviderCallContext {
     /** The account that pays: the project's owner. */
@@ -503,7 +497,13 @@ export class ProviderGatewayService implements ProviderGateway {
 
     // ── pricing ───────────────────────────────────────────────────────────────
 
-    private input(attempt: Attempt, observed: ObservedMeta, cost: Pick<RecordCostInput, "providerCostUsd" | "providerCostSource" | "units">): RecordCostInput {
+    private input(
+        attempt: Attempt,
+        outcome: AttemptOutcome,
+        observed: ObservedMeta,
+        cost: Pick<RecordCostInput, "providerCostUsd" | "providerCostSource" | "units" | "forcedBasis">,
+        providerRequestId?: string,
+    ): UsageAttemptInput {
         const { ctx } = attempt;
         return {
             userId: ctx.userId,
@@ -521,35 +521,21 @@ export class ProviderGatewayService implements ProviderGateway {
                 ...(ctx.retryOf ? { retryOf: ctx.retryOf } : {}),
                 ...definedEntries(observed),
             },
-        };
-    }
-
-    private row(attempt: Attempt, outcome: AttemptOutcome, priced: PricedCost, providerRequestId?: string): PricedAttempt {
-        return {
-            ...priced,
             attemptId: attempt.attemptId,
             outcome,
             actionId: attempt.actionId,
             ...(providerRequestId ? { providerRequestId } : {}),
+            occurredAt: this.deps.now(),
         };
     }
 
-    /** A row whose amounts are all zero: the rates are snapshotted, nothing is charged. */
-    private zeroRow(attempt: Attempt, outcome: AttemptOutcome, basis: AttemptCostBasis, input: RecordCostInput, providerRequestId?: string): PricedAttempt {
-        const priced = this.deps.price(input);
-        return {
-            ...this.row(attempt, outcome, priced, providerRequestId),
-            costBasis: basis,
-            providerCostUsd: 0,
-            providerCostEur: 0,
-            infraCostEur: 0,
-            platformMarkupEur: 0,
-            totalEur: 0,
-        };
+    /** Priced by the cost service, unchanged; a forced basis prices every amount at zero. */
+    private row(input: UsageAttemptInput): PricedAttempt {
+        return { ...this.deps.price(input), input };
     }
 
     private unpricedRow(attempt: Attempt, outcome: AttemptOutcome, basis: "none" | "unknown", observed: ObservedMeta, providerRequestId?: string): PricedAttempt {
-        return this.zeroRow(attempt, outcome, basis, this.input(attempt, observed, {}), providerRequestId);
+        return this.row(this.input(attempt, outcome, observed, { forcedBasis: basis }, providerRequestId));
     }
 
     private priceTokens(attempt: Attempt, args: {
@@ -570,14 +556,15 @@ export class ProviderGatewayService implements ProviderGateway {
             usage,
             explicitCostUsd: args.explicitCostUsd,
         });
-        const input = this.input(attempt, args.meta, {
+        // Nothing priced and nothing consumed: "none" when the provider said zero, "unknown" when it
+        // said nothing. A price-table figure computed from zero tokens prices nothing either; a
+        // cost the provider itself reported (even 0) is its claim and stands.
+        const unpriced = usage.totalTokens <= 0 && (!cost || cost.source === "price-table");
+        return this.row(this.input(attempt, args.outcome, args.meta, {
             ...this.costFields(cost),
             units: { promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, totalTokens: usage.totalTokens },
-        });
-        if (!cost && usage.totalTokens <= 0) {
-            return this.zeroRow(attempt, args.outcome, args.reported ? "none" : "unknown", input, args.providerRequestId);
-        }
-        return this.row(attempt, args.outcome, this.deps.price(input), args.providerRequestId);
+            ...(unpriced ? { forcedBasis: args.reported ? "none" as const : "unknown" as const } : {}),
+        }, args.providerRequestId));
     }
 
     private priceImage(
@@ -599,9 +586,11 @@ export class ProviderGatewayService implements ProviderGateway {
             const price = getSiliconFlowPrice(attempt.ctx.model);
             if (price?.priceUnit === "per_image") cost = { usd: price.input * images, source: "price-table" };
         }
-        const input = this.input(attempt, observed, { ...this.costFields(cost), units: { imageCount: images } });
-        if (!cost && images <= 0) return this.zeroRow(attempt, outcome, "none", input, providerRequestId);
-        return this.row(attempt, outcome, this.deps.price(input), providerRequestId);
+        return this.row(this.input(attempt, outcome, observed, {
+            ...this.costFields(cost),
+            units: { imageCount: images },
+            ...(!cost && images <= 0 ? { forcedBasis: "none" as const } : {}),
+        }, providerRequestId));
     }
 
     private costFields(cost: ProviderCost | undefined): Pick<RecordCostInput, "providerCostUsd" | "providerCostSource"> {
@@ -628,9 +617,9 @@ export class ProviderGatewayService implements ProviderGateway {
         let safe = false;
         try {
             safe = await withDeadline(this.deps.sink.write(row), this.deps.ledgerDeadlineMs) === "done";
-            if (!safe) console.warn("[ProviderGateway] ledger write past its deadline, spooled", { attemptId: row.attemptId });
+            if (!safe) console.warn("[ProviderGateway] ledger write past its deadline, spooled", { attemptId: row.input.attemptId });
         } catch (error) {
-            console.error("[ProviderGateway] ledger write failed, spooled", { attemptId: row.attemptId, error: errorMessage(error) });
+            console.error("[ProviderGateway] ledger write failed, spooled", { attemptId: row.input.attemptId, error: errorMessage(error) });
         }
         if (!safe) {
             try {
@@ -638,7 +627,7 @@ export class ProviderGatewayService implements ProviderGateway {
                 safe = true;
             } catch (error) {
                 console.error("[ProviderGateway] spool write failed; the marker stays for the reconciler", {
-                    attemptId: row.attemptId,
+                    attemptId: row.input.attemptId,
                     totalEur: row.totalEur,
                     error: errorMessage(error),
                 });
@@ -646,9 +635,9 @@ export class ProviderGatewayService implements ProviderGateway {
         }
         if (!safe) return;
         try {
-            await withDeadline(this.deps.outbox.settle(row.attemptId), this.deps.ledgerDeadlineMs);
+            await withDeadline(this.deps.outbox.settle(row.input.attemptId), this.deps.ledgerDeadlineMs);
         } catch (error) {
-            console.warn("[ProviderGateway] attempt marker not settled", { attemptId: row.attemptId, error: errorMessage(error) });
+            console.warn("[ProviderGateway] attempt marker not settled", { attemptId: row.input.attemptId, error: errorMessage(error) });
         }
     }
 }

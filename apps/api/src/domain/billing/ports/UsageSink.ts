@@ -8,6 +8,7 @@
  */
 
 import type {
+    AttemptOutcome,
     CostBasis,
     CostRatesSnapshot,
     CostSourceRef,
@@ -15,17 +16,7 @@ import type {
     ResourceType,
 } from "../../entities/CostTransaction";
 
-/** What happened to an attempt. Absent on rows written before C0 (read as succeeded). */
-export type AttemptOutcome = "succeeded" | "failed" | "interrupted" | "rejected";
-
-/**
- * How the row's amount was obtained. Beyond the priced bases: `none` — nothing was consumed or
- * charged (a refused request, a provider error); `unknown` — the attempt may have cost something
- * nobody reported (an abort before the response). Both carry zero amounts.
- */
-export type AttemptCostBasis = CostBasis | "unknown" | "none";
-
-/** The attempt as the ledger knows it before pricing: same shape as the cost service's input. */
+/** The attempt as the ledger knows it before pricing: the cost service's input, identity included. */
 export interface UsageAttemptInput {
     userId: string;
     projectId: string;
@@ -35,13 +26,10 @@ export interface UsageAttemptInput {
     resourceSubtype?: string;
     providerCostUsd?: number;
     providerCostSource?: "provider" | "price-table";
+    forcedBasis?: "none" | "unknown";
     units?: CostUnits;
     sourceRef?: CostSourceRef;
     meta?: Record<string, unknown>;
-}
-
-/** One attempt priced: exactly what its ledger row says. */
-export interface UsageAttemptRow {
     /** Chosen by the gateway before the call; the row's identity. */
     attemptId: string;
     outcome: AttemptOutcome;
@@ -49,8 +37,14 @@ export interface UsageAttemptRow {
     actionId: string;
     /** The provider's own id for the call (OpenRouter `gen-…`, SiliconFlow `id`). */
     providerRequestId?: string;
+    /** When the attempt happened: the row's time, kept on a replay. */
+    occurredAt?: Date;
+}
+
+/** One attempt priced: exactly what its ledger row says. */
+export interface UsageAttemptRow {
     input: UsageAttemptInput;
-    costBasis: AttemptCostBasis;
+    costBasis: CostBasis;
     providerCostUsd: number;
     providerCostEur: number;
     infraCostEur: number;
@@ -60,6 +54,6 @@ export interface UsageAttemptRow {
 }
 
 export interface UsageSink {
-    /** Writes the attempt's row; resolves once it is stored. Idempotent on `attemptId`. */
+    /** Writes the attempt's row; resolves once it is stored, rejects when it is not. Idempotent on `input.attemptId`. */
     write(row: UsageAttemptRow): Promise<void>;
 }

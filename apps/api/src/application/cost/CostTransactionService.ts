@@ -76,6 +76,11 @@ export interface RecordCostInput {
     actionId?: string;
     /** The provider's own id of the request. */
     providerRequestId?: string;
+    /**
+     * When the attempt happened; the row's `createdAt` (now when absent). Set by the gateway so a
+     * row replayed from the outbox spool keeps its time instead of taking the replay's.
+     */
+    occurredAt?: Date;
 }
 
 /** A call priced: exactly what its ledger row says. */
@@ -382,6 +387,7 @@ export class CostTransactionService {
             sourceRef: input.sourceRef ?? {},
             meta: input.meta ?? {},
             status: "settled",
+            ...(input.occurredAt ? { createdAt: input.occurredAt } : {}),
         });
     }
 }

@@ -133,7 +133,8 @@ export interface ICostTransactionRepository {
      * Writes one row. A row with an `attemptId` is stored under that id: writing the same attempt
      * again writes nothing and returns the row already there.
      */
-    create(tx: Omit<CostTransaction, "id" | "createdAt">): Promise<CostTransaction>;
+    /** `createdAt` defaults to now; an attempt replayed from the outbox keeps the time it happened. */
+    create(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Date }): Promise<CostTransaction>;
     findById(id: string): Promise<CostTransaction | null>;
     findBySourceRef(ref: Partial<CostSourceRef>): Promise<CostTransaction[]>;
 
