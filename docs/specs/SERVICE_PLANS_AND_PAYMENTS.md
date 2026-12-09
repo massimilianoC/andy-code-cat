@@ -5,6 +5,11 @@ subscriptions that include credit as a later option (§0 points 4–6, §4.0, ma
 **the credit is a prepaid service credit, not resold AI cost** (§0 points 7–9, owner, 2026-12-09).
 **SP1 built 2026-12-09** (§2.6 "SP1 as built"); SP2–SP6 are not built. §1 describes the code as it was
 before SP1.
+**Superseded in part (owner, 2026-12-09, late):** wallet, top-ups, auto-recharge, subscriptions, the
+rate card and the credit ledger move into a **shared payments service ("pay")** used by Andy and the
+sibling product. Its standard (v0.1) is kept in a private repository. §4.0's in-house `credit_lots`/`credit_holds`, the shared
+credit-ledger package (§0.7) and SP4a–SP4d below are replaced by **SP4-pay** (§11): Andy becomes a
+client of pay and never touches cards, charges or prices. SP1–SP3, SP5, SP6 stand.
 **Risk tier:** critical (authentication, account security, payments, secrets, paid provider calls;
 AGENTS.md "Proportional Spec-First Delivery").
 **Takes over:** the plan and limit enforcement left open in [SUPER_ADMIN_SPEC.md](SUPER_ADMIN_SPEC.md)
@@ -1198,3 +1203,73 @@ invoicing API (Fatture in Cloud or Aruba, to be chosen).
   [Agenzia delle Entrate, answer 96/2018](https://agenziaentrate.gov.it/portale/documents/20143/307263/Interpello+96+2018_Risposta+n+96+del+2018.pdf/aa84f5b1-5ed0-1f07-a697-e4c816e3cf4d),
   [vouchers, DPR 633/72 art. 6-ter](https://www.brocardi.it/testo-unico-iva/titolo-i/art6ter.html),
   [AGCM notice on surcharges](https://agcm.it/dotcmsdoc/allegati-news/avviso_credit_card_surcharge.pdf).
+
+
+## 11. Andy as a client of the shared payments service (SP4-pay, owner 2026-12-09)
+
+**Decided:**
+- **Stripe** collects the money. **pay** (an in-house service in front of the ledger) is the only API
+  the apps call; the ledger behind it is Lago, with an in-house Postgres ledger as plan B. Andy does not
+  see which one is used.
+- **Top-ups** of 5, 10, 20, 50 and 100 €, the same for both products.
+- **Auto-recharge** is optional, handled only by Stripe through pay, never on by default, and only
+  after a first manual top-up. **Subscriptions** come in pay v1.
+- **Rate card only in pay.** Andy sends real provider cost and never computes prices; customers see
+  service credits ("servizio con crediti prepagati inclusi", never "crediti AI").
+
+**The credit rule (owner): light on Andy's pipeline.**
+1. **At the start of a paid user action** Andy calls `access` with an optional estimate from history
+   (feature × model × account averages from the cost ledger).
+   - The estimate is **only a warning** (`estimate_exceeds_balance`): the action starts anyway.
+   - The action is refused only when the balance is ≤ 0, the account is blocked, a cap is reached
+     (per account per day, per user or kiosk guest, per minute, or the concurrent actions), the
+     feature is suspended, or pay is unreachable.
+   - `access` returns the action's **budget**.
+2. **Live meter.** During the action Andy computes the running cost from the streamed tokens: the
+   proportional calculation the cost ledger does today after each call, done at runtime. No `max_tokens`
+   or image limit is imposed for billing's sake.
+3. **Warning at a high % of the budget, then stop.** At "budget − safety margin" (about one typical
+   call) Andy interrupts the generation cleanly: the partial result is kept as a draft and the
+   customer is told why. The overshoot is a few cents at most, within pay's per-account negative
+   floor. While the balance is negative, new actions are refused.
+4. **On screen:** the live cost of the running action, as a metric.
+5. **Events at the end:** one event per ledger row, carrying the CloudEvents usage type and:
+   - `id` = the cost-transaction id, so the events are idempotent;
+   - `cost_basis` (provider, price-table or estimate);
+   - `charge: false` for costs Andy decides not to bill, such as a failed run;
+   - `dimensions` `project` and `kiosk`.
+
+   Events are sent through an outbox, resent with the same id.
+6. **pay unreachable mid-action:** the action finishes on the budget it started with.
+
+**What Andy keeps:**
+- the cost ledger, with per-project detail for the Hub Costi and the monthly statements;
+- the caps it shows;
+- `PAY_MODE`: `hosted` on the owner's instances, `self` on a customer's own pay, and `off` on
+  open-source installs, which never depend on pay.
+
+**The beta** uses a test key: Stripe test mode, never real money.
+
+**Features** (the standard's Appendix A):
+- with model cost: `site.create`, `site.edit`, `site.proposal`, `media.image`, `seo.metadata`,
+  `kiosk.guest_create`, `kiosk.guest_edit`, `data.extract`;
+- daily: `hosting.site`;
+- quota only: `email.send`;
+- entitlements: `site.publish`, `address.dedicated`, `storage.mb`.
+
+**Webhooks to handle:**
+- credits granted, low balance, depleted, grant expired, refunded;
+- auto-recharge succeeded, requires action, failed;
+- account unlinked and account closed.
+
+Each is shown in the bell and in the Account Hub's "Piano e crediti"
+([ACCOUNT_HUB_AND_PROJECT_TREE.md](ACCOUNT_HUB_AND_PROJECT_TREE.md)).
+
+**Phase SP4-pay (after the staging stack and AH1), about 5–7 days:**
+- a `PayClient` port with an adapter and a no-op adapter for `off`;
+- the gate at the head of each paid use case, the single place where the paid-call gate of SP3
+  already sits;
+- the live meter in the LLM call wrapper, with stop and warning;
+- the outbox of usage events;
+- the webhook endpoint, which checks the Standard Webhooks signature;
+- the "Piano e crediti" section, with the checkout link from pay.
