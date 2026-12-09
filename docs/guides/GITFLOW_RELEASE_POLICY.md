@@ -64,9 +64,13 @@ This avoids breaking npm parsing rules, because zero-padded numeric identifiers 
    - documentation adjustments
    - release notes
    - final config alignment
-4. Merge the release branch into `main`.
-5. Tag the merge commit on `main` with the same release identifier.
-6. Merge the same release branch back into `develop` so stabilization fixes are preserved.
+4. **Staging gate:** deploy the release branch to the staging instance and run the smoke checklist
+   (see "Staging Before Production" below). Fixes found there land on the release branch and are
+   deployed to staging again.
+5. Merge the release branch into `main`.
+6. Tag the merge commit on `main` with the same release identifier.
+7. Merge the same release branch back into `develop` so stabilization fixes are preserved.
+8. Deploy the tagged release to production — the same source that passed staging.
 
 ### Hotfix flow
 
@@ -75,6 +79,28 @@ This avoids breaking npm parsing rules, because zero-padded numeric identifiers 
 3. Merge into `main`.
 4. Tag a new release version if the fix is published.
 5. Merge the same hotfix back into `develop`.
+
+## Staging Before Production
+
+Owner decision, 2026-12-09. A hosted production instance serves paying clients, so every release is
+proven end to end on a separate **staging instance** before it reaches production.
+
+- **Two instances, fully separate:** staging (the beta app host, with its own sites domain) and
+  production. Each has its own database, object storage, secrets, LLM keys and mail settings.
+  Staging is noindex everywhere and never mails real users; it holds test accounts and test data
+  only, never a copy of production data.
+- **Staging is end to end:** app, background runs, publishing, sites on their own third-level
+  addresses, forms, kiosks, e-mail to a test inbox.
+- **Order:** `release/*` → staging → smoke checklist green → merge to `main`, tag → production.
+  A release that has not passed staging is not deployed to production.
+- **Hotfixes** go to staging first as well; only an outage or a security incident may go straight to
+  production, and the operator is told so explicitly; the hotfix is then deployed to staging too.
+- **Smoke checklist** (minimum, extend per release): health and version; signup/login; a Vibe
+  generation that completes in the background; publish and open the site on its address; a form
+  submission received; a kiosk opened by a guest; the cost ledger row of the generation; the
+  release's own new features.
+- **Until the staging instance exists**, releases follow the previous flow and the release notes say
+  that staging was skipped.
 
 ## Allowed Commits On Release Branches
 
