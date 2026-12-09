@@ -13,11 +13,16 @@ import {
     kioskSlugSchema,
     updateKioskSchema,
 } from "../kiosk";
-import { RESERVED_ROOT_SEGMENTS } from "../publish";
+import { customSlugSchema, RESERVED_ROOT_SEGMENTS } from "../publish";
 
 const id = (n: number) => n.toString(16).padStart(24, "0");
 
 describe("kiosk contract", () => {
+    it("may be named arcade (the app's kiosk entry), which stays reserved for sites", () => {
+        expect(kioskSlugSchema.safeParse("arcade").success).toBe(true);
+        expect(customSlugSchema.safeParse("arcade").success).toBe(false);
+    });
+
     it("lives at /k/{slug}, a segment reserved from site slugs", () => {
         expect(kioskPath("fiera-2026")).toBe("/k/fiera-2026");
         expect(RESERVED_ROOT_SEGMENTS).toContain("k");
