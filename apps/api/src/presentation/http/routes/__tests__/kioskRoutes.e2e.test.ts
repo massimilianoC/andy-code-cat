@@ -151,6 +151,19 @@ describe("kiosks", () => {
             expect((await request(app).post("/v1/users/me/kiosks").send({ slug: "anon-kiosk", title: "x" })).status).toBe(401);
         });
 
+        it("is a project of kind kiosk that no artifact route can reach (KIOSK_MODE §12.4)", async () => {
+            const stored = await (await db()).collection("projects").findOne({ _id: new ObjectId(kioskId) });
+            expect(stored).toMatchObject({ kind: "kiosk", name: "Fiera 2026", ownerUserId: owner, kiosk: { slug: "fiera-2026", itemIds: [] } });
+            const list = await request(app).get("/v1/projects").set(auth(owner));
+            expect(list.status).toBe(200);
+            expect(JSON.stringify(list.body)).not.toContain(kioskId);
+            // Every project route goes through the sandbox, which reads artifact projects only.
+            const scoped = { ...auth(owner), "x-project-id": kioskId };
+            expect((await request(app).get(`/v1/projects/${kioskId}`).set(scoped)).status).toBe(403);
+            expect((await request(app).delete(`/v1/projects/${kioskId}`).set(scoped)).status).toBe(403);
+            expect(await (await db()).collection("projects").countDocuments({ _id: new ObjectId(kioskId) })).toBe(1);
+        });
+
         it("makes a kiosk slug unavailable to published sites (check-slug, publish, slug change)", async () => {
             const check = await request(app).get("/v1/publish/check-slug?slug=fiera-2026");
             expect(check.body).toMatchObject({ available: false, reason: "taken" });

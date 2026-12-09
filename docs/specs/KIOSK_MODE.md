@@ -506,7 +506,14 @@ Findings:
 ### 12.6 Phases
 
 - **K1 — model and entry points:**
-  - kiosk = project of type `kiosk`; merge the one `kiosks` record; one guard for artifact actions;
+  - **done (`feat/kiosk-is-a-project`):** kiosk = project of kind `kiosk`. `MongoKioskRepository`
+    stores it in `projects` (title = `name`, guide = `parentProjectId`, the rest in `kiosk`; unique
+    partial index on `kiosk.slug`); the `KioskRepository` port and every use case are unchanged.
+    The one guard for artifact actions is the project repository's filter (`projectKinds.ts`): it
+    reads only projects without `kind`, so the sandbox of every project route answers 403 for a
+    kiosk. **Release step:** run `node apps/api/dist/scripts/migrate-kiosks-to-projects.js` (dry run), then
+    with `--apply`, in the API container right after the deploy (owner's OK: it writes production);
+    until then the old kiosk is not visible. The `kiosks` collection stays, unread;
   - Arcade as the default kiosk project (`isDefault`, automatic shelf);
   - the access switch replaces editor grants;
   - Arcade ▾ menu and dashboard Kiosk tab;
@@ -527,9 +534,15 @@ Findings:
   background LLM review that sends suspicious creations to the approval queue instead of the shelf.
   Both go through the single prompt pipeline (a profile and a layer, PP-024..029), not a new path.
 
-Open:
+- **Arcade is a kiosk like the others (owner, 2026-12-09), only preconfigured:** automatic shelf
+  (all my games), Arcade view, every function on, generator `arcade-default`. `isDefault` only says
+  which kiosk the app bar's Arcade button starts. It is published like any kiosk, by giving it an
+  address; no copy, no special case.
+- **Sorprendimi is a function of every kiosk, not of Arcade.** It already runs on a generator
+  (`ARCADE_GENERATOR`, id `arcade-default`, §9.2): Sorprendimi draws a combination from the
+  generator's wheels and adds its surprise line. Each kiosk picks its generators in the Template
+  section; the Sorprendimi switch uses them. A games kiosk uses `arcade-default`; a kiosk of school
+  sites uses a generator with other wheels. One mechanism, one prompt pipeline.
 
-
-1. Can Arcade, the personal kiosk, be published as is, or only copied into a new `/k/` kiosk
-   (proposed: *Pubblica come kiosk…* makes a copy)?
+No open questions for K1.
 

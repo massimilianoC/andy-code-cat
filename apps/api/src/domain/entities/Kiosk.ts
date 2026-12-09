@@ -4,6 +4,9 @@ import type { KioskSkin, KioskStatus } from "@andy-code-cat/contracts";
  * A kiosk (docs/specs/KIOSK_MODE.md §5): a shelf of the owner's published projects at `/k/{slug}`.
  * Items belong to the owner; the shelf only names them. Guests see an item while its project has a
  * live deployment, so publishing stays the one way something becomes public (§10.1).
+ *
+ * Stored as a project of kind "kiosk" (§12.4): `id` is that project's id, `title` its name and
+ * `guideProjectId` its `parentProjectId`.
  */
 export interface Kiosk {
     id: string;

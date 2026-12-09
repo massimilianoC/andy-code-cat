@@ -26,7 +26,7 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 
 | Collection | Repository | Holds | Reference |
 | --- | --- | --- | --- |
-| `projects` | `MongoProjectRepository` | projects, preset, form and notification settings, cover | `docs/specs/PROJECT_HUB_SPEC.md` |
+| `projects` | `MongoProjectRepository`, `MongoKioskRepository` | projects, preset, form and notification settings, cover. A kiosk is a project with `kind: "kiosk"` and its configuration in `kiosk` (slug shared with published sites, shelf, status); `MongoProjectRepository` reads only projects without `kind`, `MongoKioskRepository` only kiosks (`projectKinds.ts`) | `docs/specs/PROJECT_HUB_SPEC.md`, `docs/specs/KIOSK_MODE.md` §12.4 |
 | `project_presets` | `MongoProjectPresetRepository` | the preset catalogue (seeded) | `docs/specs/PRESET_TYPED_SPECS.md`, `docs/runbooks/PRESET_RESEED.md` |
 | `project_moodboards` | `MongoProjectMoodboardRepository` | per-project style and brief | `docs/specs/ONBOARDING_AND_STYLE_PROFILING_SPEC.md` |
 | `conversations` | `MongoConversationRepository` | workspace chat and its messages | `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md` |
@@ -66,7 +66,7 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | --- | --- | --- | --- |
 | `form_submissions` | `MongoFormSubmissionRepository` | form submissions stored for the owner | `docs/specs/FORMS_CAPTURE.md` |
 | `leaderboard_scores` | `MongoLeaderboardRepository` | Arcade leaderboards; a guest score from a kiosk also keeps `source` (kiosk id, salted IP hash) | `docs/specs/ARCADE_SDK.md`, `docs/specs/KIOSK_MODE.md` |
-| `kiosks` | `MongoKioskRepository` | kiosks: address (slug shared with published sites), shelf, guide, status | `docs/specs/KIOSK_MODE.md` |
+| `kiosks` | none (read only by `scripts/migrate-kiosks-to-projects.ts`) | **legacy**: kiosks of the MVP, moved into `projects`; kept until the owner drops it | `docs/specs/KIOSK_MODE.md` §12.4 |
 | `kiosk_editors` | `MongoKioskEditorRepository` | editors an owner granted, with monthly counts and usage | `docs/specs/KIOSK_MODE.md` |
 | `project_state` | `MongoArcadeStateRepository` | Arcade saves per player | `docs/specs/ARCADE_SDK.md` |
 | `project_capabilities` | `MongoRecordCollectionRepository` | record collection definitions | `docs/specs/PROJECT_DATA_STORE.md` |
