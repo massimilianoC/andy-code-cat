@@ -89,7 +89,7 @@ Read in this order before making changes:
 | Document | Description |
 | --- | --- |
 | [docs/specs/COST_TRANSACTION_LEDGER_SPEC.md](specs/COST_TRANSACTION_LEDGER_SPEC.md) | Centralized cost-transaction ledger — atomic per-event billing, configurable rates, policy enforcement, and SuperAdmin cost UI |
-| [docs/specs/SEO_PUBLISHED_SITES.md](specs/SEO_PUBLISHED_SITES.md) | SEO of published sites: one indexed address per site on the installation's publication domain, metadata recomputed on save, SEO tab in the Project Hub; owner decisions 2026-12-09 |
+| [docs/specs/SEO_PUBLISHED_SITES.md](specs/SEO_PUBLISHED_SITES.md) | SEO of published sites: one indexed address per site on the installation's publication domain, metadata recomputed on save, SEO tab in the Project Hub; owner decisions 2026-12-09; phase 1 as built |
 | [docs/specs/MONTHLY_BILLING_SPEC.md](specs/MONTHLY_BILLING_SPEC.md) | Monthly billing: B1 built (monthly cost statements per account from the ledger: draft/closed, report page, CSV/Excel, admin Report costi, e-mail on close off by default); B2–B3 proposal (spend modes, 50/80/100 % alerts) |
 | [docs/specs/COST_ANALYTICS_DASHBOARDS_SPEC.md](specs/COST_ANALYTICS_DASHBOARDS_SPEC.md) | User Usage tab and Admin Cost Intelligence dashboard — multi-dimensional cost explorer across providers, models, users, and projects |
 | [docs/specs/DIDACTIC_MODE_SPEC.md](specs/DIDACTIC_MODE_SPEC.md) | Didactic Mode — read-only artifact interrogation layer: knowledge generation, Q&A, quizzes, dual-view, and cost tracking |

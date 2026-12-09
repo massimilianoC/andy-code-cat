@@ -1,6 +1,7 @@
 # SEO for published sites
 
-**Status:** Planned (owner decisions 2026-12-09), phase 1 in development.
+**Status:** Phase 1 implemented (2026-12-09): head tags, one indexed address, robots.txt and
+sitemap.xml, Hub SEO tab. llms.txt and the later phases are still planned.
 **Analysis:** read-only plan of 2026-12-07 (below, kept in Italian as written), plus the owner's
 decisions, which take precedence over the plan where they differ.
 
@@ -28,6 +29,77 @@ decisions, which take precedence over the plan where they differ.
 6. **llms.txt:** as in the plan (served, readers counted per bot, not sold as SEO) — later phase.
 7. **SEO tab in the Project Hub** exposing every tag the site will carry, editable by the owner (overrides);
    it also completes older projects by hand.
+
+## As built (phase 1, 2026-12-09)
+
+**One resolver for the indexed address.** `sitePublicationAddress({ deployment, publicSitesConfig,
+siteDomain? }) → { canonicalUrl | null, indexableHost | null }` (`apps/api/src/application/seo/siteSeo.ts`)
+is the only place that knows which address is indexed. It is called by the head builder, by the
+`X-Robots-Tag` / `Link` headers, by robots.txt and by sitemap.xml. Today it returns
+`https://{label}.{publicDomain}[:port]/` in subdomain mode and nulls in path mode; `siteDomain` is
+the hook for the planned per-user publication domains (a site's own domain overrides the configured
+one, callers unchanged). It reads the configuration and the stored label, never a request's Host.
+
+**No flag (Rule Zero).** The old plan's `PlatformConfig.seo.enabled` was not added: one path.
+
+**Computed on demand, never stored.** The computed metadata are a pure function of the project, the
+version and the configuration (`computeSiteSeo`); the publish and the Hub view call the same
+functions, so "recomputed on every saved version" holds without a stored copy that could go stale.
+Only the owner's overrides are stored: `Project.seo { title?, description?, imageAssetId?, indexable? }`
+(absent `indexable` = true).
+
+- **Title:** override → the version's `<title>` unless generic → project name unless generic → first `<h1>`.
+- **Description:** override → the version's meta description unless generic → the siteMeta synopsis
+  only when it did not come from `sourceRequest` (`siteMeta.synopsisFrom`, new) → h1 + first
+  paragraph, cut at 160 → none.
+- **Language:** `<html lang>` → `outputLanguage` → `siteMeta.language`.
+- **og:image:** override asset → cover asset → the version's screenshot → none (`twitter:card`
+  `summary`). The image is copied into the site as `og-image.{ext}` (≤5 MB, jpeg/png/webp/gif) and
+  referenced absolutely, because published media URLs are rewritten after the head is built.
+- **JSON-LD by preset:** arcade presets `VideoGame`, slideshow/keynote
+  `PresentationDigitalDocument`, everything else a `WebSite` + `WebPage` graph. Serialized with
+  `< > &` and U+2028/2029 escaped.
+
+**Head injection.** `buildSeoHead` (pure) → `injectSeoHead`, run in `PublishProject.renderSite` after
+post-processing and the version hash, before `injectGovernanceHtml`. Every tag carries `data-andy-seo`;
+the model's own title, description, robots, canonical, og:*, twitter:* and JSON-LD in `<head>` are set
+aside as `<template data-andy-seo-was="…">` (the platform wins), and `<html>` gets
+`lang data-andy-seo-lang` only when it has none. `stripSiteSeo` (contracts) is the exact inverse and
+runs first in `stripPlatformDelivery` (`removed.seo`). Not in preview, ZIP export, hashes or
+conformance. The scanner (version 2) warns `SEO_PLATFORM_TAG` when a version writes tags the platform
+owns.
+
+**Addresses.** The canonical host answers with `Link: <canonical>; rel="canonical"`; every other
+address of the site (`/p/{id}/`, `/{slug}/`, the publishId subdomain, the sites origin, files)
+answers `X-Robots-Tag: noindex` plus the same `Link`. A non-indexable project, or path mode, is
+noindex everywhere. No 301.
+
+**robots.txt / sitemap.xml.** Served per site on its subdomain: on the canonical host of an
+indexable site `Allow: /` + `Sitemap:`, and a one-URL sitemap; everywhere else `Disallow: /` and
+sitemap 404. The sites origin answers `/robots.txt` with `Disallow: /` (when a reverse proxy serves
+that host, it must pass `/robots.txt` to the API). `.txt` and `.xml` were added to the MIME map.
+
+**Re-render without a new version.** `PublishProject.rerenderLive` rewrites the live files from the
+same snapshot (no history entry) after a slug change, an SEO override change, the explicit action,
+and — for every live site, `rerenderAllLive` — after a change of the public-sites configuration
+(admin PATCH and `set-public-sites`). No backfill.
+
+**API.** `GET /v1/projects/:projectId/seo` (overrides, every computed tag with its source, whether
+the live page is in sync), `PUT` (overrides; null clears; re-renders the live head and answers
+`metadataRendered`), `POST …/seo/rerender` ("Aggiorna metadati pubblicati", 409
+`SITE_NOT_PUBLISHED`). Owner only (auth + sandbox on each route).
+
+**Prompt.** One line in Layer A (`buildBaseConstraintsLayer`): the model writes a specific `<title>`
+(<60) and meta description (<160) in the output language and no canonical/robots/OG/Twitter/JSON-LD.
+No new prompt path (PP-024–029).
+
+**Hub.** Tab SEO (`HubSeoTab`, PROJECT_HUB_SPEC.md §3).
+
+**Tests.** `apps/api/src/application/seo/__tests__/siteSeo.test.ts` (precedence, raw prompt never
+used, escaping, JSON-LD, round trip, resolver, headers, robots/sitemap, image choice),
+`apps/api/src/presentation/http/routes/__tests__/siteSeo.e2e.test.ts` (publish → head and headers
+per address, override → re-render, non-indexable, path mode, another account refused),
+`packages/contracts/src/__tests__/siteSeo.contract.test.ts`.
 
 ---
 
