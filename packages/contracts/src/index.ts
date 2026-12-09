@@ -37,6 +37,7 @@ export * from "./projectData";
 export * from "./arcade";
 export * from "./arcadeState";
 export * from "./generator";
+export * from "./arcadeGenerator";
 export * from "./projectRecords";
 export * from "./siteData";
 export * from "./andyRuntime";

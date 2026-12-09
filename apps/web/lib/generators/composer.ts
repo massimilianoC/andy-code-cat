@@ -1,5 +1,5 @@
 import {
-    buildGeneratorPrompt, drawGeneratorSelection, generatorOption, generatorPresetId, GENERATOR_EXTRA_MAX_CHARS,
+    buildGeneratorPrompt, drawGeneratorSelection, generatorOption, generatorPresetId, generatorProposalPrompt, GENERATOR_EXTRA_MAX_CHARS,
     type GeneratorConfig,
 } from "@andy-code-cat/contracts";
 
@@ -20,18 +20,14 @@ export function drawComposerValues(config: GeneratorConfig, random: () => number
     return drawGeneratorSelection(config, random).values;
 }
 
-const LANGUAGE_NAMES: Record<string, string> = { it: "Italian", en: "English" };
-
 /**
  * Sorprendimi, second step: the request for Andy's short proposal (title and summary). The person's
  * own text, when there is one, is the seed the proposal improves; with none, the drawn features are
- * the whole request.
+ * the whole request. The text is the contracts' generatorProposalPrompt, the one the API builds for
+ * a kiosk guest too.
  */
 export function composerProposalPrompt(config: GeneratorConfig, values: ComposerValues, seed: string, lang: string): string {
-    const lines = [buildGeneratorPrompt(config, { values, extra: seed }, { surprise: true })];
-    if (seed.trim()) lines.push("Keep the person's own idea at the centre and improve it with the features above.");
-    lines.push(`Write the title and the summary in ${LANGUAGE_NAMES[lang] ?? "English"}.`);
-    return lines.join("\n");
+    return generatorProposalPrompt(config, values, seed, lang);
 }
 
 /** The proposal as the text of the brief field: title, then summary. */

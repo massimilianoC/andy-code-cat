@@ -166,6 +166,27 @@ export function generatorPresetId(config: GeneratorConfig, selection: GeneratorS
     return format ? generatorOption(format, selection.values[format.key]).presetId : undefined;
 }
 
+/** Every preset the format wheel can pin (KIOSK_MODE.md §12.7: the templates a kiosk may use). */
+export function generatorPresetIds(config: GeneratorConfig): string[] {
+    const format = config.wheels.find((wheel) => wheel.role === "format");
+    return format ? [...new Set(format.options.flatMap((option) => (option.presetId ? [option.presetId] : [])))] : [];
+}
+
+const PROPOSAL_LANGUAGES: Record<string, string> = { it: "Italian", en: "English" };
+
+/**
+ * Sorprendimi, second step (KIOSK_MODE.md §12.7): the request for Andy's short proposal (title and
+ * summary) of one drawn selection. The person's own text, when there is one, is the seed the
+ * proposal improves; with none, the drawn features are the whole request. One text for every place
+ * that asks (the GeneratorComposer, the Arcade, a kiosk guest), so it is built here.
+ */
+export function generatorProposalPrompt(config: GeneratorConfig, values: Record<string, string>, seed: string, lang: string): string {
+    const lines = [buildGeneratorPrompt(config, { values, extra: seed }, { surprise: true })];
+    if (seed.trim()) lines.push("Keep the person's own idea at the centre and improve it with the features above.");
+    lines.push(`Write the title and the summary in ${PROPOSAL_LANGUAGES[lang] ?? "English"}.`);
+    return lines.join("\n");
+}
+
 /** Style tags of a selection, merged in wheel order (a later wheel wins on the same tag). */
 export function generatorStyleTags(config: GeneratorConfig, selection: GeneratorSelection): Record<string, string> {
     const tags: Record<string, string> = {};
