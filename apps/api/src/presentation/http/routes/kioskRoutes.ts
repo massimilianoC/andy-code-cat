@@ -36,7 +36,7 @@
  * sent, and never the owner's state (a full run queue reads KIOSK_GUEST_BUSY).
  */
 import express, { Router, type NextFunction, type Request, type Response } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import {
     KIOSK_GUEST_BODY_MAX_BYTES,
     KIOSK_GUEST_ERROR_CODES,
@@ -57,7 +57,7 @@ import { KioskScores } from "../../../application/kiosk/KioskScores";
 import { ManageLeaderboard } from "../../../application/leaderboard/ManageLeaderboard";
 import { resolveFormIpHashSalt } from "../../../application/forms/SubmitPublishedForm";
 import { appHostnames } from "../../../application/publish/publicSiteAddress";
-import { composeKioskGuestCreation, composeManageKiosks, composeReadPublicKiosk } from "../../../composition/composeKiosk";
+import { composeKioskGuestCreation, composeManageKiosks, composeReadKioskInProgress, composeReadPublicKiosk } from "../../../composition/composeKiosk";
 import { MongoLeaderboardRepository } from "../../../infra/repositories/MongoLeaderboardRepository";
 import { authMiddleware } from "../middlewares/authMiddleware";
 import type { RequestWithContext } from "../types";
@@ -273,7 +273,9 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
         keyGenerator: key,
         handler: (req, res) => refuse(req, res, 429, "KIOSK_RATE_LIMITED"),
     });
-    const ipKey = (prefix: string) => (req: Request) => `${prefix}:${req.ip ?? ""}`;
+    // ipKeyGenerator groups an IPv6 address by its /56 subnet, so rotating addresses inside one
+    // network cannot dodge the per-IP limits.
+    const ipKey = (prefix: string) => (req: Request) => `${prefix}:${ipKeyGenerator(req.ip ?? "")}`;
     const proposalsPerIp = guestLimiter(guestLimits.proposalsPerIp, ipKey("guest-proposal"));
     const runsPerIp = guestLimiter(guestLimits.runsPerIp, ipKey("guest-run"));
     // One budget per kiosk for proposals and runs together: a crowd (or a botnet) on one kiosk.
@@ -471,6 +473,7 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
 export function createKioskRoutes(): Router {
     const router = Router();
     const manageKiosks = composeManageKiosks();
+    const readInProgress = composeReadKioskInProgress();
     const readLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
     const writeLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
 
@@ -507,6 +510,16 @@ export function createKioskRoutes(): Router {
     router.get("/users/me/kiosks/:kioskId", readLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
         try {
             res.json({ kiosk: await manageKiosks.get(String(req.params.kioskId), req.auth!.userId) });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // The owner's work in progress on the kiosk's shelf ("In sviluppo", KIOSK_MODE.md §11): only the
+    // owner's own kiosk (another account's id answers 404), never part of the public read.
+    router.get("/users/me/kiosks/:kioskId/in-progress", readLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            res.json({ items: await readInProgress.execute(String(req.params.kioskId), req.auth!.userId) });
         } catch (error) {
             next(error);
         }

@@ -220,6 +220,9 @@ Non-goal for this track:
 
 ## R3.5 — User Settings Panel & API Key Management
 
+> **2026-12-09:** the settings panel becomes the **Account Hub** on the project tree (platform → account → kiosk → project), proposal in [ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md), phases AH0–AH5, awaiting owner decisions §10. TODO.
+
+
 **Status: 🔲 Planned — prerequisite for R4 BaaS integrations.**
 
 Introduces user-owned API keys for programmatic/server-to-server access, and a unified `/settings` panel where both regular users and superadmins manage configuration within their own data domain — no duplicate interfaces, role-scoped tabs.
@@ -404,7 +407,7 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   and superadmin UI) → M4 (editions, later) and open owner decisions:
   [MULTI_DOMAIN_PUBLICATION.md](../specs/MULTI_DOMAIN_PUBLICATION.md). Supersedes the April
   multi-domain plan; DNS, certificates and the edge proxy stay with the infrastructure team.
-- TODO (2026-12-09, prerequisite of prepaid credit): **cost ledger completeness**. Today 17 provider
+- TODO (2026-12-09, prerequisite of prepaid credit): **cost ledger completeness** = phase C0 of [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) (C0 ledger → C1 money module → C2 budget and stop → C3 Stripe top-ups → C4 statements → C5 invoices; local first, no external billing service). Today 17 provider
   calls in 12 use cases each call `CostTransactionService.record()` by hand; the gaps, also found while
   comparing notes with a sibling product: (1) one provider adapter that does not return a response
   until its cost row exists, and a CI architecture test that fails on any provider call outside it;

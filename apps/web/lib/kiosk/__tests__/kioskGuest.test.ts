@@ -4,7 +4,7 @@ import path from "node:path";
 import { ARCADE_GENERATOR, KIOSK_GUEST_RUN_PHASES, type KioskExperienceDto, type KioskPublicItemDto } from "@andy-code-cat/contracts";
 import {
     kioskCreateLabel, kioskGeneratorOf, kioskGuestErrorKey, kioskGuestFeatures, kioskGuestRunBanner, kioskGuestRunPending, kioskItemAsProject, kioskItemRecords,
-    kioskShelfEntries, kioskViewOf, readKioskGuestRuns, saveKioskGuestRuns, upsertKioskGuestRun,
+    kioskDraftHref, kioskDraftStateKey, kioskShelfEntries, kioskViewOf, readKioskGuestRuns, saveKioskGuestRuns, upsertKioskGuestRun,
 } from "../kioskGuest";
 
 const experience = (over: Partial<KioskExperienceDto> = {}): KioskExperienceDto => ({
@@ -59,6 +59,19 @@ describe("what a visitor may do", () => {
     it("puts the Crea card first only when the visitor may create", () => {
         expect(kioskShelfEntries([item()], true).map((entry) => entry.kind)).toEqual(["create", "item"]);
         expect(kioskShelfEntries([item()], false).map((entry) => entry.kind)).toEqual(["item"]);
+    });
+
+    it("puts the owner's work in progress after Crea and before the published items; none unless given", () => {
+        const draft = { projectId: "b".repeat(24), title: "Bozza", synopsis: "", coverUrl: null, state: "draft" as const, updatedAt: "2026-12-09T10:00:00.000Z" };
+        expect(kioskShelfEntries([item()], true, [draft]).map((entry) => entry.kind)).toEqual(["create", "draft", "item"]);
+        expect(kioskShelfEntries([item()], false, [draft]).map((entry) => entry.kind)).toEqual(["draft", "item"]);
+        expect(kioskShelfEntries([item()], false).some((entry) => entry.kind === "draft")).toBe(false);
+    });
+
+    it("opens an In sviluppo card in the workspace and words its state", () => {
+        expect(kioskDraftHref("b".repeat(24))).toBe(`/workspace/${"b".repeat(24)}`);
+        expect(kioskDraftStateKey("draft")).toBe("kiosk.inProgressDraft");
+        expect(kioskDraftStateKey("update")).toBe("kiosk.inProgressUpdate");
     });
 
     it("words a refusal by its code, never with the server's text", () => {

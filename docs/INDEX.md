@@ -32,6 +32,7 @@ Read in this order before making changes:
 | Document | Description |
 | --- | --- |
 | [docs/architecture/PROMPT_FLOW_MAP.md](architecture/PROMPT_FLOW_MAP.md) | Every LLM call path measured from the code (2026-12-08): routing, model choice, layers per flow, divergences, and the plan to one modular pipeline |
+| [docs/architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) | Account, cost and payments module architecture (planned 2026-12-09, local first): one row per provider attempt, integer money, versioned rate card, spend modes and wallet, live meter and stop, Stripe top-ups, statements, flat-rate invoices; phases C0–C5 |
 | [docs/architecture/DATA_MODEL.md](architecture/DATA_MODEL.md) | The MongoDB collections by area, with their repository and specification (kept in sync by a test) |
 | [docs/architecture/BOOTSTRAP_ARCHITECTURE.md](architecture/BOOTSTRAP_ARCHITECTURE.md) | Current implementation shape: services, route surface, frontend modes, media/storage, and governance baseline |
 | [docs/architecture/PLATFORM_CAPABILITY_RUNTIME.md](architecture/PLATFORM_CAPABILITY_RUNTIME.md) | Declarative capability boundary, runtimePlan registry, separate browser assets, generated-JS gate, and mailto privacy contract |
@@ -89,6 +90,8 @@ Read in this order before making changes:
 | Document | Description |
 | --- | --- |
 | [docs/specs/COST_TRANSACTION_LEDGER_SPEC.md](specs/COST_TRANSACTION_LEDGER_SPEC.md) | Centralized cost-transaction ledger — atomic per-event billing, configurable rates, policy enforcement, and SuperAdmin cost UI |
+| [docs/specs/ACCOUNT_HUB_AND_PROJECT_TREE.md](specs/ACCOUNT_HUB_AND_PROJECT_TREE.md) | Account Hub and the project tree (proposal 2026-12-09): platform → account → kiosk → project as projects, one inheritance link, override vs narrowing rules, reuse map |
+| [docs/specs/SITE_ADDRESS_TIERS.md](specs/SITE_ADDRESS_TIERS.md) | Site address tiers (planned 2026-12-09; owner decisions §4): customer nickname as third level, sites and kiosks in folders, dedicated third level as an entitlement, address policy per installation |
 | [docs/specs/SEO_PUBLISHED_SITES.md](specs/SEO_PUBLISHED_SITES.md) | SEO of published sites: one indexed address per site on the installation's publication domain, metadata recomputed on save, SEO tab in the Project Hub; owner decisions 2026-12-09; phase 1 as built |
 | [docs/specs/MULTI_DOMAIN_PUBLICATION.md](specs/MULTI_DOMAIN_PUBLICATION.md) | Multi-domain publication (proposal 2026-12-09): several publication domains on one installation, user registration and publication domain, superadmin moves (new sites only, or everything with a 301 from the old addresses), a sender and an app origin per domain, global label namespace; phases M1–M4 and open owner decisions |
 | [docs/specs/MONTHLY_BILLING_SPEC.md](specs/MONTHLY_BILLING_SPEC.md) | Monthly billing: B1 built (monthly cost statements per account from the ledger: draft/closed, report page, CSV/Excel, admin Report costi, e-mail on close off by default); B2–B3 proposal (spend modes, 50/80/100 % alerts) |

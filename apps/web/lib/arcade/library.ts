@@ -66,34 +66,70 @@ export function shelfGames<P extends { id: string; activeSnapshotId?: string }>(
     return projects.filter((project) => Boolean(project.activeSnapshotId) && !writing.has(project.id));
 }
 
-/** A row of the library list: the composer first (unless creating is off), then games being written, failed runs, games. */
-export type ArcadeLibraryRow<G, R> =
+/**
+ * A row of the library list: the composer first (unless creating is off), then games being written,
+ * failed runs, the owner's work in progress ("In sviluppo", a kiosk's owner only), games.
+ */
+export type ArcadeLibraryRow<G, R, D = never> =
     | { kind: "new" }
     | { kind: "writing"; run: R }
     | { kind: "failed"; run: R }
+    | { kind: "draft"; draft: D }
     | { kind: "game"; game: G };
 
-export function buildArcadeRows<G, R>(games: readonly G[], writing: readonly R[], failed: readonly R[], options: { composer?: boolean } = {}): Array<ArcadeLibraryRow<G, R>> {
+export function buildArcadeRows<G, R, D = never>(
+    games: readonly G[],
+    writing: readonly R[],
+    failed: readonly R[],
+    options: { composer?: boolean; drafts?: readonly D[] } = {},
+): Array<ArcadeLibraryRow<G, R, D>> {
     return [
         ...(options.composer === false ? [] : [{ kind: "new" as const }]),
         ...writing.map((run) => ({ kind: "writing" as const, run })),
         ...failed.map((run) => ({ kind: "failed" as const, run })),
+        ...(options.drafts ?? []).map((draft) => ({ kind: "draft" as const, draft })),
         ...games.map((game) => ({ kind: "game" as const, game })),
     ];
 }
 
-/** The row to keep selected after the list changed: the same game or run if still there, else the nearest index. */
-export function keepSelection<G extends { id: string }, R extends { id: string }>(
-    before: ArcadeLibraryRow<G, R> | undefined,
-    rows: ReadonlyArray<ArcadeLibraryRow<G, R>>,
+function rowKey<G extends { id: string }, R extends { id: string }, D extends { projectId: string }>(row: ArcadeLibraryRow<G, R, D>): string {
+    switch (row.kind) {
+        case "new": return "new";
+        case "game": return `game:${row.game.id}`;
+        case "draft": return `draft:${row.draft.projectId}`;
+        default: return `${row.kind}:${row.run.id}`;
+    }
+}
+
+/** The row to keep selected after the list changed: the same game, run or draft if still there, else the nearest index. */
+export function keepSelection<G extends { id: string }, R extends { id: string }, D extends { projectId: string } = never>(
+    before: ArcadeLibraryRow<G, R, D> | undefined,
+    rows: ReadonlyArray<ArcadeLibraryRow<G, R, D>>,
     fallbackIndex: number,
 ): number {
     if (before) {
-        const id = before.kind === "game" ? before.game.id : before.kind === "new" ? "new" : before.run.id;
-        const index = rows.findIndex((row) => (row.kind === "game" ? row.game.id : row.kind === "new" ? "new" : row.run.id) === id && row.kind === before.kind);
+        const key = rowKey(before);
+        const index = rows.findIndex((row) => rowKey(row) === key);
         if (index >= 0) return index;
     }
     return Math.max(0, Math.min(rows.length - 1, fallbackIndex));
+}
+
+/**
+ * What A, START or Enter (and a click on the focused row) does on a row: open the composer, play the
+ * game, retry the failed run, or open the workspace of a work in progress (never a game). Nothing on a
+ * game being written.
+ */
+export type ArcadeRowIntent = "compose" | "play" | "retry" | "openDraft" | null;
+
+export function arcadeRowIntent(row: { kind: ArcadeLibraryRow<unknown, unknown, unknown>["kind"] } | undefined): ArcadeRowIntent {
+    switch (row?.kind) {
+        case "new": return "compose";
+        case "game": return "play";
+        case "failed": return "retry";
+        case "draft": return "openDraft";
+        default: return null;
+    }
 }
 
 /** Symbols on the composer's reels, by recipe option id. Unknown ids show a neutral mark. */

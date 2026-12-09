@@ -2293,10 +2293,28 @@ function WorkspacePageContent() {
                 cancel: (id) => cancelBackgroundRun(token, id),
             };
             try {
-                await followBackgroundTurn(api, found.run, controller.signal, (run) => {
+                const result = await followBackgroundTurn(api, found.run, controller.signal, (run) => {
                     if (run.progress?.previewText) setDraftAnswer(run.progress.previewText);
                     if (run.progress) setTurnGeneratedChars(run.progress.generatedChars);
                 });
+                // The answer arrives with the reload below; a version refused with it is said here,
+                // as the page says it for a turn it sent itself.
+                const refusal = result.persisted?.snapshotError;
+                if (refusal && !cancelled) {
+                    const refused = new ApiError(refusal.status, {
+                        error: refusal.userMessage,
+                        code: refusal.code,
+                        status: refusal.status,
+                        userMessage: refusal.userMessage,
+                    });
+                    if (!(await handleStaleArtifactBase(refused))) {
+                        addNotification({
+                            label: t("workspace.notifications.snapshot.commitFailedLabel"),
+                            status: "error",
+                            message: `${t("workspace.notifications.snapshot.commitFailed")} (${refusal.userMessage})`,
+                        });
+                    }
+                }
             } catch (error) {
                 if (!(error instanceof BackgroundTurnResultGone) && !(error instanceof Error && error.name === "AbortError")) {
                     setError(presentLlmError(error));

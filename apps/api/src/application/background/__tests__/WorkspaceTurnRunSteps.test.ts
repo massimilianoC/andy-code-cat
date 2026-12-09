@@ -20,13 +20,17 @@ function run(over: Partial<BackgroundRun> = {}): BackgroundRun {
     };
 }
 
-function deps(over: { journalRow?: unknown; result?: unknown; snapshot?: unknown; ledgerCost?: number } = {}) {
+function deps(over: { journalRow?: unknown; result?: unknown; snapshot?: unknown; ledgerCost?: number; keptResult?: unknown } = {}) {
     const result = over.result ?? {
         reply: "Fatto", promptExecutionId: "pe-1",
         persisted: { assistantMessage: { id: "m-assistant" }, snapshot: { id: "snap-1" } },
     };
     return {
-        runs: { recordProgress: vi.fn(async () => true), saveTurnResult: vi.fn(async () => true) },
+        runs: {
+            recordProgress: vi.fn(async () => true),
+            saveTurnResult: vi.fn(async () => true),
+            findTurnResult: vi.fn(async () => over.keptResult ?? null),
+        },
         users: { findById: vi.fn(async () => ({ id: "u-1", isBlocked: false })) },
         projects: { findByIdForUser: vi.fn(async () => ({ id: "p-1", name: "Demo" })) },
         conversations: { findById: vi.fn(async () => ({ id: "c-1", messages: [{ id: "m-user", role: "user", content: request.message }] })) },
@@ -66,6 +70,50 @@ describe("WorkspaceTurnRunSteps", () => {
         expect(done.generateArtifact.execute).not.toHaveBeenCalled();
         const pending = deps({ journalRow: { id: "pe-old", status: "pending" } });
         await expect(new WorkspaceTurnRunSteps(pending as never).execute("generating", ctx(run()))).rejects.toBeInstanceOf(BackgroundRunDeferred);
+    });
+
+    it("fails a turn whose version was refused, with the refusal's code and user message, after keeping the result", async () => {
+        const result = {
+            reply: "Ecco il sito", promptExecutionId: "pe-1",
+            persisted: {
+                assistantMessage: { id: "m-assistant" },
+                snapshotError: {
+                    status: 422, code: "INVALID_GENERATED_JAVASCRIPT",
+                    userMessage: "Il JavaScript generato non è valido.",
+                    details: { parserTrace: "SyntaxError: Unexpected token at line 12" },
+                },
+            },
+        };
+        const d = deps({ result });
+        const error = await new WorkspaceTurnRunSteps(d as never).execute("generating", ctx(run())).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(BackgroundRunStepError);
+        expect(error).toMatchObject({
+            code: "INVALID_GENERATED_JAVASCRIPT",
+            message: "Il JavaScript generato non è valido.",
+            details: { versionRefused: true },
+        });
+        // Internal details of the refusal never reach the run's error.
+        expect(JSON.stringify((error as BackgroundRunStepError).details)).not.toContain("SyntaxError");
+        // The answer is kept: the workspace applies it next to the refusal.
+        expect(d.runs.saveTurnResult).toHaveBeenCalledWith("run-1", "w-1", result);
+    });
+
+    it("names a refusal without a code, and says it on resume too", async () => {
+        const refusal = { persisted: { assistantMessage: { id: "m-assistant" }, snapshotError: { status: 409, userMessage: "La versione di partenza non è più quella attuale." } } };
+        await expect(new WorkspaceTurnRunSteps(deps({ result: refusal }) as never).execute("generating", ctx(run())))
+            .rejects.toMatchObject({ code: "BACKGROUND_RUN_VERSION_REFUSED", message: "La versione di partenza non è più quella attuale." });
+        const resumed = deps({ journalRow: { id: "pe-old", status: "succeeded" }, keptResult: refusal });
+        await expect(new WorkspaceTurnRunSteps(resumed as never).execute("generating", ctx(run())))
+            .rejects.toMatchObject({ code: "BACKGROUND_RUN_VERSION_REFUSED", details: { versionRefused: true } });
+        expect(resumed.generateArtifact.execute).not.toHaveBeenCalled();
+    });
+
+    it("keeps a turn that answered without a site valid: no version, no refusal", async () => {
+        const d = deps({ result: { reply: "Ecco qualche idea", promptExecutionId: "pe-1", persisted: { assistantMessage: { id: "m-assistant" } } } });
+        const steps = new WorkspaceTurnRunSteps(d as never);
+        const outputs = await steps.execute("generating", ctx(run()));
+        expect(outputs).toEqual({ generation: { promptExecutionId: "pe-1", userMessageId: "m-user", assistantMessageId: "m-assistant", snapshotId: undefined } });
+        expect(await steps.execute("snapshotting", ctx(run({ status: "snapshotting", outputs })))).toEqual({});
     });
 
     it("refuses a turn whose message or conversation is gone", async () => {

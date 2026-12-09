@@ -49,6 +49,9 @@ import type { PublishHistoryEntry } from "../../../domain/entities/PublishHistor
 
 /** How often counted site visits are written as daily aggregates (A1). */
 /** Counts reach the database within 5 s (the live mode polls every 5 s). One upsert per site and day. */
+
+/** The preview image the SEO head points to (application/seo/seoImage.ts): `og-image.{ext}` at the site root. */
+const OG_IMAGE_FILE_RE = /^og-image\.(?:jpg|png|webp|gif)$/;
 const SITE_VISIT_FLUSH_MS = 5_000;
 
 // MIME map for static files served from /p/:publishId
@@ -656,6 +659,9 @@ export function createPublishRoutes() {
         res.setHeader("Content-Type", contentType);
         res.setHeader("Cache-Control", cacheControl);
         res.setHeader("X-Content-Type-Options", "nosniff");
+        // The site's preview image (SEO og:image) is public by nature: other pages may show it, such
+        // as the kiosk shelf on the app's origin. Every other file keeps helmet's same-origin policy.
+        if (OG_IMAGE_FILE_RE.test(file)) res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
         pipeFileToResponse(fs.createReadStream(filePath), res, `published site ${publishId}`);
     }
 

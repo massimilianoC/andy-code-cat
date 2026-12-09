@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { customSlugSchema } from "./publish";
+import { kioskSlugFormatSchema } from "./publish";
 import { LEADERBOARD_PLAYER_MAX_CHARS, leaderboardBoardIdSchema, LEADERBOARD_DEFAULT_BOARD_ID, LEADERBOARD_MAX_SCORE } from "./leaderboard";
 import { BACKGROUND_RUN_PROMPT_MAX_CHARS, BACKGROUND_RUN_PROMPT_MIN_CHARS } from "./backgroundRun";
 import { GENERATOR_EXTRA_MAX_CHARS, GENERATOR_MAX_WHEELS, generatorConfigSchema, type GeneratorConfig } from "./generator";
@@ -293,7 +293,7 @@ export function kioskManifestPath(slug: string): string {
 
 const projectIdSchema = z.string().regex(/^[a-f0-9]{24}$/, "Invalid project id");
 
-export const kioskSlugSchema = customSlugSchema;
+export const kioskSlugSchema = kioskSlugFormatSchema;
 
 const shelfIdsSchema = z.array(projectIdSchema).max(KIOSK_MAX_ITEMS)
     .refine((ids) => new Set(ids).size === ids.length, "Duplicate items");
@@ -509,6 +509,26 @@ export interface KioskViewerDto {
     quota?: { month: string; creations: { used: number; limit: number }; improvements: { used: number; limit: number } };
     /** The visitor's kiosk runs of the last days, newest first (editors and owner). */
     runs: KioskRunDto[];
+}
+
+/**
+ * The owner's work in progress in a kiosk (KIOSK_MODE.md §11, "In sviluppo"): read only through the
+ * signed-in owner route (`GET /v1/users/me/kiosks/:kioskId/in-progress`), never part of
+ * `KioskPublicDto`. `draft`: a version exists and is not live; `update`: live, with a newer version
+ * not yet published.
+ */
+export const KIOSK_IN_PROGRESS_STATES = ["draft", "update"] as const;
+export type KioskInProgressState = (typeof KIOSK_IN_PROGRESS_STATES)[number];
+
+export interface KioskInProgressItemDto {
+    projectId: string;
+    title: string;
+    synopsis: string;
+    /** The project's featured image (`/p/media/{assetId}`), origin-relative; null when it has none. */
+    coverUrl: string | null;
+    state: KioskInProgressState;
+    /** ISO date of the version being worked on (the project's active version). */
+    updatedAt: string;
 }
 
 // ── Owner hub ──────────────────────────────────────────────────────────────────────────────────

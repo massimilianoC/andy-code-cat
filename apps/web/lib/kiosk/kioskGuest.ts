@@ -12,6 +12,8 @@ import {
     type GeneratorConfig,
     type KioskExperienceDto,
     type KioskGuestRunPhase,
+    type KioskInProgressItemDto,
+    type KioskInProgressState,
     type KioskPublicItemDto,
     type KioskView,
     type LeaderboardProjectSummaryDto,
@@ -76,11 +78,34 @@ export function kioskItemRecords(items: readonly KioskPublicItemDto[]): Map<stri
     return records;
 }
 
-/** A Libreria cell: the Crea card first (when the visitor may create), then the items. */
-export type KioskShelfEntry = { kind: "create" } | { kind: "item"; item: KioskPublicItemDto };
+/**
+ * A Libreria cell: the Crea card first (when the visitor may create), then the owner's work in
+ * progress ("In sviluppo", only ever passed for the signed-in owner), then the items guests see.
+ */
+export type KioskShelfEntry =
+    | { kind: "create" }
+    | { kind: "draft"; item: KioskInProgressItemDto }
+    | { kind: "item"; item: KioskPublicItemDto };
 
-export function kioskShelfEntries(items: readonly KioskPublicItemDto[], canCreate: boolean): KioskShelfEntry[] {
-    return [...(canCreate ? [{ kind: "create" as const }] : []), ...items.map((item) => ({ kind: "item" as const, item }))];
+export function kioskShelfEntries(items: readonly KioskPublicItemDto[], canCreate: boolean, inProgress: readonly KioskInProgressItemDto[] = []): KioskShelfEntry[] {
+    return [
+        ...(canCreate ? [{ kind: "create" as const }] : []),
+        ...inProgress.map((item) => ({ kind: "draft" as const, item })),
+        ...items.map((item) => ({ kind: "item" as const, item })),
+    ];
+}
+
+/** Where an "In sviluppo" card leads: the project's workspace, never a published address. */
+export function kioskDraftHref(projectId: string): string {
+    return `/workspace/${encodeURIComponent(projectId)}`;
+}
+
+/**
+ * What an "In sviluppo" card says under its badge: a project never published, or a published one
+ * with a newer version guests do not see yet.
+ */
+export function kioskDraftStateKey(state: KioskInProgressState): string {
+    return state === "update" ? "kiosk.inProgressUpdate" : "kiosk.inProgressDraft";
 }
 
 /** The plain message of a refused proposal or start, by the API's code (never the server's text). */

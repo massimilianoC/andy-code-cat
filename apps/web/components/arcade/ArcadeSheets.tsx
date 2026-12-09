@@ -2,12 +2,14 @@
 
 /**
  * Overlays of the Arcade shell: the leaderboard of one game (a bottom sheet on phones, a centred
- * panel on large screens) and the in-game pause menu. Both are driven by touch, mouse, keyboard
- * and gamepad: the page moves `focus` and calls `onChoose` for the gamepad and keyboard.
+ * panel on large screens), the in-game pause menu and the rotate hint. They are driven by touch,
+ * mouse, keyboard and gamepad: the page moves `focus` and calls `onChoose` for the gamepad and keyboard.
  */
 
+import { RotateCw, Smartphone } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { LeaderboardEntryDto } from "@andy-code-cat/contracts";
+import { Button } from "@/components/ui/button";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -62,12 +64,18 @@ export function ArcadeLeaderboardSheet(props: {
     );
 }
 
-export type PauseItem = "resume" | "restart" | "leaderboard" | "improve" | "fullscreen" | "shelf";
-export const PAUSE_ITEMS: PauseItem[] = ["resume", "restart", "leaderboard", "improve", "fullscreen", "shelf"];
-const PAUSE_ICONS: Record<PauseItem, string> = { resume: "▶", restart: "↻", leaderboard: "🏆", improve: "✨", fullscreen: "⛶", shelf: "◀" };
+export type PauseItem = "resume" | "restart" | "leaderboard" | "improve" | "fullscreen" | "fit" | "shelf";
+export const PAUSE_ITEMS: PauseItem[] = ["resume", "restart", "leaderboard", "improve", "fullscreen", "fit", "shelf"];
+const PAUSE_ICONS: Record<PauseItem, string> = { resume: "▶", restart: "↻", leaderboard: "🏆", improve: "✨", fullscreen: "⛶", fit: "⤢", shelf: "◀" };
 
-/** `items`: a subset for shells that offer less (a kiosk guest has no "improve"). */
-export function ArcadePauseMenu({ title, focus, onChoose, hint, items = PAUSE_ITEMS }: { title: string; focus: number; onChoose: (item: PauseItem) => void; hint?: string; items?: readonly PauseItem[] }) {
+/**
+ * `items`: a subset for shells and games that offer less (a kiosk guest has no "improve"; "fit" only
+ * for a game that sized its canvas with `AndyArcade.fit()`). `labels`: an item whose text depends on
+ * a state (the fit item says what it switches to).
+ */
+export function ArcadePauseMenu({ title, focus, onChoose, hint, items = PAUSE_ITEMS, labels }: {
+    title: string; focus: number; onChoose: (item: PauseItem) => void; hint?: string; items?: readonly PauseItem[]; labels?: Partial<Record<PauseItem, string>>;
+}) {
     const { t } = useTranslation();
     return (
         <div className="absolute inset-0 z-30 flex flex-col items-center overflow-y-auto overscroll-contain bg-black/80 px-6 py-4" role="dialog" aria-modal="true" aria-label={t("arcade.paused")}>
@@ -79,12 +87,31 @@ export function ArcadePauseMenu({ title, focus, onChoose, hint, items = PAUSE_IT
                         <button key={item} type="button" onClick={() => onChoose(item)}
                             className={`flex min-h-12 items-center gap-3 rounded-xl border-4 border-solid px-5 text-left text-lg font-bold active:scale-95 ${index === focus ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 bg-slate-900/80 text-slate-100"}`}>
                             <span className="w-6 text-center">{PAUSE_ICONS[item]}</span>
-                            {t(`arcade.pause.${item}`)}
+                            {labels?.[item] ?? t(`arcade.pause.${item}`)}
                         </button>
                     ))}
                 </div>
                 {hint ? <p className="mt-4 text-center text-sm text-slate-500">{hint}</p> : null}
             </div>
+        </div>
+    );
+}
+
+/**
+ * Over a game that wants the device held the other way (lib/arcade/viewport.ts): the game is paused
+ * underneath, turning the device hides it, "play anyway" dismisses it for this game.
+ */
+export function ArcadeRotateHint({ want, onDismiss }: { want: "landscape" | "portrait"; onDismiss: () => void }) {
+    const { t } = useTranslation();
+    return (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5 bg-background/95 px-8 text-center text-foreground" role="alertdialog" aria-modal="true" aria-labelledby="arcade-rotate-title">
+            <div className="relative flex h-24 w-24 items-center justify-center" aria-hidden="true">
+                <Smartphone className={`h-16 w-16 text-primary motion-safe:animate-pulse ${want === "landscape" ? "" : "rotate-90"}`} strokeWidth={1.5} />
+                <RotateCw className="absolute -right-1 -top-1 h-8 w-8 text-warning" strokeWidth={2} />
+            </div>
+            <p id="arcade-rotate-title" className="text-title font-bold">{t(want === "landscape" ? "arcade.rotateLandscape" : "arcade.rotatePortrait")}</p>
+            <p className="max-w-xs text-body text-muted-strong">{t("arcade.rotateBody")}</p>
+            <Button type="button" variant="outline" size="lg" className="min-h-11" onClick={onDismiss}>{t("arcade.playAnyway")}</Button>
         </div>
     );
 }

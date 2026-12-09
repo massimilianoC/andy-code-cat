@@ -1,4 +1,4 @@
-# Arcade SDK (`window.AndyArcade` v4)
+# Arcade SDK (`window.AndyArcade` v5)
 
 **Status:** implemented, in production since release 2026.11.28.3 (v4 in 2026.11.30.9); delivered as the `arcade` module of the platform runtime ([ANDY_RUNTIME.md](ANDY_RUNTIME.md))
 **Source:** `packages/contracts/src/arcade.ts` (runtime, message contract, helpers)
@@ -39,7 +39,7 @@ keyboard when the SDK is absent.
 | Call | Effect |
 |---|---|
 | `configure({ touch, buttons, orientation, lockPage })` | Once at startup. On touch devices only, draws the controls for `touch` and turns them into the keys of the playability contract. Locks the page (no scroll, rubber-banding, selection, long-press menu) unless `lockPage: false`. Reports the configuration to the shell. |
-| `fit(canvas, width, height)` | Fixed internal resolution, letterboxed to the viewport, kept fitted on resize and rotation. |
+| `fit(canvas, width, height)` | Fixed internal resolution, letterboxed to the viewport, kept fitted on resize and rotation. Inside the shell (v5) the player may switch it to **expand**: the canvas is stretched over the whole frame (see "Fit mode" in §4). |
 | `on(name, fn)` / `off(name, fn)` | `pause`, `resume` (from the console's menu) and `gesture` (`{ type: "swipe", dir }` or `{ type: "tap" }`, in swipe and tap layouts). |
 | `submitScore(n)` | Integer ≥ 0, capped at 1e9; the shell asks the player's initials and stores it. |
 | `vibrate(ms)` | Haptic pulse, capped at 200 ms; ignored where vibration does not exist. |
@@ -135,18 +135,31 @@ Game → shell (validated by `parseArcadeGameMessage()`; anything else is droppe
 | `load`, `remove` | `id`, `key` |
 | `alive` | — (every second, v4) |
 | `error` | `kind` (`script`, `blocked`), `message`, `line?` (v4) |
+| `fitted` | — (once, the first time the game calls `fit()`, v5) |
 
 Shell → game (accepted only from `window.parent`): `key` (`code` from `ARCADE_KEY_CODES`, `down`),
-`pause`, `resume`, `saveResult` (`id`, `ok`, `value` or `code`). On `pause`/`resume` the SDK releases held keys and calls the game's listeners;
+`pause`, `resume`, `saveResult` (`id`, `ok`, `value` or `code`), `fitMode` (`mode`: `fit` | `expand`, v5; every canvas sized by `fit()` is resized at once; an older SDK ignores it). On `pause`/`resume` the SDK releases held keys and calls the game's listeners;
 a game without listeners gets a P press instead, as the playability contract requires every game
 to pause on P.
 
 ## 4. The shell around the game
 
 - **Pause menu** (⏸ button, gamepad SELECT, double Escape, `AndyArcade.menu()`): resume, restart,
-  leaderboard, full screen, back to the shelf.
-- **Orientation:** a game configured for landscape shows a "turn your phone" hint in portrait, and
-  in full screen the shell tries `screen.orientation.lock()` (Android).
+  leaderboard, full screen, fit mode (only for a game that said `fitted`), back to the shelf.
+- **Orientation:** a game configured for `landscape` or `portrait` is covered by a "turn your
+  phone" hint while a phone or tablet (main pointer coarse, short side ≤ 1024 CSS px) is held the
+  other way; never for `any`, never on a desktop, laptop or totem screen. The game is paused under
+  the hint with the SDK's `pause` and resumed with `resume` when the device is turned or the player
+  chooses "Gioca comunque" (once per game); the pause menu, the score entry and the sheets take
+  precedence over it. In full screen `/arcade` also tries `screen.orientation.lock()` (Android).
+  Both players (`/arcade` and the kiosk player `/k/{slug}`) share the decision and the overlay
+  (`apps/web/lib/arcade/viewport.ts`, `ArcadeRotateHint` in `components/arcade/ArcadeSheets.tsx`).
+- **Fit mode (v5):** the pause menu item "Riempi lo schermo" / "Mantieni le proporzioni" switches a
+  `fit()` canvas between letterboxed (`fit`, the default) and stretched over the frame (`expand`).
+  The choice is kept per device in localStorage (`andy-arcade:fit-mode:v1`) and sent to every game
+  that says `fitted`. Games that size themselves without `fit()` already fill the frame and do not
+  get the item. A site published before v5 keeps its SDK until it is republished, so in a kiosk
+  such a game does not offer the item.
 - **Full screen** on touch devices when a game starts (not available on iPhone Safari).
 - **Score entry:** recent players on the device, three letter wheels (drag or ▲/▼), a simplified
   keypad on touch screens, the keyboard and the gamepad. As on a cabinet, only **START** (Enter)

@@ -14,7 +14,9 @@
  * - `configure({ touch, buttons, orientation })` draws on-screen controls on touch devices (a
  *   d-pad, a joystick, swipe or tap gestures) that press the same keys the keyboard does, and locks
  *   the page against scrolling, rubber-banding, text selection and long-press menus;
- * - `fit(canvas, width, height)` letterboxes a fixed-resolution canvas to any screen;
+ * - `fit(canvas, width, height)` letterboxes a fixed-resolution canvas to any screen, or stretches
+ *   it over the whole frame when the player chose "expand" in the shell (v5: the SDK says `fitted`,
+ *   the shell answers with `fitMode`);
  * - `on("pause" | "resume" | "gesture", fn)` lets a game react to the shell's pause menu and to
  *   gestures; without a pause listener the shell's pause presses P, as the playability contract
  *   requires every game to pause on P;
@@ -29,7 +31,7 @@
 
 import { ARCADE_STATE_ERROR_CODES, ARCADE_STATE_LIMITS, arcadeStateKeySchema, arcadeStateValueBytes, type ArcadeStateErrorCode } from "./arcadeState";
 
-export const ARCADE_SDK_VERSION = 4;
+export const ARCADE_SDK_VERSION = 5;
 
 /** The game says it is alive this often; the shell offers to leave when it has been silent for ARCADE_HANG_AFTER_MS. */
 export const ARCADE_ALIVE_EVERY_MS = 1_000;
@@ -55,6 +57,17 @@ export type ArcadeTouchButton = (typeof ARCADE_TOUCH_BUTTONS)[number];
 export const ARCADE_ORIENTATIONS = ["landscape", "portrait", "any"] as const;
 export type ArcadeOrientation = (typeof ARCADE_ORIENTATIONS)[number];
 
+/**
+ * How a canvas sized by `fit()` fills the frame: `fit` keeps its aspect ratio with black bars,
+ * `expand` stretches it over the whole frame. The player's choice, per device, in the shell.
+ */
+export const ARCADE_FIT_MODES = ["fit", "expand"] as const;
+export type ArcadeFitMode = (typeof ARCADE_FIT_MODES)[number];
+
+export function isArcadeFitMode(value: unknown): value is ArcadeFitMode {
+    return typeof value === "string" && (ARCADE_FIT_MODES as readonly string[]).includes(value);
+}
+
 export interface ArcadeGameConfig {
     touch: ArcadeTouchLayout;
     buttons: ArcadeTouchButton[];
@@ -71,11 +84,14 @@ export type ArcadeGameMessage =
     | { source: typeof ARCADE_GAME_SOURCE; type: "save"; id: string; key: string; value: unknown }
     | { source: typeof ARCADE_GAME_SOURCE; type: "load" | "remove"; id: string; key: string }
     | { source: typeof ARCADE_GAME_SOURCE; type: "alive" }
+    /** v5: the game sized a canvas with `fit()`, so the shell's fit mode applies to it. */
+    | { source: typeof ARCADE_GAME_SOURCE; type: "fitted" }
     | { source: typeof ARCADE_GAME_SOURCE; type: "error"; kind: "script" | "blocked"; message: string; line?: number };
 
 export type ArcadeShellMessage =
     | { source: typeof ARCADE_SHELL_SOURCE; type: "key"; code: ArcadeKeyCode; down: boolean }
     | { source: typeof ARCADE_SHELL_SOURCE; type: "pause" | "resume" }
+    | { source: typeof ARCADE_SHELL_SOURCE; type: "fitMode"; mode: ArcadeFitMode }
     | { source: typeof ARCADE_SHELL_SOURCE; type: "saveResult"; id: string; ok: true; value?: unknown }
     | { source: typeof ARCADE_SHELL_SOURCE; type: "saveResult"; id: string; ok: false; code: ArcadeStateErrorCode };
 
@@ -110,6 +126,8 @@ export function parseArcadeGameMessage(data: unknown): ArcadeGameMessage | null 
                 : null;
         case "alive":
             return { source, type: "alive" };
+        case "fitted":
+            return { source, type: "fitted" };
         case "error": {
             if (typeof message.message !== "string" || !message.message) return null;
             const kind = message.kind === "blocked" ? "blocked" : "script";
@@ -180,6 +198,17 @@ export function classifyArcadeGesture(dx: number, dy: number, ms: number): { typ
         return { type: "swipe", dir: dy > 0 ? "down" : "up" };
     }
     return null;
+}
+
+/**
+ * CSS size of a `fit()` canvas of `width`×`height` in a `viewportWidth`×`viewportHeight` frame:
+ * letterboxed with its aspect ratio kept (`fit`), or stretched over the whole frame (`expand`).
+ * Mirrors `sizeOf` in the runtime.
+ */
+export function arcadeFitSize(mode: ArcadeFitMode, viewportWidth: number, viewportHeight: number, width: number, height: number): { width: number; height: number } {
+    if (mode === "expand") return { width: Math.floor(viewportWidth), height: Math.floor(viewportHeight) };
+    const scale = Math.min(viewportWidth / width, viewportHeight / height);
+    return { width: Math.floor(width * scale), height: Math.floor(height * scale) };
 }
 
 /*
@@ -403,6 +432,15 @@ const ARCADE_MODULE_BODY = `
     }
   }
 
+  function sizeOf(mode, viewWidth, viewHeight, width, height) {
+    if (mode === "expand") return { width: Math.floor(viewWidth), height: Math.floor(viewHeight) };
+    var scale = Math.min(viewWidth / width, viewHeight / height);
+    return { width: Math.floor(width * scale), height: Math.floor(height * scale) };
+  }
+  // The shell's fit mode (v5): "fit" letterboxes, "expand" stretches over the frame. Every canvas
+  // fitted so far is resized when the player changes it.
+  var fitMode = "fit";
+  var fitted = [];
   function fit(canvas, width, height) {
     if (!canvas || !canvas.style) return;
     width = Math.max(1, Math.round(Number(width) || canvas.width || 960));
@@ -410,17 +448,19 @@ const ARCADE_MODULE_BODY = `
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
     function resize() {
-      var scale = Math.min(window.innerWidth / width, window.innerHeight / height);
+      var size = sizeOf(fitMode, window.innerWidth, window.innerHeight, width, height);
       canvas.style.position = "fixed";
       canvas.style.left = "50%";
       canvas.style.top = "50%";
-      canvas.style.width = Math.floor(width * scale) + "px";
-      canvas.style.height = Math.floor(height * scale) + "px";
+      canvas.style.width = size.width + "px";
+      canvas.style.height = size.height + "px";
       canvas.style.transform = "translate(-50%,-50%)";
     }
     resize();
+    fitted.push(resize);
     window.addEventListener("resize", resize);
     window.addEventListener("orientationchange", resize);
+    if (fitted.length === 1) post({ type: "fitted" });
   }
 
   // Saves go through the "state" transport the delivery names (ANDY_RUNTIME.md §3). The platform
@@ -500,6 +540,10 @@ const ARCADE_MODULE_BODY = `
       clearTimeout(request.timer);
       if (data.ok) request.resolve(data.value === undefined ? null : data.value);
       else request.reject({ code: data.code });
+    }
+    if (data.type === "fitMode" && (data.mode === "fit" || data.mode === "expand") && data.mode !== fitMode) {
+      fitMode = data.mode;
+      for (var f = 0; f < fitted.length; f++) fitted[f]();
     }
     if (data.type === "pause" || data.type === "resume") {
       releaseAll();

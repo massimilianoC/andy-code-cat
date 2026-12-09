@@ -590,6 +590,43 @@ owner.
     Tests: `ResolveGuideContext.test.ts` (merge, chain order), `VibeBackgroundRun.e2e.test.ts` (a run
     in a kiosk carries the kiosk's brief and brand and its guide project's style, in the brief call and
     the generation), `kioskGuest.e2e.test.ts` (the kiosk as `parentProjectId`).
+  - **Sorprendimi follows the kiosk's theme** (owner report, 2026-12-09: a kiosk guided by a social
+    cooperative's café site proposed an unrelated game). Three gaps, fixed: (1) the owner's proposal
+    on `/k/{slug}` sent the kiosk's *guide project* as `parentProjectId`, so the kiosk's own brief was
+    skipped and a kiosk without a guide project cleared the guidelines (`null`); it now sends the
+    kiosk's id, as the guest's draft and the run already do. (2) From a guide made with Vibe only the
+    brand name, audience, visual direction, style and exclusions passed: what the site is about
+    (`[CONCEPT]`) now passes too (`guideBriefText`), the goal, CTA, structure and contents still do
+    not. (3) The block's own rule ("the request wins for the content") let a reels draw replace the
+    theme: the proposal, when GUIDELINES follow, adds `PROPOSAL_GUIDELINES_RULE` (the idea belongs to
+    their world; the reels vary genre, mechanics and mood inside it). Same prompt, same resolver
+    (PP-024/025). The run that follows already had the kiosk as guide (guest start, `ownerStart`).
+    Test: `VibeBackgroundRun.e2e.test.ts` (owner's prefill and guest proposal in a kiosk with a guide
+    made with Vibe carry its concept and the rule, never its CTA).
+  - **"In sviluppo": the owner's work in progress on the shelf** (owner report, 2026-12-09). The
+    public read shows only live versions, so the owner did not see what they were developing in the
+    kiosk. `GET /v1/users/me/kiosks/:kioskId/in-progress` (`ReadKioskInProgress`, owner only: another
+    account or an unknown id answers 404, no session 401) lists the kiosk's projects — created in it
+    (`parentProjectId` = the kiosk) or on its shelf (the hand-picked list, or every game on an
+    "allGames" shelf) — whose active version guests do not see: `draft` (never live) or `update`
+    (live, a newer version since). Never a guest creation waiting for approval (the Hub's queue) or
+    rejected, a project without a version (a proposal's draft, a run still writing: the run banners
+    show those), or an admin-blocked one; at most `KIOSK_MAX_ITEMS`, newest version first.
+    `KioskInProgressItemDto` is its own type: `KioskPublicDto` is unchanged and guests never call the
+    route. The Libreria view (`KioskShelf`) shows them after Crea and before the published items with
+    the same card (`KioskShelfCard`, prop `inProgress`): a "In sviluppo" badge, the state line, a
+    dashed border, none of a published game's fields; it opens `/workspace/{id}`. The page asks only
+    once it knows the visitor is the owner, and refreshes with the shelf. Editors were retired
+    (§12.1.9), so the owner is the only account with creation rights on a kiosk. The Arcade view
+    shows the same items (2026-12-10): `ArcadeLibrary` takes `drafts` and `onOpenDraft` (optional,
+    passed by the page for the owner only), and lists them as rows of their own kind (`draft` in
+    `buildArcadeRows`, after the runs and before the games, under an "In sviluppo · n" separator) with
+    the same badge and state line, a dashed gold mark and a detail pane whose action opens the
+    workspace; A, START, Enter or a click on the focused row open it (`arcadeRowIntent`), never a game,
+    and the selection follows the row across refreshes (`keepSelection`). Tests:
+    `kioskGuest.e2e.test.ts` (owner sees draft and update, not the queue, a versionless draft or
+    another kiosk's; stranger 404; public read unchanged), web `KioskShelf.test.tsx`,
+    `kioskGuest.test.ts`, `library.test.ts` and `ArcadeLibrary.test.tsx`.
   - **Media:** the kiosk's library (logo, mascot, any image) is the project media of the kiosk's id.
     The cover is the project document's `coverAssetId` (set only through the kiosk-aware cover route,
     which passes the kind to `setCover`), exposed as `KioskDto.coverAssetId` for the kiosk card and,

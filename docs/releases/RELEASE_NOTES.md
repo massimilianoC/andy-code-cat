@@ -10,6 +10,40 @@ database.
 
 ---
 
+## 2026.12.10.1 — Kiosk fixes, responsive Arcade games, refused versions said aloud
+
+> Staging was skipped for this release: the staging instance does not exist yet
+> (docs/guides/GITFLOW_RELEASE_POLICY.md, "Staging Before Production").
+
+### Kiosk
+
+- A kiosk may be named `arcade` (the name stays reserved for sites).
+- Shelf cards show the site's preview image when no featured image is set.
+- *Sorprendimi* follows the theme and brief the kiosk inherits from its guide project.
+- The owner sees their work in progress ("In sviluppo") in both views, Libreria and Arcade; it opens
+  the project's workspace. Guests never see it.
+- The guest per-IP limits use an IPv6-safe key.
+
+### Arcade
+
+- **Rotate hint:** a game that declares landscape or portrait asks phone and tablet players to turn the
+  device, and pauses until they do ("Gioca comunque" skips it).
+- **Fit or fill:** the pause menu switches between keeping the game's proportions and filling the
+  screen; the choice is remembered on the device. Arcade SDK version 5 (backward compatible): games
+  published before it offer the switch once republished.
+
+### Workspace
+
+- A background turn whose new version is refused now ends as a failed run with the plain reason, in
+  the workspace and in the notifications, instead of finishing silently with no new version.
+- The brief and chips of the generator composer are readable on the dark theme.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No data migration.
+
+---
+
 ## 2026.12.09.8 — Account basics for a public service, staging prerequisites
 
 > Staging was skipped for this release: the staging instance does not exist yet

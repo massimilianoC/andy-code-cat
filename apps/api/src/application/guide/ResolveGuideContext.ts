@@ -58,10 +58,12 @@ const GUIDE_TEXT_MAX_CHARS = 1200;
 
 /**
  * Sections of a structured Vibe brief ("# PROJECT BRIEF", buildCanonicalGenerationBrief) that state
- * identity and style. The rest (request, goal, structure, content, functions, CTA, contacts) is the
- * guide's own site: a project inheriting it would get another site's content and mechanics.
+ * identity, theme and style. CONCEPT is what the guide is about (a neighbourhood café with a solidarity
+ * desk): the world a kiosk's creations belong to, without which only the brand's name passed on. The
+ * rest (request, goal, structure, content, functions, CTA, contacts) is the guide's own site: a project
+ * inheriting it would get another site's content and mechanics.
  */
-const IDENTITY_SECTIONS = new Set(["AUDIENCE", "VISUAL_DIRECTION", "STYLE", "MUST_AVOID"]);
+const IDENTITY_SECTIONS = new Set(["CONCEPT", "AUDIENCE", "VISUAL_DIRECTION", "STYLE", "MUST_AVOID"]);
 
 /** The identity and style part of a guide's brief; a plain brief is kept as written. */
 export function guideBriefText(brief: string | undefined): string {

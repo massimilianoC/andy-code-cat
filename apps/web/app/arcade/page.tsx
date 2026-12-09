@@ -37,7 +37,8 @@ import { ArcadeImproveSheet, type ArcadeImproveSheetHandle } from "@/components/
 import type { ArcadeGameIssue } from "@/lib/arcade/improve";
 import { shelfGames } from "@/lib/arcade/library";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
-import { ArcadeLeaderboardSheet, ArcadePauseMenu, PAUSE_ITEMS, type PauseItem } from "@/components/arcade/ArcadeSheets";
+import { ArcadeLeaderboardSheet, ArcadePauseMenu, ArcadeRotateHint, PAUSE_ITEMS, type PauseItem } from "@/components/arcade/ArcadeSheets";
+import { shouldShowRotateHint, useArcadeFitMode, useDeviceOrientation, useRotateHold } from "@/lib/arcade/viewport";
 import { ARCADE_SHELL_SOURCE, parseArcadeGameMessage, type ArcadeGameConfig } from "@/lib/arcade/arcadeRuntime";
 import {
     ACTION_KEY, forwardedGameKey, useArcadeGamepad, type ArcadeAction,
@@ -77,18 +78,6 @@ function useCoarsePointer(): boolean {
     return coarse;
 }
 
-function usePortrait(): boolean {
-    const [portrait, setPortrait] = useState(false);
-    useEffect(() => {
-        const query = window.matchMedia("(orientation: portrait)");
-        const update = () => setPortrait(query.matches);
-        update();
-        query.addEventListener("change", update);
-        return () => query.removeEventListener("change", update);
-    }, []);
-    return portrait;
-}
-
 async function enterFullscreen() {
     try {
         if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
@@ -105,7 +94,8 @@ export default function ArcadePage() {
     const router = useRouter();
     const { t, i18n } = useTranslation();
     const touch = useCoarsePointer();
-    const portrait = usePortrait();
+    const device = useDeviceOrientation();
+    const { fitMode, toggleFitMode } = useArcadeFitMode();
     const [token, setToken] = useState<string | null>(null);
     const [view, setView] = useState<View>("library");
     const [projects, setProjects] = useState<Project[]>([]);
@@ -132,6 +122,8 @@ export default function ArcadePage() {
     const [gameKey, setGameKey] = useState(0);
     const [gameConfig, setGameConfig] = useState<ArcadeGameConfig | null>(null);
     const [rotateDismissed, setRotateDismissed] = useState(false);
+    /** The game sized its canvas with AndyArcade.fit() (SDK v5): the fit mode applies to it. */
+    const [gameFitted, setGameFitted] = useState(false);
     const frameRef = useRef<HTMLIFrameElement>(null);
     /** When the score entry or a sheet last opened: input right after it belongs to the game (scoreEntry.ts). */
     const inputOpenedAt = useRef(0);
@@ -192,7 +184,7 @@ export default function ArcadePage() {
     const arcadeKioskId = arcadeKiosk?.id ?? null;
     const runKioskId = arcadeKiosk?.active ? arcadeKiosk.id : null;
     const offers = useCallback((name: KioskFunction) => !arcadeKiosk || arcadeKiosk.functions.includes(name), [arcadeKiosk]);
-    const pauseItems = useMemo(() => PAUSE_ITEMS.filter((item) => (item !== "improve" || offers("improve")) && (item !== "leaderboard" || offers("leaderboards"))), [offers]);
+    const pauseItems = useMemo(() => PAUSE_ITEMS.filter((item) => (item !== "improve" || offers("improve")) && (item !== "leaderboard" || offers("leaderboards")) && (item !== "fit" || gameFitted)), [offers, gameFitted]);
 
     useEffect(() => {
         const tok = getToken();
@@ -257,6 +249,18 @@ export default function ArcadePage() {
         frameRef.current?.contentWindow?.postMessage({ source: ARCADE_SHELL_SOURCE, ...message }, "*");
     }, []);
 
+    // A game that wants the phone held the other way is covered and paused (lib/arcade/viewport.ts).
+    const rotateHint = view === "play" && Boolean(gameDoc) && shouldShowRotateHint({
+        declared: gameConfig?.orientation, current: device.orientation, rotatable: device.rotatable, dismissed: rotateDismissed,
+        covered: paused || hung || pendingScore !== null || Boolean(sheet) || Boolean(improve),
+    });
+    const rotateHold = useRotateHold(rotateHint, paused, gameKey, postToGame);
+
+    // The fit mode reaches a game that uses AndyArcade.fit(), when it says so and on every change.
+    useEffect(() => {
+        if (gameFitted) postToGame({ type: "fitMode", mode: fitMode });
+    }, [gameFitted, fitMode, postToGame]);
+
     const openGame = useCallback(async (project: Project) => {
         if (!token) return;
         if (!project.activeSnapshotId) { setNotice(t("arcade.noVersion")); return; }
@@ -265,6 +269,7 @@ export default function ArcadePage() {
         setGame(project);
         setGameDoc(null);
         setGameConfig(null);
+        setGameFitted(false);
         setRotateDismissed(false);
         setPaused(false);
         setPendingScore(null);
@@ -298,6 +303,7 @@ export default function ArcadePage() {
         setGame(null);
         setGameDoc(null);
         setGameConfig(null);
+        setGameFitted(false);
         setPaused(false);
         setPendingScore(null);
         setSheet(null);
@@ -310,6 +316,7 @@ export default function ArcadePage() {
         setSheet(null);
         setPaused(false);
         setGameConfig(null);
+        setGameFitted(false);
         setGameKey((key) => key + 1);
     }, [resetGameWatch]);
 
@@ -327,12 +334,13 @@ export default function ArcadePage() {
 
     const pauseGame = useCallback(() => {
         if (paused) return;
-        postToGame({ type: "pause" });
+        // Already paused under the rotate hint: a second "pause" would press P again.
+        if (!rotateHold.current) postToGame({ type: "pause" });
         setPaused(true);
         setPauseFocus(0);
         frameRef.current?.blur();
         window.focus();
-    }, [paused, postToGame]);
+    }, [paused, postToGame, rotateHold]);
 
     const resumeGame = useCallback(() => {
         setPaused(false);
@@ -347,8 +355,9 @@ export default function ArcadePage() {
         if (item === "leaderboard" && game) void showBoard(game, "pause");
         if (item === "improve" && game) setImprove({ project: game, issues: gameErrors, hung });
         if (item === "fullscreen") void (document.fullscreenElement ? leaveFullscreen() : enterFullscreen());
+        if (item === "fit") toggleFitMode();
         if (item === "shelf") backToLibrary();
-    }, [resumeGame, restartGame, game, showBoard, backToLibrary, gameErrors, hung]);
+    }, [resumeGame, restartGame, game, showBoard, backToLibrary, gameErrors, hung, toggleFitMode]);
 
     const sendKey = useCallback((action: ArcadeAction, down: boolean) => {
         const code = ACTION_KEY[action];
@@ -434,6 +443,7 @@ export default function ArcadePage() {
             if (message.type === "exit") backToLibrary();
             if (message.type === "menu") pauseGame();
             if (message.type === "haptic") navigator.vibrate?.(message.ms);
+            if (message.type === "fitted") setGameFitted(true);
             if (message.type === "save" || message.type === "load" || message.type === "remove") {
                 if (!saveBridge) {
                     postToGame({ type: "saveResult", id: message.id, ok: false, code: "STATE_UNAVAILABLE" });
@@ -765,7 +775,6 @@ export default function ArcadePage() {
     }, []);
 
     const readyProject = ready ? projects.find((project) => project.id === ready.projectId) : undefined;
-    const needsRotation = view === "play" && touch && portrait && gameConfig?.orientation === "landscape" && !rotateDismissed && !paused && pendingScore === null && !sheet;
     const backButton = (
         <button type="button" onClick={() => setView("library")}
             className="mb-4 flex min-h-11 items-center gap-2 rounded-xl border-2 border-solid border-slate-600 bg-transparent px-4 text-base text-slate-200 active:scale-95">
@@ -934,17 +943,13 @@ export default function ArcadePage() {
                         </div>
                     ) : null}
 
-                    {needsRotation ? (
-                        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 bg-black/90 px-8 text-center">
-                            <p className="animate-pulse text-6xl">📱↻</p>
-                            <p className="text-xl font-bold text-yellow-300">{t("arcade.rotate")}</p>
-                            <button type="button" onClick={() => setRotateDismissed(true)}
-                                className="min-h-11 rounded-xl border-2 border-solid border-slate-500 bg-transparent px-5 text-slate-200">{t("arcade.playAnyway")}</button>
-                        </div>
+                    {rotateHint && gameConfig && gameConfig.orientation !== "any" ? (
+                        <ArcadeRotateHint want={gameConfig.orientation} onDismiss={() => { setRotateDismissed(true); frameRef.current?.focus(); }} />
                     ) : null}
 
                     {paused && !sheet ? (
                         <ArcadePauseMenu title={game.name} focus={pauseFocus} onChoose={choosePause} items={pauseItems}
+                            labels={{ fit: t(fitMode === "fit" ? "arcade.pause.fitExpand" : "arcade.pause.fitKeep") }}
                             hint={touch ? undefined : t("arcade.pauseHint")} />
                     ) : null}
 
