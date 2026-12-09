@@ -76,6 +76,10 @@ after the fact.
 - Tagging or merging into `main` while a release gate is red, unless the operator has been told the
   gate is red and has said to proceed anyway. A red gate is reported, never quietly stepped over.
 
+**Staging before production (owner, 2026-12-09):** once the staging instance exists, a release is
+deployed to production only after it ran on staging and the smoke checklist passed
+(`docs/guides/GITFLOW_RELEASE_POLICY.md`, "Staging Before Production").
+
 **Non-negotiable before a merge into `main`:** the unit suites pass, `tsc` is clean,
 `npm run gitflow:guard` and `npm run release:version:validate` pass, and `npm run guard:public-repo`
 passes. State the results; do not assert them.

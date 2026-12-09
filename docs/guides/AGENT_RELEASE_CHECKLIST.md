@@ -93,9 +93,13 @@ For a standard release:
 
 1. Branch from `develop` as `release/<RELEASE_VERSION>`.
 2. Stabilize and review.
-3. Merge into `main`.
-4. Tag `main` with `RELEASE_VERSION`.
-5. Back-merge the release branch into `develop`.
+3. Deploy the release branch to the **staging instance** and run the smoke checklist
+   (GITFLOW_RELEASE_POLICY.md, "Staging Before Production"). State the result; a red staging is
+   reported like a red gate.
+4. Merge into `main`.
+5. Tag `main` with `RELEASE_VERSION`.
+6. Back-merge the release branch into `develop`.
+7. Deploy the tag to production.
 
 For a hotfix:
 
