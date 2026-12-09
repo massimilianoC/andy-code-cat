@@ -66,6 +66,8 @@ export interface KioskRepository {
     reserveGuestCreation(kioskId: string, month: string, limit: number): Promise<boolean>;
     /** Gives back one creation of `month` (the start was refused after the reservation). */
     releaseGuestCreation(kioskId: string, month: string): Promise<void>;
+    /** Counts one guest proposal (Sorprendimi) of `month`, for the Hub's Analytics; another month reads as zero. */
+    countGuestProposal(kioskId: string, month: string): Promise<void>;
     /** A guest's item waiting for the owner's approval (publish mode "approve"): never on the shelf. */
     appendPendingItem(id: string, ownerUserId: string, projectId: string, maxItems: number): Promise<boolean>;
     /** Takes a project off the shelf and the queue (a guest start placed it, then the run did not start). */

@@ -91,13 +91,14 @@ export class MongoBrandAssetRepository implements BrandAssetRepository {
         return docs.map(toEntity);
     }
 
-    async resolveForContext({ userId, projectId, guideProjectId }: { userId?: string; projectId?: string; guideProjectId?: string }): Promise<BrandAsset[]> {
+    async resolveForContext({ userId, projectId, guideProjectIds = [] }: { userId?: string; projectId?: string; guideProjectIds?: readonly string[] }): Promise<BrandAsset[]> {
         const col = await this.collection();
         const conditions: Filter<BrandAssetDocument>[] = [
             { scope: "platform", isActive: true },
         ];
         if (userId) conditions.push({ scope: "user", ownerUserId: userId, isActive: true });
-        if (guideProjectId && userId) conditions.push({ scope: "project", projectId: guideProjectId, ownerUserId: userId, isActive: true });
+        // The guide chain (a guide project; a kiosk and its own guide project): same owner only.
+        if (userId) for (const guideId of guideProjectIds) conditions.push({ scope: "project", projectId: guideId, ownerUserId: userId, isActive: true });
         if (projectId && userId) conditions.push({ scope: "project", projectId, ownerUserId: userId, isActive: true });
         const docs = await col.find({ $or: conditions }).sort({ scope: 1, priority: 1, createdAt: 1 }).toArray();
         return docs.map(toEntity);

@@ -378,6 +378,12 @@ export interface KioskDto {
     /** Guest creations waiting for the owner's approval (publish mode "approve"): never on the shelf. */
     pendingItemIds: string[];
     guideProjectId: string | null;
+    /**
+     * The kiosk's cover: an image of its own media, set in the Kiosk Hub's Media section
+     * (`PUT /v1/projects/:id/cover`, kiosk-aware). Absent for none. For the kiosk card and, later,
+     * the attract screen (KIOSK_MODE.md §11).
+     */
+    coverAssetId?: string;
     /** `/k/{slug}` on the app origin; null without a slug. */
     path: string | null;
     createdAt: string;

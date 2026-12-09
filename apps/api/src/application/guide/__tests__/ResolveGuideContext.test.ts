@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildGuidelinesBlock, guideBriefText, ResolveGuideContext, withGuideStyle } from "../ResolveGuideContext";
+import { buildGuidelinesBlock, guideBriefText, mergeGuideMoodboards, ResolveGuideContext, withGuideStyle } from "../ResolveGuideContext";
 import { buildCanonicalGenerationBrief } from "../../prompting/buildCanonicalGenerationBrief";
 import { ResolveBrandContext } from "../../use-cases/ResolveBrandContext";
 
@@ -63,7 +63,12 @@ describe("withGuideStyle (image prompts)", () => {
 });
 
 describe("ResolveGuideContext", () => {
-    const projects = (rows: Record<string, { id: string; name: string; parentProjectId?: string }>) => ({ findByIdForUser: vi.fn(async (id: string) => rows[id] ?? null) });
+    type Row = { id: string; name: string; parentProjectId?: string; kind?: "artifact" | "kiosk" };
+    // findByIdForUser never sees a kiosk (projectKinds.ts); findIdentityForUser sees both kinds.
+    const projects = (rows: Record<string, Row>) => ({
+        findByIdForUser: vi.fn(async (id: string) => (rows[id] && rows[id]!.kind !== "kiosk" ? rows[id] : null)),
+        findIdentityForUser: vi.fn(async (id: string) => (rows[id] ? { kind: "artifact", ...rows[id] } : null)),
+    });
     const moodboards = { findByProjectId: vi.fn(async () => moodboard({ projectBrief: "Sempre Briciola" })) };
 
     it("is null without a guide, and when the guide was deleted meanwhile", async () => {
@@ -74,19 +79,75 @@ describe("ResolveGuideContext", () => {
     it("returns the guide and its block", async () => {
         const context = await new ResolveGuideContext(projects({ p: { id: "p", name: "P", parentProjectId: "g" }, g: { id: "g", name: "Guida" } }) as never, moodboards as never)
             .execute({ userId: "u", projectId: "p" });
-        expect(context).toMatchObject({ guideProjectId: "g", guideName: "Guida" });
+        expect(context).toMatchObject({ guideProjectId: "g", guideName: "Guida", brandProjectIds: ["g"] });
         expect(context?.block).toContain("Brief: Sempre Briciola");
+    });
+
+    describe("a kiosk as guide (KIOSK_MODE.md §11)", () => {
+        const byProject: Record<string, ReturnType<typeof moodboard> | null> = {
+            k: moodboard({ projectId: "k", projectBrief: "Sala giochi del museo", visualTags: ["pixel"] }),
+            g: moodboard({ projectId: "g", projectBrief: "Forno Rossi", styleNotes: "toni crema", visualTags: ["flat"], paletteTags: ["neon"] }),
+        };
+        const kioskMoodboards = { findByProjectId: vi.fn(async (id: string) => byProject[id] ?? null) };
+
+        it("the kiosk's own fields win, its guide project fills the empty ones; brand chain outer first", async () => {
+            const context = await new ResolveGuideContext(projects({
+                p: { id: "p", name: "P", parentProjectId: "k" },
+                k: { id: "k", name: "Sala", kind: "kiosk", parentProjectId: "g" },
+                g: { id: "g", name: "Guida" },
+            }) as never, kioskMoodboards as never).execute({ userId: "u", projectId: "p" });
+            expect(context).toMatchObject({ guideProjectId: "k", guideName: "Sala", brandProjectIds: ["g", "k"] });
+            expect(context?.moodboard).toMatchObject({ projectBrief: "Sala giochi del museo", visualTags: ["pixel"], paletteTags: ["neon"], styleNotes: "toni crema" });
+            expect(context?.block).toContain("Brief: Sala giochi del museo");
+            expect(context?.block).not.toContain("Forno Rossi");
+            expect(context?.block).toContain("Style notes: toni crema");
+        });
+
+        it("a kiosk without a guide project guides with its own fields only", async () => {
+            const context = await new ResolveGuideContext(projects({
+                p: { id: "p", name: "P", parentProjectId: "k" },
+                k: { id: "k", name: "Sala", kind: "kiosk" },
+            }) as never, kioskMoodboards as never).execute({ userId: "u", projectId: "p" });
+            expect(context).toMatchObject({ guideProjectId: "k", brandProjectIds: ["k"] });
+            expect(context?.block).not.toContain("toni crema");
+        });
+
+        it("a kiosk with nothing of its own passes its guide project's guidelines on", async () => {
+            const context = await new ResolveGuideContext(projects({
+                p: { id: "p", name: "P", parentProjectId: "k" },
+                k: { id: "k", name: "Sala", kind: "kiosk", parentProjectId: "g" },
+                g: { id: "g", name: "Guida" },
+            }) as never, { findByProjectId: vi.fn(async (id: string) => (id === "g" ? byProject.g! : null)) } as never).execute({ userId: "u", projectId: "p" });
+            expect(context?.block).toContain("Brief: Forno Rossi");
+        });
+    });
+});
+
+describe("mergeGuideMoodboards", () => {
+    it("is either one when the other is missing", () => {
+        const one = moodboard({ projectBrief: "x" }) as never;
+        expect(mergeGuideMoodboards(one, null)).toBe(one);
+        expect(mergeGuideMoodboards(null, one)).toBe(one);
+        expect(mergeGuideMoodboards(null, null)).toBeNull();
     });
 });
 
 describe("ResolveBrandContext with a guide", () => {
+    const asset = (id: string, scope: string, projectId?: string) => ({ id, scope, projectId, role: "brand_tagline", policy: "prefer", valueType: "text", textValue: id, priority: 0 });
+
     it("orders platform → user → guide → project and marks the guide's entries", async () => {
-        const asset = (id: string, scope: string, projectId?: string) => ({ id, scope, projectId, role: "brand_tagline", policy: "prefer", valueType: "text", textValue: id, priority: 0 });
         const repository = { resolveForContext: vi.fn(async () => [asset("own", "project", "p"), asset("guide", "project", "g"), asset("user", "user"), asset("platform", "platform")]) };
-        const context = await new ResolveBrandContext(repository as never).execute({ userId: "u", projectId: "p", guideProjectId: "g" });
-        expect(repository.resolveForContext).toHaveBeenCalledWith({ userId: "u", projectId: "p", guideProjectId: "g" });
+        const context = await new ResolveBrandContext(repository as never).execute({ userId: "u", projectId: "p", guideProjectIds: ["g"] });
+        expect(repository.resolveForContext).toHaveBeenCalledWith({ userId: "u", projectId: "p", guideProjectIds: ["g"] });
         expect(context.entries.map((e) => e.id)).toEqual(["platform", "user", "guide", "own"]);
         expect(context.entries.find((e) => e.id === "guide")?.fromGuide).toBe(true);
         expect(context.entries.find((e) => e.id === "own")?.fromGuide).toBeUndefined();
+    });
+
+    it("a kiosk's chain: platform → user → kiosk's guide project → kiosk → project", async () => {
+        const repository = { resolveForContext: vi.fn(async () => [asset("own", "project", "p"), asset("kiosk", "project", "k"), asset("outer", "project", "g"), asset("user", "user")]) };
+        const context = await new ResolveBrandContext(repository as never).execute({ userId: "u", projectId: "p", guideProjectIds: ["g", "k"] });
+        expect(context.entries.map((e) => e.id)).toEqual(["user", "outer", "kiosk", "own"]);
+        expect(context.entries.filter((e) => e.fromGuide).map((e) => e.id)).toEqual(["outer", "kiosk"]);
     });
 });

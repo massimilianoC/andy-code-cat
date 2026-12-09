@@ -3,7 +3,7 @@ import { pipeFileToResponse } from "../pipeFileToResponse";
 import { setAuthenticatedUserFileHeaders } from "../security/userFileHeaders";
 import multer from "multer";
 import { authMiddleware } from "../middlewares/authMiddleware";
-import { createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
+import { createKioskAwareSandboxMiddleware, createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
 import { MongoProjectAssetRepository } from "../../../infra/repositories/MongoProjectAssetRepository";
 import { MongoCostTransactionRepository } from "../../../infra/repositories/MongoCostTransactionRepository";
@@ -208,6 +208,9 @@ export function createProjectAssetRoutes(): Router {
     const moodboardRepository = new MongoProjectMoodboardRepository();
     const userStyleProfileRepository = new MongoUserStyleProfileRepository();
     const sandboxMiddleware = createSandboxMiddleware(projectRepository);
+    // The media and brand of a kiosk, as of any project (KIOSK_MODE.md §12.4): upload, links,
+    // list, edit, delete, download, brand assets. Generating images stays on artifact projects.
+    const kioskAwareSandbox = createKioskAwareSandboxMiddleware(projectRepository);
     const storage = getFileStorage();
 
     const uploadAsset = new UploadProjectAsset(assetRepository, storage);
@@ -285,7 +288,7 @@ export function createProjectAssetRoutes(): Router {
     // POST /v1/projects/:projectId/assets — upload a reference file
     router.post(
         "/projects/:projectId/assets",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         upload.single("file"),
         async (req: RequestWithContext, res, next) => {
             try {
@@ -449,7 +452,7 @@ export function createProjectAssetRoutes(): Router {
     // POST /v1/projects/:projectId/assets/url — add a URL reference (no file upload)
     router.post(
         "/projects/:projectId/assets/url",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         async (req: RequestWithContext, res, next) => {
             try {
                 const asset = await addUrlRef.execute({
@@ -672,7 +675,7 @@ export function createProjectAssetRoutes(): Router {
     // Optional query: ?source=user_upload | platform_generated | url_reference
     router.get(
         "/projects/:projectId/assets",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         async (req: RequestWithContext, res, next) => {
             try {
                 const sourceParam = req.query["source"] as string | undefined;
@@ -705,7 +708,7 @@ export function createProjectAssetRoutes(): Router {
     // GET /v1/projects/:projectId/assets/:assetId — single asset (for enrichment polling)
     router.get(
         "/projects/:projectId/assets/:assetId",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         async (req: RequestWithContext, res, next) => {
             try {
                 const asset = await assetRepository.findById(
@@ -727,7 +730,7 @@ export function createProjectAssetRoutes(): Router {
     // PATCH /v1/projects/:projectId/assets/:assetId — update asset metadata
     router.patch(
         "/projects/:projectId/assets/:assetId",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         async (req: RequestWithContext, res, next) => {
             try {
                 const asset = await updateAsset.execute({
@@ -746,7 +749,7 @@ export function createProjectAssetRoutes(): Router {
     // DELETE /v1/projects/:projectId/assets/:assetId
     router.delete(
         "/projects/:projectId/assets/:assetId",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         async (req: RequestWithContext, res, next) => {
             try {
                 await deleteAsset.execute({
@@ -776,7 +779,7 @@ export function createProjectAssetRoutes(): Router {
     // 429 over the daily limit (the stored reading is kept); 404 when the asset is not a link of the project.
     router.post(
         "/projects/:projectId/assets/:assetId/web-reference/read",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         rereadLimiter,
         async (req: RequestWithContext, res, next) => {
             try {
@@ -805,7 +808,7 @@ export function createProjectAssetRoutes(): Router {
     // GET /v1/projects/:projectId/assets/:assetId/web-reference/screenshot — the stored desktop view.
     router.get(
         "/projects/:projectId/assets/:assetId/web-reference/screenshot",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         async (req: RequestWithContext, res, next) => {
             try {
                 const asset = await assetRepository.findById(req.params.assetId!, req.sandbox!.projectId, req.auth!.userId);
@@ -832,7 +835,7 @@ export function createProjectAssetRoutes(): Router {
     // GET /v1/projects/:projectId/assets/:assetId/download — stream file
     router.get(
         "/projects/:projectId/assets/:assetId/download",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         async (req: RequestWithContext, res, next) => {
             try {
                 const asset = await assetRepository.findById(
@@ -880,7 +883,7 @@ export function createProjectAssetRoutes(): Router {
     // ── Project Brand Assets ────────────────────────────────────────────────────
 
     /** GET /projects/:projectId/brand-assets */
-    router.get("/projects/:projectId/brand-assets", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+    router.get("/projects/:projectId/brand-assets", kioskAwareSandbox, async (req: RequestWithContext, res, next) => {
         try {
             const assets = await listBrandAssets.execute({
                 scope: "project",
@@ -894,7 +897,7 @@ export function createProjectAssetRoutes(): Router {
     });
 
     /** POST /projects/:projectId/brand-assets — text / color / url value */
-    router.post("/projects/:projectId/brand-assets", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+    router.post("/projects/:projectId/brand-assets", kioskAwareSandbox, async (req: RequestWithContext, res, next) => {
         try {
             const body = createBrandAssetTextSchema.parse(req.body);
             const asset = await setBrandAsset.createText({
@@ -912,7 +915,7 @@ export function createProjectAssetRoutes(): Router {
     /** POST /projects/:projectId/brand-assets/upload — multipart file */
     router.post(
         "/projects/:projectId/brand-assets/upload",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         upload.single("file"),
         async (req: RequestWithContext, res, next) => {
             try {
@@ -954,7 +957,7 @@ export function createProjectAssetRoutes(): Router {
     /** POST /projects/:projectId/brand-assets/document — upload a reusable brand document (enriched once) */
     router.post(
         "/projects/:projectId/brand-assets/document",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         upload.single("file"),
         async (req: RequestWithContext, res, next) => {
             try {
@@ -1015,7 +1018,7 @@ export function createProjectAssetRoutes(): Router {
     );
 
     /** POST /projects/:projectId/brand-assets/promote — promote project asset to project brand */
-    router.post("/projects/:projectId/brand-assets/promote", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+    router.post("/projects/:projectId/brand-assets/promote", kioskAwareSandbox, async (req: RequestWithContext, res, next) => {
         try {
             const body = promoteBrandAssetSchema.parse(req.body);
             const asset = await setBrandAsset.promote({
@@ -1039,7 +1042,7 @@ export function createProjectAssetRoutes(): Router {
     });
 
     /** PATCH /projects/:projectId/brand-assets/:id */
-    router.patch("/projects/:projectId/brand-assets/:id", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+    router.patch("/projects/:projectId/brand-assets/:id", kioskAwareSandbox, async (req: RequestWithContext, res, next) => {
         try {
             const id = req.params.id;
             if (!id) { res.status(400).json({ error: "Missing id" }); return; }
@@ -1059,7 +1062,7 @@ export function createProjectAssetRoutes(): Router {
     });
 
     /** DELETE /projects/:projectId/brand-assets/:id */
-    router.delete("/projects/:projectId/brand-assets/:id", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+    router.delete("/projects/:projectId/brand-assets/:id", kioskAwareSandbox, async (req: RequestWithContext, res, next) => {
         try {
             const id = req.params.id;
             if (!id) { res.status(400).json({ error: "Missing id" }); return; }
@@ -1080,7 +1083,7 @@ export function createProjectAssetRoutes(): Router {
     /** GET /projects/:projectId/brand-assets/:id/download */
     router.get(
         "/projects/:projectId/brand-assets/:id/download",
-        sandboxMiddleware,
+        kioskAwareSandbox,
         async (req: RequestWithContext, res, next) => {
             try {
                 const id = req.params.id;

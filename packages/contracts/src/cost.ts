@@ -2,6 +2,7 @@
  * Cost transaction contracts — shared DTOs for API responses consumed by the frontend.
  * All monetary values are in EUR unless noted.
  */
+import type { KioskCostMonthDto } from "./kioskActivity";
 
 export interface CostUnitsDto {
     promptTokens?: number;
@@ -88,6 +89,8 @@ export interface ProjectCostSummaryDto {
     summary: CostSummaryDto;
     breakdown: CostTypeBreakdownDto[];
     trend: CostTrendPointDto[];
+    /** On a kiosk only: its month to date against the guests' caps (KIOSK_MODE.md §11). */
+    kiosk?: KioskCostMonthDto;
 }
 
 export interface UserCostSummaryDto {

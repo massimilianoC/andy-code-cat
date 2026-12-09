@@ -1,6 +1,6 @@
 import type { Project } from "../../domain/entities/Project";
 import type { ProjectAssetRepository } from "../../domain/repositories/ProjectAssetRepository";
-import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
+import type { ProjectKind, ProjectRepository } from "../../domain/repositories/ProjectRepository";
 
 function refused(statusCode: number, code: string, userMessage: string): Error {
     return Object.assign(new Error(userMessage), { statusCode, code, userMessage });
@@ -16,13 +16,14 @@ export class SetProjectCover {
         assets: Pick<ProjectAssetRepository, "findById">;
     }) { }
 
-    async execute(projectId: string, userId: string, assetId: string | null): Promise<Project> {
+    /** `kind` is the sandbox's: "kiosk" only behind the kiosk-aware sandbox (a kiosk's cover). */
+    async execute(projectId: string, userId: string, assetId: string | null, kind: ProjectKind = "artifact"): Promise<Project> {
         if (assetId !== null) {
             const asset = await this.deps.assets.findById(assetId, projectId, userId);
             if (!asset) throw refused(404, "PROJECT_COVER_ASSET_NOT_FOUND", "This image is not in the project's media.");
             if (!asset.mimeType.startsWith("image/")) throw refused(400, "PROJECT_COVER_NOT_IMAGE", "The featured image must be an image.");
         }
-        const project = await this.deps.projects.setCover(projectId, userId, assetId);
+        const project = await this.deps.projects.setCover(projectId, userId, assetId, kind);
         if (!project) throw refused(404, "PROJECT_NOT_FOUND", "Project not found.");
         return project;
     }

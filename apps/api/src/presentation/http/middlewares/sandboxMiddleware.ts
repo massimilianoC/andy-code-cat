@@ -5,15 +5,40 @@ import type { RequestWithContext } from "../types";
 /** Project ids are MongoDB ObjectIds: 24 hex characters. Anything else names no project. */
 const PROJECT_ID_PATTERN = /^[0-9a-f]{24}$/i;
 
+type ResolveOwned = (projectId: string, userId: string) => Promise<{ id: string; kind: "artifact" | "kiosk" } | null>;
+
 /**
  * Resolves `x-project-id` to a project the caller owns, or refuses the request. When the route has
  * a `:projectId` path parameter it must name the same project as the header.
+ *
+ * Only projects with an artifact: a kiosk answers 403 here (projectKinds.ts), so every artifact
+ * action (generate, publish, export, workspace) stays out of a kiosk's reach.
  *
  * Express 4 does not catch a rejected promise from an async middleware: an error thrown here would
  * be an unhandled rejection, which ends the Node process. A malformed id is therefore refused before
  * it reaches the database driver (which throws on it), and any other failure goes to `next(error)`.
  */
 export function createSandboxMiddleware(projectRepository: ProjectRepository) {
+    return sandbox(async (projectId, userId) => {
+        const project = await projectRepository.findByIdForUser(projectId, userId);
+        return project ? { id: project.id, kind: "artifact" } : null;
+    });
+}
+
+/**
+ * The same double sandbox for the routes that work on a kiosk as on any project
+ * (docs/specs/KIOSK_MODE.md §12.4: brief and style, media, analytics, costs): a live project of the
+ * caller of either kind. The kind is set on `req.sandbox`, so a handler that must tell them apart
+ * does so explicitly. Owner only, as for every project: another account's kiosk answers 403.
+ */
+export function createKioskAwareSandboxMiddleware(projectRepository: Pick<ProjectRepository, "findIdentityForUser">) {
+    return sandbox(async (projectId, userId) => {
+        const identity = await projectRepository.findIdentityForUser(projectId, userId);
+        return identity ? { id: identity.id, kind: identity.kind } : null;
+    });
+}
+
+function sandbox(resolveOwned: ResolveOwned) {
     return async function sandboxMiddleware(
         req: RequestWithContext,
         res: Response,
@@ -46,7 +71,7 @@ export function createSandboxMiddleware(projectRepository: ProjectRepository) {
 
         let project;
         try {
-            project = await projectRepository.findByIdForUser(projectId, req.auth.userId);
+            project = await resolveOwned(projectId, req.auth.userId);
         } catch (error) {
             next(error);
             return;
@@ -56,7 +81,7 @@ export function createSandboxMiddleware(projectRepository: ProjectRepository) {
             return;
         }
 
-        req.sandbox = { projectId: project.id };
+        req.sandbox = { projectId: project.id, kind: project.kind };
         next();
     };
 }

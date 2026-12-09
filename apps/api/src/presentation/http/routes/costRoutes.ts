@@ -12,7 +12,9 @@
 
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/authMiddleware";
-import { createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
+import { createKioskAwareSandboxMiddleware } from "../middlewares/sandboxMiddleware";
+import { MongoKioskRepository } from "../../../infra/repositories/MongoKioskRepository";
+import { readKioskCostMonth } from "../../../application/kiosk/KioskCostMonth";
 import { requireSuperAdmin } from "../middlewares/requireSuperAdmin";
 import type { RequestWithContext } from "../types";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
@@ -25,22 +27,32 @@ export function createCostRoutes(): Router {
     const projectRepository = new MongoProjectRepository();
     const costRepo = new MongoCostTransactionRepository();
     const platformConfigRepo = new MongoPlatformConfigRepository();
-    const sandboxMiddleware = createSandboxMiddleware(projectRepository);
+    const kioskAwareSandbox = createKioskAwareSandboxMiddleware(projectRepository);
+    const kioskRepo = new MongoKioskRepository();
 
     router.use(authMiddleware);
 
     // ─────────────────────────────────────────────────────────────────────
     // Project cost summary (project member via sandbox)
     // ─────────────────────────────────────────────────────────────────────
-    router.get("/projects/:projectId/cost", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+    // A kiosk (KIOSK_MODE.md §12.4): its own rows and every row carrying its id (runs started in
+    // it, guests' proposals), plus its month to date against the guests' caps.
+    router.get("/projects/:projectId/cost", kioskAwareSandbox, async (req: RequestWithContext, res, next) => {
         try {
             const projectId = req.sandbox!.projectId;
-            const [summary, breakdown, trend] = await Promise.all([
-                costRepo.sumByProject(projectId),
-                costRepo.breakdownByTypeForProject(projectId),
-                costRepo.trendByProject(projectId, 30),
+            const rows = { withKioskRows: req.sandbox!.kind === "kiosk" };
+            const [summary, breakdown, trend, kiosk] = await Promise.all([
+                costRepo.sumByProject(projectId, rows),
+                costRepo.breakdownByTypeForProject(projectId, rows),
+                costRepo.trendByProject(projectId, 30, rows),
+                rows.withKioskRows ? kioskRepo.findByIdForOwner(projectId, req.auth!.userId) : Promise.resolve(null),
             ]);
-            res.json({ summary, breakdown, trend });
+            res.json({
+                summary,
+                breakdown,
+                trend,
+                ...(kiosk ? { kiosk: await readKioskCostMonth({ costs: costRepo }, kiosk) } : {}),
+            });
         } catch (error) {
             next(error);
         }
@@ -49,12 +61,12 @@ export function createCostRoutes(): Router {
     // ─────────────────────────────────────────────────────────────────────
     // Project cost transaction list (paginated)
     // ─────────────────────────────────────────────────────────────────────
-    router.get("/projects/:projectId/cost/transactions", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+    router.get("/projects/:projectId/cost/transactions", kioskAwareSandbox, async (req: RequestWithContext, res, next) => {
         try {
             const projectId = req.sandbox!.projectId;
             const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
             const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit ?? "50"), 10)));
-            const result = await costRepo.listByProject(projectId, { page, limit });
+            const result = await costRepo.listByProject(projectId, { page, limit }, { withKioskRows: req.sandbox!.kind === "kiosk" });
             res.json(result);
         } catch (error) {
             next(error);

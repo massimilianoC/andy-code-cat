@@ -33,6 +33,7 @@ export function toKioskDto(kiosk: Kiosk): KioskDto {
         itemIds: [...kiosk.itemIds],
         pendingItemIds: [...kiosk.pendingItemIds],
         guideProjectId: kiosk.guideProjectId,
+        ...(kiosk.coverAssetId ? { coverAssetId: kiosk.coverAssetId } : {}),
         path: kiosk.slug ? kioskPath(kiosk.slug) : null,
         createdAt: kiosk.createdAt.toISOString(),
         updatedAt: kiosk.updatedAt.toISOString(),
@@ -96,8 +97,9 @@ export class ManageKiosks {
             }
         }
         if (input.guideProjectId) {
-            // The G2 rule: a live project of the owner without a guide of its own (GUIDE_* codes).
-            await this.deps.guides.assertGuide(input.guideProjectId, ownerUserId);
+            // The G2 rule: a live project of the owner without a guide of its own (GUIDE_* codes);
+            // never a kiosk (the kiosk is itself the guide of what is created in it, §11).
+            await this.deps.guides.assertGuide(input.guideProjectId, ownerUserId, { kiosk: "refused" });
         }
         const updated = await this.deps.kiosks.update(kioskId, ownerUserId, {
             ...(input.title !== undefined ? { title: input.title } : {}),

@@ -23,8 +23,11 @@ import type { ProjectDataRegistry } from "../../../application/projectData/Proje
 import { composeProjectDataRegistry } from "../../../composition/composeProjectData";
 import type { ProjectDataScope } from "../../../domain/projectData/ProjectDataCapability";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
+import { MongoKioskRepository } from "../../../infra/repositories/MongoKioskRepository";
+import { MongoKioskActivitySource } from "../../../infra/repositories/MongoKioskActivitySource";
+import { KioskActivityReport } from "../../../application/kiosk/KioskActivityReport";
 import { authMiddleware } from "../middlewares/authMiddleware";
-import { createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
+import { createKioskAwareSandboxMiddleware, createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
 import type { RequestWithContext } from "../types";
 
 const recordIdSchema = z.string().min(1).max(128);
@@ -42,7 +45,15 @@ export function createProjectDataRoutes(registry: ProjectDataRegistry = composeP
     const formSubjects = new FormSubjectRequests({ submissions: new MongoFormSubmissionRepository(), register });
     const siteVisitReport = new SiteVisitReport({ repository: new MongoSiteVisitRepository() });
     const siteEventReport = new SiteEventReport({ repository: new MongoSiteEventRepository() });
-    const sandboxMiddleware = createSandboxMiddleware(new MongoProjectRepository());
+    const projectRepository = new MongoProjectRepository();
+    const sandboxMiddleware = createSandboxMiddleware(projectRepository);
+    const kioskAwareSandbox = createKioskAwareSandboxMiddleware(projectRepository);
+    const kioskActivity = new KioskActivityReport({
+        kiosks: new MongoKioskRepository(),
+        projects: projectRepository,
+        events: siteEventReport,
+        source: new MongoKioskActivitySource(),
+    });
     const readLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
     const writeLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, legacyHeaders: false });
     const exportLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false });
@@ -60,9 +71,12 @@ export function createProjectDataRoutes(registry: ProjectDataRegistry = composeP
     }
 
     const guarded = [authMiddleware, sandboxMiddleware, samePathProject] as const;
+    // Analytics of a kiosk too (KIOSK_MODE.md §12.4): its page's visits and plays are counted on
+    // the kiosk's project id by the same anonymous counters (kioskRoutes.ts, the guest beacon).
+    const kioskGuarded = [authMiddleware, kioskAwareSandbox, samePathProject] as const;
 
     // ── A1 anonymous visit statistics of the project's published site (daily aggregates only).
-    router.get("/projects/:projectId/analytics/visits", readLimiter, ...guarded,
+    router.get("/projects/:projectId/analytics/visits", readLimiter, ...kioskGuarded,
         async (req: RequestWithContext, res, next) => {
             try {
                 const query = siteVisitsQuerySchema.parse(req.query);
@@ -73,7 +87,25 @@ export function createProjectDataRoutes(registry: ProjectDataRegistry = composeP
         });
 
     // ── A1b/A2 runtime statistics of the published site: pages, forms, refusals, errors.
-    router.get("/projects/:projectId/analytics/events", readLimiter, ...guarded,
+    // ── A kiosk's activity (KIOSK_MODE.md §11): plays per item, guests' creations, scores.
+    router.get("/projects/:projectId/analytics/kiosk", readLimiter, ...kioskGuarded,
+        async (req: RequestWithContext, res, next) => {
+            try {
+                const query = siteVisitsQuerySchema.parse(req.query);
+                const activity = req.sandbox!.kind === "kiosk"
+                    ? await kioskActivity.execute(req.auth!.userId, req.sandbox!.projectId, query)
+                    : null;
+                if (!activity) {
+                    res.status(404).json({ error: "Not a kiosk", code: "KIOSK_NOT_FOUND" });
+                    return;
+                }
+                res.json(activity);
+            } catch (error) {
+                next(error);
+            }
+        });
+
+    router.get("/projects/:projectId/analytics/events", readLimiter, ...kioskGuarded,
         async (req: RequestWithContext, res, next) => {
             try {
                 const query = siteVisitsQuerySchema.parse(req.query);
