@@ -100,10 +100,19 @@ export class ManageProject {
         return project;
     }
 
-    /** A live project of the owner that has no guide of its own (GUIDE_NOT_FOUND / GUIDE_NESTED otherwise). */
-    async assertGuide(guideProjectId: string, userId: string): Promise<void> {
-        const guide = await this.projectRepository.findByIdForUser(guideProjectId, userId);
+    /**
+     * A live project of the owner that has no guide of its own (GUIDE_NOT_FOUND / GUIDE_NESTED
+     * otherwise), or one of the owner's kiosks: what is created in a kiosk has the kiosk as its guide,
+     * and the kiosk's own guide project is the one second level (KIOSK_MODE.md §11). A kiosk's own
+     * guide passes `kiosk: "refused"`: a kiosk never guides a kiosk (GUIDE_INVALID).
+     */
+    async assertGuide(guideProjectId: string, userId: string, options: { kiosk?: "allowed" | "refused" } = {}): Promise<void> {
+        const guide = await this.projectRepository.findIdentityForUser(guideProjectId, userId);
         if (!guide) throw new HttpError("Guide project not found", { statusCode: 404, code: "GUIDE_NOT_FOUND" });
+        if (guide.kind === "kiosk") {
+            if (options.kiosk === "refused") throw new HttpError("A kiosk cannot be the guide of a kiosk", { statusCode: 400, code: "GUIDE_INVALID" });
+            return;
+        }
         if (guide.parentProjectId) {
             throw new HttpError("A guide project cannot have a guide of its own", { statusCode: 400, code: "GUIDE_NESTED" });
         }

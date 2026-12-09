@@ -36,6 +36,8 @@ import { MongoWorkSessionRepository } from "../infra/repositories/MongoWorkSessi
 import { MongoZeroEffortFormProposalRepository } from "../infra/repositories/MongoZeroEffortFormProposalRepository";
 import { localFileStorage } from "../infra/storage/LocalFileStorage";
 import { getFileStorage } from "../infra/storage/StorageFactory";
+import { createSeoImageFiles } from "../infra/storage/seoImageFiles";
+import { ExecutionLogger } from "../application/services/ExecutionLogger";
 import { composeGetLlmCatalog } from "./composeGenerationEngine";
 import { composeReadProjectWebReferences, composeResolveWebReferenceContext } from "./composeProjectWebReferences";
 
@@ -87,13 +89,20 @@ export function composeWorkspaceLaunchStage(getLlmCatalog: GetLlmCatalog = compo
 }
 
 export function composePublishProject(): PublishProject {
+    const assets = new MongoProjectAssetRepository();
     return new PublishProject(
         new MongoSiteDeploymentRepository(),
         new MongoPreviewSnapshotRepository(),
         localFileStorage,
-        new MongoProjectAssetRepository(),
+        assets,
         new MongoPublishHistoryRepository(),
         new MongoPlatformConfigRepository(),
         composeSiteDataCollections(),
+        // SEO head of the published page (SEO_PUBLISHED_SITES.md): project overrides and og:image files.
+        {
+            projects: new MongoProjectRepository(),
+            images: { assets, files: createSeoImageFiles(getFileStorage()) },
+            log: (event) => ExecutionLogger.instance.emit(event),
+        },
     );
 }

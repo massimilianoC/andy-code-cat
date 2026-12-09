@@ -149,6 +149,14 @@ export class LocalFileStorage implements IFileStorage {
         return written;
     }
 
+    /** One binary file of a published site (the og:image copy, SEO_PUBLISHED_SITES.md). */
+    async writePublishBinaryFile(publishId: string, filename: string, content: Buffer): Promise<void> {
+        const target = this.resolvePublishFile(publishId, filename);
+        if (!target) throw Object.assign(new Error("Invalid publish file name"), { statusCode: 400 });
+        await this.ensureDir(path.dirname(target));
+        await fs.writeFile(target, content);
+    }
+
     /**
      * Resolve a path strictly inside a publish directory. Returns null for the directory itself
      * and for anything outside it (a sibling directory sharing the prefix included). Whether the

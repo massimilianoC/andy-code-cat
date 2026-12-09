@@ -1750,7 +1750,59 @@
       "media": "Media",
       "dati": "Dati",
       "analytics": "Analytics",
-      "brief": "Brief"
+      "brief": "Brief",
+      "seo": "SEO"
+    },
+    "seo": {
+      "renderFailed": "Salvato, ma i metadati del sito pubblicato non sono stati aggiornati: riprova con «Aggiorna metadati pubblicati».",
+      "savedLive": "Salvato e applicato al sito pubblicato.",
+      "rendered": "Metadati del sito pubblicato aggiornati.",
+      "source": {
+        "override": "Scelto da te",
+        "model": "Scritto nella versione",
+        "name": "Nome del progetto",
+        "heading": "Titolo della pagina",
+        "synopsis": "Sinossi del progetto",
+        "content": "Dal contenuto della pagina",
+        "none": "Nessuna",
+        "cover": "Immagine in evidenza",
+        "thumbnail": "Anteprima della versione"
+      },
+      "preview": {
+        "title": "Anteprima su Google e social",
+        "unpublished": "Non pubblicato: l'indirizzo viene assegnato alla pubblicazione.",
+        "google": "Risultato di ricerca",
+        "social": "Condivisione sui social",
+        "noAddress": "indirizzo assegnato alla pubblicazione",
+        "noDescription": "Nessuna descrizione",
+        "noImage": "Nessuna immagine"
+      },
+      "indexing": {
+        "title": "Indicizzazione",
+        "indexable": "Indicizzabile",
+        "indexableHint": "I motori di ricerca possono indicizzare il sito al suo indirizzo canonico.",
+        "noDomain": "L'installazione non ha un dominio di pubblicazione: per ora nessun sito viene indicizzato.",
+        "canonical": "Indirizzo canonico",
+        "canonicalHint": "L'unico indirizzo indicizzato; gli altri rimandano a questo.",
+        "none": "nessuno"
+      },
+      "meta": {
+        "title": "Metadati",
+        "hint": "Vuoto = calcolato dalla piattaforma",
+        "pageTitle": "Titolo",
+        "description": "Descrizione",
+        "image": "Immagine per i social",
+        "pickImage": "Scegli dai media",
+        "automatic": "Automatica",
+        "language": "Lingua"
+      },
+      "live": {
+        "title": "Tag del sito pubblicato",
+        "notPublished": "Il progetto non è pubblicato.",
+        "inSync": "Il sito pubblicato ha questi tag.",
+        "outOfSync": "Il sito pubblicato ha tag diversi: aggiornali.",
+        "rerender": "Aggiorna metadati pubblicati"
+      }
     },
     "loadError": "Impossibile caricare i dati.",
     "saved": "Salvato.",
@@ -2149,7 +2201,8 @@
       "brief": "Brief e stile",
       "analytics": "Analytics",
       "media": "Media",
-      "costi": "Costi"
+      "costi": "Costi",
+      "seo": "SEO"
     },
     "openSite": "Apri il sito ↗",
     "openSiteTitle": "Apre il sito pubblicato in una nuova scheda",
@@ -3527,6 +3580,58 @@
       "hint": "Cosa è stato estratto da ogni link. Rileggi conta nel limite giornaliero di letture."
     }
   },
+  "kioskSections": {
+    "nav": {
+      "group": "Progetto",
+      "brief": "Brief e stile",
+      "media": "Media",
+      "analytics": "Analytics",
+      "costs": "Costi"
+    },
+    "brief": {
+      "lead": "Il brief, lo stile e il brand del kiosk guidano tutto ciò che viene creato qui, tuo o degli ospiti. Quello che lasci vuoto arriva dal progetto guida del kiosk, poi dal tuo account."
+    },
+    "media": {
+      "lead": "Logo, mascotte e copertina del kiosk. La copertina compare sulla card del kiosk.",
+      "noCover": "Nessuna copertina: la card del kiosk mostra il titolo."
+    },
+    "analytics": {
+      "visits": {
+        "page": "Le visite alla pagina del kiosk, contate in forma anonima come quelle dei siti pubblicati.",
+        "noPage": "Il kiosk non ha una pagina pubblica attiva: visite e partite si contano quando è online al suo indirizzo."
+      },
+      "playsTitle": "Partite per gioco",
+      "playsHint": "Quante volte un ospite ha aperto ogni gioco nel periodo.",
+      "noPlays": "Nessuna partita nel periodo.",
+      "creationsTitle": "Creazioni degli ospiti",
+      "proposalsThisMonth": "Proposte (mese)",
+      "runsThisMonth": "Creazioni avviate (mese)",
+      "pending": "In attesa di approvazione",
+      "approved": "Approvate",
+      "rejected": "Rifiutate",
+      "done": "Completate",
+      "failed": "Non riuscite",
+      "working": "In corso",
+      "ownerRuns": "Le tue creazioni nel kiosk: {{done}} completate, {{failed}} non riuscite, {{working}} in corso.",
+      "scoresTitle": "Classifiche",
+      "scoresTotal": "Punteggi registrati dagli ospiti: {{count}}",
+      "noScores": "Nessun punteggio registrato dagli ospiti.",
+      "untitled": "Senza titolo"
+    },
+    "costs": {
+      "title": "Questo mese nel kiosk ({{month}})",
+      "report": "Report del mese",
+      "total": "Totale",
+      "guests": "Ospiti",
+      "owner": "Tue creazioni",
+      "spendCap": "Tetto di spesa degli ospiti",
+      "creationsCap": "Creazioni degli ospiti",
+      "of": "{{used}} su {{cap}}",
+      "near": "Vicino al tetto mensile degli ospiti.",
+      "reached": "Tetto raggiunto: gli ospiti non possono creare fino al mese prossimo.",
+      "guestRow": "ospite"
+    }
+  },
   "kioskHub": {
     "loading": "Caricamento…",
     "cancel": "Annulla",
@@ -3584,7 +3689,8 @@
       "short": "QR",
       "public": "Indirizzo pubblico",
       "beta": "Indirizzo beta",
-      "copy": "Copia link pubblico"
+      "copy": "Copia link pubblico",
+      "app": "Indirizzo nell'app (/k/)"
     },
     "nav": {
       "group": "Kiosk",
@@ -3612,6 +3718,9 @@
       "link": "Link",
       "copy": "Copia",
       "qrHint": "Da stampare vicino allo schermo.",
+      "thirdLevelHint": "Indirizzo di terzo livello, come i siti pubblicati: porta al kiosk.",
+      "appLink": "Nell'app",
+      "appLinkHint": "Lo stesso kiosk sull'indirizzo dell'app; funziona sempre.",
       "danger": "Elimina",
       "delete": "Elimina kiosk",
       "deleteHint": "I progetti restano tuoi: spariscono solo lo scaffale e l'indirizzo.",
@@ -3626,6 +3735,20 @@
       "fieldsHint": "copertina e titolo ci sono sempre",
       "functions": "Funzioni",
       "functionsHint": "i pezzi di Arcade, accesi o spenti per questo kiosk"
+    },
+    "totem": {
+      "title": "Modalità totem",
+      "hint": "per uno schermo in fiera o in negozio, senza nessuno accanto",
+      "enabled": "Totem",
+      "enabledHint": "Schermata di richiamo quando nessuno gioca, ritorno allo scaffale dopo una pausa, pulsante schermo intero.",
+      "attract": "Schermata di richiamo dopo",
+      "attractHint": "Sullo scaffale senza tocchi né tasti per questo tempo, scorrono copertine e titoli.",
+      "reset": "Torna allo scaffale dopo",
+      "resetHint": "In un gioco o in una finestra senza tocchi né tasti, dopo un conto alla rovescia si chiude tutto. Il testo non inviato si perde.",
+      "seconds": "sec",
+      "minutes": "min",
+      "wakeLock": "Schermo sempre acceso",
+      "wakeLockHint": "Chiede al dispositivo di non spegnere lo schermo mentre il kiosk è aperto."
     },
     "fields": {
       "cover": "Copertina",
@@ -3794,6 +3917,17 @@
     "create": "Crea",
     "description": "Scrivi un’idea o lancia i dadi, poi scegli le caratteristiche.",
     "open": "Componi con i dadi"
+  },
+  "kioskTotem": {
+    "attractHint": "Tocca o premi un tasto per giocare",
+    "idleTitle": "C'è ancora qualcuno?",
+    "idleBody": "Tra {{seconds}} secondi si torna allo scaffale.",
+    "idleContinue": "Continua",
+    "fullscreen": "Schermo intero",
+    "exitFullscreen": "Esci da schermo intero",
+    "installHint": "Per un totem installa il kiosk come app (menu del browser → Installa app o Aggiungi a schermata Home): si apre a schermo intero.",
+    "installPrompt": "Installa il kiosk come app: si apre a schermo intero.",
+    "install": "Installa"
   },
   "kioskGuest": {
     "createDefault": "Crea nuovo",

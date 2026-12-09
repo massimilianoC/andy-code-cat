@@ -33,9 +33,11 @@ import { createBackgroundRunRoutes } from "./presentation/http/routes/background
 import { createLeaderboardRoutes } from "./presentation/http/routes/leaderboardRoutes";
 import { createArcadeSaveRoutes } from "./presentation/http/routes/arcadeSaveRoutes";
 import { createKioskPublicRoutes, createKioskRoutes } from "./presentation/http/routes/kioskRoutes";
+import { createKioskBeaconRoutes } from "./presentation/http/routes/kioskBeaconRoutes";
 import { createProjectDataRoutes } from "./presentation/http/routes/projectDataRoutes";
 import { createProjectRecordsRoutes } from "./presentation/http/routes/projectRecordsRoutes";
 import { createSiteDataRoutes } from "./presentation/http/routes/siteDataRoutes";
+import { createProjectSeoRoutes } from "./presentation/http/routes/projectSeoRoutes";
 import { createDidacticRoutes } from "./presentation/http/routes/didacticRoutes";
 import { createFormServiceRoutes } from "./presentation/http/routes/formServiceRoutes";
 import { createRecoveryRoutes } from "./presentation/http/routes/recoveryRoutes";
@@ -95,6 +97,8 @@ export function createApp() {
     // before the JSON parser so the score route's 2 KB limit applies, and before every router that
     // applies authMiddleware to all of /v1.
     app.use("/v1", createKioskPublicRoutes());
+    // The kiosk page's analytics beacon (visits, plays): text body, same anonymous counters as sites.
+    app.use("/v1", createKioskBeaconRoutes());
 
     app.use(express.json({ limit: "8mb" }));
 
@@ -135,6 +139,7 @@ export function createApp() {
     app.use("/v1", createProjectDataRoutes());
     app.use("/v1", createProjectRecordsRoutes());
     app.use("/v1", createSiteDataRoutes());
+    app.use("/v1", createProjectSeoRoutes());
     app.use("/v1", createDidacticRoutes());
 
     // Public media serving must be mounted before publish static routes.

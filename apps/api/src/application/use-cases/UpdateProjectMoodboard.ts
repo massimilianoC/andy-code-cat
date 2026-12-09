@@ -7,12 +7,13 @@ import { VALID_TAG_IDS, MAX_TAGS_PER_CATEGORY } from "../../domain/entities/Styl
 export class UpdateProjectMoodboard {
     constructor(
         private readonly moodboardRepo: ProjectMoodboardRepository,
-        private readonly projectRepo: ProjectRepository,
+        /** Either kind (a kiosk has its own brief and style); the route's sandbox decides which. */
+        private readonly projectRepo: Pick<ProjectRepository, "findIdentityForUser">,
     ) { }
 
     async execute(projectId: string, userId: string, rawInput: unknown): Promise<ProjectMoodboard> {
         // Verify ownership
-        const project = await this.projectRepo.findByIdForUser(projectId, userId);
+        const project = await this.projectRepo.findIdentityForUser(projectId, userId);
         if (!project) {
             throw Object.assign(new Error("Project not found"), { statusCode: 404 });
         }

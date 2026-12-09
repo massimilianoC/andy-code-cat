@@ -7,6 +7,8 @@ export interface AuthContext {
 
 export interface SandboxContext {
     projectId: string;
+    /** "kiosk" only behind the kiosk-aware sandbox (createKioskAwareSandboxMiddleware). */
+    kind?: "artifact" | "kiosk";
 }
 
 /**

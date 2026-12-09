@@ -16,10 +16,19 @@ export interface ProjectSiteMetaDto {
     language?: string;
     /** brief = derived from the first run's brief; user = edited by the owner. */
     source: "brief" | "user";
+    /**
+     * Brief-derived only: the brief field the synopsis was taken from. `sourceRequest` is the user's
+     * raw prompt and is never published as a description (SEO_PUBLISHED_SITES.md, owner decision 3).
+     */
+    synopsisFrom?: SiteMetaSynopsisField;
     /** The version that was current when the brief-derived value was written. */
     fromSnapshotId?: string;
     updatedAt: string;
 }
+
+/** The brief fields a synopsis is derived from, in order of preference. */
+export const SITE_META_SYNOPSIS_FIELDS = ["projectSummary", "primaryGoal", "sourceRequest"] as const;
+export type SiteMetaSynopsisField = (typeof SITE_META_SYNOPSIS_FIELDS)[number];
 
 export const SITE_META_LIMITS = { synopsis: 400, tags: 10, tag: 32, audience: 200 } as const;
 

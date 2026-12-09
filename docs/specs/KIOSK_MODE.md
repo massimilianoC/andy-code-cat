@@ -90,7 +90,7 @@ the cost unification (ledger as the only source, `kioskId`/`actorUserId` on rows
 | Step | What | Builds on |
 |---|---|---|
 | A | Arcade becomes the owner's private kiosk (`/arcade` = owner view of a kiosk) | MVP components |
-| B | third-level address `{slug}.<sites host>`, PWA manifest, attract loop and idle reset (physical totem) | subdomain gate, Arcade fullscreen |
+| B | third-level address `{slug}.<sites host>`, PWA manifest, attract loop and idle reset (physical totem) — **done** (`feat/kiosk-totem`, §11) | subdomain gate, Arcade fullscreen |
 | C | euro budgets per kiosk and per editor | cost unification (ledger only, `kioskId`/`actorUserId`) |
 | D | kiosk brief and instructions inherited by every item (layer K), brand scope `kiosk`, brand applied after generation | BrandAsset, prompt layers |
 | E | style wheels in the surprise engine (visual, palette, typography, layout, tone, era from `StyleTag.ts`; brand locks wheels; `incompatibleWith` honoured) | arcadeRecipe, styleContextBuilder |
@@ -557,7 +557,126 @@ owner.
     list, `parentProjectId: null` inside a kiosk); web `kioskPendingItems.test.ts` (header client,
     writing rows, stored start time, `isArcadeRun`, remap steps, kiosk dictionary).
   - **Open questions:** none left from K1–K4. Still open by design: "Migliora" for editors/guests
-    (above), the Hub's Brief/Analytics/Costi/Media sections for kiosks.
+    (above). The Hub's Brief/Analytics/Costi/Media sections for kiosks: done, below.
+- **Hub project sections for kiosks** (`feat/kiosk-hub-project-sections`, 2026-12-09). The Kiosk
+  Hub gains a second group, *Progetto*: Brief e stile, Media, Analytics, Costi. They are the Project
+  Hub's own components (`HubBriefTab`, `HubMediaTab`, `HubCover`, `HubAnalyticsTab`, `HubCostsTab`) on
+  the kiosk's id, specialised by props; `lib/kiosk/kioskHubSections.ts` holds the section list and the
+  pure gating (web test `kioskHubSections.test.ts`).
+  - **Routes accept a kiosk explicitly.** `createKioskAwareSandboxMiddleware` (same header, path and
+    owner checks as the artifact sandbox) resolves the project of either kind through
+    `ProjectRepository.findIdentityForUser` and sets `req.sandbox.kind`. Only these routes use it:
+    moodboard GET/PUT, cover PUT, assets (upload, URL, list, read, update, delete, download,
+    web-reference read/screenshot), every `/brand-assets` route, `/analytics/visits`,
+    `/analytics/events`, `/analytics/kiosk`, `/cost` and `/cost/transactions`. Everything else keeps
+    the artifact sandbox, so reading a kiosk as a project, the workspace (conversation, chat-preview),
+    image generation, publish, export and duplicate still answer 403 (e2e
+    `kioskHubSections.e2e.test.ts`). The repository's artifact filter (`projectKinds.ts`) is
+    unchanged.
+  - **Brief e stile: the kiosk is the guide of what is created in it** (decision, 2026-12-09). A
+    project created inside a kiosk (a guest's run, the owner's run with `kioskId`, a guest proposal's
+    draft) gets `parentProjectId` = the kiosk's id, no longer the kiosk's guide project. The one
+    resolver, `ResolveGuideContext`, chains: when the guide is a kiosk with a guide project of its
+    own, the two moodboards merge field by field (`mergeGuideMoodboards`: the kiosk's own brief,
+    audience, notes and each tag list win; what it leaves empty comes from its guide project), and
+    the GUIDELINES block names the kiosk. The brand chain reads `guideProjectIds` in order — account,
+    the kiosk's guide project, the kiosk, the project — so the kiosk's brand outranks its guide
+    project's. Resolution order: the kiosk's own → its guide project → the account → the platform.
+    No new prompt builder or path (PP-024–029): the same block reaches the brief and every
+    generation, and `withGuideStyle` the image prompts. `assertGuide` accepts a kiosk as a project's
+    guide, refuses it as a kiosk's own guide (`GUIDE_INVALID`). Limits: `/arcade` sends its "Linee
+    guida" choice explicitly (a project, or `null` for "Nessuna"), and an explicit choice still wins
+    over the kiosk; deleting a kiosk leaves its projects without guidelines, as deleting a guide does.
+    Tests: `ResolveGuideContext.test.ts` (merge, chain order), `VibeBackgroundRun.e2e.test.ts` (a run
+    in a kiosk carries the kiosk's brief and brand and its guide project's style, in the brief call and
+    the generation), `kioskGuest.e2e.test.ts` (the kiosk as `parentProjectId`).
+  - **Media:** the kiosk's library (logo, mascot, any image) is the project media of the kiosk's id.
+    The cover is the project document's `coverAssetId` (set only through the kiosk-aware cover route,
+    which passes the kind to `setCover`), exposed as `KioskDto.coverAssetId` for the kiosk card and,
+    later, the attract screen (the public DTO is unchanged for now). `HubCover` without "Genera"
+    (`allowGenerate={false}`): image generation is an artifact's.
+  - **Analytics:** the kiosk page sends a beacon (`POST /v1/kiosks/:slug/beacon`,
+    `kioskBeaconRoutes.ts`, text body ≤ 256 bytes, always 204): `{t:"visit"}` once per page load and
+    `{t:"play",i}` when a guest opens an item. Same anonymous counters as published sites
+    (`SiteVisitCounter`, `SiteEventCounter` with the item id as the "page"), keyed on the kiosk's
+    project id and `publishId` `kiosk-<id>`; dropped when not from an app page, for an unknown or
+    paused kiosk, or for an item guests cannot open; `?from=andy` counts as internal; per-IP rate
+    limit, flushed every minute and on SIGTERM. `GET /projects/:id/analytics/kiosk`
+    (`KioskActivityReport`, `MongoKioskActivitySource`) adds plays per game, guest creations (this
+    month's proposals — a counter `kiosk.guestUsage.proposals` — and runs, run outcomes, pending,
+    approved, rejected), the owner's runs in the kiosk, and leaderboard entries per item
+    (`source.kioskId`). A kiosk without a public page (the personal Arcade, a paused kiosk) says that
+    visits and plays are not counted.
+  - **Costi:** `/cost` and `/cost/transactions` on a kiosk read the rows with `projectId` or `kioskId`
+    = the kiosk (`ProjectCostRows.withKioskRows`), so the owner's runs inside it and the guests'
+    spending show; guest rows are marked (`kioskGuest`). The summary adds `kiosk`
+    (`KioskCostMonthDto`, `readKioskCostMonth`): month to date, guests vs owner, against the guests'
+    monthly spending cap and creation count (the same ledger scope the caps enforce), with a link to
+    `/dashboard/reports/costs/[period]`.
+
+- **Step B, physical totem** (`feat/kiosk-totem`, 2026-12-09), §6 step B and §10.3:
+  - **Third-level address.** In subdomain mode a kiosk with a slug has `https://{slug}.{publicDomain}`
+    (with `publicPort`, short links on 443, as sites: `resolveKioskPublicUrl` in
+    `publicSiteAddress.ts`), returned as `KioskDto.publicUrl` (null in path mode, without a slug,
+    for a label in `reservedLabels`, or when `CORS_ORIGIN` names no https app origin). Every
+    `*.{publicDomain}` request already reaches the API with its Host (PUBLISHED_SITE_ADDRESSES.md);
+    the API's site-host route looks the label up as a site first and, only when no site holds it,
+    as an **active** kiosk (`ReadPublicKiosk.kiosk`: paused kiosks and blocked owners have none).
+    The kiosk host answers `GET /` with `302` to `{app https origin}/k/{slug}` (`kioskHostRedirect`,
+    `Cache-Control: no-store`; nothing of the request — path, query, Host — shapes the target, so it
+    is no open redirect). Any other path on that host is 404 (the site-host gate is unchanged: no
+    `/v1`). **Decision: the kiosk page is not served on the kiosk host.** It runs on the app origin,
+    which is the origin published games allow as a framer (`frame-ancestors`), the origin the
+    kiosk's score and guest routes accept (Origin/Referer check), the origin CORS knows and the one
+    where the owner is signed in (owner preview, Crea without guest caps). Serving it on
+    `{slug}.{publicDomain}` would need a framing rule for every site host, CORS and Origin
+    exceptions per kiosk host, and a proxy that tells kiosk labels from site labels; the redirect
+    needs none of these. Path mode keeps `/k/{slug}` only. Slugs: one namespace with sites, checked
+    both ways (`isPublicSlugTaken`), reserved names (`SLUG_BLACKLIST`, publishId shape) are never
+    slugs; a publishId label is never looked up as a kiosk.
+  - **Address in the Hub and QR ▾:** with a third-level address, Info shows it as the link (copy)
+    and `/k/{slug}` as "Nell'app"; QR ▾ (Hub and kiosk card) draws the third-level address as the
+    public QR and `/k/{slug}` as the second one (`kioskShareLinks`, `QrCodeMenu.betaLabel`).
+  - **PWA:** `app/k/[slug]/layout.tsx` links `/k/{slug}/manifest.webmanifest` (route: the kiosk's
+    title read from `GET /v1/kiosks/:slug` at `API_INTERNAL_URL`, the slug when that fails;
+    `display: "fullscreen"`, `start_url` and `scope` `/k/{slug}`, background and theme `#0f1117`
+    from the design tokens) and the platform icon (`/k/{slug}/icon/svg`, PNG 192 and 512 rendered
+    from the same SVG with `next/og`; the 512 also as `maskable`), plus iOS home-screen settings.
+    **No service worker**: current Chromium browsers install without one and Safari never needed
+    one; nothing of the API is cached (`lib/kiosk/kioskPwa.ts`).
+  - **Totem settings** (`kioskSettingsSchema.totem`: `enabled` false, `attractAfterSec` 60 in
+    15–600, `resetAfterMin` 3 in 1–30, `wakeLock` true; a kiosk stored before reads as off through
+    `kioskSettingsOf`; patched as a whole object), edited in **Esperienza → Modalità totem** with
+    `HubSwitch` and `HubTextSetting`; sent to guests in `KioskExperienceDto.totem`.
+  - **On the page** (`/k/[slug]`, both views, guests and the signed-in owner alike;
+    `lib/kiosk/kioskTotem.ts` rules and timer, `useKioskTotem.ts`, `components/kiosk/KioskTotem.tsx`):
+    on the shelf, no input for `attractAfterSec` → **attract screen** (the shelf's covers through
+    `KioskItemCover`, extracted from the Libreria card, title, synopsis, the kiosk's name, "Tocca o
+    premi un tasto per giocare"; movement only under `motion-safe`); its click, any key, mouse
+    movement or gamepad press ends it, and that input does nothing else. In a game, a leaderboard,
+    the controls screen, the Crea composer or the Arcade view's composer/sheet
+    (`ArcadeLibrary.onBusyChange`), no input for `resetAfterMin` → a **10-second countdown**
+    ("C'è ancora qualcuno?", Continua), then everything closes (`ArcadeLibrary` handle `reset()`
+    drops the composer's text and reels; the GeneratorComposer unmounts; the owner's proposal draft
+    is discarded as on close) and the kiosk's own view comes back. **Fullscreen** button in the
+    Libreria header and in the Arcade view's top bar; a totem stays full screen when a game is left.
+    An **install hint** (the browser's install prompt when offered) while the page does not run as
+    an installed app. **Screen Wake Lock** while totem mode and `wakeLock` are on, taken again when
+    the page becomes visible.
+  - **Input the page sees:** keys, pointer, touch, wheel and mouse movement on the page, the gamepad
+    (the page's polling), every game message except the `alive` heartbeat, and focus moving into the
+    game's frame. Keys and touches inside a running game stay in its cross-origin frame and are not
+    seen: the countdown is the check (keys come back to the page while it shows; any input keeps
+    playing). A game that sends nothing for `resetAfterMin` while played only by touch shows the
+    countdown once per period.
+  - **Tests:** contracts `kioskTotem.contract.test.ts`; api `publicSiteAddress.test.ts` (address,
+    host → kiosk) and `kioskTotem.e2e.test.ts` (redirect, other paths and `/v1` refused on the
+    host, site and publishId labels, reserved label, paused kiosk, port, namespace, settings saved,
+    validated and read as off when missing); web `kioskTotem.test.ts` (phases, the watcher with fake
+    timers, Hub helpers, share links, manifest, icon sizes).
+  - **Not built:** a kiosk's own logo as app icon (the brand logo defect above); per-device totem
+    settings; `/arcade` (the owner's console) has no totem mode — a kiosk with an address is the
+    totem.
 
 **2026-12-09 — defaults of a new kiosk:** every function on (leaderboards, Sorprendimi, Crea, improve, saves, controls), so a kiosk is demo-ready; guests still create only once Accesso is set to "Anche gli ospiti". The Sorprendimi switch says what it costs (one light call to Andy per roll, a few cents, counted in the guest spending cap).
 
@@ -674,7 +793,8 @@ What it means in the code (evolution, not rebuild):
   are refused by one guard (`assertArtifactProject`) in those use cases; the web app opens the Kiosk
   Hub instead of the workspace.
 - **Hub sections:** Info, Brief e stile, Media, Analytics and Costi work on the kiosk's project id as
-  they are. Costi also adds the rows that carry the kiosk's id (runs started from it).
+  they are. Costi also adds the rows that carry the kiosk's id (runs started from it). As built (§11):
+  their routes accept a kiosk explicitly (kiosk-aware sandbox); Info is the kiosk's own section.
 - **Arcade:** the account's default kiosk project (`kiosk.isDefault`, no slug, personal), created the
   first time its Hub is opened. Shelf source *automatic: all my games* (today's `isArcadeProject`
   filter); other kiosks use a hand-picked shelf.
@@ -730,9 +850,9 @@ Findings:
 - **K2 — Kiosk Hub:** the sections list in the Hub, the kiosk sections (Esperienza, Progetti, Accesso,
   Crea), with the project sections reused. Crea: button text, generator library (Giochi =
   `arcade-default`, Siti, Presentazioni), the kiosk's copy, the reel editor (≤ 6 on, options on/off).
-  **Done (`feat/kiosk-owner-hub`, §11)** with the owner's approval queue, except the project sections
-  (Brief e stile, Analytics, Costi, Media): not shown for kiosks in this iteration, their routes
-  answer 403 for a kiosk project by design.
+  **Done (`feat/kiosk-owner-hub`, §11)** with the owner's approval queue. The project sections
+  (Brief e stile, Media, Analytics, Costi): **done (`feat/kiosk-hub-project-sections`, §11)**, behind
+  a kiosk-aware sandbox on their routes only; the kiosk is the guide of what is created in it.
 - **K3 — guest views (done, `feat/kiosk-guest-views`, see §11):** today's Arcade view fed by the kiosk shelf and functions, look unchanged;
   the Libreria view with card fields and controller navigation; the optional view switch; `/arcade`
   stays the default kiosk's Arcade view plus the owner's controls. The reels component extracted
@@ -840,3 +960,35 @@ and the prompt path are unchanged.
 
 No open questions for K1.
 
+
+## 13. Deploy: third-level kiosk address
+
+**No reverse-proxy change is needed.** The third-level address rides on the routing subdomain mode
+already requires ([PUBLISHED_SITE_ADDRESSES.md](../guides/PUBLISHED_SITE_ADDRESSES.md)): wildcard DNS
+and a wildcard certificate for `*.{publicDomain}`, every such host routed to the **API** with the
+`Host` header unchanged. The API answers a kiosk label's root with a redirect to the kiosk page on
+the app origin (§11, step B), so nginx, Caddy or Traefik keep forwarding `*.{publicDomain}` exactly
+as they do for sites. A proxy that keeps its own allow-list of site paths already lets `GET /` through.
+
+What the installation needs, and how to check it:
+
+1. **Subdomain mode** set in /admin/config → Published sites (or `set-public-sites.js subdomain …`).
+   In path mode kiosks have `/k/{slug}` only and the Hub shows no third-level address.
+2. **`CORS_ORIGIN` names the app's https origin** (its first `https://` entry is the redirect
+   target, e.g. `https://app.example.com`). Without one the API offers no third-level address and
+   the kiosk host answers 404; `/k/{slug}` keeps working.
+3. **Labels kept by the hosting side** (`reservedLabels`) never become a kiosk address, as for sites.
+4. Check, with a kiosk `fiera` active on `example.com`:
+
+   ```bash
+   curl -sI https://fiera.example.com/          # 302, Location: https://app.example.com/k/fiera
+   curl -sI https://fiera.example.com/v1/health  # 404 (the site-host gate: no /v1 on a label host)
+   curl -sI https://app.example.com/k/fiera/manifest.webmanifest  # 200, application/manifest+json
+   ```
+
+5. **Web container:** the manifest route reads the kiosk's title from `API_INTERNAL_URL`
+   (default `http://api:4000`, the compose service name, as `middleware.ts`). Outside compose, set
+   it in the web container's environment; when it is unreachable the manifest names the app by slug.
+
+Nothing to change when the operator does not touch the proxy: the code works on `/k/{slug}` in every
+mode, and the third-level address appears in the Hub only when the API can answer it.

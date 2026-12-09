@@ -1,4 +1,4 @@
-import { SITE_META_LIMITS, normaliseSiteMetaTags } from "@andy-code-cat/contracts";
+import { SITE_META_LIMITS, SITE_META_SYNOPSIS_FIELDS, normaliseSiteMetaTags } from "@andy-code-cat/contracts";
 import type { ProjectSiteMeta } from "../../domain/entities/Project";
 
 /**
@@ -14,7 +14,8 @@ export function deriveSiteMetaFromBrief(
         const value = fields[key];
         return typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
     };
-    const synopsis = firstSentences(text("projectSummary") || text("primaryGoal") || text("sourceRequest"), SITE_META_LIMITS.synopsis);
+    const synopsisFrom = SITE_META_SYNOPSIS_FIELDS.find((key) => text(key));
+    const synopsis = synopsisFrom ? firstSentences(text(synopsisFrom), SITE_META_LIMITS.synopsis) : "";
     const styleAttributes = Array.isArray(fields.styleAttributes)
         ? fields.styleAttributes.filter((value): value is string => typeof value === "string")
         : [];
@@ -29,6 +30,8 @@ export function deriveSiteMetaFromBrief(
         ...(audience ? { audience } : {}),
         ...(language ? { language } : {}),
         source: "brief",
+        // Which brief field the synopsis came from: a synopsis from the raw prompt is never published.
+        ...(synopsis && synopsisFrom ? { synopsisFrom } : {}),
         ...(context.snapshotId ? { fromSnapshotId: context.snapshotId } : {}),
         updatedAt: context.now,
     };

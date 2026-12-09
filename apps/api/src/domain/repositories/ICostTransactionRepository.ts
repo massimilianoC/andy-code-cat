@@ -111,21 +111,29 @@ export interface LedgerSourceCosts {
     byAssetId: Record<string, number>;
 }
 
+/**
+ * The rows of a project's Costi. A kiosk (KIOSK_MODE.md §12.4) also has the rows that carry its id
+ * (`kioskId`: the runs started in it, the guests' proposals), whatever project they were spent on.
+ */
+export interface ProjectCostRows {
+    withKioskRows?: boolean;
+}
+
 export interface ICostTransactionRepository {
     create(tx: Omit<CostTransaction, "id" | "createdAt">): Promise<CostTransaction>;
     findById(id: string): Promise<CostTransaction | null>;
     findBySourceRef(ref: Partial<CostSourceRef>): Promise<CostTransaction[]>;
 
-    sumByProject(projectId: string): Promise<CostSummary>;
+    sumByProject(projectId: string, rows?: ProjectCostRows): Promise<CostSummary>;
     sumByUser(userId: string, fromDate?: Date): Promise<CostSummary>;
     /** Settled total in EUR of a scope: the figure every cost cap compares against. */
     sumCost(scope: CostScope): Promise<number>;
 
-    breakdownByTypeForProject(projectId: string): Promise<CostTypeBreakdown[]>;
+    breakdownByTypeForProject(projectId: string, rows?: ProjectCostRows): Promise<CostTypeBreakdown[]>;
     breakdownByTypeForUser(userId: string, fromDate?: Date): Promise<CostTypeBreakdown[]>;
     breakdownByTypePlatform(fromDate?: Date, toDate?: Date): Promise<CostTypeBreakdown[]>;
 
-    trendByProject(projectId: string, days: number): Promise<CostTrendPoint[]>;
+    trendByProject(projectId: string, days: number, rows?: ProjectCostRows): Promise<CostTrendPoint[]>;
     trendByUser(userId: string, days: number): Promise<CostTrendPoint[]>;
     trendPlatform(days: number): Promise<CostTrendPoint[]>;
 
@@ -142,7 +150,7 @@ export interface ICostTransactionRepository {
      */
     listForStatement(range: { from: Date; to: Date; userId?: string }): Promise<CostTransaction[]>;
 
-    listByProject(projectId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>>;
+    listByProject(projectId: string, opts: PageOpts, rows?: ProjectCostRows): Promise<PagedResult<CostTransaction>>;
     listByUser(userId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>>;
     listAll(filter: AdminCostFilter, opts: PageOpts): Promise<PagedResult<CostTransaction>>;
 

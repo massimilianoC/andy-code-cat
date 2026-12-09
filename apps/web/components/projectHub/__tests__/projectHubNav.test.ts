@@ -24,6 +24,11 @@ describe("project hub navigation", () => {
         expect(resolveSubtab("brief", "x")).toBeUndefined();
     });
 
+    it("opens the SEO tab of the published site", () => {
+        expect(parseHubParam("seo")).toEqual({ tab: "seo" });
+        expect(formatHubParam({ tab: "seo" })).toBe("seo");
+    });
+
     it("round-trips through the query value", () => {
         expect(formatHubParam({ tab: "dati", sub: "export" })).toBe("dati.export");
         expect(formatHubParam({ tab: "dati" })).toBe("dati.moduli");

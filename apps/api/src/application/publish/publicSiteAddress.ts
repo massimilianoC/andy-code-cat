@@ -54,12 +54,48 @@ export function resolvePublicSiteUrl(deployment: AddressableDeployment, config: 
     if (config.urlMode === "subdomain" && config.publicDomain) {
         // A slug the hosting side uses for something else cannot name the site: use its publishId.
         const label = slug && !config.reservedLabels?.includes(slug) ? slug : deployment.publishId;
-        // A short link kept on the hosting side answers on the standard port (and redirects).
-        const shortLink = config.shortLinkLabels?.includes(label) ?? false;
-        const port = !shortLink && config.publicPort && config.publicPort !== 443 ? `:${config.publicPort}` : "";
-        return `https://${label}.${config.publicDomain}${port}`;
+        return thirdLevelAddress(label, config);
     }
     return pathAddress(deployment, config);
+}
+
+/** `https://{label}.{publicDomain}[:{publicPort}]`; a short link kept on the hosting side answers on the standard port. */
+function thirdLevelAddress(label: string, config: PublicSitesConfig): string {
+    const shortLink = config.shortLinkLabels?.includes(label) ?? false;
+    const port = !shortLink && config.publicPort && config.publicPort !== 443 ? `:${config.publicPort}` : "";
+    return `https://${label}.${config.publicDomain}${port}`;
+}
+
+// ── A kiosk's third-level address (docs/specs/KIOSK_MODE.md §6 step B) ─────────────────────────
+//
+// A kiosk slug shares the one public slug namespace with site slugs (publicSlugNamespace.ts), so
+// in subdomain mode `{slug}.{publicDomain}` names either one site or one kiosk, never both. The
+// kiosk page is a page of the web app: the API, which receives every `*.{publicDomain}` request,
+// answers a kiosk label's root with a redirect to `/k/{slug}` on the app's https origin. The page
+// therefore always runs on the app origin — the origin published games allow as a framer, the one
+// the kiosk's score and guest routes accept, the one CORS knows — and no proxy change is needed.
+
+/**
+ * The kiosk's third-level address, or null: path mode, no domain, a label the hosting side keeps
+ * for something else (`reservedLabels`), or no https app origin to lead to.
+ */
+export function resolveKioskPublicUrl(slug: string | null, config: PublicSitesConfig, appOrigin: string | null): string | null {
+    if (!slug || !appOrigin) return null;
+    if (config.urlMode !== "subdomain" || !config.publicDomain) return null;
+    if (config.reservedLabels?.includes(slug)) return null;
+    return thirdLevelAddress(slug, config);
+}
+
+/**
+ * Where a request on a kiosk's own host goes: its root only, to `{appOrigin}/k/{slug}` (no query,
+ * no path carried over: nothing in the request shapes the target). Null for anything else.
+ * `kioskSlug` is the slug of the active kiosk the caller found holding the label, or null.
+ */
+export function kioskHostRedirect(input: { label: string; kioskSlug: string | null; path: string; config: PublicSitesConfig; appOrigin: string | null }): string | null {
+    if (!input.kioskSlug || input.kioskSlug !== input.label) return null;
+    if (input.path !== "/") return null;
+    if (!input.appOrigin || !resolveKioskPublicUrl(input.kioskSlug, input.config, input.appOrigin)) return null;
+    return `${input.appOrigin.replace(/\/+$/, "")}/k/${input.kioskSlug}`;
 }
 
 function pathAddress(deployment: AddressableDeployment, config: PublicSitesConfig): string {

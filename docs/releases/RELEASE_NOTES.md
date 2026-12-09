@@ -10,6 +10,37 @@ database.
 
 ---
 
+## 2026.12.09.6 — Kiosk totem, the Kiosk Hub's project sections, SEO for published sites
+
+### Kiosk
+
+- **Totem mode** (Hub → *Experience*, off by default): an attract screen cycling the shelf's covers
+  after a period of inactivity; after a few minutes without input in a game or dialog, a 10-second
+  countdown and back to the shelf (unsent text discarded); fullscreen button; screen kept on.
+- **Installable** as a fullscreen app (a web app manifest per kiosk).
+- **Third-level address** `{slug}.<sites domain>` in subdomain mode: it redirects to the kiosk page on
+  the app's address. One slug belongs to either a site or a kiosk.
+- **Brief and style, Media, Analytics and Costs in the Kiosk Hub.** The kiosk acts as the guide of
+  everything created in it (kiosk → its guide project → account → platform, through the existing
+  resolver). Analytics: visits, plays per game, guest creations and outcomes, leaderboard entries.
+  Costs: the kiosk's rows, guests apart, the month against the guest caps.
+
+### SEO for published sites
+
+- The platform writes canonical, Open Graph, Twitter, robots and JSON-LD at publication; the model
+  writes the title and description. One indexed address per site, on its publication domain; every
+  other address answers `noindex` with the canonical. `robots.txt` and `sitemap.xml` per site.
+- **SEO tab in the Project Hub:** search and social previews, the indexable switch, overrides for
+  title, description and social image, every tag of the live page, and "update published metadata".
+- Already published sites get the new head at their next publish or update.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No data migration. In path mode nothing is indexable until a
+  publication domain (subdomain mode) is configured.
+
+---
+
 ## 2026.12.09.5 — Monthly cost reports; kiosk loose ends closed
 
 ### Monthly cost reports

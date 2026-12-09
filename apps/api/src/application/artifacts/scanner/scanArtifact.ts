@@ -258,6 +258,12 @@ export function scanArtifact(input: ScanArtifactInput): ArtifactProfile {
         }
     });
     findings.add("STRUCT_LOCAL_FILE", "F", localFiles);
+
+    // SEO (scanner v2, SEO_PUBLISHED_SITES.md): canonical, robots, Open Graph, twitter and JSON-LD are
+    // the platform's, written at publish; the model's own are set aside there. One warning, whatever
+    // the number of tags.
+    const seoPlatformTags = $("link[rel~='canonical'], meta[property^='og:'], meta[name^='twitter:'], meta[name='robots'], script[type='application/ld+json']").length;
+    if (seoPlatformTags > 0) findings.add("SEO_PLATFORM_TAG", "W");
     for (const url of [...cssUrls(css), ...cssUrls(html)]) if (isAbsoluteUrl(url)) referenced.push({ tag: "css", url });
 
     for (const { tag, url } of referenced) {

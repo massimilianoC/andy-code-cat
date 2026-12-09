@@ -8,7 +8,12 @@ import type { ProjectAssetRepository } from "../../domain/repositories/ProjectAs
 import type { LocalFileStorage } from "../../infra/storage/LocalFileStorage";
 import type { PublishHistoryRepository } from "../../domain/repositories/PublishHistoryRepository";
 import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
-import type { ProjectFormSettings } from "../../domain/entities/Project";
+import type { Project, ProjectFormSettings } from "../../domain/entities/Project";
+import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
+import type { ExecutionLog } from "../../domain/entities/ExecutionLog";
+import { resolvePublicSitesConfig } from "../publish/publicSiteAddress";
+import { computeSiteSeo, injectSeoHead, siteAbsoluteUrl, sitePublicationAddress, type SiteSeo } from "../seo/siteSeo";
+import { chooseSeoImage, type SeoImageDeps } from "../seo/seoImage";
 import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
 import type { SiteDataSeedIgnoredDto } from "@andy-code-cat/contracts";
 import { prepareArtifactServices } from "../platform-runtime/prepareArtifactServices";
@@ -285,6 +290,37 @@ export interface SiteDataPublishGate {
 /** A deployment, plus what the publish has to tell the owner about the site's data. */
 export type PublishedSite = SiteDeployment & { seedIgnored?: SiteDataSeedIgnoredDto[] };
 
+/**
+ * What the SEO head of a published page is computed from (SEO_PUBLISHED_SITES.md): the project (its
+ * overrides, name, synopsis, cover) and the og:image files. Without it a page is published with no
+ * SEO head (unit tests of other concerns).
+ */
+export interface PublishSeoDeps {
+    projects: Pick<ProjectRepository, "findByIdForUser">;
+    images: SeoImageDeps;
+    /** The execution log (ExecutionLogger in the composition): re-renders and partial SEO heads. */
+    log: (event: Omit<ExecutionLog, "id" | "createdAt">) => void;
+}
+
+/** One render of a site: the same steps for a publish, a republish and a re-render. */
+interface SiteRenderInput {
+    publishId: string;
+    /** The slug the deployment has once this render is live (it decides the canonical address). */
+    customSlug: string | null;
+    projectId: string;
+    userId: string;
+    snapshot: Pick<PreviewSnapshot, "id" | "artifacts" | "serviceManifest" | "thumbnailPath">;
+    presetId?: string | null;
+    formSettings?: ProjectFormSettings;
+    accessibility?: PublishProjectInput["accessibility"];
+}
+
+interface RenderedSite {
+    files: Record<string, string>;
+    binaryFiles: Record<string, Buffer>;
+    seo: SiteSeo | null;
+}
+
 export class PublishProject {
     constructor(
         private deploymentRepo: SiteDeploymentRepository,
@@ -294,6 +330,7 @@ export class PublishProject {
         private historyRepo?: PublishHistoryRepository,
         private platformConfigRepo?: PlatformConfigRepository,
         private siteData?: SiteDataPublishGate,
+        private seoDeps?: PublishSeoDeps,
     ) { }
 
     /** Companion on this site: the superadmin offers it, the owner wants it, the format supports it. */
@@ -337,51 +374,27 @@ export class PublishProject {
         const existing = await this.deploymentRepo.findActiveByProjectId(input.projectId);
 
         if (existing) {
-            return withNotices(await this.republish(existing, snapshot.id, snapshot.artifacts, snapshot.serviceManifest, snapshot.metadata, input.userId, input.projectId, input.customSlug, input.presetId, input.formSettings, input.accessibility));
+            return withNotices(await this.republish(existing, snapshot, input.userId, input.projectId, input.customSlug, input.presetId, input.formSettings, input.accessibility));
         }
 
         // 4. Generate publish ID
         const publishId = await generatePublishId(this.deploymentRepo);
         const url = `/p/${publishId}`;
 
-        // 5. Post-process artifacts and inject cache-busting version hash
-        assertGeneratedJavaScriptSyntax(snapshot.artifacts.js);
-        assertArtifactConformance(snapshot.artifacts, snapshot.serviceManifest);
-        const formRuntime = prepareArtifactServices({
-            artifacts: snapshot.artifacts,
-            serviceManifest: snapshot.serviceManifest,
-            formSettings: input.formSettings,
-            delivery: "external-files",
+        // 5. Render: services, post-processing, cache-busting hash, SEO head, governance
+        const rendered = await this.renderSite({
             publishId,
-            accessibilityCompanion: await this.accessibilityCompanion(input.presetId, input.accessibility),
+            customSlug: input.customSlug ?? null,
+            projectId: input.projectId,
+            userId: input.userId,
+            snapshot,
+            presetId: input.presetId,
+            formSettings: input.formSettings,
+            accessibility: input.accessibility,
         });
-        const rawProcessed = postProcess(formRuntime.artifacts);
-        const processed = {
-            html: normalizePublishedMediaUrls(rawProcessed.html),
-            css: normalizePublishedMediaUrls(rawProcessed.css),
-            js: normalizePublishedMediaUrls(rawProcessed.js),
-        };
-        const version = computeContentVersion(processed.css, processed.js);
-        let html = injectVersionHash(processed.html, version);
-
-        // 5b. Apply governance HTML injections (operator-configured per presetId)
-        if (this.platformConfigRepo) {
-            const platformConfig = await this.platformConfigRepo.get().catch(() => null);
-            const govKey = input.presetId ?? "default";
-            const injections = platformConfig?.governanceByProduct?.[govKey]?.injections;
-            if (injections) {
-                html = injectGovernanceHtml(html, injections);
-            }
-        }
-        html = normalizePublishedMediaUrls(html);
 
         // 6. Write files to /data/www/{publishId}/
-        const files: Record<string, string> = { "index.html": html };
-        if (processed.css) files["style.css"] = processed.css;
-        if (processed.js) files["script.js"] = processed.js;
-        Object.assign(files, formRuntime.runtimeFiles);
-
-        const filesDeployed = await this.storage.writePublishFiles(publishId, files);
+        const filesDeployed = await this.writeSite(publishId, rendered);
 
         // 7. Create SiteDeployment record — this is what reserves the slug: the unique slug index
         //    rejects a second deploying/live deployment with 409 before any slug directory exists.
@@ -397,7 +410,7 @@ export class PublishProject {
 
         // 8. Only the holder of the slug writes its directory ({customSlug}.domain.tld in subdomain mode)
         if (input.customSlug) {
-            await this.storage.writePublishFiles(input.customSlug, files);
+            await this.writeSite(input.customSlug, rendered);
         }
 
         // 9. Mark as live
@@ -421,10 +434,7 @@ export class PublishProject {
 
     private async republish(
         existing: SiteDeployment,
-        snapshotId: string,
-        artifacts: { html: string; css: string; js: string },
-        serviceManifest: import("@andy-code-cat/contracts").ServiceManifest | undefined,
-        metadata: import("../../domain/entities/PreviewSnapshot").PreviewSnapshotMetadata | undefined,
+        snapshot: Pick<PreviewSnapshot, "id" | "artifacts" | "serviceManifest" | "thumbnailPath">,
         userId: string,
         projectId: string,
         newCustomSlug?: string,
@@ -432,48 +442,23 @@ export class PublishProject {
         formSettings?: ProjectFormSettings,
         accessibility?: PublishProjectInput["accessibility"],
     ): Promise<SiteDeployment> {
-        this.assertPublishableMedia(artifacts, { projectId, userId, snapshotId });
-
-        assertGeneratedJavaScriptSyntax(artifacts.js);
-        assertArtifactConformance(artifacts, serviceManifest);
-        const formRuntime = prepareArtifactServices({
-            artifacts,
-            serviceManifest,
-            formSettings,
-            delivery: "external-files",
-            publishId: existing.publishId,
-            accessibilityCompanion: await this.accessibilityCompanion(presetId, accessibility),
-        });
-        const rawProcessed = postProcess(formRuntime.artifacts);
-        const processed = {
-            html: normalizePublishedMediaUrls(rawProcessed.html),
-            css: normalizePublishedMediaUrls(rawProcessed.css),
-            js: normalizePublishedMediaUrls(rawProcessed.js),
-        };
-        const version = computeContentVersion(processed.css, processed.js);
-        let html = injectVersionHash(processed.html, version);
-
-        // Apply governance HTML injections
-        if (this.platformConfigRepo) {
-            const platformConfig = await this.platformConfigRepo.get().catch(() => null);
-            const govKey = presetId ?? "default";
-            const injections = platformConfig?.governanceByProduct?.[govKey]?.injections;
-            if (injections) {
-                html = injectGovernanceHtml(html, injections);
-            }
-        }
-        html = normalizePublishedMediaUrls(html);
-
-        const files: Record<string, string> = { "index.html": html };
-        if (processed.css) files["style.css"] = processed.css;
-        if (processed.js) files["script.js"] = processed.js;
-        Object.assign(files, formRuntime.runtimeFiles);
-
-        const filesDeployed = await this.storage.writePublishFiles(existing.publishId, files);
-
-        // Handle customSlug change: clean up old slug dir, write to new one
+        const snapshotId = snapshot.id;
         const oldSlug = existing.customSlug;
         const slugChanged = newCustomSlug !== undefined && newCustomSlug !== oldSlug;
+        const rendered = await this.renderSite({
+            publishId: existing.publishId,
+            customSlug: (slugChanged ? newCustomSlug : oldSlug) ?? null,
+            projectId,
+            userId,
+            snapshot,
+            presetId,
+            formSettings,
+            accessibility,
+        });
+
+        const filesDeployed = await this.writeSite(existing.publishId, rendered);
+
+        // Handle customSlug change: clean up old slug dir, write to new one
         if (slugChanged) {
             // Claim the new slug first (unique index → 409 if taken); only then touch directories.
             await this.deploymentRepo.updateCustomSlug(existing.id, newCustomSlug ?? null);
@@ -481,11 +466,11 @@ export class PublishProject {
                 await this.storage.deletePublishDir(oldSlug).catch(() => { /* best-effort */ });
             }
             if (newCustomSlug) {
-                await this.storage.writePublishFiles(newCustomSlug, files);
+                await this.writeSite(newCustomSlug, rendered);
             }
         } else if (existing.customSlug) {
             // Keep slug directory in sync with republished content
-            await this.storage.writePublishFiles(existing.customSlug, files);
+            await this.writeSite(existing.customSlug, rendered);
         }
 
         const updated = await this.deploymentRepo.updateStatus(existing.id, "live", {
@@ -506,6 +491,168 @@ export class PublishProject {
         }).catch(() => { /* non-critical */ });
 
         return updated ?? existing;
+    }
+
+    /**
+     * Re-render of the live site (SEO_PUBLISHED_SITES.md): the same snapshot through the same render,
+     * written over the live files. No new history entry, no new publication date. Called when the
+     * slug, the SEO overrides or the public-sites configuration change, and by the Hub's "update
+     * published metadata". Null when the project has no live site of this owner.
+     */
+    async rerenderLive(projectId: string, userId: string, reason: string): Promise<{ deployment: SiteDeployment; seo: SiteSeo | null } | null> {
+        const existing = await this.deploymentRepo.findActiveByProjectId(projectId);
+        if (!existing || existing.userId !== userId) return null;
+        const snapshot = await this.snapshotRepo.findById(projectId, existing.snapshotId);
+        if (!snapshot) {
+            throw Object.assign(new Error("The published version no longer exists"), { statusCode: 404, code: "PUBLISHED_SNAPSHOT_NOT_FOUND" });
+        }
+        const project = await this.seoDeps?.projects.findByIdForUser(projectId, userId) ?? null;
+        const rendered = await this.renderSite({
+            publishId: existing.publishId,
+            customSlug: existing.customSlug ?? null,
+            projectId,
+            userId,
+            snapshot,
+            presetId: project?.presetId,
+            formSettings: project?.serviceConfig?.forms,
+            accessibility: project?.accessibility,
+        }, project);
+        const filesDeployed = await this.writeSite(existing.publishId, rendered);
+        if (existing.customSlug) await this.writeSite(existing.customSlug, rendered);
+        const updated = await this.deploymentRepo.updateStatus(existing.id, "live", { filesDeployed });
+        this.seoDeps?.log({
+            projectId,
+            snapshotId: snapshot.id,
+            domain: "export",
+            eventType: "site_rerendered",
+            level: "info",
+            status: "success",
+            metadata: { publishId: existing.publishId, reason, seo: rendered.seo ? { robots: rendered.seo.robots, canonical: rendered.seo.canonical, image: rendered.seo.image?.source ?? null } : null },
+        });
+        return { deployment: updated ?? existing, seo: rendered.seo };
+    }
+
+    /**
+     * Every live site re-rendered, one after the other (the public-sites configuration changed, so
+     * every canonical and og:url did). A site that fails is logged and the others go on.
+     */
+    async rerenderAllLive(reason: string): Promise<{ rendered: number; failed: number }> {
+        let rendered = 0;
+        let failed = 0;
+        for (const deployment of await this.deploymentRepo.listLive()) {
+            try {
+                if (await this.rerenderLive(deployment.projectId, deployment.userId, reason)) rendered++;
+            } catch (error) {
+                failed++;
+                this.seoDeps?.log({
+                    projectId: deployment.projectId,
+                    domain: "export",
+                    eventType: "site_rerender_failed",
+                    level: "warn",
+                    status: "failure",
+                    metadata: { publishId: deployment.publishId, reason, error: error instanceof Error ? error.message.slice(0, 300) : "unknown" },
+                });
+            }
+        }
+        return { rendered, failed };
+    }
+
+    /** Text files, then the binary ones (the og:image copy). Returns every file name written. */
+    private async writeSite(directory: string, rendered: RenderedSite): Promise<string[]> {
+        const written = await this.storage.writePublishFiles(directory, rendered.files);
+        for (const [name, bytes] of Object.entries(rendered.binaryFiles)) {
+            await this.storage.writePublishBinaryFile(directory, name, bytes);
+            written.push(name);
+        }
+        return written;
+    }
+
+    private async renderSite(input: SiteRenderInput, knownProject?: Project | null): Promise<RenderedSite> {
+        const { snapshot } = input;
+        this.assertPublishableMedia(snapshot.artifacts, { projectId: input.projectId, userId: input.userId, snapshotId: snapshot.id });
+
+        assertGeneratedJavaScriptSyntax(snapshot.artifacts.js);
+        assertArtifactConformance(snapshot.artifacts, snapshot.serviceManifest);
+        const formRuntime = prepareArtifactServices({
+            artifacts: snapshot.artifacts,
+            serviceManifest: snapshot.serviceManifest,
+            formSettings: input.formSettings,
+            delivery: "external-files",
+            publishId: input.publishId,
+            accessibilityCompanion: await this.accessibilityCompanion(input.presetId, input.accessibility),
+        });
+        const rawProcessed = postProcess(formRuntime.artifacts);
+        const processed = {
+            html: normalizePublishedMediaUrls(rawProcessed.html),
+            css: normalizePublishedMediaUrls(rawProcessed.css),
+            js: normalizePublishedMediaUrls(rawProcessed.js),
+        };
+        const version = computeContentVersion(processed.css, processed.js);
+        let html = injectVersionHash(processed.html, version);
+        const platformConfig = this.platformConfigRepo ? await this.platformConfigRepo.get().catch(() => null) : null;
+
+        // SEO head (SEO_PUBLISHED_SITES.md): after every service, before governance. Its absolute
+        // URLs never point at /p/media, so the media normalisation below leaves them alone.
+        const binaryFiles: Record<string, Buffer> = {};
+        let seo: SiteSeo | null = null;
+        if (this.seoDeps) {
+            const project = knownProject !== undefined ? knownProject : await this.seoDeps.projects.findByIdForUser(input.projectId, input.userId);
+            if (project) {
+                const config = resolvePublicSitesConfig(platformConfig);
+                const address = { publishId: input.publishId, customSlug: input.customSlug };
+                const canonical = sitePublicationAddress({ deployment: address, publicSitesConfig: config }).canonicalUrl;
+                const siteUrl = siteAbsoluteUrl(address, config);
+                const { choice, skipped } = await chooseSeoImage(this.seoDeps.images, {
+                    projectId: input.projectId,
+                    userId: input.userId,
+                    imageAssetId: project.seo?.imageAssetId,
+                    coverAssetId: project.coverAssetId,
+                    snapshot,
+                    read: true,
+                });
+                const imageBase = canonical ?? siteUrl;
+                if (choice?.bytes && imageBase) binaryFiles[choice.fileName] = choice.bytes;
+                seo = computeSiteSeo({
+                    project,
+                    html: snapshot.artifacts.html,
+                    canonical,
+                    siteUrl,
+                    image: choice ? {
+                        source: choice.source,
+                        url: choice.bytes && imageBase ? `${imageBase}${choice.fileName}` : null,
+                        mimeType: choice.mimeType,
+                        ...(choice.assetId ? { assetId: choice.assetId } : {}),
+                        ...(choice.snapshotId ? { snapshotId: choice.snapshotId } : {}),
+                    } : null,
+                });
+                const injected = injectSeoHead(html, seo);
+                html = injected.html;
+                if (!injected.injected || skipped.length > 0) {
+                    this.seoDeps?.log({
+                        projectId: input.projectId,
+                        snapshotId: snapshot.id,
+                        domain: "export",
+                        eventType: "site_seo_partial",
+                        level: "warn",
+                        status: "partial",
+                        metadata: { publishId: input.publishId, injected: injected.injected, imageSkipped: skipped },
+                    });
+                }
+            }
+        }
+
+        // Governance HTML injections (operator-configured per presetId)
+        const injections = platformConfig?.governanceByProduct?.[input.presetId ?? "default"]?.injections;
+        if (injections) {
+            html = injectGovernanceHtml(html, injections);
+        }
+        html = normalizePublishedMediaUrls(html);
+
+        const files: Record<string, string> = { "index.html": html };
+        if (processed.css) files["style.css"] = processed.css;
+        if (processed.js) files["script.js"] = processed.js;
+        Object.assign(files, formRuntime.runtimeFiles);
+        return { files, binaryFiles, seo };
     }
 
     private assertPublishableMedia(

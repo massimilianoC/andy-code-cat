@@ -244,6 +244,12 @@ export class MongoSiteDeploymentRepository implements SiteDeploymentRepository {
         return { deployments: deployments.map(toEntity), total };
     }
 
+    async listLive(): Promise<SiteDeployment[]> {
+        const col = await this.col();
+        const docs = await col.find({ status: "live" }).sort({ updatedAt: 1 }).toArray();
+        return docs.map(toEntity);
+    }
+
     async countLive(): Promise<number> {
         const col = await this.col();
         return col.countDocuments({ status: "live" });

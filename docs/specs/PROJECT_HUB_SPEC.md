@@ -39,7 +39,7 @@ store model in [PROJECT_DATA_STORE.md](PROJECT_DATA_STORE.md) stay valid.
 - Workspace: hub state lives in the URL query (`?hub=dati.moduli`) so a view can be linked and
   the browser back button works. Dialog (library): local state, same tab ids.
 - Tab ids are stable: `info`, `media`, `dati` (`moduli`, `arcade`, `record`, `export`),
-  `analytics` (`visite`, `errori`, `costi`), `brief`.
+  `analytics` (`visite`, `errori`, `costi`), `brief`, `seo`.
 
 ## 3. Tabs
 
@@ -98,6 +98,23 @@ Replaces `ProjectDataDialog` and the form settings dialog.
 ### BRIEF
 Brief, style notes, style tags, inherit-from-user, project brand assets (left column of today's
 `ProjectConfigPopup`). The workspace `🔍 PROMPT` tab (prompt preview) is unchanged.
+
+### On a kiosk (KIOSK_MODE.md §11, 2026-12-09)
+The Kiosk Hub reuses BRIEF, MEDIA, ANALYTICS and Costi on the kiosk's project id, in a second
+sidebar group (*Progetto*). Their routes accept a kiosk through a kiosk-aware sandbox; the artifact
+routes (workspace, generation, publish, export) still refuse it. Props specialise the components:
+`HubCover` `allowGenerate={false}` and `autoHint` (a kiosk has no screenshot); `HubAnalyticsTab`
+`kiosk={{ activity, visitsHint }}` shows the kiosk page's visits and the kiosk's activity (plays per
+game, guest creations, leaderboard entries) in place of runtime events and AI costs; `HubCostsTab`
+shows the kiosk's month against the guests' caps when the summary carries `kiosk`, and marks guest
+rows. The kiosk's visits and plays come from the kiosk page's beacon into the anonymous counters of §7.
+
+### SEO
+What the published site carries in its head (SEO_PUBLISHED_SITES.md, "As built"): a search-result and
+a social-card preview, the indexable switch and the canonical address, the owner's overrides for
+title, description and social image (empty = computed, with the source of each computed value), the
+language, every tag of the live page and whether the live page is in sync, and the action
+"Aggiorna metadati pubblicati". Built from `hub-v2/HubControls`; query value `?hub=seo`.
 
 ## 4. Library card
 

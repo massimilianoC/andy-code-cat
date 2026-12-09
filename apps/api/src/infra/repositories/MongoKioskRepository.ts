@@ -17,6 +17,8 @@ interface KioskProjectDocument {
     name: string;
     createdAt: Date;
     parentProjectId?: string;
+    /** The cover, as on every project (set by PUT /v1/projects/:id/cover, kiosk-aware). */
+    coverAssetId?: string;
     kind: "kiosk";
     kiosk: {
         /** Absent until the kiosk has an address (Arcade starts without one). */
@@ -31,7 +33,7 @@ interface KioskProjectDocument {
         /** The id of the old `kiosks` record it was moved from (migration only). */
         legacyId?: string;
         /** Guest creations taken in `month` (UTC "YYYY-MM"); another month reads as zero. */
-        guestUsage?: { month: string; creations: number };
+        guestUsage?: { month: string; creations: number; proposals?: number };
         /** Draft projects of guests' proposals, kept until a run takes them or they expire. */
         guestDrafts?: Array<{ projectId: string; expiresAt: Date }>;
         status: KioskStatus;
@@ -53,6 +55,8 @@ function toEntity(doc: KioskProjectDocument): Kiosk {
         pendingItemIds: [...(doc.kiosk.pendingItemIds ?? [])],
         rejectedItemIds: [...(doc.kiosk.rejectedItemIds ?? [])],
         guideProjectId: doc.parentProjectId ?? null,
+        ...(doc.coverAssetId ? { coverAssetId: doc.coverAssetId } : {}),
+        ...(doc.kiosk.guestUsage ? { guestUsage: { ...doc.kiosk.guestUsage } } : {}),
         status: doc.kiosk.status,
         skin: doc.kiosk.skin,
         brand: doc.kiosk.brand,
@@ -292,6 +296,15 @@ export class MongoKioskRepository implements KioskRepository {
             { ...filter, "kiosk.guestUsage.month": month, "kiosk.guestUsage.creations": { $gt: 0 } },
             { $inc: { "kiosk.guestUsage.creations": -1 } },
         );
+    }
+
+    async countGuestProposal(kioskId: string, month: string): Promise<void> {
+        const filter = kioskFilter(kioskId);
+        if (!filter) return;
+        const col = await this.col();
+        // As reserveGuestCreation: a usage still on another month starts this one from zero.
+        await col.updateOne({ ...filter, "kiosk.guestUsage.month": { $ne: month } }, { $set: { "kiosk.guestUsage": { month, creations: 0, proposals: 0 } } });
+        await col.updateOne({ ...filter, "kiosk.guestUsage.month": month }, { $inc: { "kiosk.guestUsage.proposals": 1 } });
     }
 
     async appendPendingItem(id: string, ownerUserId: string, projectId: string, maxItems: number): Promise<boolean> {

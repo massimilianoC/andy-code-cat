@@ -9,6 +9,7 @@ import type {
     CostScope,
     PageOpts,
     PagedResult,
+    ProjectCostRows,
     AdminCostFilter,
     LedgerCostBucket,
     LedgerModelUsage,
@@ -87,6 +88,11 @@ function toBucket(row: { totalEur?: number; totalTokens?: number; txCount?: numb
 async function collection(): Promise<Collection<CostTransactionDocument>> {
     const db = await getDb();
     return db.collection<CostTransactionDocument>(COLLECTION);
+}
+
+/** A project's rows; a kiosk's also those that carry its id (ProjectCostRows). */
+function projectRowsMatch(projectId: string, rows?: ProjectCostRows): Document {
+    return rows?.withKioskRows ? { $or: [{ projectId }, { kioskId: projectId }] } : { projectId };
 }
 
 async function buildSumPipeline(match: Document): Promise<CostSummary> {
@@ -214,8 +220,8 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         return docs.map(toEntity);
     }
 
-    async sumByProject(projectId: string): Promise<CostSummary> {
-        return buildSumPipeline({ projectId });
+    async sumByProject(projectId: string, rows?: ProjectCostRows): Promise<CostSummary> {
+        return buildSumPipeline(projectRowsMatch(projectId, rows));
     }
 
     async sumByUser(userId: string, fromDate?: Date): Promise<CostSummary> {
@@ -233,8 +239,8 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         return rows[0]?.totalEur ?? 0;
     }
 
-    async breakdownByTypeForProject(projectId: string): Promise<CostTypeBreakdown[]> {
-        return buildBreakdownPipeline({ projectId });
+    async breakdownByTypeForProject(projectId: string, rows?: ProjectCostRows): Promise<CostTypeBreakdown[]> {
+        return buildBreakdownPipeline(projectRowsMatch(projectId, rows));
     }
 
     async breakdownByTypeForUser(userId: string, fromDate?: Date): Promise<CostTypeBreakdown[]> {
@@ -253,8 +259,8 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         return buildBreakdownPipeline(match);
     }
 
-    async trendByProject(projectId: string, days: number): Promise<CostTrendPoint[]> {
-        return buildTrendPipeline({ projectId }, days);
+    async trendByProject(projectId: string, days: number, rows?: ProjectCostRows): Promise<CostTrendPoint[]> {
+        return buildTrendPipeline(projectRowsMatch(projectId, rows), days);
     }
 
     async trendByUser(userId: string, days: number): Promise<CostTrendPoint[]> {
@@ -425,10 +431,10 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         return docs.map((doc) => toEntity({ ...doc, sourceRef: {} } as CostTransactionDocument));
     }
 
-    async listByProject(projectId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>> {
+    async listByProject(projectId: string, opts: PageOpts, rows?: ProjectCostRows): Promise<PagedResult<CostTransaction>> {
         const col = await this.col();
         const skip = (opts.page - 1) * opts.limit;
-        const query = { projectId } as unknown as Parameters<typeof col.find>[0];
+        const query = projectRowsMatch(projectId, rows) as unknown as Parameters<typeof col.find>[0];
         const [docs, total] = await Promise.all([
             col.find(query).sort({ createdAt: -1 }).skip(skip).limit(opts.limit).toArray(),
             col.countDocuments(query),

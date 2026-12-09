@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { HubSegmented, HubSettingRow, HubSettingsGroup, HubSettingsRows, HubTextSetting } from "@/components/hub-v2/HubControls";
 import { QrCodeMenu } from "@/components/shell/QrCodeMenu";
-import { kioskPublicLink } from "./KioskCard";
+import { kioskPublicLinks } from "./KioskCard";
 import type { KioskSectionProps } from "./KioskHubDialog";
 
 /**
@@ -21,7 +21,7 @@ export function KioskHubInfo({ kiosk, projects, save, onDelete }: KioskSectionPr
     const [copied, setCopied] = useState(false);
     const guides = useMemo(() => guideCandidates(projects), [projects]);
     const guide = kiosk.guideProjectId ? projects.find((project) => project.id === kiosk.guideProjectId) : undefined;
-    const link = kioskPublicLink(kiosk);
+    const links = kioskPublicLinks(kiosk);
 
     return (
         <>
@@ -75,20 +75,25 @@ export function KioskHubInfo({ kiosk, projects, save, onDelete }: KioskSectionPr
                 </HubSettingsRows>
             </HubSettingsGroup>
 
-            <HubSettingsGroup title={t("kioskHub.info.share")} hint={link ? undefined : t("kioskHub.info.shareNoAddress")}>
-                {link ? (
+            <HubSettingsGroup title={t("kioskHub.info.share")} hint={links ? undefined : t("kioskHub.info.shareNoAddress")}>
+                {links ? (
                     <HubSettingsRows>
-                        <HubSettingRow label={t("kioskHub.info.link")}>
-                            <code className="max-w-[18rem] truncate text-label text-muted-strong">{link}</code>
+                        <HubSettingRow label={t("kioskHub.info.link")} hint={links.app ? t("kioskHub.info.thirdLevelHint") : undefined}>
+                            <code className="max-w-[18rem] truncate text-label text-muted-strong">{links.primary}</code>
                             <Button type="button" variant="outline" size="xs" className="gap-1" onClick={() => {
-                                void navigator.clipboard?.writeText(link).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }).catch(() => undefined);
+                                void navigator.clipboard?.writeText(links.primary).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }).catch(() => undefined);
                             }}>
                                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                                 {t("kioskHub.info.copy")}
                             </Button>
                         </HubSettingRow>
+                        {links.app ? (
+                            <HubSettingRow label={t("kioskHub.info.appLink")} hint={t("kioskHub.info.appLinkHint")}>
+                                <code className="max-w-[18rem] truncate text-label text-muted-strong">{links.app}</code>
+                            </HubSettingRow>
+                        ) : null}
                         <HubSettingRow label={t("kioskHub.qr.title")} hint={t("kioskHub.info.qrHint")}>
-                            <QrCodeMenu publicUrl={link} fileName={`kiosk-${kiosk.slug}`} variant="bar" />
+                            <QrCodeMenu publicUrl={links.primary} betaUrl={links.app} betaLabel={t("kioskHub.qr.app")} fileName={`kiosk-${kiosk.slug}`} variant="bar" />
                         </HubSettingRow>
                     </HubSettingsRows>
                 ) : null}

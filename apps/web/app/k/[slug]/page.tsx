@@ -16,6 +16,10 @@
  * Crea: a guest creates through the guest routes (the owner pays, within the kiosk's caps), the
  * signed-in owner through their own run start with the kiosk's id. What was started shows in a
  * banner until it is on the shelf or waits for the owner's approval.
+ *
+ * Totem mode (§6 step B, when the kiosk turns it on, for guests and the owner alike): the attract
+ * screen on an idle shelf, the idle reset with a countdown elsewhere, a fullscreen button, the hint
+ * to install the kiosk as an app (manifest in ./layout.tsx) and the Screen Wake Lock.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -28,7 +32,7 @@ import {
 import { getToken } from "@/lib/token-store";
 import {
     getKioskGuestRun, getKioskLeaderboard, getPublicKiosk, listMyKiosks, proposeAsKioskGuest, resolveKioskItemUrl, resolveKioskMediaUrl,
-    startKioskGuestRun, submitKioskScore,
+    sendKioskBeacon, startKioskGuestRun, submitKioskScore,
 } from "@/lib/api/kiosks";
 import { getBackgroundRun, startBackgroundRun } from "@/lib/api/backgroundRuns";
 import { prefillGuidedDraft } from "@/lib/api/vibecore";
@@ -53,6 +57,9 @@ import { ArcadeLibrary, type ArcadeLibraryHandle } from "@/components/arcade/Arc
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, type PauseItem } from "@/components/arcade/ArcadeSheets";
 import { GeneratorComposerDialog, type ComposerRun } from "@/components/generator/GeneratorComposer";
 import { KIOSK_SHELF_COLUMNS, KioskShelf } from "@/components/kiosk/KioskShelf";
+import { KioskAttract, KioskFullscreenButton, KioskIdleCountdown, KioskInstallHint, useDocumentFullscreen } from "@/components/kiosk/KioskTotem";
+import { kioskTotemOf } from "@/lib/kiosk/kioskTotem";
+import { useKioskTotem } from "@/lib/kiosk/useKioskTotem";
 import { Button } from "@/components/ui/button";
 
 type Sheet = { item: KioskPublicItemDto; entries: LeaderboardEntryDto[] | null; highlightId?: string; rank?: number; mode: "shelf" | "gameover" | "pause" };
@@ -118,6 +125,8 @@ export default function KioskPage() {
     const inputOpenedAt = useRef(0);
     const sdkVersion = useRef(0);
     const lastAliveAt = useRef(0);
+    /** A game is running with the keys (read by the totem's countdown, declared before `inGame`). */
+    const inGameRef = useRef(false);
 
     // Crea
     const [token, setToken] = useState<string | null>(null);
@@ -150,6 +159,8 @@ export default function KioskPage() {
     }, [slug]);
 
     useEffect(() => { void loadKiosk(); }, [loadKiosk]);
+    // One visit per page load (the shelf's refresh is not a visit): the Kiosk Hub's Analytics.
+    useEffect(() => { sendKioskBeacon(slug, { t: "visit" }); }, [slug]);
     useEffect(() => {
         if (!notice) return;
         const timer = window.setTimeout(() => setNotice(null), 5_000);
@@ -186,6 +197,10 @@ export default function KioskPage() {
     const view: KioskView = experience ? kioskViewOf(experience, chosenView) : "arcade";
     const generator = useMemo(() => (experience ? kioskGeneratorOf(experience) : null), [experience]);
     const createLabel = experience ? kioskCreateLabel(experience, t("kioskGuest.createDefault")) : "";
+    const totemSettings = useMemo(() => kioskTotemOf(experience), [experience]);
+    const totemOn = totemSettings.enabled;
+    const [libraryBusy, setLibraryBusy] = useState(false);
+    const fullscreen = useDocumentFullscreen();
     const items = useMemo(() => kiosk?.items ?? [], [kiosk]);
     const itemById = useMemo(() => new Map(items.map((entry) => [entry.projectId, entry])), [items]);
     const entries = useMemo(() => kioskShelfEntries(items, features.create), [items, features.create]);
@@ -322,6 +337,8 @@ export default function KioskPage() {
 
     const openItem = useCallback((next: KioskPublicItemDto) => {
         if (touch) void enterFullscreen();
+        // A play, for the Kiosk Hub's Analytics (a count per item, nothing about the guest).
+        sendKioskBeacon(slug, { t: "play", i: next.projectId });
         setItem(next);
         setPaused(false);
         setPendingScore(null);
@@ -330,17 +347,18 @@ export default function KioskPage() {
         sdkVersion.current = 0;
         lastAliveAt.current = Date.now();
         setFrameKey((key) => key + 1);
-    }, [touch]);
+    }, [touch, slug]);
 
     const backToShelf = useCallback(() => {
-        void leaveFullscreen();
+        // A totem stays full screen on its shelf.
+        if (!totemOn) void leaveFullscreen();
         setItem(null);
         setPaused(false);
         setPendingScore(null);
         setSheet(null);
         setHung(false);
         void loadKiosk();
-    }, [loadKiosk]);
+    }, [loadKiosk, totemOn]);
 
     const restart = useCallback(() => {
         setPaused(false);
@@ -413,6 +431,35 @@ export default function KioskPage() {
         if (boards && item) void showBoard(item, "gameover");
     }, [boards, item, showBoard]);
 
+    // ── Totem mode: attract screen and idle reset ───────────────────────────────────────────
+    const engaged = Boolean(item) || Boolean(sheet) || controlsOpen || composerOpen || libraryBusy;
+    /** Nobody used the screen: everything closes, what was typed is dropped (a public screen), the shelf is back. */
+    const resetToShelf = useCallback(() => {
+        closeComposer(false);
+        setControlsOpen(false);
+        setRemapping(false);
+        setSheet(null);
+        if (item) backToShelf();
+        libraryRef.current?.reset();
+        setChosenView(null);
+        setFocus(0);
+    }, [closeComposer, item, backToShelf]);
+    const totem = useKioskTotem({ settings: totemSettings, context: engaged ? "engaged" : "shelf", onReset: resetToShelf });
+    const noteInput = totem.noteInput;
+    // During the countdown the keys come to the page (a key in the game's frame is not seen here);
+    // after it, the game has them back.
+    const counting = totem.phase.kind === "countdown";
+    const wasCounting = useRef(false);
+    useEffect(() => {
+        if (counting) {
+            frameRef.current?.blur();
+            window.focus();
+        } else if (wasCounting.current && inGameRef.current) {
+            frameRef.current?.focus();
+        }
+        wasCounting.current = counting;
+    }, [counting]);
+
     // A game that stopped saying it is alive (SDK v4+) is offered to be restarted or left.
     useEffect(() => {
         if (!item) return;
@@ -430,6 +477,9 @@ export default function KioskPage() {
             if (!frame || !acceptsFrameMessage(event, frame.contentWindow, expectedOrigin)) return;
             const message = parseArcadeGameMessage(event.data);
             if (!message) return;
+            // What the game says is a sign someone plays (its keys and touches stay in its frame);
+            // "alive" is its heartbeat, not input.
+            if (message.type !== "alive") noteInput();
             if (message.type === "ready") {
                 frame.focus();
                 sdkVersion.current = message.version;
@@ -457,7 +507,7 @@ export default function KioskPage() {
         };
         window.addEventListener("message", onMessage);
         return () => window.removeEventListener("message", onMessage);
-    }, [expectedOrigin, backToShelf, pause, postToGame, boards, pendingScore, sheet]);
+    }, [expectedOrigin, backToShelf, pause, postToGame, boards, pendingScore, sheet, noteInput]);
 
     const sheetPrimary = useCallback(() => {
         if (!sheet || !inputGuardPassed(inputOpenedAt.current, Date.now())) return;
@@ -523,9 +573,12 @@ export default function KioskPage() {
         initialsSlot, submitScore, skipScore, paused, pauseItems, pauseFocus, choosePause, resume]);
 
     const inGame = Boolean(item) && pendingScore === null && !sheet && !paused && !hung;
+    inGameRef.current = inGame;
     useArcadeGamepad({
         enabled: !remapping,
         onPress: (action) => {
+            // A press that only wakes the totem (attract screen, countdown) does nothing else.
+            if (noteInput()) return;
             if (inGame) {
                 if (action === "select") pause();
                 else {
@@ -537,6 +590,7 @@ export default function KioskPage() {
             handleAction(action);
         },
         onRelease: (action) => {
+            noteInput();
             const code = ACTION_KEY[action];
             if (inGame && code) postToGame({ type: "key", code, down: false });
         },
@@ -652,6 +706,7 @@ export default function KioskPage() {
                                     <p className="text-body text-muted-strong">{touch ? t("kiosk.hintTouch") : t("kiosk.hintKeys")}</p>
                                 </div>
                                 {switchView ? <Button type="button" variant="outline" onClick={switchView}>{t("kioskGuest.toArcade")}</Button> : null}
+                                {totemOn ? <KioskFullscreenButton /> : null}
                                 {features.create ? <Button type="button" onClick={() => setComposerOpen(true)}>✨ {createLabel}</Button> : null}
                             </header>
                             <KioskShelf entries={entries} cardFields={kiosk.experience.cardFields} focus={focus} createLabel={createLabel} lang={lang}
@@ -690,6 +745,9 @@ export default function KioskPage() {
                     onRetry={() => undefined}
                     onSwitchView={switchView}
                     switchLabel={t("kioskGuest.toLibreria")}
+                    onFullscreen={totemOn && fullscreen.supported ? fullscreen.toggle : undefined}
+                    fullscreenLabel={fullscreen.active ? t("kioskTotem.exitFullscreen") : t("kioskTotem.fullscreen")}
+                    onBusyChange={setLibraryBusy}
                 />
             ) : null}
 
@@ -782,6 +840,14 @@ export default function KioskPage() {
                     onPropose={features.surprise ? (_prompt, request) => propose(request.values, request.seed) : undefined}
                     onSubmit={start}
                 />
+            ) : null}
+
+            {totemOn && kiosk && !item ? <KioskInstallHint /> : null}
+            {totem.phase.kind === "attract" && kiosk && !engaged ? (
+                <KioskAttract title={kiosk.title} items={items} onWake={() => { noteInput(); }} />
+            ) : null}
+            {totem.phase.kind === "countdown" ? (
+                <KioskIdleCountdown secondsLeft={totem.phase.secondsLeft} onContinue={() => { noteInput(); }} />
             ) : null}
         </div>
     );

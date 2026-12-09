@@ -13,12 +13,14 @@
  *       (labels kept as short links on the hosting side; names the hosting side uses for itself)
  *
  * Nothing is migrated: deployments store only /p/{publishId} and their slug, so every existing
- * site takes the new address immediately.
+ * site takes the new address immediately. When the setting changes, the head of every live site is
+ * re-rendered (canonical, og:url, robots — SEO_PUBLISHED_SITES.md), as the admin panel does.
  */
 import { publicSitesConfigSchema } from "@andy-code-cat/contracts";
 import { closeDb } from "../infra/db/mongo";
 import { MongoPlatformConfigRepository } from "../infra/repositories/MongoPlatformConfigRepository";
 import { resolvePublicSitesConfig } from "../application/publish/publicSiteAddress";
+import { composePublishProject } from "../composition/composeVibeEntryStages";
 
 async function run() {
     const args = process.argv.slice(2);
@@ -51,6 +53,10 @@ async function run() {
     const after = resolvePublicSitesConfig(updated);
     console.log(`[set-public-sites] before: ${JSON.stringify(before)}`);
     console.log(`[set-public-sites] after:  ${JSON.stringify(after)}`);
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
+        const result = await composePublishProject().rerenderAllLive("public-sites-config");
+        console.log(`[set-public-sites] live sites re-rendered: ${result.rendered}, failed: ${result.failed}`);
+    }
 }
 
 run()

@@ -93,6 +93,7 @@ export function kioskExperience(kiosk: Kiosk): KioskExperienceDto {
         createLabel: settings.createLabel,
         guestCanCreate: kiosk.status === "active" && settings.access === "guests" && settings.functions.includes("create"),
         generator: settings.generator,
+        totem: { ...settings.totem },
     };
 }
 

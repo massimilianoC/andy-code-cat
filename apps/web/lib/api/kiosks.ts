@@ -12,11 +12,12 @@ import type {
     KioskGuestRunDto,
     KioskGuestRunInput,
     KioskGuestRunStateDto,
+    KioskBeacon,
     KioskPublicDto,
     LeaderboardEntryDto,
     LeaderboardSubmitResultDto,
 } from "@andy-code-cat/contracts";
-import { KIOSK_GUEST_TICKET_HEADER } from "@andy-code-cat/contracts";
+import { KIOSK_GUEST_TICKET_HEADER, kioskBeaconPath } from "@andy-code-cat/contracts";
 import { call, getApiBaseUrl } from "./call";
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -47,6 +48,21 @@ export function submitKioskScore(slug: string, projectId: string, input: { playe
  */
 export function resolveKioskItemUrl(publicUrl: string, apiBase: string = getApiBaseUrl()): string {
     return new URL(publicUrl, apiBase).toString();
+}
+
+/**
+ * The kiosk page's analytics beacon (KIOSK_MODE.md §11): a visit, or a guest opening an item. The
+ * same anonymous counting as a published site's (no cookie, no identifier); fire and forget.
+ */
+export function sendKioskBeacon(slug: string, beacon: KioskBeacon, apiBase: string = getApiBaseUrl()): void {
+    try {
+        const url = `${apiBase.replace(/\/+$/, "")}${kioskBeaconPath(slug)}`;
+        const body = JSON.stringify(beacon);
+        if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function" && navigator.sendBeacon(url, body)) return;
+        void fetch(url, { method: "POST", body, keepalive: true, headers: { "Content-Type": "text/plain" } }).catch(() => undefined);
+    } catch {
+        // analytics never break the kiosk
+    }
 }
 
 /** Same for a public cover image (`/p/media/{assetId}`). */

@@ -13,7 +13,7 @@ import { z } from "zod";
 
 export const ARTIFACT_PROFILE_VERSION = "artifact-profile-v1" as const;
 /** Bump when a rule is added or its criterion changes. */
-export const ARTIFACT_SCANNER_VERSION = 1;
+export const ARTIFACT_SCANNER_VERSION = 2;
 
 export const ARTIFACT_CAPABILITIES = [
     "forms",
@@ -59,6 +59,9 @@ export const ARTIFACT_DIAGNOSTIC_CODES = [
     "ARCADE_FIT_MISSING", "ARCADE_SCORE_SUBMIT", "ARCADE_SAVE_NO_CATCH", "LOOP_NO_FIXED_STEP",
     "AUDIO_FILE_USED", "SOUND_UNKNOWN", "ENGINE_INVALID", "ENGINE_NO_GUARD", "ARCADE_PAGE_CHROME",
     "ARCADE_NOSCRIPT_MISSING",
+    // SEO (scanner v2, SEO_PUBLISHED_SITES.md): canonical, robots, Open Graph, twitter or JSON-LD
+    // written by the model; the platform writes them at publish and its own win.
+    "SEO_PLATFORM_TAG",
 ] as const;
 export type ArtifactDiagnosticCode = (typeof ARTIFACT_DIAGNOSTIC_CODES)[number];
 

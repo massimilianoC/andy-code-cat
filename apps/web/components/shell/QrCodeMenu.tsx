@@ -29,12 +29,15 @@ function downloadQr(link: string, fileName: string) {
 export function QrCodeMenu({
     publicUrl,
     betaUrl,
+    betaLabel,
     fileName,
     variant = "card",
     align = "end",
 }: {
     publicUrl: string;
     betaUrl?: string | null;
+    /** The second link's name ("Indirizzo beta" when absent; a kiosk's is its /k/ address). */
+    betaLabel?: string;
     fileName: string;
     /** "card": the dark hover button of a card; "bar": a ghost button in a panel. */
     variant?: "card" | "bar";
@@ -74,7 +77,7 @@ export function QrCodeMenu({
                 {betaUrl ? (
                     <DropdownMenuItem className="gap-2" onSelect={() => downloadQr(betaUrl, `${fileName}-beta`)}>
                         <FlaskConical className="h-4 w-4 text-faint" />
-                        <span className="flex-1">{t("kioskHub.qr.beta")}</span>
+                        <span className="flex-1">{betaLabel ?? t("kioskHub.qr.beta")}</span>
                         <span className="text-caption text-faint">SVG</span>
                     </DropdownMenuItem>
                 ) : null}

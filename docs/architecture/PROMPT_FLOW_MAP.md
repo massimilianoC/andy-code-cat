@@ -158,6 +158,9 @@ flowchart TD
 - **System prompt.** Built by `composeSystemPromptWithLayers` (`systemPromptComposer.ts:137`) in
   registry order A, L, B, V, W, S, T, C, G, D, X, E, F, P, R, Q (`systemPromptComposer.ts:31-48`),
   each layer with a PF_LAYER marker. Where each input comes from:
+  - A: base constraints; since 2026-12-09 one line asks for a specific `<title>` and meta
+    description in `<head>` and leaves canonical, robots, Open Graph, Twitter and JSON-LD to the
+    platform (SEO_PUBLISHED_SITES.md).
   - L: project language, then UI language (`ResolvePromptExecution.ts:372`).
   - B: preset (`:169`).
   - V: forms on (`:429`).

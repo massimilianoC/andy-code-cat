@@ -228,7 +228,7 @@ export class VibePrefillStage {
         const proposal = input.variant === "proposal";
         const webReferences = proposal ? "" : await this.webReferenceBlock(userId, projectId, input.prompt);
         const brandDocuments = proposal ? [] : await this.resolveBrandDocumentContext
-            .execute({ userId, projectId, guideProjectId: guide?.guideProjectId, waitForPendingMs: BRAND_DOC_WAIT_FOR_PENDING_MS })
+            .execute({ userId, projectId, guideProjectIds: guide?.brandProjectIds, waitForPendingMs: BRAND_DOC_WAIT_FOR_PENDING_MS })
             .catch(() => []);
         const brandDocumentLayer = buildBrandDocumentLayerD(brandDocuments, { maxChars: 6000 });
         if (brandDocumentLayer) {

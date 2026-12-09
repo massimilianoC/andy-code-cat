@@ -1750,7 +1750,59 @@
       "media": "Media",
       "dati": "Data",
       "analytics": "Analytics",
-      "brief": "Brief"
+      "brief": "Brief",
+      "seo": "SEO"
+    },
+    "seo": {
+      "renderFailed": "Saved, but the published site's metadata was not updated: try \"Update published metadata\".",
+      "savedLive": "Saved and applied to the published site.",
+      "rendered": "Published site metadata updated.",
+      "source": {
+        "override": "Chosen by you",
+        "model": "Written in the version",
+        "name": "Project name",
+        "heading": "Page heading",
+        "synopsis": "Project synopsis",
+        "content": "From the page content",
+        "none": "None",
+        "cover": "Featured image",
+        "thumbnail": "Version screenshot"
+      },
+      "preview": {
+        "title": "Google and social preview",
+        "unpublished": "Not published: the address is assigned at publication.",
+        "google": "Search result",
+        "social": "Social share",
+        "noAddress": "address assigned at publication",
+        "noDescription": "No description",
+        "noImage": "No image"
+      },
+      "indexing": {
+        "title": "Indexing",
+        "indexable": "Indexable",
+        "indexableHint": "Search engines may index the site at its canonical address.",
+        "noDomain": "This installation has no publication domain: no site is indexed for now.",
+        "canonical": "Canonical address",
+        "canonicalHint": "The one indexed address; the others point to it.",
+        "none": "none"
+      },
+      "meta": {
+        "title": "Metadata",
+        "hint": "Empty = computed by the platform",
+        "pageTitle": "Title",
+        "description": "Description",
+        "image": "Social image",
+        "pickImage": "Choose from media",
+        "automatic": "Automatic",
+        "language": "Language"
+      },
+      "live": {
+        "title": "Tags of the published site",
+        "notPublished": "The project is not published.",
+        "inSync": "The published site carries these tags.",
+        "outOfSync": "The published site carries different tags: update them.",
+        "rerender": "Update published metadata"
+      }
     },
     "loadError": "Could not load the data.",
     "saved": "Saved.",
@@ -2149,7 +2201,8 @@
       "brief": "Brief and style",
       "analytics": "Analytics",
       "media": "Media",
-      "costi": "Costs"
+      "costi": "Costs",
+      "seo": "SEO"
     },
     "openSite": "Open site ↗",
     "openSiteTitle": "Opens the published site in a new tab",
@@ -3527,6 +3580,58 @@
       "hint": "What was extracted from each link. Read again counts toward the daily reading limit."
     }
   },
+  "kioskSections": {
+    "nav": {
+      "group": "Project",
+      "brief": "Brief and style",
+      "media": "Media",
+      "analytics": "Analytics",
+      "costs": "Costs"
+    },
+    "brief": {
+      "lead": "The kiosk's brief, style and brand guide everything created here, yours or your guests'. What you leave empty comes from the kiosk's guide project, then from your account."
+    },
+    "media": {
+      "lead": "The kiosk's logo, mascot and cover. The cover shows on the kiosk's card.",
+      "noCover": "No cover: the kiosk's card shows its title."
+    },
+    "analytics": {
+      "visits": {
+        "page": "Visits to the kiosk's page, counted anonymously like those of published sites.",
+        "noPage": "The kiosk has no active public page: visits and plays are counted while it is online at its address."
+      },
+      "playsTitle": "Plays per game",
+      "playsHint": "How many times a guest opened each game in the period.",
+      "noPlays": "No plays in the period.",
+      "creationsTitle": "Guest creations",
+      "proposalsThisMonth": "Proposals (month)",
+      "runsThisMonth": "Creations started (month)",
+      "pending": "Waiting for approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "done": "Completed",
+      "failed": "Failed",
+      "working": "In progress",
+      "ownerRuns": "Your creations in the kiosk: {{done}} completed, {{failed}} failed, {{working}} in progress.",
+      "scoresTitle": "Leaderboards",
+      "scoresTotal": "Scores posted by guests: {{count}}",
+      "noScores": "No scores posted by guests.",
+      "untitled": "Untitled"
+    },
+    "costs": {
+      "title": "This month in the kiosk ({{month}})",
+      "report": "Monthly report",
+      "total": "Total",
+      "guests": "Guests",
+      "owner": "Your creations",
+      "spendCap": "Guests' spending cap",
+      "creationsCap": "Guest creations",
+      "of": "{{used}} of {{cap}}",
+      "near": "Close to the guests' monthly cap.",
+      "reached": "Cap reached: guests cannot create until next month.",
+      "guestRow": "guest"
+    }
+  },
   "kioskHub": {
     "loading": "Loading…",
     "cancel": "Cancel",
@@ -3584,7 +3689,8 @@
       "short": "QR",
       "public": "Public address",
       "beta": "Beta address",
-      "copy": "Copy public link"
+      "copy": "Copy public link",
+      "app": "Address in the app (/k/)"
     },
     "nav": {
       "group": "Kiosk",
@@ -3612,6 +3718,9 @@
       "link": "Link",
       "copy": "Copy",
       "qrHint": "To print next to the screen.",
+      "thirdLevelHint": "A third-level address, like published sites: it leads to the kiosk.",
+      "appLink": "In the app",
+      "appLinkHint": "The same kiosk at the app's address; always works.",
       "danger": "Delete",
       "delete": "Delete kiosk",
       "deleteHint": "Your projects stay yours: only the shelf and the address go.",
@@ -3626,6 +3735,20 @@
       "fieldsHint": "cover and title are always there",
       "functions": "Functions",
       "functionsHint": "Arcade's pieces, on or off for this kiosk"
+    },
+    "totem": {
+      "title": "Totem mode",
+      "hint": "for a screen at a fair or in a shop, with nobody beside it",
+      "enabled": "Totem",
+      "enabledHint": "An attract screen when nobody plays, back to the shelf after a pause, a fullscreen button.",
+      "attract": "Attract screen after",
+      "attractHint": "On the shelf with no touch or key for this long, covers and titles start to roll.",
+      "reset": "Back to the shelf after",
+      "resetHint": "In a game or a window with no touch or key, everything closes after a countdown. Unsent text is lost.",
+      "seconds": "sec",
+      "minutes": "min",
+      "wakeLock": "Screen always on",
+      "wakeLockHint": "Asks the device not to turn the screen off while the kiosk is open."
     },
     "fields": {
       "cover": "Cover",
@@ -3794,6 +3917,17 @@
     "create": "Create",
     "description": "Write an idea or roll the dice, then choose the features.",
     "open": "Compose with the dice"
+  },
+  "kioskTotem": {
+    "attractHint": "Touch or press a key to play",
+    "idleTitle": "Anyone still there?",
+    "idleBody": "Back to the shelf in {{seconds}} seconds.",
+    "idleContinue": "Continue",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "installHint": "For a totem, install the kiosk as an app (browser menu → Install app or Add to Home Screen): it opens full screen.",
+    "installPrompt": "Install the kiosk as an app: it opens full screen.",
+    "install": "Install"
   },
   "kioskGuest": {
     "createDefault": "Create new",

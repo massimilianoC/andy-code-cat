@@ -29,12 +29,16 @@ import { UnpublishProject } from "../../../application/use-cases/UnpublishProjec
 import { GetSiteDeployment } from "../../../application/use-cases/GetSiteDeployment";
 import { publishProjectSchema, customSlugSchema, classifySlugFormat, isPublicSiteSlug, siteEventSchema } from "@andy-code-cat/contracts";
 import { publishedFrameAncestors } from "../../../application/publish/publishedFraming";
-import { appHostnames, decideSiteRequest, resolveBetaSiteUrl, resolvePublicSitesConfig, resolvePublicSiteUrl, subdomainSiteLabel } from "../../../application/publish/publicSiteAddress";
+import { appHostnames, decideSiteRequest, kioskHostRedirect, resolveBetaSiteUrl, resolvePublicSitesConfig, resolvePublicSiteUrl, subdomainSiteLabel } from "../../../application/publish/publicSiteAddress";
+import { appHttpsOrigin } from "../../../application/forms/defaultFormSettings";
+import { composeReadPublicKiosk } from "../../../composition/composeKiosk";
 import { env } from "../../../config";
 import { formSubmissionLimits } from "../../../composition/formSubmissionLimits";
 import { siteLegalFactsOf } from "../../../application/legal/siteLegalFacts";
 import { renderSiteLegalPage } from "../../../application/legal/siteLegalPage";
 import type { PublicSitesConfig } from "../../../domain/entities/PlatformConfig";
+import { buildRobotsTxt, buildSitemapXml, sitePublicationAddress, siteResponseIndexing } from "../../../application/seo/siteSeo";
+import { ExecutionLogger } from "../../../application/services/ExecutionLogger";
 import type { SlugCheckResponse } from "@andy-code-cat/contracts";
 import type { RequestWithContext } from "../types";
 import { asyncHandler } from "../asyncHandler";
@@ -62,6 +66,8 @@ const MIME_MAP: Record<string, string> = {
     ".woff2": "font/woff2",
     ".woff": "font/woff",
     ".ttf": "font/ttf",
+    ".txt": "text/plain; charset=utf-8",
+    ".xml": "application/xml; charset=utf-8",
 };
 
 // Validate publishId: only lowercase alphanumeric, 6-12 chars
@@ -338,7 +344,25 @@ export function createPublishRoutes() {
                 if (oldSlug && oldSlug !== newSlug) {
                     await localFileStorage.deletePublishDir(oldSlug).catch(() => { /* best-effort */ });
                 }
-                res.json(toDto(updated ?? deployment, await publicSites()));
+                // The canonical address follows the slug: the live head is re-rendered (same version,
+                // no history entry). A failure leaves the copied files and is logged, never hidden.
+                let metadataRendered = true;
+                if (oldSlug !== newSlug) {
+                    try {
+                        await publishProject.rerenderLive(req.sandbox!.projectId, req.auth!.userId, "slug");
+                    } catch (error) {
+                        metadataRendered = false;
+                        ExecutionLogger.instance.emit({
+                            projectId: req.sandbox!.projectId,
+                            domain: "export",
+                            eventType: "site_rerender_failed",
+                            level: "warn",
+                            status: "failure",
+                            metadata: { publishId: deployment.publishId, reason: "slug", error: error instanceof Error ? error.message.slice(0, 300) : "unknown" },
+                        });
+                    }
+                }
+                res.json({ ...toDto(updated ?? deployment, await publicSites()), metadataRendered });
             } catch (error) {
                 next(error);
             }
@@ -451,7 +475,60 @@ export function createPublishRoutes() {
      * (`/p/{publishId}/` or `/{slug}/`): the browser must be there so the site's relative
      * style.css / script.js resolve inside it.
      */
-    async function sendSiteIndex(req: Request, res: Response, publishId: string, canonicalPath: string, deploymentRecord: SiteDeployment) {
+    /** Whether the project behind a deployment wants to be indexed; any doubt means no (fail closed). */
+    async function projectIndexable(deployment: SiteDeployment): Promise<boolean> {
+        try {
+            const project = await projectRepository.findById(deployment.projectId);
+            return !!project && project.ownerUserId === deployment.userId && project.seo?.indexable !== false;
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * SEO_PUBLISHED_SITES.md, owner decision 2: one indexed address per site, its third-level address
+     * on the publication domain. Every other address (and a non-indexable project) answers noindex
+     * and names the canonical. The project is read only on the canonical host itself.
+     */
+    async function siteIndexing(req: Request, deployment: SiteDeployment, onSiteHost: boolean) {
+        const address = sitePublicationAddress({ deployment, publicSitesConfig: await publicSites() });
+        const requestHostname = (req.hostname ?? "").toLowerCase();
+        const onCanonicalHost = onSiteHost && address.indexableHost === requestHostname;
+        return {
+            canonical: address.canonicalUrl,
+            ...siteResponseIndexing({
+                address,
+                projectIndexable: onCanonicalHost ? await projectIndexable(deployment) : false,
+                requestHostname,
+                onSiteHost,
+            }),
+        };
+    }
+
+    function setIndexingHeaders(res: Response, indexing: { noindex: boolean; link: string | null }) {
+        if (indexing.link) res.setHeader("Link", indexing.link);
+        if (indexing.noindex) res.setHeader("X-Robots-Tag", "noindex");
+    }
+
+    /** robots.txt and sitemap.xml of a site on its own subdomain: one URL, the canonical. */
+    async function sendSiteRobots(req: Request, res: Response, deployment: SiteDeployment, file: "robots.txt" | "sitemap.xml") {
+        if (await rejectSuspended(res, deployment)) return;
+        const indexing = await siteIndexing(req, deployment, true);
+        res.setHeader("Cache-Control", "public, max-age=300");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        if (file === "robots.txt") {
+            res.status(200).type("text/plain").send(buildRobotsTxt({ indexable: !indexing.noindex, canonical: indexing.canonical }));
+            return;
+        }
+        if (indexing.noindex || !indexing.canonical) {
+            res.status(404).send("Not found");
+            return;
+        }
+        res.status(200).setHeader("Content-Type", "application/xml; charset=utf-8");
+        res.send(buildSitemapXml({ canonical: indexing.canonical, lastmod: deployment.deployedAt ?? deployment.updatedAt }));
+    }
+
+    async function sendSiteIndex(req: Request, res: Response, publishId: string, canonicalPath: string, deploymentRecord: SiteDeployment, onSiteHost = false) {
         if (!(req.originalUrl.split("?")[0] ?? "").endsWith("/")) {
             res.redirect(302, canonicalPath);
             return;
@@ -497,6 +574,7 @@ export function createPublishRoutes() {
         res.removeHeader("Content-Security-Policy");
         res.setHeader("Content-Security-Policy", PUBLISHED_PAGE_CSP);
         res.removeHeader("X-Frame-Options");
+        setIndexingHeaders(res, await siteIndexing(req, deploymentRecord, onSiteHost));
         res.setHeader("ETag", etag);
         res.setHeader("Last-Modified", stat.mtime.toUTCString());
         if (req.headers["if-none-match"] === etag) {
@@ -513,7 +591,7 @@ export function createPublishRoutes() {
     }
 
     /** Any other file of a site: a top-level asset, or a dataset under data/. */
-    async function sendSiteFile(req: Request, res: Response, publishId: string, file: string, kind: "asset" | "data", deploymentRecord: SiteDeployment) {
+    async function sendSiteFile(req: Request, res: Response, publishId: string, file: string, kind: "asset" | "data", deploymentRecord: SiteDeployment, onSiteHost = false) {
         if (await rejectSuspended(res, deploymentRecord)) return;
 
         // Only allow simple filenames — no path traversal
@@ -546,6 +624,11 @@ export function createPublishRoutes() {
         res.removeHeader("Content-Security-Policy");
         res.setHeader("Content-Security-Policy", PUBLISHED_PAGE_CSP);
         res.removeHeader("X-Frame-Options");
+        // A file is never indexed off the canonical host (no project read: the page decides the rest).
+        const address = sitePublicationAddress({ deployment: deploymentRecord, publicSitesConfig: await publicSites() });
+        if (siteResponseIndexing({ address, projectIndexable: true, requestHostname: (req.hostname ?? "").toLowerCase(), onSiteHost }).noindex) {
+            res.setHeader("X-Robots-Tag", "noindex");
+        }
         res.setHeader("ETag", etag);
         res.setHeader("Last-Modified", stat.mtime.toUTCString());
         if (req.headers["if-none-match"] === etag) {
@@ -624,6 +707,11 @@ export function createPublishRoutes() {
     // A slug-shaped segment with no live deployment is a 404 here: the namespace is the sites'.
     // The web app forwards the same paths here (apps/web/middleware.ts), so `/{slug}/` works on
     // the web origin and on the API origin alike.
+    /** The app's https origin (CORS_ORIGIN), where a kiosk's third-level address leads. */
+    const APP_HTTPS_ORIGIN = appHttpsOrigin(env.CORS_ORIGIN);
+    let kioskReader: ReturnType<typeof composeReadPublicKiosk> | null = null;
+    const kioskRead = () => (kioskReader ??= composeReadPublicKiosk());
+
     async function liveDeploymentForSlug(slug: string): Promise<SiteDeployment | null> {
         return deploymentRepository.findLiveByCustomSlug(slug);
     }
@@ -631,19 +719,45 @@ export function createPublishRoutes() {
     siteRouter.get(["/", "/:file", "/data/:file"], asyncHandler<{ file?: string }>(async (req, res, next) => {
         const host = (req.hostname ?? "").toLowerCase();
         if (!host.includes(".") || APP_HOSTS.includes(host)) return next();
-        const label = subdomainSiteLabel(host, await publicSites());
+        const config = await publicSites();
+        const label = subdomainSiteLabel(host, config);
         if (!label) return next();
         const deployment = await siteForLabel(label);
         if (!deployment) {
+            // A kiosk's third-level address (KIOSK_MODE.md §6 step B): the slug namespace is shared,
+            // so a label no site holds may be an active kiosk's. Its root leads to the kiosk page on
+            // the app origin; nothing else is answered on that host.
+            const kioskSlug = req.path === "/" && isPublicSiteSlug(label) ? (await kioskRead().kiosk(label))?.slug ?? null : null;
+            const location = kioskHostRedirect({ label, kioskSlug, path: req.path, config, appOrigin: APP_HTTPS_ORIGIN });
+            if (location) {
+                res.setHeader("Cache-Control", "no-store");
+                res.redirect(302, location);
+                return;
+            }
             res.status(404).send("Not found");
             return;
         }
         const file = req.params.file;
         if (!file) {
-            await sendSiteIndex(req, res, deployment.publishId, "/", deployment);
+            await sendSiteIndex(req, res, deployment.publishId, "/", deployment, true);
             return;
         }
-        await sendSiteFile(req, res, deployment.publishId, file, req.path.startsWith("/data/") ? "data" : "asset", deployment);
+        const isData = req.path.startsWith("/data/");
+        if (!isData && (file === "robots.txt" || file === "sitemap.xml")) {
+            await sendSiteRobots(req, res, deployment, file);
+            return;
+        }
+        await sendSiteFile(req, res, deployment.publishId, file, isData ? "data" : "asset", deployment, true);
+    }));
+
+    // The sites origin (path mode, or the beta host in subdomain mode) indexes nothing.
+    siteRouter.get("/robots.txt", asyncHandler(async (req, res, next) => {
+        const host = (req.hostname ?? "").toLowerCase();
+        const config = await publicSites();
+        let sitesHost = "";
+        try { sitesHost = config.sitesOrigin ? new URL(config.sitesOrigin).hostname.toLowerCase() : ""; } catch { sitesHost = ""; }
+        if (!sitesHost || host !== sitesHost || APP_HOSTS.includes(host)) return next();
+        res.status(200).setHeader("Cache-Control", "public, max-age=300").type("text/plain").send(buildRobotsTxt({ indexable: false, canonical: null }));
     }));
 
     siteRouter.get("/:slug", asyncHandler<{ slug: string }>(async (req, res, next) => {
@@ -783,6 +897,7 @@ export function createPublishRoutes() {
                 .setHeader("Cache-Control", "public, max-age=300")
                 .setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
                 .setHeader("X-Content-Type-Options", "nosniff")
+                .setHeader("X-Robots-Tag", "noindex")
                 .type("html")
                 .send(renderSiteLegalPage(facts));
         } catch (error) {
