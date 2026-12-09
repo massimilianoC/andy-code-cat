@@ -101,3 +101,23 @@ and the downgrade/301 take about 2 days.
    (recommended: the list, opt-out)
 4. How long a nickname and a lapsed T2 label are held before release. (recommended: 60 days)
 5. Kiosks under the nickname by default? (recommended: yes)
+
+## 5. Shared with Grrag (llmserver, 2026-12-09)
+
+The same model fits Grrag with one difference: its third level is per **organisation** (panel and
+widget host), not per publication. The organisation slug plays the role of the nickname, with the
+same namespace, reservation, verification and release rules. The per-installation policy maps onto
+its two editions: a managed instance with T0 only, and a commercial one with T1 at signup and T2/T3
+as entitlements.
+
+Proposal from Grrag's session, pending both owners: one shared package (the signup/anti-abuse module,
+next to the credit ledger). It would hold:
+- the label namespace and reservation rules;
+- the tier and entitlement policy;
+- the address resolver interface.
+
+The UI, the mail transport and serving stay per product.
+
+Lesson for Andy: on a downgrade, pages get a 301, but **files loaded by other sites** (scripts, widget
+or API calls, the `og-image`) keep being served from the old host during the hold period. Browsers do
+not follow cross-origin script and CORS requests through a redirect.
