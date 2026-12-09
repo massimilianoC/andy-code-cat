@@ -36,7 +36,7 @@
  * sent, and never the owner's state (a full run queue reads KIOSK_GUEST_BUSY).
  */
 import express, { Router, type NextFunction, type Request, type Response } from "express";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import {
     KIOSK_GUEST_BODY_MAX_BYTES,
     KIOSK_GUEST_ERROR_CODES,
@@ -273,7 +273,9 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
         keyGenerator: key,
         handler: (req, res) => refuse(req, res, 429, "KIOSK_RATE_LIMITED"),
     });
-    const ipKey = (prefix: string) => (req: Request) => `${prefix}:${req.ip ?? ""}`;
+    // ipKeyGenerator groups an IPv6 address by its /56 subnet, so rotating addresses inside one
+    // network cannot dodge the per-IP limits.
+    const ipKey = (prefix: string) => (req: Request) => `${prefix}:${ipKeyGenerator(req.ip ?? "")}`;
     const proposalsPerIp = guestLimiter(guestLimits.proposalsPerIp, ipKey("guest-proposal"));
     const runsPerIp = guestLimiter(guestLimits.runsPerIp, ipKey("guest-run"));
     // One budget per kiosk for proposals and runs together: a crowd (or a botnet) on one kiosk.
