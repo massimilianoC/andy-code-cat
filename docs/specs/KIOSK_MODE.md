@@ -510,6 +510,8 @@ owner.
     attribution); `kioskRoutes.e2e.test.ts` (editor routes retired, grants kept); web
     `kioskGuest.test.ts` (adapter, gating, view, errors, stored runs), `library.test.ts`, golden.
 
+**2026-12-09 — defaults of a new kiosk:** every function on (leaderboards, Sorprendimi, Crea, improve, saves, controls), so a kiosk is demo-ready; guests still create only once Accesso is set to "Anche gli ospiti". The Sorprendimi switch says what it costs (one light call to Andy per roll, a few cents, counted in the guest spending cap).
+
 ## 12. Kiosk Hub and one experience (owner, 2026-12-09) — proposal
 
 Owner's review after trying the MVP in production. The kiosk guest page looked like the project
