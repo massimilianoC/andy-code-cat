@@ -10,5 +10,8 @@ export default defineConfig({
         // route tests under src/presentation/http/routes/__tests__), which can
         // take well past the 10s vitest default hook timeout.
         hookTimeout: 60000,
+        // Unit test files (not *.e2e.test.ts) get an in-memory ledger for the provider gateway
+        // (`testLedger.rows`), so no unit test can write a real cost row by accident.
+        setupFiles: ["src/testing/providerGatewaySetup.ts"],
     },
 });
