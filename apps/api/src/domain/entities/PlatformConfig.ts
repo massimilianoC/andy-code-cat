@@ -322,6 +322,8 @@ export interface PlatformConfig {
     accessibility?: Partial<{ layerAvailable: boolean; companionAvailable: boolean; contrastTarget: "AA" | "AAA"; defaultOnNewProjects: boolean }>;
     /** Monthly cost statements; read through resolveCostStatementSettings (absent: e-mail off). */
     costStatements?: Partial<{ emailOnClose: boolean }>;
+    /** Outgoing e-mail; read through resolveEmailSendingSettings (absent or dailyCap 0: DEFAULT_EMAIL_DAILY_CAP). */
+    email?: Partial<{ dailyCap: number }>;
     /** When false, the public POST /v1/auth/register endpoint returns 403. */
     registrationOpen: boolean;
     /** When true, newly registered users must verify their email before accessing the platform. */

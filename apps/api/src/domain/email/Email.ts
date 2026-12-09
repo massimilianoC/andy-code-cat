@@ -1,3 +1,5 @@
+import type { EmailType as ContractEmailType } from "@andy-code-cat/contracts";
+
 /** One message to one recipient (some providers block multi-recipient sends as policy violations). */
 export interface EmailMessage {
     to: string;
@@ -24,8 +26,12 @@ export class EmailSendError extends Error {
     }
 }
 
-/** `cost_statement_closed`: the link to a monthly cost statement once closed (MONTHLY_BILLING_SPEC.md B1). */
-export type EmailType = "form_owner_notice" | "cost_statement_closed";
+/**
+ * The kinds of e-mail, listed once in packages/contracts (EMAIL_TYPES) with their priority under the
+ * daily cap. `cost_statement_closed`: the link to a monthly cost statement once closed
+ * (MONTHLY_BILLING_SPEC.md B1).
+ */
+export type EmailType = ContractEmailType;
 export type EmailStatus = "queued" | "sending" | "sent" | "failed";
 
 /**

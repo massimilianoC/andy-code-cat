@@ -163,6 +163,49 @@ Design agreed with the operator (deployment details kept in private notes, not i
   so the address never appears in a URL); cursor pages; retry of a failed e-mail
   (`POST /v1/admin/emails/:id/retry`, 10/min) while its body is kept. Never a body in the log.
 
+### 6.1 Daily cap and priorities (2026-12-09)
+
+The sending mailbox's plan allows a fixed number of outgoing messages per day; past it the provider
+refuses them. The platform stops below that allowance, and the mails that matter most are never
+starved by reports or notices.
+
+- **Cap.** At most `dailyCap` messages are handed to the transport per **Europe/Rome** calendar day.
+  Default **90** (headroom under a 100/day allowance). Set by the superadmin in PlatformConfig
+  `email.dailyCap` through the usual `PATCH /v1/admin/config` (`{ email: { dailyCap: 80 } }`;
+  integer 0–100000, validated by `emailSendingSettingsSchema`). **0 or absent = the default**;
+  `GET /v1/admin/config` returns the effective value with `source: "config" | "default"`. The
+  drainer reads it at every tick: a change applies without a restart.
+- **Priorities.** Every kind has an explicit priority in `EMAIL_TYPE_PRIORITY`
+  (`packages/contracts/src/emailLog.ts`), next to the one list of kinds (`EMAIL_TYPES`); a kind
+  without a priority does not compile and fails the contract test.
+  - `critical`: verification, one-time codes, password reset, account security. *No such kind is
+    queued yet* (sign-up verification is done by a superadmin today); the tier is ready for them.
+  - `transactional`: `form_owner_notice` (owner's notice of a form submission); approval notices
+    when they exist.
+  - `bulk`: `cost_statement_closed` (monthly statement link); reports and digests.
+- **Reserves.** Each tier keeps back `min(20, floor(cap / 4))` slots from the tier below it. With
+  the default cap: bulk goes out while fewer than **50** messages went out that day, transactional
+  while fewer than **70**, critical up to **90** — the last 20 slots are critical only, so bulk
+  stops first, then transactional (`emailDailyLimits`, `application/email/emailDailyCap.ts`).
+- **Counting.** A durable counter per day (`email_daily_sends`, `_id` = the Europe/Rome day) is
+  incremented with one conditional update *before* each hand-off to the transport
+  (`total < limit` of the item's priority). It survives restarts and is shared by every process that
+  sends, so two senders never overshoot. Every hand-off counts, whatever the provider answers: a
+  refused or retried message may have counted on its side too.
+- **Order and deferral.** Each item stores `priorityRank` (0 critical, 1 transactional, 2 bulk;
+  items queued before the cap get theirs when a process first opens the collection). The drainer
+  claims only the priorities still under their limit, sorted by rank then creation time: a critical
+  mail never waits behind a lower one, and within a priority the oldest goes first. Nothing is
+  dropped: what does not fit stays `queued` (a claim refused by the counter is given back with its
+  attempt undone) and goes out from the next Europe/Rome midnight, in the same order.
+- **Critical held.** When a critical mail is due and even the reserve is used up, the worker logs
+  an error (`[email] daily cap reached: critical e-mails held until the next day`, once per change
+  of the count) and records the largest count of the day on the counter (`criticalHeld`).
+- **Superadmin view.** `GET /v1/admin/emails/quota` (`EmailDailyQuotaDto`): today's count against
+  the cap and per priority, the limits, the queue by priority, critical held, the reset time.
+  Shown above the e-mail log (*Admin → E-mail in uscita*), where the cap can also be changed; the
+  overview's *Da guardare* list shows held critical mail and a full day.
+
 ## 7. Anonymous analytics (phases A1, A2)
 
 Practice reviewed with the SinergyMES session (2026-12-01).

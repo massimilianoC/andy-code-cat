@@ -27,6 +27,7 @@ import { AdminCreateUser } from "../../../application/use-cases/admin/AdminCreat
 import { SetUserLimits } from "../../../application/use-cases/admin/SetUserLimits";
 import { AdminListProjects } from "../../../application/use-cases/admin/AdminListProjects";
 import { composeAdminDeleteProject, composeDeleteUser } from "../../../composition/composeDeletion";
+import { composeEmailDailyQuota } from "../../../composition/composeEmail";
 import { AdminListProjectSnapshots } from "../../../application/use-cases/admin/AdminListProjectSnapshots";
 import { AdminGetProjectSnapshot } from "../../../application/use-cases/admin/AdminGetProjectSnapshot";
 import { GetArtifactProfile } from "../../../application/use-cases/GetArtifactProfile";
@@ -1139,6 +1140,16 @@ export function createAdminRoutes(): Router {
         try {
             res.setHeader("Cache-Control", "no-store");
             res.json(await emailLog.search(emailLogSearchSchema.parse(req.body ?? {})));
+        } catch (error) {
+            next(error);
+        }
+    });
+    // Today's sending against the daily cap and the queue by priority (PROJECT_HUB_SPEC.md §6.1).
+    const emailDailyQuota = composeEmailDailyQuota();
+    router.get("/admin/emails/quota", async (_req, res, next) => {
+        try {
+            res.setHeader("Cache-Control", "no-store");
+            res.json(await emailDailyQuota.read());
         } catch (error) {
             next(error);
         }
