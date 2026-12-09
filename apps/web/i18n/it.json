@@ -1782,6 +1782,7 @@
         "indexable": "Indicizzabile",
         "indexableHint": "I motori di ricerca possono indicizzare il sito al suo indirizzo canonico.",
         "noDomain": "L'installazione non ha un dominio di pubblicazione: per ora nessun sito viene indicizzato.",
+        "instance": "Questa installazione non è indicizzata (motori di ricerca spenti dall'amministratore, per esempio un'istanza di prova): nessun sito viene indicizzato.",
         "canonical": "Indirizzo canonico",
         "canonicalHint": "L'unico indirizzo indicizzato; gli altri rimandano a questo.",
         "none": "nessuno"
@@ -2771,6 +2772,14 @@
         "registrationHint": "Se disattivata, la registrazione (/register) risponde 403 a chi prova a iscriversi. Il superadmin può comunque creare utenti dal pannello.",
         "verification": "Verifica email obbligatoria",
         "verificationHint": "Se attiva, gli utenti che non hanno verificato l'email non possono usare la piattaforma."
+      },
+      "seo": {
+        "title": "Motori di ricerca",
+        "desc": "Se questa installazione può comparire nei motori di ricerca. Spegnila su un'istanza di staging o di prova.",
+        "indexing": "Indicizza questa installazione",
+        "indexingHint": "I siti pubblicati seguono le proprie impostazioni SEO (indicizzati solo al loro indirizzo di pubblicazione, salvo che il proprietario lo spenga).",
+        "indexingOffHint": "Niente di questa installazione viene indicizzato: ogni sito pubblicato e ogni pagina dell'app rispondono noindex e robots.txt vieta tutto. Le intestazioni dei siti online vengono aggiornate in background.",
+        "save": "Salva motori di ricerca"
       },
       "a11y": {
         "title": "Accessibilità",
