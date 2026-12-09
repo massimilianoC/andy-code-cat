@@ -63,7 +63,7 @@ fed §1–§4.
     - the signed payment webhook, never the browser return page;
     - an admin command, with an audit entry;
     - a free trial, once per verified mailbox.
-12. **No personal data leaves Andy** beyond what Stripe needs. Billing data lives in one place.
+12. **No personal data leaves Andy** beyond the verified e-mail the store needs for its customer. Billing data lives in one place: the store.
 13. **Customer wording:** "servizio con crediti prepagati inclusi", "crediti di servizio". Never
     provider cost, markup or "crediti AI" in the customer views.
 
