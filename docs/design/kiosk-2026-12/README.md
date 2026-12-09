@@ -10,7 +10,7 @@ sibling folder). Views, from the yellow bar or by URL hash:
 | Hash | View |
 | --- | --- |
 | `#list` | App bar with the **Arcade split button** (click: start Arcade; arrow: menu where a row opens the Kiosk Hub and ↗ starts the kiosk in a new tab) and the dashboard **Kiosk** tab: a click on a card opens its Kiosk Hub; on hover, **QR ▾** (public or beta address) and *Apri come ospite*; *Nuovo kiosk* placeholder. |
-| `#hub` | **Kiosk Hub** = the Project Hub declined: Info, Brief e stile, Esperienza (mode, card fields, functions), Progetti, Accesso, Template Vibe, then the project sections. The kiosk name at the top switches between Arcade (default kiosk) and a public kiosk. |
-| `#guest` | Guest view: **Arcade** is today's Arcade view, unchanged (placeholder); **Libreria** is the dashboard-like grid, navigable by gamepad, with the card fields chosen in the hub. |
+| `#hub` | **Kiosk Hub** = the Project Hub declined: Info, Brief e stile, Esperienza (mode, card fields, functions), Progetti, Accesso, **Crea** (button text, generator from a library, the kiosk's reel editor, Sorprendimi), then the project sections. The kiosk name at the top switches between Arcade (default kiosk) and a public kiosk. |
+| `#guest` | Guest view: **Arcade** is today's Arcade view, unchanged (placeholder); **Libreria** is the dashboard-like grid, navigable by gamepad, with the card fields chosen in the hub. Its *Crea* card and button open the **create popup**: the kiosk's reels, the dice (Sorprendimi), Andy's proposal, *Crea*. |
 
 All names, e-mails and figures are fictitious sample data.
