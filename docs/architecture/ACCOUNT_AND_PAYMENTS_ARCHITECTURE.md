@@ -1,6 +1,6 @@
 # Account, Cost and Payments: Module Architecture
 
-**Status:** Proposal (2026-12-09), architecture only, nothing built.
+**Status:** Planned (2026-12-09): pay's contract answered (§5); price authority = pay. Nothing built.
 **Risk tier:** critical (money, credit enforcement, provider calls).
 **Ties together:**
 - [ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md): where the account lives;
@@ -122,16 +122,23 @@ notification and the Account Hub state.
 **Off mode:** `LocalGateway.access` applies only Andy's narrowing caps. The local rate card turns
 cost into the credits shown, so open-source installs behave the same with no pay.
 
-## 5. Questions for pay (before SP4-pay)
+## 5. Contract with pay (answered, standard commit b006bd3)
 
-1. **The unit of the budget.** Andy meters provider cost (micro-USD). Either `access` returns the
-   budget **in provider-cost micro-USD** for that feature (pay converts credits with its rate card),
-   or pay exposes `creditsPerUsd(feature)` in a readable rate-card version. Without one of the two,
-   Andy cannot stop at the right point without keeping its own copy of the rate card.
-2. **Features priced per action** instead of by cost, if the rate card has them: `access` should say
-   so (`pricing: "cost" | "fixed"`), and the meter then skips the stop for that feature.
-3. **Rate-card version and FX:** returned with `access` (or by `GET /v1/rate-card`), so ledger rows
-   snapshot the same version pay will bill with.
+- **Andy talks only to pay.** The ledger behind pay (Lago, with an in-house Postgres ledger as plan B)
+  is pay's business; Andy never calls it (owner, 2026-12-09).
+- **Price authority: pay's rate card** (owner, 2026-12-09: start with the ready standard). Keeping
+  the margin in Andy, with pay as a wallet only, stays a possible later evolution. Andy would barely
+  change, because it already meters provider cost.
+- **`access` returns:**
+  - `budget` (credits) and `budget_cost_usd_micro` (the same budget converted by pay into provider
+    cost for that feature): the meter stops on the latter;
+  - `pricing: cost | fixed`: with `fixed`, there is no stop on cost;
+  - `rate_card_version`, snapshotted on the ledger rows.
+- **`GET /v1/rate-card`:** read-only, internal, never shown to customers (version, USD→EUR, price model
+  per feature). Andy uses it for estimates and the superadmin's views.
+- **Events carry `cost_usd_micro`** (integer, preferred) and `rate_card_version`.
+- **Invoices:** pay prepares the e-invoices (the seller is on the flat-rate scheme, no VAT). Andy has no
+  invoice code.
 
 ## 6. Duplicates and inconsistencies resolved (from the inventory)
 
@@ -159,7 +166,7 @@ cost into the credits shown, so open-source installs behave the same with no pay
 | **C0 Ledger completeness** | `ProviderGateway`, one stream parser asking for usage, awaited idempotent `record()`, failures recorded, micro-USD fields, `voidTransaction` used, architecture test, daily reconciliation with the provider | — (ROADMAP TODO) |
 | **C1 Money module** | `Money`/`RateSnapshot`, `RateCardSource` + `LocalGateway` rate card (`priceCost` split), one formatter, audience prop on the cost views (credits for customers), Europe/Rome months, one rate editor | C0 |
 | **C2 Live meter** | `SpendSession` + `SpendMeter`, warning and stop with a draft kept, `LiveCost` on the workspace, kiosk and runs; background-run cap moved onto the session | C0, C1 |
-| **C3 pay client (SP4-pay)** | `PayHttpGateway`, `StartPaidAction` at every paid use case, outbox, webhooks, Account Hub "Piano e crediti" | C2, the Account Hub (AH1), pay's answers to §5, the staging stack |
+| **C3 pay client (SP4-pay)** | `PayHttpGateway`, `StartPaidAction` at every paid use case, outbox, webhooks, Account Hub "Piano e crediti" | C2, the Account Hub (AH1), the staging stack |
 
 C0–C2 are useful before pay exists: correct costs, a live cost on screen and a clean stop for the
 kiosk and run caps.
