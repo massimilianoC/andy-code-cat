@@ -10,6 +10,37 @@ database.
 
 ---
 
+## 2026.12.09.8 — Account basics for a public service, staging prerequisites
+
+> Staging was skipped for this release: the staging instance does not exist yet
+> (docs/guides/GITFLOW_RELEASE_POLICY.md, "Staging Before Production").
+
+### Accounts
+
+- **E-mail verification at sign-up**, with "send again" on the login page; the requirement is the
+  platform setting *e-mail verification required* (on by default). The superadmin can still verify by hand.
+- **Password reset by e-mail** ("Password dimenticata?"): a single-use link valid 30 minutes; the reset
+  ends every open session.
+- **Nothing reveals whether an address has an account:** sign-up, resend and reset always give the same
+  answer (an existing owner receives an "account already exists" e-mail instead), and login takes the
+  same time for unknown addresses.
+- **Blocked accounts get no session**, at login or refresh; a password change, reset or block ends
+  every session at once.
+- Account e-mails are sent with the highest priority of the daily e-mail cap.
+
+### Operations
+
+- **Instance-wide noindex** (admin → configuration → search engines), for a staging instance.
+- The web image can read the API from its own origin (`NEXT_PUBLIC_API_URL=same-origin`), so the same
+  image can be promoted from staging to production.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No data migration; existing sessions stay valid.
+- Account e-mails need a configured mail sender.
+
+---
+
 ## 2026.12.09.7 — Daily e-mail cap with priorities, kiosk addresses with copy
 
 ### E-mail
