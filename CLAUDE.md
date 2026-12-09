@@ -101,6 +101,15 @@ npm run gitflow:guard
 
 Before branch, commit, merge, or release operations, also follow `docs/guides/AGENT_RELEASE_CHECKLIST.md`.
 
+## New Features: Reuse And Pending Analyses
+
+- Build new UI in the new interface's language and from existing components, specialised with props or
+  configuration rather than copied: see "Reuse Before You Build" in `AGENTS.md` and
+  `docs/guides/UI_DESIGN_SYSTEM.md`. The same holds for data models and background services.
+- Before analysing a new feature, check the pending analyses (ROADMAP TODOs, specs in TODO, Planned or
+  Proposal status) for the same or a neighbouring problem and merge with it when they overlap
+  (`AGENTS.md`, Proportional Spec-First Delivery, point 6).
+
 ## Architecture Guardrails
 
 Claude agents must also respect all architectural constraints already defined in `AGENTS.md`, especially:

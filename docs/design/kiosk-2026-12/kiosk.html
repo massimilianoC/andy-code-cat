@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Andy Code Cat — mockup Kiosk</title>
+<link rel="stylesheet" href="../ui-review-2026-12/mockup.css">
+<style>
+/* ── app bar (same as the dashboard mockup) ───────────────────── */
+.ab{position:sticky;top:0;z-index:50;height:48px;display:flex;align-items:center;gap:10px;padding:0 16px;background:rgba(15,17,23,.92);border-bottom:1px solid var(--border)}
+.ab .arc{height:30px;display:inline-flex;align-items:center;gap:6px;padding:0 9px;border-radius:7px;font-size:13.5px;color:var(--text)}
+.ab .arc:hover,.ab .arc.on{background:var(--surface-3)}
+.kmenu{min-width:290px}
+.kmenu .it .ico{width:24px;height:24px;border-radius:6px;background:var(--surface-3);display:grid;place-items:center;flex-shrink:0}
+.kmenu .it .ico svg{color:#f472b6}
+.kmenu .it.def .ico{background:linear-gradient(135deg,#f472b6,#7c74ff)} .kmenu .it.def .ico svg{color:#fff}
+.kmenu .it small{display:block;font-size:11.5px;color:var(--faint)}
+.kmenu .it .live{margin-left:auto}
+
+/* ── Kiosk page ───────────────────────────────────────────────── */
+.page{max-width:1240px;margin:0 auto;padding:26px 28px 80px}
+.kph{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.kph h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.kph .r{margin-left:auto;display:flex;gap:6px}
+.lead{color:var(--muted);font-size:13.5px;margin-bottom:18px;max-width:760px}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px;align-items:start}
+.kc{border:1px solid var(--border-2);border-radius:12px;background:var(--surface);overflow:hidden;cursor:pointer;transition:box-shadow .12s}
+.kc:hover{box-shadow:0 0 0 3px rgba(124,116,255,.18)}
+.kc .cov{aspect-ratio:16/8;position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:10px;background:linear-gradient(135deg,#1d1633,#0f1720)}
+.kc .cov i{border-radius:6px;display:block}
+.kc .cov .st{position:absolute;top:8px;left:8px}
+.kc .cov .st .pill{background:rgba(0,0,0,.62)}
+.kc .cov .md{position:absolute;top:8px;right:8px}
+.kc .cov .md .pill{background:rgba(0,0,0,.62);color:#fff}
+.kc .inf{padding:10px 12px;display:flex;gap:8px;align-items:flex-start}
+.kc .inf .n{font-weight:600;font-size:14.5px}
+.kc .inf .m{font-size:12.5px;color:var(--faint);display:flex;gap:6px;align-items:center;margin-top:1px}
+.kc .inf .sig{margin-left:auto;display:flex;gap:2px}
+.kc .exp{display:none;border-top:1px solid var(--border);padding:10px 12px 12px;font-size:13px}
+.kc.open{grid-column:span 2;cursor:default}
+.kc.open .exp{display:block}
+.kc.open .cov{aspect-ratio:32/7}
+.kc .exp dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin-bottom:10px}
+.kc .exp dt{color:var(--faint)} .kc .exp dd{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.kc .exp .acts{display:flex;gap:6px;flex-wrap:wrap}
+.kc.new{border-style:dashed;display:grid;place-items:center;min-height:190px;color:var(--muted);background:none}
+.kc.new:hover{color:var(--text)}
+
+/* ── Kiosk Hub = the Project Hub, declined ────────────────────── */
+.bdk{position:absolute;inset:0;background:var(--bg)}
+.bdk .fake{padding:80px 40px;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px;filter:blur(2px);opacity:.4}
+.bdk .fake div{aspect-ratio:16/11;border-radius:12px;background:var(--surface);border:1px solid var(--border)}
+.bdk::after{content:"";position:absolute;inset:0;background:rgba(4,5,9,.66)}
+.hub{position:absolute;z-index:5;left:50%;top:18px;transform:translateX(-50%);width:min(1240px,calc(100vw - 40px));height:calc(100vh - 30px - 36px);background:var(--bg);border:1px solid var(--border-2);border-radius:12px;box-shadow:0 30px 90px rgba(0,0,0,.6);display:grid;grid-template-columns:214px 1fr;overflow:hidden}
+.hside{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:10px 8px;gap:2px;min-height:0}
+.proj{display:flex;gap:8px;align-items:center;padding:4px 6px 10px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.proj .cv{width:34px;height:24px;border-radius:5px;background:linear-gradient(135deg,#f472b6,#7c74ff);flex-shrink:0;display:grid;place-items:center;color:#fff}
+.proj b{font-size:13.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proj small{font-size:12px;color:var(--ok);display:flex;align-items:center;gap:4px}
+.nlbl{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);padding:10px 8px 4px}
+.nav{height:30px;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:6px;font-size:13.5px;color:var(--muted);width:100%;text-align:left;position:relative}
+.nav:hover{background:var(--surface-2);color:var(--text)}
+.nav .tile{width:22px;height:22px;border-radius:6px;background:var(--surface-3);display:grid;place-items:center}
+.nav.on{background:var(--primary-bg);color:var(--text)}
+.nav.on::before{content:"";position:absolute;left:-8px;top:5px;bottom:5px;width:3px;border-radius:2px;background:var(--primary)}
+.nav.on .tile{background:var(--primary)} .nav.on .tile svg{color:#fff!important}
+.nav .c{margin-left:auto;font-size:12px;color:var(--faint)}
+.nav .new{margin-left:auto}
+.sfoot{margin-top:auto;padding:8px;font-size:12px;color:var(--faint)}
+.hmain{display:flex;flex-direction:column;min-width:0;min-height:0}
+.hhead{height:46px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 10px 0 18px;border-bottom:1px solid var(--border)}
+.hhead h2{font-size:14.5px;font-weight:600}
+.hhead .hr{margin-left:auto;display:flex;align-items:center;gap:6px}
+.hbody{flex:1;overflow:auto;min-height:0}
+.pane2{display:none;padding:18px 22px 40px}
+.pane2.on{display:block}
+.narrow{max-width:840px}
+.sh{display:flex;align-items:baseline;gap:8px;margin:22px 0 8px}
+.sh:first-child{margin-top:0}
+.sh h4{font-size:13.5px;font-weight:600}
+.sh span{font-size:12.5px;color:var(--faint)}
+.sh .a{margin-left:auto}
+.rows{border:1px solid var(--border-2);border-radius:9px;background:var(--surface)}
+.row{display:grid;grid-template-columns:minmax(190px,38%) 1fr;gap:14px;align-items:center;padding:10px 12px;border-top:1px solid var(--border)}
+.row:first-child{border-top:0}
+.row .lb{font-size:13.5px}
+.row .lb small{display:block;font-size:12.5px;color:var(--faint);line-height:1.35;margin-top:1px}
+.row .ct{display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap}
+.inp{height:28px;padding:0 9px;border-radius:6px;background:var(--bg);border:1px solid var(--border-2);font-size:13px;min-width:220px}
+.tg{width:32px;height:18px;border-radius:99px;background:var(--surface-3);position:relative;border:1px solid var(--border-2);flex-shrink:0}
+.tg::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--faint);transition:left .12s}
+.tg.on{background:var(--primary);border-color:var(--primary)} .tg.on::after{left:16px;background:#fff}
+.inh{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px dashed var(--border-2);border-radius:9px;background:var(--surface);font-size:13px;margin-bottom:10px}
+.inh .cv{width:34px;height:24px;border-radius:5px;background:linear-gradient(135deg,#fde68a,#fca5a5)}
+.plist{border:1px solid var(--border-2);border-radius:9px;background:var(--surface)}
+.pr{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--border);font-size:13.5px}
+.pr:first-child{border-top:0}
+.pr .grip{color:var(--faint);cursor:grab}
+.pr .th{width:48px;height:30px;border-radius:5px;flex-shrink:0}
+.pr .n{font-weight:500}
+.pr .m{font-size:12px;color:var(--faint)}
+.pr .r{margin-left:auto;display:flex;gap:6px;align-items:center}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt{border:1px solid var(--border-2);border-radius:10px;padding:10px;background:var(--surface);cursor:pointer;text-align:left}
+.opt.on{border-color:var(--primary);box-shadow:0 0 0 3px rgba(124,116,255,.18)}
+.opt b{display:flex;gap:6px;align-items:center;font-size:13.5px;margin:8px 0 2px}
+.opt small{font-size:12.5px;color:var(--faint);line-height:1.35;display:block}
+.mini{height:96px;border-radius:7px;overflow:hidden;position:relative}
+.mini.arc{background:radial-gradient(circle at 30% 20%,#2a1d4a,#0b0b14);display:flex;align-items:flex-end;gap:5px;padding:8px}
+.mini.arc i{flex:1;height:58%;border-radius:5px;display:block}
+.mini.arc i.f{height:78%;outline:2px solid #fde047;outline-offset:1px}
+.mini.vet{background:var(--bg);display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:8px}
+.mini.vet i{border-radius:4px;display:block;border:1px solid var(--border)}
+.fields{display:flex;flex-wrap:wrap;gap:6px}
+.fld{height:26px;display:inline-flex;align-items:center;gap:6px;padding:0 9px;border-radius:99px;border:1px solid var(--border-2);font-size:12.5px;color:var(--muted);cursor:pointer}
+.fld.on{background:var(--primary-bg);border-color:rgba(124,116,255,.5);color:var(--text)}
+.fld.lock{opacity:.55;cursor:default}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font-weight:500;color:var(--faint);text-align:left;padding:7px 12px;font-size:12px;border-bottom:1px solid var(--border)}
+.tbl td{padding:8px 12px;border-top:1px solid var(--border)}
+.tbl tr:first-child td{border-top:0}
+.tcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.tcard{border:1px solid var(--border-2);border-radius:9px;background:var(--surface);padding:10px;display:flex;flex-direction:column;gap:6px}
+.tcard .top{display:flex;align-items:center;gap:8px}
+.tcard .em{font-size:20px}
+.tcard b{font-size:13.5px}
+.tcard small{font-size:12px;color:var(--faint);line-height:1.35}
+.ph2{border:1px dashed var(--border-2);border-radius:9px;padding:16px;color:var(--faint);font-size:13px}
+
+/* ── guest view ───────────────────────────────────────────────── */
+.gbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:8px 16px;background:#1b1508;border-bottom:1px solid #5c4d12;color:#f5d97a;font-size:12.5px}
+.g-arc{min-height:calc(100vh - 30px - 42px);background:radial-gradient(circle at 25% 10%,#2a1d4a 0,#0b0b14 60%);padding:34px 46px;color:#fff}
+.g-arc h1{font-size:30px;font-weight:800;letter-spacing:.02em;text-shadow:0 0 18px rgba(244,114,182,.5)}
+.g-arc .gsub{color:#c4b5fd;font-size:13px;margin:4px 0 26px}
+.g-arc .hero{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;align-items:center;margin-bottom:28px}
+.g-arc .big{aspect-ratio:16/9;border-radius:14px;outline:3px solid #fde047;outline-offset:3px;position:relative;overflow:hidden}
+.g-arc .big .badge{position:absolute;top:10px;left:10px}
+.g-arc .gmeta h2{font-size:24px;font-weight:700;margin-bottom:6px}
+.g-arc .gmeta p{color:#d4d4f5;font-size:14px;margin-bottom:12px}
+.g-arc .gmeta .tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.g-arc .gmeta .tags span{font-size:12px;border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:2px 9px}
+.g-arc .start{display:inline-flex;gap:8px;align-items:center;background:#fde047;color:#111;font-weight:800;border-radius:10px;padding:10px 18px;letter-spacing:.04em}
+.g-arc .row2{display:flex;gap:14px;overflow:hidden}
+.g-arc .row2 .t{width:200px;flex-shrink:0}
+.g-arc .row2 .t i{display:block;aspect-ratio:16/10;border-radius:10px}
+.g-arc .row2 .t b{display:block;font-size:13px;margin-top:6px}
+.g-arc .row2 .t small{font-size:11.5px;color:#c4b5fd}
+.g-arc .hint{margin-top:24px;font-size:12px;color:#a5b4fc;display:flex;gap:14px}
+.g-vet{min-height:calc(100vh - 30px - 42px);padding:30px 40px}
+.g-vet .hd{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.g-vet .lg{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#34d399,#60a5fa)}
+.g-vet h1{font-size:24px;font-weight:700}
+.g-vet .gsub{color:var(--muted);margin-bottom:20px}
+.g-vet .flt{display:flex;gap:6px;margin-bottom:16px}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+.vc{border:1px solid var(--border-2);border-radius:12px;overflow:hidden;background:var(--surface)}
+.vc i{display:block;aspect-ratio:16/10}
+.vc .b{padding:10px 12px}
+.vc .b b{font-size:14.5px}
+.vc .b p{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+.vc .b .ft{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.hidden-field{display:none!important}
+body.k-arcade [data-only=bib]{display:none!important}
+body:not(.k-arcade) [data-only=arcade]{display:none!important}
+.proj{cursor:pointer;border-radius:7px}
+.proj:hover{background:var(--surface-2)}
+.feat{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.ft2{border:1px solid var(--border-2);border-radius:9px;background:var(--surface);padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+.ft2 .em{font-size:18px;line-height:1.2}
+.ft2 b{font-size:13.5px;display:block}
+.ft2 small{font-size:12px;color:var(--faint);line-height:1.35;display:block}
+.ft2 .tg{margin-left:auto;margin-top:2px}
+
+.c1{background:linear-gradient(135deg,#f472b6,#fb923c)} .c2{background:linear-gradient(135deg,#60a5fa,#a78bfa)} .c3{background:linear-gradient(135deg,#34d399,#0ea5e9)} .c4{background:linear-gradient(135deg,#fbbf24,#ef4444)} .c5{background:linear-gradient(135deg,#a78bfa,#f472b6)} .c6{background:linear-gradient(135deg,#94a3b8,#334155)}
+</style>
+</head>
+<body>
+
+<div class="mk">
+  <b>MOCKUP KIOSK</b>
+  <button data-v="list" class="on">1 · Barra e pagina Kiosk</button>
+  <button data-v="hub">2 · Kiosk Hub</button>
+  <button data-v="guest">3 · Vista ospite</button>
+  <label><input type="checkbox" id="notesT"> note</label>
+</div>
+
+<!-- ════════ 1 · APP BAR + KIOSK PAGE ════════ -->
+<section class="view on" id="v-list">
+  <header class="ab">
+    <div class="brand">🐱 Andy <span class="v">2026.12.09</span></div>
+    <div class="search"><svg class="i" data-i="search"></svg><span>Cerca una funzione</span><span class="kbd">⌘K</span></div>
+    <div class="wrap">
+      <button class="arc on" data-menu="m-arc"><svg class="i" data-i="gamepad"></svg>Arcade<svg class="i s" data-i="chev"></svg></button>
+      <div class="menu r kmenu open" id="m-arc">
+        <button class="it def" data-go="guest"><span class="ico"><svg class="i s" data-i="gamepad"></svg></span><span>Arcade<small>il tuo kiosk predefinito · 14 giochi</small></span></button>
+        <div class="lbl">Kiosk recenti</div>
+        <button class="it" data-go="hub"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Sala giochi Biblioteca<small>/k/sala-biblioteca · 6 giochi</small></span><span class="pill ok live"><span class="dot"></span>Online</span></button>
+        <button class="it"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Laboratorio 3B<small>/k/lab-3b · crea solo io · 11</small></span><span class="pill ok live"><span class="dot"></span>Online</span></button>
+        <button class="it"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Fiera del fumetto<small>/k/fiera · in pausa</small></span><span class="pill live">Pausa</span></button>
+        <hr>
+        <button class="it"><svg class="i s" data-i="plus"></svg>Nuovo kiosk</button>
+        <button class="it" data-close><svg class="i s" data-i="list"></svg>Tutti i kiosk<span class="k">Dashboard › Kiosk</span></button>
+      </div>
+    </div>
+    <button class="ib tt" data-tip="Notifiche"><svg class="i" data-i="bell"></svg></button>
+    <div class="avatar">MC</div>
+  </header>
+  <div class="note" style="top:86px;right:330px">Arcade diventa un menu: il kiosk predefinito, i 5 kiosk più recenti, “Nuovo kiosk”, “Tutti i kiosk”. La barra resta a 6 controlli.</div>
+
+  <main class="page">
+    <div class="tabs"><span class="t">Progetti <span class="c">12</span></span><span class="t">Template</span><span class="t on">Kiosk <span class="c">4</span></span><span class="t">Consumi</span><span class="t">Guida</span><div class="tools"><button class="btn"><svg class="i s" data-i="book"></svg>Come funziona</button></div></div>
+    <p class="lead">Un kiosk è un superprogetto: uno scaffale di progetti pubblicati, con brief, stile, accesso e template propri. Arcade è il tuo kiosk predefinito. Clic su una card per il riepilogo; tutte le modifiche si fanno nel Kiosk Hub.</p>
+
+    <div class="kgrid">
+      <div class="kc" data-exp>
+        <div class="cov"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><span class="st"><span class="pill ok"><span class="dot"></span>Online</span></span><span class="md"><span class="pill">🎮 Arcade</span></span></div>
+        <div class="inf"><div><div class="n">Arcade</div><div class="m">predefinito · 14 giochi · tutti i miei giochi</div></div><div class="sig"><span class="sigi"><svg class="i s" data-i="globe"></svg></span></div></div>
+        <div class="exp"><dl><dt>Indirizzo</dt><dd>/arcade (personale)</dd><dt>Funzioni</dt><dd><span class="pill">🏆 Classifiche</span><span class="pill">🎰 Sorprendimi</span><span class="pill">🛠️ Migliora</span><span class="pill">💾 Salvataggi</span></dd></dl><div class="acts"><button class="btn pri" data-go="hub" data-k="arcade"><svg class="i s" data-i="sliders"></svg>Apri Kiosk Hub</button></div></div>
+      </div>
+
+      <div class="kc open" data-exp>
+        <div class="cov"><i class="c3"></i><i class="c5"></i><i class="c2"></i><i class="c6"></i><span class="st"><span class="pill ok"><span class="dot"></span>Online</span></span><span class="md"><span class="pill">🎮 Arcade</span></span></div>
+        <div class="inf"><div><div class="n">Sala giochi Biblioteca</div><div class="m">/k/sala-biblioteca · 6 giochi · aggiornato ieri</div></div><div class="sig"><span class="sigi"><svg class="i s" data-i="globe"></svg>pubblico</span><span class="sigi"><svg class="i s" data-i="euro"></svg>3,40</span></div></div>
+        <div class="exp">
+          <dl>
+            <dt>Esperienza</dt><dd><span class="pill pri">Arcade</span><span class="faint">card: copertina · titolo · tag · record</span></dd>
+            <dt>Accesso</dt><dd><span class="pill ok">Anche gli ospiti creano</span><span class="faint">20 al mese, li approvo io</span></dd>
+            <dt>Brief e stile</dt><dd>ereditati da <b>&nbsp;Biblioteca civica&nbsp;</b> (progetto guida)</dd>
+            <dt>Template</dt><dd><span class="pill">🕹️ Platform</span><span class="pill">🧩 Puzzle</span><span class="pill">❓ Quiz</span></dd>
+            <dt>Creati dagli ospiti</dt><dd>7 questo mese · 2 in attesa di approvazione</dd>
+            <dt>Costi</dt><dd>3,40 € questo mese · tetto 10 €</dd>
+          </dl>
+          <div class="acts"><button class="btn pri" data-go="hub" data-k="bib"><svg class="i s" data-i="sliders"></svg>Apri Kiosk Hub</button><button class="btn" data-go="guest"><svg class="i s" data-i="play"></svg>Apri come ospite</button><button class="btn"><svg class="i s" data-i="copy"></svg>Copia link</button><button class="btn"><svg class="i s" data-i="download"></svg>QR</button></div>
+        </div>
+      </div>
+
+      <div class="kc" data-exp>
+        <div class="cov"><i class="c2"></i><i class="c4"></i><i class="c1"></i><i class="c3"></i><span class="st"><span class="pill ok"><span class="dot"></span>Online</span></span><span class="md"><span class="pill">🗂️ Vetrina</span></span></div>
+        <div class="inf"><div><div class="n">Laboratorio 3B</div><div class="m">/k/lab-3b · 11 progetti · crea solo io</div></div><div class="sig"><span class="sigi"><svg class="i s" data-i="shield"></svg>solo io</span></div></div>
+        <div class="exp"><dl><dt>Accesso</dt><dd>gli ospiti giocano, crea solo il proprietario</dd></dl></div>
+      </div>
+
+      <div class="kc" data-exp>
+        <div class="cov"><i class="c6"></i><i class="c6"></i><i class="c5"></i><i class="c6"></i><span class="st"><span class="pill">Pausa</span></span><span class="md"><span class="pill">🎮 Arcade</span></span></div>
+        <div class="inf"><div><div class="n">Fiera del fumetto</div><div class="m">/k/fiera · 4 giochi · in pausa</div></div></div>
+        <div class="exp"><dl><dt>Stato</dt><dd>in pausa: gli ospiti vedono “torna presto”</dd></dl></div>
+      </div>
+
+      <button class="kc new" data-go="hub" data-k="new"><span style="display:grid;gap:6px;place-items:center;text-align:center;padding:0 20px"><svg class="i" data-i="plus"></svg><b style="color:var(--text)">Nuovo kiosk</b><small class="faint">nome e indirizzo, poi si apre il Kiosk Hub per il resto</small></span></button>
+    </div>
+    <div class="note" style="top:140px;left:520px">Kiosk è una scheda della dashboard, tra Template e Consumi. “Nuovo kiosk” è l’ultima card, come segnaposto.</div>
+    <div class="note" style="top:330px;left:640px">La card è la stessa della dashboard (copertina, stato, titolo, una riga meta, ≤ 3 segnali). Aperta mostra il riepilogo in sola lettura: l’unico punto di modifica è il Kiosk Hub.</div>
+  </main>
+</section>
+
+<!-- ════════ 2 · KIOSK HUB ════════ -->
+<section class="view" id="v-hub">
+  <div class="bdk"><div class="fake"><div></div><div></div><div></div><div></div><div></div><div></div></div></div>
+  <div class="hub">
+    <aside class="hside">
+      <div class="wrap" style="display:block">
+        <div class="proj" data-menu="m-kswitch"><span class="cv"><svg class="i xs" data-i="gamepad"></svg></span><div style="min-width:0;flex:1"><b id="kName">Sala giochi Biblioteca</b><small id="kSub"><span class="dot"></span>Online · /k/sala-biblioteca</small></div><svg class="i s faint" data-i="chev"></svg></div>
+        <div class="menu l kmenu" id="m-kswitch" style="top:48px">
+          <button class="it def" data-k="arcade"><span class="ico"><svg class="i s" data-i="gamepad"></svg></span><span>Arcade<small>predefinito · personale</small></span></button>
+          <button class="it" data-k="bib"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Sala giochi Biblioteca<small>/k/sala-biblioteca</small></span></button>
+          <button class="it"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Laboratorio 3B<small>/k/lab-3b</small></span></button>
+          <hr><button class="it" data-go="list"><svg class="i s" data-i="list"></svg>Tutti i kiosk</button>
+        </div>
+      </div>
+      <div class="nlbl">Kiosk</div>
+      <button class="nav" data-p="info"><span class="tile"><svg class="i s" data-i="info" style="color:#7dd3fc"></svg></span>Info</button>
+      <button class="nav" data-p="brief"><span class="tile"><svg class="i s" data-i="palette" style="color:#fbbf24"></svg></span>Brief e stile<span class="c">eredita</span></button>
+      <button class="nav on" data-p="esp"><span class="tile"><svg class="i s" data-i="monitor" style="color:#f472b6"></svg></span>Esperienza</button>
+      <button class="nav" data-p="prog"><span class="tile"><svg class="i s" data-i="grid" style="color:#34d399"></svg></span>Progetti<span class="c">6</span></button>
+      <button class="nav" data-p="acc"><span class="tile"><svg class="i s" data-i="users" style="color:#7dd3fc"></svg></span>Accesso<span class="c">ospiti</span></button>
+      <button class="nav" data-p="tpl"><span class="tile"><svg class="i s" data-i="sparkles" style="color:#a78bfa"></svg></span>Template Vibe<span class="c">3</span></button>
+      <div class="nlbl">Come i progetti</div>
+      <button class="nav" data-p="ana"><span class="tile"><svg class="i s" data-i="chart" style="color:#60a5fa"></svg></span>Analytics</button>
+      <button class="nav" data-p="cost"><span class="tile"><svg class="i s" data-i="euro" style="color:#fbbf24"></svg></span>Costi</button>
+      <button class="nav" data-p="media"><span class="tile"><svg class="i s" data-i="image" style="color:#fb923c"></svg></span>Media</button>
+      <div class="sfoot">Stesso dialogo del Project Hub: le sezioni in basso sono quelle dei progetti, riusate.</div>
+    </aside>
+
+    <div class="hmain">
+      <div class="hhead"><h2 id="hTitle">Esperienza</h2><div class="hr"><span class="pill ok"><span class="dot"></span>Online</span><button class="btn" data-go="guest"><svg class="i s" data-i="eye"></svg>Anteprima ospite</button><button class="ib" data-menu="m-more"><svg class="i" data-i="more"></svg></button><div class="wrap"><div class="menu r" id="m-more"><button class="it"><svg class="i s" data-i="copy"></svg>Duplica kiosk</button><button class="it"><svg class="i s" data-i="stop"></svg>Metti in pausa</button><hr><button class="it bad"><svg class="i s" data-i="trash"></svg>Elimina kiosk…</button></div></div><button class="ib" data-go="list"><svg class="i" data-i="x"></svg></button></div></div>
+      <div class="hbody">
+
+        <!-- INFO -->
+        <div class="pane2" id="p-info"><div class="narrow">
+          <div class="sh"><h4>Identità</h4></div>
+          <div class="rows">
+            <div class="row"><div class="lb">Nome</div><div class="ct"><input class="inp" value="Sala giochi Biblioteca"></div></div>
+            <div class="row" data-only="bib"><div class="lb">Indirizzo<small>condivide i nomi con i siti pubblicati</small></div><div class="ct"><span class="faint">andy…/k/</span><input class="inp" style="min-width:160px" value="sala-biblioteca"></div></div>
+            <div class="row" data-only="arcade"><div class="lb">Indirizzo<small>Arcade è personale: lo vedi solo tu</small></div><div class="ct"><code class="faint">andy…/arcade</code><button class="btn">Pubblica come kiosk…</button></div></div>
+            <div class="row"><div class="lb">Copertina<small>di default: collage dei primi giochi</small></div><div class="ct"><button class="btn">Scegli dai media</button></div></div>
+            <div class="row"><div class="lb">Stato</div><div class="ct"><div class="seg"><button class="on">Online</button><button>In pausa</button></div></div></div>
+          </div>
+          <div class="sh"><h4>Condividi</h4></div>
+          <div class="rows">
+            <div class="row"><div class="lb">Link</div><div class="ct"><code class="faint">https://andy…/k/sala-biblioteca</code><button class="btn"><svg class="i s" data-i="copy"></svg>Copia</button></div></div>
+            <div class="row"><div class="lb">QR code<small>da stampare vicino allo schermo</small></div><div class="ct"><button class="btn"><svg class="i s" data-i="download"></svg>Scarica SVG</button></div></div>
+          </div>
+        </div></div>
+
+        <!-- BRIEF -->
+        <div class="pane2" id="p-brief"><div class="narrow">
+          <div class="inh"><span class="cv"></span><div><b>Eredita da “Biblioteca civica”</b><div class="faint">brief, stile e brand del progetto guida valgono per ogni gioco creato in questo kiosk</div></div><button class="btn" style="margin-left:auto">Cambia guida</button></div>
+          <div class="sh"><h4>Brief del kiosk</h4><span>si aggiunge alla guida: chi lo usa, dove, cosa evitare</span></div>
+          <div class="rows">
+            <div class="row top"><div class="lb">Pubblico</div><div class="ct" style="justify-content:flex-start"><span class="muted">Ragazzi 8–14 anni in biblioteca, sessioni da 5 minuti</span></div></div>
+            <div class="row top"><div class="lb">Da evitare</div><div class="ct" style="justify-content:flex-start"><span class="muted">violenza, testi lunghi, suoni forti</span></div></div>
+          </div>
+          <p class="faint" style="margin-top:10px;font-size:12.5px">È la stessa sezione “Brief e stile” del Project Hub (scheda di stile, rulli, brand): nessun componente nuovo.</p>
+        </div></div>
+
+        <!-- ESPERIENZA -->
+        <div class="pane2 on" id="p-esp"><div class="narrow">
+          <div class="sh"><h4>Come si presenta</h4><span>la stessa scelta vale per Arcade</span></div>
+          <div class="choice">
+            <button class="opt on" data-mode="arc"><div class="mini arc"><i class="c1"></i><i class="c2 f"></i><i class="c3"></i><i class="c4"></i></div><b>🎮 Arcade</b><small>Console a tutto schermo: gioco in evidenza, fila di copertine, comandi da gamepad e tastiera. Per schermi in sala.</small></button>
+            <button class="opt" data-mode="vet"><div class="mini vet"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><i class="c5"></i><i class="c6"></i></div><b>🗂️ Vetrina</b><small>Griglia di card come la dashboard: titolo, descrizione, tag. Per portfolio, classi, raccolte di siti e app.</small></button>
+          </div>
+          <div class="sh"><h4>Cosa mostra ogni card</h4><span>le stesse informazioni delle card di progetto</span></div>
+          <div class="rows"><div class="row full"><div class="fields" id="fields">
+            <span class="fld on lock" data-f="cover">✓ Copertina</span><span class="fld on lock" data-f="title">✓ Titolo</span>
+            <button class="fld on" data-f="desc">Descrizione</button><button class="fld on" data-f="tags">Tag</button><button class="fld on" data-f="score">Record</button>
+            <button class="fld" data-f="author">Autore</button><button class="fld" data-f="new">Badge NUOVO</button><button class="fld" data-f="cost">Costo</button><button class="fld" data-f="date">Data</button>
+          </div></div></div>
+          <div class="sh"><h4>Funzioni</h4><span>gli stessi pezzi di Arcade, accesi o spenti per kiosk</span></div>
+          <div class="feat">
+            <div class="ft2"><span class="em">🏆</span><div><b>Classifiche</b><small>iniziali e record per ogni gioco che li supporta</small></div><span class="tg on"></span></div>
+            <div class="ft2"><span class="em">🎰</span><div><b>Sorprendimi</b><small>i rulli propongono un gioco nuovo con i template del kiosk</small></div><span class="tg on" data-only="arcade"></span><span class="tg" data-only="bib"></span></div>
+            <div class="ft2"><span class="em">✨</span><div><b>Crea un gioco</b><small>dal menu del kiosk; chi può farlo si decide in Accesso</small></div><span class="tg on"></span></div>
+            <div class="ft2"><span class="em">🛠️</span><div><b>Migliora questo gioco</b><small>dal menu di pausa, una richiesta alla volta</small></div><span class="tg on" data-only="arcade"></span><span class="tg" data-only="bib"></span></div>
+            <div class="ft2"><span class="em">💾</span><div><b>Salvataggi</b><small>riprendi la partita; solo per chi ha un account</small></div><span class="tg on" data-only="arcade"></span><span class="tg" data-only="bib"></span></div>
+            <div class="ft2"><span class="em">🎮</span><div><b>Comandi e gamepad</b><small>schermata dei comandi, mappa dei tasti</small></div><span class="tg on"></span></div>
+          </div>
+          <p class="faint" style="margin-top:8px;font-size:12.5px" data-only="arcade">Arcade è il kiosk predefinito con tutte le funzioni accese: oggi è questa configurazione, scritta nel codice.</p>
+          <div class="sh"><h4>Comportamento</h4></div>
+          <div class="rows">
+            <div class="row"><div class="lb">Ordine dello scaffale</div><div class="ct"><div class="seg"><button class="on">Manuale</button><button>Più recenti</button><button>Più giocati</button></div></div></div>
+            <div class="row"><div class="lb">Torna allo scaffale dopo<small>schermi lasciati incustoditi</small></div><div class="ct"><div class="seg"><button>mai</button><button class="on">3 min</button><button>10 min</button></div></div></div>
+            <div class="row"><div class="lb">Classifiche</div><div class="ct"><span class="tg on"></span></div></div>
+          </div>
+        </div></div>
+
+        <!-- PROGETTI -->
+        <div class="pane2" id="p-prog"><div class="narrow">
+          <div class="rows" style="margin-bottom:14px"><div class="row"><div class="lb">Da dove arrivano i giochi</div><div class="ct"><div class="seg"><button data-only="arcade" class="on">Automatico: tutti i miei giochi</button><button data-only="bib">Automatico: tutti i miei giochi</button><button data-only="arcade">Scelti a mano</button><button data-only="bib" class="on">Scelti a mano</button></div></div></div></div>
+          <div class="sh"><h4>Sullo scaffale</h4><span>solo progetti pubblicati sono visibili agli ospiti</span><span class="a" style="display:flex;gap:6px"><button class="btn"><svg class="i s" data-i="plus"></svg>Aggiungi esistente</button><button class="btn pri"><svg class="i s" data-i="sparkles"></svg>Nuovo progetto nel kiosk</button></span></div>
+          <div class="plist">
+            <div class="pr"><span class="grip">⋮⋮</span><i class="th c1"></i><div><div class="n">Gatto astronauta</div><div class="m">v7 pubblicata · platform · record 12.400</div></div><div class="r"><span class="pill ok">Online</span><button class="ib"><svg class="i s" data-i="more"></svg></button></div></div>
+            <div class="pr"><span class="grip">⋮⋮</span><i class="th c2"></i><div><div class="n">Quiz dei pianeti</div><div class="m">v3 pubblicata · quiz · creato da un ospite</div></div><div class="r"><span class="pill pri">NUOVO</span><span class="pill ok">Online</span><button class="ib"><svg class="i s" data-i="more"></svg></button></div></div>
+            <div class="pr"><span class="grip">⋮⋮</span><i class="th c3"></i><div><div class="n">Puzzle della biblioteca</div><div class="m">v2 · bozza</div></div><div class="r"><span class="pill warn">Non pubblicato</span><button class="btn">Pubblica</button></div></div>
+            <div class="pr"><span class="grip">⋮⋮</span><i class="th c4"></i><div><div class="n">Corsa dei libri</div><div class="m">in creazione · 62%</div></div><div class="r"><span class="pill">In corso</span></div></div>
+          </div>
+          <p class="faint" style="margin-top:10px;font-size:12.5px">Come “Dati → Moduli” del Project Hub: un elenco con righe riordinabili. “Nuovo progetto nel kiosk” apre Vibe con guida e template del kiosk già impostati.</p>
+        </div></div>
+
+        <!-- ACCESSO -->
+        <div class="pane2" id="p-acc"><div class="narrow">
+          <div class="inh" data-only="arcade"><div><b>Arcade è personale</b><div class="faint">giochi, crei e migliori solo tu. Per farlo usare ad altri, “Pubblica come kiosk…” ne crea una copia con indirizzo /k/.</div></div></div>
+          <div data-only="bib">
+          <div class="sh"><h4>Chi può creare</h4><span>chiunque abbia il link gioca sempre</span></div>
+          <div class="choice">
+            <button class="opt"><b>🔒 Solo io</b><small>Gli ospiti giocano. Creare e migliorare lo fai tu, dal tuo account.</small></button>
+            <button class="opt on"><b>🎨 Anche gli ospiti</b><small>Chiunque sia davanti al kiosk può creare un gioco nuovo, a tue spese, entro i limiti sotto. Nessuna registrazione.</small></button>
+          </div>
+          <div class="sh"><h4>Limiti per gli ospiti</h4><span>valgono solo con “Anche gli ospiti”</span></div>
+          <div class="rows">
+            <div class="row"><div class="lb">Creazioni al mese<small>per tutto il kiosk</small></div><div class="ct"><input class="inp" style="min-width:70px;width:70px" value="20"></div></div>
+            <div class="row"><div class="lb">Tetto di spesa del kiosk<small>raggiunto il tetto, nessuno crea fino al mese dopo</small></div><div class="ct"><input class="inp" style="min-width:80px;width:80px" value="10 €"></div></div>
+            <div class="row"><div class="lb">Pubblicazione<small>cosa succede ai giochi creati dagli ospiti</small></div><div class="ct"><div class="seg"><button class="on">La approvo io</button><button>Subito</button></div></div></div>
+          </div>
+          <div class="ph2" style="margin-top:16px">Più avanti, con la gestione utenti delle app (PROJECT_DATA_STORE §10.2, fase D5), qui si aggiungerà una terza scelta: <b>🔑 Su invito</b>, membri con codice via e-mail e limiti per persona. La stessa gestione servirà ai progetti e alle app generate.</div>
+          </div>
+        </div></div>
+
+        <!-- TEMPLATE -->
+        <div class="pane2" id="p-tpl"><div class="narrow">
+          <div class="sh"><h4>Cosa si può creare in questo kiosk</h4><span>i template che Vibe propone a chi crea</span></div>
+          <div class="tcards">
+            <div class="tcard"><div class="top"><span class="em">🕹️</span><b>Platform</b><span class="tg on" style="margin-left:auto"></span></div><small>salti, livelli, record</small></div>
+            <div class="tcard"><div class="top"><span class="em">🧩</span><b>Puzzle</b><span class="tg on" style="margin-left:auto"></span></div><small>tessere, logica, tempo</small></div>
+            <div class="tcard"><div class="top"><span class="em">❓</span><b>Quiz</b><span class="tg on" style="margin-left:auto"></span></div><small>domande dal brief</small></div>
+            <div class="tcard"><div class="top"><span class="em">🏎️</span><b>Corsa</b><span class="tg" style="margin-left:auto"></span></div><small>piste, giri, ostacoli</small></div>
+            <div class="tcard"><div class="top"><span class="em">🌐</span><b>Sito vetrina</b><span class="tg" style="margin-left:auto"></span></div><small>per kiosk di siti e portfolio</small></div>
+          </div>
+          <div class="sh"><h4>Rulli</h4></div>
+          <div class="rows"><div class="row"><div class="lb">Sorprendimi<small>i rulli usano solo i template accesi</small></div><div class="ct"><span class="tg on"></span></div></div></div>
+        </div></div>
+
+        <div class="pane2" id="p-ana"><div class="narrow"><div class="ph2">La sezione Analytics del Project Hub, sul kiosk: visite della pagina, partite per gioco, giochi creati dagli ospiti.</div></div></div>
+        <div class="pane2" id="p-cost"><div class="narrow"><div class="ph2">La sezione Costi del Project Hub, dal registro unico: ogni riga creata nel kiosk porta già il suo kioskId e chi l’ha chiesta.</div></div></div>
+        <div class="pane2" id="p-media"><div class="narrow"><div class="ph2">La sezione Media del Project Hub: copertina, logo, personaggi da riusare nei giochi del kiosk.</div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════ 3 · GUEST VIEW ════════ -->
+<section class="view" id="v-guest">
+  <div class="gbar"><b>Anteprima ospite</b><div class="seg" style="background:#2a2410;border-color:#5c4d12"><button class="on" data-gm="arc">🎮 Arcade</button><button data-gm="vet">🗂️ Vetrina</button></div><span>stessi giochi, stesse card configurate nel Kiosk Hub</span></div>
+
+  <div class="g-arc" id="g-arc">
+    <h1>SALA GIOCHI BIBLIOTECA</h1>
+    <div class="gsub">Frecce o gamepad per scegliere · A o Invio per giocare</div>
+    <div class="hero">
+      <div class="big c1"><span class="badge pill pri f-new">NUOVO</span></div>
+      <div class="gmeta"><h2>Gatto astronauta</h2><p class="f-desc">Salta tra i pianeti e raccogli le stelle prima che finisca l’ossigeno.</p><div class="tags f-tags"><span>platform</span><span>1 giocatore</span></div><p class="f-score">🏆 Record: <b>12.400</b> · LUC</p><p class="f-author" style="font-size:12.5px;color:#c4b5fd">creato da un ospite · 3 dic</p><span class="start">▶ GIOCA</span></div>
+    </div>
+    <div class="row2">
+      <div class="t"><i class="c2"></i><b>Quiz dei pianeti</b><small class="f-tags">quiz</small></div>
+      <div class="t"><i class="c3"></i><b>Puzzle della biblioteca</b><small class="f-tags">puzzle</small></div>
+      <div class="t"><i class="c5"></i><b>Labirinto dei libri</b><small class="f-tags">labirinto</small></div>
+      <div class="t"><i class="c4"></i><b>Corsa dei libri</b><small class="f-tags">corsa</small></div>
+    </div>
+    <div class="hint"><span>SELECT: menu</span><span>X: crea un gioco nuovo ›</span></div>
+  </div>
+
+  <div class="g-vet" id="g-vet" style="display:none">
+    <div class="hd"><span class="lg"></span><h1>Sala giochi Biblioteca</h1><button class="btn pri" style="margin-left:auto">✨ Crea un gioco</button></div>
+    <div class="gsub">I giochi creati in biblioteca. Tocca una card per giocare.</div>
+    <div class="flt"><span class="chip on">Tutti</span><span class="chip">platform</span><span class="chip">quiz</span><span class="chip">puzzle</span></div>
+    <div class="vgrid">
+      <div class="vc"><i class="c1"></i><div class="b"><b>Gatto astronauta</b><p class="f-desc">Salta tra i pianeti e raccogli le stelle.</p><div class="ft"><span class="pill f-tags">platform</span><span class="pill f-score">🏆 12.400</span><span class="pill pri f-new">NUOVO</span></div></div></div>
+      <div class="vc"><i class="c2"></i><div class="b"><b>Quiz dei pianeti</b><p class="f-desc">Dieci domande sul sistema solare.</p><div class="ft"><span class="pill f-tags">quiz</span><span class="pill f-score">🏆 9/10</span></div></div></div>
+      <div class="vc"><i class="c3"></i><div class="b"><b>Puzzle della biblioteca</b><p class="f-desc">Rimetti in ordine gli scaffali.</p><div class="ft"><span class="pill f-tags">puzzle</span></div></div></div>
+      <div class="vc"><i class="c5"></i><div class="b"><b>Labirinto dei libri</b><p class="f-desc">Trova l’uscita prima della chiusura.</p><div class="ft"><span class="pill f-tags">labirinto</span><span class="pill f-score">🏆 0:42</span></div></div></div>
+    </div>
+  </div>
+</section>
+
+<script src="../ui-review-2026-12/icons.js"></script>
+<script>
+// icons not in the shared set
+I.users='<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>';
+paintIcons();
+
+const views=[...document.querySelectorAll('.view')];
+function show(v){views.forEach(x=>x.classList.toggle('on',x.id==='v-'+v));document.querySelectorAll('.mk [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===v));closeMenus();location.hash=v}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();show(b.dataset.go)}));
+document.getElementById('notesT').onchange=e=>document.body.classList.toggle('notes',e.target.checked);
+
+// kiosk cards: one open at a time
+document.querySelectorAll('.kc[data-exp]').forEach(c=>c.addEventListener('click',e=>{if(e.target.closest('button'))return;const o=!c.classList.contains('open');document.querySelectorAll('.kc.open').forEach(x=>x.classList.remove('open'));c.classList.toggle('open',o)}));
+
+// hub sections
+const titles={info:'Info',brief:'Brief e stile',esp:'Esperienza',prog:'Progetti',acc:'Accesso',tpl:'Template Vibe',ana:'Analytics',cost:'Costi',media:'Media'};
+document.querySelectorAll('.nav[data-p]').forEach(n=>n.onclick=()=>{document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('on',x===n));document.querySelectorAll('.pane2').forEach(p=>p.classList.toggle('on',p.id==='p-'+n.dataset.p));document.getElementById('hTitle').textContent=titles[n.dataset.p]});
+document.querySelectorAll('.choice').forEach(ch=>ch.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{ch.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===o));if(o.dataset.mode)guestMode(o.dataset.mode)}));
+document.querySelectorAll('.tg').forEach(t=>t.onclick=()=>t.classList.toggle('on'));
+document.querySelectorAll('.seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)))));
+
+// card fields drive the guest view
+function applyFields(){document.querySelectorAll('#fields .fld[data-f]').forEach(f=>{document.querySelectorAll('.f-'+f.dataset.f).forEach(el=>el.classList.toggle('hidden-field',!f.classList.contains('on')))})}
+document.querySelectorAll('#fields button.fld').forEach(f=>f.onclick=()=>{f.classList.toggle('on');applyFields()});
+applyFields();
+
+// kiosk profile shown in the hub (Arcade = the default kiosk)
+function setKiosk(k){document.body.classList.toggle('k-arcade',k==='arcade');document.getElementById('kName').textContent=k==='arcade'?'Arcade':'Sala giochi Biblioteca';document.getElementById('kSub').innerHTML=k==='arcade'?'<span class="dot"></span>Predefinito · personale':'<span class="dot"></span>Online · /k/sala-biblioteca';closeMenus()}
+document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>setKiosk(b.dataset.k==='new'?'bib':b.dataset.k)));
+
+// guest mode
+function guestMode(m){document.getElementById('g-arc').style.display=m==='arc'?'':'none';document.getElementById('g-vet').style.display=m==='vet'?'':'none';document.querySelectorAll('[data-gm]').forEach(b=>b.classList.toggle('on',b.dataset.gm===m))}
+document.querySelectorAll('[data-gm]').forEach(b=>b.addEventListener('click',()=>guestMode(b.dataset.gm)));
+
+const h=location.hash.slice(1);if(['list','hub','guest'].includes(h))show(h);
+</script>
+</body>
+</html>

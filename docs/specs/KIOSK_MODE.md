@@ -1,7 +1,8 @@
 # KIOSK — one foundation for Arcade and every hosted experience (analysis, 2026-12-07)
 
 > Status: **analysis, partly built**: G1 (generator engine), G2 (guide project) and the kiosk MVP (G3,
-> on `feat/kiosk-mvp`, editor "Migliora" excluded) exist, see §11. Owner's brief of 2026-12-07, revised the same day
+> released in 2026.12.09.1, editor "Migliora" excluded) exist, see §11. **Next: §12** (Kiosk Hub, Arcade
+> as the default kiosk, one guest renderer; proposal 2026-12-09). Owner's brief of 2026-12-07, revised the same day
 > ("three roles only; reuse every existing engine; Arcade is a kiosk, the leaderboard does not define
 > it; minimal MVP, compromises accepted"). It answers the ROADMAP item "KIOSK mode".
 > Related: [ARCADE_MODE_MVP.md](ARCADE_MODE_MVP.md), [ARCADE_LIBRARY_REVIEW.md](ARCADE_LIBRARY_REVIEW.md),
@@ -353,3 +354,103 @@ owner.
     initials are remembered on the device (shared kiosk screens show recent players); no attract loop
     or idle reset; the owner's colours theme the shell only; adding an editor tells the owner whether
     an e-mail has an account (`KIOSK_EDITOR_ACCOUNT_NOT_FOUND`), behind auth and the write limiter.
+
+## 12. Kiosk Hub and one experience (owner, 2026-12-09) — proposal
+
+Owner's review after trying the MVP in production. The kiosk guest page looked like the project
+dashboard, not like Arcade; the owner screens are a separate page with their own look. The direction:
+**one experience, one set of components, one data model**. Reference mockup:
+[docs/design/kiosk-2026-12/kiosk.html](../design/kiosk-2026-12/kiosk.html) (views: dashboard tab
+Kiosk, Kiosk Hub, guest view in both modes).
+
+### 12.1 What the owner asked
+
+1. **Name:** "Kiosk" everywhere in the interface, never "Chioschi".
+2. **Arcade is inside Kiosk.** Arcade is the account's **default kiosk**: personal, always present,
+   with every function on. It is configured from the same Kiosk Hub as any other kiosk.
+3. **Entry points:**
+   - the app bar's *Arcade* becomes **Arcade ▾**: Arcade, the 5 most recent kiosks, *Nuovo kiosk*,
+     *Tutti i kiosk*. The bar stays at six controls;
+   - the **dashboard gets a Kiosk tab**, after Template and before Consumi, with the kiosk cards and a
+     *Nuovo kiosk* placeholder card. It replaces today's separate `/dashboard/kiosks` page.
+4. **A kiosk is a super-project.** Its home is the **Project Hub, declined for kiosks** (Kiosk Hub):
+   the same dialog and sidebar. The kiosk-only sections are Esperienza, Progetti, Accesso and
+   Template Vibe. Info, Brief e stile, Analytics, Costi and Media are the project sections, reused.
+   A kiosk has its own brief, or inherits one from a guide project, like any project.
+5. **Selecting a kiosk card** expands it into a read-only summary. For now the only place to edit is
+   the Kiosk Hub.
+6. **Two guest modes** for the same shelf, chosen in Esperienza:
+   - **Arcade:** console, full screen, a featured game, a row of covers, gamepad;
+   - **Vetrina:** a grid of cards like the dashboard.
+
+   **The card fields shown are configurable:** cover and title are always shown; description, tags,
+   record, author, the NUOVO badge, cost and date can each be switched on or off.
+7. **Arcade's functions become per-kiosk switches:** Classifiche, Sorprendimi, Crea un gioco, Migliora
+   questo gioco, Salvataggi, Comandi e gamepad. Arcade is the preset with all of them on. Another kiosk
+   can, for example, keep Sorprendimi and leave Classifiche off. The leaderboard does not define a
+   kiosk (already decided in §1).
+8. **Templates per kiosk:** the templates (generators, §9.2) that the kiosk's Vibe offers to whoever
+   creates, and that the Sorprendimi reels use.
+9. **Access, simplified for now:** *Solo io* or *Anche gli ospiti* (guests create at the owner's
+   expense, within a monthly count and a spending cap per kiosk, with optional approval before
+   publishing). **No editor level, no registration.** Per-person access (*Su invito*) arrives with
+   the members of generated apps (see 12.3). The editor grants built in G3 are retired in K1.
+
+### 12.2 Reuse map (what each piece is built from)
+
+| Piece | Built from | Change |
+|---|---|---|
+| Kiosk tab of the dashboard | `DashboardTabs`, `ProjectCardV2` | new tab; the card takes a cover collage and a mode badge |
+| Kiosk Hub | `ProjectHubDialog`, `ProjectHub`, `HubSidebar`, settings rows | sections list as a prop (project vs kiosk) |
+| Info, Brief e stile, Analytics, Costi, Media | the Hub sections | read a kiosk as a project |
+| Progetti section | the list rows of *Dati → Moduli* | reorderable shelf, "Nuovo progetto nel kiosk" opens Vibe with the kiosk's guide and templates |
+| Arcade guest mode | `ArcadeLibrary`, `ArcadeSheets`, pause menu, initials entry | fed by the kiosk shelf DTO instead of the account's game list; functions read from the kiosk |
+| Vetrina guest mode | `KioskShelf` grid → `ProjectCardV2` look | card fields from the kiosk configuration |
+| Sorprendimi, Crea, Migliora | the existing Arcade flows and the one run-start path (`StartVibeBackgroundRun`) | no new prompt path (PP-024..029) |
+| Costs | the cost ledger (`kioskId` and `actorUserId` already on every row) | none |
+| Address and QR | `publicSlugNamespace`, `KioskQrCode` | none |
+
+### 12.3 Pending analyses this joins (AGENTS.md, spec-first point 6)
+
+- **Members of generated apps** ([PROJECT_DATA_STORE.md](PROJECT_DATA_STORE.md) §10.2, phase D5):
+  sign-in by e-mail link or code, one membership per project, no single sign-on. This is the
+  "User SDK" for kiosks, the Project Hub and generated apps alike. Kiosk *Su invito* waits for it
+  and does not get its own user system.
+- **Style card and brand assets** ([STYLE_CARD_AND_BRAND_ASSETS.md](STYLE_CARD_AND_BRAND_ASSETS.md)):
+  the kiosk's brief, style and brand inheritance is the same card (platform → account → guide →
+  project). Kiosk logos and characters need S1–S2 (usable brand images).
+- **One modular prompt pipeline** ([PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md)):
+  *Migliora* for guests needs the workspace-turn request assembled on the server. That is a step of
+  the pipeline migration, not a kiosk-only builder.
+- **Generators** (§9.2): the templates of a kiosk are generator records, not a new catalogue.
+
+### 12.4 Data model: a kiosk is a project
+
+Recommendation: model the kiosk as a **project of kind `kiosk`**, with its configuration
+(slug, status, mode, card fields, functions, access, limits, templates, shelf) as a field of that
+project. Then brief, guide inheritance, brand, media, costs, analytics, deletion, soft delete and the
+Hub come for free. Today's `kiosks` collection (MVP) is migrated into it. Production has at most a
+handful of kiosks, so the migration is small. Arcade becomes the account's default kiosk project. Its
+shelf source is *automatic: all my games* (today's behaviour); other kiosks use a hand-picked shelf.
+
+### 12.5 Phases
+
+- **K1 — model and entry points:**
+  - kiosk = project kind; migrate `kiosks`;
+  - Arcade as the default kiosk;
+  - the access switch replaces editor grants;
+  - Arcade ▾ menu and dashboard Kiosk tab.
+- **K2 — Kiosk Hub:** the sections list in the Hub, the kiosk sections (Esperienza, Progetti, Accesso,
+  Template), with the project sections reused.
+- **K3 — one guest renderer:** `ArcadeLibrary` generalised to the kiosk shelf; Vetrina mode; card
+  fields and functions applied; Arcade becomes `/arcade` = the default kiosk's guest view plus the
+  owner's controls.
+- **K4 — guest creation with caps:** count and spending cap per kiosk from the ledger, approval queue.
+- **Later:** *Su invito* with D5 members; *Migliora* for guests after the server-side turn assembly.
+
+### 12.6 Open questions for the owner
+
+1. Kiosk as a project of kind `kiosk` (recommended) instead of a separate entity?
+2. Can Arcade, the personal kiosk, be published as is, or only copied into a new `/k/` kiosk
+   (proposed: *Pubblica come kiosk…* makes a copy)?
+3. Guest creations: publish only after the owner's approval by default (proposed), or at once?

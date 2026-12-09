@@ -1,0 +1,16 @@
+# Kiosk 2026-12 — proposal mockup
+
+Static, clickable mockup of the Kiosk proposal in [KIOSK_MODE.md §12](../../specs/KIOSK_MODE.md).
+It reuses the shared prototype files of [ui-review-2026-12](../ui-review-2026-12/) (`mockup.css`,
+`icons.js`) so that it speaks the same visual language as the Project Hub and dashboard mockups.
+
+Open `kiosk.html` from a local static server rooted at `docs/design/` (the CSS is loaded from the
+sibling folder). Views, from the yellow bar or by URL hash:
+
+| Hash | View |
+| --- | --- |
+| `#list` | App bar with **Arcade ▾** (default kiosk, recent kiosks, new, all) and the dashboard **Kiosk** tab: cards, one expanded summary, *Nuovo kiosk* placeholder. |
+| `#hub` | **Kiosk Hub** = the Project Hub declined: Info, Brief e stile, Esperienza (mode, card fields, functions), Progetti, Accesso, Template Vibe, then the project sections. The kiosk name at the top switches between Arcade (default kiosk) and a public kiosk. |
+| `#guest` | Guest view of the same shelf in **Arcade** and **Vetrina** mode; the card fields chosen in the hub apply here. |
+
+All names, e-mails and figures are fictitious sample data.
