@@ -20,7 +20,8 @@ import type { ProjectRepository } from "../../domain/repositories/ProjectReposit
 import type { ManageProject } from "../use-cases/ManageProject";
 import { HttpError } from "../../presentation/http/errors/httpError";
 
-export function toKioskDto(kiosk: Kiosk): KioskDto {
+/** `publicUrl`: the third-level address when the installation offers one (KIOSK_MODE.md §6 step B). */
+export function toKioskDto(kiosk: Kiosk, publicUrl: string | null = null): KioskDto {
     return {
         id: kiosk.id,
         slug: kiosk.slug,
@@ -34,6 +35,7 @@ export function toKioskDto(kiosk: Kiosk): KioskDto {
         pendingItemIds: [...kiosk.pendingItemIds],
         guideProjectId: kiosk.guideProjectId,
         path: kiosk.slug ? kioskPath(kiosk.slug) : null,
+        publicUrl: kiosk.slug ? publicUrl : null,
         createdAt: kiosk.createdAt.toISOString(),
         updatedAt: kiosk.updatedAt.toISOString(),
     };
@@ -54,34 +56,41 @@ export interface ManageKiosksDependencies {
     publishActiveVersion: (ownerUserId: string, project: Project) => Promise<void>;
     /** Removes every guest draft of the kiosk (paused, address taken away, deleted). Never throws. */
     sweepGuestDrafts: (kiosk: Pick<Kiosk, "id" | "ownerUserId">) => Promise<unknown>;
+    /** The third-level address of a slug (resolveKioskPublicUrl), null when none; absent = none. */
+    publicUrlOf?: (slug: string) => Promise<string | null>;
 }
 
 export class ManageKiosks {
     constructor(private readonly deps: ManageKiosksDependencies) { }
 
+    private async dto(kiosk: Kiosk): Promise<KioskDto> {
+        const publicUrl = kiosk.slug && this.deps.publicUrlOf ? await this.deps.publicUrlOf(kiosk.slug).catch(() => null) : null;
+        return toKioskDto(kiosk, publicUrl);
+    }
+
     /** Every kiosk of the owner, Arcade (the default, created on first use) first. */
     async list(ownerUserId: string): Promise<KioskDto[]> {
         await this.deps.kiosks.ensureDefault(ownerUserId, DEFAULT_KIOSK_TITLE);
         const kiosks = await this.deps.kiosks.listByOwner(ownerUserId);
-        return [...kiosks.filter((kiosk) => kiosk.isDefault), ...kiosks.filter((kiosk) => !kiosk.isDefault)].map(toKioskDto);
+        return Promise.all([...kiosks.filter((kiosk) => kiosk.isDefault), ...kiosks.filter((kiosk) => !kiosk.isDefault)].map((kiosk) => this.dto(kiosk)));
     }
 
     /** The owner's Arcade (KIOSK_MODE.md §12.8), created with the Arcade settings on first use. */
     async getDefault(ownerUserId: string): Promise<KioskDto> {
-        return toKioskDto(await this.deps.kiosks.ensureDefault(ownerUserId, DEFAULT_KIOSK_TITLE));
+        return this.dto(await this.deps.kiosks.ensureDefault(ownerUserId, DEFAULT_KIOSK_TITLE));
     }
 
     async get(kioskId: string, ownerUserId: string): Promise<KioskDto> {
         const kiosk = await this.deps.kiosks.findByIdForOwner(kioskId, ownerUserId);
         if (!kiosk) throw kioskNotFound();
-        return toKioskDto(kiosk);
+        return this.dto(kiosk);
     }
 
     async create(ownerUserId: string, input: CreateKioskInput): Promise<KioskDto> {
         if (await this.deps.kiosks.countByOwner(ownerUserId) >= KIOSK_MAX_PER_OWNER) {
             throw new HttpError(`At most ${KIOSK_MAX_PER_OWNER} kiosks per account`, { statusCode: 409, code: "KIOSK_LIMIT_REACHED", details: { max: KIOSK_MAX_PER_OWNER } });
         }
-        return toKioskDto(await this.deps.kiosks.create({ ownerUserId, slug: input.slug, title: input.title }));
+        return this.dto(await this.deps.kiosks.create({ ownerUserId, slug: input.slug, title: input.title }));
     }
 
     async update(kioskId: string, ownerUserId: string, input: KioskOwnerUpdateInput): Promise<KioskDto> {
@@ -120,7 +129,7 @@ export class ManageKiosks {
         if ((input.status === "paused" && current.status !== "paused") || (input.slug === null && current.slug)) {
             await this.deps.sweepGuestDrafts(updated);
         }
-        return toKioskDto(updated);
+        return this.dto(updated);
     }
 
     async remove(kioskId: string, ownerUserId: string): Promise<void> {

@@ -8,7 +8,8 @@ import { ReadPublicKiosk } from "../application/kiosk/ReadPublicKiosk";
 import { KioskGuestCreation, sweepKioskGuestDrafts, type KioskGuestDraftStore } from "../application/kiosk/KioskGuestCreation";
 import { ManageKiosks } from "../application/kiosk/ManageKiosks";
 import { resolveKioskTicketKey } from "../application/kiosk/kioskGuestTicket";
-import { resolvePublicSitesConfig } from "../application/publish/publicSiteAddress";
+import { resolveKioskPublicUrl, resolvePublicSitesConfig } from "../application/publish/publicSiteAddress";
+import { appHttpsOrigin } from "../application/forms/defaultFormSettings";
 import { DiscardPendingProject } from "../application/use-cases/DiscardPendingProject";
 import { ManageProject } from "../application/use-cases/ManageProject";
 import type { StartVibeBackgroundRun } from "../application/background/StartVibeBackgroundRun";
@@ -72,6 +73,8 @@ export function composeManageKiosks(): ManageKiosks {
     const guides = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
     const publishProject = composePublishProject();
     const drafts = composeKioskGuestDraftStore();
+    const platformConfig = new MongoPlatformConfigRepository();
+    const appOrigin = appHttpsOrigin(env.CORS_ORIGIN);
     return new ManageKiosks({
         kiosks,
         projects,
@@ -86,6 +89,8 @@ export function composeManageKiosks(): ManageKiosks {
             });
         },
         sweepGuestDrafts: (kiosk) => sweepKioskGuestDrafts({ kiosks, drafts }, kiosk, "all"),
+        // The third-level address (subdomain mode), leading to /k/{slug} on the app origin (§6 step B).
+        publicUrlOf: async (slug) => resolveKioskPublicUrl(slug, resolvePublicSitesConfig(await platformConfig.get()), appOrigin),
     });
 }
 

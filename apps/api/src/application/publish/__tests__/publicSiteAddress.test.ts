@@ -4,7 +4,9 @@ import {
     appHostnames,
     decideSiteRequest,
     DEFAULT_PUBLIC_SITES_CONFIG,
+    kioskHostRedirect,
     resolveBetaSiteUrl,
+    resolveKioskPublicUrl,
     resolvePublicSitesConfig,
     resolvePublicSiteUrl,
     subdomainSiteLabel,
@@ -180,5 +182,36 @@ describe("subdomain mode with a port and a beta path address", () => {
             deployment: withSlug, publishId: "ab12cd34", sitePath: "/",
         });
         expect(decision.action).toBe("refuse");
+    });
+});
+
+describe("a kiosk's third-level address (KIOSK_MODE.md §6 step B)", () => {
+    const sub = { urlMode: "subdomain" as const, publicDomain: "sites.example.com", sitesOrigin: "" };
+    const app = "https://app.example.com";
+
+    it("is https://{slug}.{domain} in subdomain mode, with the addresses' port", () => {
+        expect(resolveKioskPublicUrl("fiera", sub, app)).toBe("https://fiera.sites.example.com");
+        expect(resolveKioskPublicUrl("fiera", { ...sub, publicPort: 8443 }, app)).toBe("https://fiera.sites.example.com:8443");
+        expect(resolveKioskPublicUrl("fiera", { ...sub, publicPort: 8443, shortLinkLabels: ["fiera"] }, app)).toBe("https://fiera.sites.example.com");
+    });
+
+    it("does not exist in path mode, without a slug, a domain or an https app origin, or for a reserved label", () => {
+        expect(resolveKioskPublicUrl("fiera", { urlMode: "path", publicDomain: "", sitesOrigin: "" }, app)).toBeNull();
+        expect(resolveKioskPublicUrl(null, sub, app)).toBeNull();
+        expect(resolveKioskPublicUrl("fiera", { ...sub, publicDomain: "" }, app)).toBeNull();
+        expect(resolveKioskPublicUrl("fiera", sub, null)).toBeNull();
+        expect(resolveKioskPublicUrl("fiera", { ...sub, reservedLabels: ["fiera"] }, app)).toBeNull();
+    });
+
+    it("host → kiosk: only the root of the label of an active kiosk leads to /k/{slug} on the app origin", () => {
+        const redirect = (over: Partial<Parameters<typeof kioskHostRedirect>[0]> = {}) =>
+            kioskHostRedirect({ label: "fiera", kioskSlug: "fiera", path: "/", config: sub, appOrigin: `${app}/`, ...over });
+        expect(redirect()).toBe("https://app.example.com/k/fiera");
+        expect(redirect({ path: "/index.html" })).toBeNull();
+        expect(redirect({ kioskSlug: null })).toBeNull();
+        expect(redirect({ kioskSlug: "altro" })).toBeNull();
+        expect(redirect({ appOrigin: null })).toBeNull();
+        expect(redirect({ config: { ...sub, reservedLabels: ["fiera"] } })).toBeNull();
+        expect(redirect({ config: { urlMode: "path", publicDomain: "", sitesOrigin: "" } })).toBeNull();
     });
 });
