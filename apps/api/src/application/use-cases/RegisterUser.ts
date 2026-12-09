@@ -7,6 +7,7 @@ import {
 import type { User } from "../../domain/entities/User";
 import type { UserRepository } from "../../domain/repositories/UserRepository";
 import type { AccountEmails } from "../auth/AccountEmails";
+import { accountMailWork, type AfterAnswer } from "../auth/AfterAnswer";
 import { hashPassword } from "../../infra/security/password";
 import { env } from "../../config";
 
@@ -17,7 +18,7 @@ const ACCEPTED: AccountRequestAcceptedDto = { accepted: true };
  * (SERVICE_PLANS_AND_PAYMENTS.md §2.2): the answer is always the same 202 body, and the password is
  * hashed on every path so a known address takes as long as a new one. A new address gets the
  * account and the verification e-mail; a known one gets "someone tried to register with your
- * address" instead (at most once a day). No project is created here: a new account starts from the
+ * address" instead (at most once a day); either mail is queued after the answer is sent. No project is created here: a new account starts from the
  * dashboard, where the first project comes from Vibe or from a template.
  */
 export class RegisterUser {
@@ -26,6 +27,8 @@ export class RegisterUser {
         private readonly accountEmails?: Pick<AccountEmails, "sendVerification" | "sendSignupExisting">,
         /** The development override (AUTH_BYPASS_EMAIL_VERIFICATION): new accounts start verified. */
         private readonly devBypassVerification: boolean = env.authBypassEmailVerification,
+        /** Where the mail work runs: after the answer, so its timing does not tell the two paths apart. */
+        private readonly later: Pick<AfterAnswer, "run"> = accountMailWork,
     ) { }
 
     async execute(rawInput: RegisterRequestInput): Promise<AccountRequestAcceptedDto> {
@@ -43,7 +46,7 @@ export class RegisterUser {
 
         const existing = await this.userRepository.findByEmail(normalizedEmail);
         if (existing) {
-            await this.notifyExisting(existing);
+            this.notifyExisting(existing);
             return ACCEPTED;
         }
 
@@ -65,28 +68,25 @@ export class RegisterUser {
             // known address.
             if ((error as { statusCode?: number }).statusCode === 409) {
                 const winner = await this.userRepository.findByEmail(normalizedEmail);
-                if (winner) await this.notifyExisting(winner);
+                if (winner) this.notifyExisting(winner);
                 return ACCEPTED;
             }
             throw error;
         }
 
         if (!user.emailVerified) {
-            await this.send(() => this.accountEmails?.sendVerification(user));
+            this.send(() => this.accountEmails?.sendVerification(user));
         }
         return ACCEPTED;
     }
 
-    private async notifyExisting(user: User): Promise<void> {
-        await this.send(() => this.accountEmails?.sendSignupExisting(user));
+    private notifyExisting(user: User): void {
+        this.send(() => this.accountEmails?.sendSignupExisting(user));
     }
 
     /** A mail that cannot be queued never changes the answer (it would reveal the address). */
-    private async send(run: () => Promise<boolean> | undefined): Promise<void> {
-        try {
-            await run();
-        } catch (error) {
-            console.error("[auth] account e-mail not queued", { error: error instanceof Error ? error.message : String(error) });
-        }
+    private send(run: () => Promise<boolean> | undefined): void {
+        if (!this.accountEmails) return;
+        this.later.run(async () => run());
     }
 }

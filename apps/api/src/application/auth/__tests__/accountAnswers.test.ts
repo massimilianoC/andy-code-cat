@@ -29,6 +29,7 @@ import { RegisterUser } from "../../use-cases/RegisterUser";
 import { LoginUser } from "../../use-cases/LoginUser";
 import { RefreshSession } from "../../use-cases/RefreshSession";
 import { RequestPasswordReset, ResendVerificationEmail } from "../AccountEmailRequests";
+import { accountMailWork } from "../AfterAnswer";
 import { platformEmailVerificationPolicy } from "../EmailVerificationPolicy";
 import * as password from "../../../infra/security/password";
 import type { User } from "../../../domain/entities/User";
@@ -82,6 +83,9 @@ describe("registration answers the same for a new and a known address", () => {
         const answer = await new RegisterUser(repo, emails, false).execute({ email: "New@Example.test", password: PASSWORD });
         expect(answer).toEqual({ accepted: true });
         expect(created).toEqual([expect.objectContaining({ email: "new@example.test", emailVerified: false })]);
+        // The mail is queued after the answer.
+        expect(emails.sendVerification).not.toHaveBeenCalled();
+        await accountMailWork.idle();
         expect(emails.sendVerification).toHaveBeenCalledTimes(1);
         expect(emails.sendSignupExisting).not.toHaveBeenCalled();
     });
@@ -93,6 +97,7 @@ describe("registration answers the same for a new and a known address", () => {
         const answer = await new RegisterUser(repo, emails, false).execute({ email: "KNOWN@example.test", password: PASSWORD });
         expect(answer).toEqual({ accepted: true });
         expect(created).toEqual([]);
+        await accountMailWork.idle();
         expect(emails.sendSignupExisting).toHaveBeenCalledWith(known);
         expect(emails.sendVerification).not.toHaveBeenCalled();
     });
@@ -108,21 +113,26 @@ describe("registration answers the same for a new and a known address", () => {
         const emails = mails();
         expect(await new RegisterUser(repo, emails, false).execute({ email: "bot@example.test", password: PASSWORD, hp: "https://spam.example" }))
             .toEqual({ accepted: true });
+        await accountMailWork.idle();
         expect(created).toEqual([]);
         expect(emails.sendVerification).not.toHaveBeenCalled();
     });
 
     it("a mail that cannot be queued does not change the answer", async () => {
         const emails = { ...mails(), sendSignupExisting: vi.fn(async () => { throw new Error("outbox down"); }) };
-        vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
         expect(await new RegisterUser(users([account()]).repo, emails, false).execute({ email: "known@example.test", password: PASSWORD }))
             .toEqual({ accepted: true });
+        await accountMailWork.idle();
+        expect(logged).toHaveBeenCalledWith("[auth] account e-mail not queued", { error: "outbox down" });
+        expect(JSON.stringify(logged.mock.calls)).not.toContain("known@example.test");
     });
 
     it("the development override creates the account verified and sends no verification", async () => {
         const { repo, created } = users();
         const emails = mails();
         await new RegisterUser(repo, emails, true).execute({ email: "dev@example.test", password: PASSWORD });
+        await accountMailWork.idle();
         expect(created).toEqual([expect.objectContaining({ emailVerified: true })]);
         expect(emails.sendVerification).not.toHaveBeenCalled();
     });
@@ -142,10 +152,27 @@ describe("verification resend and reset request answer the same for any address"
             const { repo } = users(accounts);
             expect(await new ResendVerificationEmail({ users: repo, emails }).execute({ email: "known@example.test" })).toEqual({ accepted: true });
             expect(await new RequestPasswordReset({ users: repo, emails }).execute({ email: "known@example.test" })).toEqual({ accepted: true });
+            // Answered before the account is even looked up: the work runs after the answer.
+            expect(repo.findByEmail).not.toHaveBeenCalled();
+            await accountMailWork.idle();
             expect(emails.sendVerification).toHaveBeenCalledTimes(resendMails ? 1 : 0);
             expect(emails.sendPasswordReset).toHaveBeenCalledTimes(resetMails ? 1 : 0);
         });
     }
+});
+
+describe("work after the answer", () => {
+    it("a failure is logged without the address and the answer is already given", async () => {
+        const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const emails = { ...mails(), sendPasswordReset: vi.fn(async () => { throw new Error("outbox down"); }) };
+        expect(await new RequestPasswordReset({ users: users([account()]).repo, emails }).execute({ email: "known@example.test" }))
+            .toEqual({ accepted: true });
+        await accountMailWork.idle();
+        expect(emails.sendPasswordReset).toHaveBeenCalledTimes(1);
+        expect(logged).toHaveBeenCalledWith("[auth] account e-mail not queued", { error: "outbox down" });
+        expect(JSON.stringify(logged.mock.calls)).not.toContain("known@example.test");
+        logged.mockRestore();
+    });
 });
 
 describe("sign-in", () => {

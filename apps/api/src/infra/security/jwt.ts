@@ -32,6 +32,8 @@ export interface AccessTokenPayload {
     sub: string;
     roles: string[];
     sid?: string;
+    /** The account's `tokenVersion` at issue; absent in tokens from before it existed (counts as 0). */
+    tv?: number;
     exp?: number;
     iat?: number;
 }
@@ -39,8 +41,15 @@ export interface AccessTokenPayload {
 export interface RefreshTokenPayload {
     sub: string;
     sid?: string;
+    /** The account's `tokenVersion` at issue; absent counts as 0. */
+    tv?: number;
     exp?: number;
     iat?: number;
+}
+
+/** True when a token's `tv` claim still matches the account's current version. */
+export function tokenVersionMatches(claim: number | undefined, current: number): boolean {
+    return (typeof claim === "number" ? claim : 0) === current;
 }
 
 export function signAccessToken(payload: AccessTokenPayload): string {

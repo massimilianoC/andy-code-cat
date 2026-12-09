@@ -5,6 +5,7 @@ import {
     type LoginInput
 } from "@andy-code-cat/contracts";
 import { randomUUID } from "crypto";
+import { currentTokenVersion } from "../../domain/entities/User";
 import type { UserRepository } from "../../domain/repositories/UserRepository";
 import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
 import type { SessionRepository } from "../../domain/repositories/SessionRepository";
@@ -55,8 +56,9 @@ export class LoginUser {
         const projects = await this.projectRepository.listForUser(user.id);
 
         const tokenId = randomUUID();
-        const accessToken = signAccessToken({ sub: user.id, roles: user.roles, sid: tokenId });
-        const refreshToken = signRefreshToken({ sub: user.id, sid: tokenId });
+        const tv = currentTokenVersion(user);
+        const accessToken = signAccessToken({ sub: user.id, roles: user.roles, sid: tokenId, tv });
+        const refreshToken = signRefreshToken({ sub: user.id, sid: tokenId, tv });
         const refreshPayload = verifyRefreshToken(refreshToken);
 
         const refreshTokenHash = await hashPassword(refreshToken);

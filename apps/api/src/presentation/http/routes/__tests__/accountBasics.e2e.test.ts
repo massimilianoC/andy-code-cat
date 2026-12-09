@@ -40,8 +40,52 @@ const nextIp = () => `198.51.100.${++ipCounter}`;
 const logged: string[] = [];
 const seenTokens = new Set<string>();
 
-function post(path: string, body: unknown, ip: string, headers: Record<string, string> = {}) {
-    return request(app).post(path).set({ "X-Forwarded-For": ip, ...headers }).send(body as object);
+/** A POST, then the mail work it scheduled after its answer (registration, resend, reset request). */
+async function post(path: string, body: unknown, ip: string, headers: Record<string, string> = {}) {
+    const answer = await request(app).post(path).set({ "X-Forwarded-For": ip, ...headers }).send(body as object);
+    const { accountMailWork } = await import("../../../../application/auth/AfterAnswer");
+    await accountMailWork.idle();
+    return answer;
+}
+
+/** GET behind authMiddleware: 200 with a live access token, 401 SESSION_REVOKED with a revoked one. */
+function profile(accessToken: string, ip: string) {
+    return request(app).get("/v1/users/me/profile").set({ "X-Forwarded-For": ip, Authorization: `Bearer ${accessToken}` });
+}
+
+/** An unverified-or-verified account with a known password, inserted directly. */
+async function seedAccount(email: string, extra: Record<string, unknown> = {}): Promise<ObjectId> {
+    const { hashPassword } = await import("../../../../infra/security/password");
+    const _id = new ObjectId();
+    await db.collection("users").insertOne({
+        _id, email, passwordHash: await hashPassword(PASSWORD), passwordPolicyVersion: 2,
+        emailVerified: true, isBlocked: false, roles: ["user"], createdAt: new Date(), ...extra,
+    });
+    return _id;
+}
+
+/** Two live sessions of one account (two devices). */
+async function twoSessions(email: string, ip: string): Promise<Array<{ accessToken: string; refreshToken: string }>> {
+    const sessions = [];
+    for (let i = 0; i < 2; i += 1) {
+        const login = await post("/v1/auth/login", { email, password: PASSWORD }, ip);
+        expect(login.status).toBe(200);
+        expect((await profile(login.body.accessToken, ip)).status).toBe(200);
+        sessions.push({ accessToken: login.body.accessToken as string, refreshToken: login.body.refreshToken as string });
+    }
+    return sessions;
+}
+
+/** Every access token and every refresh token of the sessions is refused. */
+async function expectRevoked(sessions: Array<{ accessToken: string; refreshToken: string }>, ip: string) {
+    for (const session of sessions) {
+        const access = await profile(session.accessToken, ip);
+        expect(access.status).toBe(401);
+        expect(access.body.code).toBe("SESSION_REVOKED");
+        const refresh = await post("/v1/auth/refresh", { refreshToken: session.refreshToken }, ip);
+        expect(refresh.status).toBe(401);
+        expect(refresh.body.accessToken).toBeUndefined();
+    }
 }
 
 async function outboxFor(email: string) {
@@ -179,22 +223,14 @@ describe("account basics (SP1)", () => {
         expect(unknown.body).toEqual(wrong.body);
     });
 
-    it("resets the password once, revokes every session and earlier access token, verifies the address", async () => {
+    it("resets the password once, revokes both sessions' access and refresh tokens, verifies the address", async () => {
         const ip = nextIp();
         const email = "reset@example.test";
-        const userId = new ObjectId();
-        const { hashPassword } = await import("../../../../infra/security/password");
-        await db.collection("users").insertOne({
-            _id: userId, email, passwordHash: await hashPassword(PASSWORD), passwordPolicyVersion: 2,
-            emailVerified: false, isBlocked: false, roles: ["user"], createdAt: new Date(),
-        });
+        const userId = await seedAccount(email, { emailVerified: false });
         // Switch off for this case: the account signs in unverified, holds two sessions.
         await db.collection("platform_config").insertOne({ _id: "global" as never, emailVerificationRequired: false, registrationOpen: true });
-        const sessions = [await post("/v1/auth/login", { email, password: PASSWORD }, ip), await post("/v1/auth/login", { email, password: PASSWORD }, ip)];
-        for (const session of sessions) expect(session.status).toBe(200);
+        const sessions = await twoSessions(email, ip);
         expect(await db.collection("sessions").countDocuments({ userId })).toBe(2);
-        // An access token issued a few seconds before the reset (iat has one-second resolution).
-        const earlier = jwt.sign({ sub: userId.toHexString(), roles: ["user"], iat: Math.floor(Date.now() / 1000) - 5 }, ACCESS_SECRET, { expiresIn: "1h" });
 
         expect((await post("/v1/auth/password-reset/request", { email }, ip)).status).toBe(202);
         const token = await tokenFromMail(email, "account_password_reset");
@@ -212,27 +248,151 @@ describe("account basics (SP1)", () => {
         expect(replay.body.code).toBe("TOKEN_INVALID");
 
         expect(await db.collection("sessions").countDocuments({ userId })).toBe(0);
-        for (const session of sessions) {
-            expect((await post("/v1/auth/refresh", { refreshToken: session.body.refreshToken }, ip)).status).toBe(401);
-        }
-        const revoked = await post("/v1/auth/change-password", {}, ip, { Authorization: `Bearer ${earlier}` });
-        expect(revoked.status).toBe(401);
-        expect(revoked.body.code).toBe("SESSION_REVOKED");
+        await expectRevoked(sessions, ip);
 
         const user = await db.collection("users").findOne({ _id: userId });
-        expect(user).toMatchObject({ emailVerified: true, passwordPolicyVersion: 2 });
-        expect(user!.sessionsRevokedAt).toBeInstanceOf(Date);
+        expect(user).toMatchObject({ emailVerified: true, passwordPolicyVersion: 2, tokenVersion: 1 });
         expect((await post("/v1/auth/login", { email, password: PASSWORD }, ip)).status).toBe(401);
         const fresh = await post("/v1/auth/login", { email, password: NEW_PASSWORD }, ip);
         expect(fresh.status).toBe(200);
-        // A token issued after the reset works.
-        const usable = await post("/v1/auth/change-password", {}, ip, { Authorization: `Bearer ${fresh.body.accessToken}` });
-        expect(usable.status).toBe(400);
+        // Tokens issued after the reset work, at once (no one-second blind spot).
+        expect((await profile(fresh.body.accessToken, ip)).status).toBe(200);
+        expect((await post("/v1/auth/refresh", { refreshToken: fresh.body.refreshToken }, ip)).status).toBe(200);
 
         const changed = (await outboxFor(email)).filter((mail) => mail.type === "account_password_changed");
         expect(changed).toHaveLength(1);
         expect(changed[0]).toMatchObject({ priorityRank: 0 });
         expect(await db.collection("auth_tokens").countDocuments({ userId: userId.toHexString(), purpose: "password_reset", usedAt: { $exists: false } })).toBe(0);
+    });
+
+    it("revokes both sessions' access and refresh tokens on a password change and on an admin reset", async () => {
+        const ip = nextIp();
+        const email = "change@example.test";
+        const userId = await seedAccount(email);
+        const sessions = await twoSessions(email, ip);
+        const changed = await post("/v1/auth/change-password", { currentPassword: PASSWORD, newPassword: NEW_PASSWORD }, ip, {
+            Authorization: `Bearer ${sessions[0]!.accessToken}`,
+        });
+        expect(changed.status).toBe(200);
+        expect(await db.collection("sessions").countDocuments({ userId })).toBe(0);
+        await expectRevoked(sessions, ip);
+        expect(await db.collection("users").findOne({ _id: userId })).toMatchObject({ tokenVersion: 1 });
+
+        const target = "admin-reset@example.test";
+        const targetId = await seedAccount(target);
+        const targetSessions = await twoSessions(target, ip);
+        const admin = await seedAccount("root-reset@example.test", { roles: ["superadmin"] });
+        const adminToken = jwt.sign({ sub: admin.toHexString(), roles: ["superadmin"] }, ACCESS_SECRET, { expiresIn: "1h" });
+        const reset = await request(app).patch(`/v1/admin/users/${targetId.toHexString()}/password-reset`)
+            .set("Authorization", `Bearer ${adminToken}`).send({ newPassword: NEW_PASSWORD, requireChangeOnNextLogin: false });
+        expect(reset.status).toBe(200);
+        await expectRevoked(targetSessions, ip);
+
+        // A block revokes too, and unblocking does not bring the old tokens back.
+        const toBlock = await seedAccount("to-block@example.test");
+        const live = await twoSessions("to-block@example.test", ip);
+        for (const blocked of [true, false]) {
+            const answer = await request(app).patch(`/v1/admin/users/${toBlock.toHexString()}/block`)
+                .set("Authorization", `Bearer ${adminToken}`).send({ blocked });
+            expect(answer.status).toBe(200);
+        }
+        await expectRevoked(live, ip);
+    });
+
+    it("lets a refresh racing a reset mint nothing usable", async () => {
+        const ip = nextIp();
+        const email = "race@example.test";
+        const userId = await seedAccount(email);
+        const [session] = await twoSessions(email, ip);
+        expect((await post("/v1/auth/password-reset/request", { email }, ip)).status).toBe(202);
+        const resetToken = await tokenFromMail(email, "account_password_reset");
+
+        const { RefreshSession } = await import("../../../../application/use-cases/RefreshSession");
+        const { MongoSessionRepository } = await import("../../../../infra/repositories/MongoSessionRepository");
+        const { MongoUserRepository } = await import("../../../../infra/repositories/MongoUserRepository");
+        const users = new MongoUserRepository();
+        const sessions = new MongoSessionRepository();
+        // Worst interleaving: the refresh has found its session and read the account (old version),
+        // then the reset runs to completion before the refresh mints and stores its new pair.
+        const racingUsers = Object.assign(Object.create(users), {
+            findById: async (id: string) => {
+                const before = await users.findById(id);
+                const confirmed = await post("/v1/auth/password-reset/confirm", { token: resetToken, newPassword: NEW_PASSWORD }, ip);
+                expect(confirmed.status).toBe(200);
+                return before;
+            },
+        });
+        // The session store accepts the rotation even though the reset deleted the row, as if the
+        // rotation had landed just before the deletion: the minted pair must still be useless.
+        const racingSessions = Object.assign(Object.create(sessions), {
+            updateRefreshToken: async (id: string) => ({ id, userId: userId.toHexString() }),
+        });
+        const raced = await new RefreshSession(racingSessions, racingUsers).execute(session!.refreshToken);
+        expect(raced.accessToken).toBeTruthy();
+        await expectRevoked([{ accessToken: raced.accessToken, refreshToken: raced.refreshToken }], ip);
+        expect(await db.collection("users").findOne({ _id: userId })).toMatchObject({ tokenVersion: 1 });
+    });
+
+    it("lets exactly one of two concurrent confirms of the same reset link win", async () => {
+        const ip = nextIp();
+        const email = "twice@example.test";
+        const userId = await seedAccount(email);
+        expect((await post("/v1/auth/password-reset/request", { email }, ip)).status).toBe(202);
+        const token = await tokenFromMail(email, "account_password_reset");
+        const answers = await Promise.all([
+            post("/v1/auth/password-reset/confirm", { token, newPassword: NEW_PASSWORD }, ip),
+            post("/v1/auth/password-reset/confirm", { token, newPassword: "An0ther!Passw0rd-z" }, ip),
+        ]);
+        expect(answers.map((answer) => answer.status).sort()).toEqual([200, 400]);
+        const winner = answers[0]!.status === 200 ? NEW_PASSWORD : "An0ther!Passw0rd-z";
+        const { verifyPassword } = await import("../../../../infra/security/password");
+        expect(await verifyPassword(winner, (await db.collection("users").findOne({ _id: userId }))!.passwordHash)).toBe(true);
+        expect((await outboxFor(email)).filter((mail) => mail.type === "account_password_changed")).toHaveLength(1);
+    });
+
+    it("issues atomically: concurrent issues leave one usable token, concurrent uses let one win", async () => {
+        const { MongoAuthTokenRepository } = await import("../../../../infra/repositories/MongoAuthTokenRepository");
+        const { AuthTokens } = await import("../../../../application/auth/AuthTokens");
+        const tokens = new AuthTokens({ repository: new MongoAuthTokenRepository() });
+        const account = { id: new ObjectId().toHexString(), email: "atomic@example.test" };
+        const issued = await Promise.all(Array.from({ length: 8 }, () => tokens.issue(account, "password_reset")));
+        expect(new Set(issued.map((one) => one.id)).size).toBe(8);
+        expect(await db.collection("auth_tokens").countDocuments({ userId: account.id, purpose: "password_reset", usedAt: { $exists: false } })).toBe(1);
+        const load = async (id: string) => (id === account.id ? account : null);
+        const uses = await Promise.all(issued.flatMap((one) => [tokens.consume(one.token, "password_reset", load), tokens.consume(one.token, "password_reset", load)]));
+        expect(uses.filter(Boolean)).toHaveLength(1);
+        // Used, the slot is free: the next issue is a new row, the used one stays until its TTL.
+        await tokens.issue(account, "password_reset");
+        expect(await db.collection("auth_tokens").countDocuments({ userId: account.id, purpose: "password_reset" })).toBe(2);
+    });
+
+    it("voids the links of an address that changed, and refuses a link mailed to another address", async () => {
+        const ip = nextIp();
+        const email = "moving@example.test";
+        expect((await post("/v1/auth/register", { email, password: PASSWORD }, ip)).status).toBe(202);
+        const userId = (await db.collection("users").findOne({ email }))!._id;
+        const verifyToken = await tokenFromMail(email, "account_verify_email");
+        expect((await post("/v1/auth/password-reset/request", { email }, ip)).status).toBe(202);
+        expect(await db.collection("auth_tokens").countDocuments({ userId: userId.toHexString() })).toBe(2);
+
+        const admin = await seedAccount("root-moving@example.test", { roles: ["superadmin"] });
+        const adminToken = jwt.sign({ sub: admin.toHexString(), roles: ["superadmin"] }, ACCESS_SECRET, { expiresIn: "1h" });
+        const moved = await request(app).patch(`/v1/admin/users/${userId.toHexString()}/profile`)
+            .set("Authorization", `Bearer ${adminToken}`).send({ email: "moved@example.test" });
+        expect(moved.status).toBe(200);
+        expect(await db.collection("auth_tokens").countDocuments({ userId: userId.toHexString() })).toBe(0);
+        const refused = await post("/v1/auth/verify-email", { token: verifyToken }, ip);
+        expect(refused.status).toBe(400);
+        expect(refused.body.code).toBe("TOKEN_INVALID");
+
+        // The hash check holds without the voiding too: a link outstanding when the address changes
+        // by any other path is refused all the same.
+        expect((await post("/v1/auth/password-reset/request", { email: "moved@example.test" }, ip)).status).toBe(202);
+        const resetToken = await tokenFromMail("moved@example.test", "account_password_reset");
+        await db.collection("users").updateOne({ _id: userId }, { $set: { email: "elsewhere@example.test" } });
+        const stale = await post("/v1/auth/password-reset/confirm", { token: resetToken, newPassword: NEW_PASSWORD }, ip);
+        expect(stale.status).toBe(400);
+        expect(stale.body.code).toBe("TOKEN_INVALID");
     });
 
     it("gives a blocked account no tokens at sign-in and no refresh, and no reset link", async () => {

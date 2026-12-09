@@ -21,8 +21,7 @@ export class VerifyEmail {
     async execute(rawInput: VerifyEmailInput): Promise<{ verified: true }> {
         const parsed = verifyEmailSchema.safeParse(rawInput);
         if (!parsed.success) throw invalidAccountTokenError();
-        const userId = await this.deps.tokens.consume(parsed.data.token, "verify_email");
-        const user = userId ? await this.deps.users.findById(userId) : null;
+        const user = await this.deps.tokens.consume(parsed.data.token, "verify_email", (id) => this.deps.users.findById(id));
         if (!user) throw invalidAccountTokenError();
         if (!user.emailVerified) await this.deps.users.updateProfile(user.id, { emailVerified: true });
         return { verified: true };

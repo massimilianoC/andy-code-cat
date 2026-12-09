@@ -25,11 +25,13 @@ export class BlockUser {
             throw Object.assign(new Error("Cannot block a superadmin account"), { statusCode: 403 });
         }
 
-        await this.userRepository.setBlocked(targetUserId, blocked);
-
         if (blocked) {
+            // Revoke first: tokens issued before the block stay dead even if the account is unblocked.
+            await this.userRepository.bumpTokenVersion(targetUserId);
             await this.sessionRepository.deleteAllByUserId(targetUserId);
         }
+
+        await this.userRepository.setBlocked(targetUserId, blocked);
 
         return { userId: targetUserId, isBlocked: blocked };
     }

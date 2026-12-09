@@ -17,7 +17,7 @@ const TOKEN = "A".repeat(43);
 
 function setup(options: { queue?: boolean; recentNotices?: number } = {}) {
     const queued: NewEmailOutboxItem[] = [];
-    const issue = vi.fn(async (_userId: string, purpose: "verify_email" | "password_reset") => ({
+    const issue = vi.fn(async (_account: { id: string; email: string }, purpose: "verify_email" | "password_reset") => ({
         token: TOKEN,
         id: `tok-${purpose}`,
         expiresAt: new Date(now.getTime() + (purpose === "verify_email" ? 86_400_000 : 1_800_000)),

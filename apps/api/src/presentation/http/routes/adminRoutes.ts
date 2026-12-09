@@ -73,6 +73,7 @@ import type { BrandAssetDto } from "@andy-code-cat/contracts";
 import type { RequestWithContext } from "../types";
 import { resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../application/publish/publicSiteAddress";
 import { composePublishProject } from "../../../composition/composeVibeEntryStages";
+import { composeAuthTokens } from "../../../composition/composeAccount";
 
 
 function getRequiredRouteParam(value: string | undefined, name: string): string {
@@ -152,7 +153,7 @@ export function createAdminRoutes(): Router {
     const adminCreateUser = new AdminCreateUser(userRepo);
     const setUserLimits = new SetUserLimits(userRepo);
     const deleteUser = composeDeleteUser();
-    const updateUserProfile = new UpdateUserProfile(userRepo);
+    const updateUserProfile = new UpdateUserProfile(userRepo, composeAuthTokens());
     const adminResetUserPassword = new AdminResetUserPassword(userRepo, sessionRepo);
     const setUserPasswordResetRequired = new SetUserPasswordResetRequired(userRepo);
     const getPlatformStats = new GetPlatformStats(userRepo, deploymentRepo, projectRepo);

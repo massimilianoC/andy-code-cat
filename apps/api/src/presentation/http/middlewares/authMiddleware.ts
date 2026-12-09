@@ -1,26 +1,19 @@
 import type { NextFunction, Response } from "express";
-import { verifyAccessToken } from "../../../infra/security/jwt";
+import { SESSION_REVOKED_CODE } from "../../../application/use-cases/RefreshSession";
+import { currentTokenVersion } from "../../../domain/entities/User";
+import { tokenVersionMatches, verifyAccessToken } from "../../../infra/security/jwt";
 import { MongoUserRepository } from "../../../infra/repositories/MongoUserRepository";
 import type { RequestWithContext } from "../types";
 
 const userRepo = new MongoUserRepository();
 
 /**
- * An access token issued in a second before the account's sessions were revoked (password reset
- * or change) is refused. JWT `iat` has one-second resolution, so a token issued in the same second
- * as the revocation (the sign-in right after it) stays valid.
- */
-export function issuedBeforeRevocation(iat: number | undefined, revokedAt: Date | undefined): boolean {
-    if (!revokedAt || typeof iat !== "number") return false;
-    return iat < Math.floor(revokedAt.getTime() / 1000);
-}
-
-/**
  * Resolves the bearer token to an account that exists and is not blocked.
  *
  * Roles come from the account record, not from the token: a token carries the roles it was issued
  * with, so trusting it would keep a demoted account's privileges until the token expires. The
- * record is read anyway for the blocked check, so this costs nothing extra.
+ * record is read anyway for the blocked check, so this costs nothing extra. The same read refuses a
+ * token issued under an older `tokenVersion` (every revocation raises it).
  *
  * Several routers mount this middleware; within one request the account is resolved once.
  */
@@ -46,11 +39,12 @@ export function authMiddleware(req: RequestWithContext, res: Response, next: Nex
                 res.status(403).json({ error: "Account suspended" });
                 return;
             }
-            if (issuedBeforeRevocation(payload.iat, user.sessionsRevokedAt)) {
-                res.status(401).json({ error: "Session revoked", code: "SESSION_REVOKED" });
+            const tokenVersion = currentTokenVersion(user);
+            if (!tokenVersionMatches(payload.tv, tokenVersion)) {
+                res.status(401).json({ error: "Session revoked", code: SESSION_REVOKED_CODE });
                 return;
             }
-            req.auth = { userId: payload.sub, roles: [...user.roles] };
+            req.auth = { userId: payload.sub, roles: [...user.roles], tokenVersion };
             next();
         }).catch(() => {
             res.status(500).json({ error: "Internal error" });

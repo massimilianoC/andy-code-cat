@@ -26,19 +26,21 @@ export class ChangePassword {
             throw Object.assign(new Error("Current password is incorrect"), { statusCode: 400 });
         }
 
+        const passwordHash = await hashPassword(input.newPassword);
+        // Every session ends, and so do the access and refresh tokens already issued: revoked before
+        // the password changes, so no old token survives into the new password's lifetime.
+        await this.userRepository.bumpTokenVersion(userId);
+        await this.sessionRepository.deleteAllByUserId(userId);
+
         const updatedUser = await this.userRepository.updatePassword(
             userId,
-            await hashPassword(input.newPassword),
+            passwordHash,
             CURRENT_PASSWORD_POLICY_VERSION,
-            // Every session ends, and so do the access tokens already issued to them.
-            { sessionsRevokedAt: new Date() }
         );
 
         if (!updatedUser) {
             throw Object.assign(new Error("Failed to update password"), { statusCode: 500 });
         }
-
-        await this.sessionRepository.deleteAllByUserId(userId);
 
         return {
             reauthRequired: true,

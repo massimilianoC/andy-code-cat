@@ -131,7 +131,7 @@ export class AccountEmails {
     async sendVerification(user: AccountUser): Promise<boolean> {
         const queue = this.deps.queue;
         if (!queue || !isPlainEmail(user.email)) return false;
-        const issued = await this.deps.tokens.issue(user.id, "verify_email");
+        const issued = await this.deps.tokens.issue(user, "verify_email");
         const outcome = await queue.enqueue({
             type: "account_verify_email",
             idempotencyKey: `account-verify-email:${issued.id}`,
@@ -172,7 +172,7 @@ export class AccountEmails {
     async sendPasswordReset(user: AccountUser): Promise<boolean> {
         const queue = this.deps.queue;
         if (!queue || !isPlainEmail(user.email)) return false;
-        const issued = await this.deps.tokens.issue(user.id, "password_reset");
+        const issued = await this.deps.tokens.issue(user, "password_reset");
         const outcome = await queue.enqueue({
             type: "account_password_reset",
             idempotencyKey: `account-password-reset:${issued.id}`,

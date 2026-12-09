@@ -6,16 +6,26 @@ import type { AuthToken, AuthTokenRepository, NewAuthToken } from "../../domain/
 
 const COLLECTION = "auth_tokens";
 
-type AuthTokenDocument = Omit<AuthToken, "id"> & { _id: string };
+/**
+ * `slot` (`<userId>:<purpose>`) is present on the account's one unused token of a purpose and
+ * removed when the token is used; a unique partial index on it makes "one unused token per account
+ * and purpose" a database fact. `issueId` changes on every issue (the token's id for callers).
+ */
+type AuthTokenDocument = Omit<AuthToken, "id"> & { _id: string; issueId: string; slot?: string };
 
 function toEntity(doc: AuthTokenDocument): AuthToken {
-    const { _id, ...rest } = doc;
-    return { id: _id, ...rest };
+    const { _id, issueId, slot: _slot, ...rest } = doc;
+    return { id: issueId ?? _id, ...rest };
+}
+
+function slotOf(userId: string, purpose: AuthTokenPurpose): string {
+    return `${userId}:${purpose}`;
 }
 
 /**
  * `auth_tokens` (SERVICE_PLANS_AND_PAYMENTS.md §2.1): hashed single-use tokens, removed by a TTL
- * index once expired, used or not.
+ * index once expired, used or not. Issuing is one upsert on the account's slot, so two concurrent
+ * issues leave exactly one usable token (the later write), never two.
  */
 export class MongoAuthTokenRepository implements AuthTokenRepository {
     private indexes: Promise<unknown> | null = null;
@@ -35,6 +45,7 @@ export class MongoAuthTokenRepository implements AuthTokenRepository {
         return Promise.all([
             col.createIndex({ tokenHash: 1 }, { unique: true, name: "auth_tokens_hash" }),
             col.createIndex({ userId: 1, purpose: 1 }, { name: "auth_tokens_user_purpose" }),
+            col.createIndex({ slot: 1 }, { unique: true, partialFilterExpression: { slot: { $exists: true } }, name: "auth_tokens_unused_slot" }),
             col.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "auth_tokens_ttl" }),
         ]);
     }
@@ -46,17 +57,32 @@ export class MongoAuthTokenRepository implements AuthTokenRepository {
 
     async replace(token: NewAuthToken, now: Date): Promise<AuthToken> {
         const col = await this.col();
-        await col.deleteMany({ userId: token.userId, purpose: token.purpose, usedAt: { $exists: false } } as Filter<AuthTokenDocument>);
-        const doc: AuthTokenDocument = {
-            _id: randomUUID(),
+        const slot = slotOf(token.userId, token.purpose);
+        const fields = {
+            issueId: randomUUID(),
             userId: token.userId,
             purpose: token.purpose,
             tokenHash: token.tokenHash,
+            emailHash: token.emailHash,
             expiresAt: token.expiresAt,
             attempts: 0,
             createdAt: now,
         };
-        await col.insertOne(doc);
+        const upsert = () => col.findOneAndUpdate(
+            { slot } as Filter<AuthTokenDocument>,
+            { $set: fields, $setOnInsert: { _id: randomUUID() } },
+            { upsert: true, returnDocument: "after" },
+        );
+        let doc: AuthTokenDocument | null;
+        try {
+            doc = await upsert();
+        } catch (error) {
+            // Two first issues racing on an empty slot: one inserts, the other's insert hits the
+            // unique index; retried, it updates the winner's row in place.
+            if ((error as { code?: number }).code !== 11000) throw error;
+            doc = await upsert();
+        }
+        if (!doc) throw new Error("auth token not stored");
         return toEntity(doc);
     }
 
@@ -64,15 +90,15 @@ export class MongoAuthTokenRepository implements AuthTokenRepository {
         const col = await this.col();
         const doc = await col.findOneAndUpdate(
             { tokenHash, purpose, usedAt: { $exists: false }, expiresAt: { $gt: now } } as Filter<AuthTokenDocument>,
-            { $set: { usedAt: now } },
+            { $set: { usedAt: now }, $unset: { slot: "" } },
             { returnDocument: "after" },
         );
         return doc ? toEntity(doc) : null;
     }
 
-    async voidUnused(userId: string, purpose: AuthTokenPurpose): Promise<number> {
+    async voidUnused(userId: string, purpose?: AuthTokenPurpose): Promise<number> {
         const col = await this.col();
-        const result = await col.deleteMany({ userId, purpose, usedAt: { $exists: false } } as Filter<AuthTokenDocument>);
+        const result = await col.deleteMany({ userId, ...(purpose ? { purpose } : {}), usedAt: { $exists: false } } as Filter<AuthTokenDocument>);
         return result.deletedCount;
     }
 }
