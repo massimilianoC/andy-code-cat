@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./apiBase";
 import { call, ApiError, getValidAccessToken } from "./call";
 import type { LlmPromptingTrace, PromptLayerTraceEntryDto } from "@andy-code-cat/contracts";
 
@@ -277,7 +278,7 @@ export async function streamLlmChatPreview(
     onEvent: (event: LlmChatStreamEvent) => void,
     signal?: AbortSignal
 ) {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const baseUrl = getApiBaseUrl();
 
     const effectiveToken = await getValidAccessToken(token);
 
@@ -381,7 +382,7 @@ export async function streamOptimizePrompt(
     onEvent: (event: OptimizePromptStreamEvent) => void,
     signal?: AbortSignal
 ) {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const baseUrl = getApiBaseUrl();
 
     const effectiveToken = await getValidAccessToken(token);
 

@@ -34,7 +34,7 @@ describe("ensureDatabaseIndexes", () => {
         await db.dropDatabase();
     });
 
-    it("lets exactly one of several concurrent registrations with the same email succeed", async () => {
+    it("keeps exactly one account from several concurrent registrations with the same email", async () => {
         const reports = await ensureDatabaseIndexes(db);
         expect(reports.filter((r) => r.status !== "ensured")).toEqual([]);
 
@@ -44,10 +44,8 @@ describe("ensureDatabaseIndexes", () => {
         const attempts = await Promise.allSettled(Array.from({ length: 5 }, (_, i) =>
             register.execute({ email: i % 2 ? "Race@Example.test" : "race@example.test", password: "Str0ng!Passw0rd-xyz" })));
 
-        expect(attempts.filter((a) => a.status === "fulfilled")).toHaveLength(1);
-        for (const failed of attempts.filter((a): a is PromiseRejectedResult => a.status === "rejected")) {
-            expect(failed.reason).toMatchObject({ statusCode: 409, message: "Email already in use" });
-        }
+        // Every attempt gets the same answer (no account enumeration); the unique index keeps one account.
+        expect(attempts.map((a) => a.status === "fulfilled" ? a.value : a.reason)).toEqual(Array.from({ length: 5 }, () => ({ accepted: true })));
         expect(await db.collection("users").countDocuments({ email: "race@example.test" })).toBe(1);
     });
 

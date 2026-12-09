@@ -86,9 +86,9 @@ regression pass:
 
 `docs/specs/FIRST_INSTALL_SETUP_SPEC.md` (status: Planned) describes a `/install` wizard. It does not
 exist: the first superadmin is created by registering and promoting the account with `mongosh`
-(`install.sh` prints the command; see `docs/guides/LOCAL_DOCKER_START.md`). No verification e-mail
-is sent either, so with `AUTH_BYPASS_EMAIL_VERIFICATION=false` every later account waits for a
-superadmin to mark it verified in `/admin/users`.
+(`install.sh` prints the command; see `docs/guides/LOCAL_DOCKER_START.md`). Later accounts confirm
+their address from the verification e-mail when `MAIL_TRANSPORT=smtp` is configured; without a mail
+transport they wait for a superadmin to mark them verified in `/admin/users`.
 
 ## Deploy stack — MongoDB without authentication
 

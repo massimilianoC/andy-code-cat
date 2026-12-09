@@ -7,6 +7,7 @@ import type { PlatformConfigRepository } from "../../domain/repositories/Platfor
 import type { PublishProject } from "../use-cases/PublishProject";
 import { ExecutionLogger } from "../services/ExecutionLogger";
 import { resolvePublicSitesConfig, resolvePublicSiteUrl } from "../publish/publicSiteAddress";
+import { resolvePlatformSeoSettings } from "./platformSeoSettings";
 import { buildSeoHead, computeSiteSeo, extractSeoTags, siteAbsoluteUrl, sitePublicationAddress } from "./siteSeo";
 import { chooseSeoImage, type SeoImageDeps } from "./seoImage";
 
@@ -106,8 +107,10 @@ export class ProjectSeoService {
         const snapshot = live
             ? await this.deps.snapshots.findById(project.id, live.snapshotId)
             : await this.deps.snapshots.getActiveForProject(project.id);
-        const config = resolvePublicSitesConfig(await this.deps.platformConfig.get().catch(() => null));
-        const canonical = live ? sitePublicationAddress({ deployment: live, publicSitesConfig: config }).canonicalUrl : null;
+        const platformConfig = await this.deps.platformConfig.get().catch(() => null);
+        const config = resolvePublicSitesConfig(platformConfig);
+        const platformSeo = resolvePlatformSeoSettings(platformConfig);
+        const canonical = live ? sitePublicationAddress({ deployment: live, publicSitesConfig: config, platformSeo }).canonicalUrl : null;
         const siteUrl = live ? siteAbsoluteUrl(live, config) : null;
         const { choice } = snapshot
             ? await chooseSeoImage(this.deps.images, {
@@ -126,6 +129,7 @@ export class ProjectSeoService {
             project,
             html: snapshot?.artifacts.html ?? "",
             canonical,
+            instanceNoindex: platformSeo.indexing === false,
             siteUrl,
             image: choice ? {
                 source: choice.source,

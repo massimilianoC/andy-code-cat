@@ -548,8 +548,10 @@ After `install.sh` completes, the system is in an **uninitialized** state: no su
 - The operator registers an account at `/register`, then verifies and promotes it from the host:
   `docker exec andy-code-cat-mongodb mongosh andy-code-cat --eval 'db.users.updateOne({ email: "<email>" }, { $set: { roles: ["superadmin"], emailVerified: true } })'`.
   `install.sh` prints this command at the end.
-- No verification e-mail is sent: with `AUTH_BYPASS_EMAIL_VERIFICATION=false` (the install.sh
-  default) a later account can log in only after a superadmin marks it verified in `/admin/users`.
+- E-mail verification is on by default (`PlatformConfig.emailVerificationRequired`). With
+  `MAIL_TRANSPORT=smtp` a later account verifies itself from the e-mailed link; without a mail
+  transport it can log in only after a superadmin marks it verified in `/admin/users`.
+  `AUTH_BYPASS_EMAIL_VERIFICATION=true` is a development override only.
 - The guided `/install` wizard is specified but **not implemented yet**
   (`docs/specs/FIRST_INSTALL_SETUP_SPEC.md`, status Planned). Do not point operators to it.
 

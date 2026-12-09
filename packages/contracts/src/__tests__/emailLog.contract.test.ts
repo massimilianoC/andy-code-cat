@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     DEFAULT_EMAIL_DAILY_CAP,
     EMAIL_PRIORITIES,
+    EMAIL_STATUSES,
     EMAIL_TYPE_PRIORITY,
     EMAIL_TYPES,
     emailLogSearchSchema,
@@ -18,7 +19,20 @@ describe("e-mail kinds and priorities", () => {
     });
 
     it("keeps the agreed priority of the existing kinds", () => {
-        expect(EMAIL_TYPE_PRIORITY).toEqual({ form_owner_notice: "transactional", cost_statement_closed: "bulk" });
+        expect(EMAIL_TYPE_PRIORITY).toEqual({
+            form_owner_notice: "transactional",
+            cost_statement_closed: "bulk",
+            account_verify_email: "critical",
+            account_signup_existing: "critical",
+            account_password_reset: "critical",
+            account_password_changed: "critical",
+        });
+    });
+
+    it("searches the log by every status, `expired` included (a token mail past its token)", () => {
+        for (const status of EMAIL_STATUSES) expect(emailLogSearchSchema.parse({ status }).status).toBe(status);
+        expect(EMAIL_STATUSES).toContain("expired");
+        expect(() => emailLogSearchSchema.parse({ status: "bounced" })).toThrow();
     });
 
     it("searches the log by any known kind only", () => {

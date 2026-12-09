@@ -1,4 +1,5 @@
 import type { SiteDeploymentDto } from "@/lib/api";
+import { getApiBaseUrl } from "@/lib/api/apiBase";
 
 function ensureTrailingSlash(path: string): string {
     return path.endsWith("/") ? path : `${path}/`;
@@ -20,7 +21,9 @@ export function resolvePublicSiteAddress(
     if (/^https?:\/\//i.test(address)) return address;
 
     const path = ensureTrailingSlash(address);
-    const apiBaseUrl = options?.apiBaseUrl ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const apiBaseUrl = options?.apiBaseUrl ?? getApiBaseUrl();
+    // Same-origin API on the server: the path stays origin-relative and the browser resolves it.
+    if (!apiBaseUrl) return path;
     const browserUrl = options?.browserUrl ?? (typeof window !== "undefined" ? window.location.href : undefined);
 
     try {

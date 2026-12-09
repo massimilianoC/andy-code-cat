@@ -5,9 +5,7 @@
  */
 import { ApiError, getValidAccessToken, refreshAccessToken } from "./call";
 
-export function getApiBaseUrl(): string {
-    return (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
-}
+export { getApiBaseUrl } from "./apiBase";
 
 function filenameFrom(disposition: string | null): string | null {
     const match = disposition?.match(/filename="([A-Za-z0-9._-]+)"/);

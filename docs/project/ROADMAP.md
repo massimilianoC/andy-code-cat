@@ -404,11 +404,33 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   and superadmin UI) → M4 (editions, later) and open owner decisions:
   [MULTI_DOMAIN_PUBLICATION.md](../specs/MULTI_DOMAIN_PUBLICATION.md). Supersedes the April
   multi-domain plan; DNS, certificates and the edge proxy stay with the infrastructure team.
+- TODO (2026-12-09, prerequisite of prepaid credit): **cost ledger completeness**. Today 17 provider
+  calls in 12 use cases each call `CostTransactionService.record()` by hand; the gaps, also found while
+  comparing notes with a sibling product: (1) one provider adapter that does not return a response
+  until its cost row exists, and a CI architecture test that fails on any provider call outside it;
+  (2) `record()` is fire-and-forget — make the write awaited (or outboxed) so a row cannot be lost;
+  (3) always request usage from the provider, streams included; (4) record failed attempts and
+  retries (outcome, €0 or the known cost); (5) daily reconciliation of the ledger against the
+  provider's credit consumption, with an alert threshold; (6) use `voidTransaction` for corrections.
+  Then the credit ledger of [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md)
+  (reserve before the call, settle on the real cost, release on failure) builds on it. A shared
+  library with the sibling product (pricing snapshot, canonical statement + hash, credit ledger
+  schema) is under discussion.
 - TODO (owner 2026-12-09): **monthly billing for first adopters** (no top-up yet): a statement per
   account and month closed from the ledger, postpaid/blocked spend modes, soft thresholds with
   50/80/100 % alerts. Proposal with owner decisions: [MONTHLY_BILLING_SPEC.md](../specs/MONTHLY_BILLING_SPEC.md)
   (phases B1–B3; depends on the ledger gaps of the next item). **B1 built 2026-12-09** (statements,
   report page, CSV/Excel, admin Report costi; defaults in the spec §7); B2–B3 open.
+- TODO (owner 2026-12-09): **service plans and payments.** The hosted service is one instance of the
+  app on `<service-domain>`; plans, limits, usage, subscriptions and payments are an open-source module
+  configured as data (catalogue in PlatformConfig, keys in the environment), off by default, usable by
+  any self-hoster. Covers verification e-mail, password reset and e-mail 2FA (critical e-mail tier),
+  enforcement of every `UserLimits` field plus a monthly cost cap, a payment-provider port with Stripe
+  first (statements charged monthly, grace then suspension), pricing page, terms and abuse handling;
+  today's users move to a `first-adopter` plan. Proposal with phases SP1–SP6 and open owner decisions:
+  [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md). **SP1 built 2026-12-09**
+  (verification e-mail, password reset, enumeration-safe answers, blocked sign-in, the verification
+  switch read from PlatformConfig); SP2–SP6 open.
 - TODO (owner 2026-12-08): **one modular prompt pipeline.** Measured in
   [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md): only the generation family uses the layer
   composer; classify, prefill, proposal, optimize, didactic, image prompts, enrichment and template
@@ -494,7 +516,6 @@ branches whose commits are all on `develop`.
 
 ## Out of Scope (for now)
 
-- SaaS multi-tenant billing (no plans for hosted SaaS)
 - Mobile app
 - Real-time collaboration
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { escapeSeoAttribute, stripSiteSeo, unescapeSeoAttribute, updateProjectSeoSchema } from "../siteSeo";
+import { DEFAULT_PLATFORM_SEO_SETTINGS, escapeSeoAttribute, platformSeoSettingsSchema, stripSiteSeo, unescapeSeoAttribute, updateProjectSeoSchema } from "../siteSeo";
+import { setPlatformConfigSchema } from "../admin";
 import { stripPlatformDelivery } from "../platformDelivery";
 
 describe("stripSiteSeo — the inverse of the published SEO head", () => {
@@ -41,5 +42,19 @@ describe("updateProjectSeoSchema", () => {
         expect(updateProjectSeoSchema.safeParse({ title: "x".repeat(71) }).success).toBe(false);
         expect(updateProjectSeoSchema.safeParse({ imageAssetId: "../etc" }).success).toBe(false);
         expect(updateProjectSeoSchema.safeParse({ canonical: "https://evil.example/" }).success).toBe(false);
+    });
+});
+
+describe("PlatformConfig.seo — installation-wide indexing", () => {
+    it("defaults to indexing and accepts the boolean through the admin PATCH", () => {
+        expect(DEFAULT_PLATFORM_SEO_SETTINGS).toEqual({ indexing: true });
+        expect(platformSeoSettingsSchema.parse({ indexing: false })).toEqual({ indexing: false });
+        expect(setPlatformConfigSchema.parse({ seo: { indexing: false } }).seo).toEqual({ indexing: false });
+        expect(setPlatformConfigSchema.parse({}).seo).toBeUndefined();
+    });
+
+    it("refuses a non-boolean and unknown fields", () => {
+        expect(setPlatformConfigSchema.safeParse({ seo: { indexing: "no" } }).success).toBe(false);
+        expect(setPlatformConfigSchema.safeParse({ seo: { indexing: false, sitemap: true } }).success).toBe(false);
     });
 });

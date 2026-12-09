@@ -35,3 +35,71 @@ export const changePasswordSchema = z.object({
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+// ── Account basics (SERVICE_PLANS_AND_PAYMENTS.md §2, phase SP1) ───────────────────────────────────
+
+/**
+ * Lifetimes of the single-use account tokens. A link token is 32 random bytes (base64url), stored
+ * as its sha256 only; a new token of the same purpose voids the older ones.
+ */
+export const AUTH_TOKEN_TTL_MS = {
+  verify_email: 24 * 60 * 60 * 1000,
+  password_reset: 30 * 60 * 1000,
+} as const;
+export type AuthTokenPurpose = keyof typeof AUTH_TOKEN_TTL_MS;
+
+/** A link token as it travels in a URL fragment and in a request body (43 base64url characters). */
+export const accountLinkTokenSchema = z.string().trim().regex(/^[A-Za-z0-9_-]{32,128}$/, "Invalid token");
+
+/**
+ * Registration also carries `hp`, a honeypot field the form hides from people: a bot that fills it
+ * gets the same answer as everyone and nothing is created.
+ */
+export const registerRequestSchema = registerSchema.extend({
+  hp: z.string().max(200).optional(),
+});
+
+/** Verification resend and password-reset request: one address, always answered 202. */
+export const accountEmailRequestSchema = z.object({
+  email: z.string().trim().email().max(254),
+});
+
+export const verifyEmailSchema = z.object({
+  token: accountLinkTokenSchema,
+});
+
+export const passwordResetConfirmSchema = z.object({
+  token: accountLinkTokenSchema,
+  newPassword: strongPasswordSchema,
+});
+
+export type RegisterRequestInput = z.infer<typeof registerRequestSchema>;
+export type AccountEmailRequestInput = z.infer<typeof accountEmailRequestSchema>;
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;
+export type PasswordResetConfirmInput = z.infer<typeof passwordResetConfirmSchema>;
+
+/**
+ * The one answer of every address-based account endpoint (register, verification resend, reset
+ * request): same status (202) and same body whether or not the address has an account.
+ */
+export interface AccountRequestAcceptedDto {
+  accepted: true;
+}
+
+/** Error codes of the account endpoints the web app reacts to. */
+export const ACCOUNT_ERROR_CODES = {
+  /** Correct password, address not verified while verification is required (403). */
+  emailNotVerified: "EMAIL_NOT_VERIFIED",
+  /** Correct password, account blocked by the superadmin (403); no tokens are issued. */
+  accountSuspended: "ACCOUNT_SUSPENDED",
+  /** A verification or reset token that is unknown, used or expired (400); one code, no detail. */
+  tokenInvalid: "TOKEN_INVALID",
+} as const;
+
+/** Web paths of the account pages; a link's token travels in the fragment (`#t=…`), never in the query. */
+export const ACCOUNT_LINK_PATHS = {
+  verifyEmail: "/register/verify",
+  passwordReset: "/login/reset",
+  forgotPassword: "/login/forgot",
+  login: "/login",
+} as const;

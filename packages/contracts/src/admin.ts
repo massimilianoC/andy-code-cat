@@ -3,6 +3,7 @@ import { costStatementSettingsSchema, type CostStatementSettings } from "./costS
 import { emailSendingSettingsSchema, type EmailSendingSettingsDto } from "./emailLog";
 import { z } from "zod";
 import { PUBLISH_URL_MODES, type PublishUrlMode } from "./publish";
+import { platformSeoSettingsSchema, type PlatformSeoSettings } from "./siteSeo";
 
 // ── Plan & limits ─────────────────────────────────────────────────────────────
 
@@ -156,6 +157,8 @@ export const setPlatformConfigSchema = z.object({
     costStatements: costStatementSettingsSchema.partial().strict().optional(),
     /** Outgoing e-mail (PROJECT_HUB_SPEC.md §6.1): daily cap; 0 = the default (DEFAULT_EMAIL_DAILY_CAP). */
     email: emailSendingSettingsSchema.partial().strict().optional(),
+    /** Installation-wide indexing (SEO_PUBLISHED_SITES.md): false = nothing on this instance is indexed (staging). */
+    seo: platformSeoSettingsSchema.partial().strict().optional(),
     registrationOpen: z.boolean().optional(),
     emailVerificationRequired: z.boolean().optional(),
     defaultUserLimits: setUserLimitsSchema.optional(),
@@ -518,6 +521,8 @@ export interface PlatformConfigDto {
     costStatements: CostStatementSettings;
     /** Effective outgoing e-mail settings (the default cap while none is saved). */
     email: EmailSendingSettingsDto;
+    /** Effective installation-wide indexing (`indexing: true` while none is saved). */
+    seo: PlatformSeoSettings;
     mediaProviderPolicy?: {
         stockImage: {
             primaryProvider: "pexels" | "pixabay" | "unsplash" | "loremflickr" | "picsum";

@@ -42,6 +42,8 @@ one, callers unchanged). It reads the configuration and the stored label, never 
 
 **No flag (Rule Zero).** The old plan's `PlatformConfig.seo.enabled` was not added: one path.
 
+**Installation-wide noindex (staging).** `PlatformConfig.seo.indexing` (default true, /admin/config → Motori di ricerca, PATCH `seo`) is an input of the same resolver, not a second path: false makes `sitePublicationAddress` return no indexable host (`instanceNoindex`), so every site's head is `noindex` (reason `instance`), every site response `X-Robots-Tag: noindex`, robots.txt `Disallow: /`, no sitemap; a change re-renders every live head (`rerenderAllLive("platform-seo-config")`); the web reads it from the public `GET /v1/platform/indexing` (cached 60 s) and answers the app origin with `X-Robots-Tag: noindex, nofollow` and a `Disallow: /` robots.txt (`apps/web/middleware.ts`, `app/robots.txt/route.ts`; 503 while never readable).
+
 **Computed on demand, never stored.** The computed metadata are a pure function of the project, the
 version and the configuration (`computeSiteSeo`); the publish and the Hub view call the same
 functions, so "recomputed on every saved version" holds without a stored copy that could go stale.

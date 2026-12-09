@@ -324,6 +324,8 @@ export interface PlatformConfig {
     costStatements?: Partial<{ emailOnClose: boolean }>;
     /** Outgoing e-mail; read through resolveEmailSendingSettings (absent or dailyCap 0: DEFAULT_EMAIL_DAILY_CAP). */
     email?: Partial<{ dailyCap: number }>;
+    /** Installation-wide indexing; read through resolvePlatformSeoSettings (absent: indexing on). */
+    seo?: Partial<{ indexing: boolean }>;
     /** When false, the public POST /v1/auth/register endpoint returns 403. */
     registrationOpen: boolean;
     /** When true, newly registered users must verify their email before accessing the platform. */

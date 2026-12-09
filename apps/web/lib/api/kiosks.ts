@@ -19,6 +19,7 @@ import type {
 } from "@andy-code-cat/contracts";
 import { KIOSK_GUEST_TICKET_HEADER, kioskBeaconPath } from "@andy-code-cat/contracts";
 import { call, getApiBaseUrl } from "./call";
+import { resolveAgainstApi } from "./apiBase";
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 const slugPath = (slug: string) => `/v1/kiosks/${encodeURIComponent(slug)}`;
@@ -47,7 +48,7 @@ export function submitKioskScore(slug: string, projectId: string, input: { playe
  * (`/p/{publishId}/`) against the API origin, which serves published pages.
  */
 export function resolveKioskItemUrl(publicUrl: string, apiBase: string = getApiBaseUrl()): string {
-    return new URL(publicUrl, apiBase).toString();
+    return resolveAgainstApi(publicUrl, apiBase);
 }
 
 /**
@@ -67,7 +68,7 @@ export function sendKioskBeacon(slug: string, beacon: KioskBeacon, apiBase: stri
 
 /** Same for a public cover image (`/p/media/{assetId}`). */
 export function resolveKioskMediaUrl(path: string | null, apiBase: string = getApiBaseUrl()): string | null {
-    return path ? new URL(path, apiBase).toString() : null;
+    return path ? resolveAgainstApi(path, apiBase) : null;
 }
 
 // ── Guest creation (no account; the owner pays, within the kiosk's caps) ────────────────────

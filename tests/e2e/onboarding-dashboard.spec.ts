@@ -42,17 +42,19 @@ test.describe("Registration → onboarding redirect", () => {
         await page.fill('input[placeholder="Mario"]', "Test");
         await page.fill('input[placeholder="Rossi"]', "User");
         await page.fill('input[type="email"]', email);
-        await page.fill('input[type="password"]', "testpassword123");
+        await page.fill('input[type="password"]', "Testpassword-123");
         await page.click('button[type="submit"]');
 
-        // Should redirect to /login?registered=1&email=...
+        // Should redirect to /login?registered=1, the address handed over in session storage, never in the URL
         await page.waitForURL((url) => url.pathname === "/login" && url.searchParams.get("registered") === "1", {
             timeout: 15_000,
         });
 
         const url = new URL(page.url());
         expect(url.searchParams.get("registered")).toBe("1");
-        expect(decodeURIComponent(url.searchParams.get("email") ?? "")).toBe(email);
+        expect(url.searchParams.has("email")).toBe(false);
+        expect(page.url()).not.toContain(encodeURIComponent(email));
+        await expect(page.locator('input[type="email"]')).toHaveValue(email);
     });
 
     test("login with registered=1 flag offers onboarding, and \"Non adesso\" stays on the dashboard", async ({ page }) => {
@@ -65,7 +67,7 @@ test.describe("Registration → onboarding redirect", () => {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         email,
-                        password: "testpassword123",
+                        password: "Testpassword-123",
                         firstName: "E2E",
                         lastName: "Test",
                     }),
@@ -74,10 +76,13 @@ test.describe("Registration → onboarding redirect", () => {
             },
             { apiUrl: API_URL, email },
         );
-        expect(registerRes.status).toBe(201);
+        // 202 for a new and a known address alike (SERVICE_PLANS_AND_PAYMENTS.md §2.2).
+        expect(registerRes.status).toBe(202);
 
-        // Navigate to login with registered=1
-        await page.goto(`${BASE_URL}/login?registered=1&email=${encodeURIComponent(email)}`);
+        // Navigate to login with registered=1; the address comes from session storage, as after sign-up
+        await page.goto(`${BASE_URL}/login`);
+        await page.evaluate((address) => sessionStorage.setItem("account.loginEmail", address), email);
+        await page.goto(`${BASE_URL}/login?registered=1`);
         await page.waitForLoadState("networkidle");
 
         // Email should be pre-filled
@@ -85,7 +90,7 @@ test.describe("Registration → onboarding redirect", () => {
         expect(emailValue).toBe(email);
 
         // Login
-        await page.fill('input[type="password"]', "testpassword123");
+        await page.fill('input[type="password"]', "Testpassword-123");
         await page.click('button[type="submit"]');
 
         // Onboarding is optional: the dashboard asks, it does not redirect.
@@ -104,13 +109,14 @@ test.describe("Registration → onboarding redirect", () => {
                 await fetch(`${apiUrl}/v1/auth/register`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ email, password: "testpassword123" }),
+                    body: JSON.stringify({ email, password: "Testpassword-123" }),
                 });
             },
             { apiUrl: API_URL, email },
         );
-        await page.goto(`${BASE_URL}/login?registered=1&email=${encodeURIComponent(email)}`);
-        await page.fill('input[type="password"]', "testpassword123");
+        await page.goto(`${BASE_URL}/login?registered=1`);
+        await page.fill('input[type="email"]', email);
+        await page.fill('input[type="password"]', "Testpassword-123");
         await page.click('button[type="submit"]');
         await page.waitForURL((url) => url.pathname === "/dashboard", { timeout: 15_000 });
         await page.getByRole("dialog").getByRole("button", { name: "Sì" }).click();
@@ -142,7 +148,7 @@ test.describe("Onboarding wizard", () => {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         email,
-                        password: "testpassword123",
+                        password: "Testpassword-123",
                         firstName: "E2E",
                         lastName: "Wizard",
                     }),

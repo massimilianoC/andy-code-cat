@@ -23,11 +23,47 @@
     "submitting": "Accesso in corso...",
     "failed": "Login fallito",
     "noAccount": "Non hai un account?",
-    "createAccount": "Crea account →"
+    "createAccount": "Crea account →",
+    "forgot": "Password dimenticata?",
+    "registeredNotice": "Ti abbiamo inviato un'e-mail: apri il link per confermare l'indirizzo, poi accedi. Se l'indirizzo aveva già un account, nella mail trovi come entrare.",
+    "suspended": "Questo account è sospeso. Contatta l'amministratore della piattaforma.",
+    "unverified": {
+      "title": "Conferma il tuo indirizzo e-mail",
+      "body": "L'account non è ancora attivo: apri il link che ti abbiamo inviato. Non lo trovi? Controlla lo spam o chiedine uno nuovo.",
+      "resend": "Invia di nuovo",
+      "resending": "Invio...",
+      "resent": "Se l'account è da confermare, ti abbiamo inviato un nuovo link; quello precedente non vale più."
+    },
+    "forgotPage": {
+      "title": "Password dimenticata",
+      "description": "Scrivi l'indirizzo del tuo account: ti invieremo un link per sceglierne una nuova.",
+      "submit": "Invia il link",
+      "submitting": "Invio...",
+      "sent": "Se l'indirizzo corrisponde a un account, riceverai a breve un link. Vale 30 minuti e una sola volta.",
+      "back": "← Torna all'accesso"
+    },
+    "resetPage": {
+      "title": "Nuova password",
+      "description": "Scegli la nuova password. Tutte le sessioni aperte verranno chiuse.",
+      "newPassword": "Nuova password *",
+      "confirm": "Ripeti la password *",
+      "mismatch": "Le due password non coincidono.",
+      "submit": "Imposta la password",
+      "submitting": "Salvataggio...",
+      "done": "Password cambiata. Ora puoi accedere con la nuova password.",
+      "invalid": "Il link non è valido o è scaduto. Chiedine uno nuovo.",
+      "missing": "Il link è incompleto: aprilo di nuovo dall'e-mail o chiedine uno nuovo.",
+      "requestNew": "Chiedi un nuovo link",
+      "login": "Vai all'accesso"
+    }
+  },
+  "accountPages": {
+    "failed": "Operazione non riuscita. Riprova.",
+    "tooMany": "Troppi tentativi. Riprova tra un'ora."
   },
   "register": {
     "title": "Crea account",
-    "description": "Il sistema crea automaticamente un progetto default al termine della registrazione.",
+    "description": "Dopo la registrazione ti inviamo un'e-mail per confermare l'indirizzo.",
     "firstName": "Nome",
     "lastName": "Cognome",
     "email": "Email *",
@@ -36,7 +72,19 @@
     "submit": "Crea account",
     "submitting": "Creazione...",
     "haveAccount": "Hai già un account?",
-    "login": "Accedi →"
+    "login": "Accedi →",
+    "website": "Sito web",
+    "verifyPage": {
+      "title": "Conferma dell'indirizzo e-mail",
+      "prompt": "Premi Conferma per verificare il tuo indirizzo e-mail.",
+      "confirm": "Conferma",
+      "verifying": "Verifica in corso...",
+      "done": "Indirizzo confermato. Ora puoi accedere.",
+      "invalid": "Il link non è valido, è già stato usato o è scaduto.",
+      "missing": "Il link è incompleto: aprilo di nuovo dall'e-mail.",
+      "resendHint": "Scrivi il tuo indirizzo per ricevere un nuovo link.",
+      "login": "Vai all'accesso"
+    }
   },
   "dashboard": {
     "newProject": "Nuovo progetto",
@@ -1782,6 +1830,7 @@
         "indexable": "Indicizzabile",
         "indexableHint": "I motori di ricerca possono indicizzare il sito al suo indirizzo canonico.",
         "noDomain": "L'installazione non ha un dominio di pubblicazione: per ora nessun sito viene indicizzato.",
+        "instance": "Questa installazione non è indicizzata (motori di ricerca spenti dall'amministratore, per esempio un'istanza di prova): nessun sito viene indicizzato.",
         "canonical": "Indirizzo canonico",
         "canonicalHint": "L'unico indirizzo indicizzato; gli altri rimandano a questo.",
         "none": "nessuno"
@@ -2772,6 +2821,14 @@
         "verification": "Verifica email obbligatoria",
         "verificationHint": "Se attiva, gli utenti che non hanno verificato l'email non possono usare la piattaforma."
       },
+      "seo": {
+        "title": "Motori di ricerca",
+        "desc": "Se questa installazione può comparire nei motori di ricerca. Spegnila su un'istanza di staging o di prova.",
+        "indexing": "Indicizza questa installazione",
+        "indexingHint": "I siti pubblicati seguono le proprie impostazioni SEO (indicizzati solo al loro indirizzo di pubblicazione, salvo che il proprietario lo spenga).",
+        "indexingOffHint": "Niente di questa installazione viene indicizzato: ogni sito pubblicato e ogni pagina dell'app rispondono noindex e robots.txt vieta tutto. Le intestazioni dei siti online vengono aggiornate in background.",
+        "save": "Salva motori di ricerca"
+      },
       "a11y": {
         "title": "Accessibilità",
         "desc": "Funzioni facoltative. Disponibili qui = ogni proprietario di progetto può attivarle nell'hub del progetto (INFO). All'inizio sono spente.",
@@ -3186,7 +3243,8 @@
           "queued": "In coda",
           "sending": "In invio",
           "sent": "Inviata",
-          "failed": "Non riuscita"
+          "failed": "Non riuscita",
+          "expired": "Scaduta (non inviata)"
         },
         "projectId": "Id progetto",
         "recipient": "Destinatario esatto",

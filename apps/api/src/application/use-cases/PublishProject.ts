@@ -12,6 +12,7 @@ import type { Project, ProjectFormSettings } from "../../domain/entities/Project
 import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
 import type { ExecutionLog } from "../../domain/entities/ExecutionLog";
 import { resolvePublicSitesConfig } from "../publish/publicSiteAddress";
+import { resolvePlatformSeoSettings } from "../seo/platformSeoSettings";
 import { computeSiteSeo, injectSeoHead, siteAbsoluteUrl, sitePublicationAddress, type SiteSeo } from "../seo/siteSeo";
 import { chooseSeoImage, type SeoImageDeps } from "../seo/seoImage";
 import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
@@ -600,7 +601,8 @@ export class PublishProject {
             if (project) {
                 const config = resolvePublicSitesConfig(platformConfig);
                 const address = { publishId: input.publishId, customSlug: input.customSlug };
-                const canonical = sitePublicationAddress({ deployment: address, publicSitesConfig: config }).canonicalUrl;
+                const publication = sitePublicationAddress({ deployment: address, publicSitesConfig: config, platformSeo: resolvePlatformSeoSettings(platformConfig) });
+                const canonical = publication.canonicalUrl;
                 const siteUrl = siteAbsoluteUrl(address, config);
                 const { choice, skipped } = await chooseSeoImage(this.seoDeps.images, {
                     projectId: input.projectId,
@@ -616,6 +618,7 @@ export class PublishProject {
                     project,
                     html: snapshot.artifacts.html,
                     canonical,
+                    instanceNoindex: publication.instanceNoindex,
                     siteUrl,
                     image: choice ? {
                         source: choice.source,

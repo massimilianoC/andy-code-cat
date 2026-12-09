@@ -3,7 +3,7 @@
  * All functions require the caller to hold the "superadmin" role.
  * The bearer token is injected automatically by the `call` helper.
  */
-import type { AccessibilityPlatformSettings, BackgroundRunLimits, BackgroundRunLimitsDto, CostStatementSettings, EmailSendingSettings, EmailSendingSettingsDto } from "@andy-code-cat/contracts";
+import type { AccessibilityPlatformSettings, BackgroundRunLimits, BackgroundRunLimitsDto, CostStatementSettings, EmailSendingSettings, EmailSendingSettingsDto, PlatformSeoSettings } from "@andy-code-cat/contracts";
 import { call } from "./call";
 import type { AiUsageAnalyticsDto } from "./assets";
 import type { PreviewSnapshot } from "./snapshots";
@@ -99,6 +99,8 @@ export interface PlatformConfigDto {
     costStatements?: CostStatementSettings;
     /** Outgoing e-mail: the effective daily cap (PROJECT_HUB_SPEC.md §6.1). */
     email?: EmailSendingSettingsDto;
+    /** Installation-wide indexing: false = nothing on this instance is indexed (SEO_PUBLISHED_SITES.md). */
+    seo?: PlatformSeoSettings;
     updatedAt: string;
     updatedByUserId?: string;
 }
@@ -449,6 +451,7 @@ export function updateAdminConfig(
         accessibility: Partial<AccessibilityPlatformSettings>;
         costStatements: Partial<CostStatementSettings>;
         email: Partial<EmailSendingSettings>;
+        seo: Partial<PlatformSeoSettings>;
     }>
 ): Promise<PlatformConfigDto> {
     return call<PlatformConfigDto>("PATCH", "/v1/admin/config", body, auth(token));

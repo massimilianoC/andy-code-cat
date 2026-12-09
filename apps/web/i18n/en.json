@@ -23,11 +23,47 @@
     "submitting": "Signing in...",
     "failed": "Login failed",
     "noAccount": "Don't have an account?",
-    "createAccount": "Get started →"
+    "createAccount": "Get started →",
+    "forgot": "Forgot password?",
+    "registeredNotice": "We sent you an e-mail: open the link to confirm your address, then sign in. If the address already had an account, the e-mail tells you how to get in.",
+    "suspended": "This account is suspended. Contact the platform administrator.",
+    "unverified": {
+      "title": "Confirm your e-mail address",
+      "body": "Your account is not active yet: open the link we sent you. Can't find it? Check your spam folder or ask for a new one.",
+      "resend": "Send again",
+      "resending": "Sending...",
+      "resent": "If the account still needs confirming, we sent you a new link; the previous one no longer works."
+    },
+    "forgotPage": {
+      "title": "Forgot password",
+      "description": "Enter your account's address: we will send you a link to choose a new password.",
+      "submit": "Send the link",
+      "submitting": "Sending...",
+      "sent": "If the address matches an account, you will shortly receive a link. It works for 30 minutes, once.",
+      "back": "← Back to sign in"
+    },
+    "resetPage": {
+      "title": "New password",
+      "description": "Choose your new password. Every open session will be closed.",
+      "newPassword": "New password *",
+      "confirm": "Repeat the password *",
+      "mismatch": "The two passwords do not match.",
+      "submit": "Set the password",
+      "submitting": "Saving...",
+      "done": "Password changed. You can now sign in with the new password.",
+      "invalid": "The link is invalid or has expired. Ask for a new one.",
+      "missing": "The link is incomplete: open it again from the e-mail or ask for a new one.",
+      "requestNew": "Ask for a new link",
+      "login": "Go to sign in"
+    }
+  },
+  "accountPages": {
+    "failed": "Something went wrong. Try again.",
+    "tooMany": "Too many attempts. Try again in an hour."
   },
   "register": {
     "title": "Create account",
-    "description": "A default project is created automatically at the end of registration.",
+    "description": "After you sign up we send you an e-mail to confirm your address.",
     "firstName": "First name",
     "lastName": "Last name",
     "email": "Email *",
@@ -36,7 +72,19 @@
     "submit": "Create account",
     "submitting": "Creating...",
     "haveAccount": "Already have an account?",
-    "login": "Sign in →"
+    "login": "Sign in →",
+    "website": "Website",
+    "verifyPage": {
+      "title": "E-mail address confirmation",
+      "prompt": "Press Confirm to verify your e-mail address.",
+      "confirm": "Confirm",
+      "verifying": "Verifying...",
+      "done": "Address confirmed. You can now sign in.",
+      "invalid": "The link is invalid, already used or expired.",
+      "missing": "The link is incomplete: open it again from the e-mail.",
+      "resendHint": "Enter your address to receive a new link.",
+      "login": "Go to sign in"
+    }
   },
   "dashboard": {
     "newProject": "New project",
@@ -1782,6 +1830,7 @@
         "indexable": "Indexable",
         "indexableHint": "Search engines may index the site at its canonical address.",
         "noDomain": "This installation has no publication domain: no site is indexed for now.",
+        "instance": "This installation is not indexed (search engines turned off by the administrator, e.g. a test instance): no site is indexed.",
         "canonical": "Canonical address",
         "canonicalHint": "The one indexed address; the others point to it.",
         "none": "none"
@@ -2772,6 +2821,14 @@
         "verification": "Email verification required",
         "verificationHint": "When on, unverified users are blocked from accessing the platform."
       },
+      "seo": {
+        "title": "Search engines",
+        "desc": "Whether this installation may appear in search engines. Turn it off on a staging or test instance.",
+        "indexing": "Index this installation",
+        "indexingHint": "Published sites follow their own SEO settings (indexed only on their publication address, unless the owner turns it off).",
+        "indexingOffHint": "Nothing on this installation is indexed: every published site and every app page answers noindex, and robots.txt disallows everything. The live sites' headers are updated in the background.",
+        "save": "Save search engines"
+      },
       "a11y": {
         "title": "Accessibility",
         "desc": "Optional features. Available here = each project owner can turn them on in the project hub (INFO). Off by default.",
@@ -3186,7 +3243,8 @@
           "queued": "Queued",
           "sending": "Sending",
           "sent": "Sent",
-          "failed": "Failed"
+          "failed": "Failed",
+          "expired": "Expired (not sent)"
         },
         "projectId": "Project id",
         "recipient": "Exact recipient",

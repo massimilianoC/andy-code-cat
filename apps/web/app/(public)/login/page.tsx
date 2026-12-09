@@ -1,26 +1,24 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoginForm } from "@/components/LoginForm";
 import { saveSession, setPasswordChangeRequired } from "@/lib/token-store";
 import type { LoginResult } from "@/lib/api";
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card";
+import { AccountNotice, AccountPageCard } from "@/components/account/AccountPageCard";
+import { takeLoginEmail } from "@/lib/accountLinks";
 
 function LoginContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { t } = useTranslation();
     const afterOnboarding = searchParams.get("registered") === "1";
-    const prefillEmail = searchParams.get("email") ?? undefined;
+    // The address typed at sign-up, handed over in session storage (never in the URL), read once.
+    const [prefillEmail, setPrefillEmail] = useState<string | undefined>(undefined);
+    useEffect(() => {
+        setPrefillEmail(takeLoginEmail() ?? undefined);
+    }, []);
 
     function handleSuccess(data: LoginResult) {
         saveSession(data.accessToken, data.refreshToken);
@@ -30,25 +28,24 @@ function LoginContent() {
     }
 
     return (
-        <div className="max-w-sm mx-auto">
-            <Card>
-                <CardHeader className="space-y-1">
-                    <CardTitle className="text-xl">{t("login.title")}</CardTitle>
-                    <CardDescription>{t("login.description")}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <LoginForm onSuccess={handleSuccess} prefillEmail={prefillEmail} />
-                </CardContent>
-                <CardFooter className="justify-center border-t border-border pt-4">
-                    <p className="text-sm text-muted-foreground">
-                        {t("login.noAccount")}{" "}
-                        <a href="/register" className="text-primary hover:underline font-medium">
-                            {t("login.createAccount")}
-                        </a>
-                    </p>
-                </CardFooter>
-            </Card>
-        </div>
+        <AccountPageCard
+            title={t("login.title")}
+            description={t("login.description")}
+            footer={(
+                <>
+                    {t("login.noAccount")}{" "}
+                    <a href="/register" className="text-primary hover:underline font-medium">
+                        {t("login.createAccount")}
+                    </a>
+                </>
+            )}
+        >
+            <div className="flex flex-col gap-4">
+                {/* After sign-up: the same words whether the address was new or known (§2.2). */}
+                {afterOnboarding && <AccountNotice>{t("login.registeredNotice")}</AccountNotice>}
+                <LoginForm key={prefillEmail ?? ""} onSuccess={handleSuccess} prefillEmail={prefillEmail} />
+            </div>
+        </AccountPageCard>
     );
 }
 
@@ -59,5 +56,3 @@ export default function LoginPage() {
         </Suspense>
     );
 }
-
-

@@ -9,6 +9,7 @@ import { ReconcileLlmCatalogAvailability } from "./application/use-cases/Reconci
 import { ensureDatabaseIndexes } from "./infra/db/ensureDatabaseIndexes";
 import { installProcessSafetyNet } from "./composition/processSafetyNet";
 import { CostTransactionService } from "./application/cost/CostTransactionService";
+import { MongoPlatformConfigRepository } from "./infra/repositories/MongoPlatformConfigRepository";
 
 installProcessSafetyNet("api");
 
@@ -17,6 +18,8 @@ async function bootstrap() {
 
     // One step for every index the code relies on; a failure is reported, never fatal.
     await ensureDatabaseIndexes(await getDb());
+
+    await adoptEmailVerificationSwitch();
 
     // The rate table is loaded before the first call is priced, so no call is priced with the
     // bootstrap defaults while the configured rates are still on their way.
@@ -37,6 +40,23 @@ async function bootstrap() {
         // a stale availability flag is a cosmetic problem, an API that will not start is not.
         void reconcileCatalogAvailability();
     });
+}
+
+/**
+ * SP1 makes PlatformConfig.emailVerificationRequired the switch read at sign-in. An installation that
+ * already has a config document keeps the behaviour it had, which the environment decided: before SP1
+ * an unset AUTH_BYPASS_EMAIL_VERIFICATION meant "true" (no verification). Runs once per installation;
+ * a failure is logged and the boot continues (the stored value, or the default, then applies).
+ */
+async function adoptEmailVerificationSwitch(): Promise<void> {
+    try {
+        const previouslyRequired = (process.env.AUTH_BYPASS_EMAIL_VERIFICATION ?? "true") !== "true";
+        if (await new MongoPlatformConfigRepository().adoptEmailVerificationSwitch(previouslyRequired)) {
+            console.log("[auth] e-mail verification switch adopted from the environment", { emailVerificationRequired: previouslyRequired });
+        }
+    } catch (error) {
+        console.error("[auth] e-mail verification switch not adopted", { error: error instanceof Error ? error.message : String(error) });
+    }
 }
 
 async function reconcileCatalogAvailability(): Promise<void> {

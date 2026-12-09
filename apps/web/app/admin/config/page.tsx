@@ -72,6 +72,12 @@ export default function AdminConfigPage() {
     const [emailVerificationRequired, setEmailVerificationRequired] = useState(false);
     const [defaultLimits, setDefaultLimits] = useState<Partial<UserLimitsDto>>({});
 
+    // Form state — installation-wide indexing (SEO_PUBLISHED_SITES.md): off on a staging instance
+    const [indexing, setIndexing] = useState(true);
+    const [savingSeo, setSavingSeo] = useState(false);
+    const [savedSeo, setSavedSeo] = useState(false);
+    const [seoError, setSeoError] = useState<string | null>(null);
+
     // Form state — cost policy
     const [costRatesLoaded, setCostRatesLoaded] = useState(false);
     const [rateForm, setRateForm] = useState<Partial<CostRatesDto>>({});
@@ -97,6 +103,7 @@ export default function AdminConfigPage() {
         if (c.accessibility) setA11y(c.accessibility);
         setRegistrationOpen(c.registrationOpen);
         setEmailVerificationRequired(c.emailVerificationRequired);
+        setIndexing(c.seo?.indexing ?? true);
         setDefaultLimits(c.defaultUserLimits ?? {});
     }
 
@@ -218,6 +225,28 @@ export default function AdminConfigPage() {
         }
     }
 
+    async function handleSaveSeo(): Promise<boolean> {
+        const token = getToken();
+        if (!token) return false;
+        setSavingSeo(true);
+        setSavedSeo(false);
+        setSeoError(null);
+        try {
+            const updated = await updateAdminConfig(token, { seo: { indexing } });
+            setConfig(updated);
+            setIndexing(updated.seo?.indexing ?? indexing);
+            setSavedSeo(true);
+            setTimeout(() => setSavedSeo(false), 3000);
+            return true;
+        } catch (e: unknown) {
+            // reported by the section's own error text
+            setSeoError(e instanceof Error ? e.message : t("adminPages.common.saveFailed"));
+            return false;
+        } finally {
+            setSavingSeo(false);
+        }
+    }
+
     async function handleSaveRunLimits(): Promise<boolean> {
         const token = getToken();
         if (!token) return false;
@@ -288,11 +317,13 @@ export default function AdminConfigPage() {
         registrationOpen !== config?.registrationOpen || emailVerificationRequired !== config?.emailVerificationRequired
     );
     const a11yDirty = Boolean(config?.accessibility) && JSON.stringify(a11y) !== JSON.stringify(config?.accessibility);
+    const seoDirty = Boolean(config) && indexing !== (config?.seo?.indexing ?? true);
     const dirtyGroups = [
         sitesDirty && t("adminPages.config.sites.title"),
         runsDirty && t("adminPages.config.runs.title"),
         accessDirty && t("adminPages.config.access.title"),
         a11yDirty && t("adminPages.config.a11y.title"),
+        seoDirty && t("adminPages.config.seo.title"),
     ].filter((group): group is string => Boolean(group));
 
     async function handleSaveAll() {
@@ -304,6 +335,7 @@ export default function AdminConfigPage() {
             if (runsDirty) ok = (await handleSaveRunLimits()) && ok;
             if (accessDirty) ok = (await handleSave()) && ok;
             if (a11yDirty) ok = (await handleSaveAccessibility()) && ok;
+            if (seoDirty) ok = (await handleSaveSeo()) && ok;
             // "Saved" only when every section saved; a failed one keeps its own error text.
             if (ok) {
                 setSavedAll(true);
@@ -320,6 +352,7 @@ export default function AdminConfigPage() {
         setSitesError(null);
         setRunsError(null);
         setA11yError(null);
+        setSeoError(null);
         setError(null);
     }
 
@@ -530,6 +563,33 @@ export default function AdminConfigPage() {
                             checked={emailVerificationRequired}
                             onToggle={() => setEmailVerificationRequired((v) => !v)}
                         />
+                    </CardContent>
+                </Card>
+
+                {/* Search engines — installation-wide indexing (SEO_PUBLISHED_SITES.md) */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-base">{t("adminPages.config.seo.title")}</CardTitle>
+                        <CardDescription className="text-xs">
+                            {t("adminPages.config.seo.desc")}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <ToggleField
+                            label={t("adminPages.config.seo.indexing")}
+                            description={t(indexing ? "adminPages.config.seo.indexingHint" : "adminPages.config.seo.indexingOffHint")}
+                            checked={indexing}
+                            onToggle={() => setIndexing((v) => !v)}
+                        />
+                        {!beta ? (
+                        <div className="flex items-center gap-3">
+                            <Button size="sm" onClick={handleSaveSeo} disabled={savingSeo}>
+                                {savingSeo ? t("adminPages.common.saving") : t("adminPages.config.seo.save")}
+                            </Button>
+                            {savedSeo && <span className="text-xs text-muted-foreground">{t("adminPages.common.saved")}</span>}
+                            {seoError && <span className="text-xs text-destructive">{seoError}</span>}
+                        </div>
+                        ) : seoError ? <p className="text-xs text-destructive">{seoError}</p> : null}
                     </CardContent>
                 </Card>
 

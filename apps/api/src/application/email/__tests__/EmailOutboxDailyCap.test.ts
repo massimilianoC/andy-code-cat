@@ -1,24 +1,14 @@
 /**
  * The drainer under the daily cap, with in-memory ports: slots are taken before the hand-off, a
  * refused slot gives the item back, and critical e-mail held by a full day is reported once.
- * No kind is critical yet, so the test adds one to the contracts' list (the drainer reads the map).
+ * The critical kind is an account e-mail (SERVICE_PLANS_AND_PAYMENTS.md SP1).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EmailOutboxItem } from "../../../domain/email/Email";
 import { EmailOutboxDrainer } from "../EmailOutbox";
 import { EMAIL_PRIORITY_RANK, emailPriorityOf } from "../../../domain/email/emailPriority";
 
-// Hoisted above the imports by vitest.
-vi.mock("@andy-code-cat/contracts", async (importOriginal) => {
-    const original = await importOriginal<typeof import("@andy-code-cat/contracts")>();
-    return {
-        ...original,
-        EMAIL_TYPES: [...original.EMAIL_TYPES, "test_security_code"],
-        EMAIL_TYPE_PRIORITY: { ...original.EMAIL_TYPE_PRIORITY, test_security_code: "critical" },
-    };
-});
-
-const KIND = { critical: "test_security_code", transactional: "form_owner_notice", bulk: "cost_statement_closed" } as const;
+const KIND = { critical: "account_password_changed", transactional: "form_owner_notice", bulk: "cost_statement_closed" } as const;
 type Priority = keyof typeof KIND;
 
 function memoryOutbox() {
@@ -54,6 +44,8 @@ function memoryOutbox() {
             async markSent(id: string) { items.find((item) => item.id === id)!.status = "sent"; },
             async markFailed(id: string) { items.find((item) => item.id === id)!.status = "failed"; },
             async dropFailedBodies() { return 0; },
+            async markExpired(id: string) { items.find((item) => item.id === id)!.status = "expired"; },
+            async expireSecrets() { return 0; },
         },
     };
 }
@@ -102,7 +94,7 @@ function setup(cap: number) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("EmailOutboxDrainer under the daily cap", () => {
-    it("knows the test kind as critical", () => {
+    it("knows the account kind as critical", () => {
         expect(emailPriorityOf(KIND.critical as never)).toBe("critical");
     });
 

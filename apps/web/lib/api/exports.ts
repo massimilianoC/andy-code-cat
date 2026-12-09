@@ -1,5 +1,6 @@
 import { DATA_EXPORT_RESPONSIBILITY_VERSION } from "@andy-code-cat/contracts";
 import { call, ApiError, getValidAccessToken, refreshAccessToken } from "./call";
+import { getApiBaseUrl } from "./apiBase";
 
 export interface ExportRecordDto {
     id: string;
@@ -39,7 +40,7 @@ export function requestLayer1Export(token: string, projectId: string, snapshotId
  * Throws ApiError(401) if the session is expired.
  */
 export async function downloadExportBlob(token: string, exportId: string): Promise<Blob> {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const baseUrl = getApiBaseUrl();
     async function download(accessToken: string) {
         return fetch(`${baseUrl}/v1/exports/${exportId}/download`, {
             headers: { Authorization: `Bearer ${accessToken}` },
@@ -66,7 +67,7 @@ export async function downloadSnapshotCapture(
     snapshotId: string,
     format: "jpg" | "pdf"
 ): Promise<Blob> {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const baseUrl = getApiBaseUrl();
     async function download(accessToken: string) {
         return fetch(`${baseUrl}/v1/projects/${projectId}/preview-snapshots/${snapshotId}/capture?format=${format}`, {
             headers: {

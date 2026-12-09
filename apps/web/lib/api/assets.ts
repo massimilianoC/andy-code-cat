@@ -1,3 +1,4 @@
+import { getApiBaseUrl } from "./apiBase";
 import { call, ApiError, getValidAccessToken, refreshAccessToken } from "./call";
 import type { RereadWebReferenceResponse, WebReferenceSummaryDto } from "@andy-code-cat/contracts";
 
@@ -389,7 +390,7 @@ export async function uploadProjectAsset(
         warningThresholdBytes: number;
     };
 }> {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const baseUrl = getApiBaseUrl();
 
     function buildFormData() {
         const formData = new FormData();
@@ -464,7 +465,7 @@ export function rereadWebReference(token: string, projectId: string, assetId: st
 
 /** The stored desktop screenshot of a read link, as a data URL (authenticated). */
 export async function downloadWebReferenceScreenshotDataUrl(token: string, projectId: string, assetId: string): Promise<string> {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const baseUrl = getApiBaseUrl();
     const url = `${baseUrl}/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/web-reference/screenshot`;
     const fetchShot = async (accessToken: string) => fetch(url, { cache: "no-store", headers: { Authorization: `Bearer ${accessToken}`, "x-project-id": projectId } });
     let res = await fetchShot(await getValidAccessToken(token));
@@ -583,13 +584,13 @@ export async function downloadProjectAssetDataUrl(token: string, projectId: stri
 
 /** Returns a public (no-auth) URL for serving an asset file inline. */
 export function getPublicAssetUrl(assetId: string): string {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const baseUrl = getApiBaseUrl();
     return `${baseUrl}/p/media/${encodeURIComponent(assetId)}`;
 }
 
 /** Returns the download URL for an asset (use with fetch + Authorization header). */
 export function getAssetDownloadUrl(projectId: string, assetId: string): string {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const baseUrl = getApiBaseUrl();
     return `${baseUrl}/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/download`;
 }
 

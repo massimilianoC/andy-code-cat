@@ -6,6 +6,8 @@ import { resolveBackgroundRunLimits } from "../../background/backgroundRunLimits
 import { resolveAccessibilityPlatform } from "../../accessibility/accessibilitySettings";
 import { resolveCostStatementSettings } from "../../cost/statements/costStatementSettings";
 import { resolveEmailSendingSettings } from "../../email/emailDailyCap";
+import { EMAIL_VERIFICATION_REQUIRED_DEFAULT } from "../../auth/EmailVerificationPolicy";
+import { resolvePlatformSeoSettings } from "../../seo/platformSeoSettings";
 import {
     DEFAULT_PRODUCT_ATTACHMENT_POLICY,
     DEFAULT_PRODUCT_DOCUMENT_CONTEXT_POLICY,
@@ -20,7 +22,7 @@ export class GetPlatformConfig {
         const effective = config ?? {
             id: "global",
             registrationOpen: true,
-            emailVerificationRequired: false,
+            emailVerificationRequired: EMAIL_VERIFICATION_REQUIRED_DEFAULT,
             defaultUserLimits: { ...DEFAULT_USER_LIMITS },
             governanceByProduct: {},
             updatedAt: new Date(),
@@ -117,6 +119,7 @@ export class GetPlatformConfig {
             accessibility: resolveAccessibilityPlatform(effective),
             costStatements: resolveCostStatementSettings(effective),
             email: resolveEmailSendingSettings(effective),
+            seo: resolvePlatformSeoSettings(effective),
             updatedAt: effective.updatedAt.toISOString(),
             updatedByUserId: effective.updatedByUserId,
         };

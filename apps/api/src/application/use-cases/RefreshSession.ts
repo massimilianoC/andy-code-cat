@@ -1,15 +1,21 @@
-import { CURRENT_PASSWORD_POLICY_VERSION } from "@andy-code-cat/contracts";
+import { ACCOUNT_ERROR_CODES, CURRENT_PASSWORD_POLICY_VERSION } from "@andy-code-cat/contracts";
 import { randomUUID } from "crypto";
 import { env } from "../../config";
+import { currentTokenVersion } from "../../domain/entities/User";
 import type { SessionRepository } from "../../domain/repositories/SessionRepository";
 import type { UserRepository } from "../../domain/repositories/UserRepository";
-import { verifyRefreshToken, signAccessToken, signRefreshToken } from "../../infra/security/jwt";
+import { verifyRefreshToken, signAccessToken, signRefreshToken, tokenVersionMatches } from "../../infra/security/jwt";
 import { hashPassword, verifyPassword } from "../../infra/security/password";
+import { bypassOnlyEmailVerificationPolicy, type EmailVerificationPolicy } from "../auth/EmailVerificationPolicy";
+
+/** The code a revoked access or refresh token is refused with (401). */
+export const SESSION_REVOKED_CODE = "SESSION_REVOKED";
 
 export class RefreshSession {
     constructor(
         private readonly sessionRepository: SessionRepository,
-        private readonly userRepository: UserRepository
+        private readonly userRepository: UserRepository,
+        private readonly verificationPolicy: EmailVerificationPolicy = bypassOnlyEmailVerificationPolicy(env.authBypassEmailVerification),
     ) { }
 
     async execute(rawRefreshToken: string, metadata?: { ip?: string; userAgent?: string }) {
@@ -47,15 +53,22 @@ export class RefreshSession {
 
         const user = await this.userRepository.findById(userId);
         if (!user || user.isBlocked) {
-            throw Object.assign(new Error("Account suspended"), { statusCode: 403 });
+            throw Object.assign(new Error("Account suspended"), { statusCode: 403, code: ACCOUNT_ERROR_CODES.accountSuspended });
         }
-        if (!user.emailVerified && !env.authBypassEmailVerification) {
-            throw Object.assign(new Error("Email not verified"), { statusCode: 403 });
+        // A refresh token issued before the last revocation is refused. The new pair carries the
+        // version the presented token was checked against, never a fresher one read later: a refresh
+        // racing a revocation can then only mint tokens that the bumped version already refuses.
+        const tv = currentTokenVersion(user);
+        if (!tokenVersionMatches(payload.tv, tv)) {
+            throw Object.assign(new Error("Session revoked"), { statusCode: 401, code: SESSION_REVOKED_CODE });
+        }
+        if (!user.emailVerified && await this.verificationPolicy.isRequired()) {
+            throw Object.assign(new Error("Email not verified"), { statusCode: 403, code: ACCOUNT_ERROR_CODES.emailNotVerified });
         }
 
         const nextTokenId = randomUUID();
-        const newAccessToken = signAccessToken({ sub: userId, roles: user.roles, sid: nextTokenId });
-        const newRefreshToken = signRefreshToken({ sub: userId, sid: nextTokenId });
+        const newAccessToken = signAccessToken({ sub: userId, roles: user.roles, sid: nextTokenId, tv });
+        const newRefreshToken = signRefreshToken({ sub: userId, sid: nextTokenId, tv });
         const refreshPayload = verifyRefreshToken(newRefreshToken);
 
         const updatedSession = await this.sessionRepository.updateRefreshToken(session.id, {

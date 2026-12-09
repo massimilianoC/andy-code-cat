@@ -3,6 +3,8 @@ import type { Request } from "express";
 export interface AuthContext {
     userId: string;
     roles: string[];
+    /** The account's token version the request was authenticated under (tokens minted here carry it). */
+    tokenVersion?: number;
 }
 
 export interface SandboxContext {

@@ -96,7 +96,7 @@ request's host or origin.
 |---|---|---|
 | first `https://` entry of `CORS_ORIGIN` (`appHttpsOrigin`, `application/forms/defaultFormSettings.ts:34-36`) | kiosk redirect (`publishRoutes.ts:630`, `composeKiosk.ts:77`), platform privacy URL in default form settings (`composeDefaultFormSettings.ts:12`) | one origin only |
 | `PUBLIC_API_BASE_URL` (`config.ts:21`, default `http://localhost:{API_PORT}` at `:213`) | links in e-mails (`composeEmail.ts:15` → `ProjectDataNotifier.ts:65`, `CloseCostStatements.ts:113`), media URLs written into artifact HTML (`ResolveAndPersistHtmlImages.ts:36`, `RegenerateStockProjectImage.ts:32`) | an **API** base used as the **app** base for links. `install.sh` writes it since 2026-12-09 (`http://localhost` local, `https://api.<domain>` domain mode); before, a fresh install linked e-mails to `http://localhost:4000`. In domain mode app-page links still land on the API host until §3.7 |
-| `NEXT_PUBLIC_API_URL` (build time; `apps/web/lib/api/call.ts:95-98`) | every browser call to the API | one API origin baked into the bundle: a second app host would call the first one cross-origin |
+| `NEXT_PUBLIC_API_URL` (build time; read only in `apps/web/lib/api/apiBase.ts`) | every browser call to the API | an absolute value bakes one API origin into the bundle. Since 2026-12-09 `same-origin` (the Dockerfile and deploy-compose default) makes the browser call its own origin, which is §3.8 for hosts that route `/v1` and `/p/`; `install.sh` domain mode still writes `https://api.<domain>` |
 
 `CORS_ORIGIN` (`config.ts:88`, `app.ts:54-73`) is also the list of app hosts for the
 site/app separation (`appHostnames`) and for `frame-ancestors` of published pages
@@ -361,7 +361,7 @@ hosts the API trusts (site/app separation, `frame-ancestors`, CORS) and must con
 The browser's API base: with several app hosts, one `NEXT_PUBLIC_API_URL` baked into the bundle sends
 every host's calls to one origin. Each app host must call the API on **its own origin** (the layout the
 current deployment already uses: `/v1` and `/p/` proxied on the app host). The web resolves the API
-base from `window.location.origin` and `NEXT_PUBLIC_API_URL` is retired; `install.sh`'s split
+base from `window.location.origin` (built: `NEXT_PUBLIC_API_URL=same-origin`, `apps/web/lib/api/apiBase.ts`); `install.sh`'s split
 `app.`/`api.` layout gains `/v1` and `/p/` on the app host (decision 9). Until a second app host
 exists this changes nothing observable.
 

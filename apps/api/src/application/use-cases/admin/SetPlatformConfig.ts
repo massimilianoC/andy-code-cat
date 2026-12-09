@@ -6,6 +6,7 @@ import { resolveBackgroundRunLimits } from "../../background/backgroundRunLimits
 import { resolveAccessibilityPlatform } from "../../accessibility/accessibilitySettings";
 import { resolveCostStatementSettings } from "../../cost/statements/costStatementSettings";
 import { resolveEmailSendingSettings } from "../../email/emailDailyCap";
+import { resolvePlatformSeoSettings } from "../../seo/platformSeoSettings";
 
 export class SetPlatformConfig {
     constructor(private readonly configRepository: PlatformConfigRepository) { }
@@ -30,6 +31,7 @@ export class SetPlatformConfig {
             accessibility: resolveAccessibilityPlatform(updated),
             costStatements: resolveCostStatementSettings(updated),
             email: resolveEmailSendingSettings(updated),
+            seo: resolvePlatformSeoSettings(updated),
             updatedAt: updated.updatedAt.toISOString(),
             updatedByUserId: updated.updatedByUserId,
         };

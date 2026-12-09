@@ -49,6 +49,23 @@ Use this for isolated runtime testing or a prod-like image.
 docker compose -f docker-compose.deploy.yml up --build -d
 ```
 
+### The web image and the API address (promotable images)
+
+`NEXT_PUBLIC_API_URL` is baked into the web image at build time and read in one place only
+(`apps/web/lib/api/apiBase.ts`):
+
+| Value | The browser calls | Use |
+|---|---|---|
+| `same-origin` (Dockerfile and deploy-compose default) | its own origin (`window.location.origin`) | deployed stacks: one image serves any host, so the image proven on staging is the one deployed to production |
+| an absolute URL | that URL | local development (`http://localhost:4000`, dev compose), a split `api.` host (`install.sh` domain mode) |
+| unset or empty | `http://localhost:4000` | local development |
+
+With `same-origin` the reverse proxy in front of the app host must route `/v1`, `/version`,
+`/health` and `/p/` to the API (`nginx/sites-enabled/local.conf` does; so must a production host's
+own config). The server-side render never carries an origin: URLs it renders are origin-relative.
+The web server itself (middleware, kiosk manifest, instance indexing) reaches the API at
+`API_INTERNAL_URL` (default `http://api:4000`, the compose service name).
+
 ---
 
 ## Safe Rebuild (after Dockerfile or dependency changes)
@@ -93,9 +110,11 @@ On a fresh deployment (empty database) there is no superadmin account. Register 
 `/register`, then verify and promote it with `mongosh` as shown below. `install.sh` prints the
 one-line version of this command at the end of its output.
 
-No verification e-mail is sent. With `AUTH_BYPASS_EMAIL_VERIFICATION=false` (the `install.sh`
-default) an account can log in only once it is marked verified — by the command below for the
-first superadmin, and in `/admin/users` for everyone after that.
+E-mail verification is on by default (Admin → Configurazione). With `MAIL_TRANSPORT=smtp`
+configured, a new account receives a verification link; without a mail transport nothing is sent
+and an account can log in only once it is marked verified — by the command below for the first
+superadmin, and in `/admin/users` for everyone after that. `AUTH_BYPASS_EMAIL_VERIFICATION=true` is
+a development override only.
 
 A guided `/install` wizard is specified in
 [docs/specs/FIRST_INSTALL_SETUP_SPEC.md](../specs/FIRST_INSTALL_SETUP_SPEC.md) but is not

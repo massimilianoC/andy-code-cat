@@ -9,6 +9,7 @@ import {
 } from "../../domain/entities/PlatformConfig";
 import type { PlatformConfigRepository, UpdatePlatformConfigInput } from "../../domain/repositories/PlatformConfigRepository";
 import { DEFAULT_USER_LIMITS } from "../../domain/entities/User";
+import { EMAIL_VERIFICATION_REQUIRED_DEFAULT } from "../../application/auth/EmailVerificationPolicy";
 
 const COLLECTION = "platform_config";
 const SINGLETON_ID = "global";
@@ -18,6 +19,11 @@ interface PlatformConfigDocument {
     publicSites?: PlatformConfig["publicSites"];
     registrationOpen: boolean;
     emailVerificationRequired: boolean;
+    /**
+     * When `emailVerificationRequired` became the switch read at sign-in (SP1). Absent on a document
+     * written before: the boot step adopts the behaviour the installation had (adoptEmailVerificationSwitch).
+     */
+    emailVerificationSwitchSince?: Date;
     defaultUserLimits: PlatformConfig["defaultUserLimits"];
     governanceByProduct?: PlatformConfig["governanceByProduct"];
     updatedAt: Date;
@@ -28,6 +34,7 @@ interface PlatformConfigDocument {
     accessibility?: PlatformConfig["accessibility"];
     costStatements?: PlatformConfig["costStatements"];
     email?: PlatformConfig["email"];
+    seo?: PlatformConfig["seo"];
 }
 
 function toEntity(doc: PlatformConfigDocument): PlatformConfig {
@@ -35,7 +42,7 @@ function toEntity(doc: PlatformConfigDocument): PlatformConfig {
         id: doc._id,
         publicSites: doc.publicSites,
         registrationOpen: doc.registrationOpen,
-        emailVerificationRequired: doc.emailVerificationRequired,
+        emailVerificationRequired: doc.emailVerificationRequired ?? CONFIG_DEFAULTS.emailVerificationRequired,
         defaultUserLimits: doc.defaultUserLimits,
         governanceByProduct: doc.governanceByProduct,
         updatedAt: doc.updatedAt,
@@ -46,6 +53,7 @@ function toEntity(doc: PlatformConfigDocument): PlatformConfig {
         ...(doc.accessibility ? { accessibility: doc.accessibility } : {}),
         ...(doc.costStatements ? { costStatements: doc.costStatements } : {}),
         ...(doc.email ? { email: doc.email } : {}),
+        ...(doc.seo ? { seo: doc.seo } : {}),
     };
 }
 
@@ -97,7 +105,8 @@ const DEFAULT_PRODUCT_GOVERNANCE: NonNullable<PlatformConfig["governanceByProduc
 /** Safe defaults applied when the config document does not yet exist in DB. */
 const CONFIG_DEFAULTS: Omit<PlatformConfigDocument, "_id" | "updatedAt"> = {
     registrationOpen: true,
-    emailVerificationRequired: false,
+    // A new installation requires a verified address to sign in (SERVICE_PLANS_AND_PAYMENTS.md §2.2).
+    emailVerificationRequired: EMAIL_VERIFICATION_REQUIRED_DEFAULT,
     defaultUserLimits: { ...DEFAULT_USER_LIMITS },
     governanceByProduct: {},
 };
@@ -106,6 +115,23 @@ export class MongoPlatformConfigRepository implements PlatformConfigRepository {
     private async col(): Promise<Collection<PlatformConfigDocument>> {
         const db = await getDb();
         return db.collection<PlatformConfigDocument>(COLLECTION);
+    }
+
+    /**
+     * One-time boot step of SP1 (SERVICE_PLANS_AND_PAYMENTS.md §2.2). Before it, sign-in read only the
+     * environment (AUTH_BYPASS_EMAIL_VERIFICATION) and the stored `emailVerificationRequired` was read
+     * by nothing, so its value was never a decision. An existing document without the marker gets the
+     * behaviour the installation actually had (`previouslyRequired`) and the marker; afterwards the
+     * stored value is the switch. A missing document is left alone (the defaults apply). Returns
+     * whether the document was changed.
+     */
+    async adoptEmailVerificationSwitch(previouslyRequired: boolean, now: Date = new Date()): Promise<boolean> {
+        const col = await this.col();
+        const result = await col.updateOne(
+            { _id: SINGLETON_ID, emailVerificationSwitchSince: { $exists: false } },
+            { $set: { emailVerificationRequired: previouslyRequired, emailVerificationSwitchSince: now } },
+        );
+        return result.modifiedCount === 1;
     }
 
     async get(): Promise<PlatformConfig | null> {
@@ -194,6 +220,7 @@ export class MongoPlatformConfigRepository implements PlatformConfigRepository {
         }
         if (input.emailVerificationRequired !== undefined) {
             setFields.emailVerificationRequired = input.emailVerificationRequired;
+            setFields.emailVerificationSwitchSince = existingDoc?.emailVerificationSwitchSince ?? now;
         }
         if (input.updatedByUserId !== undefined) {
             setFields.updatedByUserId = input.updatedByUserId;
@@ -226,6 +253,9 @@ export class MongoPlatformConfigRepository implements PlatformConfigRepository {
         if (input.email !== undefined) {
             setFields.email = { ...(existingDoc?.email ?? {}), ...input.email };
         }
+        if (input.seo !== undefined) {
+            setFields.seo = { ...(existingDoc?.seo ?? {}), ...input.seo };
+        }
         if (input.mediaProviderPolicy !== undefined) {
             setFields.mediaProviderPolicy = {
                 ...(existingDoc?.mediaProviderPolicy ?? {}),
@@ -241,10 +271,14 @@ export class MongoPlatformConfigRepository implements PlatformConfigRepository {
             { _id: SINGLETON_ID },
             {
                 $set: setFields,
+                // Only the fields this update does not set: one path in both $set and $setOnInsert is
+                // refused by MongoDB ("would create a conflict").
                 $setOnInsert: {
                     _id: SINGLETON_ID,
-                    registrationOpen: CONFIG_DEFAULTS.registrationOpen,
-                    emailVerificationRequired: CONFIG_DEFAULTS.emailVerificationRequired,
+                    ...(setFields.registrationOpen === undefined ? { registrationOpen: CONFIG_DEFAULTS.registrationOpen } : {}),
+                    ...(setFields.emailVerificationRequired === undefined
+                        ? { emailVerificationRequired: CONFIG_DEFAULTS.emailVerificationRequired, emailVerificationSwitchSince: now }
+                        : {}),
                 },
             },
             { upsert: true }
