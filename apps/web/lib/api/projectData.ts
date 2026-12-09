@@ -3,7 +3,7 @@
  * capability stored for a project. Every call carries x-project-id; the API also requires the
  * path to name the same project.
  */
-import type { FormSubjectMatchesDto, ProjectDataExportPageDto, ProjectDataRecordPageDto, ProjectDataSummaryDto, SiteVisitsReportDto, SiteEventsReportDto } from "@andy-code-cat/contracts";
+import type { FormSubjectMatchesDto, KioskActivityDto, ProjectDataExportPageDto, ProjectDataRecordPageDto, ProjectDataSummaryDto, SiteVisitsReportDto, SiteEventsReportDto } from "@andy-code-cat/contracts";
 import { call } from "./call";
 import { downloadAuthenticatedFile, getApiBaseUrl } from "./download";
 
@@ -139,6 +139,16 @@ export function getSiteVisits(token: string, projectId: string, range: { from?: 
         `/v1/projects/${encodeURIComponent(projectId)}/analytics/visits${queryString({ ...range })}`,
         undefined,
         headers(token, projectId),
+    );
+}
+
+/** A kiosk's activity (KIOSK_MODE.md §11): plays per item, guests' creations, scores. */
+export function getKioskActivity(token: string, kioskId: string, range: { from?: string; to?: string } = {}) {
+    return call<KioskActivityDto>(
+        "GET",
+        `/v1/projects/${encodeURIComponent(kioskId)}/analytics/kiosk${queryString({ ...range })}`,
+        undefined,
+        headers(token, kioskId),
     );
 }
 

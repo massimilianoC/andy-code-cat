@@ -268,17 +268,17 @@ describe("Kiosk Hub project sections", () => {
 
     describe("the artifact guard", () => {
         it("a kiosk is not an artifact: reading it as a project, the workspace, generation, publish and export are refused", async () => {
-            const refused = [
-                request(app).get(`/v1/projects/${kioskId}`).set(as(owner)),
-                request(app).get(`/v1/projects/${kioskId}/conversation`).set(as(owner)),
-                request(app).post(`/v1/projects/${kioskId}/llm/chat-preview`).set(as(owner)).send({}),
-                request(app).post(`/v1/projects/${kioskId}/assets/generate-image`).set(as(owner)).send({ prompt: "un gatto" }),
-                request(app).post(`/v1/projects/${kioskId}/publish`).set(as(owner)).send({}),
-                request(app).get(`/v1/projects/${kioskId}/publish`).set(as(owner)),
-                request(app).post(`/v1/projects/${kioskId}/export/layer1`).set(as(owner)).send({}),
-                request(app).post(`/v1/projects/${kioskId}/duplicate`).set(as(owner)).send({}),
+            const refused: Array<[string, () => request.Test]> = [
+                ["read as project", () => request(app).get(`/v1/projects/${kioskId}`).set(as(owner))],
+                ["workspace conversation", () => request(app).get(`/v1/projects/${kioskId}/conversation`).set(as(owner))],
+                ["generate", () => request(app).post(`/v1/projects/${kioskId}/llm/chat-preview`).set(as(owner)).send({})],
+                ["generate image", () => request(app).post(`/v1/projects/${kioskId}/assets/generate-image`).set(as(owner)).send({ prompt: "un gatto" })],
+                ["publish", () => request(app).post(`/v1/projects/${kioskId}/publish`).set(as(owner)).send({})],
+                ["publish state", () => request(app).get(`/v1/projects/${kioskId}/publish`).set(as(owner))],
+                ["export", () => request(app).post(`/v1/projects/${kioskId}/export/layer1`).set(as(owner)).send({})],
+                ["duplicate", () => request(app).post(`/v1/projects/${kioskId}/duplicate`).set(as(owner)).send({})],
             ];
-            for (const res of await Promise.all(refused)) expect(res.status, `${res.req.method} ${res.req.path}`).toBe(403);
+            for (const [action, send] of refused) expect((await send()).status, action).toBe(403);
             // Nothing was published or exported for the kiosk.
             expect(await (await db()).collection("site_deployments").countDocuments({ projectId: kioskId })).toBe(0);
         });

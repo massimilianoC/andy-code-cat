@@ -557,7 +557,62 @@ owner.
     list, `parentProjectId: null` inside a kiosk); web `kioskPendingItems.test.ts` (header client,
     writing rows, stored start time, `isArcadeRun`, remap steps, kiosk dictionary).
   - **Open questions:** none left from K1–K4. Still open by design: "Migliora" for editors/guests
-    (above), the Hub's Brief/Analytics/Costi/Media sections for kiosks.
+    (above). The Hub's Brief/Analytics/Costi/Media sections for kiosks: done, below.
+- **Hub project sections for kiosks** (`feat/kiosk-hub-project-sections`, 2026-12-09). The Kiosk
+  Hub gains a second group, *Progetto*: Brief e stile, Media, Analytics, Costi. They are the Project
+  Hub's own components (`HubBriefTab`, `HubMediaTab`, `HubCover`, `HubAnalyticsTab`, `HubCostsTab`) on
+  the kiosk's id, specialised by props; `lib/kiosk/kioskHubSections.ts` holds the section list and the
+  pure gating (web test `kioskHubSections.test.ts`).
+  - **Routes accept a kiosk explicitly.** `createKioskAwareSandboxMiddleware` (same header, path and
+    owner checks as the artifact sandbox) resolves the project of either kind through
+    `ProjectRepository.findIdentityForUser` and sets `req.sandbox.kind`. Only these routes use it:
+    moodboard GET/PUT, cover PUT, assets (upload, URL, list, read, update, delete, download,
+    web-reference read/screenshot), every `/brand-assets` route, `/analytics/visits`,
+    `/analytics/events`, `/analytics/kiosk`, `/cost` and `/cost/transactions`. Everything else keeps
+    the artifact sandbox, so reading a kiosk as a project, the workspace (conversation, chat-preview),
+    image generation, publish, export and duplicate still answer 403 (e2e
+    `kioskHubSections.e2e.test.ts`). The repository's artifact filter (`projectKinds.ts`) is
+    unchanged.
+  - **Brief e stile: the kiosk is the guide of what is created in it** (decision, 2026-12-09). A
+    project created inside a kiosk (a guest's run, the owner's run with `kioskId`, a guest proposal's
+    draft) gets `parentProjectId` = the kiosk's id, no longer the kiosk's guide project. The one
+    resolver, `ResolveGuideContext`, chains: when the guide is a kiosk with a guide project of its
+    own, the two moodboards merge field by field (`mergeGuideMoodboards`: the kiosk's own brief,
+    audience, notes and each tag list win; what it leaves empty comes from its guide project), and
+    the GUIDELINES block names the kiosk. The brand chain reads `guideProjectIds` in order — account,
+    the kiosk's guide project, the kiosk, the project — so the kiosk's brand outranks its guide
+    project's. Resolution order: the kiosk's own → its guide project → the account → the platform.
+    No new prompt builder or path (PP-024–029): the same block reaches the brief and every
+    generation, and `withGuideStyle` the image prompts. `assertGuide` accepts a kiosk as a project's
+    guide, refuses it as a kiosk's own guide (`GUIDE_INVALID`). Limits: `/arcade` sends its "Linee
+    guida" choice explicitly (a project, or `null` for "Nessuna"), and an explicit choice still wins
+    over the kiosk; deleting a kiosk leaves its projects without guidelines, as deleting a guide does.
+    Tests: `ResolveGuideContext.test.ts` (merge, chain order), `VibeBackgroundRun.e2e.test.ts` (a run
+    in a kiosk carries the kiosk's brief and brand and its guide project's style, in the brief call and
+    the generation), `kioskGuest.e2e.test.ts` (the kiosk as `parentProjectId`).
+  - **Media:** the kiosk's library (logo, mascot, any image) is the project media of the kiosk's id.
+    The cover is the project document's `coverAssetId` (set only through the kiosk-aware cover route,
+    which passes the kind to `setCover`), exposed as `KioskDto.coverAssetId` for the kiosk card and,
+    later, the attract screen (the public DTO is unchanged for now). `HubCover` without "Genera"
+    (`allowGenerate={false}`): image generation is an artifact's.
+  - **Analytics:** the kiosk page sends a beacon (`POST /v1/kiosks/:slug/beacon`,
+    `kioskBeaconRoutes.ts`, text body ≤ 256 bytes, always 204): `{t:"visit"}` once per page load and
+    `{t:"play",i}` when a guest opens an item. Same anonymous counters as published sites
+    (`SiteVisitCounter`, `SiteEventCounter` with the item id as the "page"), keyed on the kiosk's
+    project id and `publishId` `kiosk-<id>`; dropped when not from an app page, for an unknown or
+    paused kiosk, or for an item guests cannot open; `?from=andy` counts as internal; per-IP rate
+    limit, flushed every minute and on SIGTERM. `GET /projects/:id/analytics/kiosk`
+    (`KioskActivityReport`, `MongoKioskActivitySource`) adds plays per game, guest creations (this
+    month's proposals — a counter `kiosk.guestUsage.proposals` — and runs, run outcomes, pending,
+    approved, rejected), the owner's runs in the kiosk, and leaderboard entries per item
+    (`source.kioskId`). A kiosk without a public page (the personal Arcade, a paused kiosk) says that
+    visits and plays are not counted.
+  - **Costi:** `/cost` and `/cost/transactions` on a kiosk read the rows with `projectId` or `kioskId`
+    = the kiosk (`ProjectCostRows.withKioskRows`), so the owner's runs inside it and the guests'
+    spending show; guest rows are marked (`kioskGuest`). The summary adds `kiosk`
+    (`KioskCostMonthDto`, `readKioskCostMonth`): month to date, guests vs owner, against the guests'
+    monthly spending cap and creation count (the same ledger scope the caps enforce), with a link to
+    `/dashboard/reports/costs/[period]`.
 
 **2026-12-09 — defaults of a new kiosk:** every function on (leaderboards, Sorprendimi, Crea, improve, saves, controls), so a kiosk is demo-ready; guests still create only once Accesso is set to "Anche gli ospiti". The Sorprendimi switch says what it costs (one light call to Andy per roll, a few cents, counted in the guest spending cap).
 
@@ -674,7 +729,8 @@ What it means in the code (evolution, not rebuild):
   are refused by one guard (`assertArtifactProject`) in those use cases; the web app opens the Kiosk
   Hub instead of the workspace.
 - **Hub sections:** Info, Brief e stile, Media, Analytics and Costi work on the kiosk's project id as
-  they are. Costi also adds the rows that carry the kiosk's id (runs started from it).
+  they are. Costi also adds the rows that carry the kiosk's id (runs started from it). As built (§11):
+  their routes accept a kiosk explicitly (kiosk-aware sandbox); Info is the kiosk's own section.
 - **Arcade:** the account's default kiosk project (`kiosk.isDefault`, no slug, personal), created the
   first time its Hub is opened. Shelf source *automatic: all my games* (today's `isArcadeProject`
   filter); other kiosks use a hand-picked shelf.
@@ -730,9 +786,9 @@ Findings:
 - **K2 — Kiosk Hub:** the sections list in the Hub, the kiosk sections (Esperienza, Progetti, Accesso,
   Crea), with the project sections reused. Crea: button text, generator library (Giochi =
   `arcade-default`, Siti, Presentazioni), the kiosk's copy, the reel editor (≤ 6 on, options on/off).
-  **Done (`feat/kiosk-owner-hub`, §11)** with the owner's approval queue, except the project sections
-  (Brief e stile, Analytics, Costi, Media): not shown for kiosks in this iteration, their routes
-  answer 403 for a kiosk project by design.
+  **Done (`feat/kiosk-owner-hub`, §11)** with the owner's approval queue. The project sections
+  (Brief e stile, Media, Analytics, Costi): **done (`feat/kiosk-hub-project-sections`, §11)**, behind
+  a kiosk-aware sandbox on their routes only; the kiosk is the guide of what is created in it.
 - **K3 — guest views (done, `feat/kiosk-guest-views`, see §11):** today's Arcade view fed by the kiosk shelf and functions, look unchanged;
   the Libreria view with card fields and controller navigation; the optional view switch; `/arcade`
   stays the default kiosk's Arcade view plus the owner's controls. The reels component extracted

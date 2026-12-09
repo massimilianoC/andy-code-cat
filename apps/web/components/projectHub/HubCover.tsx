@@ -26,6 +26,10 @@ interface HubCoverProps {
     /** Snapshot whose screenshot is the automatic image. */
     thumbnailSnapshotId?: string;
     onChanged: (coverAssetId: string | undefined) => void;
+    /** Offers "Generate" (image generation is an artifact's: false on a kiosk). Default true. */
+    allowGenerate?: boolean;
+    /** The line shown while no image is chosen; default: the automatic screenshot's. */
+    autoHint?: string;
 }
 
 type Mode = "idle" | "pick" | "generate";
@@ -33,8 +37,9 @@ type Mode = "idle" | "pick" | "generate";
 /**
  * Featured image of the project (PROJECT_HUB_SPEC.md §3 INFO, phase H3): automatic (the active
  * version's screenshot), an image from MEDIA, an upload, or a generated image. Inline panels only.
+ * Also a kiosk's cover (KIOSK_MODE.md §11): no screenshot, no generation.
  */
-export function HubCover({ projectId, token, active, projectName, coverAssetId, thumbnailSnapshotId, onChanged }: HubCoverProps) {
+export function HubCover({ projectId, token, active, projectName, coverAssetId, thumbnailSnapshotId, onChanged, allowGenerate = true, autoHint }: HubCoverProps) {
     const { t } = useTranslation();
     const [imageUrl, setImageUrl] = useState<string | null>(null);
     const [mode, setMode] = useState<Mode>("idle");
@@ -163,7 +168,7 @@ export function HubCover({ projectId, token, active, projectName, coverAssetId, 
                     <ImageIcon className="w-8 h-8 text-muted-foreground/50" aria-hidden="true" />
                 )}
             </div>
-            <p className="text-xs text-muted-foreground">{coverAssetId ? t("hub.cover.custom") : t("hub.cover.auto")}</p>
+            <p className="text-xs text-muted-foreground">{coverAssetId ? t("hub.cover.custom") : autoHint ?? t("hub.cover.auto")}</p>
 
             <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" className="gap-1.5" disabled={busy} onClick={() => void openPicker()}>
@@ -172,9 +177,11 @@ export function HubCover({ projectId, token, active, projectName, coverAssetId, 
                 <Button variant="outline" size="sm" className="gap-1.5" disabled={busy} onClick={() => fileRef.current?.click()}>
                     <Upload className="w-3.5 h-3.5" aria-hidden="true" />{t("hub.cover.upload")}
                 </Button>
-                <Button variant="outline" size="sm" className="gap-1.5" disabled={busy} onClick={() => void openGenerator()}>
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />{t("hub.cover.generate")}
-                </Button>
+                {allowGenerate ? (
+                    <Button variant="outline" size="sm" className="gap-1.5" disabled={busy} onClick={() => void openGenerator()}>
+                        <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />{t("hub.cover.generate")}
+                    </Button>
+                ) : null}
                 {coverAssetId ? (
                     <Button variant="ghost" size="sm" className="gap-1.5" disabled={busy} onClick={() => void apply(null, t("hub.cover.reset"))}>
                         <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />{t("hub.cover.useAuto")}
@@ -215,7 +222,7 @@ export function HubCover({ projectId, token, active, projectName, coverAssetId, 
                 </div>
             ) : null}
 
-            {mode === "generate" ? (
+            {mode === "generate" && allowGenerate ? (
                 <div className="rounded-md border border-border p-2 space-y-2">
                     <label htmlFor="hub-cover-prompt" className="text-xs text-muted-foreground">{t("hub.cover.promptLabel")}</label>
                     <textarea

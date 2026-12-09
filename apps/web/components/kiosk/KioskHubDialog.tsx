@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Info, LayoutGrid, MonitorPlay, Play, Sparkles, Users } from "lucide-react";
+import { BarChart3, Euro, FileText, Image, Info, LayoutGrid, MonitorPlay, Play, Sparkles, Users } from "lucide-react";
 import type { KioskDto, KioskOwnerUpdateInput, KioskSettings } from "@andy-code-cat/contracts";
 import type { Project } from "@/lib/api/projects";
 import { decidePendingItem, deleteKiosk, getMyKiosk, updateKiosk } from "@/lib/api/kiosks";
@@ -19,9 +19,15 @@ import { KioskHubExperience } from "./KioskHubExperience";
 import { KioskHubProjects } from "./KioskHubProjects";
 import { KioskHubAccess } from "./KioskHubAccess";
 import { KioskHubCreate } from "./KioskHubCreate";
+import { KioskHubActivity } from "./KioskHubActivity";
+import { HubBriefTab } from "@/components/projectHub/HubBriefTab";
+import { HubMediaTab } from "@/components/projectHub/HubMediaTab";
+import { HubCover } from "@/components/projectHub/HubCover";
+import { HubAnalyticsTab } from "@/components/projectHub/HubAnalyticsTab";
+import { HubCostsTab } from "@/components/hub-v2/HubCostsTab";
+import { kioskAnalyticsScope, type KioskHubSection } from "@/lib/kiosk/kioskHubSections";
 
-export const KIOSK_HUB_SECTIONS = ["info", "experience", "projects", "access", "create"] as const;
-export type KioskHubSection = (typeof KIOSK_HUB_SECTIONS)[number];
+export { KIOSK_HUB_SECTIONS, type KioskHubSection } from "@/lib/kiosk/kioskHubSections";
 
 /** What every kiosk section receives: the kiosk, the owner's projects, and the one way to save. */
 export interface KioskSectionProps {
@@ -34,9 +40,10 @@ export interface KioskSectionProps {
 
 /**
  * The Kiosk Hub (docs/specs/KIOSK_MODE.md §12.1.4, §12.6 K2): the Project Hub's dialog and sidebar
- * with the kiosk's sections — Info, Esperienza, Progetti, Accesso, Crea. The project sections (Brief
- * e stile, Analytics, Costi, Media) are not offered yet: the project routes' sandbox answers 403
- * for a kiosk by design (§12.6). Every change is saved at once through the API.
+ * with the kiosk's sections — Info, Esperienza, Progetti, Accesso, Crea — then the Project Hub's own
+ * Brief e stile, Media, Analytics and Costi on the kiosk's id (§11): a kiosk is a project, and those
+ * routes accept it explicitly (kiosk-aware sandbox) while the artifact routes still refuse it.
+ * Every change is saved at once through the API.
  */
 export function KioskHubDialog({
     token, kiosk, projects, section, onSection, onClose, onChanged, onDeleted,
@@ -96,6 +103,37 @@ export function KioskHubDialog({
         { key: "access", label: t("kioskHub.nav.access"), icon: <Users className="h-4 w-4" />, tile: HUB_TILE.info, count: kiosk.pendingItemIds.length || undefined, render: () => withError(<KioskHubAccess {...props} onDecide={decide} />) },
         { key: "create", label: t("kioskHub.nav.create"), icon: <Sparkles className="h-4 w-4" />, tile: HUB_TILE.record, count: reels, render: () => withError(<KioskHubCreate {...props} />) },
     ];
+    // The Project Hub's sections, reused on the kiosk's id (KIOSK_MODE.md §11).
+    const projectItems: HubSection[] = [
+        {
+            key: "brief", label: t("kioskSections.nav.brief"), icon: <FileText className="h-4 w-4" />, tile: HUB_TILE.brief,
+            render: () => withError(<>
+                <p className="m-0 text-label text-muted-strong">{t("kioskSections.brief.lead")}</p>
+                <HubBriefTab projectId={kiosk.id} token={token} active />
+            </>),
+        },
+        {
+            key: "media", label: t("kioskSections.nav.media"), icon: <Image className="h-4 w-4" />, tile: HUB_TILE.media,
+            render: () => withError(<>
+                <p className="m-0 text-label text-muted-strong">{t("kioskSections.media.lead")}</p>
+                <HubCover projectId={kiosk.id} token={token} active projectName={kiosk.title} coverAssetId={kiosk.coverAssetId}
+                    allowGenerate={false} autoHint={t("kioskSections.media.noCover")}
+                    onChanged={(coverAssetId) => onChanged({ ...kiosk, coverAssetId })} />
+                <HubMediaTab projectId={kiosk.id} token={token} active />
+            </>),
+        },
+        {
+            key: "analytics", label: t("kioskSections.nav.analytics"), icon: <BarChart3 className="h-4 w-4" />, tile: HUB_TILE.analytics,
+            render: () => withError(<HubAnalyticsTab projectId={kiosk.id} token={token} active kiosk={{
+                visitsHint: t(`kioskSections.analytics.visits.${kioskAnalyticsScope(kiosk)}`),
+                activity: <KioskHubActivity kioskId={kiosk.id} token={token} active />,
+            }} />),
+        },
+        {
+            key: "costs", label: t("kioskSections.nav.costs"), icon: <Euro className="h-4 w-4" />, tile: HUB_TILE.costs,
+            render: () => withError(<HubCostsTab projectId={kiosk.id} active />),
+        },
+    ];
     const launch = kioskLaunchHref(kiosk);
     const reach = kioskReach(kiosk);
 
@@ -106,7 +144,7 @@ export function KioskHubDialog({
             projectName={kiosk.title}
             onClose={onClose}
             sections={{
-                groups: [{ label: t("kioskHub.nav.group"), items }],
+                groups: [{ label: t("kioskHub.nav.group"), items }, { label: t("kioskSections.nav.group"), items: projectItems }],
                 active: section,
                 onSelect: (key) => { setError(null); onSection(key as KioskHubSection); },
                 status: reach === "online"

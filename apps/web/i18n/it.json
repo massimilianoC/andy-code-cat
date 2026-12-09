@@ -3527,6 +3527,58 @@
       "hint": "Cosa è stato estratto da ogni link. Rileggi conta nel limite giornaliero di letture."
     }
   },
+  "kioskSections": {
+    "nav": {
+      "group": "Progetto",
+      "brief": "Brief e stile",
+      "media": "Media",
+      "analytics": "Analytics",
+      "costs": "Costi"
+    },
+    "brief": {
+      "lead": "Il brief, lo stile e il brand del kiosk guidano tutto ciò che viene creato qui, tuo o degli ospiti. Quello che lasci vuoto arriva dal progetto guida del kiosk, poi dal tuo account."
+    },
+    "media": {
+      "lead": "Logo, mascotte e copertina del kiosk. La copertina compare sulla card del kiosk.",
+      "noCover": "Nessuna copertina: la card del kiosk mostra il titolo."
+    },
+    "analytics": {
+      "visits": {
+        "page": "Le visite alla pagina del kiosk, contate in forma anonima come quelle dei siti pubblicati.",
+        "noPage": "Il kiosk non ha una pagina pubblica attiva: visite e partite si contano quando è online al suo indirizzo."
+      },
+      "playsTitle": "Partite per gioco",
+      "playsHint": "Quante volte un ospite ha aperto ogni gioco nel periodo.",
+      "noPlays": "Nessuna partita nel periodo.",
+      "creationsTitle": "Creazioni degli ospiti",
+      "proposalsThisMonth": "Proposte (mese)",
+      "runsThisMonth": "Creazioni avviate (mese)",
+      "pending": "In attesa di approvazione",
+      "approved": "Approvate",
+      "rejected": "Rifiutate",
+      "done": "Completate",
+      "failed": "Non riuscite",
+      "working": "In corso",
+      "ownerRuns": "Le tue creazioni nel kiosk: {{done}} completate, {{failed}} non riuscite, {{working}} in corso.",
+      "scoresTitle": "Classifiche",
+      "scoresTotal": "Punteggi registrati dagli ospiti: {{count}}",
+      "noScores": "Nessun punteggio registrato dagli ospiti.",
+      "untitled": "Senza titolo"
+    },
+    "costs": {
+      "title": "Questo mese nel kiosk ({{month}})",
+      "report": "Report del mese",
+      "total": "Totale",
+      "guests": "Ospiti",
+      "owner": "Tue creazioni",
+      "spendCap": "Tetto di spesa degli ospiti",
+      "creationsCap": "Creazioni degli ospiti",
+      "of": "{{used}} su {{cap}}",
+      "near": "Vicino al tetto mensile degli ospiti.",
+      "reached": "Tetto raggiunto: gli ospiti non possono creare fino al mese prossimo.",
+      "guestRow": "ospite"
+    }
+  },
   "kioskHub": {
     "loading": "Caricamento…",
     "cancel": "Annulla",

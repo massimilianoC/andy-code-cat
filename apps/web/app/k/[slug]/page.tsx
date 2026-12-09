@@ -28,7 +28,7 @@ import {
 import { getToken } from "@/lib/token-store";
 import {
     getKioskGuestRun, getKioskLeaderboard, getPublicKiosk, listMyKiosks, proposeAsKioskGuest, resolveKioskItemUrl, resolveKioskMediaUrl,
-    startKioskGuestRun, submitKioskScore,
+    sendKioskBeacon, startKioskGuestRun, submitKioskScore,
 } from "@/lib/api/kiosks";
 import { getBackgroundRun, startBackgroundRun } from "@/lib/api/backgroundRuns";
 import { prefillGuidedDraft } from "@/lib/api/vibecore";
@@ -150,6 +150,8 @@ export default function KioskPage() {
     }, [slug]);
 
     useEffect(() => { void loadKiosk(); }, [loadKiosk]);
+    // One visit per page load (the shelf's refresh is not a visit): the Kiosk Hub's Analytics.
+    useEffect(() => { sendKioskBeacon(slug, { t: "visit" }); }, [slug]);
     useEffect(() => {
         if (!notice) return;
         const timer = window.setTimeout(() => setNotice(null), 5_000);
@@ -322,6 +324,8 @@ export default function KioskPage() {
 
     const openItem = useCallback((next: KioskPublicItemDto) => {
         if (touch) void enterFullscreen();
+        // A play, for the Kiosk Hub's Analytics (a count per item, nothing about the guest).
+        sendKioskBeacon(slug, { t: "play", i: next.projectId });
         setItem(next);
         setPaused(false);
         setPendingScore(null);
@@ -330,7 +334,7 @@ export default function KioskPage() {
         sdkVersion.current = 0;
         lastAliveAt.current = Date.now();
         setFrameKey((key) => key + 1);
-    }, [touch]);
+    }, [touch, slug]);
 
     const backToShelf = useCallback(() => {
         void leaveFullscreen();

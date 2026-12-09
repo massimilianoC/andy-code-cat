@@ -44,6 +44,8 @@ export interface CostTransactionDto {
     actorUserId?: string;
     /** The kiosk the call ran for, when it ran for one. */
     kioskId?: string;
+    /** A kiosk guest's work (a guest run or proposal), not the owner's: the guests' spending cap's rows. */
+    kioskGuest?: true;
     projectId: string;
     resourceType: string;
     resourceSubtype?: string;
