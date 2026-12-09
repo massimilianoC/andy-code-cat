@@ -47,13 +47,16 @@ Built as phase SP1 of [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND
 
 - `PlatformConfig.emailVerificationRequired` is the switch read by login and refresh (default on for
   a new installation). `AUTH_BYPASS_EMAIL_VERIFICATION=true` is a development override only.
-- Sign-up sends a verification link; `/register/verify` posts it; the sign-in page offers "Invia di
+- Sign-up sends a verification link; `/register/verify` posts it when the person presses "Conferma"; the sign-in page offers "Invia di
   nuovo" to an unverified account. "Password dimenticata?" leads to `/login/forgot` and the e-mailed
   link to `/login/reset`.
 - The e-mails are `critical` under the daily cap (PROJECT_HUB_SPEC.md §6.1) and need
   `MAIL_TRANSPORT=smtp`; without it the superadmin verifies accounts by hand in `/admin/users`.
-- A password reset, a password change and a superadmin password reset revoke every session and every
-  access token issued before them (`User.sessionsRevokedAt`, checked by `authMiddleware`).
+- A password reset, a password change, a superadmin password reset and a block revoke every session
+  and every access and refresh token issued before them: they raise `User.tokenVersion` (the `tv`
+  claim, checked by `authMiddleware` and `RefreshSession`) before the password changes.
+- Verification and reset links are bound to the address they were mailed to and die when it changes;
+  issuing one is atomic per account and purpose.
 
 ## API Contract Summary
 
