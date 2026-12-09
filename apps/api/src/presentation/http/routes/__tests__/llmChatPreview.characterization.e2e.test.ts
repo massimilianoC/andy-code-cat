@@ -116,6 +116,70 @@ async function db() {
     return getDb();
 }
 
+/** The ledger rows of the generation journalled under `idempotencyKey`. */
+async function ledgerRowsOf(idempotencyKey: string) {
+    const database = await db();
+    const { CostTransactionService } = await import("../../../../application/cost/CostTransactionService");
+    await CostTransactionService.instance.flush();
+    const journal = await database.collection("prompt_execution_logs").findOne({ idempotencyKey });
+    expect(journal).toBeTruthy();
+    return database.collection("cost_transactions")
+        .find({ "sourceRef.promptExecutionLogId": String(journal!._id) })
+        .toArray();
+}
+
+/**
+ * The part of a ledger row that customer totals and statements are made of, as the generation
+ * wrote it before the provider gateway (C0): pinned so the migration provably keeps it.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function ledgerShape(tx: Record<string, any>) {
+    return {
+        resourceType: tx.resourceType,
+        resourceSubtype: tx.resourceSubtype,
+        units: tx.units,
+        providerCostUsd: tx.providerCostUsd,
+        costBasis: tx.costBasis,
+        totalEur: tx.totalEur,
+        sourceRefKeys: Object.keys(tx.sourceRef ?? {}).sort(),
+        meta: {
+            provider: tx.meta?.provider,
+            model: tx.meta?.model,
+            finishReason: tx.meta?.finishReason,
+            isFocusedMode: tx.meta?.isFocusedMode,
+            streaming: tx.meta?.streaming,
+            interrupted: tx.meta?.interrupted,
+        },
+        status: tx.status,
+    };
+}
+
+function sseStreamOf(chunks: unknown[]) {
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+            for (const chunk of chunks) controller.enqueue(encoder.encode(`data: ${JSON.stringify(chunk)}\n\n`));
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+        },
+    });
+    return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+}
+
+async function streamRequest(payload: Record<string, unknown>) {
+    return request(app)
+        .post(`/v1/projects/${projectId}/llm/chat-preview/stream`)
+        .set("Authorization", `Bearer ${signToken(ownerUserId)}`)
+        .set("x-project-id", projectId)
+        .send(payload)
+        .buffer(true)
+        .parse((response, callback) => {
+            let data = "";
+            response.on("data", (chunk: Buffer) => { data += chunk.toString(); });
+            response.on("end", () => callback(null, data));
+        });
+}
+
 describe("chat-preview generation core — characterisation", () => {
     beforeAll(async () => {
         mongod = await MongoMemoryServer.create();
@@ -403,8 +467,155 @@ describe("chat-preview generation core — characterisation", () => {
                 expect(row?.rawResponse).toBe("{\"chat\":");
                 expect(row?.reasoningTrace).toBe("Inizio.");
             }, { timeout: 10_000 });
+            // The interrupted call is on the ledger, priced on the partial reply ("{\"chat\":" = 2
+            // estimated tokens) and the estimated prompt, as before the gateway.
+            const journal = await database.collection("prompt_execution_logs").findOne({ idempotencyKey: "char-stream-abort" });
+            const rows = await vi.waitFor(async () => {
+                const found = await ledgerRowsOf("char-stream-abort");
+                expect(found).toHaveLength(1);
+                return found;
+            }, { timeout: 10_000 });
+            const promptTokens = Math.ceil((String(journal?.renderedSystemPrompt).length + String(journal?.renderedUserPrompt).length) / 4);
+            const units = { promptTokens, completionTokens: 2, totalTokens: promptTokens + 2 };
+            const { CostTransactionService } = await import("../../../../application/cost/CostTransactionService");
+            const repriced = CostTransactionService.instance.price({
+                userId: ownerUserId, projectId, resourceType: "llm.chat", resourceSubtype: String(journal?.model), units,
+            });
+            expect(ledgerShape(rows[0]!)).toEqual({
+                resourceType: "llm.chat",
+                resourceSubtype: journal?.model,
+                units,
+                providerCostUsd: 0,
+                costBasis: "estimate",
+                totalEur: repriced.totalEur,
+                sourceRefKeys: ["conversationId", "promptExecutionLogId"],
+                meta: {
+                    provider: journal?.provider,
+                    model: journal?.model,
+                    finishReason: "interrupted",
+                    isFocusedMode: undefined,
+                    streaming: true,
+                    interrupted: true,
+                },
+                status: "settled",
+            });
         } finally {
             await new Promise<void>((resolve) => server.close(() => resolve()));
         }
+    });
+
+    describe("ledger row of a generation", () => {
+        it("non-stream success", async () => {
+            stubProvider(() => jsonProviderReply(STRUCTURED_TEXT));
+            const res = await request(app)
+                .post(`/v1/projects/${projectId}/llm/chat-preview`)
+                .set("Authorization", `Bearer ${signToken(ownerUserId)}`)
+                .set("x-project-id", projectId)
+                .send({ message: "Una landing per un forno", idempotencyKey: "char-ledger-single" });
+            expect(res.status).toBe(200);
+            const rows = await vi.waitFor(async () => {
+                const found = await ledgerRowsOf("char-ledger-single");
+                expect(found).toHaveLength(1);
+                return found;
+            }, { timeout: 10_000 });
+            expect(ledgerShape(rows[0]!)).toEqual({
+                resourceType: "llm.chat",
+                resourceSubtype: res.body.model,
+                units: { promptTokens: 1200, completionTokens: 300, totalTokens: 1500 },
+                providerCostUsd: 0,
+                costBasis: "estimate",
+                totalEur: 0.008663,
+                sourceRefKeys: ["conversationId", "promptExecutionLogId"],
+                meta: {
+                    provider: res.body.provider,
+                    model: res.body.model,
+                    finishReason: "stop",
+                    isFocusedMode: false,
+                    streaming: undefined,
+                    interrupted: undefined,
+                },
+                status: "settled",
+            });
+            // The cost shown is the row's.
+            expect(res.body.costEstimate).toMatchObject({ amount: 0.008663, source: "flat-rate" });
+        });
+
+        it("stream success with the provider's own cost", async () => {
+            stubProvider(() => sseStreamOf([
+                { choices: [{ delta: { content: STRUCTURED_TEXT }, finish_reason: "stop" }] },
+                { choices: [], usage: { prompt_tokens: 1000, completion_tokens: 250, total_tokens: 1250, cost: "0.0123" } },
+            ]));
+            const res = await streamRequest({ message: "Una landing per un forno", idempotencyKey: "char-ledger-stream" });
+            const events = parseSse(res.body as string);
+            expect(events.at(-1)?.type).toBe("done");
+            const rows = await vi.waitFor(async () => {
+                const found = await ledgerRowsOf("char-ledger-stream");
+                expect(found).toHaveLength(1);
+                return found;
+            }, { timeout: 10_000 });
+            const result = events.at(-1)?.result as Record<string, unknown>;
+            expect(ledgerShape(rows[0]!)).toEqual({
+                resourceType: "llm.chat",
+                resourceSubtype: result.model,
+                units: { promptTokens: 1000, completionTokens: 250, totalTokens: 1250 },
+                providerCostUsd: 0.0123,
+                costBasis: "provider",
+                totalEur: 0.01307,
+                sourceRefKeys: ["conversationId", "promptExecutionLogId"],
+                meta: {
+                    provider: result.provider,
+                    model: result.model,
+                    finishReason: "stop",
+                    isFocusedMode: false,
+                    streaming: true,
+                    interrupted: undefined,
+                },
+                status: "settled",
+            });
+            expect(result.costEstimate).toMatchObject({ amount: 0.01307, source: "provider", providerCostUsd: 0.0123 });
+            expect(result.usage).toEqual({ promptTokens: 1000, completionTokens: 250, totalTokens: 1250 });
+        });
+
+        it("stream success without reported usage (estimated)", async () => {
+            stubProvider(() => sseStreamOf([
+                { choices: [{ delta: { content: STRUCTURED_TEXT }, finish_reason: "stop" }] },
+            ]));
+            const res = await streamRequest({ message: "Una landing per un forno", idempotencyKey: "char-ledger-stream-nousage" });
+            const events = parseSse(res.body as string);
+            expect(events.at(-1)?.type).toBe("done");
+            const rows = await vi.waitFor(async () => {
+                const found = await ledgerRowsOf("char-ledger-stream-nousage");
+                expect(found).toHaveLength(1);
+                return found;
+            }, { timeout: 10_000 });
+            const result = events.at(-1)?.result as Record<string, unknown>;
+            // No usage reported: the prompt sent and the reply are estimated at 4 characters a token.
+            const sent = (result.promptingTrace as { messagesSentToLlm: Array<{ content: string }> }).messagesSentToLlm;
+            const promptTokens = Math.ceil(sent.reduce((sum, message) => sum + message.content.length, 0) / 4);
+            const units = { promptTokens, completionTokens: Math.ceil(STRUCTURED_TEXT.length / 4), totalTokens: 0 };
+            units.totalTokens = units.promptTokens + units.completionTokens;
+            const shape = ledgerShape(rows[0]!);
+            expect(shape).toEqual({
+                resourceType: "llm.chat",
+                resourceSubtype: result.model,
+                units,
+                providerCostUsd: 0,
+                costBasis: "estimate",
+                totalEur: (result.costEstimate as { amount: number }).amount,
+                sourceRefKeys: ["conversationId", "promptExecutionLogId"],
+                meta: {
+                    provider: result.provider,
+                    model: result.model,
+                    finishReason: "stop",
+                    isFocusedMode: false,
+                    streaming: true,
+                    interrupted: undefined,
+                },
+                status: "settled",
+            });
+            expect(shape.totalEur).toBeGreaterThan(0);
+            expect(result.costEstimate).toMatchObject({ source: "flat-rate" });
+            expect(result.usage).toEqual(units);
+        });
     });
 });
