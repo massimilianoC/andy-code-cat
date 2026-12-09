@@ -24,7 +24,8 @@ export class EmailSendError extends Error {
     }
 }
 
-export type EmailType = "form_owner_notice";
+/** `cost_statement_closed`: the link to a monthly cost statement once closed (MONTHLY_BILLING_SPEC.md B1). */
+export type EmailType = "form_owner_notice" | "cost_statement_closed";
 export type EmailStatus = "queued" | "sending" | "sent" | "failed";
 
 /**

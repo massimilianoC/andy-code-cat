@@ -7,7 +7,7 @@ import { z } from "zod";
  */
 export const emailLogSearchSchema = z.object({
     status: z.enum(["queued", "sending", "sent", "failed"]).optional(),
-    type: z.enum(["form_owner_notice"]).optional(),
+    type: z.enum(["form_owner_notice", "cost_statement_closed"]).optional(),
     projectId: z.string().regex(/^[a-f0-9]{24}$/).optional(),
     from: z.string().datetime({ offset: true }).optional(),
     to: z.string().datetime({ offset: true }).optional(),
@@ -22,7 +22,7 @@ export type EmailLogSearchInput = z.infer<typeof emailLogSearchSchema>;
 
 export interface EmailLogEntryDto {
     id: string;
-    type: "form_owner_notice";
+    type: "form_owner_notice" | "cost_statement_closed";
     status: "queued" | "sending" | "sent" | "failed";
     ownerUserId: string;
     projectId?: string;

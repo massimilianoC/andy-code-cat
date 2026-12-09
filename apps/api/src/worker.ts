@@ -23,6 +23,8 @@ import { installProcessSafetyNet } from "./composition/processSafetyNet";
 import { CostTransactionService } from "./application/cost/CostTransactionService";
 import { composeEmailDrainer } from "./composition/composeEmail";
 import { MongoWorkerHeartbeat } from "./infra/repositories/MongoWorkerHeartbeat";
+import { composeCostStatementCloser } from "./composition/composeCostStatements";
+import { MongoCostMonthlyStatementRepository } from "./infra/repositories/MongoCostMonthlyStatementRepository";
 
 installProcessSafetyNet("background-worker");
 
@@ -33,6 +35,8 @@ const SHUTDOWN_GRACE_MS = 8_000;
 const EMAIL_DRAIN_MS = 15_000;
 /** How often the sign of life the API reads is written (well under its 90 s staleness). */
 const HEARTBEAT_EVERY_MS = 10_000;
+/** How often due monthly cost statements are closed (MONTHLY_BILLING_SPEC.md B1); idempotent, so any period works. */
+const COST_STATEMENT_CLOSE_MS = 60 * 60_000;
 
 async function main(): Promise<void> {
     await getDb();
@@ -88,11 +92,29 @@ async function main(): Promise<void> {
         }, EMAIL_DRAIN_MS);
     }
 
+    // Monthly cost statements: closed here once due (day 3 of the next month), at start and every hour.
+    await new MongoCostMonthlyStatementRepository().ensureIndexes();
+    const statementCloser = composeCostStatementCloser();
+    let closing = false;
+    const closeStatements = () => {
+        if (closing) return;
+        closing = true;
+        statementCloser.tick()
+            .then((report) => {
+                if (report.closed > 0 || report.failed > 0) console.log("[cost-statements] close tick", report);
+            })
+            .catch((error: unknown) => console.error("[cost-statements] close tick failed", { error: error instanceof Error ? error.message : "unknown" }))
+            .finally(() => { closing = false; });
+    };
+    closeStatements();
+    const statementTimer = setInterval(closeStatements, COST_STATEMENT_CLOSE_MS);
+
     let shuttingDown = false;
     const shutdown = async (signal: string) => {
         if (shuttingDown) return;
         shuttingDown = true;
         if (emailTimer) clearInterval(emailTimer);
+        clearInterval(statementTimer);
         console.log(`[background-worker] ${signal}: stopping, releasing ${worker.activeRunIds.length} run(s)`);
         await worker.stop(SHUTDOWN_GRACE_MS);
         const db = await getDb();

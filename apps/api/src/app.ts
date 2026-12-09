@@ -21,6 +21,7 @@ import { createPresetRoutes } from "./presentation/http/routes/presetRoutes";
 import { errorHandler } from "./presentation/http/middlewares/errorHandler";
 import { createAdminRoutes } from "./presentation/http/routes/adminRoutes";
 import { createMyUsageRoutes } from "./presentation/http/routes/myUsageRoutes";
+import { createCostStatementRoutes } from "./presentation/http/routes/costStatementRoutes";
 import { createPipelineRoutes } from "./presentation/http/routes/pipelineRoutes";
 import { createPipelineRunRoutes } from "./presentation/http/routes/pipelineRunRoutes";
 import { createWorkSessionRoutes } from "./presentation/http/routes/workSessionRoutes";
@@ -106,6 +107,8 @@ export function createApp() {
     // that apply global authMiddleware, otherwise the public route is blocked)
     app.use("/v1", createUserProfileRoutes());
     app.use("/v1", createMyUsageRoutes());
+    // Monthly cost statements: own guards per route (account routes and superadmin routes).
+    app.use("/v1", createCostStatementRoutes());
     app.use("/v1", createProjectRoutes());
     app.use("/v1", createFormServiceRoutes());
     app.use("/v1", createConversationRoutes());
