@@ -5,7 +5,7 @@ import { revealProjectCard, takeReturnProject } from "@/lib/returnToProject";
 import { useRouter } from "next/navigation";
 import { getProjectSessionSummary } from "@/lib/api/projects";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Sparkles, LayoutTemplate, Files, FileImage, Presentation, FormInput, GalleryVertical, RectangleEllipsis, Plus, BarChart3, Rocket, ChevronDown, FolderOpen, Gauge, PlayCircle } from "lucide-react";
+import { Sparkles, LayoutTemplate, Files, FileImage, Presentation, FormInput, GalleryVertical, RectangleEllipsis, Plus, BarChart3, Rocket, ChevronDown, FolderOpen, Gauge, MonitorPlay, PlayCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
     listProjects,
@@ -56,8 +56,13 @@ import { DashboardTabs } from "@/components/dashboard-v2/DashboardTabs";
 import { SITE_GENERATOR } from "@/lib/generators/site";
 import { ProjectCardV2 } from "@/components/dashboard-v2/ProjectCardV2";
 import { ArcadeImproveSheet } from "@/components/arcade/ArcadeImproveSheet";
+import type { KioskDto } from "@andy-code-cat/contracts";
+import { listMyKiosks } from "@/lib/api/kiosks";
+import { parseKioskHubTarget, type KioskHubTarget } from "@/lib/kiosk/kioskHub";
+import { KioskCreateDialog, KioskTab } from "@/components/kiosk/KioskTab";
+import { KioskHubDialog, type KioskHubSection } from "@/components/kiosk/KioskHubDialog";
 
-type DashTab = "projects" | "templates" | "usage" | "guide";
+type DashTab = "projects" | "templates" | "kiosks" | "usage" | "guide";
 
 const RECENT_KEY = "pf_recent_projects";
 const MAX_RECENTS = 3;
@@ -148,6 +153,10 @@ export default function DashboardPage() {
     useEffect(() => { setGuideNews(unseenGuideNews()); }, []);
     const markGuideSeen = useCallback(() => setGuideNews(0), []);
     const tabsRef = useRef<HTMLDivElement>(null);
+    // Kiosk (KIOSK_MODE.md §12.1.3–4): the tab's cards, the open Kiosk Hub, the create dialog.
+    const [kiosks, setKiosks] = useState<KioskDto[] | null>(null);
+    const [kioskHub, setKioskHub] = useState<{ kioskId: string; section: KioskHubSection } | null>(null);
+    const [kioskCreateOpen, setKioskCreateOpen] = useState(false);
 
     useEffect(() => {
         const tok = getToken();
@@ -178,11 +187,17 @@ export default function DashboardPage() {
     // list when the notification manager says so (no page refresh).
     useEffect(() => {
         if (!token) return;
-        const reload = () => { void load(token); };
+        const reload = () => { void load(token); if (uiBeta) void loadKiosks(token); };
         window.addEventListener(PROJECTS_CHANGED_EVENT, reload);
         return () => window.removeEventListener(PROJECTS_CHANGED_EVENT, reload);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [token]);
+    }, [token, uiBeta]);
+
+    // The kiosks live in the new interface only (Kiosk tab, Arcade ▾).
+    useEffect(() => {
+        if (token && uiBeta) void loadKiosks(token);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, uiBeta]);
 
     // Requests from the workspace's global bar (new interface): `?create=blank|<presetId>` opens the
     // create dialog, `?tab=templates|usage` opens that tab. One-shot: the query is removed.
@@ -191,12 +206,14 @@ export default function DashboardPage() {
         const params = new URLSearchParams(window.location.search);
         const create = params.get("create");
         const tab = params.get("tab");
+        const kioskTarget = parseKioskHubTarget(window.location.search);
         if (!create && !tab) return;
         if (create && create !== "blank" && presetCatalog.length === 0) return; // wait for the catalogue
-        if (tab === "templates" || tab === "usage" || tab === "guide" || tab === "projects") {
+        if (tab === "templates" || tab === "usage" || tab === "guide" || tab === "projects" || tab === "kiosks") {
             setDashTab(tab);
             setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
         }
+        if (tab === "kiosks" && kioskTarget) openKiosk(kioskTarget);
         if (create === "blank") {
             setSelectedPresetId(undefined);
             setNewProjectName("");
@@ -212,6 +229,7 @@ export default function DashboardPage() {
         }
         params.delete("create");
         params.delete("tab");
+        params.delete("kiosk");
         const query = params.toString();
         window.history.replaceState(window.history.state, "", `/dashboard${query ? `?${query}` : ""}`);
     }, [checkingAuth, token, presetCatalog]);
@@ -230,6 +248,25 @@ export default function DashboardPage() {
         const frame = window.requestAnimationFrame(() => { revealProjectCard(id); });
         return () => window.cancelAnimationFrame(frame);
     }, [projects.length]);
+
+    async function loadKiosks(tok: string) {
+        try {
+            setKiosks((await listMyKiosks(tok)).kiosks);
+        } catch {
+            setKiosks((current) => current ?? []);
+        }
+    }
+
+    /** Arcade ▾ and links: a kiosk's Hub, the create dialog, or the Kiosk tab (null). */
+    function openKiosk(target: KioskHubTarget | null) {
+        setDashTab("kiosks");
+        if (!target) {
+            setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+            return;
+        }
+        if ("create" in target) setKioskCreateOpen(true);
+        else setKioskHub({ kioskId: target.kioskId, section: "info" });
+    }
 
     async function load(tok: string) {
         try {
@@ -567,6 +604,7 @@ export default function DashboardPage() {
                     onShowAllTemplates={() => { setDashTab("templates"); scrollTo(tabsRef); }}
                     onOpenBrand={() => setBrandOpen(true)}
                     onOpenUsage={() => { setDashTab("usage"); scrollTo(tabsRef); }}
+                    onOpenKiosk={openKiosk}
                     onLogout={handleLogout}
                 />
             ) : (
@@ -669,6 +707,7 @@ export default function DashboardPage() {
                                 tabs={[
                                     { id: "projects", label: t("dashboard.projects.title"), icon: <FolderOpen className="h-4 w-4" />, count: projects.length },
                                     { id: "templates", label: t("dashboardV2.tabs.templates"), icon: <LayoutTemplate className="h-4 w-4" /> },
+                                    { id: "kiosks", label: t("kioskHub.tab.title"), icon: <MonitorPlay className="h-4 w-4" />, count: kiosks?.length },
                                     { id: "usage", label: t("dashboardV2.tabs.usage"), icon: <Gauge className="h-4 w-4" /> },
                                     { id: "guide", label: t("dashboardV2.tabs.guide"), icon: <PlayCircle className="h-4 w-4" />, count: guideNews > 0 ? guideNews : undefined },
                                 ]}
@@ -689,6 +728,11 @@ export default function DashboardPage() {
                             )
                         ) : null}
                         {dashTab === "templates" ? <div className="space-y-4">{presetCatalogView}</div> : null}
+                        {dashTab === "kiosks" ? (
+                            <KioskTab kiosks={kiosks} projects={projects}
+                                onOpen={(kiosk) => setKioskHub({ kioskId: kiosk.id, section: "info" })}
+                                onCreate={() => setKioskCreateOpen(true)} />
+                        ) : null}
                         {dashTab === "usage" ? <UsageDashboard token={token} /> : null}
                         {dashTab === "guide" ? (
                             <GuideTab onSeen={markGuideSeen} />
@@ -801,6 +845,33 @@ export default function DashboardPage() {
                     }}
                 />
             ) : null}
+
+            {uiBeta && token ? (
+                <KioskCreateDialog open={kioskCreateOpen} token={token} onOpenChange={setKioskCreateOpen}
+                    onCreated={(kiosk) => {
+                        setKiosks((list) => [...(list ?? []), kiosk]);
+                        setKioskCreateOpen(false);
+                        setKioskHub({ kioskId: kiosk.id, section: "info" });
+                    }} />
+            ) : null}
+            {(() => {
+                const kiosk = kioskHub ? kiosks?.find((item) => item.id === kioskHub.kioskId) : undefined;
+                return uiBeta && token && kioskHub && kiosk ? (
+                    <KioskHubDialog
+                        token={token}
+                        kiosk={kiosk}
+                        projects={projects}
+                        section={kioskHub.section}
+                        onSection={(section) => setKioskHub((current) => (current ? { ...current, section } : current))}
+                        onClose={() => setKioskHub(null)}
+                        onChanged={(updated) => setKiosks((list) => list?.map((item) => (item.id === updated.id ? updated : item)) ?? list)}
+                        onDeleted={(id) => {
+                            setKioskHub(null);
+                            setKiosks((list) => list?.filter((item) => item.id !== id) ?? list);
+                        }}
+                    />
+                ) : null;
+            })()}
 
             {/* Footer bar (classic only: the new interface shows the count on the Progetti tab) */}
             {uiBeta ? null : (
