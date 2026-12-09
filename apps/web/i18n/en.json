@@ -1750,7 +1750,59 @@
       "media": "Media",
       "dati": "Data",
       "analytics": "Analytics",
-      "brief": "Brief"
+      "brief": "Brief",
+      "seo": "SEO"
+    },
+    "seo": {
+      "renderFailed": "Saved, but the published site's metadata was not updated: try \"Update published metadata\".",
+      "savedLive": "Saved and applied to the published site.",
+      "rendered": "Published site metadata updated.",
+      "source": {
+        "override": "Chosen by you",
+        "model": "Written in the version",
+        "name": "Project name",
+        "heading": "Page heading",
+        "synopsis": "Project synopsis",
+        "content": "From the page content",
+        "none": "None",
+        "cover": "Featured image",
+        "thumbnail": "Version screenshot"
+      },
+      "preview": {
+        "title": "Google and social preview",
+        "unpublished": "Not published: the address is assigned at publication.",
+        "google": "Search result",
+        "social": "Social share",
+        "noAddress": "address assigned at publication",
+        "noDescription": "No description",
+        "noImage": "No image"
+      },
+      "indexing": {
+        "title": "Indexing",
+        "indexable": "Indexable",
+        "indexableHint": "Search engines may index the site at its canonical address.",
+        "noDomain": "This installation has no publication domain: no site is indexed for now.",
+        "canonical": "Canonical address",
+        "canonicalHint": "The one indexed address; the others point to it.",
+        "none": "none"
+      },
+      "meta": {
+        "title": "Metadata",
+        "hint": "Empty = computed by the platform",
+        "pageTitle": "Title",
+        "description": "Description",
+        "image": "Social image",
+        "pickImage": "Choose from media",
+        "automatic": "Automatic",
+        "language": "Language"
+      },
+      "live": {
+        "title": "Tags of the published site",
+        "notPublished": "The project is not published.",
+        "inSync": "The published site carries these tags.",
+        "outOfSync": "The published site carries different tags: update them.",
+        "rerender": "Update published metadata"
+      }
     },
     "loadError": "Could not load the data.",
     "saved": "Saved.",
@@ -2149,7 +2201,8 @@
       "brief": "Brief and style",
       "analytics": "Analytics",
       "media": "Media",
-      "costi": "Costs"
+      "costi": "Costs",
+      "seo": "SEO"
     },
     "openSite": "Open site ↗",
     "openSiteTitle": "Opens the published site in a new tab",

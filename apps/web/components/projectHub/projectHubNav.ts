@@ -4,8 +4,8 @@
  */
 
 // Order chosen by the owner (2026-12-01): what the project is, how it is briefed, what it collects,
-// how it is used, and its media last.
-export const HUB_TABS = ["info", "brief", "dati", "analytics", "media"] as const;
+// how it is used, and its media last. SEO of the published site (SEO_PUBLISHED_SITES.md) follows.
+export const HUB_TABS = ["info", "brief", "dati", "analytics", "media", "seo"] as const;
 /**
  * Sections only the new interface shows (UI_DESIGN_SYSTEM.md §7.1): "costi" is the one home of the
  * project's costs and request log. The classic tab bar keeps HUB_TABS.
