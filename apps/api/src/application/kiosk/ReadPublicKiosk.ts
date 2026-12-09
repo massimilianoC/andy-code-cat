@@ -51,6 +51,20 @@ export interface PublicKioskItem {
     project: Project;
     deployment: SiteDeployment;
     leaderboard: boolean;
+    /** The live version has a screenshot, published as the site's `og-image.jpg` (SEO head). */
+    hasScreenshot?: boolean;
+}
+
+/**
+ * A shelf card's picture, in the og:image order of the SEO head (application/seo/seoImage.ts): the
+ * owner's featured image, then the social image override, then the live version's screenshot, which
+ * publication copies into the site as `og-image.jpg`. Null when there is none.
+ */
+export function kioskItemCoverUrl(project: Pick<Project, "coverAssetId" | "seo">, hasScreenshot: boolean | undefined, publicUrl: string | null): string | null {
+    const assetId = project.coverAssetId ?? project.seo?.imageAssetId;
+    if (assetId) return `/p/media/${encodeURIComponent(assetId)}`;
+    if (hasScreenshot && publicUrl) return `${publicUrl.replace(/\/+$/, "")}/og-image.jpg`;
+    return null;
 }
 
 export interface ReadPublicKioskDependencies {
@@ -141,7 +155,7 @@ export class ReadPublicKiosk {
         if (!deployment || deployment.status !== "live" || deployment.isAdminBlocked || deployment.userId !== kiosk.ownerUserId) return null;
         const snapshot = await this.deps.snapshots.findById(project.id, deployment.snapshotId);
         const leaderboard = snapshot?.metadata?.artifactProfile?.capabilities.includes("leaderboard") ?? false;
-        return { project, deployment, leaderboard };
+        return { project, deployment, leaderboard, hasScreenshot: Boolean(snapshot?.thumbnailPath) };
     }
 
     /** The shelf in order: the kiosk's list, or every game of the owner, newest first. */
@@ -191,13 +205,13 @@ export class ReadPublicKiosk {
         return { slug: slug, title: kiosk.title, skin: kiosk.skin, experience: kioskExperience(kiosk), theme: { colors }, items };
     }
 
-    private toItemDto({ project, deployment, leaderboard }: PublicKioskItem, config: PublicSitesConfig): KioskPublicItemDto {
+    private toItemDto({ project, deployment, leaderboard, hasScreenshot }: PublicKioskItem, config: PublicSitesConfig): KioskPublicItemDto {
         return {
             projectId: project.id,
             title: project.name,
             synopsis: (project.siteMeta?.synopsis ?? "").slice(0, SYNOPSIS_MAX_CHARS),
             tags: (project.siteMeta?.tags ?? []).slice(0, TAGS_MAX),
-            coverUrl: project.coverAssetId ? `/p/media/${encodeURIComponent(project.coverAssetId)}` : null,
+            coverUrl: kioskItemCoverUrl(project, hasScreenshot, resolvePublicSiteUrl(deployment, config)),
             publicUrl: resolvePublicSiteUrl(deployment, config),
             leaderboard,
         };
