@@ -33,7 +33,16 @@ export interface UserRepository {
     create(input: CreateUserInput): Promise<User>;
     findByEmail(email: string): Promise<User | null>;
     findById(userId: string): Promise<User | null>;
-    updatePassword(userId: string, passwordHash: string, passwordPolicyVersion: number): Promise<User | null>;
+    /**
+     * Sets the password. `options.emailVerified` marks the address verified (a reset link proved the
+     * mailbox); `options.sessionsRevokedAt` refuses access tokens issued before it.
+     */
+    updatePassword(
+        userId: string,
+        passwordHash: string,
+        passwordPolicyVersion: number,
+        options?: { emailVerified?: boolean; sessionsRevokedAt?: Date },
+    ): Promise<User | null>;
     updateProfile(userId: string, input: UpdateUserProfileInput): Promise<User | null>;
     setPasswordPolicyVersion(userId: string, passwordPolicyVersion: number): Promise<User | null>;
     setBlocked(userId: string, isBlocked: boolean): Promise<void>;

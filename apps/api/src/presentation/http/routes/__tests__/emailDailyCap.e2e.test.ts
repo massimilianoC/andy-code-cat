@@ -3,7 +3,7 @@
  * the superadmin sets the cap through /v1/admin/config, the real outbox and day counter drain a
  * queue larger than the cap, two senders share it without overshooting, the next Europe/Rome day
  * sends what was held in priority order, and /v1/admin/emails/quota shows it all.
- * No kind is critical yet, so the test adds one to the contracts' list.
+ * The critical kind is an account e-mail (SERVICE_PLANS_AND_PAYMENTS.md SP1).
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -12,15 +12,6 @@ import jwt from "jsonwebtoken";
 import { ObjectId } from "mongodb";
 import type { Express } from "express";
 import type { EmailType } from "@andy-code-cat/contracts";
-
-vi.mock("@andy-code-cat/contracts", async (importOriginal) => {
-    const original = await importOriginal<typeof import("@andy-code-cat/contracts")>();
-    return {
-        ...original,
-        EMAIL_TYPES: [...original.EMAIL_TYPES, "test_security_code"],
-        EMAIL_TYPE_PRIORITY: { ...original.EMAIL_TYPE_PRIORITY, test_security_code: "critical" },
-    };
-});
 
 const ACCESS_SECRET = "test-access-secret-min-32-chars-!!xyz";
 process.env.NODE_ENV = "test";
@@ -34,7 +25,7 @@ const sign = (userId: string, roles: string[] = ["user"]) => jwt.sign({ sub: use
 let mongod: MongoMemoryServer;
 let app: Express;
 const admin = new ObjectId();
-const KIND = { critical: "test_security_code", transactional: "form_owner_notice", bulk: "cost_statement_closed" } as const;
+const KIND = { critical: "account_password_changed", transactional: "form_owner_notice", bulk: "cost_statement_closed" } as const;
 
 type Drainer = import("../../../../application/email/EmailOutbox").EmailOutboxDrainer;
 let outbox: import("../../../../infra/repositories/MongoEmailOutboxRepository").MongoEmailOutboxRepository;

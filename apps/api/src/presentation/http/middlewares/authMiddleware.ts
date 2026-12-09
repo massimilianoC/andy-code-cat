@@ -6,6 +6,16 @@ import type { RequestWithContext } from "../types";
 const userRepo = new MongoUserRepository();
 
 /**
+ * An access token issued in a second before the account's sessions were revoked (password reset
+ * or change) is refused. JWT `iat` has one-second resolution, so a token issued in the same second
+ * as the revocation (the sign-in right after it) stays valid.
+ */
+export function issuedBeforeRevocation(iat: number | undefined, revokedAt: Date | undefined): boolean {
+    if (!revokedAt || typeof iat !== "number") return false;
+    return iat < Math.floor(revokedAt.getTime() / 1000);
+}
+
+/**
  * Resolves the bearer token to an account that exists and is not blocked.
  *
  * Roles come from the account record, not from the token: a token carries the roles it was issued
@@ -34,6 +44,10 @@ export function authMiddleware(req: RequestWithContext, res: Response, next: Nex
         userRepo.findById(payload.sub).then(user => {
             if (!user || user.isBlocked) {
                 res.status(403).json({ error: "Account suspended" });
+                return;
+            }
+            if (issuedBeforeRevocation(payload.iat, user.sessionsRevokedAt)) {
+                res.status(401).json({ error: "Session revoked", code: "SESSION_REVOKED" });
                 return;
             }
             req.auth = { userId: payload.sub, roles: [...user.roles] };

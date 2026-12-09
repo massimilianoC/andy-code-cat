@@ -40,5 +40,10 @@ export interface User {
     llmPreferences?: UserLlmPreferences;
     /** Lifetime total tokens consumed via LLM calls (integer, accumulated). */
     tokensConsumedLifetime?: number;
+    /**
+     * Set when every session was revoked (password reset or change): an access token issued before
+     * this second is refused, so a stolen token does not outlive the reset by up to its TTL.
+     */
+    sessionsRevokedAt?: Date;
     createdAt: Date;
 }

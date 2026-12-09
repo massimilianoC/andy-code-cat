@@ -29,7 +29,9 @@ export class ChangePassword {
         const updatedUser = await this.userRepository.updatePassword(
             userId,
             await hashPassword(input.newPassword),
-            CURRENT_PASSWORD_POLICY_VERSION
+            CURRENT_PASSWORD_POLICY_VERSION,
+            // Every session ends, and so do the access tokens already issued to them.
+            { sessionsRevokedAt: new Date() }
         );
 
         if (!updatedUser) {

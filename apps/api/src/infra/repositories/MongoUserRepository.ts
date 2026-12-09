@@ -18,6 +18,7 @@ interface UserDocument {
     llmPreferences?: User["llmPreferences"];
     limits?: UserLimits;
     tokensConsumedLifetime?: number;
+    sessionsRevokedAt?: Date;
     createdAt: Date;
 }
 
@@ -35,6 +36,7 @@ function mapDocument(doc: UserDocument): User {
         limits: doc.limits,
         llmPreferences: doc.llmPreferences,
         tokensConsumedLifetime: doc.tokensConsumedLifetime,
+        ...(doc.sessionsRevokedAt ? { sessionsRevokedAt: doc.sessionsRevokedAt } : {}),
         createdAt: doc.createdAt
     };
 }
@@ -92,7 +94,12 @@ export class MongoUserRepository implements UserRepository {
         return doc ? mapDocument(doc) : null;
     }
 
-    async updatePassword(userId: string, passwordHash: string, passwordPolicyVersion: number): Promise<User | null> {
+    async updatePassword(
+        userId: string,
+        passwordHash: string,
+        passwordPolicyVersion: number,
+        options: { emailVerified?: boolean; sessionsRevokedAt?: Date } = {},
+    ): Promise<User | null> {
         const collection = await this.collection();
         const _id = new ObjectId(userId);
 
@@ -102,6 +109,8 @@ export class MongoUserRepository implements UserRepository {
                 $set: {
                     passwordHash,
                     passwordPolicyVersion,
+                    ...(options.emailVerified !== undefined ? { emailVerified: options.emailVerified } : {}),
+                    ...(options.sessionsRevokedAt ? { sessionsRevokedAt: options.sessionsRevokedAt } : {}),
                 }
             }
         );

@@ -48,6 +48,8 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
             col.createIndex({ createdAt: -1, _id: -1 }, { name: "email_outbox_newest" }),
             col.createIndex({ toHash: 1, createdAt: -1 }, { name: "email_outbox_recipient" }),
             col.createIndex({ status: 1, priorityRank: 1, createdAt: 1 }, { name: "email_outbox_priority" }),
+            col.createIndex({ ownerUserId: 1, type: 1, createdAt: -1 }, { name: "email_outbox_owner_type" }),
+            col.createIndex({ status: 1, secretExpiresAt: 1 }, { name: "email_outbox_secret_expiry", partialFilterExpression: { secretExpiresAt: { $exists: true } } }),
             backfillPriorityRanks(col),
         ]).catch((error: unknown) => {
             this.indexes = null;
@@ -74,6 +76,7 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
                 attempts: 0,
                 nextAttemptAt: now,
                 createdAt: now,
+                ...(item.secretExpiresAt ? { secretExpiresAt: item.secretExpiresAt } : {}),
             });
             return true;
         } catch (error) {
@@ -173,6 +176,34 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
             $set: { status: "failed", failedAt: now, lastErrorCode: error.code, lastError: error.message },
             $unset: { leaseUntil: "" },
         });
+        // A mail carrying a token or code keeps no body once given up: no manual retry, the user asks
+        // for a new one (SERVICE_PLANS_AND_PAYMENTS.md §2.1).
+        await col.updateOne(
+            { _id: id, secretExpiresAt: { $exists: true } } as Filter<EmailOutboxDocument>,
+            { $unset: { message: "" } },
+        );
+    }
+
+    async countForOwnerSince(type: EmailType, ownerUserId: string, since: Date): Promise<number> {
+        const col = await this.col();
+        return col.countDocuments({ ownerUserId, type, createdAt: { $gte: since } } as Filter<EmailOutboxDocument>);
+    }
+
+    async markExpired(id: string, now: Date): Promise<void> {
+        const col = await this.col();
+        await col.updateOne({ _id: id } as Filter<EmailOutboxDocument>, {
+            $set: { status: "expired", expiredAt: now },
+            $unset: { message: "", leaseUntil: "" },
+        });
+    }
+
+    async expireSecrets(now: Date): Promise<number> {
+        const col = await this.col();
+        const result = await col.updateMany(
+            { status: "queued", secretExpiresAt: { $lte: now } } as Filter<EmailOutboxDocument>,
+            { $set: { status: "expired", expiredAt: now }, $unset: { message: "", leaseUntil: "" } },
+        );
+        return result.modifiedCount;
     }
 
     async dropFailedBodies(before: Date): Promise<number> {

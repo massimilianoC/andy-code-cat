@@ -1,15 +1,17 @@
-import { CURRENT_PASSWORD_POLICY_VERSION } from "@andy-code-cat/contracts";
+import { ACCOUNT_ERROR_CODES, CURRENT_PASSWORD_POLICY_VERSION } from "@andy-code-cat/contracts";
 import { randomUUID } from "crypto";
 import { env } from "../../config";
 import type { SessionRepository } from "../../domain/repositories/SessionRepository";
 import type { UserRepository } from "../../domain/repositories/UserRepository";
 import { verifyRefreshToken, signAccessToken, signRefreshToken } from "../../infra/security/jwt";
 import { hashPassword, verifyPassword } from "../../infra/security/password";
+import { bypassOnlyEmailVerificationPolicy, type EmailVerificationPolicy } from "../auth/EmailVerificationPolicy";
 
 export class RefreshSession {
     constructor(
         private readonly sessionRepository: SessionRepository,
-        private readonly userRepository: UserRepository
+        private readonly userRepository: UserRepository,
+        private readonly verificationPolicy: EmailVerificationPolicy = bypassOnlyEmailVerificationPolicy(env.authBypassEmailVerification),
     ) { }
 
     async execute(rawRefreshToken: string, metadata?: { ip?: string; userAgent?: string }) {
@@ -47,10 +49,10 @@ export class RefreshSession {
 
         const user = await this.userRepository.findById(userId);
         if (!user || user.isBlocked) {
-            throw Object.assign(new Error("Account suspended"), { statusCode: 403 });
+            throw Object.assign(new Error("Account suspended"), { statusCode: 403, code: ACCOUNT_ERROR_CODES.accountSuspended });
         }
-        if (!user.emailVerified && !env.authBypassEmailVerification) {
-            throw Object.assign(new Error("Email not verified"), { statusCode: 403 });
+        if (!user.emailVerified && await this.verificationPolicy.isRequired()) {
+            throw Object.assign(new Error("Email not verified"), { statusCode: 403, code: ACCOUNT_ERROR_CODES.emailNotVerified });
         }
 
         const nextTokenId = randomUUID();

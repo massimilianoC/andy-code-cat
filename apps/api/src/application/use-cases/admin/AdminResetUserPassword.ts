@@ -28,6 +28,8 @@ export class AdminResetUserPassword {
             targetUserId,
             await hashPassword(input.newPassword),
             passwordPolicyVersion,
+            // The sessions end, and so do the access tokens already issued to them.
+            { sessionsRevokedAt: new Date() },
         );
 
         if (!updated) {

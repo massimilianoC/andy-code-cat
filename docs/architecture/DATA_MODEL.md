@@ -13,8 +13,9 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 
 | Collection | Repository | Holds | Reference |
 | --- | --- | --- | --- |
-| `users` | `MongoUserRepository` | accounts, roles, verification | `docs/security/SECURITY_BASELINE.md` |
+| `users` | `MongoUserRepository` | accounts, roles, verification, `sessionsRevokedAt` | `docs/security/SECURITY_BASELINE.md` |
 | `sessions` | `MongoSessionRepository` | refresh-token sessions | `docs/guides/AUTH_HARDENING.md` |
+| `auth_tokens` | `MongoAuthTokenRepository` | single-use e-mail verification and password-reset tokens, sha256 only, TTL on expiry | `docs/specs/SERVICE_PLANS_AND_PAYMENTS.md` §2 |
 | `user_preferences` | `MongoUserPreferencesRepository` | per-user UI and model preferences | — |
 | `user_style_profiles` | `MongoUserStyleProfileRepository` | the user's style profile | `docs/specs/ONBOARDING_AND_STYLE_PROFILING_SPEC.md` |
 | `user_templates` | `MongoUserTemplateRepository` | templates saved by a user | — |

@@ -24,6 +24,8 @@ function outbox(items: EmailOutboxItem[]) {
             dropFailedBodies: async () => 0,
             markSent: async (id: string, messageId?: string) => { log.push(["sent", id, messageId]); },
             markFailed: async (id: string, error: { code: string }, retryAt: Date | null) => { log.push(["failed", id, error.code, retryAt]); },
+            markExpired: async (id: string) => { log.push(["expired", id]); },
+            expireSecrets: async () => 0,
         },
     };
 }
@@ -62,6 +64,39 @@ describe("EmailOutboxDrainer", () => {
         const empty = outbox([item(1, false)]);
         await new EmailOutboxDrainer({ ...underCap, outbox: empty.repo, sender: { send: async () => ({}) }, now: () => now }).tick();
         expect(empty.log).toEqual([["failed", "e-1", "NO_BODY", null]]);
+    });
+});
+
+describe("EmailOutboxDrainer and mails that carry a secret", () => {
+    const secretItem = (expiresAt: Date): EmailOutboxItem => ({ ...item(1), type: "account_password_reset", secretExpiresAt: expiresAt });
+
+    it("sends a token mail while its token is valid", async () => {
+        const { log, repo } = outbox([secretItem(new Date(now.getTime() + 60_000))]);
+        await new EmailOutboxDrainer({ ...underCap, outbox: repo, sender: { send: async () => ({ messageId: "<m@x>" }) }, now: () => now }).tick();
+        expect(log).toEqual([["sent", "e-1", "<m@x>"]]);
+    });
+
+    it("marks a token mail expired instead of sending a dead link, without taking a slot", async () => {
+        const { log, repo } = outbox([secretItem(now)]);
+        let handedOver = 0;
+        let reserved = 0;
+        const dailySends = { ...underCap.dailySends, reserve: async () => { reserved += 1; return true; } };
+        await new EmailOutboxDrainer({ ...underCap, dailySends, outbox: repo, sender: { send: async () => { handedOver += 1; return {}; } }, now: () => now }).tick();
+        expect(log).toEqual([["expired", "e-1"]]);
+        expect(handedOver).toBe(0);
+        expect(reserved).toBe(0);
+    });
+
+    it("expires the queued token mails at every tick", async () => {
+        let expiredAt: Date | undefined;
+        const { repo } = outbox([]);
+        await new EmailOutboxDrainer({
+            ...underCap,
+            outbox: { ...repo, expireSecrets: async (at: Date) => { expiredAt = at; return 2; } },
+            sender: { send: async () => ({}) },
+            now: () => now,
+        }).tick();
+        expect(expiredAt).toEqual(now);
     });
 });
 

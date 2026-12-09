@@ -7,7 +7,14 @@ import { z } from "zod";
  * enum, the DTO and the priority map below all read this list, and `EMAIL_TYPE_PRIORITY` does not
  * compile (and its test fails) until the new kind has a priority.
  */
-export const EMAIL_TYPES = ["form_owner_notice", "cost_statement_closed"] as const;
+export const EMAIL_TYPES = [
+    "form_owner_notice",
+    "cost_statement_closed",
+    "account_verify_email",
+    "account_signup_existing",
+    "account_password_reset",
+    "account_password_changed",
+] as const;
 export type EmailType = (typeof EMAIL_TYPES)[number];
 
 /**
@@ -24,6 +31,14 @@ export const EMAIL_TYPE_PRIORITY: Record<EmailType, EmailPriority> = {
     form_owner_notice: "transactional",
     /** The monthly cost statement link (MONTHLY_BILLING_SPEC.md B1). */
     cost_statement_closed: "bulk",
+    /** The sign-up verification link (SERVICE_PLANS_AND_PAYMENTS.md §2.2); carries a token. */
+    account_verify_email: "critical",
+    /** "Someone tried to register with this address": sent instead of revealing the account (§2.2). */
+    account_signup_existing: "critical",
+    /** The password-reset link (§2.3); carries a token. */
+    account_password_reset: "critical",
+    /** Notice that the password was reset and every session closed (§2.3). */
+    account_password_changed: "critical",
 };
 
 /** Messages handed to the transport per Europe/Rome day when the superadmin set none (or 0). */
@@ -71,8 +86,16 @@ export interface EmailDailyQuotaDto {
  * status, provider code. Never a message body. Searched with a POST body so an address never
  * appears in a URL.
  */
+/**
+ * States of an outbox item. `expired`: a mail carrying a token or code that was not handed to the
+ * transport before its token expired (e.g. deferred by the daily cap); its body is gone and it is
+ * never sent (SERVICE_PLANS_AND_PAYMENTS.md §2.1).
+ */
+export const EMAIL_STATUSES = ["queued", "sending", "sent", "failed", "expired"] as const;
+export type EmailStatusDto = (typeof EMAIL_STATUSES)[number];
+
 export const emailLogSearchSchema = z.object({
-    status: z.enum(["queued", "sending", "sent", "failed"]).optional(),
+    status: z.enum(EMAIL_STATUSES).optional(),
     type: z.enum(EMAIL_TYPES).optional(),
     projectId: z.string().regex(/^[a-f0-9]{24}$/).optional(),
     from: z.string().datetime({ offset: true }).optional(),
@@ -89,7 +112,7 @@ export type EmailLogSearchInput = z.infer<typeof emailLogSearchSchema>;
 export interface EmailLogEntryDto {
     id: string;
     type: EmailType;
-    status: "queued" | "sending" | "sent" | "failed";
+    status: EmailStatusDto;
     ownerUserId: string;
     projectId?: string;
     toMasked: string;
