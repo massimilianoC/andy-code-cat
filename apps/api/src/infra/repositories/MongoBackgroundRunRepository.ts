@@ -63,7 +63,6 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
         await col.createIndex({ status: 1, priority: 1, createdAt: 1 }, { name: "claim_priority_order" });
         await col.createIndex({ userId: 1, projectId: 1, "input.turn.request.conversationId": 1, status: 1 }, { name: "active_turn" });
         await col.createIndex({ userId: 1, createdAt: -1 }, { name: "owner_recent" });
-        await col.createIndex({ userId: 1, "origin.editorUserId": 1, createdAt: -1 }, { name: "kiosk_author_recent", partialFilterExpression: { origin: { $exists: true } } });
         await col.createIndex({ "lease.expiresAt": 1 }, { name: "lease_expiry" });
         const results = await this.results();
         await results.createIndex({ expiresAt: 1 }, { name: "turn_result_expiry", expireAfterSeconds: 0 });
@@ -79,7 +78,13 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
             priority: PRIORITY[input.kind],
             userId: input.userId,
             projectId: input.projectId,
-            ...(input.origin ? { origin: { kioskId: input.origin.kioskId, editorUserId: input.origin.editorUserId } } : {}),
+            ...(input.origin ? {
+                origin: {
+                    kioskId: input.origin.kioskId,
+                    ...(input.origin.editorUserId ? { editorUserId: input.origin.editorUserId } : {}),
+                    ...(input.origin.guest ? { guest: true as const } : {}),
+                },
+            } : {}),
             status: "queued",
             input: input.input,
             outputs: {},
@@ -99,13 +104,6 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
         const col = await this.col();
         const doc = await col.findOne({ _id: id, userId } as Filter<BackgroundRunDocument>);
         return doc ? toEntity(doc) : null;
-    }
-
-    async listByKioskAuthor(ownerUserId: string, editorUserId: string, since: Date, limit: number): Promise<BackgroundRun[]> {
-        const col = await this.col();
-        const docs = await col.find({ userId: ownerUserId, "origin.editorUserId": editorUserId, createdAt: { $gte: since } } as Filter<BackgroundRunDocument>)
-            .sort({ createdAt: -1 }).limit(limit).toArray();
-        return docs.map(toEntity);
     }
 
     async listForUser(userId: string, limit: number): Promise<BackgroundRun[]> {

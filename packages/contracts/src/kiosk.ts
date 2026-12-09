@@ -2,7 +2,7 @@ import { z } from "zod";
 import { customSlugSchema } from "./publish";
 import { LEADERBOARD_PLAYER_MAX_CHARS, leaderboardBoardIdSchema, LEADERBOARD_DEFAULT_BOARD_ID, LEADERBOARD_MAX_SCORE } from "./leaderboard";
 import { BACKGROUND_RUN_PROMPT_MAX_CHARS, BACKGROUND_RUN_PROMPT_MIN_CHARS } from "./backgroundRun";
-import { generatorConfigSchema, type GeneratorConfig } from "./generator";
+import { GENERATOR_EXTRA_MAX_CHARS, GENERATOR_MAX_WHEELS, generatorConfigSchema, type GeneratorConfig } from "./generator";
 
 /**
  * Kiosk — a curated shelf of published artifacts with an address and three roles
@@ -131,6 +131,100 @@ export function kioskSettingsOf(stored: unknown, base: KioskSettings = DEFAULT_K
         }
     }
     return out as KioskSettings;
+}
+
+// ── Guest creation (KIOSK_MODE.md §12.6 K4, §12.7) ──────────────────────────────────────────────
+//
+// A guest of a kiosk whose access is "guests" creates at the owner's expense: Sorprendimi (Andy's
+// proposal) and the run start are anonymous, paid calls, so their bodies are small, strict and
+// bounded here, and the caps (monthly count, monthly spending) are the kiosk's.
+
+/** Body cap of the guest creation routes: a prompt of the generator plus the brief, with room. */
+export const KIOSK_GUEST_BODY_MAX_BYTES = 16 * 1024;
+/** A guest's run prompt: the generator's lines and a brief of ≤ 600 characters fit with room. */
+export const KIOSK_GUEST_PROMPT_MAX_CHARS = 6000;
+/** A signed ticket (`payload.signature`, base64url): reuse of a proposal's draft, a run's progress. */
+export const KIOSK_GUEST_TICKET_MAX_CHARS = 512;
+
+const guestKeySchema = z.string().regex(/^[a-z][a-zA-Z0-9_-]{0,31}$/);
+const guestTicketSchema = z.string().min(16).max(KIOSK_GUEST_TICKET_MAX_CHARS).regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
+const guestLanguageSchema = z.string().min(2).max(10).regex(/^[A-Za-z-]+$/);
+/** The honeypot: a field no person fills; filled, the request is answered and nothing is done. */
+const guestHoneypotSchema = z.string().max(200).optional();
+
+/**
+ * Sorprendimi for a guest: the drawn option of each reel and the guest's own text (the seed). The
+ * server builds the proposal's request from the kiosk's generator (generatorProposalPrompt), so a
+ * guest never sends a prompt here. `proposalTicket` (from an earlier proposal) reuses its draft.
+ */
+export const kioskGuestProposalSchema = z.object({
+    values: z.record(guestKeySchema, guestKeySchema)
+        .refine((values) => Object.keys(values).length <= GENERATOR_MAX_WHEELS, "Too many reels"),
+    seed: z.string().max(GENERATOR_EXTRA_MAX_CHARS).default(""),
+    uiLanguage: guestLanguageSchema.optional(),
+    proposalTicket: guestTicketSchema.optional(),
+    hp: guestHoneypotSchema,
+}).strict();
+export type KioskGuestProposalInput = z.input<typeof kioskGuestProposalSchema>;
+
+/**
+ * A guest's run: the composer's prompt (composerRun over the kiosk's generator), the preset its
+ * format row pins (one of the generator's), and the ticket of the proposal whose draft it uses.
+ */
+export const kioskGuestRunSchema = z.object({
+    prompt: z.string().trim().min(BACKGROUND_RUN_PROMPT_MIN_CHARS).max(KIOSK_GUEST_PROMPT_MAX_CHARS),
+    presetId: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{0,59}$/).optional(),
+    uiLanguage: guestLanguageSchema.optional(),
+    proposalTicket: guestTicketSchema.optional(),
+    hp: guestHoneypotSchema,
+}).strict();
+export type KioskGuestRunInput = z.input<typeof kioskGuestRunSchema>;
+
+export const KIOSK_GUEST_ERROR_CODES = [
+    /** The kiosk does not let guests create now (access, the create function, paused). */
+    "KIOSK_GUEST_CREATION_OFF",
+    /** Sorprendimi is switched off on this kiosk. */
+    "KIOSK_GUEST_SURPRISE_OFF",
+    "KIOSK_GUEST_QUOTA_REACHED",
+    "KIOSK_GUEST_SPEND_CAP_REACHED",
+    "KIOSK_GUEST_PRESET_REFUSED",
+    "KIOSK_GUEST_TICKET_INVALID",
+    "KIOSK_GUEST_INVALID",
+    "KIOSK_GUEST_TOO_LARGE",
+    "KIOSK_GUEST_UNSUPPORTED_MEDIA_TYPE",
+    "KIOSK_GUEST_PROPOSAL_FAILED",
+    "KIOSK_GUEST_RUN_NOT_FOUND",
+    /** The owner's runs in flight are at their limit: a guest may try again later. */
+    "KIOSK_GUEST_BUSY",
+] as const;
+export type KioskGuestErrorCode = (typeof KIOSK_GUEST_ERROR_CODES)[number];
+
+/** Andy's proposal for a guest, and the ticket that lets the run use its draft (short-lived). */
+export interface KioskGuestProposalDto {
+    title: string;
+    summary: string;
+    ticket: string;
+}
+
+/** A guest's run as started: what the guest's progress view reads it by. */
+export interface KioskGuestRunDto {
+    runId: string;
+    /** Signed, bound to this run and kiosk: the only key to its progress. */
+    ticket: string;
+    /** Publish mode "approve": the item waits for the owner before it reaches the shelf. */
+    awaitsApproval: boolean;
+}
+
+/** working: being made · awaitingApproval: done, the owner approves it · ready: on the shelf once published · failed. */
+export const KIOSK_GUEST_RUN_PHASES = ["working", "awaitingApproval", "ready", "failed"] as const;
+export type KioskGuestRunPhase = (typeof KIOSK_GUEST_RUN_PHASES)[number];
+
+/** The state of a guest's run: never the prompt, the costs or the owner's data. */
+export interface KioskGuestRunStateDto {
+    runId: string;
+    phase: KioskGuestRunPhase;
+    /** The item's name once the brief has named it. */
+    title?: string;
 }
 
 /** Path of a kiosk on the app origin. The third-level address comes later (§6 step B). */

@@ -62,6 +62,8 @@ function scopeMatch(scope: CostScope): Document {
     if (scope.userId) match.userId = scope.userId;
     if (scope.projectId) match.projectId = scope.projectId;
     if (scope.promptExecutionLogId) match["sourceRef.promptExecutionLogId"] = scope.promptExecutionLogId;
+    if (scope.kioskId) match.kioskId = scope.kioskId;
+    if (scope.since) match.createdAt = { $gte: scope.since };
     return match;
 }
 

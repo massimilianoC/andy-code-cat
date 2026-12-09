@@ -28,6 +28,10 @@ interface KioskProjectDocument {
         pendingItemIds?: string[];
         /** The id of the old `kiosks` record it was moved from (migration only). */
         legacyId?: string;
+        /** Guest creations taken in `month` (UTC "YYYY-MM"); another month reads as zero. */
+        guestUsage?: { month: string; creations: number };
+        /** Draft projects of guests' proposals, kept until a run takes them or they expire. */
+        guestDrafts?: Array<{ projectId: string; expiresAt: Date }>;
         status: KioskStatus;
         skin: KioskSkin;
         brand: "owner";
@@ -214,5 +218,78 @@ export class MongoKioskRepository implements KioskRepository {
     async deleteByOwner(ownerUserId: string): Promise<number> {
         if (!ObjectId.isValid(ownerUserId)) return 0;
         return (await (await this.col()).deleteMany({ ...KIOSK_PROJECT, ownerUserId: new ObjectId(ownerUserId) })).deletedCount;
+    }
+
+    // ── Guest creation ────────────────────────────────────────────────────────────────────────
+
+    async reserveGuestCreation(kioskId: string, month: string, limit: number): Promise<boolean> {
+        const filter = kioskFilter(kioskId);
+        if (!filter || limit <= 0) return false;
+        const col = await this.col();
+        // A new month starts from zero. Only a usage still on another month is reset, so a reset can
+        // never undo a unit taken in this month.
+        await col.updateOne({ ...filter, "kiosk.guestUsage.month": { $ne: month } }, { $set: { "kiosk.guestUsage": { month, creations: 0 } } });
+        const result = await col.updateOne(
+            { ...filter, "kiosk.guestUsage.month": month, "kiosk.guestUsage.creations": { $lt: limit } },
+            { $inc: { "kiosk.guestUsage.creations": 1 } },
+        );
+        return result.modifiedCount === 1;
+    }
+
+    async releaseGuestCreation(kioskId: string, month: string): Promise<void> {
+        const filter = kioskFilter(kioskId);
+        if (!filter) return;
+        await (await this.col()).updateOne(
+            { ...filter, "kiosk.guestUsage.month": month, "kiosk.guestUsage.creations": { $gt: 0 } },
+            { $inc: { "kiosk.guestUsage.creations": -1 } },
+        );
+    }
+
+    async appendPendingItem(id: string, ownerUserId: string, projectId: string, maxItems: number): Promise<boolean> {
+        const filter = kioskFilter(id, ownerUserId);
+        if (!filter) return false;
+        const result = await (await this.col()).updateOne(
+            {
+                ...filter,
+                "kiosk.pendingItemIds": { $ne: projectId },
+                $expr: { $lt: [{ $size: { $ifNull: ["$kiosk.pendingItemIds", []] } }, maxItems] },
+            },
+            { $push: { "kiosk.pendingItemIds": projectId }, $set: { "kiosk.updatedAt": new Date() } } as UpdateFilter<KioskProjectDocument>,
+        );
+        return result.modifiedCount === 1;
+    }
+
+    async addGuestDraft(kioskId: string, projectId: string, expiresAt: Date): Promise<void> {
+        const filter = kioskFilter(kioskId);
+        if (!filter) return;
+        await (await this.col()).updateOne(filter, { $push: { "kiosk.guestDrafts": { projectId, expiresAt } } } as UpdateFilter<KioskProjectDocument>);
+    }
+
+    async takeGuestDraft(kioskId: string, projectId: string, now: Date): Promise<boolean> {
+        const filter = kioskFilter(kioskId);
+        if (!filter) return false;
+        const result = await (await this.col()).updateOne(
+            { ...filter, "kiosk.guestDrafts": { $elemMatch: { projectId, expiresAt: { $gt: now } } } },
+            { $pull: { "kiosk.guestDrafts": { projectId } } } as UpdateFilter<KioskProjectDocument>,
+        );
+        return result.modifiedCount === 1;
+    }
+
+    async takeExpiredGuestDrafts(kioskId: string, now: Date): Promise<string[]> {
+        const filter = kioskFilter(kioskId);
+        if (!filter) return [];
+        const col = await this.col();
+        const doc = await col.findOne(filter, { projection: { "kiosk.guestDrafts": 1 } });
+        const expired = (doc?.kiosk.guestDrafts ?? []).filter((draft) => draft.expiresAt <= now).map((draft) => draft.projectId);
+        const taken: string[] = [];
+        // One pull per draft: a concurrent sweep that took it first leaves nothing to pull here.
+        for (const projectId of new Set(expired)) {
+            const result = await col.updateOne(
+                { ...filter, "kiosk.guestDrafts": { $elemMatch: { projectId, expiresAt: { $lte: now } } } },
+                { $pull: { "kiosk.guestDrafts": { projectId } } } as UpdateFilter<KioskProjectDocument>,
+            );
+            if (result.modifiedCount === 1) taken.push(projectId);
+        }
+        return taken;
     }
 }

@@ -376,19 +376,15 @@ describe("kiosks", () => {
             expect((await request(app).get("/v1/users/me/kiosk-editors").set(auth(stranger))).body.editors).toEqual([]);
         });
 
-        it("tells each visitor their role on the kiosk", async () => {
-            const asEditor = await request(app).get("/v1/kiosks/fiera-2026/viewer").set(auth(editor));
-            expect(asEditor.body.viewer).toMatchObject({ role: "editor", quota: { creations: { used: 0, limit: 3 }, improvements: { used: 0, limit: 0 } }, runs: [] });
-            expect((await request(app).get("/v1/kiosks/fiera-2026/viewer").set(auth(owner))).body.viewer).toMatchObject({ role: "owner", runs: [] });
-            expect((await request(app).get("/v1/kiosks/fiera-2026/viewer").set(auth(stranger))).body.viewer).toEqual({ role: "guest", runs: [] });
-            expect((await request(app).get("/v1/kiosks/fiera-2026/viewer")).status).toBe(401);
-        });
-
-        it("refuses a run from someone who is not an editor, before anything starts", async () => {
-            const res = await request(app).post("/v1/kiosks/fiera-2026/runs").set(auth(stranger)).send({ prompt: "Un platform con un gatto astronauta" });
-            expect(res.status).toBe(403);
-            expect(res.body.code).toBe("KIOSK_NOT_EDITOR");
+        it("no longer starts runs for editors: the viewer and runs routes are retired (KIOSK_MODE §12.1.9)", async () => {
+            for (const who of [editor, owner]) {
+                expect((await request(app).get("/v1/kiosks/fiera-2026/viewer").set(auth(who))).status).toBeGreaterThanOrEqual(400);
+                // Unrouted: refused by whichever later middleware answers first (404 or 403), never started.
+                expect((await request(app).post("/v1/kiosks/fiera-2026/runs").set(auth(who)).send({ prompt: "Un platform con un gatto astronauta" })).status).toBeGreaterThanOrEqual(400);
+            }
             expect(await (await db()).collection("background_runs").countDocuments({})).toBe(0);
+            // The grants themselves are kept as they were.
+            expect(await (await db()).collection("kiosk_editors").countDocuments({})).toBe(1);
         });
 
         it("removes an editor", async () => {

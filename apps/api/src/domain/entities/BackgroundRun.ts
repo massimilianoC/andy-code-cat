@@ -123,14 +123,17 @@ export interface BackgroundRunError {
 }
 
 /**
- * Where a run was started from, when not by its owner in person: a kiosk editor's run is the
- * owner's run (`userId` = owner, one ledger) with the kiosk and the editor recorded here, so the
- * editor's monthly count and the run's author stay knowable (docs/specs/KIOSK_MODE.md §4, §5).
+ * Where a run was started from, when it ran for a kiosk: a kiosk run is the owner's run
+ * (`userId` = owner, one ledger) with the kiosk recorded here, so its costs carry the kiosk and the
+ * run's author stays knowable (docs/specs/KIOSK_MODE.md §5, §12.6).
  */
 export interface BackgroundRunOrigin {
     kioskId: string;
-    /** The account that asked for the run: an editor, or the owner using their own kiosk. */
-    editorUserId: string;
+    /** The signed-in account that asked for the run: the owner creating in their own kiosk (or, on
+     *  runs stored before 2026-12-09, an editor). Absent for a guest. */
+    editorUserId?: string;
+    /** Started by an anonymous guest of the kiosk (access "guests"), within the kiosk's caps. */
+    guest?: true;
 }
 
 export interface BackgroundRun {
