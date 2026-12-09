@@ -622,5 +622,69 @@ describe("background run — the Vibe flow carried by the worker", () => {
             expect(generation?.system).toContain("Gioca col forno di Gigi");
             expect(generation?.system).toContain("Il pane di quartiere dal 1952");
         }, 120_000);
+
+        // Sorprendimi in a kiosk (owner report 2026-12-09): a kiosk guided by a social cooperative's
+        // site proposed an unrelated idea. The proposal reads the kiosk's guidelines through the one
+        // resolver, for the owner (the prefill, with the kiosk as guide) and for a guest (the kiosk's
+        // draft), with the guide's concept and the rule that keeps the idea in its world.
+        it("Sorprendimi in a kiosk with a guide project: the proposal carries the inherited brief, for the owner and for a guest", async () => {
+            const { buildCanonicalGenerationBrief } = await import("../../prompting/buildCanonicalGenerationBrief");
+            const { PROPOSAL_GUIDELINES_RULE } = await import("../../use-cases/VibePrefill");
+            const caffe = await request(app).post("/v1/projects").set("Authorization", auth()).send({ name: "Caffè Solidale" });
+            const caffeId = caffe.body.project.id as string;
+            // A guide made with Vibe: its moodboard holds the structured brief of its own site, as the
+            // Vibe flow writes it (longer than the Hub's 500-character field, so stored directly).
+            const brief = buildCanonicalGenerationBrief({
+                businessName: "Caffè Solidale",
+                presetId: "landing",
+                primaryGoal: "Raccogliere prenotazioni per il pranzo sospeso",
+                projectSummary: "Un caffè di quartiere gestito da una cooperativa sociale, con uno sportello di aiuto solidale",
+                audience: "Abitanti del quartiere e volontari",
+                visualDirection: "Acquerelli caldi, carta riciclata",
+                primaryCta: "Prenota un pranzo sospeso",
+            } as never).content;
+            expect((await request(app).put(`/v1/projects/${caffeId}/moodboard`).set("Authorization", auth()).set("x-project-id", caffeId).send({ projectBrief: "x" })).status).toBe(200);
+            await (await getDb()).collection("project_moodboards").updateOne({ projectId: caffeId }, { $set: { projectBrief: brief } });
+            const created = await request(app).post("/v1/users/me/kiosks").set("Authorization", auth()).send({ slug: "sala-caffe", title: "Sala del caffè" });
+            const kioskId = created.body.kiosk.id as string;
+            expect((await request(app).patch(`/v1/users/me/kiosks/${kioskId}`).set("Authorization", auth())
+                .send({ guideProjectId: caffeId, settings: { access: "guests", functions: ["create", "surprise"] } })).status).toBe(200);
+
+            const systems: string[] = [];
+            const spy = stubProvider();
+            const stubbed = spy.getMockImplementation()!;
+            spy.mockImplementation(async (input: unknown, init?: unknown) => {
+                const raw = String((init as RequestInit | undefined)?.body ?? "");
+                if (raw.includes("pianeti")) {
+                    const body = JSON.parse(raw) as { messages: Array<{ role: string; content: string }> };
+                    systems.push(body.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n"));
+                }
+                return stubbed(input as never, init as never);
+            });
+            const expectInherited = (system: string | undefined) => {
+                expect(system).toContain('## GUIDELINES (from the guide project "Sala del caffè")');
+                expect(system).toContain("Brand: Caffè Solidale");
+                expect(system).toContain("cooperativa sociale, con uno sportello di aiuto solidale");
+                expect(system).toContain("Abitanti del quartiere e volontari");
+                expect(system).toContain(PROPOSAL_GUIDELINES_RULE);
+                // The guide's own site stays there: its goal and its call to action.
+                expect(system).not.toMatch(/pranzo sospeso/i);
+            };
+
+            // The owner, inside the kiosk (/k/{slug}): the prefill's proposal with the kiosk as guide.
+            const owned = await request(app).post("/v1/vibecore/prefill").set("Authorization", auth())
+                .send({ prompt: "Un gioco tra i pianeti", generationMode: "auto", uiLanguage: "it", variant: "proposal", parentProjectId: kioskId });
+            expect(owned.status, JSON.stringify(owned.body)).toBe(200);
+            expect((await (await getDb()).collection("projects").findOne({ _id: new ObjectId(owned.body.projectId) }))?.parentProjectId).toBe(kioskId);
+            expectInherited(systems.at(-1));
+
+            // A guest: the kiosk's generator composes the request; the draft has the kiosk as guide.
+            const before = systems.length;
+            const guest = await request(app).post("/v1/kiosks/sala-caffe/guest-proposals").set("Origin", "http://127.0.0.1")
+                .send({ values: {}, seed: "un gioco tra i pianeti", uiLanguage: "it" });
+            expect(guest.status, JSON.stringify(guest.body)).toBe(200);
+            expect(systems.length).toBe(before + 1);
+            expectInherited(systems.at(-1));
+        }, 120_000);
     });
 });

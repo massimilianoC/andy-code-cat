@@ -133,6 +133,14 @@ in (composer, dock, side panel, cards) use `border-strong`; secondary text is ne
 
 Rules: status colors are used as **text + 12 % tinted background** (pill), never as large fills.
 
+Form controls: Tailwind's preflight is off (`tailwind.config.ts`), so a raw `<textarea>` or a
+`<button>` keeps the browser's own text colour (dark), border style and font unless it names them.
+A control written without `components/ui` states `text-foreground`, `placeholder:text-muted-foreground`,
+`border-solid` and `font-sans` (the GeneratorComposer's brief read as dark text on the dark field
+until 2026-12-09; `components/generator/__tests__/GeneratorComposer.test.tsx`). Small hints on a card
+use `text-muted-strong`; a primary-hued text line uses `text-accent` (`text-primary` is below 4.5:1 on
+`bg-card` at caption size).
+
 ### 4.1b Section accents (from the Project Hub)
 
 Every navigable section has a fixed accent used **only** for its icon tile (24 px rounded square,

@@ -759,4 +759,69 @@ describe("kiosk guests", () => {
             expect(outside.kioskId).toBeUndefined();
         });
     });
+
+    // "In sviluppo" (KIOSK_MODE.md §11, owner report 2026-12-09): the owner sees on the shelf what
+    // they are developing in the kiosk; guests and other accounts never do.
+    describe("the owner's work in progress", () => {
+        let labId: string;
+        const wipDraft = new ObjectId().toHexString();      // created in the kiosk, a version, never published
+        const wipUpdate = new ObjectId().toHexString();     // on the shelf, published, a newer version since
+        const published = new ObjectId().toHexString();     // created in the kiosk, its version is live
+        const queued = new ObjectId().toHexString();        // a guest creation waiting for approval
+        const writing = new ObjectId().toHexString();       // created in the kiosk, no version yet
+        const elsewhere = new ObjectId().toHexString();     // another kiosk's, a version, never published
+
+        beforeAll(async () => {
+            const repo = await kiosks();
+            const lab = await repo.create({ ownerUserId: owner.toHexString(), slug: "laboratorio", title: "Laboratorio" });
+            labId = lab.id;
+            const now = new Date();
+            const later = new Date(now.getTime() + 60_000);
+            await (await db()).collection("projects").insertMany([
+                { _id: new ObjectId(wipDraft), ownerUserId: owner, name: "Bozza nel kiosk", presetId: "videogame", parentProjectId: labId, coverAssetId: "asset-cover", siteMeta: { synopsis: "Ancora in prova.", tags: [], source: "brief", updatedAt: now }, createdAt: now },
+                { _id: new ObjectId(wipUpdate), ownerUserId: owner, name: "Nuova versione", presetId: "videogame", createdAt: now },
+                { _id: new ObjectId(published), ownerUserId: owner, name: "Già pubblicato", presetId: "videogame", parentProjectId: labId, createdAt: now },
+                { _id: new ObjectId(queued), ownerUserId: owner, name: "In attesa", presetId: "videogame", parentProjectId: labId, createdAt: now },
+                { _id: new ObjectId(writing), ownerUserId: owner, name: "Vibe draft — Laboratorio", parentProjectId: labId, createdAt: now },
+                { _id: new ObjectId(elsewhere), ownerUserId: owner, name: "Di un altro kiosk", presetId: "videogame", parentProjectId: salaId, createdAt: now },
+            ]);
+            await activeVersion(wipDraft);
+            await activeVersion(queued);
+            await activeVersion(elsewhere);
+            await publish(published, "ll11mm22", ["arcade"], now);
+            await publish(wipUpdate, "nn33pp44", ["arcade"], now);
+            // A newer version of the published one, not published yet.
+            const snapshots = (await db()).collection("preview_snapshots");
+            await snapshots.updateOne({ _id: "snap-nn33pp44" as never }, { $set: { isActive: false } });
+            await snapshots.insertOne({ _id: "snap-nn33pp44-v2" as never, projectId: wipUpdate, conversationId: "c1", isActive: true, artifacts: { html: "<main>v2</main>", css: "", js: "" }, createdAt: later });
+            await repo.update(labId, owner.toHexString(), { itemIds: [wipUpdate, published] });
+            await (await db()).collection("projects").updateOne({ _id: new ObjectId(labId) }, { $set: { "kiosk.pendingItemIds": [queued] } });
+        });
+
+        it("shows the owner the kiosk's unpublished versions, newest first, never the queue, a draft without a version or another kiosk's", async () => {
+            const res = await request(app).get(`/v1/users/me/kiosks/${labId}/in-progress`).set(auth(owner));
+            expect(res.status).toBe(200);
+            expect(res.body.items).toEqual([
+                expect.objectContaining({ projectId: wipUpdate, title: "Nuova versione", state: "update", coverUrl: null }),
+                expect.objectContaining({ projectId: wipDraft, title: "Bozza nel kiosk", state: "draft", synopsis: "Ancora in prova.", coverUrl: "/p/media/asset-cover" }),
+            ]);
+            expect(Date.parse(res.body.items[0].updatedAt)).toBeGreaterThan(Date.parse(res.body.items[1].updatedAt));
+        });
+
+        it("answers another account, an unknown id and no session with nothing", async () => {
+            expect((await request(app).get(`/v1/users/me/kiosks/${labId}/in-progress`).set(auth(stranger))).status).toBe(404);
+            expect((await request(app).get("/v1/users/me/kiosks/not-an-id/in-progress").set(auth(owner))).status).toBe(404);
+            expect((await request(app).get(`/v1/users/me/kiosks/${labId}/in-progress`)).status).toBe(401);
+        });
+
+        it("leaves the public read unchanged: guests see only the published versions, with no work-in-progress field", async () => {
+            const res = await request(guestApp).get("/v1/kiosks/laboratorio");
+            expect(res.status).toBe(200);
+            const items = res.body.kiosk.items as Array<Record<string, unknown>>;
+            expect(items.map((item) => item.projectId)).toEqual([wipUpdate, published]);
+            expect(JSON.stringify(res.body)).not.toMatch(/Bozza nel kiosk|In attesa|"state"/);
+            // The published version, never the newer one the owner works on.
+            expect(items[0]!.publicUrl).toContain("nn33pp44");
+        });
+    });
 });

@@ -57,7 +57,7 @@ import { KioskScores } from "../../../application/kiosk/KioskScores";
 import { ManageLeaderboard } from "../../../application/leaderboard/ManageLeaderboard";
 import { resolveFormIpHashSalt } from "../../../application/forms/SubmitPublishedForm";
 import { appHostnames } from "../../../application/publish/publicSiteAddress";
-import { composeKioskGuestCreation, composeManageKiosks, composeReadPublicKiosk } from "../../../composition/composeKiosk";
+import { composeKioskGuestCreation, composeManageKiosks, composeReadKioskInProgress, composeReadPublicKiosk } from "../../../composition/composeKiosk";
 import { MongoLeaderboardRepository } from "../../../infra/repositories/MongoLeaderboardRepository";
 import { authMiddleware } from "../middlewares/authMiddleware";
 import type { RequestWithContext } from "../types";
@@ -473,6 +473,7 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
 export function createKioskRoutes(): Router {
     const router = Router();
     const manageKiosks = composeManageKiosks();
+    const readInProgress = composeReadKioskInProgress();
     const readLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
     const writeLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
 
@@ -509,6 +510,16 @@ export function createKioskRoutes(): Router {
     router.get("/users/me/kiosks/:kioskId", readLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
         try {
             res.json({ kiosk: await manageKiosks.get(String(req.params.kioskId), req.auth!.userId) });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // The owner's work in progress on the kiosk's shelf ("In sviluppo", KIOSK_MODE.md §11): only the
+    // owner's own kiosk (another account's id answers 404), never part of the public read.
+    router.get("/users/me/kiosks/:kioskId/in-progress", readLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            res.json({ items: await readInProgress.execute(String(req.params.kioskId), req.auth!.userId) });
         } catch (error) {
             next(error);
         }

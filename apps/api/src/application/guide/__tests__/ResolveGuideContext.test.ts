@@ -26,6 +26,7 @@ describe("a guide made with Vibe (structured brief)", () => {
         businessName: "Forno Rossi",
         presetId: "landing",
         primaryGoal: "Vendere torte su ordinazione con un modulo di prenotazione",
+        projectSummary: "Il forno di quartiere della famiglia Rossi, dal 1952",
         audience: "Famiglie di Bologna",
         contentStructure: "Hero, menu delle torte, prenotazione, contatti",
         visualDirection: "Pixel art calda, toni crema e mattone",
@@ -34,9 +35,11 @@ describe("a guide made with Vibe (structured brief)", () => {
         styleAttributes: ["retro"],
     } as never).content;
 
-    it("passes on identity and style only, never the guide's own content, CTA or structure", () => {
+    it("passes on identity, theme and style only, never the guide's own content, CTA or structure", () => {
         const text = guideBriefText(brief);
         expect(text).toContain("Brand: Forno Rossi");
+        // The concept is the world a kiosk's creations belong to (Sorprendimi, 2026-12-09).
+        expect(text).toContain("Il forno di quartiere della famiglia Rossi, dal 1952");
         expect(text).toContain("Famiglie di Bologna");
         expect(text).toContain("Pixel art calda");
         expect(text).toContain("affettuoso");

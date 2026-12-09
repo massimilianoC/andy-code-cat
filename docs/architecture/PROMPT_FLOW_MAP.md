@@ -41,7 +41,7 @@ There are 17 `fetch` calls to a provider, in 12 use cases. All text calls share 
 |---|---|---|---|---|---|
 | 1 | Vibe classify | Home composer `apps/web/components/dashboard/VibeCoreEntry.tsx:688`; background run step | `POST /vibecore/classify` (`presentation/http/routes/vibecoreRoutes.ts:209`) | `VibeClassifyStage` → `VibeClassify` | `application/use-cases/VibeClassify.ts:292` |
 | 2 | Vibe prefill (brief) | `VibeCoreEntry.tsx:782`; background run step | `POST /vibecore/prefill` (`vibecoreRoutes.ts:261`) | `VibePrefillStage` → `VibePrefill` | `VibePrefill.ts:798` |
-| 3 | Vibe prefill "proposal" | Arcade "Sorprendimi" `apps/web/app/arcade/page.tsx:504` (`variant: "proposal"`) | same | same, `variant` | same |
+| 3 | Vibe prefill "proposal" | Arcade "Sorprendimi" `apps/web/app/arcade/page.tsx:504` (`variant: "proposal"`); kiosk owner `apps/web/app/k/[slug]/page.tsx` (the kiosk as guide); kiosk guest `POST /kiosks/:slug/guest-proposals` (`KioskGuestCreation.propose`, the server composes the request) | same | same, `variant` | same |
 | 4 | Background Vibe run: read links (no LLM) → classify → brief → launch → generate | Home `VibeCoreEntry.tsx:407`, Arcade `arcade/page.tsx:540` | `POST /background-runs` (`backgroundRunRoutes.ts:127`) | `application/background/VibeBackgroundRunSteps.ts:211,250,316,337` | rows 1, 2 and 5 |
 | 5 | Workspace chat turn (generate / evolve) | Workspace send; auto-send of the canonical brief | `POST /llm/chat-preview[/stream]` (`llmRoutes.ts:357,376`) | `GenerateArtifact` → `ResolvePromptExecution` | `GenerateArtifact.ts:580,675` |
 | 6 | Focused edit / locate | Workspace element or code selection (`focusContext.mode ≠ project`) | same | same; Layer Q on | same |
@@ -218,8 +218,9 @@ flowchart TD
     same text as generation's C), appended at the end without markers. `VibePrefillStage` first
     makes sure the prompt's links were read (`ReadProjectWebReferences`, bounded at 45 s; a no-op
     when the reading step already stored them).
-  - Proposal: `PROPOSAL_SYSTEM_PROMPT` (`:553`) plus GUIDELINES. Context layers are dropped; links
-    are neither read nor rendered.
+  - Proposal: `PROPOSAL_SYSTEM_PROMPT` (`:553`) plus GUIDELINES; with GUIDELINES, also
+    `PROPOSAL_GUIDELINES_RULE` (the idea belongs to the guide's world, the request varies it inside;
+    KIOSK_MODE.md §11). Context layers are dropped; links are neither read nor rendered.
   - Layer D is built in `VibeEntryStages.ts`: project assets capped at 8,000 characters (`:164`) and
     brand documents at 6,000 (`:211`). For the proposal, brand documents are skipped (`:208`), but
     project Layer D is still built (and may wait for enrichment), then discarded.

@@ -511,6 +511,26 @@ export interface KioskViewerDto {
     runs: KioskRunDto[];
 }
 
+/**
+ * The owner's work in progress in a kiosk (KIOSK_MODE.md §11, "In sviluppo"): read only through the
+ * signed-in owner route (`GET /v1/users/me/kiosks/:kioskId/in-progress`), never part of
+ * `KioskPublicDto`. `draft`: a version exists and is not live; `update`: live, with a newer version
+ * not yet published.
+ */
+export const KIOSK_IN_PROGRESS_STATES = ["draft", "update"] as const;
+export type KioskInProgressState = (typeof KIOSK_IN_PROGRESS_STATES)[number];
+
+export interface KioskInProgressItemDto {
+    projectId: string;
+    title: string;
+    synopsis: string;
+    /** The project's featured image (`/p/media/{assetId}`), origin-relative; null when it has none. */
+    coverUrl: string | null;
+    state: KioskInProgressState;
+    /** ISO date of the version being worked on (the project's active version). */
+    updatedAt: string;
+}
+
 // ── Owner hub ──────────────────────────────────────────────────────────────────────────────────
 // The Kiosk Hub (KIOSK_MODE.md §12.6 K2): the owner's edits and the approval queue.
 

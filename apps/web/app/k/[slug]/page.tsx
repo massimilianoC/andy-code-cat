@@ -23,15 +23,15 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
     ARCADE_HANG_AFTER_MS, BACKGROUND_RUN_TERMINAL_STATUSES, generatorRun, isGenericProjectName,
-    type GeneratorSelection, type KioskPublicDto, type KioskPublicItemDto, type KioskView, type LeaderboardEntryDto,
+    type GeneratorSelection, type KioskInProgressItemDto, type KioskPublicDto, type KioskPublicItemDto, type KioskView, type LeaderboardEntryDto,
 } from "@andy-code-cat/contracts";
 import { getToken } from "@/lib/token-store";
 import {
-    getKioskGuestRun, getKioskLeaderboard, getPublicKiosk, listMyKiosks, proposeAsKioskGuest, resolveKioskItemUrl, resolveKioskMediaUrl,
+    getKioskGuestRun, getKioskLeaderboard, getPublicKiosk, listKioskInProgress, listMyKiosks, proposeAsKioskGuest, resolveKioskItemUrl, resolveKioskMediaUrl,
     sendKioskBeacon, startKioskGuestRun, submitKioskScore,
 } from "@/lib/api/kiosks";
 import { getBackgroundRun, startBackgroundRun } from "@/lib/api/backgroundRuns";
@@ -49,7 +49,7 @@ import {
 } from "@/lib/kiosk/kioskFrame";
 import {
     kioskCreateLabel, kioskGeneratorOf, kioskGuestErrorKey, kioskGuestFeatures, kioskGuestRunBanner, kioskGuestRunPending, kioskItemAsProject, kioskItemRecords,
-    kioskGuestRunsAsWriting, kioskShelfEntries, kioskViewOf, readKioskGuestRuns, saveKioskGuestRuns, upsertKioskGuestRun, type KioskGuestRunRef,
+    kioskDraftHref, kioskGuestRunsAsWriting, kioskShelfEntries, kioskViewOf, readKioskGuestRuns, saveKioskGuestRuns, upsertKioskGuestRun, type KioskGuestRunRef,
 } from "@/lib/kiosk/kioskGuest";
 import { ArcadeControls } from "@/components/arcade/ArcadeControls";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
@@ -65,8 +65,8 @@ import { Button } from "@/components/ui/button";
 type Sheet = { item: KioskPublicItemDto; entries: LeaderboardEntryDto[] | null; highlightId?: string; rank?: number; mode: "shelf" | "gameover" | "pause" };
 /** A run started here: a guest's (with its ticket) or the owner's (read with the owner's session). */
 type TrackedRun = KioskGuestRunRef & { owner?: boolean };
-/** The signed-in owner of this kiosk: creates without the guest caps, with the kiosk's guide. */
-type OwnerOfKiosk = { kioskId: string; guideProjectId: string | null };
+/** The signed-in owner of this kiosk: creates without the guest caps, with the kiosk as guide. */
+type OwnerOfKiosk = { kioskId: string };
 
 const KEY_TO_ACTION: Record<string, ArcadeAction> = {
     ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
@@ -95,6 +95,7 @@ export default function KioskPage() {
     const { t, i18n } = useTranslation();
     const lang: "it" | "en" = i18n.language?.startsWith("en") ? "en" : "it";
     const params = useParams<{ slug: string }>();
+    const router = useRouter();
     const slug = String(params?.slug ?? "");
     const rootRef = useRef<HTMLDivElement>(null);
     const frameRef = useRef<HTMLIFrameElement>(null);
@@ -131,6 +132,8 @@ export default function KioskPage() {
     // Crea
     const [token, setToken] = useState<string | null>(null);
     const [owner, setOwner] = useState<OwnerOfKiosk | null>(null);
+    /** The owner's work in progress in this kiosk ("In sviluppo"): read only for the signed-in owner. */
+    const [inProgress, setInProgress] = useState<KioskInProgressItemDto[]>([]);
     const [composerOpen, setComposerOpen] = useState(false);
     const [creating, setCreating] = useState(false);
     const [runs, setRuns] = useState<TrackedRun[]>([]);
@@ -186,11 +189,32 @@ export default function KioskPage() {
         void listMyKiosks(token)
             .then(({ kiosks }) => {
                 const mine = kiosks.find((candidate) => candidate.slug === slug);
-                if (live) setOwner(mine ? { kioskId: mine.id, guideProjectId: mine.guideProjectId } : null);
+                if (live) setOwner(mine ? { kioskId: mine.id } : null);
             })
             .catch(() => { if (live) setOwner(null); });
         return () => { live = false; };
     }, [token, slug]);
+
+    // The owner's work in progress, with the shelf (on load, every refresh). Guests never ask: the
+    // owner's route answers only the kiosk's owner, and the public read carries none of it.
+    const ownerKioskId = owner?.kioskId ?? null;
+    const loadInProgress = useCallback(async () => {
+        if (!token || !ownerKioskId) {
+            setInProgress([]);
+            return;
+        }
+        try {
+            setInProgress((await listKioskInProgress(token, ownerKioskId)).items);
+        } catch {
+            // The shelf guests see stays; the owner's cards come back with the next refresh.
+        }
+    }, [token, ownerKioskId]);
+    useEffect(() => { void loadInProgress(); }, [loadInProgress]);
+    useEffect(() => {
+        if (item || !ownerKioskId) return;
+        const timer = window.setInterval(() => void loadInProgress(), SHELF_REFRESH_MS);
+        return () => window.clearInterval(timer);
+    }, [item, ownerKioskId, loadInProgress]);
 
     const experience = kiosk?.experience ?? null;
     const features = useMemo(() => (experience ? kioskGuestFeatures(experience, Boolean(owner)) : { create: false, surprise: false, leaderboards: false, controls: false }), [experience, owner]);
@@ -203,7 +227,11 @@ export default function KioskPage() {
     const fullscreen = useDocumentFullscreen();
     const items = useMemo(() => kiosk?.items ?? [], [kiosk]);
     const itemById = useMemo(() => new Map(items.map((entry) => [entry.projectId, entry])), [items]);
-    const entries = useMemo(() => kioskShelfEntries(items, features.create), [items, features.create]);
+    const entries = useMemo(() => kioskShelfEntries(items, features.create, owner ? inProgress : []), [items, features.create, owner, inProgress]);
+    /** An "In sviluppo" card opens the project's workspace, never the site. */
+    const openDraft = useCallback((draft: Pick<KioskInProgressItemDto, "projectId">) => {
+        router.push(kioskDraftHref(draft.projectId));
+    }, [router]);
 
     // ── Crea: proposals and starts ───────────────────────────────────────────────────────────
     const track = useCallback((run: TrackedRun) => {
@@ -224,7 +252,9 @@ export default function KioskPage() {
                     generationMode: "auto",
                     uiLanguage: lang,
                     variant: "proposal",
-                    parentProjectId: owner.guideProjectId,
+                    // The kiosk is the guide of what is created in it (KIOSK_MODE.md §11): its own brief,
+                    // then its guide project's, as the guest's proposal and the run that follows read them.
+                    parentProjectId: owner.kioskId,
                 });
                 if (result.projectId) ownerDraft.current = result.projectId;
                 if (result.skipped) return null;
@@ -526,7 +556,8 @@ export default function KioskPage() {
         const entry = entries[index];
         if (entry?.kind === "create") setComposerOpen(true);
         if (entry?.kind === "item") openItem(entry.item);
-    }, [entries, openItem]);
+        if (entry?.kind === "draft") openDraft(entry.item);
+    }, [entries, openItem, openDraft]);
 
     const handleAction = useCallback((action: ArcadeAction) => {
         if (composerOpen) return;
@@ -710,7 +741,7 @@ export default function KioskPage() {
                                 {features.create ? <Button type="button" onClick={() => setComposerOpen(true)}>✨ {createLabel}</Button> : null}
                             </header>
                             <KioskShelf entries={entries} cardFields={kiosk.experience.cardFields} focus={focus} createLabel={createLabel} lang={lang}
-                                onFocus={setFocus} onOpen={openItem} onCreate={() => setComposerOpen(true)} />
+                                onFocus={setFocus} onOpen={openItem} onOpenDraft={openDraft} onCreate={() => setComposerOpen(true)} />
                         </>
                     ) : null}
                 </main>
