@@ -1,7 +1,8 @@
 # Service Plans, Limits and Payments
 
 **Status:** Proposal (2026-12-09), revised the same day: **prepaid credit is the target model**, with
-subscriptions that include credit as a later option (§0 points 4–6, §4.0, market and fee analysis in §10).
+subscriptions that include credit as a later option (§0 points 4–6, §4.0, market and fee analysis in §10);
+**the credit is a prepaid service credit, not resold AI cost** (§0 points 7–9, owner, 2026-12-09).
 **SP1 built 2026-12-09** (§2.6 "SP1 as built"); SP2–SP6 are not built. §1 describes the code as it was
 before SP1.
 **Risk tier:** critical (authentication, account security, payments, secrets, paid provider calls;
@@ -46,11 +47,33 @@ open-source site. Real domains, prices and keys are kept out of this repository.
    Paying users receive an **invoice** for now (from the statements, point 3). **A cap is always
    present** on every account.
 6. **Target model: prepaid credit.** Each user has a verified budget funded by a single payment
-   transaction (Stripe, PayPal, Satispay or similar): micro top-ups, for example packs of €2/€5/€10, give
-   the equivalent credit to consume, with platform and payment fees on top. Prepaid credit **replaces
+   transaction (Stripe, PayPal, Satispay or similar): top-up packs of €5/€10/€20/€50 (VAT included) give
+   **service credits** to consume (point 8; the ladder replaces the earlier €2/€5/€10 idea). Prepaid credit **replaces
    the subscription** as the target; the payment adapter does **top-ups first** (§4.0), and statement
    charging and subscriptions (§4.3–§4.4) become later and optional. How the fees are applied in the
    price, given the Italian ban on payment surcharges, is in §10.8.1.
+
+**Added 2026-12-09 (owner, 2026-12-09, fixed; valid for Andy and for a sibling product of the same owner):**
+
+7. **Shared credit-ledger component: yes.** Built in-house as a TypeScript package shared with the
+   sibling product: integer micro-units (micro-euros for money), append-only, idempotency keys, credit lots
+   by type with priority and expiry, reserve / settle / release per call. **Stripe** is the payment
+   provider; Italian SdI e-invoices go through an **invoicing API** (Fatture in Cloud or Aruba, to be
+   chosen). This resolves the "platform" decision of §10.9 (D12, §10.10).
+8. **Positioning: "we sell the service, not the markup."** Andy does not resell AI credits: it sells the
+   site-generation service, with prepaid **service credits** included in a top-up or a subscription.
+   - Customer-facing prices and packs are for the service.
+   - Credits are service credits, never presented as "AI cost + markup".
+   - Self-service customers never see provider cost, USD, infrastructure share or markup.
+   - An internal, versioned **rate card** converts provider cost (from the cost ledger) into service
+     credits and is where the margin is managed (§4.0, §10.8.1). The markup decision (old D2) is therefore
+     replaced by setting the rate card; the owner sets the values later.
+   - Wording in terms and invoices: "servizio di generazione siti, credito prepagato di servizio".
+   - Consequence for the existing UI: places that show customers AI cost figures (dashboard "Spesa AI",
+     Consumi, the kiosk Costi section) must show service credits instead (listed in SP3 and SP4a, §7).
+     Superadmin views keep the full cost breakdown.
+9. **Free credit stays as already fixed (§0.4–0.5):** €1 one-time after verification, granted by hand
+   today. (The sibling product gives the equivalent of €2 for 30 days.)
 
 ## 1. What existed before SP1 (verified in code, develop 2026-12-09)
 
@@ -280,33 +303,45 @@ interface PlanDefinition {
     };
     price: {
         fixedMonthlyCents: number;   // 0 = no subscription fee
-        includedCreditMicroEur?: number; // subscription option (§10.8.2): credit lot granted each paid period
+        includedMicroCredit?: number; // subscription option (§10.8.2): credit lot granted each paid period
         usage: "prepaid" | "statement" | "none";
         // "prepaid": spends the wallet (§4.0), the target model (§0.6)
         // "statement": the closed statement is invoiced (today's paying users, §0.5) or charged (§4.3)
     };
     providerPriceRef?: string;       // the provider's price id for the fixed fee; not a secret
 }
-// PlansConfig.credit — the prepaid wallet (§4.0); absent = no wallet, no top-up
+// PlansConfig.credit — the prepaid wallet of service credits (§4.0); absent = no wallet, no top-up
+// Amounts named *MicroCredit are integer micro-credits (1 service credit = 1,000,000), the wallet's unit.
 interface CreditConfig {
+    rateCard: RateCard;                    // internal, never sent to customers (§4.0)
     packs: CreditPack[];
     paidCreditValidityMonths: number;      // 0 = never expires (§10.9 decision)
     signupGrant: {
-        amountMicroEur: number;            // 0 = no free allowance (today: grants by hand only, §0.5)
+        amountMicroCredit: number;            // 0 = no free allowance (today: grants by hand only, §0.5)
         validityDays: number;
         modelScope: "default" | "all";     // "default": premium models locked while spending a grant
     };
-    grantWindows: { from: string; to: string; amountMicroEur: number; label: string }[]; // events
-    minReservationMicroEur: number;        // floor of the start reservation (§3.3)
-    autoTopUp: { enabled: boolean; maxPerMonthMicroEur: number }; // §4.0, off at launch
+    grantWindows: { from: string; to: string; amountMicroCredit: number; label: string }[]; // events
+    minReservationMicroCredit: number;        // floor of the start reservation (§3.3)
+    autoTopUp: { enabled: boolean; maxPerMonthMicroCredit: number }; // §4.0, off at launch
     salesCountries: string[];              // ISO codes where top-ups are sold (EU at launch, §10.5)
 }
 interface CreditPack {
     id: string;
     priceCents: number;                    // charged, VAT included (consumer price)
-    creditMicroEur: number;                // credit in ledger euros, net of VAT (§10.8.1)
+    creditMicroCredit: number;                // service credits granted, set by the rate card (§10.8.1)
     status: "active" | "retired";
     providerPriceRef?: string;
+}
+// Internal and versioned: only the superadmin reads it; every ledger row and lot records the version used.
+interface RateCard {
+    version: number;
+    effectiveFrom: string;
+    // service credits charged per euro of provider cost, with a default and per-model overrides;
+    // this is the only place where the margin lives (infrastructure share, buffer and margin included)
+    creditsPerProviderEur: { default: number; byModel?: Record<string, number> };
+    // credits granted by a pack are decided from the pack's net price after fees and a margin target,
+    // and stored on the pack (CreditPack.creditMicroCredit)
 }
 ```
 
@@ -359,7 +394,8 @@ alerts (50/80/100 %).
 
 **In spend mode `prepaid`** the gate also refuses (**402** `CREDIT_INSUFFICIENT`) when the **available**
 balance (balance minus the holds of work in progress) is below the operation's **reservation**: the p90
-cost of that operation with the chosen model (§10.8.4), at least `minReservationMicroEur`, at most the
+cost of that operation with the chosen model (§10.8.4), converted to service credits by the rate card,
+at least `minReservationMicroCredit`, at most the
 per-run cap (`PlatformConfig.backgroundRuns`). The reservation is **held** while the work runs and
 released when its ledger rows are written or it fails (reserve / settle / release, §4.0), so two runs
 started together cannot spend the same euro. A run never starts without cover; the overshoot of a run
@@ -378,10 +414,10 @@ One shape through `HttpError`: **402** `PLAN_LIMIT_REACHED` with `details { limi
 or **402** `ACCOUNT_BILLING_SUSPENDED`; Italian `userMessage` with what to do, for example:
 
 - "Hai raggiunto il limite di 3 progetti del piano Free. Elimina un progetto o cambia piano."
-- "Hai raggiunto la spesa mensile di 20 € prevista dal tuo piano: le generazioni riprendono il 1° del
+- "Hai raggiunto il consumo mensile previsto dal tuo piano: le generazioni riprendono il 1° del
   mese, o subito cambiando piano."
 - "Il pagamento di novembre non è andato a buon fine. Aggiorna il metodo di pagamento per riprendere."
-- "Credito insufficiente: questa generazione può costare fino a 0,25 € e ti restano 0,12 €. Ricarica per
+- "Crediti insufficienti: questa generazione può costare fino a 25 crediti e ne hai 12. Ricarica per
   continuare." (`CREDIT_INSUFFICIENT`, `details { balance, reservation, model }`)
 
 The web shows them with the existing error toast plus a "Vedi il tuo piano" link. Kiosk guests never see
@@ -399,6 +435,14 @@ section leads with the **credit**: balance, the lots with their expiry (grant, t
 `GET /v1/users/me/plan` (`{ plan, effectiveLimits, overrides, usage, billing, credit? }`). Hidden when the
 module is off.
 
+**Service credits, not cost, in every customer view (owner, 2026-12-09; SP3 and SP4a).** The customer sees
+usage as service credits, converted by the rate card: this applies to "Il tuo piano", the dashboard "Spesa
+AI" (renamed to a credits figure), Consumi, the model picker and the kiosk Costi section. Provider cost,
+USD, the infrastructure share and the markup are never in a customer-facing response: the API returns
+credits to non-superadmin callers, and the superadmin views (Report costi, user panel, statement drafts)
+keep the full cost breakdown. `maxMonthlyCostEur` stays an internal cap in cost euros, set by the
+superadmin; the customer sees it as a monthly consumption limit in credits.
+
 ## 4. Payments (phases SP4a–SP4d)
 
 Order changed on 2026-12-09 (§0.6): **the wallet and the one-off top-up come first** (SP4a, SP4b);
@@ -408,7 +452,7 @@ analysis and the choice of a billing platform are in §10.4 and §10.10.
 ### 4.0 Prepaid credit and top-ups (SP4a wallet, SP4b top-up, SP4c auto-recharge)
 
 - **Wallet = funding lots + the ledger.** `credit_lots { lotId, accountId, source: "topup" | "grant" |
-  "subscription" | "adjustment", amountMicroEur, expiresAt?, paymentRef?, grantedByUserId?, reason?,
+  "subscription" | "adjustment", amountMicroCredit, expiresAt?, paymentRef?, grantedByUserId?, reason?,
   createdAt }`, append-only; reversals (refund, chargeback, expiry, correction) are new negative lots that
   point to the lot they reverse. **Consumption is not copied**: it is the account's ledger rows
   (`cost_transactions.totalEur`, not voided) from the wallet's start, so the ledger stays the single
@@ -417,13 +461,16 @@ analysis and the choice of a billing platform are in §10.4 and §10.10.
   cached balance per account serves the gate; it is rebuilt from lots and ledger by a check and is never
   the source. Amounts in integer micro-euros, as the statements (MONTHLY_BILLING §8); every write carries
   an idempotency key (provider event id, run id).
-- **Holds:** `credit_holds { accountId, runId, amountMicroEur, expiresAt }` for the reservations of §3.3;
+- **Holds:** `credit_holds { accountId, runId, amountMicroCredit, expiresAt }` for the reservations of §3.3;
   available = balance − holds; a hold is released when the run's ledger rows are written or the run fails,
-  and a sweeper drops expired ones. This is the reserve / settle / release design of the shared
-  credit-ledger package proposed by the sibling product's analysis (§10.8.8); whether Andy adopts that
-  package or keeps this module is part of the joint platform decision (§10.10).
-- **Credit unit:** euros of ledger value (`providerCostEur × infra × markup`, net of VAT), the figure
-  Consumi and the statements already show (§10.8.1).
+  and a sweeper drops expired ones. This is the reserve / settle / release design of the **shared
+  credit-ledger package** built in-house with the sibling product (§0.7); Andy's `credit_lots` and
+  `credit_holds` are that package's collections, with Andy's gate and ledger reads around it.
+- **Credit unit: the service credit** (§0.8). The cost ledger keeps recording provider cost; the internal
+  **rate card** (versioned, superadmin-only) converts it into credits, `credits = providerCostEur ×
+  creditsPerProviderEur`, and says how many credits each pack grants (§10.8.1). The credits charged are
+  written on the ledger row with the rate-card version, so a later change of the card never rewrites
+  history. Customers see credits only; the cost breakdown stays in the superadmin views.
 - **Grants:** superadmin **Concedi credito** (amount, expiry, reason; audited, notified to the user): this
   is today's DEMO €1 by hand (§0.5). With `signupGrant` > 0, the grant is created at the first verified
   sign-in, once per normalised mailbox, subject to the abuse checks of §10.8.6; `grantWindows` raise it
@@ -438,7 +485,7 @@ analysis and the choice of a billing platform are in §10.4 and §10.10.
   leaves a negative balance that the next top-up covers. **Dispute:** the wallet is frozen (the gate
   refuses `ACCOUNT_BILLING_SUSPENDED`) and the superadmin is notified; won → unfrozen; lost → negative lot.
 - **Auto-recharge (SP4c, off at launch):** opt-in, with threshold (default €2), pack (at least €10) and a
-  monthly maximum (`autoTopUp.maxPerMonthMicroEur`); at most one recharge in flight, idempotency key per
+  monthly maximum (`autoTopUp.maxPerMonthMicroCredit`); at most one recharge in flight, idempotency key per
   account and window. The first top-up is customer-initiated with SCA and saves the card for off-session
   use; later recharges are merchant-initiated (§10.4.3). Dunning is Andy's own: on failure an e-mail and
   one retry after 24 h, then auto-recharge off, the gate's normal stop at zero, and a "aggiorna la carta"
@@ -485,7 +532,7 @@ sees card data**: cards are entered on the provider's hosted pages.
 - `payment_events { provider, eventId, type, receivedAt, processedAt?, outcome }`, unique on
   (provider, eventId), TTL one year.
 
-With the wallet: `credit_lots` (§4.0) and `credit_topups { accountId, packId, priceCents, creditMicroEur,
+With the wallet: `credit_lots` (§4.0) and `credit_topups { accountId, packId, priceCents, creditMicroCredit,
 provider, paymentRef, status: "pending" | "paid" | "failed" | "refunded" | "disputed", initiatedBy:
 "customer" | "auto", createdAt }`, unique on (provider, paymentRef).
 
@@ -500,7 +547,7 @@ superadmin marks the charge `paid` or `waived` by hand.
 
 ### 4.4 Plan changes (SP4d, when subscriptions are offered)
 
-A subscription plan with `includedCreditMicroEur` creates a `subscription` lot on each `invoice.paid`
+A subscription plan with `includedMicroCredit` creates a `subscription` lot on each `invoice.paid`
 (expiry per §10.8.2); top-ups add to it. Checkout starts from the pricing page or "Cambia piano"; the plan changes **only on the webhook**, never
 on the browser's return. Upgrade: immediate, the provider prorates the fixed fee. Downgrade and
 cancellation: at the end of the paid period (`customer.subscription.updated/deleted`), then the account
@@ -545,8 +592,9 @@ subscriptions and statement charges (SP4d).
 ### 4.7 Fiscal invoicing stays outside Andy
 
 The provider's invoice is the collection and receipt mechanism; the fiscal invoice (in Italy the
-electronic invoice through the exchange system) is issued by the operator's own invoicing tool from the
-statement and the payment. Andy stores the provider's references, not fiscal documents. Billing details
+electronic invoice through the exchange system, SdI) is issued through an **invoicing API** (Fatture in
+Cloud or Aruba, to be chosen; owner, 2026-12-09) from the statement and the payment. Invoice lines read
+"servizio di generazione siti, credito prepagato di servizio", never AI cost or markup. Andy stores the provider's references, not fiscal documents. Billing details
 the fiscal invoice needs (tax id, recipient code or certified mailbox) are collected in the provider's
 checkout (tax id collection, custom fields) and read by the operator from there (§9 decision 5). For
 credit packs sold to consumers the Italian rules differ (no receipt required for B2C electronic services,
@@ -621,18 +669,18 @@ block a suspended account by hand; the two states are shown side by side in the 
 |---|---|---|
 | **SP1** | Account basics: tokens, verification e-mail, password reset, enumeration-safe register, login timing and blocked check, critical-mail hygiene, `emailVerificationRequired` read | 3–4 d |
 | **SP2** | E-mail 2FA opt-in, policy, superadmin recovery | 2–3 d |
-| **SP3** | Plan catalogue, resolver, enforcement points and paid-call gate (= MONTHLY_BILLING B3), "Il tuo piano", admin plan editor and user plan section, migration script | 5–6 d |
-| **SP4a** | Wallet: `credit_lots`, balance from lots and ledger, reservation in the gate, per-model cost estimates (§10.8.4), superadmin "Concedi credito" (today's DEMO €1), sign-up grant with abuse checks and event windows, credit view in "Il tuo piano", monthly credit-movements report | 4–5 d |
+| **SP3** | Plan catalogue, resolver, enforcement points and paid-call gate (= MONTHLY_BILLING B3), "Il tuo piano", admin plan editor and user plan section, migration script; customer views show service credits instead of cost (dashboard "Spesa AI", Consumi, kiosk Costi; superadmin views unchanged, §3.5) | 5–7 d |
+| **SP4a** | Wallet: `credit_lots`, balance from lots and ledger, reservation in the gate, per-model cost estimates (§10.8.4), superadmin "Concedi credito" (today's DEMO €1), sign-up grant with abuse checks and event windows, credit view in "Il tuo piano", monthly credit-movements report, internal versioned rate card with superadmin editor, shared credit-ledger package wired in (§0.7) | 5–6 d |
 | **SP4b** | Payment port, Stripe adapter for one-off top-ups (Checkout `payment` mode), pack catalogue, webhooks, refunds, disputes, sales-country check | 3–4 d |
 | **SP4c** | Auto-recharge: saved card, off-session charges, monthly maximum, Customer Portal | 2–3 d |
 | **SP4d** | Subscriptions with included credit, statement charges for postpaid accounts, grace and suspension (optional, §10.8.2) | 5–6 d |
 | **SP5** | Terms acceptance and versions, legal pages, abuse reports and takedown reasons | 2–3 d |
 | **SP6** | Home and `/pricing` from the catalogue | 1–2 d |
 
-About 20–27 working days without SP4c and SP4d (7–9 more with both). Order: SP1 and SP5 before
+About 21–29 working days without SP4c and SP4d (7–9 more with both). Order: SP1 and SP5 before
 registration is opened to the public; SP3 and SP4a need no payment provider and already give the super
-beta its caps and the DEMO grant by hand; SP4b only after the accountant check of §10.5 and the platform
-choice of §10.10; SP4c and SP4d when the owner wants them; MONTHLY_BILLING B2 (alerts) alongside SP3; SP2
+beta its caps and the DEMO grant by hand; SP4b only after the accountant check of §10.5 (the platform
+choice is made, §0.7); SP4c and SP4d when the owner wants them; MONTHLY_BILLING B2 (alerts) alongside SP3; SP2
 any time after SP1; SP6 last.
 
 **Observable acceptance (summary).** SP1: a new address and a known one get the same 202 and the same
@@ -663,8 +711,8 @@ The prepaid wallet and top-ups, out of scope in the first version of this docume
    Prepaid: the balance is the cap; postpaid (invoiced) accounts: `block` at `maxMonthlyCostEur`
    (amount per account is the owner's choice).
 3. **Price model.** *Decided 2026-12-09 (§0.6):* prepaid credit with top-up packs; subscriptions with
-   included credit stay an option (§10.8.2). The open points (packs, markup, expiry, provider) are in
-   §10.9.
+   included credit stay an option (§10.8.2). Packs of service credits at €5/10/20/50 and the
+   rate card replacing the markup: §0.7–0.8; the open points (expiry, refunds, sales area) are in §10.9.
 4. **`maxMonthlyTokensK`.** *Recommended:* keep the field, leave it `-1` in every plan and limit on euros
    from the ledger; remove it later if nobody uses it.
 5. **VAT and fiscal data.** How prices are stated (VAT included for consumers, excluded for businesses?)
@@ -698,7 +746,8 @@ production ledger (§10.3), a small sample.
 the payment fees, recurring payments, billing platforms and the shared credit-ledger design (private
 document, 2026-12-09). This section is **aligned with the sibling product's analysis** unless it says
 otherwise; where Andy differs, §10.8.8 says why. Product pricing (packs, models, free plan) is this
-document's own part.
+document's own part. **Positioning (owner, 2026-12-09, §0.8):** the credit is a service credit; the cost
+and margin analysis below is internal (superadmin and owner) and is not shown to self-service customers.
 
 ### 10.2 How comparable products price
 
@@ -743,8 +792,9 @@ document's own part.
 
 ### 10.3 Andy's cost per operation (production ledger, 2026-05..12, two users, small sample)
 
-Figures are ledger `totalEur` (provider cost × 1.05 infra × 1.1 markup) per main generation call
-(`llm.chat`).
+Internal figures (never shown to customers, §0.8): ledger `totalEur` (provider cost × 1.05 infra × the
+former 1.1 markup) per main generation call (`llm.chat`). The customer-facing figure is these costs
+converted into service credits by the rate card.
 
 | Model | Average € per call | Max | Relative to the default (gemini-3.8-flash) |
 |---|---|---|---|
@@ -761,15 +811,14 @@ Background steps around a run: preprompt ≈ €0.033, background ≈ €0.047, 
 each. A full Vibe creation ≈ **€0.10–0.40** with default models, **€0.8+** with premium models; a
 "Migliora" iteration ≈ one chat call (€0.09 on the default model).
 
-What a credit buys (ledger euros): **€1** ≈ 3–10 creations or ≈ 11 "Migliora" on the default model,
-about 1 premium creation; **€7.50** (the €10 pack of §10.8.1) ≈ 19–75 creations on default models, or
-≈ 9 premium creations. Lovable's comparable action ("landing page with images", 1.70 credits) costs about
-$0.51 at its top-up price; an Andy default creation costs the buyer about €0.13–0.53 at the €10 pack's
-ratio, **without a subscription**.
+What a euro of ledger value buys (at the former rates, a reference for the rate card): **€1** ≈ 3–10
+creations or ≈ 11 "Migliora" on the default model, about 1 premium creation. Lovable's comparable action
+("landing page with images", 1.70 credits) costs about $0.51 at its top-up price; the rate card should
+keep an Andy default creation clearly cheaper for the buyer, **without a subscription**.
 
-Margin today: of each ledger euro, ≈ €0.866 is provider cost, ≈ €0.043 the infrastructure share and
-≈ €0.091 the markup. The 10% markup is thin once payment fees, disputes and free grants are paid from
-it (§10.8.1, decision D2).
+Margin at the former rates: of each ledger euro, ≈ €0.866 is provider cost, ≈ €0.043 the infrastructure
+share and ≈ €0.091 the markup. That 10% is thin once payment fees, disputes and free grants are paid from
+it: the rate card (§4.0, §10.8.1) is where the owner sets the margin, replacing the old markup decision.
 
 ### 10.4 Payment providers and fees (Italy, EU)
 
@@ -937,31 +986,34 @@ product's list asks the same questions: one meeting can settle both.
 
 #### 10.8.1 Packs, prices, unit and fees
 
-- **Unit: euros of ledger value, net of VAT** ("credito AI"), the figure Consumi and the statements
-  already show. Not "generations" (a run's cost spreads 25×, §10.3) and not an abstract credit (one more
-  conversion to explain and keep stable). Net of VAT because the VAT rate can vary by country once OSS
-  applies and EU business buyers pay without VAT: the same credit for the same net amount is fair to all.
+- **Unit: the service credit** (owner, 2026-12-09, §0.8), not euros of AI cost, not "generations" (a run's
+  cost spreads 25×, §10.3). The pack price is the price of the site-generation service, VAT included; the
+  credits granted per pack are set by the internal **rate card** (§4.0), computed on the net of VAT, so
+  the same net amount gives the same credit in every country (EU business buyers pay without VAT; the
+  rate varies once OSS applies).
 - **Fees inside the price, never a surcharge** (§10.5). The pack card states the price VAT included, the
-  credit, and "IVA e costi di pagamento inclusi".
-- **Packs** (Stripe direct, Italian VAT 22%, current rates infra ×1.05 and markup ×1.1):
+  credits, and "IVA e costi di pagamento inclusi". It never shows a cost, a markup or a conversion rate.
+- **Packs** (owner, 2026-12-09): €5 / €10 / €20 / €50, VAT included (Stripe direct, Italian VAT 22%). The
+  fee and VAT analysis below is unchanged; what it leaves to the owner is how many credits each net amount
+  buys (the rate card):
 
-| Pack (price, VAT incl.) | VAT | Net | Stripe fee (EEA card) | **Credit** | Left after fee (EEA card) | Left if paid by PayPal standard |
-|---|---|---|---|---|---|---|
-| €5 (minimum) | 0.90 | 4.10 | 0.33 | **€3.50** | 0.27 | 0.08 |
-| €10 (default) | 1.80 | 8.20 | 0.40 | **€7.50** | 0.30 | 0.01 |
-| €20 | 3.61 | 16.39 | 0.55 | **€15.00** | 0.84 | 0.36 |
-| €50 | 9.02 | 40.98 | 1.00 | **€38.50** | 1.48 | 0.43 |
+| Pack (price, VAT incl.) | VAT | Net | Stripe fee (EEA card) | Net after Stripe fee | Net after PayPal standard fee |
+|---|---|---|---|---|---|
+| €5 (minimum) | 0.90 | 4.10 | 0.33 | 3.77 | 3.58 |
+| €10 (default) | 1.80 | 8.20 | 0.40 | 7.80 | 7.51 |
+| €20 | 3.61 | 16.39 | 0.55 | 15.84 | 15.36 |
+| €50 | 9.02 | 40.98 | 1.00 | 39.98 | 38.93 |
 
-  The "left" columns are a buffer for premium and foreign cards, refunds and disputes, not profit; the
-  margin is the ledger markup on consumed credit. For a €10 pack fully consumed: provider ≈ €6.49,
-  infrastructure share ≈ €0.33, markup ≈ €0.68, buffer €0.30: the owner keeps ≈ €1.30 of €8.20 net
-  (≈ 16%) before the real infrastructure bill, free grants and disputes. With a markup of 1.3 instead of
-  1.1 the same pack leaves ≈ €2.30 (≈ 28%), and an Andy default creation still costs the buyer less than
-  Lovable's comparable action. **Decision D2.**
+  The net after fee must cover: the provider cost of the credits consumed, the infrastructure share, a
+  buffer for premium and foreign cards, refunds and disputes, and the margin. The rate card sets the
+  credits per pack so that this holds. With the former ledger rates (infra ×1.05, markup ×1.1) the margin
+  was thin (about 16% of net on a €10 pack fully consumed, before the infrastructure bill, free grants and
+  disputes); a larger margin simply means fewer credits per pack. **The owner sets the rate-card values
+  later** (this replaces decision D2); until then no pack is published.
 - **No €2 pack**: 14% fees, one dispute eats the buffer of about 70 packs, and small charges attract card
   testing. The free grant (§10.8.5) already covers "trying it".
-- With a merchant of record each pack's credit drops by about €0.25–0.50 (for example €10 → €7.25 with
-  Managed Payments, €7.00 with Paddle).
+- With a merchant of record the net after fee drops by about €0.25–0.50 per pack (for example a €10 pack
+  keeps about €7.55 with Managed Payments, €7.30 with Paddle), so fewer credits per pack.
 
 #### 10.8.2 Subscriptions vs packs
 
@@ -969,8 +1021,8 @@ product's list asks the same questions: one meeting can settle both.
   type; suits occasional consumers and small businesses who make a site and then iterate now and then.
 - **Subscription with included credit, top-ups beyond it** (the Lovable, Bolt, Replit and Cursor model)
   is the option for regular users: predictable revenue, a lower fee share per euro, and a place for plan
-  benefits (more projects, custom domain). Shape if adopted: for example €9/month VAT incl. → €6.50 of
-  credit a month (after VAT, the card fee and Billing's 0.7%); unused credit rolls over once and expires
+  benefits (more projects, custom domain). Shape if adopted: for example €9/month VAT incl. → service credits a
+  month set by the rate card (about €6.50 net of VAT, the card fee and Billing's 0.7%); unused credit rolls over once and expires
   2 months after issue (as Lovable and Bolt); top-ups at the pack prices; auto-recharge optional. It reuses
   the same wallet (`subscription` lots, §4.4) and needs Stripe Billing for renewal and dunning (SP4d).
 - **Suggested path:** packs at launch; offer the subscription when the ledger shows users topping up every
@@ -989,20 +1041,23 @@ does not fit. **Decisions D6, D7.**
 
 - **Per-model price from the ledger**, not static multipliers: for each model and operation (creation,
   "Migliora", chat, image) the median and p90 of `totalEur` over the last 30 days (at least 10 rows,
-  otherwise an estimate from the provider's token prices), recomputed nightly. The model picker shows
-  "≈ €0,09 a creazione · fino a €0,15" and a relative badge (×1, ×2.7, ×7.8 against the default).
-- **Before starting**, the button shows the estimate ("Crea · ~0,20 €"); a confirmation is asked when the
-  p90 exceeds €0.50 or 20% of the balance (as Replit confirms paid actions).
+  otherwise an estimate from the provider's token prices), recomputed nightly, **then converted to service
+  credits by the rate card**: the customer sees credits only. The model picker shows "≈ 9 crediti a
+  creazione · fino a 15" and a relative badge (×1, ×2.7, ×7.8 against the default).
+- **Before starting**, the button shows the estimate ("Crea · ~20 crediti"); a confirmation is asked when
+  the p90 exceeds a threshold in credits (a rate-card parameter) or 20% of the balance (as Replit
+  confirms paid actions).
 - **The gate reserves the p90** (§3.3), so a run never starts without cover and never surprises; after the
-  run its real cost is in the summary (Spesa AI, as today).
+  run its real consumption is in the summary, in credits (the superadmin keeps the cost).
 - No prompt or routing change: the estimates are reads of the ledger at the entry point (no new prompt
   paths, PP-024–029).
 
 #### 10.8.5 Free plan
 
-- **Today:** DEMO €1 granted by hand by the owner (superadmin "Concedi credito", 30-day expiry); events:
+- **Today:** DEMO credit worth €1 granted by hand by the owner (superadmin "Concedi credito", 30-day expiry); events:
   a grant window with a larger amount for a few days.
-- **Target:** **€1 one-time** at the first verified sign-in, **default models only**, valid 30 days;
+- **Target:** **€1 one-time** (service credits worth €1; the sibling product gives the equivalent of €2
+  for 30 days) at the first verified sign-in, **default models only**, valid 30 days;
   event windows €2–3. One grant costs at most ≈ €0.87 of provider cost; 100 grants a month ≈ €87 of
   marketing. A monthly refresh (for example €0.50 a month for verified accounts with 2FA) is the
   Lovable-like option, to decide when abuse data exists. **Decision D9.**
@@ -1049,25 +1104,29 @@ Everything else in §10 agrees with it; these points differ because Andy's produ
   ("aggregated debits") as long as the gate reads an up-to-date available balance.
 - **Kiosk guests** spend from the kiosk owner's wallet within the kiosk cap: no counterpart in the RAG
   service.
-- **A €50 pack** and the credit amounts per pack are Andy's pricing (§10.8.1), which the sibling analysis
-  leaves to this document.
+- **A €50 pack** and the credits per pack (set by the rate card) are Andy's pricing (§10.8.1), which the
+  sibling analysis leaves to this document.
 
 ### 10.9 Decisions for the owner
 
 | # | Decision | Recommendation |
 |---|---|---|
-| D1 | Pack ladder and minimum | €5 / €10 / €20 / €50 → €3.50 / €7.50 / €15 / €38.50 of credit; no €2 pack |
-| D2 | Markup for prepaid usage | raise from 1.1 to about 1.3 before selling packs, or accept a thin margin (§10.8.1) |
-| D3 | Credit unit | euros of ledger value, net of VAT |
+**Taken (owner, 2026-12-09):** D1 packs at €5 / €10 / €20 / €50 VAT included, credits per pack set by the
+rate card; D2 markup replaced by setting the rate card (values open); D3 unit = service credit; D12 shared
+in-house credit-ledger package, Stripe, invoicing API (§0.7–0.8). Still open:
+
+| # | Decision | Recommendation |
+|---|---|---|
+| R1 | Rate-card values (credits per provider euro, credits per pack, margin target) | owner sets them later, before any pack is published; take the net after fee of §10.8.1 as the floor to cover |
 | D4 | Expiry of paid credit | 12 months from purchase, subject to the lawyer; grants 30 days |
 | D5 | Refunds | unused credit of a pack refunded within 14 days on request; otherwise only as the law requires |
 | D6 | Payment methods at launch | Stripe: cards, Apple Pay, Google Pay, Link; Satispay if the MCC allows; PayPal later, never for auto-recharge |
 | D7 | Direct sale or merchant of record | direct Stripe while sales are EU-only and under the threshold; revisit with the accountant |
-| D8 | Subscriptions | not at launch; offer "€9/month → €6.50 credit + top-ups" when recurring buyers appear |
+| D8 | Subscriptions | not at launch; offer a plan with included service credits plus top-ups when recurring buyers appear |
 | D9 | Free plan size | €1 one-time on default models, events €2–3; a monthly refresh later if abuse stays low |
 | D10 | Sales area | EU only at launch |
-| D11 | Auto-recharge | after packs (SP4c), opt-in, threshold €2, at least the €10 pack, monthly maximum default €50 |
-| D12 | Billing platform | build the small credit ledger (§4.0, or the shared package) and buy Stripe; no external billing platform (§10.10); decided jointly with the sibling product |
+| D11 | Auto-recharge | after packs (SP4c), opt-in, threshold of about €2 worth of credits, at least the €10 pack, monthly maximum default €50 |
+| D13 | Invoicing API | Fatture in Cloud or Aruba, to be chosen |
 
 ### 10.10 Billing platforms
 
@@ -1076,7 +1135,7 @@ sibling product's analysis; this table only records what decides Andy's path.
 
 | Platform | Role | Published cost (read 2026-12-09) | Verdict for Andy |
 |---|---|---|---|
-| **Stripe Payments** (+ **Billing** only for subscriptions) | top-ups, saved cards, off-session auto-recharge; Billing adds renewals and dunning | 1.5% + €0.25 (EEA cards); Billing +0.7% | **use**. Billing's credit grants apply only to metered subscription invoices, so they cannot be the live wallet |
+| **Stripe Payments** (+ **Billing** only for subscriptions) | top-ups, saved cards, off-session auto-recharge; Billing adds renewals and dunning | 1.5% + €0.25 (EEA cards); Billing +0.7% | **use (decided)**. Billing's credit grants apply only to metered subscription invoices, so they cannot be the live wallet |
 | **Lago** | metering, billing, wallets | self-hosted AGPLv3 free; Cloud 0.7% after the first $100k | **not now**: an extra service, and per the sibling analysis the free edition lacks a real-time balance and threshold top-up; at most a billing system downstream of the ledger, later |
 | **OpenMeter** (Kong since 2025-09), **Flexprice**, **Kill Bill** | metering / subscription billing | open source | **no**: heavy stacks (Kafka, ClickHouse, Temporal or a JVM) for one person; nothing to add to the gate |
 | **Chargebee** | subscription billing | $0 + 0.80% or $99/month + 0.65% | **no**: built for subscription businesses |
@@ -1086,9 +1145,10 @@ sibling product's analysis; this table only records what decides Andy's path.
 with priority and expiry, holds, idempotent writes, micro-euro integers: §4.0) and **buy** Stripe for
 payments, plus Stripe Billing only if subscriptions are adopted and an e-invoicing API later. Andy keeps
 its meter in `cost_transactions` (§10.8.8), so no external metering service would add anything but a
-second source of truth for the same money (MONTHLY_BILLING §3.1). Whether Andy uses the **shared
-credit-ledger package** the sibling product proposes (both run on MongoDB) or this module with the same
-API shape is **decided jointly** with the sibling product; §4.0 is written to fit either.
+second source of truth for the same money (MONTHLY_BILLING §3.1). **Decided (owner,
+2026-12-09, §0.7):** Andy uses the **shared credit-ledger package**, built in-house with the sibling
+product (both run on MongoDB); §4.0 describes its use in Andy. Italian SdI e-invoices go through an
+invoicing API (Fatture in Cloud or Aruba, to be chosen).
 
 ### 10.11 Sources (all read 2026-12-09)
 
