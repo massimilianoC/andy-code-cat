@@ -357,11 +357,14 @@ over a cost or token limit whose plan says `block`. Like the kiosk cap it is **s
 running finishes, so a month may close a little over the cap. `onCostCap: "alert"` only feeds the B2
 alerts (50/80/100 %).
 
-**In spend mode `prepaid`** the gate also refuses (**402** `CREDIT_INSUFFICIENT`) when the balance is below
-the operation's **reservation**: the p90 cost of that operation with the chosen model (§10.8.4), at least
-`minReservationMicroEur`, at most the per-run cap (`PlatformConfig.backgroundRuns`). So a run never starts
-without cover; the overshoot of a run that costs more than its p90 is bounded by the per-run cap and at
-worst leaves a small negative balance, taken from the next top-up. While an account spends a grant with
+**In spend mode `prepaid`** the gate also refuses (**402** `CREDIT_INSUFFICIENT`) when the **available**
+balance (balance minus the holds of work in progress) is below the operation's **reservation**: the p90
+cost of that operation with the chosen model (§10.8.4), at least `minReservationMicroEur`, at most the
+per-run cap (`PlatformConfig.backgroundRuns`). The reservation is **held** while the work runs and
+released when its ledger rows are written or it fails (reserve / settle / release, §4.0), so two runs
+started together cannot spend the same euro. A run never starts without cover; the overshoot of a run
+that costs more than its p90 is bounded by the per-run cap and at worst leaves a small negative balance,
+taken from the next top-up. While an account spends a grant with
 `modelScope: "default"`, premium models are refused (`PLAN_LIMIT_REACHED`, `limit: "model"`).
 **A cap is always present** (§0.5): the balance for `prepaid`, `maxMonthlyCostEur` with `block` for
 `postpaid` (the superadmin cannot save a `postpaid` account without one), the grant for `free`.
@@ -412,7 +415,13 @@ analysis and the choice of a billing platform are in §10.4 and §10.10.
   source (MONTHLY_BILLING §3.1). Balance = Σ lots − Σ consumption; consumption is allocated to the lot
   that expires first (grants before paid credit), which is what expiry and the accounts (§10.6) need. A
   cached balance per account serves the gate; it is rebuilt from lots and ledger by a check and is never
-  the source. Amounts in integer micro-euros, as the statements (MONTHLY_BILLING §8).
+  the source. Amounts in integer micro-euros, as the statements (MONTHLY_BILLING §8); every write carries
+  an idempotency key (provider event id, run id).
+- **Holds:** `credit_holds { accountId, runId, amountMicroEur, expiresAt }` for the reservations of §3.3;
+  available = balance − holds; a hold is released when the run's ledger rows are written or the run fails,
+  and a sweeper drops expired ones. This is the reserve / settle / release design of the shared
+  credit-ledger package proposed by the sibling product's analysis (§10.8.8); whether Andy adopts that
+  package or keeps this module is part of the joint platform decision (§10.10).
 - **Credit unit:** euros of ledger value (`providerCostEur × infra × markup`, net of VAT), the figure
   Consumi and the statements already show (§10.8.1).
 - **Grants:** superadmin **Concedi credito** (amount, expiry, reason; audited, notified to the user): this
@@ -428,11 +437,12 @@ analysis and the choice of a billing platform are in §10.4 and §10.10.
 - **Refund:** a negative lot of at most the unused part of that lot; a refund of credit already spent
   leaves a negative balance that the next top-up covers. **Dispute:** the wallet is frozen (the gate
   refuses `ACCOUNT_BILLING_SUSPENDED`) and the superadmin is notified; won → unfrozen; lost → negative lot.
-- **Auto-recharge (SP4c, off at launch):** opt-in, with threshold, pack and a monthly maximum
-  (`autoTopUp.maxPerMonthMicroEur`, default as Lovable's model, §10.2). The first top-up is
-  customer-initiated with SCA and saves the card for off-session use; later recharges are
-  merchant-initiated (§10.4.3). A failed recharge turns auto-recharge off and notifies the user; no retries
-  beyond the provider's own.
+- **Auto-recharge (SP4c, off at launch):** opt-in, with threshold (default €2), pack (at least €10) and a
+  monthly maximum (`autoTopUp.maxPerMonthMicroEur`); at most one recharge in flight, idempotency key per
+  account and window. The first top-up is customer-initiated with SCA and saves the card for off-session
+  use; later recharges are merchant-initiated (§10.4.3). Dunning is Andy's own: on failure an e-mail and
+  one retry after 24 h, then auto-recharge off, the gate's normal stop at zero, and a "aggiorna la carta"
+  banner. A refund never triggers a recharge.
 - **Spend modes** (MONTHLY_BILLING B3): `prepaid` (wallet; the default for new accounts when the module is
   on), `postpaid` (invoiced from the statement: first adopters and today's paying users, always with a
   `block` cap, §3.3), `blocked`.
@@ -684,6 +694,12 @@ checked before it is relied on. Nothing here is legal or tax advice: every point
 or **[lawyer]** must be confirmed by a professional before SP4b ships. Andy's own costs come from the
 production ledger (§10.3), a small sample.
 
+**Cross-check.** A sibling product of the same owner (a RAG service) researched the same day, in depth,
+the payment fees, recurring payments, billing platforms and the shared credit-ledger design (private
+document, 2026-12-09). This section is **aligned with the sibling product's analysis** unless it says
+otherwise; where Andy differs, §10.8.8 says why. Product pricing (packs, models, free plan) is this
+document's own part.
+
 ### 10.2 How comparable products price
 
 | Product | Billing unit | Free tier | Paid entry | Beyond the plan (top-up / overage) | Expiry and rollover | Fees on top? · refunds |
@@ -721,6 +737,9 @@ production ledger (§10.3), a small sample.
   window (OpenRouter 24 h). EU consumers keep their statutory rights regardless (§10.7).
 - **Cost shown before spending:** Replit asks for confirmation before a paid action; Lovable shows the
   cost of each message afterwards. Andy needs both (§10.8.4).
+- **AI APIs and infrastructure** (OpenAI, Anthropic, Replicate and others) have moved to prepaid with a
+  $5-type minimum, opt-in auto-recharge with a monthly cap, 12-month expiry and a small negative tolerance
+  for calls already running: aligned with the sibling product's analysis, and the shape §4.0 follows.
 
 ### 10.3 Andy's cost per operation (production ledger, 2026-05..12, two users, small sample)
 
@@ -762,14 +781,14 @@ it (§10.8.1, decision D2).
 | Stripe · premium EEA cards via Link | 2.8% + €0.25 | as above | the premium-card rate outside Link is not on the page (?) |
 | Stripe · UK cards | 2.5% + €0.25 | | |
 | Stripe · international cards | 3.15% + €0.25, + 2% if converted (?) | | |
-| Stripe · **Satispay** | 1.8% + €0.25 | Satispay disputes within 120 days | Italian customers only, minimum €0.50; recurring supported; **"Software" MCCs 5701/5913 listed as prohibited** (?): check Andy's MCC before counting on it; not available with Managed Payments |
+| Stripe · **Satispay** | 1.8% + €0.25 | Satispay disputes within 120 days | Italian consumers only (B2C), minimum €0.50; recurring supported; **MCCs 5701/5913 "Software" (and 5968, subscriptions) listed as prohibited**: check with Stripe which MCC Andy's account has (SaaS usually 5734/5817/7372, not listed); not available with Managed Payments |
 | Stripe · SEPA Direct Debit | €0.35 | 8-week refund right | delayed confirmation: unsuitable for instant credit |
-| Stripe · PayPal (in Checkout) | not stated (?) | | access request reviewed by Stripe and PayPal, "can take several weeks" |
+| Stripe · PayPal (in Checkout) | Stripe 0.2% + €0.10 **on top of** PayPal's own fee (sibling analysis) | PayPal's | access request reviewed by Stripe and PayPal, "can take several weeks"; recurring after PayPal's approval |
 | Stripe Tax | +0.5% per transaction | | needed only once VAT varies by customer country |
 | Stripe Billing · Invoicing | +0.7% of subscription volume · +0.4% per paid invoice | | Billing only for subscriptions (§10.4.3) |
 | **Stripe Managed Payments** (merchant of record, via Link) | **+3.5% on the full amount incl. VAT**, on top of processing | Stripe handles disputes; the dispute received fee still applies | Italy is a supported seller country; "electronically supplied services" and AI-as-a-service tax codes eligible; the buyer sees "Sold through Link" |
 | **PayPal** · standard (domestic, EEA) | 3.40% + €0.35 | €14 dispute fee; €16 chargeback settlement | refunds free but the fee is not returned; page updated 2026-11-04 |
-| PayPal · micropayments | 5.0% + €0.10, **on request**, for payments under €5.00 | | whether it applies per payment or to the whole account must be confirmed with PayPal (?) |
+| PayPal · micropayments | 5.0% + €0.10, **on request**, meant for payments under €5.00 | | once enabled it applies to **every** payment of the account (sibling analysis), so it worsens €10–20 packs |
 | PayPal · Advanced card payments | 1.20% + €0.35 | | |
 | **Satispay** direct (Business) | in store: 0% under €10, 0.95% from €10; **e-commerce: "standard conditions", rate not published** (?) | | own integration |
 | **Paddle** (merchant of record) | 5% + $0.50 | included | "bespoke pricing" for products under $10 |
@@ -790,15 +809,18 @@ Fee in euros and as a share of the amount paid (VAT included). Paddle's $0.50 is
 | Stripe · standard EEA card + Stripe Tax | 0.29 (14.5%) | 0.35 (7.0%) | 0.45 (4.5%) | 0.65 (3.3%) |
 | Stripe Managed Payments (EEA card) | 0.35 (17.5%) | 0.50 (10.0%) | 0.75 (7.5%) | 1.25 (6.3%) |
 | PayPal · standard | 0.42 (20.9%) | 0.52 (10.4%) | 0.69 (6.9%) | 1.03 (5.2%) |
-| PayPal · micropayments (on request) | 0.20 (10.0%) | n/a (≥ €5) | n/a | n/a |
+| PayPal via Stripe (PayPal standard + Stripe 0.2% + €0.10) | 0.52 (26.1%) | 0.63 (12.6%) | 0.81 (8.1%) | 1.17 (5.9%) |
+| PayPal · micropayments (on request, whole account) | 0.20 (10.0%) | 0.35 (7.0%) | 0.60 (6.0%) | 1.10 (5.5%) |
 | PayPal · Advanced card payments | 0.37 (18.7%) | 0.41 (8.2%) | 0.47 (4.7%) | 0.59 (3.0%) |
 | Paddle | 0.53 (26.5%) | 0.68 (13.6%) | 0.93 (9.3%) | 1.43 (7.2%) |
 
 **Reading.** The fixed part dominates below €10: at €2 every option costs 10–27%, and **one dispute
 (€14–20) costs as much as the fees of 50–70 small packs**. Tiny card charges are also what card-testing
 fraud uses. A €2 pack is not worth selling; €5 is the sensible minimum, €10 the pack to push. Stripe on
-EEA cards is the cheapest general option; PayPal standard costs about 1.7× Stripe on a €10 pack;
-merchants of record cost 2–3× Stripe but take VAT and disputes off the owner's hands.
+EEA cards is the cheapest general option; PayPal costs about 1.7× (direct) to 2× (through Stripe) Stripe
+on a €10 pack; merchants of record cost 2–3× Stripe but take VAT and disputes off the owner's hands. The
+verdict (no paid €2 top-up, €2 only as free credit; packs €5/€10/€20 with €10 as default) is aligned with
+the sibling product's analysis.
 
 #### 10.4.3 Recurring payments: renewal, auto-recharge, dunning
 
@@ -818,7 +840,7 @@ on-session and turns auto-recharge off.
 | **Stripe Payments + Billing** | Billing subscriptions (+0.7%) | yes: off-session PaymentIntent on the saved card or Link; no Billing fee needed | Billing: automatic retries ("Smart Retries"), failed-payment and expiring-card e-mails, Customer Portal |
 | Stripe · Satispay | supported (mandate approved in the Satispay app; the user can revoke it there) | supported with the saved Satispay method and its mandate | through Billing or Andy |
 | Satispay direct | "Pagamenti automatici" authorised in the app | same | own handling |
-| **PayPal** | Subscriptions API | Vault is generally available, but charging without the buyer (reference transactions) is a **limited release for approved merchants**; without it the buyer confirms each renewal | PayPal retries subscription payments (?) |
+| **PayPal** | Subscriptions API; through Stripe, recurring after PayPal's approval | Vault is generally available, but charging without the buyer (reference transactions) is a **limited release for approved merchants**; without it the buyer confirms each renewal | PayPal retries subscription payments (?) |
 | Stripe Managed Payments | yes, with Billing | **unclear**: advanced Payment Intents integrations are not supported (?) | Billing's |
 | Paddle | yes | not documented as a pay-as-you-go recharge (?); Paddle suggests selling prepaid credit as one-time products tracked in the app | handled by Paddle (?) |
 | Polar | yes | not checked (?) | not checked (?) |
@@ -826,7 +848,9 @@ on-session and turns auto-recharge off.
 **Recommendation:** Stripe covers the three needs in one integration: one-off top-ups (Payments),
 auto-recharge (off-session PaymentIntents, no extra fee) and, only if subscriptions are adopted, renewal
 with dunning (Billing, +0.7%). PayPal's off-session charging needs PayPal's approval; leave it out of
-auto-recharge.
+auto-recharge. Auto-recharge is an unscheduled merchant-initiated charge outside Billing, so its dunning
+is Andy's own (§4.0: e-mail, one retry after 24 h, then off; threshold €2, at least €10, monthly cap):
+aligned with the sibling product's analysis.
 
 ### 10.5 VAT and invoicing (Italy, EU) **[accountant]**
 
@@ -863,13 +887,21 @@ auto-recharge.
   payment support. Andy's business then sells to the MoR (one business customer, one periodic document;
   its VAT treatment depends on the MoR's entity): no OSS, no takings register for those sales, no consumer
   invoices on request. Income tax stays. The price is +3.5% (Stripe) or 5% + $0.50 (Paddle) on every
-  sale, and Satispay is not available under Managed Payments.
+  sale, Satispay and PayPal are not available under Managed Payments, and **Italian business buyers**
+  who buy from a foreign MoR must self-invoice under reverse charge, a nuisance for the small Italian
+  organisations Andy sells to. No MoR for now: aligned with the sibling product's analysis.
+- **E-invoices.** Manual at first (few business buyers; consumers only on request). When volume grows,
+  an invoicing adapter (`issueInvoice(payment)`) on an Italian e-invoicing provider's API, shared with
+  the sibling product: aligned with its analysis. A monthly deferred invoice grouping a business buyer's
+  top-ups is a question for the accountant.
 
 **Questions for the accountant:** (1) the regime of the business and its effect on VAT on packs; (2)
 voucher or advance: when VAT is due on a pack; (3) recording B2C takings without receipts, and how the
 provider's payout reports feed the books; (4) invoices on request and to businesses: who issues them,
 with which tool; (5) monitoring the EU threshold and when OSS becomes worthwhile; (6) direct sale vs a
-merchant of record, all costs considered; (7) treatment of free grants and of expired credit (§10.6).
+merchant of record, all costs considered; (7) treatment of free grants (a free promotional service?)
+and of expired credit (§10.6); (8) a monthly deferred invoice for business buyers' top-ups. The sibling
+product's list asks the same questions: one meeting can settle both.
 
 ### 10.6 Accounting of prepaid credit **[accountant]**
 
@@ -881,6 +913,8 @@ merchant of record, all costs considered; (7) treatment of free grants and of ex
 - **Free grants** are not revenue: their cost is the provider cost of what they consume (marketing).
 - Under a cash-basis regime revenue may follow the cash received instead: the treatment depends on the
   regime.
+- Aligned with the sibling product's analysis, which proposes the same monthly report (receipts, VAT,
+  consumption of paid and free credit, breakage).
 
 ### 10.7 Refunds, expiry and consumer law **[lawyer]**
 
@@ -892,7 +926,9 @@ merchant of record, all costs considered; (7) treatment of free grants and of ex
   (Directive (EU) 2023/2673) (?), must be checked for pack purchases and any subscription.
 - **Expiry** of paid credit: 12 months is common (Lovable top-ups, OpenRouter's reserved right); Bolt and
   Windsurf never expire bought credit; Hostinger 3 months. Whether an expiry is fair to consumers under
-  Italian law, and how it must be stated, is for the lawyer. Free grants can expire (nothing was paid).
+  Italian law, and how it must be stated, is for the lawyer; the ban on expiry of prepaid phone credit
+  (L. 40/2007) does not apply directly but is a risk signal (sibling analysis). Free grants can expire
+  (nothing was paid) and stay in their own lot, apart from paid credit.
 - **Not e-money.** Credit usable only on Andy's own service, not transferable and not convertible into
   cash stays outside e-money rules; keep it that way (§4.0). Stripe's billing-credit terms likewise forbid
   using credits as stored value or gift cards.
@@ -994,6 +1030,28 @@ Prepaid: the balance, plus the per-run cap and the reservation. Free: the grant 
 (invoiced): `maxMonthlyCostEur` with `block`, required by the admin form. Auto-recharge: its monthly
 maximum. Kiosks: their own cap, inside the owner's wallet.
 
+#### 10.8.8 Where Andy differs from the sibling product's analysis, and why
+
+Everything else in §10 agrees with it; these points differ because Andy's product differs.
+
+- **Free credit €1, not €2–3.** Fixed by the owner as marketing (§0.4–0.5), with the €1 DEMO by hand
+  today. €1 already buys 3–10 site creations on the default model (§10.3), enough to see a first site;
+  event windows raise it for a few days. Both agree that a paid €2 top-up makes no sense.
+- **Estimate per model and operation from the ledger, not tokens × `max_tokens`.** An Andy operation is a
+  multi-call run (preprompt, generation, background steps, images), not one call, and a site cannot be
+  generated with a cut output budget: Andy refuses with the estimate shown instead of shrinking
+  `max_tokens` to the available balance.
+- **Expensive models made visible.** Andy lets the user pick models that cost up to ≈ 8× the default, so
+  it shows a per-model price and asks confirmation above a threshold (§10.8.4); the RAG service runs on
+  models it chooses itself.
+- **Consumption is not copied into the wallet.** It stays in `cost_transactions`, already the source of
+  Consumi and the statements; holds and lots sit beside it (§4.0). The sibling analysis allows this
+  ("aggregated debits") as long as the gate reads an up-to-date available balance.
+- **Kiosk guests** spend from the kiosk owner's wallet within the kiosk cap: no counterpart in the RAG
+  service.
+- **A €50 pack** and the credit amounts per pack are Andy's pricing (§10.8.1), which the sibling analysis
+  leaves to this document.
+
 ### 10.9 Decisions for the owner
 
 | # | Decision | Recommendation |
@@ -1008,33 +1066,29 @@ maximum. Kiosks: their own cap, inside the owner's wallet.
 | D8 | Subscriptions | not at launch; offer "€9/month → €6.50 credit + top-ups" when recurring buyers appear |
 | D9 | Free plan size | €1 one-time on default models, events €2–3; a monthly refresh later if abuse stays low |
 | D10 | Sales area | EU only at launch |
-| D11 | Auto-recharge | after packs (SP4c), opt-in, monthly maximum default €50 |
-| D12 | Billing platform | Stripe only (§10.10), decided jointly with the sibling product's analysis |
+| D11 | Auto-recharge | after packs (SP4c), opt-in, threshold €2, at least the €10 pack, monthly maximum default €50 |
+| D12 | Billing platform | build the small credit ledger (§4.0, or the shared package) and buy Stripe; no external billing platform (§10.10); decided jointly with the sibling product |
 
 ### 10.10 Billing platforms
 
-| Platform | What it does | Hosting | Cost (published, read 2026-12-09) | Stripe | Fit for a one-person team |
-|---|---|---|---|---|---|
-| **Stripe Billing** (meters, credit grants) | subscriptions, invoices, dunning, usage meters, credit grants | Stripe | +0.7% of subscription volume | native | **good** for subscriptions; its credit grants apply only to invoices of metered subscriptions, not to one-off top-ups, so they cannot hold Andy's wallet |
-| **Lago** | metering, billing, wallets with prepaid credit and auto top-up, invoices | self-hosted (AGPLv3, free) or Cloud | Cloud Launch: first $100k billed free (one-time), then 0.7%; 5M events free, then $20 per million | Stripe Payments integration | medium: another service with its own database and workers; duplicates the ledger as the meter |
-| **OpenMeter** | usage metering (and billing) | open source; acquired by Kong on 2025-09-03, folded into Kong Konnect "Metering & Billing" (?) | unclear after the acquisition (?) | had a Stripe app | low: direction uncertain |
-| **Kill Bill** | subscription billing and payments | self-hosted, Apache 2.0, Java | free (an AWS Marketplace image ≈ $40/month) (?) | plugin | low: heavy JVM stack to operate |
-| **Flexprice** | usage metering, credits, billing for AI products | open core (AGPLv3) or cloud | cloud prices conflict between sources (?) | integration claimed (?) | low–medium: young project |
-| **Polar** | merchant of record: checkout, subscriptions, usage billing, credits | SaaS | 5% + 50¢ (Starter) to 3.4% + 30¢ (Scale, $400/month); +1.5% non-US cards; $15 per dispute | — | good for simplicity, costly on €5–10 packs |
-| **Paddle** | merchant of record: checkout, subscriptions, dunning, VAT | SaaS | 5% + $0.50; custom under $10 | — | good for simplicity, costly on small packs; native usage billing only in early access or preview (?) |
-| **Lemon Squeezy** | merchant of record | SaaS | 5% + 50¢ | — | **excluded**: no new sign-ups, closes 2027-03-31 |
-| **Chargebee** | subscription billing, dunning, usage billing | SaaS | $0 + 0.80% or $99/month + 0.65% of billing | gateway | low: built for subscription businesses, too much for packs |
-| **Stripe Managed Payments** | merchant of record on Stripe Checkout and Payment Links | Stripe | +3.5% on the gross incl. VAT | native | good if a MoR is wanted: same integration as direct Stripe |
+The in-depth comparison (features, real-time balance, self-hosting stack, Italian e-invoicing) is the
+sibling product's analysis; this table only records what decides Andy's path.
 
-**Recommended path for Andy: no external billing platform.** Andy already has the meter (the
-`cost_transactions` ledger rates every call in euros) and the statements; the wallet of §4.0 is a small
-addition on top. An external metering or wallet service would make a second source of truth for the same
-money (MONTHLY_BILLING §3.1). Use **Stripe Payments** for one-off top-ups and auto-recharge, add
-**Stripe Billing** only if subscriptions are adopted, and keep **Stripe Managed Payments** as the switch
-if a merchant of record is chosen. A sibling product of the same owner (a RAG service) is analysing these
-platforms in depth; **the final platform choice is taken jointly after comparing both analyses**. If both
-products end up wanting one shared billing service, Lago (self-hosted, wallets and auto top-up built in)
-is the candidate to compare against Stripe alone.
+| Platform | Role | Published cost (read 2026-12-09) | Verdict for Andy |
+|---|---|---|---|
+| **Stripe Payments** (+ **Billing** only for subscriptions) | top-ups, saved cards, off-session auto-recharge; Billing adds renewals and dunning | 1.5% + €0.25 (EEA cards); Billing +0.7% | **use**. Billing's credit grants apply only to metered subscription invoices, so they cannot be the live wallet |
+| **Lago** | metering, billing, wallets | self-hosted AGPLv3 free; Cloud 0.7% after the first $100k | **not now**: an extra service, and per the sibling analysis the free edition lacks a real-time balance and threshold top-up; at most a billing system downstream of the ledger, later |
+| **OpenMeter** (Kong since 2025-09), **Flexprice**, **Kill Bill** | metering / subscription billing | open source | **no**: heavy stacks (Kafka, ClickHouse, Temporal or a JVM) for one person; nothing to add to the gate |
+| **Chargebee** | subscription billing | $0 + 0.80% or $99/month + 0.65% | **no**: built for subscription businesses |
+| **Merchants of record**: Stripe Managed Payments, Paddle, Polar | seller of record, VAT, disputes | +3.5% on gross (Stripe); 5% + $0.50 (Paddle, Polar Starter) | **not now** (§10.5): 2–3× the fees, no Satispay or PayPal on Stripe's, reverse charge for Italian business buyers; Managed Payments stays the switch if non-EU sales grow. Lemon Squeezy excluded (closes 2027-03-31) |
+
+**Recommended path (aligned with the sibling product's analysis):** **build** a small credit ledger (lots
+with priority and expiry, holds, idempotent writes, micro-euro integers: §4.0) and **buy** Stripe for
+payments, plus Stripe Billing only if subscriptions are adopted and an e-invoicing API later. Andy keeps
+its meter in `cost_transactions` (§10.8.8), so no external metering service would add anything but a
+second source of truth for the same money (MONTHLY_BILLING §3.1). Whether Andy uses the **shared
+credit-ledger package** the sibling product proposes (both run on MongoDB) or this module with the same
+API shape is **decided jointly** with the sibling product; §4.0 is written to fit either.
 
 ### 10.11 Sources (all read 2026-12-09)
 
