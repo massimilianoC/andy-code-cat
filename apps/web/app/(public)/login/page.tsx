@@ -1,19 +1,24 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LoginForm } from "@/components/LoginForm";
 import { saveSession, setPasswordChangeRequired } from "@/lib/token-store";
 import type { LoginResult } from "@/lib/api";
 import { AccountNotice, AccountPageCard } from "@/components/account/AccountPageCard";
+import { takeLoginEmail } from "@/lib/accountLinks";
 
 function LoginContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { t } = useTranslation();
     const afterOnboarding = searchParams.get("registered") === "1";
-    const prefillEmail = searchParams.get("email") ?? undefined;
+    // The address typed at sign-up, handed over in session storage (never in the URL), read once.
+    const [prefillEmail, setPrefillEmail] = useState<string | undefined>(undefined);
+    useEffect(() => {
+        setPrefillEmail(takeLoginEmail() ?? undefined);
+    }, []);
 
     function handleSuccess(data: LoginResult) {
         saveSession(data.accessToken, data.refreshToken);
@@ -38,7 +43,7 @@ function LoginContent() {
             <div className="flex flex-col gap-4">
                 {/* After sign-up: the same words whether the address was new or known (§2.2). */}
                 {afterOnboarding && <AccountNotice>{t("login.registeredNotice")}</AccountNotice>}
-                <LoginForm onSuccess={handleSuccess} prefillEmail={prefillEmail} />
+                <LoginForm key={prefillEmail ?? ""} onSuccess={handleSuccess} prefillEmail={prefillEmail} />
             </div>
         </AccountPageCard>
     );

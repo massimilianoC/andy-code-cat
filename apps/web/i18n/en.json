@@ -76,6 +76,8 @@
     "website": "Website",
     "verifyPage": {
       "title": "E-mail address confirmation",
+      "prompt": "Press Confirm to verify your e-mail address.",
+      "confirm": "Confirm",
       "verifying": "Verifying...",
       "done": "Address confirmed. You can now sign in.",
       "invalid": "The link is invalid, already used or expired.",

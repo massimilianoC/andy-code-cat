@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AccountNotice, AccountPageCard } from "@/components/account/AccountPageCard";
+import { rememberLoginEmail } from "@/lib/accountLinks";
 
 export default function RegisterPage() {
     const router = useRouter();
@@ -33,8 +34,10 @@ export default function RegisterPage() {
                 ...(lastName.trim() ? { lastName: lastName.trim() } : {}),
                 ...(hp ? { hp } : {}),
             });
-            // The same next step for a new and a known address: the e-mail says which it was.
-            router.push(`/login?registered=1&email=${encodeURIComponent(fields.email)}`);
+            // The same next step for a new and a known address: the e-mail says which it was. The
+            // address goes to the sign-in page through session storage, never in the URL.
+            rememberLoginEmail(fields.email);
+            router.push("/login?registered=1");
         } catch (err) {
             setError(err instanceof ApiError && err.status === 429
                 ? t("accountPages.tooMany")

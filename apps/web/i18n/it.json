@@ -76,6 +76,8 @@
     "website": "Sito web",
     "verifyPage": {
       "title": "Conferma dell'indirizzo e-mail",
+      "prompt": "Premi Conferma per verificare il tuo indirizzo e-mail.",
+      "confirm": "Conferma",
       "verifying": "Verifica in corso...",
       "done": "Indirizzo confermato. Ora puoi accedere.",
       "invalid": "Il link non è valido, è già stato usato o è scaduto.",

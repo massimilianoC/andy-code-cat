@@ -25,3 +25,37 @@ export function takeLinkTokenFromLocation(): string | null {
     }
     return token;
 }
+
+/**
+ * The address typed at sign-up, carried to the sign-in page in the tab's sessionStorage: an address
+ * never travels in a URL (history, logs, `Referer`). Read once, then removed.
+ */
+const LOGIN_EMAIL_KEY = "account.loginEmail";
+
+type SmallStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+function tabStorage(): SmallStorage | null {
+    try {
+        return typeof window === "undefined" ? null : window.sessionStorage;
+    } catch {
+        return null;
+    }
+}
+
+export function rememberLoginEmail(email: string, storage: SmallStorage | null = tabStorage()): void {
+    try {
+        storage?.setItem(LOGIN_EMAIL_KEY, email.trim());
+    } catch {
+        // Storage refused (private mode, quota): the sign-in page simply starts empty.
+    }
+}
+
+export function takeLoginEmail(storage: SmallStorage | null = tabStorage()): string | null {
+    try {
+        const email = storage?.getItem(LOGIN_EMAIL_KEY) ?? null;
+        storage?.removeItem(LOGIN_EMAIL_KEY);
+        return email || null;
+    } catch {
+        return null;
+    }
+}

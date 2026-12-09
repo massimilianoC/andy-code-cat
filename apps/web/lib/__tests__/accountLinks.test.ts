@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readLinkToken } from "../accountLinks";
+import { readLinkToken, rememberLoginEmail, takeLoginEmail } from "../accountLinks";
 
 const TOKEN = "Abc_def-0123456789Abc_def-0123456789abcdefg";
 
@@ -17,5 +17,36 @@ describe("account link tokens", () => {
         expect(readLinkToken("#t=short")).toBeNull();
         expect(readLinkToken(`#t=${TOKEN}<script>`)).toBeNull();
         expect(readLinkToken(`#t=${"a".repeat(129)}`)).toBeNull();
+    });
+});
+
+describe("the sign-up address handed to the sign-in page", () => {
+    function memory() {
+        const items = new Map<string, string>();
+        return {
+            items,
+            getItem: (key: string) => items.get(key) ?? null,
+            setItem: (key: string, value: string) => { items.set(key, value); },
+            removeItem: (key: string) => { items.delete(key); },
+        };
+    }
+
+    it("is read once from session storage, then gone", () => {
+        const storage = memory();
+        rememberLoginEmail(" ada@example.test ", storage);
+        expect(takeLoginEmail(storage)).toBe("ada@example.test");
+        expect(takeLoginEmail(storage)).toBeNull();
+        expect(storage.items.size).toBe(0);
+    });
+
+    it("is null without storage or when storage refuses", () => {
+        expect(takeLoginEmail(null)).toBeNull();
+        const broken = {
+            getItem: (): string | null => { throw new Error("denied"); },
+            setItem: () => { throw new Error("denied"); },
+            removeItem: () => undefined,
+        };
+        expect(() => rememberLoginEmail("ada@example.test", broken)).not.toThrow();
+        expect(takeLoginEmail(broken)).toBeNull();
     });
 });
