@@ -4,7 +4,8 @@
  * path to name the same project.
  */
 import type { FormSubjectMatchesDto, ProjectDataExportPageDto, ProjectDataRecordPageDto, ProjectDataSummaryDto, SiteVisitsReportDto, SiteEventsReportDto } from "@andy-code-cat/contracts";
-import { ApiError, call, getValidAccessToken, refreshAccessToken } from "./call";
+import { call } from "./call";
+import { downloadAuthenticatedFile, getApiBaseUrl } from "./download";
 
 export type ProjectDataExportFormat = "json" | "csv";
 
@@ -66,19 +67,10 @@ export function clearProjectData(token: string, projectId: string, capabilityId:
     );
 }
 
-function getApiBaseUrl(): string {
-    return (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
-}
-
 function fallbackFilename(capabilityId: string, groupId: string | undefined, format: ProjectDataExportFormat): string {
     const safe = (text: string) => text.replace(/[^A-Za-z0-9._-]+/g, "_");
     const day = new Date().toISOString().slice(0, 10);
     return ["project-data", safe(capabilityId), ...(groupId ? [safe(groupId)] : []), day].join("-") + `.${format}`;
-}
-
-function filenameFrom(disposition: string | null): string | null {
-    const match = disposition?.match(/filename="([A-Za-z0-9._-]+)"/);
-    return match ? match[1] : null;
 }
 
 /**
@@ -137,36 +129,7 @@ async function downloadFile(
     request: { method: "GET" | "POST"; body?: string; contentType?: string },
     fallback: string,
 ): Promise<void> {
-    const fetchExport = (accessToken: string) => fetch(url, {
-        method: request.method,
-        headers: { ...headers(accessToken, projectId), ...(request.contentType ? { "Content-Type": request.contentType } : {}) },
-        ...(request.body ? { body: request.body } : {}),
-        cache: "no-store",
-    });
-
-    let res = await fetchExport(await getValidAccessToken());
-    if (res.status === 401) {
-        res = await fetchExport(await refreshAccessToken());
-    }
-    if (!res.ok) {
-        throw new ApiError(res.status, await res.text().catch(() => ""));
-    }
-
-    const blob = await res.blob();
-    const filename = filenameFrom(res.headers.get("content-disposition")) ?? fallback;
-    const objectUrl = URL.createObjectURL(blob);
-    try {
-        const link = document.createElement("a");
-        link.href = objectUrl;
-        link.download = filename;
-        link.rel = "noopener";
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-    } finally {
-        // Give the browser a moment to start the download before the URL is released.
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
-    }
+    await downloadAuthenticatedFile(url, { ...request, headers: { "x-project-id": projectId } }, fallback);
 }
 
 /** Anonymous visit statistics of the project's published site (A1), UTC days inclusive. */
