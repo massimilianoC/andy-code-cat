@@ -1,4 +1,4 @@
-import type { CostUnits, CostRatesSnapshot, CostSourceRef, CostBasisDto } from "@andy-code-cat/contracts";
+import type { CostUnits, CostRatesSnapshot, CostSourceRef, CostBasisDto, CostAttemptOutcomeDto } from "@andy-code-cat/contracts";
 
 // Declarations moved to packages/contracts so the inspector can render a cost row without
 // re-declaring its shape.
@@ -6,6 +6,12 @@ export type { CostUnits, CostRatesSnapshot, CostSourceRef };
 
 /** How the row's base cost was obtained; see `CostBasisDto`. */
 export type CostBasis = CostBasisDto;
+
+/** How one provider attempt ended; see `CostAttemptOutcomeDto`. */
+export type AttemptOutcome = CostAttemptOutcomeDto;
+
+/** The bases of rows that cost nothing measurable: kept out of every customer figure. */
+export const NON_BILLABLE_COST_BASES: readonly CostBasis[] = ["unknown", "none"];
 
 /**
  * CostTransaction — immutable ledger record for every billable event, and the only place costs
@@ -24,7 +30,9 @@ export type CostBasis = CostBasisDto;
  *   totalEur          = providerCostEur + infraCostEur + platformMarkupEur
  *
  * On an "estimate" row `providerCostUsd` is 0 and `providerCostEur` holds the flat-rate estimate of
- * what the provider would have charged — never a measured figure.
+ * what the provider would have charged — never a measured figure. An "unknown" or "none" row has
+ * every amount at 0: it records an attempt (failed, aborted, unpriced) without charging it, and no
+ * customer view or statement reads it.
  */
 
 export const ResourceType = {
@@ -99,6 +107,18 @@ export interface CostTransaction {
     totalEur: number;
     /** How the base was obtained. Absent on rows written before 2026-12-08. */
     costBasis?: CostBasis;
+
+    /**
+     * The provider attempt this row records, chosen before the call; also the row's `id`, so writing
+     * the same attempt twice leaves one row. Absent on rows written before C0.
+     */
+    attemptId?: string;
+    /** How the attempt ended. Absent on older rows: read as succeeded (interrupted with `meta.interrupted`). */
+    outcome?: AttemptOutcome;
+    /** The user action (one request, one background run) the attempt served. */
+    actionId?: string;
+    /** The provider's own id of the request (OpenRouter `gen-…`, SiliconFlow `id`). */
+    providerRequestId?: string;
 
     /** Immutable snapshot of rates at creation time — for audit. */
     ratesSnapshot: CostRatesSnapshot;

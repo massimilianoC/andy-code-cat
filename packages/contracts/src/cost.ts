@@ -29,11 +29,22 @@ export interface CostSourceRefDto {
  * How a ledger row's base cost was obtained:
  * - "provider": the provider reported what it charged (e.g. OpenRouter `usage.cost`);
  * - "price-table": computed from the provider's published per-model prices (SiliconFlow);
- * - "estimate": nobody could say, so the platform's flat rate was applied to the units.
+ * - "estimate": nobody could say, so the platform's flat rate was applied to the units;
+ * - "unknown": the attempt may have cost something nobody can measure (aborted before the response,
+ *   no usage reported); recorded at €0 and kept out of every customer figure;
+ * - "none": the attempt cost nothing (refused, provider error, usage reported as zero); €0 as well.
  *
  * Rows written before 2026-12-08 carry no basis until `backfill-cost-ledger-fields` fills it.
+ * Customer views and statements read only billable rows: every basis except "unknown" and "none"
+ * (a row with no basis counts as billable).
  */
-export type CostBasisDto = "provider" | "price-table" | "estimate";
+export type CostBasisDto = "provider" | "price-table" | "estimate" | "unknown" | "none";
+
+/**
+ * How one provider attempt ended. Absent on rows written before C0: read as "succeeded", or as
+ * "interrupted" when `meta.interrupted` is true.
+ */
+export type CostAttemptOutcomeDto = "succeeded" | "failed" | "interrupted" | "rejected";
 
 export interface CostTransactionDto {
     id: string;
@@ -55,6 +66,14 @@ export interface CostTransactionDto {
     platformMarkupEur: number;
     totalEur: number;
     costBasis?: CostBasisDto;
+    /** The provider attempt this row records (one row per attempt). Absent on rows before C0. */
+    attemptId?: string;
+    /** How the attempt ended; absent on rows before C0 (see `CostAttemptOutcomeDto`). */
+    outcome?: CostAttemptOutcomeDto;
+    /** The user action (request, background run) the attempt served. */
+    actionId?: string;
+    /** The provider's own id of the request (OpenRouter `gen-…`, SiliconFlow `id`). */
+    providerRequestId?: string;
     units: CostUnitsDto;
     sourceRef: CostSourceRefDto;
     meta: Record<string, unknown>;

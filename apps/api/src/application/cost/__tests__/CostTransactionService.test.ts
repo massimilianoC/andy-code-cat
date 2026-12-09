@@ -11,6 +11,7 @@ vi.mock("../../../config", () => ({
 }));
 
 import { CostTransactionService, costEstimateOf, priceCost } from "../CostTransactionService";
+import { runWithCostAttribution } from "../costAttribution";
 import { ResourceType } from "../../../domain/entities/CostTransaction";
 
 const LIVE_RATES = {
@@ -228,5 +229,84 @@ describe("CostTransactionService", () => {
 
         const priced = service.price({ userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT, providerCostUsd: 2 });
         expect(priced.totalEur).toBe(1);
+    });
+
+    describe("attempt rows (C0)", () => {
+        const call = { userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT } as const;
+
+        it.each(["none", "unknown"] as const)("a forced %s basis prices every amount at 0, whatever cost and units say", (basis) => {
+            const priced = priceCost({ ...call, providerCostUsd: 3, units: { totalTokens: 40_000, imageCount: 2 }, forcedBasis: basis }, {
+                ...LIVE_RATES, perType: { [ResourceType.LLM_CHAT]: { fixedFeeEur: 0.3 } },
+            } as any);
+
+            expect(priced.costBasis).toBe(basis);
+            expect(priced).toMatchObject({ providerCostUsd: 0, providerCostEur: 0, infraCostEur: 0, platformMarkupEur: 0, totalEur: 0 });
+            expect(priced.ratesSnapshot.fixedFeeEur).toBe(0.3); // the rates stay on the row for audit
+            expect(costEstimateOf(priced).amount).toBe(0);
+        });
+
+        it("without a forced basis prices exactly as before", () => {
+            const before = priceCost({ ...call, providerCostUsd: 1 }, null);
+            const after = priceCost({ ...call, providerCostUsd: 1, attemptId: "a-1", outcome: "succeeded" }, null);
+            expect({ ...after, input: undefined }).toEqual({ ...before, input: undefined });
+        });
+
+        it("writes the attempt fields and passes the gateway's meta through untouched", async () => {
+            const { service, created } = createService(LIVE_RATES);
+            const meta = { provider: "openrouter", model: "m", retryOf: "a-0", httpStatus: 502, errorKind: "http", reasoningTokens: 120 };
+
+            await service.recordAttempt(service.price({
+                ...call, providerCostUsd: 0, forcedBasis: "none", attemptId: "a-1", outcome: "failed",
+                actionId: "act-9", providerRequestId: "gen-123", meta,
+            }));
+
+            expect(created[0]).toMatchObject({
+                attemptId: "a-1", outcome: "failed", actionId: "act-9", providerRequestId: "gen-123",
+                costBasis: "none", totalEur: 0, meta,
+            });
+        });
+
+        it("stamps the action of the attribution in progress, else the attempt itself", async () => {
+            const { service, created } = createService(LIVE_RATES);
+
+            // `actionId` on the attribution comes with another slice: read without depending on it.
+            await runWithCostAttribution({ kioskId: "k-1", actionId: "run-42" } as any, () =>
+                service.recordAttempt(service.price({ ...call, providerCostUsd: 1, attemptId: "a-1" })));
+            await service.recordAttempt(service.price({ ...call, providerCostUsd: 1, attemptId: "a-2" }));
+            await service.recordAsync({ ...call, providerCostUsd: 1, actionId: "explicit" });
+            await service.recordAsync({ ...call, providerCostUsd: 1 });
+
+            expect(created.map((row) => row.actionId)).toEqual(["run-42", "a-2", "explicit", undefined]);
+            expect(created[3]).not.toHaveProperty("attemptId");
+            expect(created[3]).not.toHaveProperty("outcome");
+        });
+
+        it("recordAttempt is awaited, needs an attempt id and surfaces a failed write", async () => {
+            const { service, repo } = createService(LIVE_RATES);
+            await expect(service.recordAttempt(service.price({ ...call, providerCostUsd: 1 }))).rejects.toThrow(/attemptId/);
+            expect(repo.create).not.toHaveBeenCalled();
+
+            repo.create.mockRejectedValueOnce(new Error("mongo down"));
+            await expect(service.recordAttempt(service.price({ ...call, providerCostUsd: 1, attemptId: "a-1" }))).rejects.toThrow("mongo down");
+            await service.flush(); // a failed write does not leave flush() hanging
+        });
+
+        it("recordAttempt twice for one attempt returns the one stored row", async () => {
+            const rows = new Map<string, Record<string, unknown>>();
+            const repo = {
+                create: vi.fn(async (input: Record<string, unknown>) => {
+                    const id = String(input.attemptId);
+                    if (!rows.has(id)) rows.set(id, { id, createdAt: new Date(), ...input });
+                    return rows.get(id)!;
+                }),
+            };
+            const service = new CostTransactionService(repo as any, { get: async () => null } as any);
+            const priced = service.price({ ...call, providerCostUsd: 1, attemptId: "a-1" });
+
+            const first = await service.recordAttempt(priced);
+            const second = await service.recordAttempt(priced);
+            expect(second).toBe(first);
+            expect(rows.size).toBe(1);
+        });
     });
 });
