@@ -396,6 +396,10 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   downgraded to stock). Analysis and phases S1–S6:
   [STYLE_CARD_AND_BRAND_ASSETS.md](../specs/STYLE_CARD_AND_BRAND_ASSETS.md) — S1–S2 (usable logos and
   characters, guide inheritance) first.
+- TODO (owner 2026-12-09): **monthly billing for first adopters** (no top-up yet): a statement per
+  account and month closed from the ledger, postpaid/blocked spend modes, soft thresholds with
+  50/80/100 % alerts. Proposal with owner decisions: [MONTHLY_BILLING_SPEC.md](../specs/MONTHLY_BILLING_SPEC.md)
+  (phases B1–B3; depends on the ledger gaps of the next item).
 - TODO (owner 2026-12-08): **one modular prompt pipeline.** Measured in
   [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md): only the generation family uses the layer
   composer; classify, prefill, proposal, optimize, didactic, image prompts, enrichment and template

@@ -3698,7 +3698,7 @@
       },
       "surprise": {
         "title": "Surprise me",
-        "hint": "The dice: a draw from the reels that are on, then Andy writes the idea."
+        "hint": "The dice: a draw from the reels that are on, then Andy writes or improves the idea. Every roll is a call to Andy: a few cents on your account (for guests it counts toward the spending cap)."
       },
       "create": {
         "title": "Create",
@@ -3812,7 +3812,7 @@
         "invalid": "This change would make the generator invalid."
       },
       "surprise": "Surprise me",
-      "surpriseHint": "the dice: a draw from the reels that are on"
+      "surpriseHint": "the dice, then Andy writes the idea: a few cents a roll, on your account"
     },
     "errors": {
       "KIOSK_SLUG_TAKEN": "This address is already used by a site or a kiosk.",
