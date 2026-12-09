@@ -105,6 +105,12 @@ export interface BackgroundRunInput {
     attachmentAssetIds?: string[];
     /** A `vibe` run pinned to a preset (a generator's format wheel): no classification call. */
     presetId?: string;
+    /**
+     * `false`: the publishing step publishes nothing and the run ends done with its version only. Set
+     * by the server alone (never from a request body): a kiosk guest's creation that waits for the
+     * owner's approval is published by the approval (KIOSK_MODE.md §12.8).
+     */
+    publish?: false;
     /** A `turn` run: the workspace's generation request and the user message it answers. */
     turn?: WorkspaceTurnRun;
     /** A `turn` run: the work session the workspace was in (resolved like chat-preview resolves it). */
@@ -123,14 +129,17 @@ export interface BackgroundRunError {
 }
 
 /**
- * Where a run was started from, when not by its owner in person: a kiosk editor's run is the
- * owner's run (`userId` = owner, one ledger) with the kiosk and the editor recorded here, so the
- * editor's monthly count and the run's author stay knowable (docs/specs/KIOSK_MODE.md §4, §5).
+ * Where a run was started from, when it ran for a kiosk: a kiosk run is the owner's run
+ * (`userId` = owner, one ledger) with the kiosk recorded here, so its costs carry the kiosk and the
+ * run's author stays knowable (docs/specs/KIOSK_MODE.md §5, §12.6).
  */
 export interface BackgroundRunOrigin {
     kioskId: string;
-    /** The account that asked for the run: an editor, or the owner using their own kiosk. */
-    editorUserId: string;
+    /** The signed-in account that asked for the run: the owner creating in their own kiosk (or, on
+     *  runs stored before 2026-12-09, an editor). Absent for a guest. */
+    editorUserId?: string;
+    /** Started by an anonymous guest of the kiosk (access "guests"), within the kiosk's caps. */
+    guest?: true;
 }
 
 export interface BackgroundRun {

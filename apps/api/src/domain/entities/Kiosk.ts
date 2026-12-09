@@ -1,18 +1,28 @@
-import type { KioskSkin, KioskStatus } from "@andy-code-cat/contracts";
+import type { KioskSettings, KioskSkin, KioskStatus } from "@andy-code-cat/contracts";
 
 /**
  * A kiosk (docs/specs/KIOSK_MODE.md §5): a shelf of the owner's published projects at `/k/{slug}`.
  * Items belong to the owner; the shelf only names them. Guests see an item while its project has a
  * live deployment, so publishing stays the one way something becomes public (§10.1).
+ *
+ * Stored as a project of kind "kiosk" (§12.4): `id` is that project's id, `title` its name and
+ * `guideProjectId` its `parentProjectId`.
  */
 export interface Kiosk {
     id: string;
     ownerUserId: string;
-    /** Shares the published-site slug namespace (§10.3): never the slug of a live site. */
-    slug: string;
+    /** Shares the published-site slug namespace (§10.3): never the slug of a live site. Null until
+     *  the owner gives the kiosk an address (Arcade starts without one, §12.8). */
+    slug: string | null;
+    /** The account's default kiosk, Arcade (§12.4): at most one per owner. */
+    isDefault: boolean;
+    /** View, functions, access, caps, button text and generator (§12); defaults filled on read. */
+    settings: KioskSettings;
     title: string;
     /** Project ids, in shelf order. */
     itemIds: string[];
+    /** Guest creations waiting for the owner's approval; guests never see them. */
+    pendingItemIds: string[];
     /** The guide project items created here inherit from (§9.1); null for none. */
     guideProjectId: string | null;
     status: KioskStatus;

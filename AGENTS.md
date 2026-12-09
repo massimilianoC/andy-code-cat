@@ -357,6 +357,24 @@ Before adding or moving any UI control, read [docs/guides/UI_DESIGN_SYSTEM.md](d
 it decides where a feature goes (placement table and budgets), which tokens and components to use, and
 requires a *Dove è finito cosa* map for every redesign so that no feature is lost.
 
+### Reuse Before You Build (owner rule, 2026-12-09)
+
+New features speak the new UI language and are built from what exists:
+
+1. **Use the new interface's language.** Layout, placement, tokens and patterns come from
+   [UI_DESIGN_SYSTEM.md](docs/guides/UI_DESIGN_SYSTEM.md) and the reference mockups in
+   [docs/design/](docs/design/) (Project Hub, dashboard, Arcade). No screen invents its own.
+2. **Reuse, then specialise, then (only then) create.** If a surface looks like an existing one, it
+   *is* a variant of it: the Project Hub dialog and its sections, the dashboard tabs and project card,
+   the settings rows, the Arcade library and sheets. Extend the shared component with props or
+   configuration (a section list, a set of fields, a mode) instead of copying it. A new component is
+   justified only when nothing existing fits, and is written to be reused by the next feature.
+3. **The same rule holds for data and background work.** A new kind of thing that behaves like a
+   project (has a brief, style, media, costs, analytics, a hub) is modelled on the project and its
+   existing services, not as a parallel entity with its own copies of them.
+4. **Record the reuse.** The PR names the components and services reused or generalised, and why
+   anything new was needed.
+
 ### Non-Negotiable Rules
 
 1. **Never use raw `<input>`, `<button>`, `<label>` elements** in page or component files — always use `Input`, `Button`, `Label` from `@/components/ui/`.
@@ -471,7 +489,13 @@ second requirements registry, execution tracker, ADR ritual or agent workflow.
    reports, plans and proposals. When live documents conflict, resolve the conflict in the same
    change by updating the current one and removing the stale one from the repository; do not leave
    two documents appearing current.
-6. **Close with evidence.** The PR records the owning spec/rules, risk tier, observable acceptance,
+6. **Start from what is pending.** Before analysing a new feature, search the open analyses —
+   `docs/project/ROADMAP.md` TODOs and specs whose status is TODO, Planned or Proposal — for the
+   same or a neighbouring problem (for example: members of generated apps, the style card, the single
+   prompt pipeline). When they overlap, extend that analysis and solve the problems together, or
+   record in the spec why they stay apart. Do not open a second analysis of a problem already
+   analysed.
+7. **Close with evidence.** The PR records the owning spec/rules, risk tier, observable acceptance,
    commands or manual evidence, and any justified skipped check. `N/A` with a one-line reason is
    valid; empty ritual checklists are not.
 

@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { Gamepad2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { VersionBadge } from "@/components/VersionBadge";
 import { adminSearchEntries } from "@/components/admin-v2/adminSections";
+import { kioskHubHref, type KioskHubTarget } from "@/lib/kiosk/kioskHub";
 import { AccountMenu } from "./AccountMenu";
+import { ArcadeMenu } from "./ArcadeMenu";
 import { AppSearch } from "./AppSearch";
 import { ExpertMenu } from "./ExpertMenu";
 import { NotificationBell } from "./NotificationBell";
@@ -29,11 +29,17 @@ export interface AppBarProps {
     onLogout: () => void;
     /** Inside a project: every link of the bar goes through the leave guard (unsaved changes). */
     guardNavigation?: (go: () => void) => void;
+    /**
+     * Arcade ▾: open a kiosk's Hub, the create dialog, or every kiosk (null). The dashboard opens
+     * them in place; elsewhere the bar goes to the dashboard's Kiosk tab.
+     */
+    onOpenKiosk?: (target: KioskHubTarget | null) => void;
 }
 
 /**
  * Global bar of the new interface (UI_DESIGN_SYSTEM.md §5 AppBar): brand and version, wide
- * search, Arcade, Esperto, notifications, account. At most six controls.
+ * search, Arcade ▾ (a split button: Arcade, and the kiosks), Esperto, notifications, account. At
+ * most six controls.
  */
 export function AppBar(props: AppBarProps) {
     const { t } = useTranslation();
@@ -74,12 +80,15 @@ export function AppBar(props: AppBarProps) {
                 <AppSearch entries={entries} onPick={onPick} />
             </div>
             <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-                <Button asChild variant="ghost" size="bar">
-                    <Link href="/arcade" onClick={guarded("/arcade")} className="text-foreground no-underline">
-                        <Gamepad2 className="h-4 w-4" />
-                        <span className="hidden md:inline">{t("dashboard.arcade")}</span>
-                    </Link>
-                </Button>
+                <ArcadeMenu
+                    onArcadeClick={guarded("/arcade")}
+                    onOpenKiosk={(target) => {
+                        if (props.onOpenKiosk) return props.onOpenKiosk(target);
+                        const href = kioskHubHref(target);
+                        if (guard) guard(() => router.push(href));
+                        else router.push(href);
+                    }}
+                />
                 <ExpertMenu
                     templates={props.templates}
                     insideProject={props.insideProject}

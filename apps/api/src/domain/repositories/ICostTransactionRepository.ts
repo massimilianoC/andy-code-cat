@@ -52,6 +52,12 @@ export interface CostScope {
     projectId?: string;
     /** Rows written for one journal row (one LLM call). */
     promptExecutionLogId?: string;
+    /** Rows of the runs and proposals a kiosk paid for (KIOSK_MODE.md §12.6: the guest spending cap). */
+    kioskId?: string;
+    /** Only rows spent for the kiosk's anonymous guests (`kioskGuest`), not the owner's own runs. */
+    kioskGuest?: boolean;
+    /** Rows written at or after this instant. */
+    since?: Date;
 }
 
 /** Spend of one model, as the usage views list it. */

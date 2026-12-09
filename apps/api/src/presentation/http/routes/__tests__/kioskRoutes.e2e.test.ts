@@ -7,7 +7,7 @@
  *   published version's profile, nothing for a paused kiosk or a blocked owner.
  * - Published pages may be framed by the app origins and nobody else.
  * - Guest scores: the form-submit protections, the owner's scope, the IP stored only hashed.
- * - Editors: added by the e-mail of an existing account, one list for all the owner's kiosks.
+ * - Editors: grants written before their retirement still give the role on the kiosk.
  */
 import fs from "fs";
 import os from "os";
@@ -151,6 +151,19 @@ describe("kiosks", () => {
             expect((await request(app).post("/v1/users/me/kiosks").send({ slug: "anon-kiosk", title: "x" })).status).toBe(401);
         });
 
+        it("is a project of kind kiosk that no artifact route can reach (KIOSK_MODE §12.4)", async () => {
+            const stored = await (await db()).collection("projects").findOne({ _id: new ObjectId(kioskId) });
+            expect(stored).toMatchObject({ kind: "kiosk", name: "Fiera 2026", ownerUserId: owner, kiosk: { slug: "fiera-2026", itemIds: [] } });
+            const list = await request(app).get("/v1/projects").set(auth(owner));
+            expect(list.status).toBe(200);
+            expect(JSON.stringify(list.body)).not.toContain(kioskId);
+            // Every project route goes through the sandbox, which reads artifact projects only.
+            const scoped = { ...auth(owner), "x-project-id": kioskId };
+            expect((await request(app).get(`/v1/projects/${kioskId}`).set(scoped)).status).toBe(403);
+            expect((await request(app).delete(`/v1/projects/${kioskId}`).set(scoped)).status).toBe(403);
+            expect(await (await db()).collection("projects").countDocuments({ _id: new ObjectId(kioskId) })).toBe(1);
+        });
+
         it("makes a kiosk slug unavailable to published sites (check-slug, publish, slug change)", async () => {
             const check = await request(app).get("/v1/publish/check-slug?slug=fiera-2026");
             expect(check.body).toMatchObject({ available: false, reason: "taken" });
@@ -167,11 +180,32 @@ describe("kiosks", () => {
 
         it("lists only the caller's kiosks and refuses someone else's", async () => {
             const mine = await request(app).get("/v1/users/me/kiosks").set(auth(owner));
-            expect(mine.body.kiosks.map((k: { id: string }) => k.id)).toEqual([kioskId]);
-            expect((await request(app).get("/v1/users/me/kiosks").set(auth(stranger))).body.kiosks).toEqual([]);
+            // Arcade, the default kiosk, comes first and is created on first use.
+            expect(mine.body.kiosks.map((k: { id: string; isDefault: boolean }) => [k.id === kioskId, k.isDefault])).toEqual([[false, true], [true, false]]);
+            expect((await request(app).get("/v1/users/me/kiosks").set(auth(stranger))).body.kiosks.map((k: { isDefault: boolean }) => k.isDefault)).toEqual([true]);
             expect((await request(app).get(`/v1/users/me/kiosks/${kioskId}`).set(auth(stranger))).status).toBe(404);
             expect((await request(app).patch(`/v1/users/me/kiosks/${kioskId}`).set(auth(stranger)).send({ title: "mine" })).status).toBe(404);
             expect((await request(app).delete(`/v1/users/me/kiosks/${kioskId}`).set(auth(stranger))).status).toBe(404);
+        });
+
+        it("gives each owner one Arcade without an address, which cannot be deleted, and stores settings", async () => {
+            const [first, second] = await Promise.all([
+                request(app).get("/v1/users/me/kiosks/default").set(auth(owner)),
+                request(app).get("/v1/users/me/kiosks/default").set(auth(owner)),
+            ]);
+            expect(first.status).toBe(200);
+            expect(second.body.kiosk.id).toBe(first.body.kiosk.id);
+            expect(first.body.kiosk).toMatchObject({ isDefault: true, slug: null, path: null, title: "Arcade", settings: { view: "arcade", shelfSource: "allGames" } });
+            const arcadeId = first.body.kiosk.id as string;
+            const refused = await request(app).delete(`/v1/users/me/kiosks/${arcadeId}`).set(auth(owner));
+            expect(refused.status).toBe(409);
+            expect(refused.body.code).toBe("KIOSK_DEFAULT_UNDELETABLE");
+
+            const patched = await request(app).patch(`/v1/users/me/kiosks/${kioskId}`).set(auth(owner)).send({ settings: { view: "arcade", createLabel: "Crea il tuo gioco" } });
+            expect(patched.status).toBe(200);
+            expect(patched.body.kiosk.settings).toMatchObject({ view: "arcade", createLabel: "Crea il tuo gioco", access: "owner" });
+            expect((await request(app).get(`/v1/users/me/kiosks/${kioskId}`).set(auth(owner))).body.kiosk.settings.view).toBe("arcade");
+            await request(app).patch(`/v1/users/me/kiosks/${kioskId}`).set(auth(owner)).send({ settings: { view: "libreria", createLabel: "" } });
         });
 
         it("keeps on the shelf only the owner's own projects, and a valid guide", async () => {
@@ -325,43 +359,26 @@ describe("kiosks", () => {
     });
 
     describe("editors", () => {
-        it("adds an existing account by e-mail, never the owner, never twice, never an unknown one", async () => {
-            const added = await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "Editor@Example.test", monthlyCreations: 1, monthlyImprovements: 2 });
-            expect(added.status).toBe(201);
-            expect(added.body.editor).toMatchObject({ userId: editor.toHexString(), email: "editor@example.test", monthlyCreations: 1, monthlyImprovements: 2 });
-            expect(added.body.editor.usage).toMatchObject({ creations: 0, improvements: 0 });
-
-            expect((await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "editor@example.test", monthlyCreations: 1, monthlyImprovements: 1 })).body.code).toBe("KIOSK_EDITOR_EXISTS");
-            expect((await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "owner@example.test", monthlyCreations: 1, monthlyImprovements: 1 })).body.code).toBe("KIOSK_EDITOR_SELF");
-            expect((await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "nobody@example.test", monthlyCreations: 1, monthlyImprovements: 1 })).body.code).toBe("KIOSK_EDITOR_ACCOUNT_NOT_FOUND");
-            expect((await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "stranger@example.test", monthlyCreations: 101, monthlyImprovements: 1 })).status).toBe(400);
-
-            const updated = await request(app).patch(`/v1/users/me/kiosk-editors/${editor.toHexString()}`).set(auth(owner)).send({ monthlyCreations: 3, monthlyImprovements: 0 });
-            expect(updated.body.editor).toMatchObject({ monthlyCreations: 3, monthlyImprovements: 0 });
-            // Another owner sees none of them.
-            expect((await request(app).get("/v1/users/me/kiosk-editors").set(auth(stranger))).body.editors).toEqual([]);
-        });
-
-        it("tells each visitor their role on the kiosk", async () => {
-            const asEditor = await request(app).get("/v1/kiosks/fiera-2026/viewer").set(auth(editor));
-            expect(asEditor.body.viewer).toMatchObject({ role: "editor", quota: { creations: { used: 0, limit: 3 }, improvements: { used: 0, limit: 0 } }, runs: [] });
-            expect((await request(app).get("/v1/kiosks/fiera-2026/viewer").set(auth(owner))).body.viewer).toMatchObject({ role: "owner", runs: [] });
-            expect((await request(app).get("/v1/kiosks/fiera-2026/viewer").set(auth(stranger))).body.viewer).toEqual({ role: "guest", runs: [] });
-            expect((await request(app).get("/v1/kiosks/fiera-2026/viewer")).status).toBe(401);
-        });
-
-        it("refuses a run from someone who is not an editor, before anything starts", async () => {
-            const res = await request(app).post("/v1/kiosks/fiera-2026/runs").set(auth(stranger)).send({ prompt: "Un platform con un gatto astronauta" });
-            expect(res.status).toBe(403);
-            expect(res.body.code).toBe("KIOSK_NOT_EDITOR");
-            expect(await (await db()).collection("background_runs").countDocuments({})).toBe(0);
-        });
-
-        it("removes an editor", async () => {
+        it("has no owner routes for editor grants any more (KIOSK_MODE.md §12.1.9: retired)", async () => {
+            for (const res of [
+                await request(app).get("/v1/users/me/kiosk-editors").set(auth(owner)),
+                await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "editor@example.test", monthlyCreations: 1, monthlyImprovements: 0 }),
+            ]) expect(res.status).toBeGreaterThanOrEqual(400);
+            expect(await (await db()).collection("kiosk_editors").countDocuments({})).toBe(0);
+            // Grants written before the retirement stay readable by the editors' runs (KioskEditorRuns).
             const { MongoKioskEditorRepository } = await import("../../../../infra/repositories/MongoKioskEditorRepository");
-            await new MongoKioskEditorRepository().create({ ownerUserId: owner.toHexString(), editorUserId: stranger.toHexString(), monthlyCreations: 1, monthlyImprovements: 1 });
-            expect((await request(app).delete(`/v1/users/me/kiosk-editors/${stranger.toHexString()}`).set(auth(owner))).status).toBe(204);
-            expect((await request(app).delete(`/v1/users/me/kiosk-editors/${stranger.toHexString()}`).set(auth(owner))).status).toBe(404);
+            await new MongoKioskEditorRepository().create({ ownerUserId: owner.toHexString(), editorUserId: editor.toHexString(), monthlyCreations: 3, monthlyImprovements: 0 });
+        });
+
+        it("no longer starts runs for editors: the viewer and runs routes are retired (KIOSK_MODE §12.1.9)", async () => {
+            for (const who of [editor, owner]) {
+                expect((await request(app).get("/v1/kiosks/fiera-2026/viewer").set(auth(who))).status).toBeGreaterThanOrEqual(400);
+                // Unrouted: refused by whichever later middleware answers first (404 or 403), never started.
+                expect((await request(app).post("/v1/kiosks/fiera-2026/runs").set(auth(who)).send({ prompt: "Un platform con un gatto astronauta" })).status).toBeGreaterThanOrEqual(400);
+            }
+            expect(await (await db()).collection("background_runs").countDocuments({})).toBe(0);
+            // The grants themselves are kept as they were.
+            expect(await (await db()).collection("kiosk_editors").countDocuments({})).toBe(1);
         });
     });
 

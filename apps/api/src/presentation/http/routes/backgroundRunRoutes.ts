@@ -35,6 +35,7 @@ import { authMiddleware } from "../middlewares/authMiddleware";
 import { MongoWorkerHeartbeat } from "../../../infra/repositories/MongoWorkerHeartbeat";
 import { isWorkerOnline } from "../../../application/background/backgroundReadiness";
 import { composeBackgroundRunStart } from "../../../composition/composeBackgroundRunStart";
+import { composeKioskGuestCreation } from "../../../composition/composeKiosk";
 import type { RequestWithContext } from "../types";
 
 const listQuerySchema = z.object({
@@ -108,9 +109,15 @@ export function createBackgroundRunRoutes(): Router {
         return run.status === "queued" && !(await workerOnline()) ? { ...dto, waitingForWorker: true } : dto;
     }
 
+    // The owner creating inside one of their kiosks: the same start, with the kiosk as origin (KIOSK_MODE.md §12.7).
+    const kioskCreation = composeKioskGuestCreation({ startVibeRun });
+
     router.post("/background-runs", writeLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
         try {
-            const run = await startVibeRun.execute(req.auth!.userId, createBackgroundRunSchema.parse(req.body));
+            const { kioskId, ...input } = createBackgroundRunSchema.parse(req.body);
+            const run = kioskId
+                ? await kioskCreation.ownerStart(req.auth!.userId, kioskId, input)
+                : await startVibeRun.execute(req.auth!.userId, input);
             res.status(201).json({ run: await present(run) });
         } catch (error) {
             next(error);

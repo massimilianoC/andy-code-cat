@@ -2,17 +2,15 @@
 
 import React from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { ProjectHub, type HubProjectFacts } from "./ProjectHub";
+import { ProjectHub, type HubContent, type HubProjectFacts } from "./ProjectHub";
 import type { HubLocation } from "./projectHubNav";
 import { HubDirtyScope, useHubDirtyRegistry } from "@/components/hub-v2/hubDirty";
 import { HubUnsavedDialog } from "@/components/hub-v2/HubUnsavedDialog";
 
-interface ProjectHubDialogProps {
+type ProjectHubDialogProps = {
     open: boolean;
     projectId: string;
     projectName: string;
-    location: HubLocation;
-    onNavigate: (location: HubLocation) => void;
     onClose: () => void;
     onRename?: (name: string) => void;
     onCoverChanged?: (coverAssetId: string | undefined) => void;
@@ -20,35 +18,42 @@ interface ProjectHubDialogProps {
     briefGuideQuestions?: string[];
     onExportZip?: () => void;
     onAssetsChanged?: () => void;
-    /** "sidebar" in the new interface. */
+    /** "sidebar" in the new interface (always, when the sections are given). */
     layout?: "tabs" | "sidebar";
-}
+} & HubContent;
 
 /**
  * The Project Hub as a large dialog — from the library and, since 2026-12-01, from the workspace
- * too (owner: the inline tab complicated the workspace). Title and tabs share one bar.
+ * too (owner: the inline tab complicated the workspace). Title and tabs share one bar. With
+ * `sections` it is another Hub on the same frame: the Kiosk Hub (KIOSK_MODE.md §12.1.4).
  */
-export function ProjectHubDialog({ open, projectId, projectName, location, onNavigate, onClose, layout = "tabs", ...rest }: ProjectHubDialogProps) {
+export function ProjectHubDialog(props: ProjectHubDialogProps) {
+    const { open, projectId, projectName, onClose, sections, location, onNavigate, ...rest } = props;
+    const layout = sections ? "sidebar" : props.layout ?? "tabs";
     // The new interface asks before closing or switching section with unsaved input (§7); the
     // classic layout keeps its behaviour.
     const guarded = layout === "sidebar";
     const dirtyState = useHubDirtyRegistry();
     const close = () => (guarded ? dirtyState.api.guard(onClose) : onClose());
-    const navigate = (next: HubLocation) => {
-        if (!guarded || (next.tab === location.tab && next.sub === location.sub)) onNavigate(next);
-        else dirtyState.api.guard(() => onNavigate(next));
-    };
+    const content: HubContent = sections
+        ? { sections: { ...sections, onSelect: (key: string) => (key === sections.active ? undefined : dirtyState.api.guard(() => sections.onSelect(key))) } }
+        : {
+            location: location!,
+            onNavigate: (next: HubLocation) => {
+                if (!guarded || (next.tab === location!.tab && next.sub === location!.sub)) onNavigate!(next);
+                else dirtyState.api.guard(() => onNavigate!(next));
+            },
+        };
     const hub = (
         <ProjectHub
+            {...rest}
+            {...content}
             projectId={projectId}
             active
             title={projectName}
-            location={location}
-            onNavigate={navigate}
             projectName={projectName}
             className="flex-1"
             layout={layout}
-            {...rest}
         />
     );
     return (

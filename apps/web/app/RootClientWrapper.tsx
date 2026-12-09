@@ -7,7 +7,6 @@ import { NotificationsProvider } from "../lib/notifications";
 import { NotificationPanel } from "../components/NotificationPanel";
 import { I18nProvider } from "../components/I18nProvider";
 import type { ReactNode } from "react";
-import { useUiBeta } from "../lib/uiBeta";
 
 export function RootClientWrapper({ children }: { children: ReactNode }) {
     const pathname = usePathname();
@@ -18,8 +17,7 @@ export function RootClientWrapper({ children }: { children: ReactNode }) {
 
     // The new interface puts the bell in its global bar (components/shell), on the home and in the
     // Superadmin frame: no floating trigger there (it covered the admin header actions).
-    const [uiBeta] = useUiBeta();
-    const hasBarBell = uiBeta && (pathname === "/dashboard" || pathname === "/admin" || (pathname?.startsWith("/admin/") ?? false));
+    const hasBarBell = (pathname === "/dashboard" || pathname === "/admin" || (pathname?.startsWith("/admin/") ?? false));
 
     return (
         <I18nProvider>

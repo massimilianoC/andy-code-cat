@@ -1,8 +1,10 @@
-import type { Db } from "mongodb";
+import { ObjectId, type Db } from "mongodb";
+import { KIOSK_PROJECT, PROJECTS_COLLECTION } from "./projectKinds";
 
 /**
  * The one public slug namespace (docs/specs/KIOSK_MODE.md §10.3): a slug names either a published
- * site (`site_deployments.customSlug`, while deploying or live) or a kiosk (`kiosks.slug`), never
+ * site (`site_deployments.customSlug`, while deploying or live) or a kiosk (`projects.kiosk.slug` of a
+ * kiosk project), never
  * both, so the same name can later become a third-level address for either without a migration.
  *
  * Each collection keeps its own unique index; across the two, every writer checks before it writes
@@ -10,7 +12,6 @@ import type { Db } from "mongodb";
  * name. Two concurrent claims of one slug therefore cannot both succeed (at worst both back off and
  * the user tries again).
  */
-export const KIOSKS_COLLECTION = "kiosks";
 export const SITE_DEPLOYMENTS_COLLECTION = "site_deployments";
 
 /** A deploying or live site holds the slug. */
@@ -22,9 +23,9 @@ export async function isSiteSlugHeld(db: Db, slug: string, excludeDeploymentId?:
 
 /** A kiosk holds the slug. */
 export async function isKioskSlugHeld(db: Db, slug: string, excludeKioskId?: string): Promise<boolean> {
-    const filter: Record<string, unknown> = { slug };
-    if (excludeKioskId) filter._id = { $ne: excludeKioskId };
-    return (await db.collection(KIOSKS_COLLECTION).countDocuments(filter, { limit: 1 })) > 0;
+    const filter: Record<string, unknown> = { ...KIOSK_PROJECT, "kiosk.slug": slug };
+    if (excludeKioskId && ObjectId.isValid(excludeKioskId)) filter._id = { $ne: new ObjectId(excludeKioskId) };
+    return (await db.collection(PROJECTS_COLLECTION).countDocuments(filter, { limit: 1 })) > 0;
 }
 
 export async function isPublicSlugTaken(db: Db, slug: string, exclude: { deploymentId?: string; kioskId?: string } = {}): Promise<boolean> {

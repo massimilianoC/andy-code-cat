@@ -2052,7 +2052,6 @@
       "title": "Account",
       "usage": "Consumi",
       "brand": "Identità del brand",
-      "kiosks": "Chioschi",
       "language": "Lingua",
       "newUi": "Nuova interfaccia (beta)"
     },
@@ -3579,6 +3578,302 @@
     "hub": {
       "title": "Riferimenti di stile dai link",
       "hint": "Cosa è stato estratto da ogni link. Rileggi conta nel limite giornaliero di letture."
+    }
+  },
+  "kioskHub": {
+    "loading": "Caricamento…",
+    "cancel": "Annulla",
+    "controls": {
+      "save": "Salva"
+    },
+    "tab": {
+      "title": "Kiosk",
+      "lead": "Un kiosk è uno scaffale dei tuoi progetti pubblicati, con indirizzo, accesso e pulsante Crea propri. Arcade è il tuo kiosk predefinito. Clic su una card per aprire il suo Kiosk Hub."
+    },
+    "status": {
+      "active": "Online",
+      "paused": "In pausa",
+      "personal": "Personale"
+    },
+    "view": {
+      "arcade": {
+        "title": "Arcade",
+        "hint": "La vista Arcade di oggi, a scaffale: copertine, menu di pausa, comandi da gamepad e tastiera. Per schermi in sala."
+      },
+      "libreria": {
+        "title": "Libreria",
+        "hint": "Una griglia di card come la dashboard. Per portfolio, classi, raccolte di siti e app. Navigabile anche da gamepad."
+      }
+    },
+    "card": {
+      "open": "Apri il Kiosk Hub di {{title}}",
+      "default": "predefinito",
+      "noAddress": "senza indirizzo",
+      "items_one": "{{count}} progetto",
+      "items_other": "{{count}} progetti",
+      "pending_one": "{{count}} creazione da approvare",
+      "pending_other": "{{count}} creazioni da approvare",
+      "openAsGuest": "Apri come ospite",
+      "cannotOpen": "In pausa o senza indirizzo"
+    },
+    "new": {
+      "title": "Nuovo kiosk",
+      "hint": "Nome e indirizzo, poi si apre il Kiosk Hub per il resto.",
+      "titlePlaceholder": "Sala giochi Biblioteca",
+      "create": "Crea"
+    },
+    "menu": {
+      "open": "Kiosk",
+      "default": "il tuo kiosk predefinito",
+      "recent": "Kiosk recenti",
+      "launch": "Avvia {{title}} in una nuova scheda",
+      "launchShort": "Avvia in una nuova scheda",
+      "all": "Tutti i kiosk",
+      "allWhere": "Dashboard › Kiosk",
+      "loadError": "I kiosk non sono raggiungibili ora."
+    },
+    "qr": {
+      "title": "QR code",
+      "short": "QR",
+      "public": "Indirizzo pubblico",
+      "beta": "Indirizzo beta",
+      "copy": "Copia link pubblico"
+    },
+    "nav": {
+      "group": "Kiosk",
+      "info": "Info",
+      "experience": "Esperienza",
+      "projects": "Progetti",
+      "access": "Accesso",
+      "create": "Crea"
+    },
+    "info": {
+      "identity": "Identità",
+      "name": "Nome",
+      "address": "Indirizzo",
+      "addressHint": "Lettere minuscole, numeri e trattini. È condiviso con gli indirizzi dei siti pubblicati.",
+      "arcadePersonal": "Senza indirizzo Arcade è personale: lo vedi solo tu. Con un indirizzo lo pubblichi come ogni kiosk.",
+      "removeAddress": "Togli indirizzo",
+      "removeAddressConfirm": "Togliere l'indirizzo {{path}}? Il link e i QR stampati smettono di funzionare; il nome torna libero.",
+      "status": "Stato",
+      "statusHint": "In pausa, il link non apre il kiosk.",
+      "guide": "Progetto guida",
+      "guideHint": "Brief, stile e brand del progetto guida valgono per ogni progetto creato qui.",
+      "noGuide": "Nessuno",
+      "share": "Condividi",
+      "shareNoAddress": "Dai un indirizzo al kiosk per condividerlo.",
+      "link": "Link",
+      "copy": "Copia",
+      "qrHint": "Da stampare vicino allo schermo.",
+      "danger": "Elimina",
+      "delete": "Elimina kiosk",
+      "deleteHint": "I progetti restano tuoi: spariscono solo lo scaffale e l'indirizzo.",
+      "deleteConfirm": "Eliminare il kiosk «{{title}}»? I progetti restano tuoi; spariscono solo lo scaffale e il suo indirizzo."
+    },
+    "experience": {
+      "view": "Come si presenta",
+      "viewHint": "la vista con cui si apre il kiosk",
+      "guestSwitch": "L'ospite può cambiare vista",
+      "guestSwitchHint": "Un tasto Arcade ↔ Libreria nel kiosk.",
+      "fields": "Cosa mostra ogni card",
+      "fieldsHint": "copertina e titolo ci sono sempre",
+      "functions": "Funzioni",
+      "functionsHint": "i pezzi di Arcade, accesi o spenti per questo kiosk"
+    },
+    "fields": {
+      "cover": "Copertina",
+      "title": "Titolo",
+      "description": "Descrizione",
+      "tags": "Tag",
+      "record": "Record",
+      "author": "Autore",
+      "newBadge": "Badge NUOVO",
+      "cost": "Costo",
+      "date": "Data"
+    },
+    "functions": {
+      "leaderboards": {
+        "title": "Classifiche",
+        "hint": "Iniziali e record per ogni gioco che li supporta."
+      },
+      "surprise": {
+        "title": "Sorprendimi",
+        "hint": "I dadi: un'estrazione dai rulli accesi, poi Andy scrive l'idea."
+      },
+      "create": {
+        "title": "Crea",
+        "hint": "Il pulsante per creare. Chi può usarlo si sceglie in Accesso."
+      },
+      "improve": {
+        "title": "Migliora",
+        "hint": "Dal menu di pausa, una richiesta alla volta."
+      },
+      "saves": {
+        "title": "Salvataggi",
+        "hint": "Riprendere la partita; solo per chi ha un account."
+      },
+      "controls": {
+        "title": "Comandi e gamepad",
+        "hint": "Schermata dei comandi e mappa dei tasti."
+      }
+    },
+    "projects": {
+      "source": "Da dove arrivano",
+      "sourceHint": "Scelti da te, o tutti i tuoi giochi in automatico.",
+      "sources": {
+        "manual": "Scelti a mano",
+        "allGames": "Tutti i miei giochi"
+      },
+      "shelf": "Sullo scaffale ({{count}} su {{max}})",
+      "shelfHint": "gli ospiti vedono solo i progetti pubblicati",
+      "add": "Aggiungi progetto",
+      "notPublished": "Non pubblicato",
+      "missing": "Progetto non più disponibile",
+      "moveUp": "Sposta su",
+      "moveDown": "Sposta giù",
+      "remove": "Togli dallo scaffale",
+      "emptyManual": "Lo scaffale è vuoto. Aggiungi un progetto.",
+      "emptyAll": "Non hai ancora giochi.",
+      "allHint": "L'elenco segue i tuoi giochi: un gioco nuovo compare da solo."
+    },
+    "access": {
+      "noAddress": "Il kiosk non ha un indirizzo: per ora lo vedi solo tu. Le scelte qui valgono quando lo pubblichi.",
+      "who": "Chi può creare",
+      "whoHint": "chi ha il link gioca sempre",
+      "owner": {
+        "title": "Solo io",
+        "hint": "Gli ospiti giocano. Creare lo fai tu, dal tuo account."
+      },
+      "guests": {
+        "title": "Anche gli ospiti",
+        "hint": "Chi è davanti al kiosk crea, a tue spese, entro i limiti sotto. Nessuna registrazione."
+      },
+      "limits": "Limiti per gli ospiti",
+      "limitsHint": "valgono con «Anche gli ospiti»",
+      "publish": "Pubblicazione",
+      "publishHint": "Cosa succede a ciò che creano gli ospiti.",
+      "publishModes": {
+        "approve": "La approvo io",
+        "immediate": "Subito"
+      },
+      "monthly": "Creazioni al mese",
+      "monthlyHint": "Per tutto il kiosk.",
+      "spendCap": "Tetto di spesa al mese",
+      "spendCapHint": "Raggiunto il tetto, nessuno crea fino al mese dopo.",
+      "queue": "Da approvare ({{count}})",
+      "queueHint": "approvato, viene pubblicato e va sullo scaffale; rifiutato, resta tra i tuoi progetti, non pubblicato",
+      "queueEmpty": "Niente da approvare.",
+      "approve": "Approva",
+      "reject": "Rifiuta"
+    },
+    "create": {
+      "button": "Pulsante",
+      "buttonHint": "l'invito a creare, nella vista Arcade e nella Libreria",
+      "label": "Testo del pulsante",
+      "labelHint": "Vuoto = «Crea nuovo».",
+      "labelDefault": "Crea nuovo",
+      "generator": "Generatore",
+      "generatorHint": "i rulli da cui si parte; il kiosk ne salva una copia sua",
+      "library": {
+        "games": {
+          "title": "Giochi",
+          "hint": "I rulli di Arcade · {{count}} rulli"
+        },
+        "sites": {
+          "title": "Siti",
+          "hint": "Tipo, pubblico, tono, stile · {{count}} rulli"
+        },
+        "slides": {
+          "title": "Presentazioni",
+          "hint": "Argomento, pubblico, durata, stile · {{count}} rulli"
+        }
+      },
+      "copyOf": "Copia di {{name}}, come l'originale.",
+      "copyOfEdited": "Copia di {{name}}, modificata.",
+      "restore": "Torna all'originale",
+      "custom": "Un generatore che non viene dalla libreria: scegline uno per modificarlo.",
+      "reels": "Rulli",
+      "reelsHint": "{{on}} accesi su {{max}} · accendi o spegni rulli e opzioni",
+      "roles": {
+        "format": "formato · sceglie il tipo di progetto",
+        "content": "contenuto",
+        "style": "stile"
+      },
+      "locked": "Bloccato dal brand della guida",
+      "reelOff": "Spento: non gira e non entra nel prompt.",
+      "formatHint": "Il primo rullo sceglie il tipo di progetto: le sue opzioni sono i modelli che il kiosk può usare.",
+      "refused": {
+        "format": "Il rullo del formato resta acceso: sceglie il tipo di progetto.",
+        "maxReels": "Al massimo {{max}} rulli accesi: spegnine uno prima.",
+        "lastReel": "Serve almeno un rullo acceso.",
+        "lastOption": "Ogni rullo acceso tiene almeno un'opzione.",
+        "locked": "Questa opzione è bloccata dal brand della guida.",
+        "reelOff": "Accendi il rullo per scegliere le opzioni.",
+        "invalid": "Questa modifica renderebbe il generatore non valido."
+      },
+      "surprise": "Sorprendimi",
+      "surpriseHint": "i dadi: un'estrazione dai rulli accesi"
+    },
+    "errors": {
+      "KIOSK_SLUG_TAKEN": "Questo indirizzo è già usato da un sito o da un kiosk.",
+      "KIOSK_LIMIT_REACHED": "Hai raggiunto il numero massimo di kiosk.",
+      "KIOSK_ITEM_INVALID": "Questo progetto non è più tra i tuoi.",
+      "KIOSK_DEFAULT_UNDELETABLE": "Arcade è il tuo kiosk predefinito: non si può eliminare.",
+      "KIOSK_PENDING_NOT_FOUND": "Questa creazione non è più in attesa.",
+      "KIOSK_SHELF_FULL": "Lo scaffale è pieno: togli un progetto, poi approva.",
+      "KIOSK_SHELF_CHANGED": "Nel frattempo lo scaffale è cambiato: ecco com'è ora. Rifai la modifica.",
+      "KIOSK_APPROVAL_PUBLISH_FAILED": "Non è stato possibile pubblicarlo: resta da approvare. Aprilo nel workspace per controllarlo.",
+      "GUIDE_NOT_FOUND": "Il progetto guida non esiste più.",
+      "GUIDE_NESTED": "Questo progetto ha già una guida: non può farne da guida.",
+      "GUIDE_INVALID": "Questo progetto non può fare da guida.",
+      "VALIDATION_ERROR": "Valore non valido.",
+      "generic": "Salvataggio non riuscito."
+    }
+  },
+  "composer": {
+    "briefTitle": "La tua idea",
+    "briefHint": "scrivi qualcosa e i dadi lo migliorano; lascia vuoto e lo scrive Andy",
+    "surprise": "Sorprendimi",
+    "featuresTitle": "Scegli le caratteristiche",
+    "featuresHint": "un’opzione per riga",
+    "writing": "Andy sta scrivendo il brief…",
+    "improved": "Andy ha migliorato la tua idea con le caratteristiche estratte",
+    "written": "Scritto da Andy dalle caratteristiche estratte",
+    "restore": "Ripristina il mio testo",
+    "proposalFailed": "Andy non è riuscito a scrivere il brief: le caratteristiche sono estratte, scrivilo tu o riprova.",
+    "startFailed": "Non è partito: riprova tra poco.",
+    "keys": "▲ ▼ riga · ◀ ▶ opzione · Y dadi",
+    "cancel": "Annulla",
+    "create": "Crea",
+    "description": "Scrivi un’idea o lancia i dadi, poi scegli le caratteristiche.",
+    "open": "Componi con i dadi"
+  },
+  "kioskGuest": {
+    "createDefault": "Crea nuovo",
+    "createCardHint": "Gira i rulli o lancia i dadi",
+    "restoreMine": "Ripristina il mio testo",
+    "published": "Pubblicato",
+    "newBadge": "NUOVO",
+    "toArcade": "Vista Arcade",
+    "toLibreria": "Vista Libreria",
+    "controlsTitle": "Comandi",
+    "dismiss": "Chiudi",
+    "phase": {
+      "working": "Andy lo sta preparando",
+      "pending": "In attesa dell'approvazione del proprietario",
+      "ready": "È sullo scaffale",
+      "rejected": "Il proprietario non l'ha approvato",
+      "unavailable": "È pronto, ma non è sullo scaffale",
+      "failed": "Non è riuscito. Riprova."
+    },
+    "error": {
+      "quota": "Le creazioni di questo mese sono finite.",
+      "budget": "Il budget di questo mese è finito.",
+      "busy": "Andy è occupato. Riprova tra qualche minuto.",
+      "off": "Qui ora non si può creare.",
+      "expired": "La proposta è scaduta. Lancia di nuovo i dadi.",
+      "full": "Questo kiosk ora non accetta altre creazioni.",
+      "generic": "Non è partito. Riprova."
     }
   }
 }

@@ -1,7 +1,8 @@
 # KIOSK — one foundation for Arcade and every hosted experience (analysis, 2026-12-07)
 
 > Status: **analysis, partly built**: G1 (generator engine), G2 (guide project) and the kiosk MVP (G3,
-> on `feat/kiosk-mvp`, editor "Migliora" excluded) exist, see §11. Owner's brief of 2026-12-07, revised the same day
+> released in 2026.12.09.1, editor "Migliora" excluded) exist, see §11. **Next: §12** (Kiosk Hub, Arcade
+> as the default kiosk, one guest renderer; proposal 2026-12-09). Owner's brief of 2026-12-07, revised the same day
 > ("three roles only; reuse every existing engine; Arcade is a kiosk, the leaderboard does not define
 > it; minimal MVP, compromises accepted"). It answers the ROADMAP item "KIOSK mode".
 > Related: [ARCADE_MODE_MVP.md](ARCADE_MODE_MVP.md), [ARCADE_LIBRARY_REVIEW.md](ARCADE_LIBRARY_REVIEW.md),
@@ -353,3 +354,438 @@ owner.
     initials are remembered on the device (shared kiosk screens show recent players); no attract loop
     or idle reset; the owner's colours theme the shell only; adding an editor tells the owner whether
     an e-mail has an account (`KIOSK_EDITOR_ACCOUNT_NOT_FOUND`), behind auth and the write limiter.
+- **K1 entry points and K2 Kiosk Hub, owner side** (`feat/kiosk-owner-hub`, 2026-12-09), §12.6:
+  - **Arcade ▾** (`components/shell/ArcadeMenu.tsx`, in `AppBar`): "Arcade" opens `/arcade` as
+    before; the arrow lists Arcade, the 5 most recently updated other kiosks (`arcadeMenuEntries`),
+    *Nuovo kiosk*, *Tutti i kiosk*. A row opens that kiosk's Hub; ↗ opens `/arcade` (default kiosk) or
+    `/k/{slug}` in a new tab, disabled for a paused kiosk or one without an address
+    (`kioskLaunchHref`). On the dashboard the Hub opens in place; elsewhere the bar goes to
+    `/dashboard?tab=kiosks&kiosk={id|new}`. Menu items are keyboard reachable (↗ is its own item).
+  - **Dashboard Kiosk tab** between Template and Consumi (`components/kiosk/KioskTab.tsx`,
+    `KioskCard.tsx`): cards in the project card's language and height (4:3, `auto-rows-fr`, title and
+    meta one line each, signals — approvals waiting, access — in a fixed slot), Arcade first, a
+    *Nuovo kiosk* placeholder (title + address, then the Hub opens). Hover: QR ▾ (only with an
+    address) and *Apri come ospite*. `/dashboard/kiosks` redirects to the tab; the account-menu entry
+    is gone.
+  - **QR ▾** (`components/shell/QrCodeMenu.tsx`, replaces `KioskQrCode`): public address, beta
+    address when there is one, as SVG; copy the public link. On kiosk cards, in the Hub's Info and on
+    every published project card. The project list now carries `betaUrl` (`resolveBetaSiteUrl`,
+    additive).
+  - **Kiosk Hub** (`components/kiosk/KioskHubDialog.tsx`): `ProjectHubDialog`/`ProjectHub` take a
+    `sections` prop (sidebar rows + panels); without it the project's sections are unchanged.
+    Sections: **Info** (name; address set, change, remove with `slug: null` — Arcade is published by
+    giving it one; status; guide project with the G2 candidates; link and QR; delete, not for Arcade),
+    **Esperienza** (view, guest view switch, card fields, the six function switches), **Progetti**
+    (shelf source; manual shelf add / remove / ▲ ▼; *tutti i miei giochi* shown read-only),
+    **Accesso** (*Solo io* / *Anche gli ospiti*, *La approvo io* / *Subito*, monthly creations, spending
+    cap, the approval queue with the pending projects' name and picture read from the owner's
+    projects), **Crea** (button text and the `create` switch; library Giochi / Siti / Presentazioni;
+    the reel editor; *torna all'originale*; the `surprise` switch). Settings controls are shared:
+    `components/hub-v2/HubControls.tsx`.
+  - **Not shown for kiosks yet:** Brief e stile, Analytics, Costi, Media. The project routes' sandbox
+    answers 403 for a kiosk project by design (`projectKinds.ts`), so those sections need their own
+    kiosk-aware reads first.
+  - **Generator library** (`apps/web/lib/generators/library.ts`, `slides.ts`): Giochi =
+    `ARCADE_GENERATOR`, Siti = `SITE_GENERATOR`, Presentazioni = `SLIDES_GENERATOR` (format row
+    `slideshow` / `keynote`, then topic, audience, length, style). Picking one saves a copy in
+    `settings.generator`. The reel editor (`reelEditor.ts`) always recomposes the copy from the
+    original: a reel off leaves the copy and its sentences leave the template lines (the rest of a
+    line stays); the format reel stays on; at most `KIOSK_MAX_REELS_ON` reels on; one option at least;
+    a locked option stays on. A copy whose id is not in the library cannot be edited (none exist yet).
+  - **Approval API:** `POST /v1/users/me/kiosks/:kioskId/pending/:itemId/approve` (`:itemId`, not `:projectId`: that name marks the project-sandboxed routes, `projectPathScope.e2e`) moves the id from
+    `pendingItemIds` to the end of `itemIds` in one conditional write (`$pull` + `$addToSet`, only
+    while queued and below `KIOSK_MAX_ITEMS`: `KIOSK_SHELF_FULL` 409); the project must still be a live
+    project of the owner (`KIOSK_ITEM_INVALID` 400). `…/reject` only takes it off the queue. Unknown or
+    not queued: `KIOSK_PENDING_NOT_FOUND` 404. Repository methods in the "Approval (owner side)" block.
+  - **Editor grants retired (owner side):** the editors UI, `/v1/users/me/kiosk-editors*` and
+    `ManageKioskEditors` are removed; the `kiosk_editors` data is untouched and still read by
+    `KioskEditorRuns` until the guest side replaces it.
+  - **Tests:** contracts `kioskOwnerHub.contract.test.ts`; api `kioskOwnerHub.e2e.test.ts` (approve,
+    reject, ownership, shelf limit, address removal and Arcade's address, generator validation,
+    `betaUrl`); web `library.test.ts` (library, slides, reel editor) and `kioskHub.test.ts` (menu
+    order, launch links, shelf source, links to the Hub).
+
+- **K3 + K4 guest side done** (`feat/kiosk-guest-views`, 2026-12-09; the owner side — Hub, approval
+  queue — is a separate branch):
+  - **Public read (`ReadPublicKiosk`):** the shelf follows `settings.shelfSource`: `manual` = the
+    kiosk's `itemIds` in order; `allGames` = every live project of the owner with a game preset
+    (`ARCADE_GAME_PRESET_IDS`, the Arcade's filter) and a live, unblocked deployment, newest first,
+    at most `KIOSK_MAX_ITEMS`. An item in `pendingItemIds` is never returned, nor scored. The optional
+    card fields are read and sent only when `cardFields` shows them: `author` (the owner's first and
+    last name, never the e-mail), `publishedAt` (`date`, the live deployment's date), `record` (best on
+    the default board, only for an item with a leaderboard), `isNew` (`newBadge`, published in the
+    last 7 days), `costEur` (`cost`, the ledger's total for the project).
+  - **Guest creation (critical tier):** `POST /v1/kiosks/:slug/guest-proposals` (Sorprendimi:
+    `{values, seed, uiLanguage?, proposalTicket?}`; the server builds the request with the kiosk's
+    generator, `generatorProposalPrompt`, and runs the Guided prefill's `proposal` variant as the
+    owner), `POST /v1/kiosks/:slug/guest-runs` (`{values, brief, surprised, proposed, uiLanguage?,
+    proposalTicket?}`: the composer's state, never a prompt; the server composes the prompt with the
+    kiosk's generator through the contracts' `generatorRun`, the one composition the web composer uses
+    too, and pins the preset of the format row; started through `StartVibeBackgroundRun` with
+    `userId = owner`, `origin {kioskId, guest: true}`, `generationMode: auto`, the kiosk's guide as
+    `parentProjectId`), `GET /v1/kiosks/:slug/guest-runs/:runId?ticket=` (the phase only: `working`,
+    `pending` while queued, `ready` only when guests see the item — resolved as the public read
+    resolves it —, `rejected`, `unavailable`, `failed`, and the title once done). `KioskGuestCreation`
+    holds the rules; refusal codes are `KIOSK_GUEST_*` (contracts, "Guest creation" block).
+  - **Placement and publishing (review fix, 2026-12-09):** the run's project (the proposal's draft,
+    or a new draft) is placed before the run starts: publish mode `approve` puts it in
+    `pendingItemIds`, `immediate` appends it to a hand-picked shelf (an automatic shelf needs no
+    placement). No room → `409 KIOSK_GUEST_QUEUE_FULL`, nothing started, the count given back. In
+    `approve` the run is started with publishing held (`input.publish: false`, set by the server
+    only; the publishing step then publishes nothing and the run ends `done`): an unapproved or
+    rejected creation is never published, so it can appear on no shelf, automatic ones included.
+    The owner's approval publishes the project's active version through `PublishProject` (the
+    dashboard's publish, auto slug) and only then moves it to the end of a hand-picked shelf (or just
+    off the queue on an automatic shelf, whose size is not the hand-picked list's); a refused publish
+    leaves it queued and answers `409 KIOSK_APPROVAL_PUBLISH_FAILED` with `details.reason`.
+    `immediate` publishes as any Vibe run.
+  - **Owner inside the kiosk:** `POST /v1/background-runs` with `kioskId` (owner only, kiosk active):
+    the normal start without guest caps, origin `{kioskId, editorUserId: owner}`, the kiosk's guide,
+    appended to a hand-picked shelf.
+  - **Ledger attribution:** ledger rows had a `kioskId` field nothing filled. `costAttribution.ts`
+    (AsyncLocalStorage) now stamps `kioskId` (and the actor) on every row written inside a kiosk run
+    (the worker wraps `engine.process`) or a guest proposal, in the one writer
+    (`CostTransactionService`). A guest's work (the run of an `origin.guest` run, a guest proposal)
+    also stamps `kioskGuest: true`; `sumCost({kioskId, kioskGuest: true, since})` reads the guests'
+    monthly spending, so the owner's own runs inside the kiosk are not the guests' budget.
+  - **Web:** `/k/[slug]` shows the Arcade view (`ArcadeLibrary` fed by the items through
+    `kioskItemAsProject`, the kiosk's functions as `features`, never improve or saves) or the
+    Libreria view (`KioskShelf` in the ProjectCardV2 look, the card fields, arrows and gamepad); the
+    switch only with `guestCanSwitchView`. Crea (guests when `guestCanCreate`, or the signed-in owner)
+    is in the header, the first card and the Arcade composer, with `createLabel` or "Crea nuovo" and
+    `experience.generator ?? ARCADE_GENERATOR`; a banner follows the run ("Andy lo sta preparando",
+    then one line per server phase — waiting for approval, on the shelf, not approved, done but not
+    on the shelf, failed: `kioskGuestRunBanner`), tickets kept in `sessionStorage`. The
+    reels are `ArcadeReels`, driven by a `GeneratorConfig` (the Arcade's prompt stays byte-identical:
+    golden test). `/arcade` reads `GET /v1/users/me/kiosks/default` for functions, generator and
+    button text, and falls back to today's behaviour on error. Sorprendimi now sends the player's text
+    as the seed (`composerProposalPrompt`) and offers "↩ Ripristina il mio testo".
+  - **Retired:** the editors' `GET /v1/kiosks/:slug/viewer`, `POST /v1/kiosks/:slug/runs`,
+    `KioskEditorRuns`, `KioskEditorBar` and `kioskGamePrompt`. The `kiosk_editors` records are kept
+    untouched (and still served by the owner's `/v1/users/me/kiosk-editors*` routes).
+  - **Security notes:**
+    - Guards in front of any work, in this order: per-IP limit (proposals 20/h, runs 5/h), per-kiosk
+      limit (120/h, proposals and runs together, keyed by slug), path shape, JSON only (415), an app
+      Origin or Referer (403), a 16 KB body (413), a strict envelope (400), a honeypot `hp` (202,
+      nothing done). Refusals answer a code, never what was sent; logs carry slug and code only.
+    - Then `KioskGuestCreation`: the kiosk must be active, access `guests`, `create` on (Sorprendimi
+      also needs `surprise`); every reel value must be an option of the kiosk's generator (an
+      unknown reel or option → `400 KIOSK_GUEST_INVALID`; a free `prompt` or `presetId` field is
+      refused by the strict envelope); the preset only from the generator's format row; the monthly
+      spending cap from the guests' ledger rows (`kioskGuest`) carrying the kiosk's id since the
+      first of the UTC month (proposals count); the monthly count reserved atomically on the kiosk
+      (`kiosk.guestUsage {month, creations}`, one conditional update) and given back when the start
+      is refused. A 429 from the run start (the owner's runs in flight) reads `KIOSK_GUEST_BUSY`,
+      never the owner's limits.
+    - **The spending cap is soft, the count is hard:** the cap is checked at each start and
+      proposal, against what the ledger holds then; runs already in flight keep spending, so a month
+      may close above the cap by what those runs cost. The monthly count of creations is reserved
+      atomically and never exceeded: it bounds what guests can start.
+    - Drafts: a proposal creates (or reuses) an owner draft named "Vibe draft — …", tracked in
+      `kiosk.guestDrafts` with a 30-minute expiry **before** the paid call. A run takes it only with
+      the signed ticket the proposal returned (HMAC-SHA256, key derived from `EXPORT_JWT_SECRET`,
+      bound to kind, kiosk, id and expiry, compared in constant time) and only once (atomic pull). A
+      failed proposal removes its draft at once; an expired one is removed on the kiosk's next guest
+      request or read, through the guarded discard (never a project with a version, never a guide).
+      When the owner pauses the kiosk, takes its address away or deletes it, every draft goes at
+      once, through the same discard. No prompt, of a proposal or of a run, ever comes from the browser.
+    - Scores: submit and leaderboard read honour the kiosk's `leaderboards` function on the server
+      (off → `403 KIOSK_LEADERBOARDS_OFF`); pending items are never scored nor listed.
+    - Public read load: `GET /v1/kiosks/:slug` has a per-kiosk limit (600/min, any IP) besides the
+      per-IP one; an automatic shelf is cut to the newest `KIOSK_MAX_ITEMS` games before any
+      deployment or version is read.
+    - Hub shelf edits carry `itemIdsBase` (the shelf they were made on): the PATCH writes only while
+      the stored shelf still equals it (one conditional update), else `409 KIOSK_SHELF_CHANGED` and
+      the Hub reloads the kiosk, so a guest's item appended meanwhile is never overwritten. A PATCH
+      without `itemIdsBase` keeps the old last-write behaviour.
+    - Run tickets (24 h) only read the phase of that run of that kiosk; a run of another kiosk or an
+      owner's run answers 404. The ticket travels in the query string, so request logs may carry it:
+      it grants that read only.
+    - Known limits: in-memory rate-limit counters (one API instance); a guest's ledger rows written
+      before `kioskGuest` existed do not count toward the cap; `rejected` is read from "held, off
+      the queue, not shown", so an approved item the owner later took off the shelf reads the same.
+  - **Tests:** api `kioskGuest.e2e.test.ts` (allGames shelf, card fields only when on, no pending
+    item or score, every refusal, honeypot, preset, forged and reused tickets, quota, spending cap,
+    concurrent reservation, pending vs immediate, drafts removed, progress view, owner's start, ledger
+    attribution); `kioskRoutes.e2e.test.ts` (editor routes retired, grants kept); web
+    `kioskGuest.test.ts` (adapter, gating, view, errors, stored runs), `library.test.ts`, golden.
+
+## 12. Kiosk Hub and one experience (owner, 2026-12-09) — proposal
+
+Owner's review after trying the MVP in production. The kiosk guest page looked like the project
+dashboard, not like Arcade; the owner screens are a separate page with their own look. The direction:
+**one experience, one set of components, one data model**. Reference mockup:
+[docs/design/kiosk-2026-12/kiosk.html](../design/kiosk-2026-12/kiosk.html) (views: dashboard tab
+Kiosk, Kiosk Hub, guest view in both modes).
+
+### 12.1 What the owner asked
+
+1. **Name:** "Kiosk" everywhere in the interface, never "Chioschi".
+2. **Arcade is inside Kiosk.** Arcade is the account's **default kiosk**: personal, always present,
+   with every function on. It is configured from the same Kiosk Hub as any other kiosk.
+3. **Entry points:**
+   - the app bar's *Arcade* becomes a **split button**: a click on *Arcade* starts Arcade as today;
+     the arrow opens a menu with Arcade, the 5 most recent kiosks, *Nuovo kiosk* and *Tutti i kiosk*.
+     **One rule for every row:** a click opens that kiosk's Kiosk Hub; the **↗ icon** on the right
+     starts the kiosk in a new browser tab (disabled for a paused kiosk). The bar stays at six
+     controls;
+   - the **dashboard gets a Kiosk tab**, after Template and before Consumi, with the kiosk cards and a
+     *Nuovo kiosk* placeholder card. **Cards have one uniform height**, as project cards: title on one
+     line and meta on one line, both truncated; signals in a fixed slot. It replaces today's separate `/dashboard/kiosks` page.
+4. **A kiosk is a super-project.** Its home is the **Project Hub, declined for kiosks** (Kiosk Hub):
+   the same dialog and sidebar. The kiosk-only sections are Esperienza, Progetti, Accesso and
+   Crea (§12.7). Info, Brief e stile, Analytics, Costi and Media are the project sections, reused.
+   A kiosk has its own brief, or inherits one from a guide project, like any project.
+5. **A click on a kiosk card opens its Kiosk Hub**, the only place to edit. No summary expands in
+   place. On hover the card shows quick actions only: **QR ▾** (public address or beta address, as SVG;
+   copy the public link) and *Apri come ospite*. Arcade, which is personal, has no QR.
+   **The same QR ▾ goes on every published project card** in the dashboard: one shared QR component
+   (today's `KioskQrCode`, generalised), fed by the deployment's `publicUrl` and `betaUrl`
+   ([PUBLISHED_SITE_ADDRESSES.md](../guides/PUBLISHED_SITE_ADDRESSES.md)).
+6. **Two guest views** for the same shelf, chosen in Esperienza (the view the kiosk opens with):
+   - **Arcade:** **today's Arcade shelf view, unchanged** (covers, pause menu, initials and
+     leaderboard, gamepad and keyboard). No visual redesign: the kiosk only feeds it its shelf and
+     which functions are on;
+   - **Libreria:** a grid of cards like the dashboard, also navigable by arrows and gamepad.
+
+   An optional switch lets the guest change view inside the kiosk. It appears only when the owner
+   turns it on and when the Libreria view is fully usable with controller and keyboard.
+
+   **The card fields shown are configurable:** cover and title are always shown; description, tags,
+   record, author, the NUOVO badge, cost and date can each be switched on or off.
+7. **Arcade's functions become per-kiosk switches:** Classifiche, Sorprendimi, Crea un gioco, Migliora
+   questo gioco, Salvataggi, Comandi e gamepad. Arcade is the preset with all of them on. Another kiosk
+   can, for example, keep Sorprendimi and leave Classifiche off. The leaderboard does not define a
+   kiosk (already decided in §1).
+8. **Creating in a kiosk (§12.7):** the call to action is configurable (default *Crea nuovo*); the
+   kiosk's reels come from a generator (§9.2) it picks from a library and edits; Sorprendimi draws
+   from them. In the Libreria view, *Crea nuovo* opens a popup with the same reels.
+9. **Access, simplified for now:** *Solo io* or *Anche gli ospiti* (guests create at the owner's
+   expense, within a monthly count and a spending cap per kiosk, with optional approval before
+   publishing). **No editor level, no registration.** Per-person access (*Su invito*) arrives with
+   the members of generated apps (see 12.3). The editor grants built in G3 are retired in K1.
+
+### 12.2 Reuse map (what each piece is built from)
+
+| Piece | Built from | Change |
+|---|---|---|
+| Kiosk tab of the dashboard | `DashboardTabs`, `ProjectCardV2` | new tab; the card takes a cover collage and a mode badge |
+| Kiosk Hub | `ProjectHubDialog`, `ProjectHub`, `HubSidebar`, settings rows | sections list as a prop (project vs kiosk) |
+| Info, Brief e stile, Analytics, Costi, Media | the Hub sections | read a kiosk as a project |
+| Progetti section | the list rows of *Dati → Moduli* | reorderable shelf, "Nuovo progetto nel kiosk" opens Vibe with the kiosk's guide and templates |
+| Arcade view | `ArcadeLibrary`, `ArcadeSheets`, pause menu, initials entry: **unchanged look** | fed by the kiosk shelf instead of the account's game list; functions read from the kiosk |
+| Libreria view | `KioskShelf` grid → `ProjectCardV2` look, with the Arcade input layer (arrows, gamepad) | card fields from the kiosk configuration |
+| Sorprendimi, Crea, Migliora | the existing Arcade flows and the one run-start path (`StartVibeBackgroundRun`) | no new prompt path (PP-024..029) |
+| Costs | the cost ledger (`kioskId` and `actorUserId` already on every row) | none |
+| Address | `publicSlugNamespace` | none |
+| QR ▾ on kiosk and project cards | `KioskQrCode` → a shared `QrCodeMenu` (`uqr`) | public or beta address, from `publicUrl` / `betaUrl` |
+
+### 12.3 Pending analyses this joins (AGENTS.md, spec-first point 6)
+
+- **Members of generated apps** ([PROJECT_DATA_STORE.md](PROJECT_DATA_STORE.md) §10.2, phase D5):
+  sign-in by e-mail link or code, one membership per project, no single sign-on. This is the
+  "User SDK" for kiosks, the Project Hub and generated apps alike. Kiosk *Su invito* waits for it
+  and does not get its own user system.
+- **Style card and brand assets** ([STYLE_CARD_AND_BRAND_ASSETS.md](STYLE_CARD_AND_BRAND_ASSETS.md)):
+  the kiosk's brief, style and brand inheritance is the same card (platform → account → guide →
+  project). Kiosk logos and characters need S1–S2 (usable brand images).
+- **One modular prompt pipeline** ([PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md)):
+  *Migliora* for guests needs the workspace-turn request assembled on the server. That is a step of
+  the pipeline migration, not a kiosk-only builder.
+- **Generators** (§9.2): the templates of a kiosk are generator records, not a new catalogue.
+
+### 12.4 Data model: a kiosk is a project (owner, 2026-12-09)
+
+**Decision.** A kiosk *is* a project, of type `kiosk`: a super-project. In Andy a project is a thing
+with an identity (name, brief, style, brand, guide, media, cover), an owner and its permissions, an
+address, analytics and costs. What differs between projects is their **content**: a site has
+generated versions, a game has generated versions and the SDK, **a kiosk has a shelf of other
+projects and its configuration**. Arcade games are already projects told apart by their preset; the
+kiosk is told apart by its type.
+
+A *companion project* (a kiosk record plus a hidden project) was considered and dropped: two records
+for one thing, and the hidden project would still need the same exclusions as a project type.
+
+What it means in the code (evolution, not rebuild):
+
+- **Data:** `Project.kind?: "kiosk"` (absent = every project of today) and `Project.kiosk`, the kiosk
+  configuration: slug, status, view, guest switch, card fields, functions, access, limits, templates,
+  shelf and shelf source. The guide is the project's `parentProjectId` (one field).
+  The `kiosks` collection is merged into it: **1 kiosk in production, 0 editors** (read 2026-12-09),
+  so the migration is one record. Slug uniqueness keeps sharing the published-site namespace through
+  an index on `kiosk.slug`.
+- **Permissions:** ownership, sandbox and soft delete are the project's, unchanged. Deleting a kiosk
+  deletes its project, never the projects on its shelf.
+- **Lists:** they pass through few points (`listForUser`, the admin list). The dashboard sorts
+  projects into tabs by type, as Arcade already filters its games by preset; the admin list shows the
+  type.
+- **Artifact actions:** generating, publishing, exporting or opening the workspace on a kiosk project
+  are refused by one guard (`assertArtifactProject`) in those use cases; the web app opens the Kiosk
+  Hub instead of the workspace.
+- **Hub sections:** Info, Brief e stile, Media, Analytics and Costi work on the kiosk's project id as
+  they are. Costi also adds the rows that carry the kiosk's id (runs started from it).
+- **Arcade:** the account's default kiosk project (`kiosk.isDefault`, no slug, personal), created the
+  first time its Hub is opened. Shelf source *automatic: all my games* (today's `isArcadeProject`
+  filter); other kiosks use a hand-picked shelf.
+
+### 12.5 Coherence review: the proposal on today's system (2026-12-09)
+
+Read against the code as released in 2026.12.09.1. The rule: evolve what exists, rebuild nothing.
+
+| Proposal | Exists today | Evolution | Size |
+|---|---|---|---|
+| Libreria view | **It is today's kiosk page**: `/k/[slug]` with `KioskShelf`, already navigable with arrows and gamepad, plus the Arcade pause menu and leaderboard sheet. It is the "dashboard-like" view the owner saw | card fields from the kiosk; nothing else | S |
+| Arcade view | `ArcadeLibrary` on `/arcade`, fed with `Project[]` of the owner and their token | an adapter from the kiosk's public items to the library's item shape; owner-only controls (composer, model, guide, Migliora) shown only by the kiosk's functions and access | M |
+| Choice of view, guest switch | `KIOSK_SKINS = ["console"]` and `Kiosk.skin`: a field reserved for exactly this | `skin` → `view: "arcade" \| "libreria"`, plus `guestCanSwitch` | S |
+| Kiosk Hub | `ProjectHubDialog` + `ProjectHub` with the fixed `HUB_TABS`; `KioskOwnerPanel` (shelf editor, editors, QR) on `/dashboard/kiosks` | `ProjectHub` takes its sections as a prop; the kiosk sections reuse `KioskOwnerPanel`'s pieces (shelf → Progetti, QR → Info); project sections work on the kiosk's project | M |
+| Kiosk as a project | `kiosks` collection (1 record in production) | `Project.kind = "kiosk"` + `Project.kiosk`; one guard for artifact actions; merge the record | M |
+| Dashboard Kiosk tab | `DashboardTabs` with projects · templates · usage · guide; kiosk list on `/dashboard/kiosks`, entry in the account menu | add the `kiosks` tab between templates and usage; card in the `ProjectCardV2` style; `/dashboard/kiosks` redirects to the tab; the account-menu entry goes | S |
+| Arcade split button and menu | `AppBar` link to `/arcade` | split button + menu (recent kiosks by `updatedAt`, ↗ = `/k/{slug}` or `/arcade` in a new tab) | S |
+| QR ▾ on every published card | `KioskQrCode` (uqr); cards know `publishedUrl` only | a shared `QrCodeMenu`; the project list DTO also carries `betaUrl` (already on the deployment, `publish.ts`) | S |
+| Functions per kiosk | Arcade features always on; the kiosk page shows pause menu and leaderboard | a `functions` set on the kiosk read by both views; Arcade's record has all on | S |
+| Access: owner only or guests too | editor grants with an atomic monthly reservation per editor (`KioskEditorRuns`, `kiosk_editors`) | the same reservation moves to the kiosk (`monthlyCreations` per kiosk) plus a spending cap read from the ledger (`kioskId` on every row); grants retired | M |
+| Guest creation | runs start only for a signed-in editor, as the owner (`StartVibeBackgroundRun`) | an anonymous start on the kiosk route with the score route's guards (rate limits before work, app origin, body cap) and the kiosk caps; **critical tier** (unauthenticated paid calls): owner approval before publishing by default | M |
+| Crea, reels, Sorprendimi | generators (G1, `packages/contracts/src/generator.ts`: ≤ 8 wheels, roles format/content/style, `locked`, `incompatibleWith`); the reels inside `ArcadeLibrary`, bound to the Arcade's wheels | the kiosk keeps its own `GeneratorConfig` (a copy of a library generator); the Arcade reels move to a `GeneratorConfig`-driven core (Arcade keeps its look); **GeneratorComposer** (brief first, then the feature rows) serves the kiosk popup, Vibe, Guided and the Project Hub's Brief e stile (§12.7) | M |
+| Kiosk costs in the Hub | ledger rows carry `kioskId` and `actorUserId` | the Costi section filters by `kioskId` when the project is a kiosk's companion | S |
+
+Findings:
+
+1. **The view the owner called "dashboard-like" is the Libreria view, already built.** The missing
+   piece is only the Arcade view on a kiosk.
+2. **One guide field:** `Kiosk.guideProjectId` becomes the kiosk project's `parentProjectId`.
+3. **Guest creation is the one critical change**: it is the first place where someone without an
+   account starts paid generations. It ships with the caps, the guards of the score route, and
+   approval on by default.
+4. **Nothing in the prompt path changes**: kiosk runs keep the single run start and the guide and
+   template inputs that already exist (PP-024..029).
+
+### 12.6 Phases
+
+- **K1 — model and entry points:**
+  - **done (`feat/kiosk-is-a-project`):** kiosk = project of kind `kiosk`. `MongoKioskRepository`
+    stores it in `projects` (title = `name`, guide = `parentProjectId`, the rest in `kiosk`; unique
+    partial index on `kiosk.slug`); the `KioskRepository` port and every use case are unchanged.
+    The one guard for artifact actions is the project repository's filter (`projectKinds.ts`): it
+    reads only projects without `kind`, so the sandbox of every project route answers 403 for a
+    kiosk. **Release step:** run `node apps/api/dist/scripts/migrate-kiosks-to-projects.js` (dry run), then
+    with `--apply`, in the API container right after the deploy (owner's OK: it writes production);
+    until then the old kiosk is not visible. The `kiosks` collection stays, unread;
+  - Arcade as the default kiosk project (`isDefault`, automatic shelf);
+  - the access switch replaces editor grants (owner side done in `feat/kiosk-owner-hub`: grant routes
+    and UI removed);
+  - **done (`feat/kiosk-owner-hub`, §11):** Arcade ▾ menu and dashboard Kiosk tab;
+  - **done (`feat/kiosk-owner-hub`, §11):** QR ▾ (public or beta) on every published project card and
+    kiosk card.
+- **K2 — Kiosk Hub:** the sections list in the Hub, the kiosk sections (Esperienza, Progetti, Accesso,
+  Crea), with the project sections reused. Crea: button text, generator library (Giochi =
+  `arcade-default`, Siti, Presentazioni), the kiosk's copy, the reel editor (≤ 6 on, options on/off).
+  **Done (`feat/kiosk-owner-hub`, §11)** with the owner's approval queue, except the project sections
+  (Brief e stile, Analytics, Costi, Media): not shown for kiosks in this iteration, their routes
+  answer 403 for a kiosk project by design.
+- **K3 — guest views (done, `feat/kiosk-guest-views`, see §11):** today's Arcade view fed by the kiosk shelf and functions, look unchanged;
+  the Libreria view with card fields and controller navigation; the optional view switch; `/arcade`
+  stays the default kiosk's Arcade view plus the owner's controls. The reels component extracted
+  from `ArcadeLibrary` (golden test: Arcade's prompt byte-identical) and the Libreria popup.
+- **K4 — guest creation with caps (guest side done, `feat/kiosk-guest-views`, see §11):** count and
+  spending cap per kiosk from the ledger, approval queue (the queue's owner screens are the owner side).
+- **Later:** *Su invito* with D5 members; *Migliora* for guests after the server-side turn assembly.
+
+### 12.7 Creating in a kiosk: button, reels, Sorprendimi (owner, 2026-12-09)
+
+The owner asked how Sorprendimi and the reels work outside the world of games. Answer: the game
+attributes (genre, hero, twist) are not generalised; the **structure** is, and it already exists.
+
+- **Button.** Each kiosk sets the text of its call to action in Crea; empty means *Crea nuovo*. One
+  switch hides it (a kiosk only to play). Who may press it is decided in Accesso.
+- **Generator library.** Ready generators, one per category, all `GeneratorConfig` data: *Giochi*
+  (`arcade-default`, unchanged), *Siti* (type, theme, tone, style), *Presentazioni* (topic,
+  audience, length, style), and *Proposto da Andy* from the kiosk's brief and brand (§9.3). New
+  categories are data, not code.
+- **The kiosk's copy.** Picking a generator saves a copy on the kiosk: switching reels and options
+  on or off, a reel locked by the guide's brand, a reel of its own. Editing never touches the library
+  or other kiosks; *torna all'originale* restores the copy.
+- **At most 6 reels on** per kiosk (gamepad use; the Arcade has 5). The schema keeps 8 as the hard
+  limit.
+- **One list, not two.** The options of the first reel (role *format*) are the templates Vibe may
+  use in the kiosk; there is no separate template list (this replaces `templateIds`). A kiosk with
+  several categories uses the format reel as the category; `incompatibleWith` keeps the other reels
+  sensible for each.
+- **Sorprendimi** = the dice, always both steps (owner, 2026-12-09):
+  1. **random draw** of every reel that is on (a reel locked by the brand never moves), in the
+     browser, no model;
+  2. **Andy writes the brief** in field 1 with one short call, the one Arcade already makes (Guided
+     prefill, `variant: "proposal"`, the single pipeline): with an empty field, from the drawn
+     features and the templates of the mode; with text written by the player ("negozio di gatti"),
+     **improving that text** with the drawn features.
+
+  Today the Arcade sends the proposal an empty idea (`extra: ""`), so the player's text is ignored by
+  the proposal: this changes to pass it. "↩ Ripristina il mio testo" brings back what the player
+  wrote; editing the brief makes it the player's again. There is one brief field: no separate
+  "Andy propone" box.
+- **Guest side.** Arcade view: today's composer, same look, fed by the kiosk's generator and button
+  text. Libreria view: *Crea nuovo* in the header and as the first card opens the
+  **GeneratorComposer** popup (below). After *Crea*: "Andy lo sta preparando", appearing on the
+  shelf after approval, or at once with *Subito*.
+
+#### GeneratorComposer: one component, four places (owner, 2026-12-09)
+
+Layout, brief first: **1 · La tua idea** (one sentence, with 🎲 *Sorprendimi* beside it), then
+**2 · Scegli le caratteristiche del tuo …** (one row per reel: an accent icon tile, the label, the
+options as chips with emoji and text; the chosen one in primary), Andy's proposal after the dice,
+then the CTA. Keyboard and gamepad: ▲ ▼ row, ◀ ▶ option, Y dice, A create, B close. Every word
+comes from the generator, so the same component reads "gioco", "sito" or "presentazione":
+
+| Place | Generator | CTA | What happens |
+|---|---|---|---|
+| Kiosk, Libreria view (popup) | the kiosk's copy | *Crea il gioco* (the kiosk's button text) | a guest run, approval per kiosk |
+| Vibe mode (popup from the prompt) | a library generator, picked by category | *Avvia Vibe* | today's Vibe run, preset pinned by the format row |
+| Guided mode (first step) | same | *Continua con la Guidata* | the Guided questions open already filled (prefill) |
+| Expert mode, new project (before the workspace) | same | *Apri il workspace* · *Salta* | the workspace opens with brief and style set; *Salta* = today's empty workspace |
+| Project Hub, **Brief e stile** (inline) | the project's category | *Salva nel brief* | **it becomes this panel** (below) |
+
+**It becomes the project's Brief e stile panel** (owner, 2026-12-09). `HubBriefTab` today is a brief
+textarea, style notes, "eredita dal profilo", Brand identity and ten groups of style-tag chips
+(era, visual, palette, typography, layout, tone, audience, feature, sector, reference). The panel is
+rebuilt as the GeneratorComposer, inline, on the same data:
+
+- field 1 = `projectBrief`; the style rows of the generator **are** the moodboard's tag categories
+  (the style-tag catalog, `*Tags` fields): one list of style chips, not two;
+- up to 6 rows visible (the generator's); the other tag categories under *Altre caratteristiche*;
+  style notes, inherit and Brand identity unchanged under *Note di stile e brand*;
+- the store stays `ProjectMoodboard`; the content rows' selection is added to it.
+
+**Lock.** In the Project Hub, choices that a run already used show **locked** ("Scelte usate per
+generare la versione 3"): the chips are read-only and the next generation reuses them. *Sblocca
+per cambiarle* opens them; new choices apply from the next generation, past versions keep theirs.
+The selection is stored with the brief (`ProjectMoodboard`) with the id of the run that used it;
+no new store.
+
+Order of work: the GeneratorComposer and the Brief e stile panel come first (they touch every
+project), then Vibe, Guided and Expert, then the kiosk popup in K3.
+
+Contract additions to `GeneratorConfig` (data only): `icon` on the generator, wheels and options;
+`copy` on the generator (`title`, `briefPlaceholder`, `featuresTitle`, `cta`, localized). The engine
+and the prompt path are unchanged.
+- **Pipeline.** The selection becomes a prompt through the generator engine already shared by web and
+  API, and starts the one run (`StartVibeBackgroundRun`); no new prompt path (PP-024..029).
+
+### 12.8 Decisions and open questions
+
+- **Publishing guest creations (owner, 2026-12-09): a setting of each kiosk**, in Accesso:
+  *La approvo io* (approval, the default) or *Subito* (published at once, automatic approval).
+  Later, for *Subito*: content guards in the kiosk's system prompts against unsuitable content, or a
+  background LLM review that sends suspicious creations to the approval queue instead of the shelf.
+  Both go through the single prompt pipeline (a profile and a layer, PP-024..029), not a new path.
+
+- **Arcade is a kiosk like the others (owner, 2026-12-09), only preconfigured:** automatic shelf
+  (all my games), Arcade view, every function on, generator `arcade-default`. `isDefault` only says
+  which kiosk the app bar's Arcade button starts. It is published like any kiosk, by giving it an
+  address; no copy, no special case.
+- **Sorprendimi is a function of every kiosk, not of Arcade.** It already runs on a generator
+  (`ARCADE_GENERATOR`, id `arcade-default`, §9.2): Sorprendimi draws a combination from the
+  generator's wheels and adds its surprise line. Each kiosk picks its generators in the Template
+  section; the Sorprendimi switch uses them. A games kiosk uses `arcade-default`; a kiosk of school
+  sites uses a generator with other wheels. One mechanism, one prompt pipeline.
+
+No open questions for K1.
+

@@ -21,11 +21,15 @@ export const GENERATOR_EXTRA_MAX_CHARS = 600;
 const PLACEHOLDER = /\{([a-z][a-zA-Z0-9_-]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)?)\}/g;
 
 const localizedLabel = z.object({ it: z.string().min(1).max(60), en: z.string().min(1).max(60) });
+const localizedText = z.object({ it: z.string().min(1).max(160), en: z.string().min(1).max(160) });
+/** One emoji (or a short symbol) shown beside a label: data, never sent to the model. */
+const icon = z.string().min(1).max(16);
 const key = z.string().regex(/^[a-z][a-zA-Z0-9_-]{0,31}$/);
 
 export const generatorOptionSchema = z.object({
     id: key,
     label: localizedLabel,
+    icon: icon.optional(),
     /** Wording sent to the model; empty drops the lines that use it. */
     prompt: z.string().max(600),
     /** Format wheels: the preset the run is pinned to instead of classified. */
@@ -42,6 +46,7 @@ export type GeneratorOption = z.infer<typeof generatorOptionSchema>;
 export const generatorWheelSchema = z.object({
     key,
     label: localizedLabel,
+    icon: icon.optional(),
     /** format: picks the preset; content: writes prompt lines; style: writes style tags (and lines). */
     role: z.enum(["format", "content", "style"]),
     /** Locked by the guidelines (a brand's palette): never drawn, the player cannot turn it. */
@@ -54,6 +59,18 @@ export const generatorConfigSchema = z.object({
     id: key,
     version: z.literal(1),
     kind: z.enum(["arcade", "slides", "site", "other"]),
+    icon: icon.optional(),
+    /**
+     * The words of the GeneratorComposer (KIOSK_MODE.md §12.7), so one component reads "gioco",
+     * "sito" or "presentazione": its title, the brief's placeholder, the heading of the features and
+     * the button. UI text only, never sent to the model.
+     */
+    copy: z.object({
+        title: localizedText,
+        briefPlaceholder: localizedText,
+        featuresTitle: localizedText,
+        cta: localizedText,
+    }).optional(),
     wheels: z.array(generatorWheelSchema).min(1).max(GENERATOR_MAX_WHEELS),
     template: z.object({
         lines: z.array(z.string().max(1200)).min(1).max(24),
@@ -147,6 +164,56 @@ export function buildGeneratorPrompt(config: GeneratorConfig, selection: Generat
 export function generatorPresetId(config: GeneratorConfig, selection: GeneratorSelection): string | undefined {
     const format = config.wheels.find((wheel) => wheel.role === "format");
     return format ? generatorOption(format, selection.values[format.key]).presetId : undefined;
+}
+
+/**
+ * The run a composer starts (KIOSK_MODE.md §12.7): the generator's prompt with the brief as the
+ * person's idea, and the preset its format row pins. The surprise line goes only when the dice were
+ * thrown and Andy did not already write the brief (the same rule as the Arcade). One implementation
+ * for the GeneratorComposer, the Arcade and the API, which builds a kiosk guest's run with it.
+ */
+export function generatorRun(
+    config: GeneratorConfig,
+    values: Record<string, string>,
+    brief: string,
+    options: { surprised: boolean; proposed: boolean },
+): { prompt: string; presetId?: string } {
+    const selection = { values, extra: brief };
+    const prompt = buildGeneratorPrompt(config, selection, { surprise: options.surprised && !options.proposed });
+    const presetId = generatorPresetId(config, selection);
+    return presetId ? { prompt, presetId } : { prompt };
+}
+
+/**
+ * The keys of `values` that name no wheel of the generator, or name an option the wheel does not
+ * have. A missing wheel is not listed: it reads as its default (generatorOption).
+ */
+export function generatorUnknownValues(config: GeneratorConfig, values: Record<string, string>): string[] {
+    const wheels = new Map(config.wheels.map((wheel) => [wheel.key, wheel]));
+    return Object.entries(values)
+        .filter(([key, id]) => !wheels.get(key)?.options.some((option) => option.id === id))
+        .map(([key]) => key);
+}
+
+/** Every preset the format wheel can pin (KIOSK_MODE.md §12.7: the templates a kiosk may use). */
+export function generatorPresetIds(config: GeneratorConfig): string[] {
+    const format = config.wheels.find((wheel) => wheel.role === "format");
+    return format ? [...new Set(format.options.flatMap((option) => (option.presetId ? [option.presetId] : [])))] : [];
+}
+
+const PROPOSAL_LANGUAGES: Record<string, string> = { it: "Italian", en: "English" };
+
+/**
+ * Sorprendimi, second step (KIOSK_MODE.md §12.7): the request for Andy's short proposal (title and
+ * summary) of one drawn selection. The person's own text, when there is one, is the seed the
+ * proposal improves; with none, the drawn features are the whole request. One text for every place
+ * that asks (the GeneratorComposer, the Arcade, a kiosk guest), so it is built here.
+ */
+export function generatorProposalPrompt(config: GeneratorConfig, values: Record<string, string>, seed: string, lang: string): string {
+    const lines = [buildGeneratorPrompt(config, { values, extra: seed }, { surprise: true })];
+    if (seed.trim()) lines.push("Keep the person's own idea at the centre and improve it with the features above.");
+    lines.push(`Write the title and the summary in ${PROPOSAL_LANGUAGES[lang] ?? "English"}.`);
+    return lines.join("\n");
 }
 
 /** Style tags of a selection, merged in wheel order (a later wheel wins on the same tag). */

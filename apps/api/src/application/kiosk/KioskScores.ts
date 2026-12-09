@@ -1,7 +1,8 @@
 /**
  * Guest scores of a kiosk item (docs/specs/KIOSK_MODE.md §5.4, §10.4): the item's leaderboard,
  * scoped to the kiosk's owner through ManageLeaderboard — the same boards the owner's Arcade shows.
- * Only an item a guest may see and whose published version declares a leaderboard has scores.
+ * Only an item a guest may see and whose published version declares a leaderboard has scores, and
+ * only while the kiosk's `leaderboards` function is on.
  *
  * The HTTP route in front of this carries the anonymous-write protections (rate limits, Origin,
  * body cap, honeypot); this class decides what the request may touch.
@@ -12,7 +13,7 @@ import type { Kiosk } from "../../domain/entities/Kiosk";
 import type { ReadPublicKiosk } from "./ReadPublicKiosk";
 import { hashSubmitterIp } from "../forms/SubmitPublishedForm";
 
-export type KioskScoreRefusal = "KIOSK_NOT_FOUND" | "KIOSK_SCORES_UNAVAILABLE";
+export type KioskScoreRefusal = "KIOSK_NOT_FOUND" | "KIOSK_SCORES_UNAVAILABLE" | "KIOSK_LEADERBOARDS_OFF";
 
 export interface KioskScoresDependencies {
     read: Pick<ReadPublicKiosk, "kiosk" | "item">;
@@ -28,6 +29,8 @@ export class KioskScores {
     private async board(slug: string, projectId: string): Promise<{ kiosk: Kiosk } | { refused: KioskScoreRefusal }> {
         const kiosk = await this.deps.read.kiosk(slug);
         if (!kiosk) return { refused: "KIOSK_NOT_FOUND" };
+        // The kiosk's leaderboards function (§12.1.7), on the server: off, no score is read or taken.
+        if (!kiosk.settings.functions.includes("leaderboards")) return { refused: "KIOSK_LEADERBOARDS_OFF" };
         const item = await this.deps.read.item(kiosk, projectId);
         if (!item || !item.leaderboard) return { refused: "KIOSK_SCORES_UNAVAILABLE" };
         return { kiosk };

@@ -50,12 +50,12 @@ This manual answers three questions for anyone adding a feature, a setting or a 
 ## 2. Information architecture
 
 ```
-Global app bar (every page)  ─ Andy · release · search ⌘K · Arcade · Esperto ▾ · 🔔 · avatar ▾
+Global app bar (every page)  ─ Andy · release · search ⌘K · Arcade ▾ · Esperto ▾ · 🔔 · avatar ▾
 │
 ├─ Home / Dashboard
 │    Vibe full screen (mode bar: Vibe · Guidata · Esperto · …)  ← sticky, content slides over it
 │    Usage recap strip  → tab Consumi
-│    Tabs: Progetti · Template · Consumi · Guida
+│    Tabs: Progetti · Template · Kiosk · Consumi · Guida
 │
 ├─ Workspace (one project)
 │    Workspace bar ─ ← · Project ▾ · Build/Didattica · [versions v12 ▾] · € · Export ▾ · [Pubblica ●]
@@ -143,11 +143,11 @@ background on the row.
 
 | Accent | Value | Sections |
 |---|---|---|
-| sky | `#7dd3fc` | Info · Utenti · Email in uscita |
+| sky | `#7dd3fc` | Info · Utenti · Email in uscita · Accesso (kiosk) |
 | amber | `#fbbf24` | Brief e stile · Costi e tariffe |
 | emerald | `#34d399` | Dati / Moduli · Progetti |
-| pink | `#f472b6` | Arcade · Prompt e pipeline · Brand |
-| violet | `#a78bfa` | Record · Modelli |
+| pink | `#f472b6` | Arcade · Prompt e pipeline · Brand · Esperienza (kiosk) |
+| violet | `#a78bfa` | Record · Modelli · Crea (kiosk) |
 | blue | `#60a5fa` | Analytics · Panoramica · Pubblicazione |
 | orange | `#fb923c` | Media · Preset · Media e chiavi API |
 | slate | `#94a3b8` / `#cbd5e1` | Export · Esportazioni dati · Impostazioni |
@@ -203,10 +203,13 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | `AccountMenu` | Brand, style preferences, language, Consumi, guide, Superadmin, logout | `#m-acc` |
 | `NotificationBell` | today's `NotificationPanel` content in a popover | `#m-notif` |
 | `ModeBar` | extensible list of creation modes; config-driven (`id, label, hint, icon, route`) | `.modes` |
+| `GeneratorComposer` | brief first (*La tua idea* + 🎲 *Sorprendimi*), then *Scegli le caratteristiche*: one row per reel, accent icon tile + label + chips (emoji + text, chosen = primary); every word from the `GeneratorConfig`; popup or inline; lock state when a run already used the choices. Used by kiosk, Vibe, Guided, Expert (new project) and as **the** Project Hub *Brief e stile* panel; style rows = the moodboard's style-tag categories (KIOSK_MODE §12.7) | kiosk mockup `.cdlg` |
 | `IconButton` | `Button` variant `size="icon-sm"` 28 px, ghost, tooltip required | `.ib` |
 | `SegmentedControl` | 2–5 mutually exclusive options (Build/Didattica, Anteprima/Codice/Prompt, viewport, modes) | `.seg` |
 | `StatusPill` | publish status (Online / Bozza / Da aggiornare / Da sistemare) — card **and** Pubblica button | `.pill` |
 | `KpiStrip` | 3–5 metrics, whole strip clickable to its detail | `.recap` |
+| `QrCodeMenu` | QR ▾: QR code of the public address, or of the beta address when there is one, as SVG; copy the public link. One component for project cards, kiosk cards and the Kiosk Hub (`components/shell/QrCodeMenu.tsx`) | kiosk mockup `#qr2` |
+| `ArcadeMenu` | the app bar's Arcade split button: Arcade, recent kiosks, *Nuovo kiosk*, *Tutti i kiosk*; a row opens the Kiosk Hub, ↗ starts the kiosk in a new tab (`components/shell/ArcadeMenu.tsx`) | kiosk mockup `#m-arc` |
 | `ProjectCard` | full-bleed image, gradient, status, title, meta, signals, hover actions, ⓘ details | `.pc` |
 | `ProjectActionsMenu` | single list of project actions used by card ⋯ and workspace *Project ▾* | `#c0m`, `#m-proj` |
 | `ModelChip` + `ModelPickerDialog` | compact model selector (Automatico + 5 recent) + full picker dialog | `.model`, `#modelModal` |
@@ -218,9 +221,9 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | `ChatMessage` | user bubble (*Tu*, primary tint, right) vs Andy card (avatar, name, left) | `workspace-alt.html` `.um` / `.am` |
 | `PublishMenu` | publish status, URL, beta URL, copy, slug, update, unpublish | `#m-pub` |
 | `VersionMenu` | version list, activate, recover, delete | `#m-ver` |
-| `SidebarNav` | **reference component.** Icon tile in section accent (§4.1b) + label 13–13.5 px medium + pill counter (primary pill = new items, red pill = failures), group labels 11.5 px uppercase, active = primary tile + left bar | hub `.nav`, admin `.nav a` |
+| `SidebarNav` | **reference component.** `HubSidebar` takes its groups of sections from the caller; `ProjectHub`/`ProjectHubDialog` take a `sections` prop (rows + panels), so the Kiosk Hub is the Project Hub with the kiosk's sections (KIOSK_MODE §12.1.4). Icon tile in section accent (§4.1b) + label 13–13.5 px medium + pill counter (primary pill = new items, red pill = failures), group labels 11.5 px uppercase, active = primary tile + left bar | hub `.nav`, admin `.nav a` |
 | `FindInPage` | "Cerca una funzione": lights matching sections, highlights rows, Enter = next | `findhl.js` |
-| `SettingsGroup` / `SettingsRow` | label (+hint) left, control right; one save bar per page | `.sg`, `.row` |
+| `SettingsGroup` / `SettingsRow` | label (+hint) left, control right; one save bar per page. Built for the Hub panels as `HubSettingsGroup`, `HubSettingsRows`, `HubSettingRow`, with `HubSwitch`, `HubSegmented`, `HubChoiceCards` and `HubTextSetting` (own *Salva*, reports unsaved input to the Hub's guard) in `components/hub-v2/HubControls.tsx` | `.sg`, `.row` |
 | `SaveBar` | appears only when there are unsaved changes | `.savebar` |
 | `DataTable` | compact rows, chip filters, row ⋯ menu, export in a menu | `.tb` |
 | `SidePanel` | detail/editor of a row without leaving the table | admin/hub side panels |
@@ -393,11 +396,10 @@ optimiser is called *Ottimizzatore*). Counters and hints live in tooltips, not u
 
 ## 11. Building the new interface
 
-- **Beta switch.** The new interface ships beside the classic one. `useUiBeta()` (`apps/web/lib/uiBeta.ts`)
-  says which one a browser sees; it is set from the account menu (*Nuova interfaccia (beta)*), from the
-  classic header (*Prova la nuova interfaccia*) or with `?ui=beta` / `?ui=classic` on any URL. Default:
-  classic. Classic screens are not changed while the switch exists, except where a shared component
-  gains something both need (e.g. the notification panel's empty state).
+- **One interface (2026-12-09).** The new interface is the only one: the beta switch (`useUiBeta`,
+  `?ui=beta|classic`, the account-menu entry) is gone, and the workspace, the dashboard and the
+  superadmin keep only their new-interface branches. Classic-only CSS and components still in the tree
+  are dead code to remove as they are found.
 - **Tokens in code.** `tailwind.config.ts` carries the §4 tokens as utilities: `bg-surface-2/3`,
   `border-border-strong`, `text-faint`, `text-muted-strong`, `bg-warning`, `text-section-<name>`, and the
   type scale `text-caption | text-label | text-body | text-title-sm | text-title | text-hero`. `Button`

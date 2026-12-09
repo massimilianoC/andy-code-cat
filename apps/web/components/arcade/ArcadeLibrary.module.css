@@ -142,6 +142,8 @@
 .briefLoading textarea, .briefLoading textarea::placeholder { color: transparent; }
 .briefLoading textarea { background: linear-gradient(100deg, var(--panel) 30%, var(--panel2) 50%, var(--panel) 70%) 0 0 / 300% 100%; animation: briefShimmer 1.4s linear infinite; }
 .briefStatus { position: absolute; left: .9em; top: .65em; font-size: .9em; color: var(--pink); pointer-events: none; }
+.restore { position: absolute; right: .6em; top: .45em; z-index: 1; padding: .2em .6em; border-radius: .4em; font-size: .85em; color: var(--muted); background: var(--panel2); border: 1px solid var(--line); }
+.restore:hover { color: var(--text); }
 @keyframes briefShimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .briefLoading textarea { animation: none; } }
 

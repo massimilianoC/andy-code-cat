@@ -2052,7 +2052,6 @@
       "title": "Account",
       "usage": "Usage",
       "brand": "Brand identity",
-      "kiosks": "Kiosks",
       "language": "Language",
       "newUi": "New interface (beta)"
     },
@@ -3579,6 +3578,302 @@
     "hub": {
       "title": "Style references from links",
       "hint": "What was extracted from each link. Read again counts toward the daily reading limit."
+    }
+  },
+  "kioskHub": {
+    "loading": "Loading…",
+    "cancel": "Cancel",
+    "controls": {
+      "save": "Save"
+    },
+    "tab": {
+      "title": "Kiosk",
+      "lead": "A kiosk is a shelf of your published projects, with its own address, access and Create button. Arcade is your default kiosk. Click a card to open its Kiosk Hub."
+    },
+    "status": {
+      "active": "Online",
+      "paused": "Paused",
+      "personal": "Personal"
+    },
+    "view": {
+      "arcade": {
+        "title": "Arcade",
+        "hint": "Today's Arcade shelf view: covers, pause menu, gamepad and keyboard controls. For screens in a room."
+      },
+      "libreria": {
+        "title": "Library",
+        "hint": "A grid of cards like the dashboard. For portfolios, classes, collections of sites and apps. Also works with a gamepad."
+      }
+    },
+    "card": {
+      "open": "Open the Kiosk Hub of {{title}}",
+      "default": "default",
+      "noAddress": "no address",
+      "items_one": "{{count}} project",
+      "items_other": "{{count}} projects",
+      "pending_one": "{{count}} creation to approve",
+      "pending_other": "{{count}} creations to approve",
+      "openAsGuest": "Open as a guest",
+      "cannotOpen": "Paused or without an address"
+    },
+    "new": {
+      "title": "New kiosk",
+      "hint": "A name and an address, then its Kiosk Hub opens for the rest.",
+      "titlePlaceholder": "Library game room",
+      "create": "Create"
+    },
+    "menu": {
+      "open": "Kiosks",
+      "default": "your default kiosk",
+      "recent": "Recent kiosks",
+      "launch": "Start {{title}} in a new tab",
+      "launchShort": "Start in a new tab",
+      "all": "All kiosks",
+      "allWhere": "Dashboard › Kiosk",
+      "loadError": "Kiosks are not reachable right now."
+    },
+    "qr": {
+      "title": "QR code",
+      "short": "QR",
+      "public": "Public address",
+      "beta": "Beta address",
+      "copy": "Copy public link"
+    },
+    "nav": {
+      "group": "Kiosk",
+      "info": "Info",
+      "experience": "Experience",
+      "projects": "Projects",
+      "access": "Access",
+      "create": "Create"
+    },
+    "info": {
+      "identity": "Identity",
+      "name": "Name",
+      "address": "Address",
+      "addressHint": "Lowercase letters, digits and hyphens. Shared with the addresses of published sites.",
+      "arcadePersonal": "Without an address Arcade is personal: only you see it. Give it an address to publish it like any kiosk.",
+      "removeAddress": "Remove address",
+      "removeAddressConfirm": "Remove the address {{path}}? The link and printed QR codes stop working; the name becomes free.",
+      "status": "Status",
+      "statusHint": "While paused, the link does not open the kiosk.",
+      "guide": "Guide project",
+      "guideHint": "The guide's brief, style and brand apply to every project created here.",
+      "noGuide": "None",
+      "share": "Share",
+      "shareNoAddress": "Give the kiosk an address to share it.",
+      "link": "Link",
+      "copy": "Copy",
+      "qrHint": "To print next to the screen.",
+      "danger": "Delete",
+      "delete": "Delete kiosk",
+      "deleteHint": "Your projects stay yours: only the shelf and the address go.",
+      "deleteConfirm": "Delete the kiosk “{{title}}”? Your projects stay yours; only the shelf and its address go."
+    },
+    "experience": {
+      "view": "How it looks",
+      "viewHint": "the view the kiosk opens with",
+      "guestSwitch": "Guests can switch view",
+      "guestSwitchHint": "An Arcade ↔ Library button in the kiosk.",
+      "fields": "What each card shows",
+      "fieldsHint": "cover and title are always there",
+      "functions": "Functions",
+      "functionsHint": "Arcade's pieces, on or off for this kiosk"
+    },
+    "fields": {
+      "cover": "Cover",
+      "title": "Title",
+      "description": "Description",
+      "tags": "Tags",
+      "record": "Record",
+      "author": "Author",
+      "newBadge": "NEW badge",
+      "cost": "Cost",
+      "date": "Date"
+    },
+    "functions": {
+      "leaderboards": {
+        "title": "Leaderboards",
+        "hint": "Initials and records for every game that supports them."
+      },
+      "surprise": {
+        "title": "Surprise me",
+        "hint": "The dice: a draw from the reels that are on, then Andy writes the idea."
+      },
+      "create": {
+        "title": "Create",
+        "hint": "The button to create. Who may use it is chosen in Access."
+      },
+      "improve": {
+        "title": "Improve",
+        "hint": "From the pause menu, one request at a time."
+      },
+      "saves": {
+        "title": "Saves",
+        "hint": "Resume a game; only for signed-in players."
+      },
+      "controls": {
+        "title": "Controls and gamepad",
+        "hint": "Controls screen and key map."
+      }
+    },
+    "projects": {
+      "source": "Where they come from",
+      "sourceHint": "Picked by you, or all your games automatically.",
+      "sources": {
+        "manual": "Picked by hand",
+        "allGames": "All my games"
+      },
+      "shelf": "On the shelf ({{count}} of {{max}})",
+      "shelfHint": "guests only see published projects",
+      "add": "Add project",
+      "notPublished": "Not published",
+      "missing": "Project no longer available",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove from the shelf",
+      "emptyManual": "The shelf is empty. Add a project.",
+      "emptyAll": "You have no games yet.",
+      "allHint": "The list follows your games: a new game appears by itself."
+    },
+    "access": {
+      "noAddress": "The kiosk has no address: for now only you see it. These choices apply once you publish it.",
+      "who": "Who can create",
+      "whoHint": "anyone with the link can always play",
+      "owner": {
+        "title": "Only me",
+        "hint": "Guests play. You create, from your account."
+      },
+      "guests": {
+        "title": "Guests too",
+        "hint": "Whoever is at the kiosk creates, at your expense, within the limits below. No sign-up."
+      },
+      "limits": "Limits for guests",
+      "limitsHint": "apply with “Guests too”",
+      "publish": "Publishing",
+      "publishHint": "What happens to what guests create.",
+      "publishModes": {
+        "approve": "I approve it",
+        "immediate": "At once"
+      },
+      "monthly": "Creations per month",
+      "monthlyHint": "For the whole kiosk.",
+      "spendCap": "Monthly spending cap",
+      "spendCapHint": "Once reached, nobody creates until next month.",
+      "queue": "To approve ({{count}})",
+      "queueHint": "approved is published and goes on the shelf; rejected stays among your projects, unpublished",
+      "queueEmpty": "Nothing to approve.",
+      "approve": "Approve",
+      "reject": "Reject"
+    },
+    "create": {
+      "button": "Button",
+      "buttonHint": "the call to create, in the Arcade and Library views",
+      "label": "Button text",
+      "labelHint": "Empty = “Create new”.",
+      "labelDefault": "Create new",
+      "generator": "Generator",
+      "generatorHint": "the reels to start from; the kiosk keeps its own copy",
+      "library": {
+        "games": {
+          "title": "Games",
+          "hint": "Arcade's reels · {{count}} reels"
+        },
+        "sites": {
+          "title": "Sites",
+          "hint": "Kind, audience, tone, style · {{count}} reels"
+        },
+        "slides": {
+          "title": "Presentations",
+          "hint": "Topic, audience, length, style · {{count}} reels"
+        }
+      },
+      "copyOf": "Copy of {{name}}, as the original.",
+      "copyOfEdited": "Copy of {{name}}, edited.",
+      "restore": "Back to the original",
+      "custom": "A generator that is not from the library: pick one to edit it.",
+      "reels": "Reels",
+      "reelsHint": "{{on}} on of {{max}} · switch reels and options on or off",
+      "roles": {
+        "format": "format · picks the kind of project",
+        "content": "content",
+        "style": "style"
+      },
+      "locked": "Locked by the guide's brand",
+      "reelOff": "Off: it does not spin and is not in the prompt.",
+      "formatHint": "The first reel picks the kind of project: its options are the templates the kiosk may use.",
+      "refused": {
+        "format": "The format reel stays on: it picks the kind of project.",
+        "maxReels": "At most {{max}} reels on: switch one off first.",
+        "lastReel": "At least one reel must stay on.",
+        "lastOption": "Every reel that is on keeps at least one option.",
+        "locked": "This option is locked by the guide's brand.",
+        "reelOff": "Switch the reel on to choose its options.",
+        "invalid": "This change would make the generator invalid."
+      },
+      "surprise": "Surprise me",
+      "surpriseHint": "the dice: a draw from the reels that are on"
+    },
+    "errors": {
+      "KIOSK_SLUG_TAKEN": "This address is already used by a site or a kiosk.",
+      "KIOSK_LIMIT_REACHED": "You have reached the maximum number of kiosks.",
+      "KIOSK_ITEM_INVALID": "This project is no longer one of yours.",
+      "KIOSK_DEFAULT_UNDELETABLE": "Arcade is your default kiosk: it cannot be deleted.",
+      "KIOSK_PENDING_NOT_FOUND": "This creation is no longer waiting.",
+      "KIOSK_SHELF_FULL": "The shelf is full: remove a project, then approve.",
+      "KIOSK_SHELF_CHANGED": "The shelf changed meanwhile: here it is as it is now. Make the change again.",
+      "KIOSK_APPROVAL_PUBLISH_FAILED": "It couldn't be published, so it stays waiting for approval. Open it in the workspace to check it.",
+      "GUIDE_NOT_FOUND": "The guide project no longer exists.",
+      "GUIDE_NESTED": "This project has a guide of its own: it cannot be a guide.",
+      "GUIDE_INVALID": "This project cannot be a guide.",
+      "VALIDATION_ERROR": "Invalid value.",
+      "generic": "Saving failed."
+    }
+  },
+  "composer": {
+    "briefTitle": "Your idea",
+    "briefHint": "write something and the dice improve it; leave it empty and Andy writes it",
+    "surprise": "Surprise me",
+    "featuresTitle": "Choose the features",
+    "featuresHint": "one option per row",
+    "writing": "Andy is writing the brief…",
+    "improved": "Andy improved your idea with the drawn features",
+    "written": "Written by Andy from the drawn features",
+    "restore": "Restore my text",
+    "proposalFailed": "Andy could not write the brief: the features are drawn, write it yourself or try again.",
+    "startFailed": "It did not start: try again in a moment.",
+    "keys": "▲ ▼ row · ◀ ▶ option · Y dice",
+    "cancel": "Cancel",
+    "create": "Create",
+    "description": "Write an idea or roll the dice, then choose the features.",
+    "open": "Compose with the dice"
+  },
+  "kioskGuest": {
+    "createDefault": "Create new",
+    "createCardHint": "Spin the reels or roll the dice",
+    "restoreMine": "Restore my text",
+    "published": "Published",
+    "newBadge": "NEW",
+    "toArcade": "Arcade view",
+    "toLibreria": "Library view",
+    "controlsTitle": "Controls",
+    "dismiss": "Close",
+    "phase": {
+      "working": "Andy is making it",
+      "pending": "Waiting for the owner's approval",
+      "ready": "It's on the shelf",
+      "rejected": "The owner did not approve it",
+      "unavailable": "Done, but it isn't on the shelf",
+      "failed": "It didn't work. Try again."
+    },
+    "error": {
+      "quota": "This month's creations are used up.",
+      "budget": "This month's budget is used up.",
+      "busy": "Andy is busy. Try again in a few minutes.",
+      "off": "Creating is off here right now.",
+      "expired": "The proposal has expired. Roll the dice again.",
+      "full": "This kiosk can't take more creations right now.",
+      "generic": "It didn't start. Try again."
     }
   }
 }

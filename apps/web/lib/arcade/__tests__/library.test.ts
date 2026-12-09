@@ -31,6 +31,9 @@ describe("arcade library: rows", () => {
         const rows = buildArcadeRows([A], [{ id: "r1" }], [{ id: "r2" }]);
         expect(rows.map((row) => row.kind)).toEqual(["new", "writing", "failed", "game"]);
     });
+    it("has no composer row where creating is off (a kiosk without Crea)", () => {
+        expect(buildArcadeRows([A], [], [], { composer: false }).map((row) => row.kind)).toEqual(["game"]);
+    });
     it("keeps the same game selected when the list changes, else the nearest row", () => {
         const before = buildArcadeRows([A, B], [], []);
         const after = buildArcadeRows([A, B], [{ id: "r1" }], []);

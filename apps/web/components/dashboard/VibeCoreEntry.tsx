@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Paperclip, ArrowRight, X, ChevronDown, Loader2, Upload, Mic, Square, Settings, Copy, Zap, Eye } from "lucide-react";
+import { Paperclip, ArrowRight, X, ChevronDown, Loader2, Upload, Mic, Square, Settings, Copy, Zap, Eye, Dices } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { VibeGenerationMode } from "@andy-code-cat/contracts";
+import type { GeneratorConfig, VibeGenerationMode } from "@andy-code-cat/contracts";
+import { GeneratorComposerDialog, type ComposerRun } from "@/components/generator/GeneratorComposer";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -293,9 +294,14 @@ interface VibeCoreEntryProps {
     cmdKFocus?: boolean;
     /** New interface: a model chip in the composer row, in place of the ⚙ button. */
     modelSlot?: (control: VibeModelControl) => ReactNode;
+    /**
+     * New interface: the generator of the GeneratorComposer popup (KIOSK_MODE.md §12.7). A dice
+     * button beside the mic opens it; its run starts like a Vibe run in auto mode.
+     */
+    composerGenerator?: GeneratorConfig;
 }
 
-export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowComposerSlot, staticBackground, cmdKFocus = true, modelSlot }: VibeCoreEntryProps) {
+export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowComposerSlot, staticBackground, cmdKFocus = true, modelSlot, composerGenerator }: VibeCoreEntryProps) {
     const router = useRouter();
     const { t, i18n } = useTranslation();
     const { add: addNotification, trackBackgroundRun, setPanelOpen, backgroundRunLimits } = useNotifications();
@@ -386,18 +392,37 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
             setError(t("vibecore.autoMode.tooShort", { min: BACKGROUND_RUN_PROMPT_MIN_CHARS, count: trimmed.length }));
             return;
         }
+        if (await startRun(trimmed, { label: trimmed })) setPrompt("");
+    }
+
+    /**
+     * Starts a background run (auto mode): the prompt field's, or the GeneratorComposer's with the
+     * preset its format row pins and the draft its proposal already made. The attached files go
+     * with it either way.
+     */
+    async function startRun(runPrompt: string, options: { label: string; presetId?: string; projectId?: string }): Promise<boolean> {
+        setError(null);
+        setErrorDetails(null);
+        setServerWarnings([]);
+        setBackgroundStarted(null);
         setEntryPhase("queuing");
-        // With files: the project is created here and the files uploaded to it (their analysis
-        // starts at once, on the server); the run waits for it before writing the brief.
+        // With files: the project is created here (or the composer's draft is used) and the files
+        // uploaded to it (their analysis starts at once, on the server); the run waits for it
+        // before writing the brief.
         let attachmentProjectId: string | null = null;
         try {
             let attachmentAssetIds: string[] | undefined;
+            let runProjectId = options.projectId;
             if (files.length > 0) {
-                const projectResult = await createProject(token, projectNameFrom(trimmed, t("vibecore.newProject", "New project")));
-                attachmentProjectId = projectResult.project.id;
+                if (!runProjectId) {
+                    const projectResult = await createProject(token, projectNameFrom(options.label, t("vibecore.newProject", "New project")));
+                    attachmentProjectId = projectResult.project.id;
+                    runProjectId = attachmentProjectId;
+                }
+                const uploadProjectId = runProjectId;
                 setEntryPhase("uploading");
                 const uploads = await Promise.allSettled(files.map((pill) =>
-                    uploadProjectAsset(token, attachmentProjectId!, pill.file, { scope: "project", useInProject: true })));
+                    uploadProjectAsset(token, uploadProjectId, pill.file, { scope: "project", useInProject: true })));
                 attachmentAssetIds = uploads.flatMap((result) => (result.status === "fulfilled" ? [result.value.asset.id] : []));
                 const failed = files.filter((_, index) => uploads[index]?.status !== "fulfilled").map((pill) => pill.file.name);
                 if (failed.length === files.length) {
@@ -411,29 +436,103 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                 }
             }
             const { run } = await startBackgroundRun(token, {
-                prompt: trimmed,
+                prompt: runPrompt,
                 uiLanguage: i18n.language?.split("-")[0] ?? "en",
                 provider: pipelineModel()?.provider,
                 model: pipelineModel()?.model,
                 generationMode,
-                ...(attachmentProjectId ? { projectId: attachmentProjectId, attachmentAssetIds } : {}),
+                ...(options.presetId ? { presetId: options.presetId } : {}),
+                ...(runProjectId ? { projectId: runProjectId } : {}),
+                ...(attachmentAssetIds ? { attachmentAssetIds } : {}),
             });
             attachmentProjectId = null;
             trackBackgroundRun(run);
             setPanelOpen(true);
-            setPrompt("");
             setFiles([]);
-            setBackgroundStarted(trimmed.slice(0, 80));
+            setBackgroundStarted(options.label.slice(0, 80));
+            return true;
         } catch (err) {
             // A project made only to hold the files of a run that did not start is removed.
             await cleanupPrematureProject(attachmentProjectId);
             setError(err instanceof ApiError && err.userMessage
                 ? err.userMessage
                 : err instanceof Error ? err.message : t("vibecore.autoMode.startFailed"));
+            return false;
         } finally {
             setEntryPhase("idle");
         }
     }
+
+    // ── GeneratorComposer (KIOSK_MODE.md §12.7) ───────────────────────────────────────────────
+    const [composerOpen, setComposerOpen] = useState(false);
+    /** The draft project the proposal made: the run uses it, a closed composer removes it. */
+    const composerDraftRef = useRef<string | null>(null);
+    /** Changes at every open and close: a proposal that answers for a closed composer is dropped. */
+    const composerSessionRef = useRef(0);
+    /** A run is starting from the composer: closing now would delete the project the run uses. */
+    const composerStartingRef = useRef(false);
+
+    const openComposer = () => {
+        composerSessionRef.current += 1;
+        setComposerOpen(true);
+    };
+
+    const proposeForComposer = async (request: string): Promise<{ title: string; summary: string } | null> => {
+        const uiLanguage = i18n.language?.split("-")[0] ?? "en";
+        const session = composerSessionRef.current;
+        const sentDraft = composerDraftRef.current;
+        const result = await prefillGuidedDraft(token, {
+            prompt: request,
+            projectId: sentDraft ?? undefined,
+            generationMode: "auto",
+            uiLanguage,
+            provider: pipelineModel()?.provider,
+            model: pipelineModel()?.model,
+            variant: "proposal",
+        });
+        if (session !== composerSessionRef.current) {
+            // The composer closed meanwhile: a draft made for this answer is nobody's (the one sent
+            // was already removed on close).
+            if (result.projectId && result.projectId !== sentDraft) void cleanupPrematureProject(result.projectId);
+            return null;
+        }
+        if (result.projectId) composerDraftRef.current = result.projectId;
+        if (result.skipped) return null;
+        const title = isGenericProjectName(result.draft.businessName) ? "" : result.draft.businessName.trim();
+        return { title, summary: (result.draft.projectSummary || result.draft.primaryGoal || "").trim() };
+    };
+
+    const startComposerRun = async (run: ComposerRun): Promise<boolean> => {
+        const lang = i18n.language?.startsWith("it") ? "it" : "en";
+        const label = run.brief.trim() || composerGenerator?.copy?.title[lang] || run.prompt;
+        composerStartingRef.current = true;
+        try {
+            const started = await startRun(run.prompt, { label, presetId: run.presetId, projectId: composerDraftRef.current ?? undefined });
+            if (started) {
+                composerDraftRef.current = null;
+                composerSessionRef.current += 1;
+                setComposerOpen(false);
+            }
+            return started;
+        } finally {
+            composerStartingRef.current = false;
+        }
+    };
+
+    const closeComposer = (open: boolean) => {
+        if (open) {
+            openComposer();
+            return;
+        }
+        // Escape or the close button while the run starts: the run's project must stay.
+        if (composerStartingRef.current) return;
+        composerSessionRef.current += 1;
+        setComposerOpen(false);
+        // A draft made only for proposals the person did not use is removed.
+        const draft = composerDraftRef.current;
+        composerDraftRef.current = null;
+        void cleanupPrematureProject(draft);
+    };
 
     function setEntryPhase(next: EntryPhase) {
         phaseRef.current = next;
@@ -1205,6 +1304,26 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                                 : <Mic className="h-4 w-4" />}
                         </button>
 
+                        {composerGenerator ? (
+                            <button
+                                type="button"
+                                onClick={() => openComposer()}
+                                disabled={isLoading}
+                                aria-label={t("composer.open")}
+                                title={t("composer.open")}
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-all duration-150"
+                                style={{
+                                    padding: 0,
+                                    border: "1px solid rgba(255,255,255,0.22)",
+                                    background: "rgba(255,255,255,0.06)",
+                                    color: "rgba(255,255,255,0.80)",
+                                    opacity: isLoading ? 0.4 : 1,
+                                }}
+                            >
+                                <Dices className="h-4 w-4" />
+                            </button>
+                        ) : null}
+
                         {modelSlot ? modelSlot({
                             override: pipelineOverride,
                             setOverride: updatePipelineOverride,
@@ -1413,6 +1532,17 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                 })()}
 
                 {belowComposerSlot}
+
+                {composerGenerator ? (
+                    <GeneratorComposerDialog
+                        open={composerOpen}
+                        onOpenChange={closeComposer}
+                        config={composerGenerator}
+                        lang={i18n.language?.startsWith("it") ? "it" : "en"}
+                        onPropose={proposeForComposer}
+                        onSubmit={startComposerRun}
+                    />
+                ) : null}
 
                 {autoModeAtLimit && (
                     <p role="status" className="mt-3 text-center text-xs font-medium text-muted-foreground">

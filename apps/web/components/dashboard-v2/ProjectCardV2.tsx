@@ -5,7 +5,7 @@ import {
     AlertTriangle, ClipboardCopy, Copy, Database, ExternalLink, FileText, Globe, Info, Loader2, MoreHorizontal, Settings, Sparkles, Trash2,
 } from "lucide-react";
 import type { Project } from "@/lib/api";
-import { ownerSiteLink } from "@/app/workspace/features/header/publishUrl";
+import { ownerSiteLink, resolvePublicSiteAddress } from "@/app/workspace/features/header/publishUrl";
 import { ArtifactBadges } from "@/components/ArtifactBadges";
 import CostBadge from "@/components/cost/CostBadge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { QrCodeMenu } from "@/components/shell/QrCodeMenu";
 import { isArcadeProject } from "@/lib/arcade/arcadeRecipe";
 import { relativeTime } from "./format";
 import { useProjectPreview } from "./useProjectPreview";
@@ -27,6 +28,11 @@ function gradientIndex(id: string): number {
     let hash = 0;
     for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
     return hash % GRADIENTS.length;
+}
+
+/** The card's fallback cover for a project without an image (the kiosk's Libreria cards too). */
+export function projectCardGradient(id: string): string {
+    return GRADIENTS[gradientIndex(id)]!;
 }
 
 export interface ProjectCardV2Props {
@@ -111,6 +117,13 @@ export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpe
 
             {/* Quick actions on hover */}
             <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                {project.publishedUrl ? (
+                    <QrCodeMenu
+                        publicUrl={resolvePublicSiteAddress(project.publishedUrl)}
+                        betaUrl={project.betaUrl ? resolvePublicSiteAddress(project.betaUrl) : null}
+                        fileName={`qr-${project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || project.id}`}
+                    />
+                ) : null}
                 <Button type="button" size="icon-sm" variant="secondary" className="bg-black/70 text-white hover:bg-black/90" title={t("card.menu.settings")} aria-label={t("card.menu.settings")} onClick={() => onOpenSettings(project)}>
                     <Settings className="h-4 w-4" />
                 </Button>
