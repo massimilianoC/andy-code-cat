@@ -283,6 +283,13 @@ in-app notification says when the answer is ready.
   limit counts new-project runs only. Cost of a turn = its own journal row.
 - **Failure** is written in the conversation by the worker (role `error`), so the user finds it
   whether or not the page was open; cancel = the Stop button, which cancels the run.
+- **Refused version (2026-12-10).** When the commit refuses the version the turn generated
+  (`persisted.snapshotError`: invalid JavaScript, sandbox, stale base…), the run fails with the
+  refusal's code and its normalized user message, and `error.details.versionRefused = true`
+  (`isBackgroundTurnVersionRefused`); never the refusal's internal details. The answer stays in the
+  conversation and the result is kept, so an open workspace applies it as any turn (answer in the
+  chat, refusal notified, stale base re-read); the notice is titled "Nuova versione non salvata". A
+  turn that answered without a site (no version, no refusal) is still a valid, done turn.
 - **Not carried:** media-resolution progress events (the version arrives with its media resolved).
 - **Next (E1):** e-mail notification of a finished run, per-user opt-in in the profile, once the
   platform sender exists.

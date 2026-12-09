@@ -33,9 +33,12 @@ export class BackgroundRunDeferred extends Error {
     }
 }
 
-/** A step refused or failed for a reason the user should see; `code` is stable. */
+/**
+ * A step refused or failed for a reason the user should see; `code` is stable. `details` are facts
+ * the client acts on (kept on the run when they are a small plain object), never internals.
+ */
 export class BackgroundRunStepError extends Error {
-    constructor(readonly code: string, message: string) {
+    constructor(readonly code: string, message: string, readonly details?: Record<string, unknown>) {
         super(message);
         this.name = "BackgroundRunStepError";
     }
@@ -81,17 +84,24 @@ export interface BackgroundRunEngineOptions {
 /** Details small enough to keep on the run (they are read by the client, not a debug dump). */
 const MAX_ERROR_DETAILS_CHARS = 2000;
 
+function keptDetails(details: unknown): Record<string, unknown> | undefined {
+    return details && typeof details === "object" && !Array.isArray(details)
+        && JSON.stringify(details).length <= MAX_ERROR_DETAILS_CHARS
+        ? details as Record<string, unknown>
+        : undefined;
+}
+
 function describe(error: unknown): { code: string; message: string; details?: Record<string, unknown> } {
-    if (error instanceof BackgroundRunStepError) return { code: error.code, message: error.message };
+    if (error instanceof BackgroundRunStepError) {
+        const details = keptDetails(error.details);
+        return { code: error.code, message: error.message, ...(details ? { details } : {}) };
+    }
     const candidate = error as { code?: unknown; userMessage?: unknown; message?: unknown; details?: unknown };
     const code = typeof candidate?.code === "string" ? candidate.code : "BACKGROUND_RUN_STEP_FAILED";
     const message = typeof candidate?.userMessage === "string"
         ? candidate.userMessage
         : error instanceof Error ? error.message : String(error);
-    const details = candidate?.details && typeof candidate.details === "object" && !Array.isArray(candidate.details)
-        && JSON.stringify(candidate.details).length <= MAX_ERROR_DETAILS_CHARS
-        ? candidate.details as Record<string, unknown>
-        : undefined;
+    const details = keptDetails(candidate?.details);
     return { code, message: message.slice(0, 500), ...(details ? { details } : {}) };
 }
 

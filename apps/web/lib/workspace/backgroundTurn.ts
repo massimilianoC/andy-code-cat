@@ -6,7 +6,12 @@
  * used to end with — and applies it as before. Leaving the page does not stop the run: the
  * worker carries it, the result is persisted, and a workspace opened later finds it.
  */
-import type { BackgroundRunDto, CreateWorkspaceTurnRunInput, LlmChatPreviewResult } from "@andy-code-cat/contracts";
+import {
+    isBackgroundTurnVersionRefused,
+    type BackgroundRunDto,
+    type CreateWorkspaceTurnRunInput,
+    type LlmChatPreviewResult,
+} from "@andy-code-cat/contracts";
 import { ApiError } from "../api/call";
 
 export const TURN_POLL_MS = 2_000;
@@ -74,7 +79,15 @@ export async function followBackgroundTurn(
     if (current.status === "failed") {
         const code = current.error?.code ?? "BACKGROUND_RUN_FAILED";
         const message = current.error?.message ?? "The generation did not finish.";
-        throw new BackgroundTurnError(502, { error: message, code, userMessage: message, details: current.error?.details });
+        const failure = new BackgroundTurnError(502, { error: message, code, userMessage: message, details: current.error?.details });
+        // The model answered but its version was refused: the kept result carries the answer and
+        // the refusal (persisted.snapshotError), and the workspace applies it as any turn — the
+        // answer in the chat, the refusal said. Without the result, the failure is all there is.
+        if (isBackgroundTurnVersionRefused(current.error)) {
+            const kept = await api.result(current.id).catch(() => null);
+            if (kept?.result.persisted?.snapshotError) return kept.result;
+        }
+        throw failure;
     }
     try {
         return (await api.result(current.id)).result;

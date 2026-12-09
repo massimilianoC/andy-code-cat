@@ -36,6 +36,32 @@ describe("workspace turn in the background", () => {
         expect(error).toMatchObject({ code: "BACKGROUND_RUN_GENERATION_TIMEOUT", recordedByServer: true });
     });
 
+    it("applies the kept answer of a turn whose version was refused, refusal included", async () => {
+        const kept = {
+            reply: "Ecco il sito",
+            persisted: { assistantMessage: { id: "m-a" }, snapshotError: { status: 422, code: "INVALID_GENERATED_JAVASCRIPT", userMessage: "Il JavaScript generato non è valido." } },
+        };
+        const refused = run("failed", { error: { code: "INVALID_GENERATED_JAVASCRIPT", message: "Il JavaScript generato non è valido.", details: { versionRefused: true } } });
+        const a = api([refused], { result: vi.fn(async () => ({ result: kept as never })) });
+        const result = await runWorkspaceTurn(a, input, new AbortController().signal, () => undefined, 1);
+        expect(result).toEqual(kept);
+        expect(a.result).toHaveBeenCalledWith("r-1");
+    });
+
+    it("says the refusal itself when the refused turn's answer is no longer kept", async () => {
+        const refused = run("failed", { error: { code: "INVALID_GENERATED_JAVASCRIPT", message: "Il JavaScript generato non è valido.", details: { versionRefused: true } } });
+        const a = api([refused], { result: vi.fn(async () => { throw new ApiError(404, { code: "BACKGROUND_RUN_RESULT_NOT_FOUND" }); }) });
+        const error = await runWorkspaceTurn(a, input, new AbortController().signal, () => undefined, 1).catch((e: unknown) => e);
+        expect(error).toBeInstanceOf(BackgroundTurnError);
+        expect(error).toMatchObject({ code: "INVALID_GENERATED_JAVASCRIPT", userMessage: "Il JavaScript generato non è valido." });
+    });
+
+    it("never reads a result for any other failure", async () => {
+        const a = api([run("failed", { error: { code: "BACKGROUND_RUN_COST_CEILING", message: "Stop" } })]);
+        await expect(runWorkspaceTurn(a, input, new AbortController().signal, () => undefined, 1)).rejects.toBeInstanceOf(BackgroundTurnError);
+        expect(a.result).not.toHaveBeenCalled();
+    });
+
     it("cancels the run on the server when the user stops it", async () => {
         const controller = new AbortController();
         const a = api([run("generating")]);
