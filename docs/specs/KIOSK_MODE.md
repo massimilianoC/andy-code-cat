@@ -377,8 +377,12 @@ Kiosk, Kiosk Hub, guest view in both modes).
    the same dialog and sidebar. The kiosk-only sections are Esperienza, Progetti, Accesso and
    Template Vibe. Info, Brief e stile, Analytics, Costi and Media are the project sections, reused.
    A kiosk has its own brief, or inherits one from a guide project, like any project.
-5. **Selecting a kiosk card** expands it into a read-only summary. For now the only place to edit is
-   the Kiosk Hub.
+5. **A click on a kiosk card opens its Kiosk Hub**, the only place to edit. No summary expands in
+   place. On hover the card shows quick actions only: **QR ▾** (public address or beta address, as SVG;
+   copy the public link) and *Apri come ospite*. Arcade, which is personal, has no QR.
+   **The same QR ▾ goes on every published project card** in the dashboard: one shared QR component
+   (today's `KioskQrCode`, generalised), fed by the deployment's `publicUrl` and `betaUrl`
+   ([PUBLISHED_SITE_ADDRESSES.md](../guides/PUBLISHED_SITE_ADDRESSES.md)).
 6. **Two guest modes** for the same shelf, chosen in Esperienza:
    - **Arcade:** console, full screen, a featured game, a row of covers, gamepad;
    - **Vetrina:** a grid of cards like the dashboard.
@@ -408,7 +412,8 @@ Kiosk, Kiosk Hub, guest view in both modes).
 | Vetrina guest mode | `KioskShelf` grid → `ProjectCardV2` look | card fields from the kiosk configuration |
 | Sorprendimi, Crea, Migliora | the existing Arcade flows and the one run-start path (`StartVibeBackgroundRun`) | no new prompt path (PP-024..029) |
 | Costs | the cost ledger (`kioskId` and `actorUserId` already on every row) | none |
-| Address and QR | `publicSlugNamespace`, `KioskQrCode` | none |
+| Address | `publicSlugNamespace` | none |
+| QR ▾ on kiosk and project cards | `KioskQrCode` → a shared `QrCodeMenu` (`uqr`) | public or beta address, from `publicUrl` / `betaUrl` |
 
 ### 12.3 Pending analyses this joins (AGENTS.md, spec-first point 6)
 
@@ -439,7 +444,8 @@ shelf source is *automatic: all my games* (today's behaviour); other kiosks use 
   - kiosk = project kind; migrate `kiosks`;
   - Arcade as the default kiosk;
   - the access switch replaces editor grants;
-  - Arcade ▾ menu and dashboard Kiosk tab.
+  - Arcade ▾ menu and dashboard Kiosk tab;
+  - QR ▾ (public or beta) on every published project card and kiosk card.
 - **K2 — Kiosk Hub:** the sections list in the Hub, the kiosk sections (Esperienza, Progetti, Accesso,
   Template), with the project sections reused.
 - **K3 — one guest renderer:** `ArcadeLibrary` generalised to the kiosk shelf; Vetrina mode; card
