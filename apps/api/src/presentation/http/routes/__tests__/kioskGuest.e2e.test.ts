@@ -122,6 +122,11 @@ function guestPost(target: Express, pathname: string, body: unknown, headers: Re
     return request(target).post(pathname).set({ Origin: APP_ORIGIN, ...headers }).send(body as object);
 }
 
+/** A guest run's progress, read as the page reads it: the ticket in the X-Kiosk-Ticket header. */
+function runState(target: Express, slug: string, runId: string, ticket: string) {
+    return request(target).get(`/v1/kiosks/${slug}/guest-runs/${runId}`).set("X-Kiosk-Ticket", ticket);
+}
+
 async function kioskDoc(slug: string) {
     return (await db()).collection("projects").findOne({ kind: "kiosk", "kiosk.slug": slug });
 }
@@ -357,7 +362,8 @@ describe("kiosk guests", () => {
             expect(call.prompt).toContain("Write the title and the summary in Italian.");
             draftId = call.projectId;
             const draft = await (await db()).collection("projects").findOne({ _id: new ObjectId(draftId) });
-            expect(draft?.name).toMatch(/^Vibe draft — /);
+            // Named after Andy's proposal, so the guest's "being written" row reads as the creation.
+            expect(draft?.name).toBe("Gatto Spaziale");
             expect(draft?.parentProjectId).toBe(guide);
             expect((await kioskDoc("sala-giochi"))?.kiosk.guestDrafts.map((d: { projectId: string }) => d.projectId)).toEqual([draftId]);
             await flushLedger();
@@ -406,17 +412,50 @@ describe("kiosk guests", () => {
             expect((await kioskDoc("sala-giochi"))?.kiosk.guestUsage).toMatchObject({ creations: 1 });
         });
 
-        it("shows the run's progress only with its own ticket: working, then pending while queued", async () => {
-            const res = await request(app).get(`/v1/kiosks/sala-giochi/guest-runs/${runId}?ticket=${encodeURIComponent(runTicket)}`);
+        it("shows the run's progress only with its own ticket: working with the proposal's title, then pending while queued", async () => {
+            const res = await runState(app, "sala-giochi", runId, runTicket);
             expect(res.status).toBe(200);
-            expect(res.body.run).toEqual({ runId, phase: "working" });
-            expect((await request(app).get(`/v1/kiosks/sala-giochi/guest-runs/${runId}?ticket=${encodeURIComponent(proposalTicket)}`)).status).toBe(404);
+            // The minimal DTO of the "being written" row: the phase and the proposal's title, nothing else.
+            expect(res.body.run).toEqual({ runId, phase: "working", title: "Gatto Spaziale" });
+            expect(res.headers["cache-control"]).toBe("no-store");
+            expect((await runState(app, "sala-giochi", runId, proposalTicket)).status).toBe(404);
             expect((await request(app).get(`/v1/kiosks/sala-giochi/guest-runs/${runId}`)).status).toBe(404);
-            expect((await request(app).get(`/v1/kiosks/arcade-ada/guest-runs/${runId}?ticket=${encodeURIComponent(runTicket)}`)).status).toBe(404);
+            expect((await runState(app, "arcade-ada", runId, runTicket)).status).toBe(404);
             await (await db()).collection("background_runs").updateOne({ _id: runId as never }, { $set: { status: "done" } });
-            const done = await request(app).get(`/v1/kiosks/sala-giochi/guest-runs/${runId}?ticket=${encodeURIComponent(runTicket)}`);
+            const done = await runState(app, "sala-giochi", runId, runTicket);
             expect(done.body.run.phase).toBe("pending");
             expect(JSON.stringify(done.body)).not.toMatch(/prompt|cost|owner/i);
+        });
+
+        it("reads the ticket from the X-Kiosk-Ticket header, still from ?ticket= for one release, and never logs it", async () => {
+            // Pages opened before the header: the query parameter is still read.
+            const legacy = await request(app).get(`/v1/kiosks/sala-giochi/guest-runs/${runId}?ticket=${encodeURIComponent(runTicket)}`);
+            expect(legacy.status).toBe(200);
+            expect(legacy.body.run.runId).toBe(runId);
+            // The header wins over the query parameter: a forged one beside it changes nothing.
+            expect((await runState(app, "sala-giochi", runId, runTicket).query({ ticket: "forged" })).status).toBe(200);
+            // A page on another origin may send the header (CORS preflight).
+            const preflight = await request(app).options(`/v1/kiosks/sala-giochi/guest-runs/${runId}`)
+                .set({ Origin: APP_ORIGIN, "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "x-kiosk-ticket" });
+            expect(String(preflight.headers["access-control-allow-headers"]).toLowerCase()).toContain("x-kiosk-ticket");
+
+            // The access log as app.ts mounts it, both formats: the ticket is never printed.
+            const { accessLog } = await import("../../middlewares/accessLog");
+            const { createKioskPublicRoutes } = await import("../kioskRoutes");
+            for (const production of [true, false]) {
+                const lines: string[] = [];
+                const logged = express();
+                logged.use(accessLog(production, { stream: { write: (line: string) => { lines.push(line); } } }));
+                logged.use("/v1", createKioskPublicRoutes());
+                expect((await runState(logged, "sala-giochi", runId, runTicket)).status).toBe(200);
+                expect((await request(logged).get(`/v1/kiosks/sala-giochi/guest-runs/${runId}?ticket=${encodeURIComponent(runTicket)}`)).status).toBe(200);
+                await vi.waitFor(() => expect(lines).toHaveLength(2));
+                const log = lines.join("");
+                expect(log).toContain(`/guest-runs/${runId}`);
+                expect(log).toContain("ticket=[redacted]");
+                expect(log).not.toContain(runTicket);
+                expect(log).not.toContain(encodeURIComponent(runTicket));
+            }
         });
 
         it("approval publishes the creation's version and shelves it; the guest then reads ready", async () => {
@@ -432,8 +471,20 @@ describe("kiosk guests", () => {
             expect(approved.body.kiosk).toMatchObject({ itemIds: [newGame, draftId], pendingItemIds: [] });
             expect(await (await db()).collection("site_deployments").countDocuments({ projectId: draftId, status: "live" })).toBe(1);
             expect((await request(app).get("/v1/kiosks/sala-giochi")).body.kiosk.items.map((i: { projectId: string }) => i.projectId)).toEqual([newGame, draftId]);
-            const state = await request(app).get(`/v1/kiosks/sala-giochi/guest-runs/${runId}?ticket=${encodeURIComponent(runTicket)}`);
+            const state = await runState(app, "sala-giochi", runId, runTicket);
             expect(state.body.run.phase).toBe("ready");
+        });
+
+        it("reads unavailable, never rejected, when the owner takes an approved item off the shelf", async () => {
+            const off = await request(app).patch(`/v1/users/me/kiosks/${salaId}`).set(auth(owner)).send({ itemIds: [newGame] });
+            expect(off.status, JSON.stringify(off.body)).toBe(200);
+            expect((await runState(app, "sala-giochi", runId, runTicket)).body.run.phase).toBe("unavailable");
+            // Nothing was rejected in this kiosk: the field is still absent (missing reads as none).
+            expect((await kioskDoc("sala-giochi"))?.kiosk.rejectedItemIds).toBeUndefined();
+            // Back on the shelf: ready again.
+            const back = await request(app).patch(`/v1/users/me/kiosks/${salaId}`).set(auth(owner)).send({ itemIds: [newGame, draftId] });
+            expect(back.status, JSON.stringify(back.body)).toBe(200);
+            expect((await runState(app, "sala-giochi", runId, runTicket)).body.run.phase).toBe("ready");
         });
 
         it("puts the item on the shelf at once in the immediate publish mode, then stops at the monthly count", async () => {
@@ -564,7 +615,7 @@ describe("kiosk guests", () => {
         }
         const shelf = async () => (await request(app).get("/v1/kiosks/arcade-ada")).body.kiosk.items.map((i: { projectId: string }) => i.projectId) as string[];
         const phase = async (game: { runId: string; ticket: string }) =>
-            (await request(app).get(`/v1/kiosks/arcade-ada/guest-runs/${game.runId}?ticket=${encodeURIComponent(game.ticket)}`)).body.run.phase as string;
+            (await runState(app, "arcade-ada", game.runId, game.ticket)).body.run.phase as string;
 
         beforeAll(async () => {
             await workerOnline();
@@ -585,6 +636,8 @@ describe("kiosk guests", () => {
             expect(rejected.body.kiosk.pendingItemIds).toEqual([pendingGame]);
             expect(await (await db()).collection("site_deployments").countDocuments({ projectId: game.projectId })).toBe(0);
             expect(await shelf()).not.toContain(game.projectId);
+            // The rejection is recorded on the kiosk: that, not what is missing, reads "rejected".
+            expect((await kioskDoc("arcade-ada"))?.kiosk.rejectedItemIds).toEqual([game.projectId]);
             expect(await phase(game)).toBe("rejected");
             // Nor can it be scored.
             expect((await guestPost(app, `/v1/kiosks/arcade-ada/items/${game.projectId}/scores`, { player: "BOB", score: 1 })).status).toBe(404);
@@ -605,6 +658,19 @@ describe("kiosk guests", () => {
             expect(await (await db()).collection("site_deployments").countDocuments({ projectId: game.projectId, status: "live" })).toBe(1);
             expect(await shelf()).toContain(game.projectId);
             expect(await phase(game)).toBe("ready");
+        });
+
+        it("keeps the rejections bounded, newest kept", async () => {
+            const { KIOSK_MAX_REJECTED_ITEMS } = await import("../../../../domain/entities/Kiosk");
+            const older = Array.from({ length: KIOSK_MAX_REJECTED_ITEMS }, () => new ObjectId().toHexString());
+            const latest = new ObjectId().toHexString();
+            await (await db()).collection("projects").updateOne({ _id: new ObjectId(arcadeId) }, { $set: { "kiosk.rejectedItemIds": older, "kiosk.pendingItemIds": [pendingGame, latest] } });
+            expect(await (await kiosks()).rejectPending(arcadeId, owner.toHexString(), latest)).toBe(true);
+            const rejected = (await kioskDoc("arcade-ada"))?.kiosk.rejectedItemIds as string[];
+            expect(rejected).toHaveLength(KIOSK_MAX_REJECTED_ITEMS);
+            expect(rejected.at(-1)).toBe(latest);
+            expect(rejected).not.toContain(older[0]);
+            expect((await kioskDoc("arcade-ada"))?.kiosk.pendingItemIds).toEqual([pendingGame]);
         });
     });
 
@@ -652,6 +718,29 @@ describe("kiosk guests", () => {
             // Someone else's kiosk is not found.
             const foreign = await request(app).post("/v1/background-runs").set(auth(stranger)).send({ prompt: PROMPT, kioskId: salaId });
             expect(foreign.status).toBe(404);
+        });
+
+        it("carries the kiosk's id on the owner's run, so /arcade recognises its runs by the default kiosk, not the prompt", async () => {
+            // /arcade starts its runs with the default kiosk's id, whatever the generator writes.
+            const res = await request(app).post("/v1/background-runs").set(auth(owner)).send({ prompt: "A school website with a booking form.", kioskId: arcadeId });
+            expect(res.status, JSON.stringify(res.body)).toBe(201);
+            expect(res.body.run.kioskId).toBe(arcadeId);
+            const stored = await (await db()).collection("background_runs").findOne({ _id: res.body.run.id });
+            expect(stored?.origin).toEqual({ kioskId: arcadeId, editorUserId: owner.toHexString() });
+            // An automatic shelf (Arcade): nothing is appended to the hand-picked list.
+            expect((await kioskDoc("arcade-ada"))?.kiosk.itemIds).toEqual([deck]);
+            const listed = await request(app).get("/v1/background-runs?limit=50").set(auth(owner));
+            const run = (listed.body.runs as Array<{ id: string; kioskId?: string }>).find((entry) => entry.id === res.body.run.id);
+            expect(run?.kioskId).toBe(arcadeId);
+            // A run started outside any kiosk carries none.
+            const plain = await request(app).post("/v1/background-runs").set(auth(owner)).send({ prompt: PROMPT });
+            expect(plain.status).toBe(201);
+            expect(plain.body.run.kioskId).toBeUndefined();
+            // "Linee guida: Nessuna" said explicitly: the kiosk's own guide is not applied.
+            const unguided = await request(app).post("/v1/background-runs").set(auth(owner)).send({ prompt: PROMPT, kioskId: salaId, parentProjectId: null });
+            expect(unguided.status, JSON.stringify(unguided.body)).toBe(201);
+            const unguidedProject = await (await db()).collection("projects").findOne({ _id: new ObjectId(unguided.body.run.projectId) });
+            expect(unguidedProject?.parentProjectId).toBeUndefined();
         });
 
         it("charges every ledger row written inside a kiosk run to the kiosk", async () => {

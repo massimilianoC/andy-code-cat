@@ -32,6 +32,7 @@ import { inputGuardPassed, scoreEntryCommand } from "@/lib/arcade/scoreEntry";
 import { ARCADE_HANG_AFTER_MS, ARCADE_MAX_REPORTED_ERRORS } from "@andy-code-cat/contracts";
 import { buildPreviewDoc } from "@/lib/preview/buildPreviewDoc";
 import { ArcadeLibrary, type ArcadeLibraryHandle } from "@/components/arcade/ArcadeLibrary";
+import { ArcadeControls } from "@/components/arcade/ArcadeControls";
 import { ArcadeImproveSheet, type ArcadeImproveSheetHandle } from "@/components/arcade/ArcadeImproveSheet";
 import type { ArcadeGameIssue } from "@/lib/arcade/improve";
 import { shelfGames } from "@/lib/arcade/library";
@@ -39,11 +40,10 @@ import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, PAUSE_ITEMS, type PauseItem } from "@/components/arcade/ArcadeSheets";
 import { ARCADE_SHELL_SOURCE, parseArcadeGameMessage, type ArcadeGameConfig } from "@/lib/arcade/arcadeRuntime";
 import {
-    ACTION_KEY, ARCADE_ACTIONS, DEFAULT_BINDINGS, connectedPads, forwardedGameKey, describeBinding, detectBinding, loadBindings, saveBindings,
-    useArcadeGamepad, type ArcadeAction, type GamepadBindings,
+    ACTION_KEY, forwardedGameKey, useArcadeGamepad, type ArcadeAction,
 } from "@/lib/arcade/gamepad";
 import {
-    ARCADE_PROMPT_PREFIX, arcadeGuideOptions, arcadeModelOptions, arcadeRunModel, isArcadeProject, loadArcadeGuide,
+    arcadeGuideOptions, arcadeModelOptions, arcadeRunModel, isArcadeProject, isArcadeRun, loadArcadeGuide,
     loadArcadeModel, saveArcadeGuide, saveArcadeModel,
 } from "@/lib/arcade/arcadeRecipe";
 import { validGuideId } from "@/lib/projectGuide";
@@ -59,9 +59,6 @@ type Sheet = { project: Project; entries: LeaderboardEntryDto[] | null; highligh
 const KEY_TO_ACTION: Record<string, ArcadeAction> = {
     ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
     Enter: "start", Space: "a", Escape: "b", Backspace: "b", KeyX: "x", KeyY: "y", KeyP: "y",
-};
-const KEYBOARD_LABEL: Record<ArcadeAction, string> = {
-    up: "W / ↑", down: "S / ↓", left: "A / ←", right: "D / →", a: "Space", b: "Shift", x: "K", y: "P", start: "Enter", select: "Esc Esc",
 };
 
 function isTerminal(run: BackgroundRunDto) {
@@ -171,23 +168,29 @@ export default function ArcadePage() {
     const guideId = guideProjects ? validGuideId(guideChoice, guideProjects) : null;
 
     // Controls
-    const [remap, setRemap] = useState<{ padIndex: number; step: number; bindings: GamepadBindings } | null>(null);
-    const [pads, setPads] = useState<Gamepad[]>([]);
+    // A pad being remapped on the controls screen: the gamepad is not menu input meanwhile.
+    const [remap, setRemapping] = useState(false);
 
     const lang = i18n.language?.startsWith("en") ? "en" : "it";
 
     // The default kiosk (KIOSK_MODE.md §12.6): its functions, generator and button text. Unreadable
     // (an older API, an error): the Arcade as it always was, every function on.
-    const [arcadeKiosk, setArcadeKiosk] = useState<{ generator: GeneratorConfig; functions: KioskFunction[]; createLabel: string } | null>(null);
+    // Its id marks the runs started here (isArcadeRun), only while it is active (a paused kiosk
+    // refuses its owner's starts: the Arcade then starts plain runs, recognised by their prompt).
+    const [arcadeKiosk, setArcadeKiosk] = useState<{ id: string; active: boolean; generator: GeneratorConfig; functions: KioskFunction[]; createLabel: string } | null>(null);
     useEffect(() => {
         if (!token) return;
         let live = true;
         void getMyDefaultKiosk(token)
-            .then(({ kiosk }) => { if (live) setArcadeKiosk({ generator: kiosk.settings.generator ?? ARCADE_GENERATOR, functions: kiosk.settings.functions, createLabel: kiosk.settings.createLabel }); })
+            .then(({ kiosk }) => {
+                if (live) setArcadeKiosk({ id: kiosk.id, active: kiosk.status === "active", generator: kiosk.settings.generator ?? ARCADE_GENERATOR, functions: kiosk.settings.functions, createLabel: kiosk.settings.createLabel });
+            })
             .catch(() => { if (live) setArcadeKiosk(null); });
         return () => { live = false; };
     }, [token]);
     const generator = arcadeKiosk?.generator ?? ARCADE_GENERATOR;
+    const arcadeKioskId = arcadeKiosk?.id ?? null;
+    const runKioskId = arcadeKiosk?.active ? arcadeKiosk.id : null;
     const offers = useCallback((name: KioskFunction) => !arcadeKiosk || arcadeKiosk.functions.includes(name), [arcadeKiosk]);
     const pauseItems = useMemo(() => PAUSE_ITEMS.filter((item) => (item !== "improve" || offers("improve")) && (item !== "leaderboard" || offers("leaderboards"))), [offers]);
 
@@ -220,7 +223,8 @@ export default function ArcadePage() {
             const liveTurns = turns.filter((run) => !isTerminal(run));
             improvingRuns.current = new Map(liveTurns.map((run) => [run.id, run.projectId]));
             setImproving(new Set(liveTurns.map((run) => run.projectId)));
-            const arcadeRuns = recent.filter((run) => run.prompt.startsWith(ARCADE_PROMPT_PREFIX));
+            // The Arcade's runs: by the default kiosk's id they carry, the prompt's opening line only for older ones.
+            const arcadeRuns = recent.filter((run) => isArcadeRun(run, arcadeKioskId));
             // A run that was forging and is now done: tell the player, wherever they are.
             const landed = arcadeRuns.find((run) => run.status === "done" && forgingIds.current.has(run.id));
             if (landed) setReady({ projectId: landed.projectId, name: landed.projectName ?? t("arcade.newGame") });
@@ -233,8 +237,9 @@ export default function ArcadePage() {
         } finally {
             setLoading(false);
         }
-    }, [t]);
+    }, [t, arcadeKioskId]);
 
+    // Also once the default kiosk is known: its runs are recognised by its id.
     useEffect(() => { if (token) void loadLibrary(token); }, [token, loadLibrary]);
 
     const forging = useMemo(() => runs.filter((run) => !isTerminal(run)), [runs]);
@@ -560,7 +565,10 @@ export default function ArcadePage() {
                 prompt, uiLanguage: lang, generationMode: "auto", provider: model?.provider, model: model?.model,
                 ...(projectId ? { projectId } : {}),
                 ...(presetId ? { presetId } : {}),
-                ...(guideId ? { parentProjectId: guideId } : {}),
+                // The default kiosk's id (KIOSK_MODE.md §11): the run is the Arcade's whatever the
+                // generator writes. Inside it, "Nessuna" is said explicitly (null), so the kiosk's
+                // own guide is not applied over the player's choice.
+                ...(runKioskId ? { kioskId: runKioskId, parentProjectId: guideId } : guideId ? { parentProjectId: guideId } : {}),
             });
             if (projectId) { proposalProjectRef.current = null; proposalGuideRef.current = null; }
             setNotice(t("arcade.forgingStarted"));
@@ -572,7 +580,7 @@ export default function ArcadePage() {
         } finally {
             setCreating(false);
         }
-    }, [token, creating, lang, t, loadLibrary, modelChoice, providers, activeProvider, guideId]);
+    }, [token, creating, lang, t, loadLibrary, modelChoice, providers, activeProvider, guideId, runKioskId]);
 
     // With Andy's proposal in the brief, the run gets that title and story as the player's idea (the
     // surprise line would ask it to invent new ones) and the project the proposal was billed to.
@@ -717,55 +725,6 @@ export default function ArcadePage() {
         return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKeyUp); };
     }, [view, pendingScore, initials, initialsSlot, inGame, handleAction, postToGame]);
 
-    // Remapping: poll the chosen pad directly, one action at a time. Each step first waits until
-    // the pad is at rest, so the button that confirmed the previous step is not read again.
-    useEffect(() => {
-        if (!remap) return;
-        const padAt = () => connectedPads().find((pad) => pad.index === remap.padIndex) ?? null;
-        const start = padAt();
-        if (!start) { setRemap(null); return; }
-        const rest = { buttons: start.buttons.map(() => ({ pressed: false, value: 0 })), axes: start.axes.map((value) => (Math.abs(value) > 0.5 ? value : 0)) };
-        let frame = 0;
-        let waitRelease = true;
-        const tick = () => {
-            const pad = padAt();
-            if (!pad) { setRemap(null); return; }
-            const state = { buttons: pad.buttons.map((b) => ({ pressed: b.pressed, value: b.value })), axes: [...pad.axes] };
-            const binding = detectBinding(state, rest);
-            if (waitRelease) {
-                if (!binding) waitRelease = false;
-            } else if (binding) {
-                const action = ARCADE_ACTIONS[remap.step]!;
-                const bindings = { ...remap.bindings, [action]: [binding] };
-                if (remap.step + 1 >= ARCADE_ACTIONS.length) {
-                    saveBindings(pad.id, bindings);
-                    window.dispatchEvent(new Event("andy-arcade-bindings-changed"));
-                    setRemap(null);
-                    setPads(connectedPads());
-                } else {
-                    setRemap({ ...remap, step: remap.step + 1, bindings });
-                }
-                return;
-            }
-            frame = requestAnimationFrame(tick);
-        };
-        frame = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(frame);
-    }, [remap]);
-
-    useEffect(() => {
-        if (view !== "controls") return;
-        const refresh = () => setPads(connectedPads());
-        window.addEventListener("gamepadconnected", refresh);
-        window.addEventListener("gamepaddisconnected", refresh);
-        const timer = window.setInterval(refresh, 1500);
-        return () => {
-            window.removeEventListener("gamepadconnected", refresh);
-            window.removeEventListener("gamepaddisconnected", refresh);
-            window.clearInterval(timer);
-        };
-    }, [view]);
-
     useEffect(() => {
         if (!notice) return;
         const timer = window.setTimeout(() => setNotice(null), 5000);
@@ -898,7 +857,7 @@ export default function ArcadePage() {
                     creating={creating}
                     onPlay={(project) => void openGame(project)}
                     onBoard={(project) => void showBoard(project, "shelf")}
-                    onControls={() => { setPads(connectedPads()); setView("controls"); }}
+                    onControls={() => setView("controls")}
                     onExit={leaveArcade}
                     onCreate={createGame}
                     improving={improving}
@@ -912,48 +871,7 @@ export default function ArcadePage() {
                 <section className="mx-auto max-w-3xl px-4 pb-[max(3rem,env(safe-area-inset-bottom))] pt-4 sm:px-8 sm:pt-8">
                     {backButton}
                     <h2 className="mb-4 text-xl font-bold text-cyan-300 sm:text-2xl">{t("arcade.controlsTitle")}</h2>
-                    {touch ? <p className="mb-4 rounded-xl border-2 border-solid border-cyan-700 bg-cyan-950/40 p-3 text-sm text-cyan-100 sm:text-base">📱 {t("arcade.touchControlsNote")}</p> : null}
-                    <div className="mb-6 overflow-x-auto">
-                        <table className="w-full min-w-[22rem] border-collapse text-left text-base sm:text-lg">
-                            <thead className="text-slate-400"><tr><th className="py-1">{t("arcade.action")}</th><th>{t("arcade.keyboard")}</th><th>{t("arcade.gamepad")}</th></tr></thead>
-                            <tbody>
-                                {ARCADE_ACTIONS.map((action) => (
-                                    <tr key={action} className="border-0 border-t border-solid border-slate-800">
-                                        <td className="py-1 font-bold uppercase">{action}</td>
-                                        <td>{KEYBOARD_LABEL[action]}</td>
-                                        <td>{DEFAULT_BINDINGS[action].map(describeBinding).join(" · ")}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                    {!pads.length ? <p className="text-slate-400">{t("arcade.noPads")}</p> : null}
-                    {pads.map((pad) => {
-                        const bindings = loadBindings(pad.id);
-                        const custom = bindings !== DEFAULT_BINDINGS;
-                        return (
-                            <div key={pad.index} className="mb-4 rounded-xl border-2 border-solid border-slate-700 p-4">
-                                <p className="mb-2 truncate text-cyan-300">🎮 {pad.id} {pad.mapping === "standard" ? "" : `· ${t("arcade.nonStandard")}`}</p>
-                                {remap?.padIndex === pad.index ? (
-                                    <p className="text-2xl font-bold text-yellow-300">
-                                        {t("arcade.pressFor")} <span className="uppercase">{ARCADE_ACTIONS[remap.step]}</span> ({remap.step + 1}/{ARCADE_ACTIONS.length})
-                                    </p>
-                                ) : (
-                                    <div className="flex gap-3">
-                                        <button type="button" className="min-h-11 rounded-lg border-2 border-solid border-yellow-300 bg-transparent px-4 text-slate-100" onClick={() => setRemap({ padIndex: pad.index, step: 0, bindings: { ...DEFAULT_BINDINGS } })}>
-                                            {t("arcade.remap")}
-                                        </button>
-                                        {custom ? (
-                                            <button type="button" className="min-h-11 rounded-lg border-2 border-solid border-slate-500 bg-transparent px-4 text-slate-100" onClick={() => { saveBindings(pad.id, null); window.dispatchEvent(new Event("andy-arcade-bindings-changed")); setPads(connectedPads()); }}>
-                                                {t("arcade.resetMapping")}
-                                            </button>
-                                        ) : null}
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    })}
-                    <p className="mt-4 text-sm text-slate-400">{t("arcade.controlsHint")}</p>
+                    <ArcadeControls touch={touch} onRemappingChange={setRemapping} />
                 </section>
             ) : null}
 

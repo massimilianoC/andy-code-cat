@@ -1,8 +1,9 @@
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
-import morgan from "morgan";
+import { KIOSK_GUEST_TICKET_HEADER } from "@andy-code-cat/contracts";
 import { env } from "./config";
+import { accessLog } from "./presentation/http/middlewares/accessLog";
 import { createHealthRoutes } from "./presentation/http/routes/healthRoutes";
 import { createAuthRoutes } from "./presentation/http/routes/authRoutes";
 import { createProjectRoutes } from "./presentation/http/routes/projectRoutes";
@@ -62,14 +63,15 @@ export function createApp() {
             callback(null, false);
         },
         methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Content-Type", "Authorization", "x-project-id"],
+        allowedHeaders: ["Content-Type", "Authorization", "x-project-id", KIOSK_GUEST_TICKET_HEADER],
         optionsSuccessStatus: 204,
     };
 
     app.use(helmet());
     app.use(cors(corsOptions));
     app.options("*", cors(corsOptions));
-    app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
+    // morgan's formats with credential query parameters blanked; no header but Referer and UA printed.
+    app.use(accessLog(env.NODE_ENV === "production"));
 
     // Publish routes are created up-front so the PUBLIC check-slug router can be
     // mounted before any router that applies a global authMiddleware. The auth-protected

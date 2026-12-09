@@ -37,7 +37,7 @@ import { ApiError } from "@/lib/api/call";
 import type { Project } from "@/lib/api/projects";
 import { composerProposalPrompt } from "@/lib/generators/composer";
 import { parseArcadeGameMessage } from "@/lib/arcade/arcadeRuntime";
-import { ACTION_KEY, ARCADE_ACTIONS, DEFAULT_BINDINGS, describeBinding, forwardedGameKey, useArcadeGamepad, type ArcadeAction } from "@/lib/arcade/gamepad";
+import { ACTION_KEY, forwardedGameKey, useArcadeGamepad, type ArcadeAction } from "@/lib/arcade/gamepad";
 import { inputGuardPassed, scoreEntryCommand } from "@/lib/arcade/scoreEntry";
 import { normaliseInitials, readRecentPlayers, rememberPlayer, stepInitial, typeInitial } from "@/lib/arcade/shelf";
 import {
@@ -45,8 +45,9 @@ import {
 } from "@/lib/kiosk/kioskFrame";
 import {
     kioskCreateLabel, kioskGeneratorOf, kioskGuestErrorKey, kioskGuestFeatures, kioskGuestRunBanner, kioskGuestRunPending, kioskItemAsProject, kioskItemRecords,
-    kioskShelfEntries, kioskViewOf, readKioskGuestRuns, saveKioskGuestRuns, upsertKioskGuestRun, type KioskGuestRunRef,
+    kioskGuestRunsAsWriting, kioskShelfEntries, kioskViewOf, readKioskGuestRuns, saveKioskGuestRuns, upsertKioskGuestRun, type KioskGuestRunRef,
 } from "@/lib/kiosk/kioskGuest";
+import { ArcadeControls } from "@/components/arcade/ArcadeControls";
 import { ArcadeInitialsEntry } from "@/components/arcade/ArcadeInitialsEntry";
 import { ArcadeLibrary, type ArcadeLibraryHandle } from "@/components/arcade/ArcadeLibrary";
 import { ArcadeLeaderboardSheet, ArcadePauseMenu, type PauseItem } from "@/components/arcade/ArcadeSheets";
@@ -112,6 +113,8 @@ export default function KioskPage() {
     const [hung, setHung] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [controlsOpen, setControlsOpen] = useState(false);
+    /** A pad being remapped on the controls screen: the gamepad is not menu input meanwhile. */
+    const [remapping, setRemapping] = useState(false);
     const inputOpenedAt = useRef(0);
     const sdkVersion = useRef(0);
     const lastAliveAt = useRef(0);
@@ -125,6 +128,8 @@ export default function KioskPage() {
     /** The last proposal's signed ticket (guest) or draft project (owner): the run uses it. */
     const proposalTicket = useRef<string | null>(null);
     const ownerDraft = useRef<string | null>(null);
+    /** The last proposal's title: the run's "being written" row reads it until the server names the run. */
+    const proposalTitle = useRef<string | null>(null);
 
     useEffect(() => {
         setPageOrigin(window.location.origin);
@@ -209,12 +214,14 @@ export default function KioskPage() {
                 if (result.projectId) ownerDraft.current = result.projectId;
                 if (result.skipped) return null;
                 const title = isGenericProjectName(result.draft.businessName) ? "" : result.draft.businessName.trim();
+                proposalTitle.current = title || null;
                 return { title, summary: (result.draft.projectSummary || result.draft.primaryGoal || "").trim() };
             }
             const { proposal } = await proposeAsKioskGuest(slug, {
                 values, seed, uiLanguage: lang, ...(proposalTicket.current ? { proposalTicket: proposalTicket.current } : {}),
             });
             proposalTicket.current = proposal.ticket;
+            proposalTitle.current = proposal.title || null;
             return { title: proposal.title, summary: proposal.summary };
         } catch (error) {
             setNotice(error instanceof ApiError && error.code ? t(kioskGuestErrorKey(error.code)) : errorText(error));
@@ -229,6 +236,8 @@ export default function KioskPage() {
     const start = useCallback(async (composed: ComposerRun): Promise<boolean> => {
         if (creating) return false;
         setCreating(true);
+        const startedAt = new Date().toISOString();
+        const title = composed.proposed && proposalTitle.current ? { title: proposalTitle.current } : {};
         try {
             if (owner && token) {
                 const draft = ownerDraft.current;
@@ -238,7 +247,7 @@ export default function KioskPage() {
                     ...(draft ? { projectId: draft } : {}),
                 });
                 ownerDraft.current = null;
-                track({ runId: run.id, ticket: "", phase: "working", owner: true });
+                track({ runId: run.id, ticket: "", phase: "working", owner: true, startedAt, ...title });
             } else {
                 const ticket = proposalTicket.current;
                 const { run } = await startKioskGuestRun(slug, {
@@ -246,8 +255,9 @@ export default function KioskPage() {
                     uiLanguage: lang, ...(ticket ? { proposalTicket: ticket } : {}),
                 });
                 proposalTicket.current = null;
-                track({ runId: run.runId, ticket: run.ticket, phase: "working" });
+                track({ runId: run.runId, ticket: run.ticket, phase: "working", startedAt, ...title });
             }
+            proposalTitle.current = null;
             setComposerOpen(false);
             return true;
         } catch (error) {
@@ -281,7 +291,7 @@ export default function KioskPage() {
                     }) : Promise.resolve(null))
                     : getKioskGuestRun(slug, run.runId, run.ticket).then(({ run: state }) => ({ ...run, phase: state.phase, ...(state.title ? { title: state.title } : {}) }));
                 void read.then((next) => {
-                    if (!next || next.phase === run.phase) return;
+                    if (!next || (next.phase === run.phase && next.title === run.title)) return;
                     track(next);
                     if (next.phase === "ready") void loadKiosk();
                 }).catch((error: unknown) => {
@@ -471,7 +481,7 @@ export default function KioskPage() {
     const handleAction = useCallback((action: ArcadeAction) => {
         if (composerOpen) return;
         if (controlsOpen) {
-            if (action === "b" || action === "select" || action === "a" || action === "start") setControlsOpen(false);
+            if (!remapping && (action === "b" || action === "select")) setControlsOpen(false);
             return;
         }
         if (sheet) {
@@ -509,11 +519,12 @@ export default function KioskPage() {
             if (action === "a" || action === "start") choosePause(pauseItems[pauseFocus]!);
             if (action === "b" || action === "select") resume();
         }
-    }, [composerOpen, controlsOpen, sheet, sheetPrimary, sheetClose, item, view, entries.length, focus, openEntry, hung, restart, backToShelf, pendingScore,
+    }, [composerOpen, controlsOpen, remapping, sheet, sheetPrimary, sheetClose, item, view, entries.length, focus, openEntry, hung, restart, backToShelf, pendingScore,
         initialsSlot, submitScore, skipScore, paused, pauseItems, pauseFocus, choosePause, resume]);
 
     const inGame = Boolean(item) && pendingScore === null && !sheet && !paused && !hung;
     useArcadeGamepad({
+        enabled: !remapping,
         onPress: (action) => {
             if (inGame) {
                 if (action === "select") pause();
@@ -562,6 +573,8 @@ export default function KioskPage() {
             }
             // On the Libreria shelf, Tab and Enter work as on any page; arrows move the focus between cards.
             if (!item && !sheet && view === "libreria" && (event.key === "Enter" || event.key === " ")) return;
+            // On the controls screen, Enter and Space press its buttons (Remap, Reset).
+            if (controlsOpen && (event.key === "Enter" || event.key === " ")) return;
             if (!action) return;
             event.preventDefault();
             handleAction(action);
@@ -574,11 +587,13 @@ export default function KioskPage() {
         window.addEventListener("keydown", onKey);
         window.addEventListener("keyup", onKeyUp);
         return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKeyUp); };
-    }, [composerOpen, pendingScore, initials, initialsSlot, skipScore, inGame, pause, postToGame, item, sheet, view, handleAction]);
+    }, [composerOpen, controlsOpen, pendingScore, initials, initialsSlot, skipScore, inGame, pause, postToGame, item, sheet, view, handleAction]);
 
     // ── The Arcade view's library, fed by the kiosk's items ──────────────────────────────────
     const games = useMemo(() => items.map(kioskItemAsProject), [items]);
     const records = useMemo(() => kioskItemRecords(items), [items]);
+    // The visitor's own runs being made, as the library's "being written" rows (never anyone else's).
+    const writing = useMemo(() => kioskGuestRunsAsWriting(runs, Date.now()), [runs]);
     const playProject = useCallback((project: Project) => { const found = itemById.get(project.id); if (found) openItem(found); }, [itemById, openItem]);
     const boardOf = useCallback((project: Project) => { const found = itemById.get(project.id); if (found?.leaderboard) void showBoard(found, "shelf"); }, [itemById, showBoard]);
     const createFromReels = useCallback((selection: GeneratorSelection, surprise: boolean, proposed: boolean) => {
@@ -593,9 +608,11 @@ export default function KioskPage() {
     const switchView = experience?.guestCanSwitchView ? () => setChosenView(view === "arcade" ? "libreria" : "arcade") : undefined;
 
     // ── Render ───────────────────────────────────────────────────────────────────────────────
-    const banner = runs.length ? (
+    // On the Arcade library a run being made is its own "being written" row: the banner says the rest.
+    const bannerRuns = !item && kiosk && view === "arcade" ? runs.filter((run) => run.phase !== "working") : runs;
+    const banner = bannerRuns.length ? (
         <div className="fixed inset-x-0 top-2 z-50 mx-auto flex w-fit max-w-[92vw] flex-col gap-1.5" role="status" aria-live="polite">
-            {runs.slice(0, 3).map((run) => {
+            {bannerRuns.slice(0, 3).map((run) => {
                 const line = kioskGuestRunBanner(run.phase);
                 return (
                     <div key={run.runId} className="flex items-center gap-3 rounded-lg border border-solid border-border-strong bg-surface px-3 py-2 text-label text-foreground shadow-lg">
@@ -656,7 +673,7 @@ export default function KioskPage() {
                     games={games}
                     recentGames={[]}
                     best={records}
-                    writing={[]}
+                    writing={writing}
                     failed={[]}
                     loading={false}
                     error={null}
@@ -744,18 +761,13 @@ export default function KioskPage() {
             ) : null}
 
             {controlsOpen ? (
-                <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label={t("kioskGuest.controlsTitle")}
-                    onClick={() => setControlsOpen(false)}>
-                    <div className="w-full max-w-md rounded-xl border-2 border-solid border-border-strong bg-surface p-5">
+                <div className="fixed inset-0 z-40 overflow-y-auto bg-black/80 p-4" role="dialog" aria-modal="true" aria-label={t("kioskGuest.controlsTitle")}
+                    onClick={(event) => { if (event.target === event.currentTarget && !remapping) setControlsOpen(false); }}>
+                    {/* The Arcade's own controls screen: remapping a pad is stored on this device (localStorage), as in /arcade. */}
+                    <div className="mx-auto my-8 w-full max-w-3xl rounded-xl border-2 border-solid border-border-strong bg-black/95 p-5 font-mono text-slate-100">
                         <p className="mb-3 text-title font-bold">{t("kioskGuest.controlsTitle")}</p>
-                        <table className="w-full text-left text-body">
-                            <tbody>
-                                {ARCADE_ACTIONS.map((action) => (
-                                    <tr key={action}><td className="py-0.5 font-bold uppercase">{action}</td><td>{DEFAULT_BINDINGS[action].map(describeBinding).join(" · ")}</td></tr>
-                                ))}
-                            </tbody>
-                        </table>
-                        <Button type="button" className="mt-4 w-full" onClick={() => setControlsOpen(false)}>{t("kioskGuest.dismiss")}</Button>
+                        <ArcadeControls touch={touch} onRemappingChange={setRemapping} />
+                        <Button type="button" className="mt-4 w-full" disabled={remapping} onClick={() => setControlsOpen(false)}>{t("kioskGuest.dismiss")}</Button>
                     </div>
                 </div>
             ) : null}
