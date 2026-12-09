@@ -65,8 +65,8 @@ import { Button } from "@/components/ui/button";
 type Sheet = { item: KioskPublicItemDto; entries: LeaderboardEntryDto[] | null; highlightId?: string; rank?: number; mode: "shelf" | "gameover" | "pause" };
 /** A run started here: a guest's (with its ticket) or the owner's (read with the owner's session). */
 type TrackedRun = KioskGuestRunRef & { owner?: boolean };
-/** The signed-in owner of this kiosk: creates without the guest caps, with the kiosk's guide. */
-type OwnerOfKiosk = { kioskId: string; guideProjectId: string | null };
+/** The signed-in owner of this kiosk: creates without the guest caps, with the kiosk as guide. */
+type OwnerOfKiosk = { kioskId: string };
 
 const KEY_TO_ACTION: Record<string, ArcadeAction> = {
     ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
@@ -186,7 +186,7 @@ export default function KioskPage() {
         void listMyKiosks(token)
             .then(({ kiosks }) => {
                 const mine = kiosks.find((candidate) => candidate.slug === slug);
-                if (live) setOwner(mine ? { kioskId: mine.id, guideProjectId: mine.guideProjectId } : null);
+                if (live) setOwner(mine ? { kioskId: mine.id } : null);
             })
             .catch(() => { if (live) setOwner(null); });
         return () => { live = false; };
@@ -224,7 +224,9 @@ export default function KioskPage() {
                     generationMode: "auto",
                     uiLanguage: lang,
                     variant: "proposal",
-                    parentProjectId: owner.guideProjectId,
+                    // The kiosk is the guide of what is created in it (KIOSK_MODE.md §11): its own brief,
+                    // then its guide project's, as the guest's proposal and the run that follows read them.
+                    parentProjectId: owner.kioskId,
                 });
                 if (result.projectId) ownerDraft.current = result.projectId;
                 if (result.skipped) return null;

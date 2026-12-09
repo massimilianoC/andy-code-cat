@@ -590,6 +590,19 @@ owner.
     Tests: `ResolveGuideContext.test.ts` (merge, chain order), `VibeBackgroundRun.e2e.test.ts` (a run
     in a kiosk carries the kiosk's brief and brand and its guide project's style, in the brief call and
     the generation), `kioskGuest.e2e.test.ts` (the kiosk as `parentProjectId`).
+  - **Sorprendimi follows the kiosk's theme** (owner report, 2026-12-09: a kiosk guided by a social
+    cooperative's café site proposed an unrelated game). Three gaps, fixed: (1) the owner's proposal
+    on `/k/{slug}` sent the kiosk's *guide project* as `parentProjectId`, so the kiosk's own brief was
+    skipped and a kiosk without a guide project cleared the guidelines (`null`); it now sends the
+    kiosk's id, as the guest's draft and the run already do. (2) From a guide made with Vibe only the
+    brand name, audience, visual direction, style and exclusions passed: what the site is about
+    (`[CONCEPT]`) now passes too (`guideBriefText`), the goal, CTA, structure and contents still do
+    not. (3) The block's own rule ("the request wins for the content") let a reels draw replace the
+    theme: the proposal, when GUIDELINES follow, adds `PROPOSAL_GUIDELINES_RULE` (the idea belongs to
+    their world; the reels vary genre, mechanics and mood inside it). Same prompt, same resolver
+    (PP-024/025). The run that follows already had the kiosk as guide (guest start, `ownerStart`).
+    Test: `VibeBackgroundRun.e2e.test.ts` (owner's prefill and guest proposal in a kiosk with a guide
+    made with Vibe carry its concept and the rule, never its CTA).
   - **Media:** the kiosk's library (logo, mascot, any image) is the project media of the kiosk's id.
     The cover is the project document's `coverAssetId` (set only through the kiosk-aware cover route,
     which passes the kind to `setCover`), exposed as `KioskDto.coverAssetId` for the kiosk card and,

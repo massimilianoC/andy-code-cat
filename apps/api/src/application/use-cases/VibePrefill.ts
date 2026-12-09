@@ -556,6 +556,17 @@ export const PROPOSAL_SYSTEM_PROMPT = [
     "Write in the language the request asks for. Everything must be original: no existing titles, characters, brands or franchises.",
 ].join("\n");
 
+/**
+ * The proposal's rule when a guide's GUIDELINES follow (a kiosk, its guide project): the idea lives in
+ * their world. Without it the block's general rule ("the request wins for the content") let a reels
+ * draw propose something unrelated to the kiosk, and a guide made with Vibe passed on only its brand.
+ */
+export const PROPOSAL_GUIDELINES_RULE = [
+    "The GUIDELINES below are the theme of the space this proposal is made in: the idea must belong to their world.",
+    "Take its subject, setting, characters or cause from their brief, brand and audience; the request's choices",
+    "(genre, mechanics, mood, the person's own idea) vary how it plays or looks inside that world, never replace it.",
+].join("\n");
+
 /** Output budget of the proposal: room for the JSON, and for a reasoning model's thinking. */
 export const PROPOSAL_MAX_TOKENS = 1500;
 
@@ -758,7 +769,7 @@ export class VibePrefill {
         const guidelines = input.guidelines?.trim();
         const systemPrompt = [
             proposal
-                ? PROPOSAL_SYSTEM_PROMPT
+                ? [PROPOSAL_SYSTEM_PROMPT, guidelines ? PROPOSAL_GUIDELINES_RULE : ""].filter(Boolean).join("\n")
                 : contextLayers.length > 0
                     ? `${basePrompt}\n\n${contextLayers.join("\n\n")}`
                     : basePrompt,
