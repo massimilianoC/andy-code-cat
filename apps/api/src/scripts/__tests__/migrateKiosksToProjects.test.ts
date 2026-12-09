@@ -57,4 +57,21 @@ describe("migrateKiosksToProjects", () => {
         expect(report).toMatchObject({ kiosks: 1, inserted: 0, alreadyMoved: 1 });
         expect(await db.collection("projects").countDocuments({ kind: "kiosk" })).toBe(1);
     });
+
+    it("finds a moved kiosk by its old id even after a rename, and never takes a slug someone else holds", async () => {
+        await db.collection("projects").updateOne({ kind: "kiosk" }, { $set: { "kiosk.slug": "sala-nuova" } });
+        expect(await migrateKiosksToProjects(db, { apply: true })).toMatchObject({ inserted: 0, alreadyMoved: 1 });
+
+        const other = "6f1c2b9e-0000-4000-8000-000000000002";
+        await db.collection("projects").insertOne({ _id: new ObjectId(), ownerUserId: new ObjectId(), name: "Altro", createdAt: now, kind: "kiosk", kiosk: { slug: "preso", itemIds: [], status: "active", skin: "console", brand: "owner", updatedAt: now } });
+        await db.collection("kiosks").insertOne({
+            _id: other as never, ownerUserId: owner.toHexString(), slug: "preso", title: "Conflitto", itemIds: [],
+            status: "active", skin: "console", brand: "owner", createdAt: now, updatedAt: now,
+        });
+        const report = await migrateKiosksToProjects(db, { apply: true });
+        expect(report).toMatchObject({ inserted: 1, slugConflicts: 1 });
+        const moved = await db.collection("projects").findOne({ "kiosk.legacyId": other });
+        expect(moved?.ownerUserId).toEqual(owner);
+        expect(moved?.kiosk).not.toHaveProperty("slug");
+    });
 });

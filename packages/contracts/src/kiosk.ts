@@ -224,7 +224,11 @@ export const KIOSK_ERROR_CODES = [
     "KIOSK_ORIGIN_REFUSED",
     "KIOSK_RATE_LIMITED",
     "KIOSK_TEMPORARILY_UNAVAILABLE",
+    "KIOSK_DEFAULT_UNDELETABLE",
 ] as const;
+
+/** The default kiosk's title when it is created (the owner may rename it). */
+export const DEFAULT_KIOSK_TITLE = "Arcade";
 export type KioskErrorCode = (typeof KIOSK_ERROR_CODES)[number];
 
 // ── DTOs ────────────────────────────────────────────────────────────────────────────────────────
@@ -243,6 +247,8 @@ export interface KioskDto {
     /** MVP: the owner's brand themes the shell (§5 "brand: owner"). */
     brand: "owner";
     itemIds: string[];
+    /** Guest creations waiting for the owner's approval (publish mode "approve"): never on the shelf. */
+    pendingItemIds: string[];
     guideProjectId: string | null;
     /** `/k/{slug}` on the app origin; null without a slug. */
     path: string | null;

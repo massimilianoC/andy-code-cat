@@ -228,7 +228,7 @@ export function GeneratorComposer({ config, lang, onPropose, onSubmit, onCancel,
 
             <div className="flex items-center gap-2">
                 <span className="mr-auto hidden text-xs text-muted-foreground sm:inline">{t("composer.keys")}</span>
-                {onCancel ? <Button type="button" variant="ghost" onClick={onCancel}>{cancelLabel ?? t("composer.cancel")}</Button> : null}
+                {onCancel ? <Button type="button" variant="ghost" onClick={onCancel} disabled={submitting}>{cancelLabel ?? t("composer.cancel")}</Button> : null}
                 <Button type="button" onClick={() => void submit()} disabled={writing || submitting}>
                     {submitting ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
                     {copy?.cta[lang] ?? t("composer.create")}

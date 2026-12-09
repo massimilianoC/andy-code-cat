@@ -467,18 +467,35 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
     const [composerOpen, setComposerOpen] = useState(false);
     /** The draft project the proposal made: the run uses it, a closed composer removes it. */
     const composerDraftRef = useRef<string | null>(null);
+    /** Changes at every open and close: a proposal that answers for a closed composer is dropped. */
+    const composerSessionRef = useRef(0);
+    /** A run is starting from the composer: closing now would delete the project the run uses. */
+    const composerStartingRef = useRef(false);
+
+    const openComposer = () => {
+        composerSessionRef.current += 1;
+        setComposerOpen(true);
+    };
 
     const proposeForComposer = async (request: string): Promise<{ title: string; summary: string } | null> => {
         const uiLanguage = i18n.language?.split("-")[0] ?? "en";
+        const session = composerSessionRef.current;
+        const sentDraft = composerDraftRef.current;
         const result = await prefillGuidedDraft(token, {
             prompt: request,
-            projectId: composerDraftRef.current ?? undefined,
+            projectId: sentDraft ?? undefined,
             generationMode: "auto",
             uiLanguage,
             provider: pipelineModel()?.provider,
             model: pipelineModel()?.model,
             variant: "proposal",
         });
+        if (session !== composerSessionRef.current) {
+            // The composer closed meanwhile: a draft made for this answer is nobody's (the one sent
+            // was already removed on close).
+            if (result.projectId && result.projectId !== sentDraft) void cleanupPrematureProject(result.projectId);
+            return null;
+        }
         if (result.projectId) composerDraftRef.current = result.projectId;
         if (result.skipped) return null;
         const title = isGenericProjectName(result.draft.businessName) ? "" : result.draft.businessName.trim();
@@ -486,18 +503,31 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
     };
 
     const startComposerRun = async (run: ComposerRun): Promise<boolean> => {
-        const label = run.brief.trim() || composerGenerator?.copy?.title.it || run.prompt;
-        const started = await startRun(run.prompt, { label, presetId: run.presetId, projectId: composerDraftRef.current ?? undefined });
-        if (started) {
-            composerDraftRef.current = null;
-            setComposerOpen(false);
+        const lang = i18n.language?.startsWith("it") ? "it" : "en";
+        const label = run.brief.trim() || composerGenerator?.copy?.title[lang] || run.prompt;
+        composerStartingRef.current = true;
+        try {
+            const started = await startRun(run.prompt, { label, presetId: run.presetId, projectId: composerDraftRef.current ?? undefined });
+            if (started) {
+                composerDraftRef.current = null;
+                composerSessionRef.current += 1;
+                setComposerOpen(false);
+            }
+            return started;
+        } finally {
+            composerStartingRef.current = false;
         }
-        return started;
     };
 
     const closeComposer = (open: boolean) => {
-        setComposerOpen(open);
-        if (open) return;
+        if (open) {
+            openComposer();
+            return;
+        }
+        // Escape or the close button while the run starts: the run's project must stay.
+        if (composerStartingRef.current) return;
+        composerSessionRef.current += 1;
+        setComposerOpen(false);
         // A draft made only for proposals the person did not use is removed.
         const draft = composerDraftRef.current;
         composerDraftRef.current = null;
@@ -1277,7 +1307,7 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
                         {composerGenerator ? (
                             <button
                                 type="button"
-                                onClick={() => setComposerOpen(true)}
+                                onClick={() => openComposer()}
                                 disabled={isLoading}
                                 aria-label={t("composer.open")}
                                 title={t("composer.open")}
