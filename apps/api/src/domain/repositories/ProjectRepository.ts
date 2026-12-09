@@ -11,11 +11,30 @@ export interface AdminProjectListResult {
     total: number;
 }
 
+/** The two kinds of project (docs/specs/KIOSK_MODE.md §12.4): one with an artifact, or a kiosk. */
+export type ProjectKind = "artifact" | "kiosk";
+
+/**
+ * What every kind of project shares: its identity (name, guide, cover) and its owner. Read by the
+ * routes and resolvers that work on a kiosk as on any project (brief and style, media, analytics,
+ * costs, the guide chain); every artifact action keeps reading `findByIdForUser`, which never
+ * returns a kiosk.
+ */
+export interface ProjectIdentity {
+    id: string;
+    name: string;
+    kind: ProjectKind;
+    parentProjectId?: string;
+    coverAssetId?: string;
+}
+
 export interface ProjectRepository {
     create(ownerUserId: string, name: string, presetId?: string): Promise<Project>;
     /** The owner's projects; deleted ones only with `includeDeleted` (costs, account deletion). */
     listForUser(userId: string, options?: { includeDeleted?: boolean }): Promise<Project[]>;
     findByIdForUser(projectId: string, userId: string, options?: { includeDeleted?: boolean }): Promise<Project | null>;
+    /** A live project of the owner of either kind (artifact or kiosk); null otherwise. */
+    findIdentityForUser(projectId: string, userId: string): Promise<ProjectIdentity | null>;
     /** A project that was not deleted. */
     findById(projectId: string): Promise<Project | null>;
     /** Sets or clears (null) the guide project; false if not found or not owned. Validation is ManageProject's. */
@@ -33,8 +52,11 @@ export interface ProjectRepository {
     /** Updates only owner-managed form delivery configuration. Auth/sandbox stays in the presentation layer. */
     updateFormSettings(projectId: string, userId: string, settings: ProjectFormSettings): Promise<Project | null>;
     updateNotificationSettings(projectId: string, userId: string, settings: ProjectNotificationSettings): Promise<Project | null>;
-    /** null goes back to the automatic featured image (the active version's screenshot). */
-    setCover(projectId: string, userId: string, assetId: string | null): Promise<Project | null>;
+    /**
+     * null goes back to the automatic featured image (the active version's screenshot). A kiosk's
+     * cover only with `kind: "kiosk"`, which the kiosk-aware route passes after its own check.
+     */
+    setCover(projectId: string, userId: string, assetId: string | null, kind?: ProjectKind): Promise<Project | null>;
     /** Owner's accessibility switches (ACCESSIBILITY_LAYER_SPEC.md); fields left undefined are kept. */
     setAccessibility(projectId: string, userId: string, settings: { layer?: boolean; companion?: boolean; byDefault?: boolean }): Promise<Project | null>;
     /** Writes the synopsis and tags only when the project has none (atomic): true when written. */

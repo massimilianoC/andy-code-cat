@@ -1,8 +1,8 @@
 import { ObjectId, type Collection, type Filter } from "mongodb";
 import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSiteMeta, ProjectTemplateResolution } from "../../domain/entities/Project";
-import type { ProjectRepository, AdminProjectFilters, AdminProjectListResult } from "../../domain/repositories/ProjectRepository";
+import type { ProjectRepository, AdminProjectFilters, AdminProjectListResult, ProjectIdentity, ProjectKind } from "../../domain/repositories/ProjectRepository";
 import { getDb } from "../db/mongo";
-import { ARTIFACT_PROJECT, PROJECTS_COLLECTION } from "./projectKinds";
+import { ARTIFACT_PROJECT, KIOSK_PROJECT, PROJECTS_COLLECTION } from "./projectKinds";
 
 interface ProjectDocument {
     _id: ObjectId;
@@ -184,10 +184,29 @@ export class MongoProjectRepository implements ProjectRepository {
         return result ? mapDocument(result) : null;
     }
 
-    async setCover(projectId: string, userId: string, assetId: string | null): Promise<Project | null> {
+    async findIdentityForUser(projectId: string, userId: string): Promise<ProjectIdentity | null> {
+        if (!ObjectId.isValid(projectId) || !ObjectId.isValid(userId)) return null;
         const collection = await this.collection();
+        // Either kind, not deleted: the identity every project has (projectKinds.ts).
+        const doc = await collection.findOne(
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), deletedAt: { $exists: false } },
+            { projection: { name: 1, kind: 1, parentProjectId: 1, coverAssetId: 1 } },
+        );
+        if (!doc) return null;
+        return {
+            id: doc._id.toHexString(),
+            name: doc.name,
+            kind: doc.kind === "kiosk" ? "kiosk" : "artifact",
+            ...(doc.parentProjectId ? { parentProjectId: doc.parentProjectId } : {}),
+            ...(doc.coverAssetId ? { coverAssetId: doc.coverAssetId } : {}),
+        };
+    }
+
+    async setCover(projectId: string, userId: string, assetId: string | null, kind: ProjectKind = "artifact"): Promise<Project | null> {
+        const collection = await this.collection();
+        const ofKind = kind === "kiosk" ? { ...KIOSK_PROJECT, deletedAt: { $exists: false } } : LIVE;
         const result = await collection.findOneAndUpdate(
-            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE },
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...ofKind },
             assetId ? { $set: { coverAssetId: assetId } } : { $unset: { coverAssetId: "" } },
             { returnDocument: "after" },
         );

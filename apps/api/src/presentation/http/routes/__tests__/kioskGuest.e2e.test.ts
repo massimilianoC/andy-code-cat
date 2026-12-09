@@ -364,7 +364,7 @@ describe("kiosk guests", () => {
             const draft = await (await db()).collection("projects").findOne({ _id: new ObjectId(draftId) });
             // Named after Andy's proposal, so the guest's "being written" row reads as the creation.
             expect(draft?.name).toBe("Gatto Spaziale");
-            expect(draft?.parentProjectId).toBe(guide);
+            expect(draft?.parentProjectId).toBe(salaId); // the kiosk is the guide (KIOSK_MODE.md §11)
             expect((await kioskDoc("sala-giochi"))?.kiosk.guestDrafts.map((d: { projectId: string }) => d.projectId)).toEqual([draftId]);
             await flushLedger();
             const row = await (await db()).collection("cost_transactions").findOne({ projectId: draftId });
@@ -497,8 +497,8 @@ describe("kiosk guests", () => {
             // Published by the run as any Vibe run.
             expect(stored?.input.publish).toBeUndefined();
             expect((await kioskDoc("sala-giochi"))?.kiosk.itemIds).toEqual([newGame, draftId, stored?.projectId]);
-            // A run's project is the owner's, with the kiosk's guide.
-            expect((await (await db()).collection("projects").findOne({ _id: new ObjectId(stored!.projectId) }))?.parentProjectId).toBe(guide);
+            // A run's project is the owner's, guided by the kiosk (which chains its own guide project).
+            expect((await (await db()).collection("projects").findOne({ _id: new ObjectId(stored!.projectId) }))?.parentProjectId).toBe(salaId);
 
             const over = await guestPost(guestApp, "/v1/kiosks/sala-giochi/guest-runs", RUN);
             expect(over.status).toBe(429);
@@ -707,13 +707,13 @@ describe("kiosk guests", () => {
     });
 
     describe("the owner inside their own kiosk", () => {
-        it("starts the normal run with the kiosk as origin and its guide, without the guest caps", async () => {
+        it("starts the normal run with the kiosk as origin and as guide, without the guest caps", async () => {
             await (await kiosks()).update(salaId, owner.toHexString(), { settings: { guestMonthlyCreations: 0 } });
             const res = await request(app).post("/v1/background-runs").set(auth(owner)).send({ prompt: PROMPT, kioskId: salaId });
             expect(res.status).toBe(201);
             const stored = await (await db()).collection("background_runs").findOne({ _id: res.body.run.id });
             expect(stored?.origin).toEqual({ kioskId: salaId, editorUserId: owner.toHexString() });
-            expect((await (await db()).collection("projects").findOne({ _id: new ObjectId(stored!.projectId) }))?.parentProjectId).toBe(guide);
+            expect((await (await db()).collection("projects").findOne({ _id: new ObjectId(stored!.projectId) }))?.parentProjectId).toBe(salaId);
             expect((await kioskDoc("sala-giochi"))?.kiosk.itemIds).toContain(stored!.projectId);
             // Someone else's kiosk is not found.
             const foreign = await request(app).post("/v1/background-runs").set(auth(stranger)).send({ prompt: PROMPT, kioskId: salaId });

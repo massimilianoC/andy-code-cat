@@ -568,5 +568,59 @@ describe("background run — the Vibe flow carried by the worker", () => {
             expect(generation?.system).toContain("Il pane di quartiere dal 1952");
             expect(generation?.system).toMatch(/\[MUST USE \/ Guide\]|Guide\]/);
         }, 120_000);
+
+        // KIOSK_MODE.md §11: the kiosk is the guide of what is created in it. Its own brief, style and
+        // brand win; its guide project fills what it leaves empty — through the one resolver.
+        it("a run created in a kiosk inherits the kiosk's brief and brand, then its guide project's style", async () => {
+            const created = await request(app).post("/v1/users/me/kiosks").set("Authorization", auth()).send({ slug: "sala-forno", title: "Sala del forno" });
+            expect(created.status).toBe(201);
+            const kioskId = created.body.kiosk.id as string;
+            expect((await request(app).patch(`/v1/users/me/kiosks/${kioskId}`).set("Authorization", auth()).send({ guideProjectId: guideId })).status).toBe(200);
+            // The Kiosk Hub's Brief e stile and brand, on the kiosk's own id (kiosk-aware routes).
+            const brief = await request(app).put(`/v1/projects/${kioskId}/moodboard`).set("Authorization", auth()).set("x-project-id", kioskId)
+                .send({ projectBrief: "Sala giochi del forno: protagonista il fornaio Gigi" });
+            expect(brief.status).toBe(200);
+            const brand = await request(app).post(`/v1/projects/${kioskId}/brand-assets`).set("Authorization", auth()).set("x-project-id", kioskId)
+                .send({ role: "brand_tagline", policy: "must_use", valueType: "text", textValue: "Gioca col forno di Gigi" });
+            expect(brand.status).toBe(201);
+
+            const res = await request(app).post("/v1/background-runs").set("Authorization", auth())
+                .send({ prompt: "Un gioco arcade nel kiosk, con le pagnotte da prendere al volo", uiLanguage: "it", kioskId });
+            expect(res.status, JSON.stringify(res.body)).toBe(201);
+            const db = await getDb();
+            expect((await db.collection("projects").findOne({ _id: new ObjectId(res.body.run.projectId) }))?.parentProjectId).toBe(kioskId);
+
+            const bodies: Array<{ stream: boolean; system: string }> = [];
+            const spy = stubProvider();
+            const stubbed = spy.getMockImplementation()!;
+            spy.mockImplementation(async (input: unknown, init?: unknown) => {
+                const raw = String((init as RequestInit | undefined)?.body ?? "");
+                if (raw.includes("pagnotte") || raw.includes("Gigi")) {
+                    const body = JSON.parse(raw) as { stream?: boolean; messages: Array<{ role: string; content: string }> };
+                    bodies.push({ stream: body.stream === true, system: body.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n") });
+                }
+                return stubbed(input as never, init as never);
+            });
+            let run = (await getRun(res.body.run.id, kiosk)).body.run as BackgroundRunDto;
+            for (let round = 0; round < 6 && run.status !== "done" && run.status !== "failed"; round += 1) {
+                await runWorkerOnce();
+                run = (await getRun(res.body.run.id, kiosk)).body.run as BackgroundRunDto;
+            }
+            expect(run.error).toBeUndefined();
+            expect(run.status).toBe("done");
+
+            const briefCall = bodies.find((b) => !b.stream && b.system.includes("GUIDELINES"));
+            expect(briefCall?.system).toContain('## GUIDELINES (from the guide project "Sala del forno")');
+            expect(briefCall?.system).toContain("protagonista il fornaio Gigi");
+            const generation = bodies.find((b) => b.stream);
+            const guidelines = generation?.system.slice(generation.system.indexOf("## GUIDELINES")) ?? "";
+            // The kiosk's brief wins over its guide project's; the guide project's style fills the rest.
+            expect(guidelines).toContain("Brief: Sala giochi del forno: protagonista il fornaio Gigi");
+            expect(guidelines).not.toContain("Sempre la mascotte Briciola");
+            expect(guidelines).toContain("Style notes: Pixel art calda, mai neon");
+            // Brand: the kiosk's tagline and its guide project's, both from the guide chain.
+            expect(generation?.system).toContain("Gioca col forno di Gigi");
+            expect(generation?.system).toContain("Il pane di quartiere dal 1952");
+        }, 120_000);
     });
 });

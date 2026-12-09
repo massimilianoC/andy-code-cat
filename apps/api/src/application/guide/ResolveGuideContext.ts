@@ -6,6 +6,11 @@
  * One block, read by the brief (VibePrefill, the light proposal included) and by every generation
  * (ResolvePromptExecution). Live: a change to the guide reaches the next brief and generation.
  * The guide's project-scope brand assets join the brand chain separately (ResolveBrandContext).
+ *
+ * A kiosk is a guide too (KIOSK_MODE.md §11, "the kiosk as guide"): what is created in a kiosk has
+ * the kiosk as its guide. The kiosk's own brief, style and brand come first; its own guide project
+ * (Info → Progetto guida) fills what the kiosk leaves empty. Resolution: kiosk → kiosk's guide
+ * project → account → platform. The only two-level chain, and only through a kiosk.
  */
 import type { Project } from "../../domain/entities/Project";
 import type { ProjectMoodboard } from "../../domain/entities/ProjectMoodboard";
@@ -14,12 +19,37 @@ import type { ProjectRepository } from "../../domain/repositories/ProjectReposit
 import { tagLabels } from "../llm/styleContextBuilder";
 
 export interface GuideContext {
+    /** The project's direct guide: a guide project or a kiosk. */
     guideProjectId: string;
     guideName: string;
+    /**
+     * The projects whose project-scope brand assets join the brand chain, outer first: the guide;
+     * for a kiosk with a guide project, that project and then the kiosk.
+     */
+    brandProjectIds: string[];
     /** The GUIDELINES block; empty when the guide's moodboard says nothing. */
     block: string;
-    /** The guide's moodboard as stored (image prompts take its style through withGuideStyle). */
+    /** The guide's moodboard (a kiosk's merged with its guide project's), as image prompts read it. */
     moodboard: ProjectMoodboard | null;
+}
+
+const TEXT_FIELDS = ["projectBrief", "targetBusiness", "styleNotes"] as const;
+const TAG_FIELDS = ["visualTags", "paletteTags", "typographyTags", "layoutTags", "toneTags", "audienceTags", "featureTags", "referenceTags", "sectorTags", "eraTags"] as const;
+
+/**
+ * A kiosk's guidelines over its guide project's: each field the kiosk states wins, each field it
+ * leaves empty comes from the guide project. Null when neither has a moodboard.
+ */
+export function mergeGuideMoodboards(own: ProjectMoodboard | null, inherited: ProjectMoodboard | null): ProjectMoodboard | null {
+    if (!own || !inherited) return own ?? inherited;
+    const merged: ProjectMoodboard = { ...own };
+    for (const field of TEXT_FIELDS) {
+        if (!own[field]?.trim() && inherited[field]?.trim()) merged[field] = inherited[field];
+    }
+    for (const field of TAG_FIELDS) {
+        if (!own[field]?.length && inherited[field]?.length) merged[field] = inherited[field];
+    }
+    return merged;
 }
 
 /** The GUIDELINES block of a guide's moodboard; "" when it states nothing. */
@@ -116,7 +146,7 @@ export function withGuideStyle(project: ProjectMoodboard | null, guide: ProjectM
 
 export class ResolveGuideContext {
     constructor(
-        private readonly projects: Pick<ProjectRepository, "findByIdForUser">,
+        private readonly projects: Pick<ProjectRepository, "findByIdForUser" | "findIdentityForUser">,
         private readonly moodboards: Pick<ProjectMoodboardRepository, "findByProjectId">,
     ) { }
 
@@ -127,9 +157,22 @@ export class ResolveGuideContext {
             : input.projectId ? await this.projects.findByIdForUser(input.projectId, input.userId).catch(() => null) : null;
         if (!project?.parentProjectId) return null;
         // A guide deleted meanwhile is simply gone: the project keeps working without guidelines.
-        const guide = await this.projects.findByIdForUser(project.parentProjectId, input.userId).catch(() => null);
+        // Either kind: a project or a kiosk (same owner, live).
+        const guide = await this.projects.findIdentityForUser(project.parentProjectId, input.userId).catch(() => null);
         if (!guide) return null;
-        const moodboard = await this.moodboards.findByProjectId(guide.id).catch(() => null);
-        return { guideProjectId: guide.id, guideName: guide.name, block: buildGuidelinesBlock(guide.name, moodboard), moodboard };
+        const own = await this.moodboards.findByProjectId(guide.id).catch(() => null);
+        // A kiosk's own guide project (never a kiosk: ManageKiosks checks it) fills what the kiosk
+        // leaves empty. A project guide has no guide of its own (G2's one level).
+        const outer = guide.kind === "kiosk" && guide.parentProjectId
+            ? await this.projects.findByIdForUser(guide.parentProjectId, input.userId).catch(() => null)
+            : null;
+        const moodboard = outer ? mergeGuideMoodboards(own, await this.moodboards.findByProjectId(outer.id).catch(() => null)) : own;
+        return {
+            guideProjectId: guide.id,
+            guideName: guide.name,
+            brandProjectIds: outer ? [outer.id, guide.id] : [guide.id],
+            block: buildGuidelinesBlock(guide.name, moodboard),
+            moodboard,
+        };
     }
 }

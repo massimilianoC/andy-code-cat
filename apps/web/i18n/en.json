@@ -3527,6 +3527,58 @@
       "hint": "What was extracted from each link. Read again counts toward the daily reading limit."
     }
   },
+  "kioskSections": {
+    "nav": {
+      "group": "Project",
+      "brief": "Brief and style",
+      "media": "Media",
+      "analytics": "Analytics",
+      "costs": "Costs"
+    },
+    "brief": {
+      "lead": "The kiosk's brief, style and brand guide everything created here, yours or your guests'. What you leave empty comes from the kiosk's guide project, then from your account."
+    },
+    "media": {
+      "lead": "The kiosk's logo, mascot and cover. The cover shows on the kiosk's card.",
+      "noCover": "No cover: the kiosk's card shows its title."
+    },
+    "analytics": {
+      "visits": {
+        "page": "Visits to the kiosk's page, counted anonymously like those of published sites.",
+        "noPage": "The kiosk has no active public page: visits and plays are counted while it is online at its address."
+      },
+      "playsTitle": "Plays per game",
+      "playsHint": "How many times a guest opened each game in the period.",
+      "noPlays": "No plays in the period.",
+      "creationsTitle": "Guest creations",
+      "proposalsThisMonth": "Proposals (month)",
+      "runsThisMonth": "Creations started (month)",
+      "pending": "Waiting for approval",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "done": "Completed",
+      "failed": "Failed",
+      "working": "In progress",
+      "ownerRuns": "Your creations in the kiosk: {{done}} completed, {{failed}} failed, {{working}} in progress.",
+      "scoresTitle": "Leaderboards",
+      "scoresTotal": "Scores posted by guests: {{count}}",
+      "noScores": "No scores posted by guests.",
+      "untitled": "Untitled"
+    },
+    "costs": {
+      "title": "This month in the kiosk ({{month}})",
+      "report": "Monthly report",
+      "total": "Total",
+      "guests": "Guests",
+      "owner": "Your creations",
+      "spendCap": "Guests' spending cap",
+      "creationsCap": "Guest creations",
+      "of": "{{used}} of {{cap}}",
+      "near": "Close to the guests' monthly cap.",
+      "reached": "Cap reached: guests cannot create until next month.",
+      "guestRow": "guest"
+    }
+  },
   "kioskHub": {
     "loading": "Loading…",
     "cancel": "Cancel",

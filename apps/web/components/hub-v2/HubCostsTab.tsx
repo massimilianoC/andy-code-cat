@@ -6,11 +6,13 @@ import type { CostTransactionDto, ProjectCostSummaryDto } from "@/lib/api/cost";
 import { Button } from "@/components/ui/button";
 import { getProjectCostSummary, getProjectCostTransactions } from "@/lib/api/cost";
 import { cn } from "@/lib/utils";
+import { KioskCostMonth } from "@/components/kiosk/KioskCostMonth";
 
 /**
  * Costi of the Project Hub (UI_DESIGN_SYSTEM.md §7.1): the one home of a project's AI costs and
  * request log. Totals, the split by kind, and every charged request with its model, tokens and
  * cost; a row opens its full detail. Replaces the cost popover and per-answer detail dialogs.
+ * On a kiosk (KIOSK_MODE.md §11) the same, over the rows carrying its id, with its month first.
  */
 
 const PAGE = 50;
@@ -72,6 +74,7 @@ export function HubCostsTab({ projectId, active, refreshKey = 0 }: { projectId: 
 
     return (
         <div className="flex flex-col gap-5">
+            {summary.kiosk ? <KioskCostMonth month={summary.kiosk} /> : null}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Kpi label={t("hubV2.costs.total")} value={eur(summary.summary.totalEur)} hint={t("hubV2.costs.requests", { count: summary.summary.txCount })} />
                 {summary.breakdown.slice(0, 3).map((b) => (
@@ -143,7 +146,11 @@ function TxRow({ tx, open, onToggle, when, kind }: { tx: CostTransactionDto; ope
         <>
             <tr className={cn("cursor-pointer border-0 border-t border-solid border-border hover:bg-surface-2", tx.status === "voided" && "opacity-50")} onClick={onToggle}>
                 <td className="whitespace-nowrap px-3 py-2.5">{when}</td>
-                <td className="px-3 py-2.5">{kind}{tx.resourceSubtype ? <span className="text-faint"> · {tx.resourceSubtype}</span> : null}</td>
+                <td className="px-3 py-2.5">
+                    {kind}{tx.resourceSubtype ? <span className="text-faint"> · {tx.resourceSubtype}</span> : null}
+                    {/* On a kiosk: a guest's row apart from the owner's own (KIOSK_MODE.md §11). */}
+                    {tx.kioskGuest ? <span className="ml-1.5 rounded-full bg-surface-2 px-1.5 text-caption text-muted-strong">{t("kioskSections.costs.guestRow")}</span> : null}
+                </td>
                 <td className="px-3 py-2.5 text-muted-strong">{modelOf(tx)}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{tokens ? num(tokens) : tx.units.imageCount ? t("hubV2.costs.images", { count: tx.units.imageCount }) : "—"}</td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{eur(tx.totalEur)}</td>

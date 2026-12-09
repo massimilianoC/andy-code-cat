@@ -51,8 +51,8 @@ export class ResolveBrandDocumentContext {
     async execute(opts: {
         userId?: string;
         projectId?: string;
-        /** The project's guide (KIOSK_MODE.md §9.1): its brand documents count too. */
-        guideProjectId?: string;
+        /** The project's guide chain (KIOSK_MODE.md §9.1, §11): their brand documents count too. */
+        guideProjectIds?: readonly string[];
         /** Max time to wait for in-flight (pending) analyses. 0/absent = no wait (fast read). */
         waitForPendingMs?: number;
     }): Promise<ResolvedBrandDocument[]> {
@@ -62,7 +62,7 @@ export class ResolveBrandDocumentContext {
             const assets = await this.brandAssetRepository.resolveForContext({
                 userId: opts.userId,
                 projectId: opts.projectId,
-                guideProjectId: opts.guideProjectId,
+                guideProjectIds: opts.guideProjectIds,
             });
             const docs = assets.filter((a) => a.valueType === "document_ref");
 

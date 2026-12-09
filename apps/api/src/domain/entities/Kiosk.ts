@@ -30,6 +30,10 @@ export interface Kiosk {
     rejectedItemIds: string[];
     /** The guide project items created here inherit from (§9.1); null for none. */
     guideProjectId: string | null;
+    /** The kiosk's cover, an image of its media (the project's `coverAssetId`, §12.4); absent for none. */
+    coverAssetId?: string;
+    /** Guest creations (and proposals) taken in `month` (UTC "YYYY-MM"); absent before the first one. */
+    guestUsage?: { month: string; creations: number; proposals?: number };
     status: KioskStatus;
     skin: KioskSkin;
     brand: "owner";

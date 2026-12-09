@@ -99,6 +99,16 @@ Replaces `ProjectDataDialog` and the form settings dialog.
 Brief, style notes, style tags, inherit-from-user, project brand assets (left column of today's
 `ProjectConfigPopup`). The workspace `🔍 PROMPT` tab (prompt preview) is unchanged.
 
+### On a kiosk (KIOSK_MODE.md §11, 2026-12-09)
+The Kiosk Hub reuses BRIEF, MEDIA, ANALYTICS and Costi on the kiosk's project id, in a second
+sidebar group (*Progetto*). Their routes accept a kiosk through a kiosk-aware sandbox; the artifact
+routes (workspace, generation, publish, export) still refuse it. Props specialise the components:
+`HubCover` `allowGenerate={false}` and `autoHint` (a kiosk has no screenshot); `HubAnalyticsTab`
+`kiosk={{ activity, visitsHint }}` shows the kiosk page's visits and the kiosk's activity (plays per
+game, guest creations, leaderboard entries) in place of runtime events and AI costs; `HubCostsTab`
+shows the kiosk's month against the guests' caps when the summary carries `kiosk`, and marks guest
+rows. The kiosk's visits and plays come from the kiosk page's beacon into the anonymous counters of §7.
+
 ## 4. Library card
 
 - Gear icon beside `CostBadge` → hub dialog on INFO. Context menu entry *Impostazioni progetto*.

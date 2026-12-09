@@ -6,7 +6,7 @@ import { Router } from "express";
 import { randomUUID } from "crypto";
 import { z } from "zod";
 import { authMiddleware } from "../middlewares/authMiddleware";
-import { createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
+import { createKioskAwareSandboxMiddleware, createSandboxMiddleware } from "../middlewares/sandboxMiddleware";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
 import { MongoProjectMoodboardRepository } from "../../../infra/repositories/MongoProjectMoodboardRepository";
 import { MongoLlmPromptConfigRepository } from "../../../infra/repositories/MongoLlmPromptConfigRepository";
@@ -100,6 +100,8 @@ export function createProjectRoutes(): Router {
     const previewSnapshotRepository = new MongoPreviewSnapshotRepository();
     const costTransactionRepository = new MongoCostTransactionRepository();
     const sandboxMiddleware = createSandboxMiddleware(projectRepository);
+    // Brief and style, cover: a kiosk has them as any project (KIOSK_MODE.md §12.4).
+    const kioskAwareSandbox = createKioskAwareSandboxMiddleware(projectRepository);
     // Stores counted for the library's data badge (PROJECT_HUB_SPEC.md §4).
     const projectDataCountSources = [
         new MongoFormSubmissionRepository(),
@@ -225,7 +227,8 @@ export function createProjectRoutes(): Router {
 
     // PUT /v1/projects/:projectId/cover — featured image: { assetId } of an image in the project's
     // media, or { assetId: null } for the automatic one (PROJECT_HUB_SPEC.md §3 INFO).
-    router.put("/projects/:projectId/cover", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+    // A kiosk's cover too (its card, later its attract screen): KioskDto.coverAssetId.
+    router.put("/projects/:projectId/cover", kioskAwareSandbox, async (req: RequestWithContext, res, next) => {
         try {
             const body = (req.body ?? {}) as { assetId?: unknown };
             const assetId = body.assetId === null ? null : typeof body.assetId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(body.assetId) ? body.assetId : undefined;
@@ -233,7 +236,7 @@ export function createProjectRoutes(): Router {
                 res.status(400).json({ error: "assetId must be an asset id or null", code: "VALIDATION_ERROR" });
                 return;
             }
-            const project = await setProjectCover.execute(req.sandbox!.projectId, req.auth!.userId, assetId);
+            const project = await setProjectCover.execute(req.sandbox!.projectId, req.auth!.userId, assetId, req.sandbox!.kind);
             res.json({ project });
         } catch (error) {
             next(error);
@@ -349,7 +352,7 @@ export function createProjectRoutes(): Router {
         }
     });
 
-    router.get("/projects/:projectId/moodboard", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+    router.get("/projects/:projectId/moodboard", kioskAwareSandbox, async (req: RequestWithContext, res, next) => {
         try {
             const moodboard = await getProjectMoodboard.execute(req.sandbox!.projectId, req.auth!.userId);
             res.json({ moodboard: mapMoodboardToDto(moodboard) });
@@ -358,7 +361,7 @@ export function createProjectRoutes(): Router {
         }
     });
 
-    router.put("/projects/:projectId/moodboard", sandboxMiddleware, async (req: RequestWithContext, res, next) => {
+    router.put("/projects/:projectId/moodboard", kioskAwareSandbox, async (req: RequestWithContext, res, next) => {
         try {
             const moodboard = await updateProjectMoodboard.execute(req.sandbox!.projectId, req.auth!.userId, req.body);
             res.json({ moodboard: mapMoodboardToDto(moodboard) });

@@ -69,7 +69,7 @@ export const KIOSK_GUEST_DRAFT_PREFIX = "Vibe draft — ";
 const EVERY_DRAFT = new Date(8.64e15);
 
 export interface KioskGuestDraftStore {
-    /** A draft project of the owner, with the kiosk's guide (a refused guide creates nothing). */
+    /** A draft project of the owner, guided by the kiosk (a refused guide creates nothing). */
     create(ownerUserId: string, name: string, guideProjectId: string | null): Promise<string>;
     /** Removes a draft nobody used (the guarded discard: never a project with a version, never a guide). */
     remove(ownerUserId: string, projectId: string): Promise<void>;
@@ -103,7 +103,7 @@ export interface KioskGuestCreationDependencies {
     read: Pick<ReadPublicKiosk, "kiosk" | "item">;
     kiosks: Pick<KioskRepository,
         "findBySlug" | "findByIdForOwner" | "appendItem" | "appendPendingItem" | "withdrawItem" | "reserveGuestCreation" | "releaseGuestCreation"
-        | "addGuestDraft" | "takeGuestDraft" | "takeExpiredGuestDrafts">;
+        | "countGuestProposal" | "addGuestDraft" | "takeGuestDraft" | "takeExpiredGuestDrafts">;
     startVibeRun: Pick<StartVibeBackgroundRun, "execute">;
     runs: Pick<BackgroundRunRepository, "findByIdForUser">;
     projects: Pick<ProjectRepository, "findByIdForUser" | "rename">;
@@ -241,6 +241,8 @@ export class KioskGuestCreation {
         // written" row reads as the creation; without a title it keeps the draft's placeholder.
         // Best effort: the run renames the project from its brief anyway.
         await this.deps.projects.rename(projectId, kiosk.ownerUserId, (title || this.draftName(kiosk)).slice(0, 120)).catch(() => null);
+        // The month's count of proposals, for the Kiosk Hub's Analytics (a number, nothing else).
+        await this.deps.kiosks.countGuestProposal(kiosk.id, kioskUsageMonth(now)).catch(() => undefined);
         return {
             title,
             summary: proposal.summary.trim(),
@@ -253,7 +255,9 @@ export class KioskGuestCreation {
     }
 
     private newDraft(kiosk: Kiosk): Promise<string> {
-        return this.deps.drafts.create(kiosk.ownerUserId, this.draftName(kiosk), kiosk.guideProjectId);
+        // The kiosk is the guide of what is created in it (KIOSK_MODE.md §11): its own brief, style
+        // and brand, then its guide project's, through ResolveGuideContext.
+        return this.deps.drafts.create(kiosk.ownerUserId, this.draftName(kiosk), kiosk.id);
     }
 
     /**
@@ -321,8 +325,8 @@ export class KioskGuestCreation {
             projectId,
             ...(input.uiLanguage ? { uiLanguage: input.uiLanguage } : {}),
             ...(composed.presetId ? { presetId: composed.presetId } : {}),
-            // The kiosk's guidelines (§9.1): refused, not dropped, when the guide is no longer valid.
-            ...(kiosk.guideProjectId ? { parentProjectId: kiosk.guideProjectId } : {}),
+            // The kiosk's guidelines (§9.1, §11): the kiosk is the guide, its guide project behind it.
+            parentProjectId: kiosk.id,
         };
         let run: BackgroundRun;
         try {
@@ -369,7 +373,7 @@ export class KioskGuestCreation {
 
     /**
      * The owner creating inside their own kiosk: the normal run start, without the guest caps, with
-     * the kiosk as the run's origin and its guide (unless the request names one, or none with
+     * the kiosk as the run's origin and as the project's guide (unless the request names one, or none with
      * `parentProjectId: null`: the Arcade's own "Linee guida" choice); the item joins a hand-picked
      * shelf at once.
      */
@@ -378,7 +382,8 @@ export class KioskGuestCreation {
         if (!kiosk) throw kioskNotFound();
         if (kiosk.status !== "active") throw refusal(409, "KIOSK_PAUSED", "This kiosk is paused");
         const { parentProjectId, ...rest } = input;
-        const guide = parentProjectId === undefined ? kiosk.guideProjectId : parentProjectId;
+        // Unless the request names a guide (or none): the kiosk itself, as for guests (§11).
+        const guide = parentProjectId === undefined ? kiosk.id : parentProjectId;
         const run = await this.deps.startVibeRun.execute(userId, {
             ...rest,
             ...(guide ? { parentProjectId: guide } : {}),
