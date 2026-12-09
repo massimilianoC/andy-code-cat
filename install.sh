@@ -125,12 +125,17 @@ else
         ENRICHMENT_LLM="false"
     fi
 
+    # PUBLIC_API_BASE_URL is the API as end-user browsers reach it: written into saved artifact HTML
+    # (/p/media/...) and used for the links in e-mails. Without it the API falls back to
+    # http://localhost:4000, which no browser outside this machine can open.
     if [[ "$MODE" == "local" ]]; then
         NEXT_PUBLIC_API_URL="http://localhost"
+        PUBLIC_API_BASE_URL="http://localhost"
         CORS_ORIGIN="http://localhost"
         MINIO_ENDPOINT="http://minio:9000"
     else
         NEXT_PUBLIC_API_URL="https://api.${DOMAIN}"
+        PUBLIC_API_BASE_URL="https://api.${DOMAIN}"
         CORS_ORIGIN="https://app.${DOMAIN}"
         MINIO_ENDPOINT="http://minio:9000"
     fi
@@ -157,6 +162,8 @@ MONGO_EXTERNAL_PORT=27018
 # ── CORS ──────────────────────────────────────────────────────────────────────
 CORS_ORIGIN=${CORS_ORIGIN}
 NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+# Public API base for media URLs in saved pages and links in e-mails (browser-reachable).
+PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL}
 
 # ── LLM ───────────────────────────────────────────────────────────────────────
 LLM_CATALOG_SOURCE=env
