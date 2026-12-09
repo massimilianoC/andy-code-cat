@@ -10,6 +10,26 @@ database.
 
 ---
 
+## 2026.12.09.4 — Kiosks ready for a demo
+
+### Changes
+
+- **Every function on in a new kiosk** (leaderboards, Surprise me, Create, Improve, saves, controls).
+  Guests still create only once *Access* is set to "guests too". Kiosks with no saved settings,
+  migrated ones included, read the new defaults.
+- **Surprise me says what it costs:** every roll is one light call to Andy (a few cents, on the
+  owner's account; for guests it counts toward the kiosk's spending cap).
+
+### Fixes
+
+- The Library view of a kiosk showed list bullets beside the cards.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No data migration.
+
+---
+
 ## 2026.12.09.3 — A new Andy: one interface, Kiosk and Arcade
 
 This is a major release. It gathers the work shipped since 2026.12.07.5 (2026.12.07.6, 2026.12.08.1,
