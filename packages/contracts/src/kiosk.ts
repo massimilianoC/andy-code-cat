@@ -215,6 +215,13 @@ export interface KioskGuestProposalDto {
     ticket: string;
 }
 
+/**
+ * The request header that carries a guest run's ticket when its progress is read
+ * (GET /v1/kiosks/:slug/guest-runs/:runId). A header, not the query string, so access logs that
+ * record the URL never record the ticket (no access log format prints this header).
+ */
+export const KIOSK_GUEST_TICKET_HEADER = "X-Kiosk-Ticket";
+
 /** A guest's run as started: what the guest's progress view reads it by. */
 export interface KioskGuestRunDto {
     runId: string;
@@ -226,17 +233,21 @@ export interface KioskGuestRunDto {
 
 /**
  * working: being made · pending: waiting for the owner's approval · ready: guests see it now ·
- * rejected: the owner did not approve it · unavailable: done, but guests do not see it (not on the
- * shelf or not published) · failed: the run did not finish.
+ * rejected: the owner rejected it (recorded on the kiosk, never inferred) · unavailable: done, but
+ * guests do not see it (not on the shelf, not published, or approved and later taken off the
+ * shelf) · failed: the run did not finish.
  */
 export const KIOSK_GUEST_RUN_PHASES = ["working", "pending", "ready", "rejected", "unavailable", "failed"] as const;
 export type KioskGuestRunPhase = (typeof KIOSK_GUEST_RUN_PHASES)[number];
 
-/** The state of a guest's run: never the prompt, the costs or the owner's data. */
+/**
+ * The state of a guest's run, read only with its ticket (so a page reads only the runs it started):
+ * the guest page's banner and its "being written" rows. Never the prompt, the costs or the owner's data.
+ */
 export interface KioskGuestRunStateDto {
     runId: string;
     phase: KioskGuestRunPhase;
-    /** The item's name once the brief has named it. */
+    /** The item's name: the proposal's title while it is made (when it came from one), then the brief's. */
     title?: string;
 }
 

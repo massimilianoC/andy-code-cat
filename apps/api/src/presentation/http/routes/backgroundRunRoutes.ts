@@ -47,6 +47,7 @@ export function toBackgroundRunDto(run: BackgroundRun, estimate: BackgroundRunEs
     return {
         id: run.id,
         kind: run.kind ?? "vibe",
+        ...(run.origin?.kioskId ? { kioskId: run.origin.kioskId } : {}),
         projectId: run.projectId,
         projectName,
         status: run.status,

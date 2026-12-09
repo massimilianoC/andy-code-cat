@@ -23,6 +23,11 @@ export interface Kiosk {
     itemIds: string[];
     /** Guest creations waiting for the owner's approval; guests never see them. */
     pendingItemIds: string[];
+    /**
+     * Guest creations the owner rejected, newest last, at most KIOSK_MAX_REJECTED_ITEMS: what a
+     * guest's run reads as "rejected" (an approved item later taken off the shelf is not here).
+     */
+    rejectedItemIds: string[];
     /** The guide project items created here inherit from (§9.1); null for none. */
     guideProjectId: string | null;
     status: KioskStatus;
@@ -31,6 +36,12 @@ export interface Kiosk {
     createdAt: Date;
     updatedAt: Date;
 }
+
+/**
+ * How many rejected guest creations a kiosk remembers (the oldest goes first). A run ticket lives a
+ * day, so this only has to cover the rejections a guest may still ask about.
+ */
+export const KIOSK_MAX_REJECTED_ITEMS = 100;
 
 /**
  * An editor of one owner (§2, §10.2): may create and improve items in every kiosk of that owner,

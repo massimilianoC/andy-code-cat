@@ -8,7 +8,9 @@
  *   POST /v1/kiosks/:slug/items/:itemId/scores              a guest's score
  *   POST /v1/kiosks/:slug/guest-proposals                   Sorprendimi for a guest (KIOSK_MODE §12.6 K4)
  *   POST /v1/kiosks/:slug/guest-runs                        a guest's creation
- *   GET  /v1/kiosks/:slug/guest-runs/:runId?ticket=         its progress, with the run's signed ticket
+ *   GET  /v1/kiosks/:slug/guest-runs/:runId                 its progress, with the run's signed ticket
+ *                                                              in the X-Kiosk-Ticket header (never the URL;
+ *                                                              `?ticket=` is still read for one release)
  *
  * Signed in (the owner creates inside a kiosk through POST /v1/background-runs with `kioskId`):
  *   GET|POST            /v1/users/me/kiosks                    the owner's kiosks
@@ -38,6 +40,7 @@ import rateLimit from "express-rate-limit";
 import {
     KIOSK_GUEST_BODY_MAX_BYTES,
     KIOSK_GUEST_ERROR_CODES,
+    KIOSK_GUEST_TICKET_HEADER,
     KIOSK_SCORE_MAX_BYTES,
     createKioskSchema,
     kioskGuestProposalSchema,
@@ -368,7 +371,9 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
 
     router.get("/kiosks/:slug/guest-runs/:runId", readLimiter, validPath, async (req: Request, res: Response) => {
         const runId = String(req.params.runId ?? "");
-        const ticket = typeof req.query.ticket === "string" ? req.query.ticket : "";
+        // The header (kept out of access logs). The query parameter is the pages opened before
+        // 2026.12.10: accepted for one release, then removed (KIOSK_MODE.md §11, security notes).
+        const ticket = req.get(KIOSK_GUEST_TICKET_HEADER) ?? (typeof req.query.ticket === "string" ? req.query.ticket : "");
         if (!RUN_ID_RE.test(runId) || !ticket || ticket.length > 512) {
             refuse(req, res, 404, "KIOSK_GUEST_RUN_NOT_FOUND");
             return;
