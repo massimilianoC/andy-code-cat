@@ -226,6 +226,47 @@ describe("SEO of published sites", () => {
         expect(fs.readFileSync(path.join(DATA_DIR, "www", "gino-nuovo", "index.html"), "utf-8")).toContain(`https://gino-nuovo.${DOMAIN}/`);
     });
 
+    it("an instance that indexes nothing (seo.indexing false): every site noindex, robots Disallow, no sitemap; re-rendered both ways", async () => {
+        const slugHost = `gino-nuovo.${DOMAIN}`;
+        const superadmin = { Authorization: `Bearer ${tokenFor(admin, ["superadmin"])}` };
+        expect((await request(app).get("/v1/platform/indexing")).body).toEqual({ indexing: true });
+
+        const off = await request(app).patch("/v1/admin/config").set(superadmin).send({ seo: { indexing: false } });
+        expect(off.status, JSON.stringify(off.body)).toBe(200);
+        expect(off.body.seo).toEqual({ indexing: false });
+        expect((await request(app).get("/v1/admin/config").set(superadmin)).body.seo).toEqual({ indexing: false });
+        await waitFor(() => indexHtml().includes('<meta name="robots" content="noindex" data-andy-seo>'), "re-render after indexing off");
+        // The address stays the canonical one; only indexing changes.
+        expect(indexHtml()).toContain(`<link rel="canonical" href="https://gino-nuovo.${DOMAIN}/" data-andy-seo>`);
+
+        const page = await onHost(slugHost, "/");
+        expect(page.status).toBe(200);
+        expect(page.headers["x-robots-tag"]).toBe("noindex");
+        expect((await onHost(slugHost, "/style.css")).headers["x-robots-tag"]).toBe("noindex");
+        expect((await onHost(BETA, `/p/${publishId}/`)).headers["x-robots-tag"]).toBe("noindex");
+        const robots = await onHost(slugHost, "/robots.txt");
+        expect(robots.status).toBe(200);
+        expect(robots.text).toBe("User-agent: *\nDisallow: /\n");
+        expect((await onHost(slugHost, "/sitemap.xml")).status).toBe(404);
+        const view = await request(app).get(`/v1/projects/${project}/seo`).set(as(owner, project));
+        expect(view.body.computed).toMatchObject({ indexable: false, noindexReason: "instance", robots: "noindex" });
+        // The web server reads this to answer the app's own robots.txt and X-Robots-Tag.
+        const indexing = await request(app).get("/v1/platform/indexing");
+        expect(indexing.status).toBe(200);
+        expect(indexing.body).toEqual({ indexing: false });
+        // Only a superadmin can change it.
+        expect((await request(app).patch("/v1/admin/config").set({ Authorization: `Bearer ${tokenFor(owner)}` }).send({ seo: { indexing: true } })).status).toBe(403);
+        expect((await request(app).patch("/v1/admin/config").set(superadmin).send({ seo: { indexing: "yes" } })).status).toBe(400);
+
+        const on = await request(app).patch("/v1/admin/config").set(superadmin).send({ seo: { indexing: true } });
+        expect(on.status).toBe(200);
+        await waitFor(() => indexHtml().includes('<meta name="robots" content="index, follow" data-andy-seo>'), "re-render after indexing on");
+        expect((await onHost(slugHost, "/")).headers["x-robots-tag"]).toBeUndefined();
+        expect((await onHost(slugHost, "/robots.txt")).text).toBe(`User-agent: *\nAllow: /\n\nSitemap: https://gino-nuovo.${DOMAIN}/sitemap.xml\n`);
+        expect((await onHost(slugHost, "/sitemap.xml")).status).toBe(200);
+        expect((await request(app).get("/v1/platform/indexing")).body).toEqual({ indexing: true });
+    });
+
     it("path mode: nothing indexed — the config change re-renders every live head", async () => {
         await setPublicSites({ urlMode: "path", publicDomain: "", sitesOrigin: `https://${BETA}` });
         await waitFor(() => indexHtml().includes('<meta name="robots" content="noindex" data-andy-seo>'), "re-render after the config change");

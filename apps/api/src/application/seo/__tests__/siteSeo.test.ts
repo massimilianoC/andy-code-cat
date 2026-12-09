@@ -22,6 +22,8 @@ import type { PublicSitesConfig } from "../../../domain/entities/PlatformConfig"
 const SUBDOMAIN: PublicSitesConfig = { urlMode: "subdomain", publicDomain: "sites.example.test", sitesOrigin: "https://beta.example.test" };
 const PATH: PublicSitesConfig = { urlMode: "path", publicDomain: "", sitesOrigin: "https://beta.example.test" };
 const CANONICAL = "https://mio-sito.sites.example.test/";
+const INDEXING_ON = { indexing: true };
+const INDEXING_OFF = { indexing: false };
 
 const MODEL_PAGE = [
     "<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\">",
@@ -215,18 +217,18 @@ describe("addresses, headers, robots.txt and sitemap.xml", () => {
     const withSlug = { publishId: "ab12cd34", customSlug: "mio-sito" };
 
     it("sitePublicationAddress: the third-level address in subdomain mode, nothing in path mode", () => {
-        expect(sitePublicationAddress({ deployment: withSlug, publicSitesConfig: SUBDOMAIN })).toEqual({ canonicalUrl: CANONICAL, indexableHost: "mio-sito.sites.example.test" });
-        expect(sitePublicationAddress({ deployment: { publishId: "ab12cd34" }, publicSitesConfig: SUBDOMAIN }).canonicalUrl).toBe("https://ab12cd34.sites.example.test/");
-        expect(sitePublicationAddress({ deployment: withSlug, publicSitesConfig: { ...SUBDOMAIN, reservedLabels: ["mio-sito"] } }).indexableHost).toBe("ab12cd34.sites.example.test");
-        expect(sitePublicationAddress({ deployment: withSlug, publicSitesConfig: { ...SUBDOMAIN, publicPort: 8443 } }).canonicalUrl).toBe("https://mio-sito.sites.example.test:8443/");
-        expect(sitePublicationAddress({ deployment: withSlug, publicSitesConfig: PATH })).toEqual({ canonicalUrl: null, indexableHost: null });
+        expect(sitePublicationAddress({ deployment: withSlug, platformSeo: INDEXING_ON, publicSitesConfig: SUBDOMAIN })).toEqual({ canonicalUrl: CANONICAL, indexableHost: "mio-sito.sites.example.test", instanceNoindex: false });
+        expect(sitePublicationAddress({ deployment: { publishId: "ab12cd34" }, platformSeo: INDEXING_ON, publicSitesConfig: SUBDOMAIN }).canonicalUrl).toBe("https://ab12cd34.sites.example.test/");
+        expect(sitePublicationAddress({ deployment: withSlug, platformSeo: INDEXING_ON, publicSitesConfig: { ...SUBDOMAIN, reservedLabels: ["mio-sito"] } }).indexableHost).toBe("ab12cd34.sites.example.test");
+        expect(sitePublicationAddress({ deployment: withSlug, platformSeo: INDEXING_ON, publicSitesConfig: { ...SUBDOMAIN, publicPort: 8443 } }).canonicalUrl).toBe("https://mio-sito.sites.example.test:8443/");
+        expect(sitePublicationAddress({ deployment: withSlug, platformSeo: INDEXING_ON, publicSitesConfig: PATH })).toEqual({ canonicalUrl: null, indexableHost: null, instanceNoindex: false });
         // Planned per-site publication domains: the site's own domain wins over the configured one.
-        expect(sitePublicationAddress({ deployment: withSlug, publicSitesConfig: PATH, siteDomain: "other.example.test" }).canonicalUrl).toBe("https://mio-sito.other.example.test/");
+        expect(sitePublicationAddress({ deployment: withSlug, platformSeo: INDEXING_ON, publicSitesConfig: PATH, siteDomain: "other.example.test" }).canonicalUrl).toBe("https://mio-sito.other.example.test/");
         expect(siteAbsoluteUrl(withSlug, PATH)).toBe("https://beta.example.test/mio-sito/");
     });
 
     it("headers: index only on the canonical host at its root; every other address is noindex + canonical", () => {
-        const address = sitePublicationAddress({ deployment: withSlug, publicSitesConfig: SUBDOMAIN });
+        const address = sitePublicationAddress({ deployment: withSlug, platformSeo: INDEXING_ON, publicSitesConfig: SUBDOMAIN });
         const at = (requestHostname: string, onSiteHost: boolean, projectIndexable = true) => siteResponseIndexing({ address, projectIndexable, requestHostname, onSiteHost });
         const link = `<${CANONICAL}>; rel="canonical"`;
         expect(at("mio-sito.sites.example.test", true)).toEqual({ noindex: false, link });
@@ -236,7 +238,7 @@ describe("addresses, headers, robots.txt and sitemap.xml", () => {
         expect(at("mio-sito.sites.example.test", false)).toEqual({ noindex: true, link });
         expect(at("mio-sito.other.example.test", true)).toEqual({ noindex: true, link });
         expect(at("mio-sito.sites.example.test", true, false)).toEqual({ noindex: true, link });
-        const pathAddress = sitePublicationAddress({ deployment: withSlug, publicSitesConfig: PATH });
+        const pathAddress = sitePublicationAddress({ deployment: withSlug, platformSeo: INDEXING_ON, publicSitesConfig: PATH });
         expect(siteResponseIndexing({ address: pathAddress, projectIndexable: true, requestHostname: "beta.example.test", onSiteHost: false })).toEqual({ noindex: true, link: null });
     });
 
@@ -244,6 +246,25 @@ describe("addresses, headers, robots.txt and sitemap.xml", () => {
         expect(buildRobotsTxt({ indexable: false, canonical: CANONICAL })).toBe("User-agent: *\nDisallow: /\n");
         expect(buildRobotsTxt({ indexable: true, canonical: null })).toBe("User-agent: *\nDisallow: /\n");
         expect(buildRobotsTxt({ indexable: true, canonical: CANONICAL })).toBe(`User-agent: *\nAllow: /\n\nSitemap: ${CANONICAL}sitemap.xml\n`);
+    });
+
+    it("an instance that indexes nothing (PlatformConfig.seo.indexing false): every site, every host is noindex", () => {
+        const address = sitePublicationAddress({ deployment: withSlug, publicSitesConfig: SUBDOMAIN, platformSeo: INDEXING_OFF });
+        // The address is still computed (canonical link, og:url); no host may answer "index".
+        expect(address).toEqual({ canonicalUrl: CANONICAL, indexableHost: null, instanceNoindex: true });
+        const link = `<${CANONICAL}>; rel="canonical"`;
+        expect(siteResponseIndexing({ address, projectIndexable: true, requestHostname: "mio-sito.sites.example.test", onSiteHost: true })).toEqual({ noindex: true, link });
+        expect(siteResponseIndexing({ address, projectIndexable: true, requestHostname: "beta.example.test", onSiteHost: false })).toEqual({ noindex: true, link });
+        expect(sitePublicationAddress({ deployment: withSlug, publicSitesConfig: PATH, platformSeo: INDEXING_OFF })).toEqual({ canonicalUrl: null, indexableHost: null, instanceNoindex: true });
+        expect(sitePublicationAddress({ deployment: withSlug, publicSitesConfig: PATH, platformSeo: INDEXING_OFF, siteDomain: "other.example.test" }).indexableHost).toBeNull();
+        // The head: noindex with its reason, ahead of the owner's choice.
+        const seo = computeSiteSeo(input({ canonical: address.canonicalUrl, instanceNoindex: address.instanceNoindex }));
+        expect(seo).toMatchObject({ indexable: false, noindexReason: "instance", robots: "noindex", canonical: CANONICAL });
+        expect(buildSeoHead(seo)).toContain('<meta name="robots" content="noindex" data-andy-seo>');
+        expect(computeSiteSeo(input({ instanceNoindex: true }, { seo: { indexable: false } })).noindexReason).toBe("instance");
+        // robots.txt from the indexing answer: Disallow everywhere.
+        expect(buildRobotsTxt({ indexable: !siteResponseIndexing({ address, projectIndexable: true, requestHostname: "mio-sito.sites.example.test", onSiteHost: true }).noindex, canonical: address.canonicalUrl }))
+            .toBe("User-agent: *\nDisallow: /\n");
     });
 
     it("sitemap.xml: one URL with its lastmod", () => {

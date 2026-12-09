@@ -16,6 +16,8 @@ export interface UpdatePlatformConfigInput {
     costStatements?: PlatformConfig["costStatements"];
     /** Merged field by field into the stored outgoing e-mail settings. */
     email?: PlatformConfig["email"];
+    /** Merged field by field into the stored installation-wide SEO settings. */
+    seo?: PlatformConfig["seo"];
     registrationOpen?: boolean;
     emailVerificationRequired?: boolean;
     defaultUserLimits?: Partial<UserLimits>;

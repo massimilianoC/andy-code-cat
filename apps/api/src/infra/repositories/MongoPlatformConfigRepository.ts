@@ -28,6 +28,7 @@ interface PlatformConfigDocument {
     accessibility?: PlatformConfig["accessibility"];
     costStatements?: PlatformConfig["costStatements"];
     email?: PlatformConfig["email"];
+    seo?: PlatformConfig["seo"];
 }
 
 function toEntity(doc: PlatformConfigDocument): PlatformConfig {
@@ -46,6 +47,7 @@ function toEntity(doc: PlatformConfigDocument): PlatformConfig {
         ...(doc.accessibility ? { accessibility: doc.accessibility } : {}),
         ...(doc.costStatements ? { costStatements: doc.costStatements } : {}),
         ...(doc.email ? { email: doc.email } : {}),
+        ...(doc.seo ? { seo: doc.seo } : {}),
     };
 }
 
@@ -225,6 +227,9 @@ export class MongoPlatformConfigRepository implements PlatformConfigRepository {
         }
         if (input.email !== undefined) {
             setFields.email = { ...(existingDoc?.email ?? {}), ...input.email };
+        }
+        if (input.seo !== undefined) {
+            setFields.seo = { ...(existingDoc?.seo ?? {}), ...input.seo };
         }
         if (input.mediaProviderPolicy !== undefined) {
             setFields.mediaProviderPolicy = {

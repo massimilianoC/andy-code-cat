@@ -5,6 +5,7 @@ import { KIOSK_GUEST_TICKET_HEADER } from "@andy-code-cat/contracts";
 import { env } from "./config";
 import { accessLog } from "./presentation/http/middlewares/accessLog";
 import { createHealthRoutes } from "./presentation/http/routes/healthRoutes";
+import { createPlatformPublicRoutes } from "./presentation/http/routes/platformPublicRoutes";
 import { createAuthRoutes } from "./presentation/http/routes/authRoutes";
 import { createProjectRoutes } from "./presentation/http/routes/projectRoutes";
 import { createConversationRoutes } from "./presentation/http/routes/conversationRoutes";
@@ -103,6 +104,8 @@ export function createApp() {
     app.use(express.json({ limit: "8mb" }));
 
     app.use("/", createHealthRoutes());
+    // Public platform facts for the web server (GET /v1/platform/indexing) — before every auth router.
+    app.use("/v1", createPlatformPublicRoutes());
     app.use("/v1/auth", createAuthRoutes());
     // Presets catalog — public, no auth (must be before any router that applies authMiddleware)
     app.use("/v1", createPresetRoutes());

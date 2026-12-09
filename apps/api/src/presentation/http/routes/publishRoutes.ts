@@ -38,6 +38,7 @@ import { siteLegalFactsOf } from "../../../application/legal/siteLegalFacts";
 import { renderSiteLegalPage } from "../../../application/legal/siteLegalPage";
 import type { PublicSitesConfig } from "../../../domain/entities/PlatformConfig";
 import { buildRobotsTxt, buildSitemapXml, sitePublicationAddress, siteResponseIndexing } from "../../../application/seo/siteSeo";
+import { resolvePlatformSeoSettings } from "../../../application/seo/platformSeoSettings";
 import { ExecutionLogger } from "../../../application/services/ExecutionLogger";
 import type { SlugCheckResponse } from "@andy-code-cat/contracts";
 import type { RequestWithContext } from "../types";
@@ -151,6 +152,15 @@ export function createPublishRoutes() {
     const unpublishProject = new UnpublishProject(deploymentRepository, localFileStorage);
     const getSiteDeployment = new GetSiteDeployment(deploymentRepository);
     const publicSites = async () => resolvePublicSitesConfig(await platformConfigRepository.get());
+    /** A site's indexed address under the installation's settings (one config read for both). */
+    const publicationAddress = async (deployment: SiteDeployment) => {
+        const config = await platformConfigRepository.get();
+        return sitePublicationAddress({
+            deployment,
+            publicSitesConfig: resolvePublicSitesConfig(config),
+            platformSeo: resolvePlatformSeoSettings(config),
+        });
+    };
 
     // -----------------------------------------------------------------
     // POST /v1/projects/:projectId/publish — publish current snapshot
@@ -491,7 +501,7 @@ export function createPublishRoutes() {
      * and names the canonical. The project is read only on the canonical host itself.
      */
     async function siteIndexing(req: Request, deployment: SiteDeployment, onSiteHost: boolean) {
-        const address = sitePublicationAddress({ deployment, publicSitesConfig: await publicSites() });
+        const address = await publicationAddress(deployment);
         const requestHostname = (req.hostname ?? "").toLowerCase();
         const onCanonicalHost = onSiteHost && address.indexableHost === requestHostname;
         return {
@@ -625,7 +635,7 @@ export function createPublishRoutes() {
         res.setHeader("Content-Security-Policy", PUBLISHED_PAGE_CSP);
         res.removeHeader("X-Frame-Options");
         // A file is never indexed off the canonical host (no project read: the page decides the rest).
-        const address = sitePublicationAddress({ deployment: deploymentRecord, publicSitesConfig: await publicSites() });
+        const address = await publicationAddress(deploymentRecord);
         if (siteResponseIndexing({ address, projectIndexable: true, requestHostname: (req.hostname ?? "").toLowerCase(), onSiteHost }).noindex) {
             res.setHeader("X-Robots-Tag", "noindex");
         }

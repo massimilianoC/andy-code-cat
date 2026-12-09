@@ -6,6 +6,7 @@ import {
     stripSiteSeo,
     type SiteSeoDescriptionSource,
     type SiteSeoImageSource,
+    type PlatformSeoSettings,
     type SiteSeoNoindexReason,
     type SiteSeoTitleSource,
 } from "@andy-code-cat/contracts";
@@ -56,6 +57,8 @@ export interface SiteSeoInput {
     html: string;
     /** The one indexed address (subdomain mode), or null. */
     canonical: string | null;
+    /** `sitePublicationAddress(...).instanceNoindex`: the installation indexes nothing (staging). */
+    instanceNoindex?: boolean;
     /** The site's absolute address in any mode (og:url without a canonical), or null. */
     siteUrl: string | null;
     image: SiteSeoImage | null;
@@ -91,8 +94,13 @@ function safeSiteUrl(url: string): string | null {
 export interface SitePublicationAddress {
     /** Absolute, ending in "/"; null when the site has no indexable address (path mode). */
     canonicalUrl: string | null;
-    /** Lowercase hostname of `canonicalUrl`; every other host answers noindex + canonical. */
+    /**
+     * Lowercase hostname of `canonicalUrl`; every other host answers noindex + canonical. Null when
+     * nothing may be indexed (path mode, or the installation indexes nothing).
+     */
     indexableHost: string | null;
+    /** The installation indexes nothing (PlatformConfig.seo.indexing false): every site is noindex. */
+    instanceNoindex: boolean;
 }
 
 /**
@@ -106,19 +114,27 @@ export interface SitePublicationAddress {
  * move between them - `siteDomain` will carry the site's own domain and take precedence over the
  * configured one; the callers do not change. Computed from the configuration and the validated slug,
  * never from a request's Host.
+ *
+ * `platformSeo.indexing` false (a staging instance): the address is still computed (canonical link,
+ * og:url) but no host may answer "index", so every response is noindex, robots.txt disallows
+ * everything and there is no sitemap.
  */
 export function sitePublicationAddress(input: {
     deployment: AddressableDeployment;
     publicSitesConfig: PublicSitesConfig;
+    /** PlatformConfig.seo, through resolvePlatformSeoSettings. */
+    platformSeo: PlatformSeoSettings;
     /** Reserved for per-site publication domains (not stored yet): the site's own domain. */
     siteDomain?: string | null;
 }): SitePublicationAddress {
+    const instanceNoindex = input.platformSeo.indexing === false;
     const config: PublicSitesConfig = input.siteDomain
         ? { ...input.publicSitesConfig, urlMode: "subdomain", publicDomain: input.siteDomain.trim().toLowerCase() }
         : input.publicSitesConfig;
-    if (config.urlMode !== "subdomain" || !config.publicDomain) return { canonicalUrl: null, indexableHost: null };
+    if (config.urlMode !== "subdomain" || !config.publicDomain) return { canonicalUrl: null, indexableHost: null, instanceNoindex };
     const canonicalUrl = safeSiteUrl(resolvePublicSiteUrl(input.deployment, config));
-    return { canonicalUrl, indexableHost: canonicalUrl ? new URL(canonicalUrl).hostname.toLowerCase() : null };
+    const indexableHost = canonicalUrl && !instanceNoindex ? new URL(canonicalUrl).hostname.toLowerCase() : null;
+    return { canonicalUrl, indexableHost, instanceNoindex };
 }
 
 /** The site's public address when it is absolute (subdomain mode, or path mode with a sites origin). */
@@ -277,7 +293,9 @@ export function computeSiteSeo(input: SiteSeoInput): SiteSeo {
 
     const canonical = input.canonical;
     const url = canonical ?? input.siteUrl;
-    const noindexReason: SiteSeoNoindexReason | null = overrides.indexable === false ? "owner" : canonical ? null : "no-publication-domain";
+    const noindexReason: SiteSeoNoindexReason | null = input.instanceNoindex ? "instance"
+        : overrides.indexable === false ? "owner"
+            : canonical ? null : "no-publication-domain";
     const indexable = noindexReason === null;
     const image = input.image?.url ? input.image : null;
     const schemaType = seoSchemaType(project.presetId);
