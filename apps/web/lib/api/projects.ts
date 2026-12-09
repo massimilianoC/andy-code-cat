@@ -18,6 +18,8 @@ export interface Project {
     totalCostEur?: number;
     /** Relative URL of the live published site, e.g. /p/{publishId}. Null if not published. */
     publishedUrl?: string | null;
+    /** The same site by path, in subdomain mode only (PUBLISHED_SITE_ADDRESSES.md); null otherwise. */
+    betaUrl?: string | null;
     /**
      * Snapshot ID of the active snapshot that has a ready Puppeteer thumbnail.
      * Present only after the background job completes. Used to build the thumbnail URL.

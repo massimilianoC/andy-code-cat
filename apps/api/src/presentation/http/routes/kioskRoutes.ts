@@ -12,8 +12,8 @@
  *   POST /v1/kiosks/:slug/runs                                 "Nuovo gioco" (editors and owner)
  *   GET|POST            /v1/users/me/kiosks                    the owner's kiosks
  *   GET|PATCH|DELETE    /v1/users/me/kiosks/:kioskId
- *   GET|POST            /v1/users/me/kiosk-editors             the owner's editors (all kiosks)
- *   PATCH|DELETE        /v1/users/me/kiosk-editors/:editorUserId
+ *   POST                /v1/users/me/kiosks/:kioskId/pending/:itemId/approve|reject
+ *                                                              the approval queue of guest creations
  *
  * The score route is the anonymous form-submit stack (publishedFormSubmitRoutes.ts) applied to one
  * number: rate limits per IP and per kiosk before any work, JSON only, Origin of the app, a 2 KB
@@ -29,20 +29,17 @@ import express, { Router, type NextFunction, type Request, type Response } from 
 import rateLimit from "express-rate-limit";
 import {
     KIOSK_SCORE_MAX_BYTES,
-    addKioskEditorSchema,
     createKioskSchema,
     kioskCreateRunSchema,
     kioskScoreSubmitSchema,
     kioskSlugSchema,
     listLeaderboardQuerySchema,
-    updateKioskEditorSchema,
-    updateKioskSchema,
+    kioskOwnerUpdateSchema,
     type KioskErrorCode,
 } from "@andy-code-cat/contracts";
 import { env } from "../../../config";
 import { KioskEditorRuns } from "../../../application/kiosk/KioskEditorRuns";
 import { KioskScores } from "../../../application/kiosk/KioskScores";
-import { ManageKioskEditors } from "../../../application/kiosk/ManageKioskEditors";
 import { ManageKiosks } from "../../../application/kiosk/ManageKiosks";
 import { ReadPublicKiosk } from "../../../application/kiosk/ReadPublicKiosk";
 import { ManageLeaderboard } from "../../../application/leaderboard/ManageLeaderboard";
@@ -295,10 +292,8 @@ export function createKioskRoutes(): Router {
     const kiosks = new MongoKioskRepository();
     const editors = new MongoKioskEditorRepository();
     const projects = new MongoProjectRepository();
-    const users = new MongoUserRepository();
     const guides = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
     const manageKiosks = new ManageKiosks({ kiosks, projects, guides });
-    const manageEditors = new ManageKioskEditors({ editors, users });
     const editorRuns = new KioskEditorRuns({
         kiosks,
         editors,
@@ -367,7 +362,7 @@ export function createKioskRoutes(): Router {
 
     router.patch("/users/me/kiosks/:kioskId", writeLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
         try {
-            res.json({ kiosk: await manageKiosks.update(String(req.params.kioskId), req.auth!.userId, updateKioskSchema.parse(req.body)) });
+            res.json({ kiosk: await manageKiosks.update(String(req.params.kioskId), req.auth!.userId, kioskOwnerUpdateSchema.parse(req.body)) });
         } catch (error) {
             next(error);
         }
@@ -382,39 +377,22 @@ export function createKioskRoutes(): Router {
         }
     });
 
-    // ── The owner's editors (one list for all the owner's kiosks, §10.2) ───────────────────────
-    router.get("/users/me/kiosk-editors", readLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
+    // ── The approval queue (KIOSK_MODE.md §12.8) ─────────────────────────────────────────────
+    // A malformed project id names nothing waiting: the same 404 as an id that is not queued.
+    const approval = (action: "approvePending" | "rejectPending") => async (req: RequestWithContext, res: Response, next: NextFunction) => {
         try {
-            res.json({ editors: await manageEditors.list(req.auth!.userId) });
+            const projectId = String(req.params.itemId);
+            if (!PROJECT_ID_RE.test(projectId)) {
+                res.status(404).json({ error: "Not waiting for approval in this kiosk", code: "KIOSK_PENDING_NOT_FOUND" });
+                return;
+            }
+            res.json({ kiosk: await manageKiosks[action](String(req.params.kioskId), req.auth!.userId, projectId) });
         } catch (error) {
             next(error);
         }
-    });
-
-    router.post("/users/me/kiosk-editors", writeLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
-        try {
-            res.status(201).json({ editor: await manageEditors.add(req.auth!.userId, addKioskEditorSchema.parse(req.body)) });
-        } catch (error) {
-            next(error);
-        }
-    });
-
-    router.patch("/users/me/kiosk-editors/:editorUserId", writeLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
-        try {
-            res.json({ editor: await manageEditors.update(req.auth!.userId, String(req.params.editorUserId), updateKioskEditorSchema.parse(req.body)) });
-        } catch (error) {
-            next(error);
-        }
-    });
-
-    router.delete("/users/me/kiosk-editors/:editorUserId", writeLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
-        try {
-            await manageEditors.remove(req.auth!.userId, String(req.params.editorUserId));
-            res.status(204).end();
-        } catch (error) {
-            next(error);
-        }
-    });
+    };
+    router.post("/users/me/kiosks/:kioskId/pending/:itemId/approve", writeLimiter, authMiddleware, approval("approvePending"));
+    router.post("/users/me/kiosks/:kioskId/pending/:itemId/reject", writeLimiter, authMiddleware, approval("rejectPending"));
 
     return router;
 }

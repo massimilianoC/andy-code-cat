@@ -6,11 +6,12 @@
  */
 import {
     DEFAULT_KIOSK_TITLE,
+    KIOSK_MAX_ITEMS,
     KIOSK_MAX_PER_OWNER,
     kioskPath,
     type CreateKioskInput,
     type KioskDto,
-    type UpdateKioskInput,
+    type KioskOwnerUpdateInput,
 } from "@andy-code-cat/contracts";
 import type { Kiosk } from "../../domain/entities/Kiosk";
 import type { KioskRepository } from "../../domain/repositories/KioskRepository";
@@ -75,7 +76,7 @@ export class ManageKiosks {
         return toKioskDto(await this.deps.kiosks.create({ ownerUserId, slug: input.slug, title: input.title }));
     }
 
-    async update(kioskId: string, ownerUserId: string, input: UpdateKioskInput): Promise<KioskDto> {
+    async update(kioskId: string, ownerUserId: string, input: KioskOwnerUpdateInput): Promise<KioskDto> {
         const current = await this.deps.kiosks.findByIdForOwner(kioskId, ownerUserId);
         if (!current) throw kioskNotFound();
         if (input.itemIds) {
@@ -111,4 +112,36 @@ export class ManageKiosks {
         // Items are the owner's projects and stay; only the shelf goes (§3 "Delete").
         if (!(await this.deps.kiosks.deleteById(kioskId, ownerUserId))) throw kioskNotFound();
     }
+
+    // ── Approval queue (KIOSK_MODE.md §12.8, publish mode "La approvo io") ─────────────────────
+
+    /**
+     * A guest creation leaves the queue for the end of the shelf. The project is resolved against
+     * the owner's live projects first: a deleted one is refused, never put on the shelf.
+     */
+    async approvePending(kioskId: string, ownerUserId: string, projectId: string): Promise<KioskDto> {
+        const kiosk = await this.deps.kiosks.findByIdForOwner(kioskId, ownerUserId);
+        if (!kiosk) throw kioskNotFound();
+        if (!kiosk.pendingItemIds.includes(projectId)) throw pendingNotFound(projectId);
+        if (!(await this.deps.projects.findByIdForUser(projectId, ownerUserId))) {
+            throw new HttpError("The creation is no longer one of your projects", { statusCode: 400, code: "KIOSK_ITEM_INVALID", details: { projectId } });
+        }
+        const outcome = await this.deps.kiosks.approvePending(kioskId, ownerUserId, projectId, KIOSK_MAX_ITEMS);
+        if (outcome === "notPending") throw pendingNotFound(projectId);
+        if (outcome === "shelfFull") {
+            throw new HttpError(`The shelf holds at most ${KIOSK_MAX_ITEMS} items`, { statusCode: 409, code: "KIOSK_SHELF_FULL", details: { max: KIOSK_MAX_ITEMS } });
+        }
+        return this.get(kioskId, ownerUserId);
+    }
+
+    /** A guest creation leaves the queue; the project stays among the owner's projects. */
+    async rejectPending(kioskId: string, ownerUserId: string, projectId: string): Promise<KioskDto> {
+        if (!(await this.deps.kiosks.findByIdForOwner(kioskId, ownerUserId))) throw kioskNotFound();
+        if (!(await this.deps.kiosks.rejectPending(kioskId, ownerUserId, projectId))) throw pendingNotFound(projectId);
+        return this.get(kioskId, ownerUserId);
+    }
+}
+
+function pendingNotFound(projectId: string): HttpError {
+    return new HttpError("Not waiting for approval in this kiosk", { statusCode: 404, code: "KIOSK_PENDING_NOT_FOUND", details: { projectId } });
 }

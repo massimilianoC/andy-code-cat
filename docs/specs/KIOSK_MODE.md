@@ -354,6 +354,56 @@ owner.
     initials are remembered on the device (shared kiosk screens show recent players); no attract loop
     or idle reset; the owner's colours theme the shell only; adding an editor tells the owner whether
     an e-mail has an account (`KIOSK_EDITOR_ACCOUNT_NOT_FOUND`), behind auth and the write limiter.
+- **K1 entry points and K2 Kiosk Hub, owner side** (`feat/kiosk-owner-hub`, 2026-12-09), §12.6:
+  - **Arcade ▾** (`components/shell/ArcadeMenu.tsx`, in `AppBar`): "Arcade" opens `/arcade` as
+    before; the arrow lists Arcade, the 5 most recently updated other kiosks (`arcadeMenuEntries`),
+    *Nuovo kiosk*, *Tutti i kiosk*. A row opens that kiosk's Hub; ↗ opens `/arcade` (default kiosk) or
+    `/k/{slug}` in a new tab, disabled for a paused kiosk or one without an address
+    (`kioskLaunchHref`). On the dashboard the Hub opens in place; elsewhere the bar goes to
+    `/dashboard?tab=kiosks&kiosk={id|new}`. Menu items are keyboard reachable (↗ is its own item).
+  - **Dashboard Kiosk tab** between Template and Consumi (`components/kiosk/KioskTab.tsx`,
+    `KioskCard.tsx`): cards in the project card's language and height (4:3, `auto-rows-fr`, title and
+    meta one line each, signals — approvals waiting, access — in a fixed slot), Arcade first, a
+    *Nuovo kiosk* placeholder (title + address, then the Hub opens). Hover: QR ▾ (only with an
+    address) and *Apri come ospite*. `/dashboard/kiosks` redirects to the tab; the account-menu entry
+    is gone.
+  - **QR ▾** (`components/shell/QrCodeMenu.tsx`, replaces `KioskQrCode`): public address, beta
+    address when there is one, as SVG; copy the public link. On kiosk cards, in the Hub's Info and on
+    every published project card. The project list now carries `betaUrl` (`resolveBetaSiteUrl`,
+    additive).
+  - **Kiosk Hub** (`components/kiosk/KioskHubDialog.tsx`): `ProjectHubDialog`/`ProjectHub` take a
+    `sections` prop (sidebar rows + panels); without it the project's sections are unchanged.
+    Sections: **Info** (name; address set, change, remove with `slug: null` — Arcade is published by
+    giving it one; status; guide project with the G2 candidates; link and QR; delete, not for Arcade),
+    **Esperienza** (view, guest view switch, card fields, the six function switches), **Progetti**
+    (shelf source; manual shelf add / remove / ▲ ▼; *tutti i miei giochi* shown read-only),
+    **Accesso** (*Solo io* / *Anche gli ospiti*, *La approvo io* / *Subito*, monthly creations, spending
+    cap, the approval queue with the pending projects' name and picture read from the owner's
+    projects), **Crea** (button text and the `create` switch; library Giochi / Siti / Presentazioni;
+    the reel editor; *torna all'originale*; the `surprise` switch). Settings controls are shared:
+    `components/hub-v2/HubControls.tsx`.
+  - **Not shown for kiosks yet:** Brief e stile, Analytics, Costi, Media. The project routes' sandbox
+    answers 403 for a kiosk project by design (`projectKinds.ts`), so those sections need their own
+    kiosk-aware reads first.
+  - **Generator library** (`apps/web/lib/generators/library.ts`, `slides.ts`): Giochi =
+    `ARCADE_GENERATOR`, Siti = `SITE_GENERATOR`, Presentazioni = `SLIDES_GENERATOR` (format row
+    `slideshow` / `keynote`, then topic, audience, length, style). Picking one saves a copy in
+    `settings.generator`. The reel editor (`reelEditor.ts`) always recomposes the copy from the
+    original: a reel off leaves the copy and its sentences leave the template lines (the rest of a
+    line stays); the format reel stays on; at most `KIOSK_MAX_REELS_ON` reels on; one option at least;
+    a locked option stays on. A copy whose id is not in the library cannot be edited (none exist yet).
+  - **Approval API:** `POST /v1/users/me/kiosks/:kioskId/pending/:itemId/approve` (`:itemId`, not `:projectId`: that name marks the project-sandboxed routes, `projectPathScope.e2e`) moves the id from
+    `pendingItemIds` to the end of `itemIds` in one conditional write (`$pull` + `$addToSet`, only
+    while queued and below `KIOSK_MAX_ITEMS`: `KIOSK_SHELF_FULL` 409); the project must still be a live
+    project of the owner (`KIOSK_ITEM_INVALID` 400). `…/reject` only takes it off the queue. Unknown or
+    not queued: `KIOSK_PENDING_NOT_FOUND` 404. Repository methods in the "Approval (owner side)" block.
+  - **Editor grants retired (owner side):** the editors UI, `/v1/users/me/kiosk-editors*` and
+    `ManageKioskEditors` are removed; the `kiosk_editors` data is untouched and still read by
+    `KioskEditorRuns` until the guest side replaces it.
+  - **Tests:** contracts `kioskOwnerHub.contract.test.ts`; api `kioskOwnerHub.e2e.test.ts` (approve,
+    reject, ownership, shelf limit, address removal and Arcade's address, generator validation,
+    `betaUrl`); web `library.test.ts` (library, slides, reel editor) and `kioskHub.test.ts` (menu
+    order, launch links, shelf source, links to the Hub).
 
 ## 12. Kiosk Hub and one experience (owner, 2026-12-09) — proposal
 
@@ -516,12 +566,17 @@ Findings:
     with `--apply`, in the API container right after the deploy (owner's OK: it writes production);
     until then the old kiosk is not visible. The `kiosks` collection stays, unread;
   - Arcade as the default kiosk project (`isDefault`, automatic shelf);
-  - the access switch replaces editor grants;
-  - Arcade ▾ menu and dashboard Kiosk tab;
-  - QR ▾ (public or beta) on every published project card and kiosk card.
+  - the access switch replaces editor grants (owner side done in `feat/kiosk-owner-hub`: grant routes
+    and UI removed);
+  - **done (`feat/kiosk-owner-hub`, §11):** Arcade ▾ menu and dashboard Kiosk tab;
+  - **done (`feat/kiosk-owner-hub`, §11):** QR ▾ (public or beta) on every published project card and
+    kiosk card.
 - **K2 — Kiosk Hub:** the sections list in the Hub, the kiosk sections (Esperienza, Progetti, Accesso,
   Crea), with the project sections reused. Crea: button text, generator library (Giochi =
   `arcade-default`, Siti, Presentazioni), the kiosk's copy, the reel editor (≤ 6 on, options on/off).
+  **Done (`feat/kiosk-owner-hub`, §11)** with the owner's approval queue, except the project sections
+  (Brief e stile, Analytics, Costi, Media): not shown for kiosks in this iteration, their routes
+  answer 403 for a kiosk project by design.
 - **K3 — guest views:** today's Arcade view fed by the kiosk shelf and functions, look unchanged;
   the Libreria view with card fields and controller navigation; the optional view switch; `/arcade`
   stays the default kiosk's Arcade view plus the owner's controls. The reels component extracted

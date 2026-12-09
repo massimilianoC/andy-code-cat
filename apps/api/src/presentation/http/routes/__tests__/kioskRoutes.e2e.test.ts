@@ -7,7 +7,7 @@
  *   published version's profile, nothing for a paused kiosk or a blocked owner.
  * - Published pages may be framed by the app origins and nobody else.
  * - Guest scores: the form-submit protections, the owner's scope, the IP stored only hashed.
- * - Editors: added by the e-mail of an existing account, one list for all the owner's kiosks.
+ * - Editors: grants written before their retirement still give the role on the kiosk.
  */
 import fs from "fs";
 import os from "os";
@@ -359,21 +359,15 @@ describe("kiosks", () => {
     });
 
     describe("editors", () => {
-        it("adds an existing account by e-mail, never the owner, never twice, never an unknown one", async () => {
-            const added = await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "Editor@Example.test", monthlyCreations: 1, monthlyImprovements: 2 });
-            expect(added.status).toBe(201);
-            expect(added.body.editor).toMatchObject({ userId: editor.toHexString(), email: "editor@example.test", monthlyCreations: 1, monthlyImprovements: 2 });
-            expect(added.body.editor.usage).toMatchObject({ creations: 0, improvements: 0 });
-
-            expect((await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "editor@example.test", monthlyCreations: 1, monthlyImprovements: 1 })).body.code).toBe("KIOSK_EDITOR_EXISTS");
-            expect((await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "owner@example.test", monthlyCreations: 1, monthlyImprovements: 1 })).body.code).toBe("KIOSK_EDITOR_SELF");
-            expect((await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "nobody@example.test", monthlyCreations: 1, monthlyImprovements: 1 })).body.code).toBe("KIOSK_EDITOR_ACCOUNT_NOT_FOUND");
-            expect((await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "stranger@example.test", monthlyCreations: 101, monthlyImprovements: 1 })).status).toBe(400);
-
-            const updated = await request(app).patch(`/v1/users/me/kiosk-editors/${editor.toHexString()}`).set(auth(owner)).send({ monthlyCreations: 3, monthlyImprovements: 0 });
-            expect(updated.body.editor).toMatchObject({ monthlyCreations: 3, monthlyImprovements: 0 });
-            // Another owner sees none of them.
-            expect((await request(app).get("/v1/users/me/kiosk-editors").set(auth(stranger))).body.editors).toEqual([]);
+        it("has no owner routes for editor grants any more (KIOSK_MODE.md §12.1.9: retired)", async () => {
+            for (const res of [
+                await request(app).get("/v1/users/me/kiosk-editors").set(auth(owner)),
+                await request(app).post("/v1/users/me/kiosk-editors").set(auth(owner)).send({ email: "editor@example.test", monthlyCreations: 1, monthlyImprovements: 0 }),
+            ]) expect(res.status).toBeGreaterThanOrEqual(400);
+            expect(await (await db()).collection("kiosk_editors").countDocuments({})).toBe(0);
+            // Grants written before the retirement stay readable by the editors' runs (KioskEditorRuns).
+            const { MongoKioskEditorRepository } = await import("../../../../infra/repositories/MongoKioskEditorRepository");
+            await new MongoKioskEditorRepository().create({ ownerUserId: owner.toHexString(), editorUserId: editor.toHexString(), monthlyCreations: 3, monthlyImprovements: 0 });
         });
 
         it("tells each visitor their role on the kiosk", async () => {
@@ -389,13 +383,6 @@ describe("kiosks", () => {
             expect(res.status).toBe(403);
             expect(res.body.code).toBe("KIOSK_NOT_EDITOR");
             expect(await (await db()).collection("background_runs").countDocuments({})).toBe(0);
-        });
-
-        it("removes an editor", async () => {
-            const { MongoKioskEditorRepository } = await import("../../../../infra/repositories/MongoKioskEditorRepository");
-            await new MongoKioskEditorRepository().create({ ownerUserId: owner.toHexString(), editorUserId: stranger.toHexString(), monthlyCreations: 1, monthlyImprovements: 1 });
-            expect((await request(app).delete(`/v1/users/me/kiosk-editors/${stranger.toHexString()}`).set(auth(owner))).status).toBe(204);
-            expect((await request(app).delete(`/v1/users/me/kiosk-editors/${stranger.toHexString()}`).set(auth(owner))).status).toBe(404);
         });
     });
 

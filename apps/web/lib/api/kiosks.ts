@@ -1,20 +1,17 @@
 /**
  * Kiosks (docs/specs/KIOSK_MODE.md §5): the public shelf and scores, the signed-in visitor's role
- * and runs, the owner's kiosks and editors.
+ * and runs, the owner's kiosks and their approval queue (the Kiosk Hub, §12).
  */
 import type {
-    AddKioskEditorInput,
     CreateKioskInput,
     KioskCreateRunInput,
     KioskDto,
-    KioskEditorDto,
+    KioskOwnerUpdateInput,
     KioskPublicDto,
     KioskRunDto,
     KioskViewerDto,
     LeaderboardEntryDto,
     LeaderboardSubmitResultDto,
-    UpdateKioskEditorInput,
-    UpdateKioskInput,
 } from "@andy-code-cat/contracts";
 import { call, getApiBaseUrl } from "./call";
 
@@ -72,7 +69,7 @@ export function createKiosk(token: string, input: CreateKioskInput) {
     return call<{ kiosk: KioskDto }>("POST", "/v1/users/me/kiosks", input, bearer(token));
 }
 
-export function updateKiosk(token: string, kioskId: string, input: UpdateKioskInput) {
+export function updateKiosk(token: string, kioskId: string, input: KioskOwnerUpdateInput) {
     return call<{ kiosk: KioskDto }>("PATCH", `/v1/users/me/kiosks/${encodeURIComponent(kioskId)}`, input, bearer(token));
 }
 
@@ -80,18 +77,12 @@ export function deleteKiosk(token: string, kioskId: string) {
     return call<void>("DELETE", `/v1/users/me/kiosks/${encodeURIComponent(kioskId)}`, undefined, bearer(token));
 }
 
-export function listKioskEditors(token: string) {
-    return call<{ editors: KioskEditorDto[] }>("GET", "/v1/users/me/kiosk-editors", undefined, bearer(token));
-}
-
-export function addKioskEditor(token: string, input: AddKioskEditorInput) {
-    return call<{ editor: KioskEditorDto }>("POST", "/v1/users/me/kiosk-editors", input, bearer(token));
-}
-
-export function updateKioskEditor(token: string, editorUserId: string, input: UpdateKioskEditorInput) {
-    return call<{ editor: KioskEditorDto }>("PATCH", `/v1/users/me/kiosk-editors/${encodeURIComponent(editorUserId)}`, input, bearer(token));
-}
-
-export function removeKioskEditor(token: string, editorUserId: string) {
-    return call<void>("DELETE", `/v1/users/me/kiosk-editors/${encodeURIComponent(editorUserId)}`, undefined, bearer(token));
+/** A guest creation waiting for approval goes to the end of the shelf, or off the queue. */
+export function decidePendingItem(token: string, kioskId: string, projectId: string, decision: "approve" | "reject") {
+    return call<{ kiosk: KioskDto }>(
+        "POST",
+        `/v1/users/me/kiosks/${encodeURIComponent(kioskId)}/pending/${encodeURIComponent(projectId)}/${decision}`,
+        undefined,
+        bearer(token),
+    );
 }
