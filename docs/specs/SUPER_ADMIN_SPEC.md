@@ -101,6 +101,7 @@ Default limits for every new user (set via `PlatformConfig.defaultUserLimits`):
 all caps are `-1` (unlimited) and plan is `"unlimited"` unless overridden by the operator.
 
 > **Note:** Limits are stored and exposed in the API but are **not yet enforced** in business logic.
+> Plans, their enforcement and payments are now specified in [SERVICE_PLANS_AND_PAYMENTS.md](SERVICE_PLANS_AND_PAYMENTS.md).
 > Enforcement hooks will be added in a future billing milestone.
 > The data model is intentionally forward-compatible.
 
