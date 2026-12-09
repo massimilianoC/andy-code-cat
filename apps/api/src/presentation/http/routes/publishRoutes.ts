@@ -29,7 +29,9 @@ import { UnpublishProject } from "../../../application/use-cases/UnpublishProjec
 import { GetSiteDeployment } from "../../../application/use-cases/GetSiteDeployment";
 import { publishProjectSchema, customSlugSchema, classifySlugFormat, isPublicSiteSlug, siteEventSchema } from "@andy-code-cat/contracts";
 import { publishedFrameAncestors } from "../../../application/publish/publishedFraming";
-import { appHostnames, decideSiteRequest, resolveBetaSiteUrl, resolvePublicSitesConfig, resolvePublicSiteUrl, subdomainSiteLabel } from "../../../application/publish/publicSiteAddress";
+import { appHostnames, decideSiteRequest, kioskHostRedirect, resolveBetaSiteUrl, resolvePublicSitesConfig, resolvePublicSiteUrl, subdomainSiteLabel } from "../../../application/publish/publicSiteAddress";
+import { appHttpsOrigin } from "../../../application/forms/defaultFormSettings";
+import { composeReadPublicKiosk } from "../../../composition/composeKiosk";
 import { env } from "../../../config";
 import { formSubmissionLimits } from "../../../composition/formSubmissionLimits";
 import { siteLegalFactsOf } from "../../../application/legal/siteLegalFacts";
@@ -624,6 +626,11 @@ export function createPublishRoutes() {
     // A slug-shaped segment with no live deployment is a 404 here: the namespace is the sites'.
     // The web app forwards the same paths here (apps/web/middleware.ts), so `/{slug}/` works on
     // the web origin and on the API origin alike.
+    /** The app's https origin (CORS_ORIGIN), where a kiosk's third-level address leads. */
+    const APP_HTTPS_ORIGIN = appHttpsOrigin(env.CORS_ORIGIN);
+    let kioskReader: ReturnType<typeof composeReadPublicKiosk> | null = null;
+    const kioskRead = () => (kioskReader ??= composeReadPublicKiosk());
+
     async function liveDeploymentForSlug(slug: string): Promise<SiteDeployment | null> {
         return deploymentRepository.findLiveByCustomSlug(slug);
     }
@@ -631,10 +638,21 @@ export function createPublishRoutes() {
     siteRouter.get(["/", "/:file", "/data/:file"], asyncHandler<{ file?: string }>(async (req, res, next) => {
         const host = (req.hostname ?? "").toLowerCase();
         if (!host.includes(".") || APP_HOSTS.includes(host)) return next();
-        const label = subdomainSiteLabel(host, await publicSites());
+        const config = await publicSites();
+        const label = subdomainSiteLabel(host, config);
         if (!label) return next();
         const deployment = await siteForLabel(label);
         if (!deployment) {
+            // A kiosk's third-level address (KIOSK_MODE.md §6 step B): the slug namespace is shared,
+            // so a label no site holds may be an active kiosk's. Its root leads to the kiosk page on
+            // the app origin; nothing else is answered on that host.
+            const kioskSlug = req.path === "/" && isPublicSiteSlug(label) ? (await kioskRead().kiosk(label))?.slug ?? null : null;
+            const location = kioskHostRedirect({ label, kioskSlug, path: req.path, config, appOrigin: APP_HTTPS_ORIGIN });
+            if (location) {
+                res.setHeader("Cache-Control", "no-store");
+                res.redirect(302, location);
+                return;
+            }
             res.status(404).send("Not found");
             return;
         }

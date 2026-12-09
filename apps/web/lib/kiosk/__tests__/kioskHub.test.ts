@@ -6,7 +6,7 @@ import {
 
 const kiosk = (id: string, patch: Partial<KioskDto> = {}): KioskDto => ({
     id, slug: id, isDefault: false, settings: DEFAULT_KIOSK_SETTINGS, title: id, status: "active", skin: "console", brand: "owner",
-    itemIds: [], pendingItemIds: [], guideProjectId: null, path: `/k/${id}`, createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z",
+    itemIds: [], pendingItemIds: [], guideProjectId: null, path: `/k/${id}`, publicUrl: null, createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z",
     ...patch,
 });
 

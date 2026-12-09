@@ -8,14 +8,16 @@ import type { Project } from "@/lib/api/projects";
 import { Button } from "@/components/ui/button";
 import { QrCodeMenu } from "@/components/shell/QrCodeMenu";
 import { relativeTime } from "@/components/dashboard-v2/format";
-import { kioskLaunchHref, kioskReach, kioskShelfIds } from "@/lib/kiosk/kioskHub";
+import { kioskLaunchHref, kioskReach, kioskShareLinks, kioskShelfIds } from "@/lib/kiosk/kioskHub";
 import { cn } from "@/lib/utils";
 import { KioskProjectThumb } from "./KioskProjectThumb";
 
-/** The kiosk's public link, absolute on this origin (for the QR code and to copy). */
-export function kioskPublicLink(kiosk: Pick<KioskDto, "path">): string | null {
-    if (!kiosk.path) return null;
-    return typeof window === "undefined" ? kiosk.path : `${window.location.origin}${kiosk.path}`;
+/**
+ * The kiosk's links for the QR code and to copy: the third-level address when there is one, else
+ * `/k/{slug}` absolute on this origin; `app` is `/k/{slug}` when it is the second link.
+ */
+export function kioskPublicLinks(kiosk: Pick<KioskDto, "path" | "publicUrl">): { primary: string; app: string | null } | null {
+    return kioskShareLinks(kiosk, typeof window === "undefined" ? "" : window.location.origin);
 }
 
 const CARD = "group relative aspect-[4/3] overflow-hidden rounded-xl border border-solid border-border-strong bg-card transition-colors hover:border-primary/60";
@@ -33,7 +35,7 @@ export function KioskCard({ kiosk, projects, onOpen }: { kiosk: KioskDto; projec
         return kioskShelfIds(kiosk, projects).map((id) => byId.get(id)).filter((project): project is Project => Boolean(project));
     }, [kiosk, projects]);
     const launch = kioskLaunchHref(kiosk);
-    const link = kioskPublicLink(kiosk);
+    const links = kioskPublicLinks(kiosk);
     // "Online" only when guests can open it: Arcade without an address is the owner's own.
     const reach = kioskReach(kiosk);
     const meta = [
@@ -84,7 +86,7 @@ export function KioskCard({ kiosk, projects, onOpen }: { kiosk: KioskDto; projec
 
             {/* Quick actions on hover */}
             <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-                {link ? <QrCodeMenu publicUrl={link} fileName={`kiosk-${kiosk.slug}`} /> : null}
+                {links ? <QrCodeMenu publicUrl={links.primary} betaUrl={links.app} betaLabel={t("kioskHub.qr.app")} fileName={`kiosk-${kiosk.slug}`} /> : null}
                 <Button
                     type="button"
                     size="icon-sm"

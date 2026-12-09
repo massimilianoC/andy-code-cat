@@ -15,7 +15,7 @@ import { GENERATOR_EXTRA_MAX_CHARS, GENERATOR_MAX_WHEELS, generatorConfigSchema,
  * - Owner: the kiosk's creator; everything.
  *
  * The slug shares one namespace with published-site slugs (§10.3): one slug is either a site or a
- * kiosk, so a third-level address can come later without a migration.
+ * kiosk, so the same name is the kiosk's third-level address in subdomain mode (§6 step B).
  */
 
 export const KIOSK_TITLE_MAX_CHARS = 80;
@@ -61,6 +61,30 @@ export const KIOSK_GUEST_MONTHLY_MAX = 500;
 export const KIOSK_SPEND_CAP_MAX_EUR = 1000;
 export const KIOSK_CREATE_LABEL_MAX_CHARS = 40;
 
+/**
+ * Totem mode (KIOSK_MODE.md §6 step B): the kiosk runs unattended on a physical screen. Off by
+ * default; a kiosk stored before it existed reads as off (kioskSettingsOf).
+ */
+export const KIOSK_TOTEM_ATTRACT_MIN_SEC = 15;
+export const KIOSK_TOTEM_ATTRACT_MAX_SEC = 600;
+export const KIOSK_TOTEM_RESET_MIN_MIN = 1;
+export const KIOSK_TOTEM_RESET_MAX_MIN = 30;
+/** Seconds of the visible countdown before an idle reset; any input cancels it. */
+export const KIOSK_TOTEM_RESET_COUNTDOWN_SEC = 10;
+
+export const kioskTotemSchema = z.object({
+    enabled: z.boolean(),
+    /** On the shelf with no input for this long, the attract screen starts. */
+    attractAfterSec: z.number().int().min(KIOSK_TOTEM_ATTRACT_MIN_SEC).max(KIOSK_TOTEM_ATTRACT_MAX_SEC),
+    /** In a game, a dialog or a sheet with no input for this long, everything closes (after a countdown). */
+    resetAfterMin: z.number().int().min(KIOSK_TOTEM_RESET_MIN_MIN).max(KIOSK_TOTEM_RESET_MAX_MIN),
+    /** Keep the screen on (Screen Wake Lock) while the kiosk is open. */
+    wakeLock: z.boolean(),
+}).strict();
+export type KioskTotemSettings = z.infer<typeof kioskTotemSchema>;
+
+export const DEFAULT_KIOSK_TOTEM: KioskTotemSettings = { enabled: false, attractAfterSec: 60, resetAfterMin: 3, wakeLock: true };
+
 function uniqueEnumList<const T extends readonly [string, ...string[]]>(values: T) {
     return z.array(z.enum(values)).max(values.length).refine((list) => new Set(list).size === list.length, "Duplicate values");
 }
@@ -84,6 +108,8 @@ export const kioskSettingsSchema = z.object({
     generator: generatorConfigSchema
         .refine((config) => config.wheels.length <= KIOSK_MAX_REELS_ON, `At most ${KIOSK_MAX_REELS_ON} reels`)
         .nullable(),
+    /** Totem mode: attract loop, idle reset, wake lock (§6 step B). */
+    totem: kioskTotemSchema,
 }).strict();
 export type KioskSettings = z.infer<typeof kioskSettingsSchema>;
 
@@ -103,6 +129,7 @@ export const DEFAULT_KIOSK_SETTINGS: KioskSettings = {
     guestMonthlySpendCapEur: 10,
     createLabel: "",
     generator: null,
+    totem: { ...DEFAULT_KIOSK_TOTEM },
 };
 
 /** Arcade, the account's default kiosk (§12.8): every function on, every game of the owner. */
@@ -251,9 +278,17 @@ export interface KioskGuestRunStateDto {
     title?: string;
 }
 
-/** Path of a kiosk on the app origin. The third-level address comes later (§6 step B). */
+/**
+ * Path of a kiosk on the app origin. In subdomain mode a kiosk also has a third-level address
+ * (`KioskDto.publicUrl`, §6 step B), which leads here.
+ */
 export function kioskPath(slug: string): string {
     return `/k/${slug}`;
+}
+
+/** The kiosk's web app manifest (PWA, §6 step B), on the app origin next to the page. */
+export function kioskManifestPath(slug: string): string {
+    return `/k/${slug}/manifest.webmanifest`;
 }
 
 const projectIdSchema = z.string().regex(/^[a-f0-9]{24}$/, "Invalid project id");
@@ -380,6 +415,11 @@ export interface KioskDto {
     guideProjectId: string | null;
     /** `/k/{slug}` on the app origin; null without a slug. */
     path: string | null;
+    /**
+     * The third-level address `https://{slug}.{publicDomain}` (subdomain mode, §6 step B), which
+     * leads to `path`; null in path mode, without a slug, or when the installation cannot offer it.
+     */
+    publicUrl: string | null;
     createdAt: string;
     updatedAt: string;
 }
@@ -430,6 +470,8 @@ export interface KioskExperienceDto {
     guestCanCreate: boolean;
     /** The kiosk's generator for the composer and Sorprendimi; null = the library default. */
     generator: GeneratorConfig | null;
+    /** Totem mode (attract loop, idle reset, wake lock); `enabled: false` = an ordinary page. */
+    totem: KioskTotemSettings;
 }
 
 export interface KioskPublicDto {

@@ -127,7 +127,7 @@ describe("the kiosk dictionary", () => {
     it("has every kiosk key the code names, in both languages, and none of the retired editors' screens", () => {
         const named = new Set<string>();
         for (const file of ["app", "components", "lib"].flatMap((dir) => sources(path.join(webRoot, dir)))) {
-            for (const match of readFileSync(file, "utf8").matchAll(/["'`](kiosk(?:Hub|Guest)?\.[A-Za-z0-9_.]+[A-Za-z0-9_])["'`]/g)) named.add(match[1]!);
+            for (const match of readFileSync(file, "utf8").matchAll(/["'`](kiosk(?:Hub|Guest|Totem)?\.[A-Za-z0-9_.]+[A-Za-z0-9_])["'`]/g)) named.add(match[1]!);
         }
         expect(named.size).toBeGreaterThan(50);
         for (const lang of ["it", "en"]) {

@@ -15,6 +15,7 @@ const experience = (over: Partial<KioskExperienceDto> = {}): KioskExperienceDto 
     createLabel: "",
     guestCanCreate: false,
     generator: null,
+    totem: { enabled: false, attractAfterSec: 60, resetAfterMin: 3, wakeLock: true },
     ...over,
 });
 

@@ -3584,7 +3584,8 @@
       "short": "QR",
       "public": "Indirizzo pubblico",
       "beta": "Indirizzo beta",
-      "copy": "Copia link pubblico"
+      "copy": "Copia link pubblico",
+      "app": "Indirizzo nell'app (/k/)"
     },
     "nav": {
       "group": "Kiosk",
@@ -3612,6 +3613,9 @@
       "link": "Link",
       "copy": "Copia",
       "qrHint": "Da stampare vicino allo schermo.",
+      "thirdLevelHint": "Indirizzo di terzo livello, come i siti pubblicati: porta al kiosk.",
+      "appLink": "Nell'app",
+      "appLinkHint": "Lo stesso kiosk sull'indirizzo dell'app; funziona sempre.",
       "danger": "Elimina",
       "delete": "Elimina kiosk",
       "deleteHint": "I progetti restano tuoi: spariscono solo lo scaffale e l'indirizzo.",
@@ -3626,6 +3630,20 @@
       "fieldsHint": "copertina e titolo ci sono sempre",
       "functions": "Funzioni",
       "functionsHint": "i pezzi di Arcade, accesi o spenti per questo kiosk"
+    },
+    "totem": {
+      "title": "Modalità totem",
+      "hint": "per uno schermo in fiera o in negozio, senza nessuno accanto",
+      "enabled": "Totem",
+      "enabledHint": "Schermata di richiamo quando nessuno gioca, ritorno allo scaffale dopo una pausa, pulsante schermo intero.",
+      "attract": "Schermata di richiamo dopo",
+      "attractHint": "Sullo scaffale senza tocchi né tasti per questo tempo, scorrono copertine e titoli.",
+      "reset": "Torna allo scaffale dopo",
+      "resetHint": "In un gioco o in una finestra senza tocchi né tasti, dopo un conto alla rovescia si chiude tutto. Il testo non inviato si perde.",
+      "seconds": "sec",
+      "minutes": "min",
+      "wakeLock": "Schermo sempre acceso",
+      "wakeLockHint": "Chiede al dispositivo di non spegnere lo schermo mentre il kiosk è aperto."
     },
     "fields": {
       "cover": "Copertina",
@@ -3794,6 +3812,17 @@
     "create": "Crea",
     "description": "Scrivi un’idea o lancia i dadi, poi scegli le caratteristiche.",
     "open": "Componi con i dadi"
+  },
+  "kioskTotem": {
+    "attractHint": "Tocca o premi un tasto per giocare",
+    "idleTitle": "C'è ancora qualcuno?",
+    "idleBody": "Tra {{seconds}} secondi si torna allo scaffale.",
+    "idleContinue": "Continua",
+    "fullscreen": "Schermo intero",
+    "exitFullscreen": "Esci da schermo intero",
+    "installHint": "Per un totem installa il kiosk come app (menu del browser → Installa app o Aggiungi a schermata Home): si apre a schermo intero.",
+    "installPrompt": "Installa il kiosk come app: si apre a schermo intero.",
+    "install": "Installa"
   },
   "kioskGuest": {
     "createDefault": "Crea nuovo",

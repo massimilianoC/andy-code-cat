@@ -18,6 +18,17 @@ export function arcadeMenuEntries(kiosks: readonly KioskDto[], recent = ARCADE_M
 }
 
 /**
+ * The links to share a kiosk (QR ▾, the Hub's Info): the third-level address `{slug}.{sites host}`
+ * when the installation gives one (subdomain mode, KIOSK_MODE.md §6 step B), with the app's
+ * `/k/{slug}` as the second link; otherwise `/k/{slug}` alone. Absolute on `origin`.
+ */
+export function kioskShareLinks(kiosk: Pick<KioskDto, "path" | "publicUrl">, origin: string): { primary: string; app: string | null } | null {
+    if (!kiosk.path) return null;
+    const app = `${origin}${kiosk.path}`;
+    return kiosk.publicUrl ? { primary: kiosk.publicUrl, app } : { primary: app, app: null };
+}
+
+/**
  * Where ↗ starts a kiosk in a new tab: Arcade (the default kiosk) at `/arcade`, as the app bar's
  * Arcade button; any other at its address. None for a paused kiosk or one without an address.
  */

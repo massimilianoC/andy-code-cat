@@ -94,6 +94,9 @@ credential in the visitor's browser require ([Project Data Store](../specs/PROJE
   that keeps its own allow-list of site paths in front of the API must forward both.
   Path addresses of any site (`/p/{id}/`, `/{slug}/`) and `/v1` answer 404 (`siteHostGate` in
   `publishRoutes.ts`, `decideSiteRequest`). An app host is never treated as a site host.
+- Kiosks share the slug namespace with sites: a label that no site holds but an active kiosk does
+  answers `GET /` with a redirect to `/k/{slug}` on the app's https origin, and nothing else
+  ([KIOSK_MODE.md](../specs/KIOSK_MODE.md) §11 step B, §13). No proxy change is needed for it.
 - `publicPort` (optional) puts a non-standard port in every address, e.g. `:8443` behind a proxy
   that does not own 443.
 - `sitesOrigin`, when also set, stays valid: each site keeps its path address there, returned as
