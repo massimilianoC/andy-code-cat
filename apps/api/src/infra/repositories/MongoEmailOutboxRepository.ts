@@ -5,16 +5,33 @@ import type { EmailDelivery, EmailLogQuery, EmailOutboxItem, EmailType, NewEmail
 import { dateRangeCondition } from "./dateRangeFilter";
 import type { EmailOutboxRepository } from "../../domain/repositories/EmailOutboxRepository";
 import { hashEmail, maskEmail } from "../../application/email/emailAddress";
+import { EMAIL_TYPES } from "@andy-code-cat/contracts";
+import { emailPriorityOfRank, emailPriorityRankOf, type EmailPriority } from "../../domain/email/emailPriority";
 
 const COLLECTION = "email_outbox";
 /** The log of sent and failed e-mails is kept 90 days (metadata only once final). */
 const LOG_TTL_SECONDS = 90 * 24 * 60 * 60;
 
-type EmailOutboxDocument = Omit<EmailOutboxItem, "id"> & { _id: string };
+/** `priorityRank`: sort key of the daily cap (EMAIL_PRIORITY_RANK of the item's kind), 0 first. */
+type EmailOutboxDocument = Omit<EmailOutboxItem, "id"> & { _id: string; priorityRank?: number };
 
 function toEntity(doc: EmailOutboxDocument): EmailOutboxItem {
-    const { _id, ...rest } = doc;
+    const { _id, priorityRank: _rank, ...rest } = doc;
     return { id: _id, ...rest };
+}
+
+/**
+ * Items queued before the daily cap existed have no `priorityRank`; they get the rank of their kind
+ * once, when a process first opens the collection (a handful of documents at most).
+ */
+async function backfillPriorityRanks(col: Collection<EmailOutboxDocument>): Promise<void> {
+    for (const type of EMAIL_TYPES) {
+        const result = await col.updateMany(
+            { type, priorityRank: { $exists: false } } as Filter<EmailOutboxDocument>,
+            { $set: { priorityRank: emailPriorityRankOf(type) } },
+        );
+        if (result.modifiedCount > 0) console.log("[email] priority rank set on earlier items", { type, items: result.modifiedCount });
+    }
 }
 
 export class MongoEmailOutboxRepository implements EmailOutboxRepository {
@@ -30,6 +47,8 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
             col.createIndex({ createdAt: 1 }, { expireAfterSeconds: LOG_TTL_SECONDS, name: "email_outbox_ttl" }),
             col.createIndex({ createdAt: -1, _id: -1 }, { name: "email_outbox_newest" }),
             col.createIndex({ toHash: 1, createdAt: -1 }, { name: "email_outbox_recipient" }),
+            col.createIndex({ status: 1, priorityRank: 1, createdAt: 1 }, { name: "email_outbox_priority" }),
+            backfillPriorityRanks(col),
         ]).catch((error: unknown) => {
             this.indexes = null;
             throw error;
@@ -45,6 +64,7 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
                 _id: randomUUID(),
                 type: item.type,
                 idempotencyKey: item.idempotencyKey,
+                priorityRank: emailPriorityRankOf(item.type),
                 ownerUserId: item.ownerUserId,
                 ...(item.projectId ? { projectId: item.projectId } : {}),
                 toMasked: maskEmail(item.message.to),
@@ -83,7 +103,7 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
         return col.countDocuments({ type, projectId, createdAt: { $gte: since } } as Filter<EmailOutboxDocument>);
     }
 
-    async claimDue(now: Date, leaseMs: number, limit: number): Promise<EmailOutboxItem[]> {
+    async claimDue(now: Date, leaseMs: number, limit: number, maxRank: number): Promise<EmailOutboxItem[]> {
         const col = await this.col();
         const claimed: EmailOutboxItem[] = [];
         for (let i = 0; i < limit; i += 1) {
@@ -93,14 +113,43 @@ export class MongoEmailOutboxRepository implements EmailOutboxRepository {
                         { status: "queued", nextAttemptAt: { $lte: now } },
                         { status: "sending", leaseUntil: { $lte: now } },
                     ],
+                    priorityRank: { $lte: maxRank },
                 } as Filter<EmailOutboxDocument>,
                 { $set: { status: "sending", leaseUntil: new Date(now.getTime() + leaseMs) }, $inc: { attempts: 1 } },
-                { sort: { nextAttemptAt: 1 }, returnDocument: "after" },
+                // Highest priority first, then oldest: a critical e-mail never waits behind a lower one.
+                { sort: { priorityRank: 1, createdAt: 1 }, returnDocument: "after" },
             );
             if (!doc) break;
             claimed.push(toEntity(doc));
         }
         return claimed;
+    }
+
+    async releaseClaim(id: string): Promise<void> {
+        const col = await this.col();
+        await col.updateOne(
+            { _id: id, status: "sending" } as Filter<EmailOutboxDocument>,
+            { $set: { status: "queued" }, $inc: { attempts: -1 }, $unset: { leaseUntil: "" } },
+        );
+    }
+
+    async countDue(now: Date, rank: number): Promise<number> {
+        const col = await this.col();
+        return col.countDocuments({ status: "queued", nextAttemptAt: { $lte: now }, priorityRank: rank } as Filter<EmailOutboxDocument>);
+    }
+
+    async waitingByPriority(): Promise<Record<EmailPriority, number>> {
+        const col = await this.col();
+        const rows = await col.aggregate<{ _id: number | null; count: number }>([
+            { $match: { status: { $in: ["queued", "sending"] } } },
+            { $group: { _id: "$priorityRank", count: { $sum: 1 } } },
+        ]).toArray();
+        const waiting: Record<EmailPriority, number> = { critical: 0, transactional: 0, bulk: 0 };
+        for (const row of rows) {
+            const priority = typeof row._id === "number" ? emailPriorityOfRank(row._id) : undefined;
+            if (priority) waiting[priority] += row.count;
+        }
+        return waiting;
     }
 
     async markSent(id: string, messageId: string | undefined, now: Date): Promise<void> {

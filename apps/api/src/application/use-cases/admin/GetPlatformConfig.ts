@@ -5,6 +5,7 @@ import { resolvePublicSitesConfig } from "../../publish/publicSiteAddress";
 import { resolveBackgroundRunLimits } from "../../background/backgroundRunLimits";
 import { resolveAccessibilityPlatform } from "../../accessibility/accessibilitySettings";
 import { resolveCostStatementSettings } from "../../cost/statements/costStatementSettings";
+import { resolveEmailSendingSettings } from "../../email/emailDailyCap";
 import {
     DEFAULT_PRODUCT_ATTACHMENT_POLICY,
     DEFAULT_PRODUCT_DOCUMENT_CONTEXT_POLICY,
@@ -115,6 +116,7 @@ export class GetPlatformConfig {
             backgroundRuns: resolveBackgroundRunLimits(effective),
             accessibility: resolveAccessibilityPlatform(effective),
             costStatements: resolveCostStatementSettings(effective),
+            email: resolveEmailSendingSettings(effective),
             updatedAt: effective.updatedAt.toISOString(),
             updatedByUserId: effective.updatedByUserId,
         };

@@ -19,6 +19,8 @@ function outbox(items: EmailOutboxItem[]) {
         log,
         repo: {
             claimDue: async () => items,
+            releaseClaim: async (id: string) => { log.push(["released", id]); },
+            countDue: async () => 0,
             dropFailedBodies: async () => 0,
             markSent: async (id: string, messageId?: string) => { log.push(["sent", id, messageId]); },
             markFailed: async (id: string, error: { code: string }, retryAt: Date | null) => { log.push(["failed", id, error.code, retryAt]); },
@@ -26,29 +28,39 @@ function outbox(items: EmailOutboxItem[]) {
     };
 }
 
+/** A day far below the cap: every slot is granted. */
+const underCap = {
+    dailyCap: async () => 90,
+    dailySends: {
+        get: async (day: string) => ({ day, total: 0, byPriority: { critical: 0, transactional: 0, bulk: 0 }, criticalHeld: 0 }),
+        reserve: async () => true,
+        noteCriticalHeld: async () => undefined,
+    },
+};
+
 describe("EmailOutboxDrainer", () => {
     it("marks a delivered message sent", async () => {
         const { log, repo } = outbox([item(1)]);
-        await new EmailOutboxDrainer({ outbox: repo, sender: { send: async () => ({ messageId: "<m@x>" }) }, now: () => now }).tick();
+        await new EmailOutboxDrainer({ ...underCap, outbox: repo, sender: { send: async () => ({ messageId: "<m@x>" }) }, now: () => now }).tick();
         expect(log).toEqual([["sent", "e-1", "<m@x>"]]);
     });
 
     it("retries a temporary failure with backoff, gives up after the last delay", async () => {
         const temporary = { send: async () => { throw new EmailSendError("421", true, "try later"); } };
         const first = outbox([item(1)]);
-        await new EmailOutboxDrainer({ outbox: first.repo, sender: temporary, now: () => now }).tick();
+        await new EmailOutboxDrainer({ ...underCap, outbox: first.repo, sender: temporary, now: () => now }).tick();
         expect(first.log).toEqual([["failed", "e-1", "421", new Date(now.getTime() + EMAIL_RETRY_DELAYS_MS[0]!)]]);
         const last = outbox([item(EMAIL_RETRY_DELAYS_MS.length + 1)]);
-        await new EmailOutboxDrainer({ outbox: last.repo, sender: temporary, now: () => now }).tick();
+        await new EmailOutboxDrainer({ ...underCap, outbox: last.repo, sender: temporary, now: () => now }).tick();
         expect(last.log).toEqual([["failed", "e-1", "421", null]]);
     });
 
     it("does not retry a permanent rejection or a message without body", async () => {
         const rejected = outbox([item(1)]);
-        await new EmailOutboxDrainer({ outbox: rejected.repo, sender: { send: async () => { throw new EmailSendError("550", false, "no"); } }, now: () => now }).tick();
+        await new EmailOutboxDrainer({ ...underCap, outbox: rejected.repo, sender: { send: async () => { throw new EmailSendError("550", false, "no"); } }, now: () => now }).tick();
         expect(rejected.log).toEqual([["failed", "e-1", "550", null]]);
         const empty = outbox([item(1, false)]);
-        await new EmailOutboxDrainer({ outbox: empty.repo, sender: { send: async () => ({}) }, now: () => now }).tick();
+        await new EmailOutboxDrainer({ ...underCap, outbox: empty.repo, sender: { send: async () => ({}) }, now: () => now }).tick();
         expect(empty.log).toEqual([["failed", "e-1", "NO_BODY", null]]);
     });
 });

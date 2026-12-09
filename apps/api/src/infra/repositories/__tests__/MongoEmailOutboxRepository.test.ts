@@ -35,10 +35,10 @@ describe("MongoEmailOutboxRepository", () => {
         expect(await repo.enqueue(item("a"), now)).toBe(false);
         expect(await repo.countSince("form_owner_notice", "p", new Date(now.getTime() - 1000))).toBe(1);
 
-        const [claimed] = await repo.claimDue(now, 60_000, 5);
+        const [claimed] = await repo.claimDue(now, 60_000, 5, 2);
         expect(claimed).toMatchObject({ status: "sending", attempts: 1, toMasked: "Ow***@Example.com" });
         // Leased: a second claim before the lease ends gets nothing.
-        expect(await repo.claimDue(now, 60_000, 5)).toEqual([]);
+        expect(await repo.claimDue(now, 60_000, 5, 2)).toEqual([]);
 
         await repo.markSent(claimed!.id, "<id@x>", now);
         const { getDb } = await import("../../db/mongo");
@@ -50,10 +50,10 @@ describe("MongoEmailOutboxRepository", () => {
     it("re-queues a temporary failure and keeps a final failure as a record without body", async () => {
         const repo = new RepositoryClass();
         await repo.enqueue(item("b"), now);
-        const [first] = await repo.claimDue(now, 60_000, 5);
+        const [first] = await repo.claimDue(now, 60_000, 5, 2);
         await repo.markFailed(first!.id, { code: "421", message: "later" }, new Date(now.getTime() + 60_000));
-        expect(await repo.claimDue(now, 60_000, 5)).toEqual([]);
-        const [again] = await repo.claimDue(new Date(now.getTime() + 61_000), 60_000, 5);
+        expect(await repo.claimDue(now, 60_000, 5, 2)).toEqual([]);
+        const [again] = await repo.claimDue(new Date(now.getTime() + 61_000), 60_000, 5, 2);
         expect(again).toMatchObject({ id: first!.id, attempts: 2, lastErrorCode: "421" });
         await repo.markFailed(again!.id, { code: "550", message: "no" }, null, now);
         const { getDb } = await import("../../db/mongo");
@@ -68,12 +68,39 @@ describe("MongoEmailOutboxRepository", () => {
         // A manual retry puts it back in the queue while the body is kept…
         expect(await repo.requeueFailed(again!.id, now)).toBe(true);
         expect(await col.findOne({ _id: again!.id as never })).toMatchObject({ status: "queued", attempts: 0 });
-        const [reclaimed] = await repo.claimDue(now, 60_000, 5);
+        const [reclaimed] = await repo.claimDue(now, 60_000, 5, 2);
         await repo.markFailed(reclaimed!.id, { code: "550", message: "no" }, null, now);
 
         // …and after 14 days the body is dropped: no retry possible any more.
         expect(await repo.dropFailedBodies(new Date(now.getTime() + 1))).toBe(1);
         expect(await col.findOne({ _id: again!.id as never })).not.toHaveProperty("message");
         expect(await repo.requeueFailed(again!.id, now)).toBe(false);
+    });
+
+    it("claims by priority under the daily cap, gives a refused claim back, ranks items queued before the cap", async () => {
+        const { getDb } = await import("../../db/mongo");
+        const col = (await getDb()).collection("email_outbox");
+        await col.deleteMany({});
+        // Queued by a release without the cap: no priorityRank yet.
+        await col.insertOne({
+            _id: "old-notice" as never, type: "form_owner_notice", idempotencyKey: "old", ownerUserId: "o", toMasked: "x", toHash: "h",
+            message: { to: "a@b.it", subject: "s", text: "t" }, status: "queued", attempts: 0, nextAttemptAt: now, createdAt: new Date(now.getTime() - 60_000),
+        });
+        const repo = new RepositoryClass();
+        await repo.enqueue({ ...item("statement"), type: "cost_statement_closed" }, now);
+        expect(await col.findOne({ _id: "old-notice" as never })).toMatchObject({ priorityRank: 1 });
+        expect(await repo.waitingByPriority()).toEqual({ critical: 0, transactional: 1, bulk: 1 });
+        expect(await repo.countDue(now, 1)).toBe(1);
+
+        // Only critical may go: nothing of these is claimed.
+        expect(await repo.claimDue(now, 60_000, 5, 0)).toEqual([]);
+        // Transactional and bulk: the transactional one first, though the bulk one is not newer.
+        const claimed = await repo.claimDue(now, 60_000, 5, 2);
+        expect(claimed.map((entry) => entry.type)).toEqual(["form_owner_notice", "cost_statement_closed"]);
+        expect(claimed[0]).not.toHaveProperty("priorityRank");
+        await repo.releaseClaim(claimed[1]!.id);
+        expect(await col.findOne({ _id: claimed[1]!.id as never })).toMatchObject({ status: "queued", attempts: 0 });
+        expect(await col.findOne({ _id: claimed[1]!.id as never })).not.toHaveProperty("leaseUntil");
+        expect(await repo.waitingByPriority()).toEqual({ critical: 0, transactional: 1, bulk: 1 });
     });
 });

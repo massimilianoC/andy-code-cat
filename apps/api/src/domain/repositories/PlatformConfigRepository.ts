@@ -14,6 +14,8 @@ export interface UpdatePlatformConfigInput {
     accessibility?: PlatformConfig["accessibility"];
     /** Merged field by field into the stored statement settings. */
     costStatements?: PlatformConfig["costStatements"];
+    /** Merged field by field into the stored outgoing e-mail settings. */
+    email?: PlatformConfig["email"];
     registrationOpen?: boolean;
     emailVerificationRequired?: boolean;
     defaultUserLimits?: Partial<UserLimits>;
