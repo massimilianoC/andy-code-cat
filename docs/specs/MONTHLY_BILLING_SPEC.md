@@ -64,6 +64,9 @@ mode and no alert: `UserLimits.maxMonthlyCostEur` is stored and never enforced.
 
 ## 5. Not in scope
 
+Plans, card payments and the charging of closed statements are now specified in
+[SERVICE_PLANS_AND_PAYMENTS.md](SERVICE_PLANS_AND_PAYMENTS.md) (§4); B2 and B3 stay here.
+
 - Issuing fiscal invoices (electronic invoicing): the statement is the detail the operator uses to
   invoice; Andy is not the invoicing system.
 - Payments, cards, top-ups.

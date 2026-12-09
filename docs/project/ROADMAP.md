@@ -409,6 +409,14 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   50/80/100 % alerts. Proposal with owner decisions: [MONTHLY_BILLING_SPEC.md](../specs/MONTHLY_BILLING_SPEC.md)
   (phases B1–B3; depends on the ledger gaps of the next item). **B1 built 2026-12-09** (statements,
   report page, CSV/Excel, admin Report costi; defaults in the spec §7); B2–B3 open.
+- TODO (owner 2026-12-09): **service plans and payments.** The hosted service is one instance of the
+  app on `<service-domain>`; plans, limits, usage, subscriptions and payments are an open-source module
+  configured as data (catalogue in PlatformConfig, keys in the environment), off by default, usable by
+  any self-hoster. Covers verification e-mail, password reset and e-mail 2FA (critical e-mail tier),
+  enforcement of every `UserLimits` field plus a monthly cost cap, a payment-provider port with Stripe
+  first (statements charged monthly, grace then suspension), pricing page, terms and abuse handling;
+  today's users move to a `first-adopter` plan. Proposal with phases SP1–SP6 and open owner decisions:
+  [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md).
 - TODO (owner 2026-12-08): **one modular prompt pipeline.** Measured in
   [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md): only the generation family uses the layer
   composer; classify, prefill, proposal, optimize, didactic, image prompts, enrichment and template
@@ -494,7 +502,6 @@ branches whose commits are all on `develop`.
 
 ## Out of Scope (for now)
 
-- SaaS multi-tenant billing (no plans for hosted SaaS)
 - Mobile app
 - Real-time collaboration
 
