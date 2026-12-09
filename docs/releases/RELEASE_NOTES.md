@@ -10,6 +10,112 @@ database.
 
 ---
 
+## 2026.12.09.3 — A new Andy: one interface, Kiosk and Arcade
+
+This is a major release. It gathers the work shipped since 2026.12.07.5 (2026.12.07.6, 2026.12.08.1,
+2026.12.09.1 and 2026.12.09.2 went out without their own notes) and the new interface, which is now
+the only one.
+
+### Highlights
+
+- **One interface.** The interface introduced behind a switch in 2026.12.04.1 is now the only one.
+  The dashboard, the workspace and the administration all use it; the classic header, project list
+  and footer are gone, and so is the switch (`?ui=` is no longer read).
+- **Kiosk.** A kiosk is a shelf of your published projects with its own address (`/k/{slug}`), a QR
+  code, an access policy and a "Create" button. Put it on a screen in a hall, a classroom or a shop:
+  visitors play, browse and, if you allow it, create their own projects at your expense, within
+  limits you set.
+- **Arcade is your default kiosk.** Every account has one. The Arcade gains a library with a
+  focused detail view, "Surprise me" with Andy's proposal for title and story, "Improve this game",
+  controller and keyboard navigation, and reels that are now data you can configure.
+- **Generators.** The reels behind the Arcade are a general engine. The same composer, with dice and
+  chips, opens from Vibe ("Sites"), from a kiosk's Create button and from the Arcade ("Games"); a
+  slides generator is included.
+
+### Kiosk
+
+- **Dashboard.** A *Kiosk* tab lists your kiosks as cards of uniform size, the Arcade first. The
+  Arcade button in the top bar is a split button: a click starts the Arcade, the menu opens its
+  Kiosk Hub, the arrow opens the kiosk in a new tab. Every published project and kiosk card has a
+  QR menu (public or preview address).
+- **Kiosk Hub.** The Project Hub, specialised for kiosks:
+  - *Info*: name, address, online or paused, link and QR, delete (the default kiosk cannot be
+    deleted).
+  - *Experience*: the view guests see (Arcade or Library), whether guests may switch view, which
+    fields each card shows (description, tags, record, author, "new" badge, cost, date), and the
+    functions on or off (leaderboards, surprise me, create, improve, saves, controls).
+  - *Projects*: a hand-picked shelf, or every published game.
+  - *Access*: who can create (only you, or guests too); for guests, publish on approval (default) or
+    at once, a monthly number of creations and a monthly spending cap; the approval queue.
+  - *Create*: the button's text, the generator (Games, Sites, Slides) and the kiosk's own copy of
+    its reels (at most six on, each option on or off).
+- **Guest views.** *Arcade* keeps today's look, fed by the kiosk's shelf and functions. *Library*
+  is a grid of cards in the dashboard's style, navigable with arrows and a gamepad.
+- **Guest creation.** Anonymous visitors create through the kiosk's generator only: the server
+  builds the request from the reels and the visitor's brief, and pins the project type. Every guest
+  route is rate-limited per address and per kiosk before any work, accepts only JSON from the app's
+  own origin, caps the body size and checks signed, expiring tickets. The monthly number of
+  creations is a hard limit, reserved atomically; the spending cap is read from the cost ledger at
+  start. With "approve", a guest's creation is not published until you approve it; rejected
+  creations stay among your projects, unpublished.
+- **Retired.** Kiosk editors (accounts invited to create inside a kiosk) are replaced by the
+  access setting; their records are left untouched.
+
+### Arcade
+
+- Library with a vertical list, a focused detail and the reel composer; Enter plays the selected
+  game; a game still being written is not on the shelf until it has a version.
+- "Surprise me" draws the reels, then Andy proposes a title and a story in a few seconds, in the
+  interface language; the draft takes the proposed title and is discarded if you leave without
+  creating.
+- "Improve this game" turns a report from the pause menu into a background workspace turn.
+- Thumbnails frame a game on its canvas; cards show a spinner while Andy works on a project.
+- Keys reach a running game even when its frame lost the focus.
+
+### Projects, style and costs
+
+- **Guide project.** A project can inherit the guidelines and brand of a guide project (Project
+  Hub guide card, Arcade "Guidelines").
+- **Style from a link.** Links in a Vibe prompt are read as style references: colours, fonts and
+  layout tokens from the site's HTML and CSS (with a sandboxed browser capture when needed), shown
+  as a card with what each link gave, and re-readable.
+- **Soft delete.** A deleted project disappears for its owner and the public; its costs stay in
+  the ledger.
+- **Cost ledger as the single source of truth** for every figure shown; an account deletion
+  anonymizes its rows.
+- **Vibe composer.** The dice in Vibe open the Sites composer: brief first, then feature chips;
+  "Surprise me" always draws, then Andy writes or improves the brief, and your own text can be
+  restored.
+
+### Fixes
+
+- A generated game was silently refused when the model escaped a quote the way JavaScript does
+  (`\'`) inside a JSON answer: the repair kept two backslashes and broke the code. It now keeps the
+  escape the model meant (2026.12.09.2).
+- Capture proxy socket errors can no longer end the process; a page the server could not render is
+  not reused for 24 hours.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`.
+- **Kiosk migration (required once).** Kiosks moved from the `kiosks` collection into `projects`
+  (a kiosk is a project of kind `kiosk`). With `api` and `worker` stopped and the new images
+  deployed, run inside the `api` container:
+
+  ```bash
+  node apps/api/dist/scripts/migrate-kiosks-to-projects.js          # dry run: prints what it would move
+  node apps/api/dist/scripts/migrate-kiosks-to-projects.js --apply  # writes
+  ```
+
+  It is idempotent (matched by the legacy id), never takes an address already in use (such kiosks
+  move without an address, listed under `slugConflicts`), and rewrites the kiosk references in
+  costs, background runs and scores. The old `kiosks` and `kiosk_editors` collections are left in
+  place; drop them by hand once you are satisfied. The default Arcade kiosk is created on first use.
+- The interface switch is gone: bookmarks with `?ui=classic` open the new interface.
+- Guest creation is off on every kiosk until its owner turns it on in *Access* and *Create*.
+
+---
+
 ## 2026.12.07.5 — One source of truth for artifacts: edits as operations, a publish gate
 
 ### Why
