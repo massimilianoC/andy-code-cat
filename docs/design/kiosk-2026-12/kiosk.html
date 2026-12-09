@@ -10,7 +10,13 @@
 .ab{position:sticky;top:0;z-index:50;height:48px;display:flex;align-items:center;gap:10px;padding:0 16px;background:rgba(15,17,23,.92);border-bottom:1px solid var(--border)}
 .ab .arc{height:30px;display:inline-flex;align-items:center;gap:6px;padding:0 9px;border-radius:7px;font-size:13.5px;color:var(--text)}
 .ab .arc:hover,.ab .arc.on{background:var(--surface-3)}
-.kmenu{min-width:290px}
+.kmenu{min-width:320px}
+.arcsplit{display:inline-flex;border-radius:7px}
+.arcsplit .arc:first-child{border-radius:7px 0 0 7px}
+.arcsplit .caret{border-radius:0 7px 7px 0;padding:0 6px;border-left:1px solid var(--border-2)}
+.kit{display:flex;align-items:center;gap:2px}
+.kit .it{flex:1;min-width:0;width:auto}
+.kit .launch{flex-shrink:0;color:var(--muted)}
 .kmenu .it .ico{width:24px;height:24px;border-radius:6px;background:var(--surface-3);display:grid;place-items:center;flex-shrink:0}
 .kmenu .it .ico svg{color:#f472b6}
 .kmenu .it.def .ico{background:linear-gradient(135deg,#f472b6,#7c74ff)} .kmenu .it.def .ico svg{color:#fff}
@@ -189,22 +195,22 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
     <div class="brand">🐱 Andy <span class="v">2026.12.09</span></div>
     <div class="search"><svg class="i" data-i="search"></svg><span>Cerca una funzione</span><span class="kbd">⌘K</span></div>
     <div class="wrap">
-      <button class="arc on" data-menu="m-arc"><svg class="i" data-i="gamepad"></svg>Arcade<svg class="i s" data-i="chev"></svg></button>
-      <div class="menu r kmenu open" id="m-arc">
-        <button class="it def" data-go="guest"><span class="ico"><svg class="i s" data-i="gamepad"></svg></span><span>Arcade<small>il tuo kiosk predefinito · 14 giochi</small></span></button>
+      <div class="arcsplit"><button class="arc" data-go="guest" title="Avvia Arcade"><svg class="i" data-i="gamepad"></svg>Arcade</button><button class="arc caret on" data-menu="m-arc" title="Kiosk"><svg class="i s" data-i="chev"></svg></button></div>
+      <div class="menu r kmenu" id="m-arc">
+        <div class="kit def"><button class="it" data-go="hub" data-k="arcade"><span class="ico"><svg class="i s" data-i="gamepad"></svg></span><span>Arcade<small>il tuo kiosk predefinito · 14 giochi</small></span></button><button class="ib tt launch" data-tip="Avvia in una nuova scheda" data-go="guest"><svg class="i s" data-i="ext"></svg></button></div>
         <div class="lbl">Kiosk recenti</div>
-        <button class="it" data-go="hub"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Sala giochi Biblioteca<small>/k/sala-biblioteca · 6 giochi</small></span><span class="pill ok live"><span class="dot"></span>Online</span></button>
-        <button class="it"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Laboratorio 3B<small>/k/lab-3b · crea solo io · 11</small></span><span class="pill ok live"><span class="dot"></span>Online</span></button>
-        <button class="it"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Fiera del fumetto<small>/k/fiera · in pausa</small></span><span class="pill live">Pausa</span></button>
+        <div class="kit"><button class="it" data-go="hub" data-k="bib"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Sala giochi Biblioteca<small>/k/sala-biblioteca · Online</small></span></button><button class="ib tt launch" data-tip="Avvia in una nuova scheda" data-go="guest"><svg class="i s" data-i="ext"></svg></button></div>
+        <div class="kit"><button class="it" data-go="hub" data-k="bib"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Laboratorio 3B<small>/k/lab-3b · Online</small></span></button><button class="ib tt launch" data-tip="Avvia in una nuova scheda" data-go="guest"><svg class="i s" data-i="ext"></svg></button></div>
+        <div class="kit"><button class="it" data-go="hub" data-k="bib"><span class="ico"><svg class="i s" data-i="grid"></svg></span><span>Fiera del fumetto<small>/k/fiera · in pausa</small></span></button><button class="ib tt launch" disabled style="opacity:.35" data-tip="In pausa"><svg class="i s" data-i="ext"></svg></button></div>
         <hr>
-        <button class="it"><svg class="i s" data-i="plus"></svg>Nuovo kiosk</button>
+        <button class="it" data-go="hub" data-k="new"><svg class="i s" data-i="plus"></svg>Nuovo kiosk</button>
         <button class="it" data-close><svg class="i s" data-i="list"></svg>Tutti i kiosk<span class="k">Dashboard › Kiosk</span></button>
       </div>
     </div>
     <button class="ib tt" data-tip="Notifiche"><svg class="i" data-i="bell"></svg></button>
     <div class="avatar">MC</div>
   </header>
-  <div class="note" style="top:86px;right:330px">Arcade diventa un menu: il kiosk predefinito, i 5 kiosk più recenti, “Nuovo kiosk”, “Tutti i kiosk”. La barra resta a 6 controlli.</div>
+  <div class="note" style="top:86px;right:360px">“Arcade” avvia Arcade come oggi; la freccia apre il menu. Nel menu ogni riga apre il Kiosk Hub di quel kiosk, l’icona ↗ lo avvia in una nuova scheda. La barra resta a 6 controlli.</div>
 
   <main class="page">
     <div class="tabs"><span class="t">Progetti <span class="c">12</span></span><span class="t">Template</span><span class="t on">Kiosk <span class="c">4</span></span><span class="t">Consumi</span><span class="t">Guida</span><div class="tools"><button class="btn"><svg class="i s" data-i="book"></svg>Come funziona</button></div></div>

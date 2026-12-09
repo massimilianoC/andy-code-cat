@@ -369,8 +369,11 @@ Kiosk, Kiosk Hub, guest view in both modes).
 2. **Arcade is inside Kiosk.** Arcade is the account's **default kiosk**: personal, always present,
    with every function on. It is configured from the same Kiosk Hub as any other kiosk.
 3. **Entry points:**
-   - the app bar's *Arcade* becomes **Arcade ▾**: Arcade, the 5 most recent kiosks, *Nuovo kiosk*,
-     *Tutti i kiosk*. The bar stays at six controls;
+   - the app bar's *Arcade* becomes a **split button**: a click on *Arcade* starts Arcade as today;
+     the arrow opens a menu with Arcade, the 5 most recent kiosks, *Nuovo kiosk* and *Tutti i kiosk*.
+     **One rule for every row:** a click opens that kiosk's Kiosk Hub; the **↗ icon** on the right
+     starts the kiosk in a new browser tab (disabled for a paused kiosk). The bar stays at six
+     controls;
    - the **dashboard gets a Kiosk tab**, after Template and before Consumi, with the kiosk cards and a
      *Nuovo kiosk* placeholder card. It replaces today's separate `/dashboard/kiosks` page.
 4. **A kiosk is a super-project.** Its home is the **Project Hub, declined for kiosks** (Kiosk Hub):
@@ -434,20 +437,55 @@ Kiosk, Kiosk Hub, guest view in both modes).
   the pipeline migration, not a kiosk-only builder.
 - **Generators** (§9.2): the templates of a kiosk are generator records, not a new catalogue.
 
-### 12.4 Data model: a kiosk is a project
+### 12.4 Data model: a kiosk with its own project (revised by the coherence review, 12.5)
 
-Recommendation: model the kiosk as a **project of kind `kiosk`**, with its configuration
-(slug, status, mode, card fields, functions, access, limits, templates, shelf) as a field of that
-project. Then brief, guide inheritance, brand, media, costs, analytics, deletion, soft delete and the
-Hub come for free. Today's `kiosks` collection (MVP) is migrated into it. Production has at most a
-handful of kiosks, so the migration is small. Arcade becomes the account's default kiosk project. Its
-shelf source is *automatic: all my games* (today's behaviour); other kiosks use a hand-picked shelf.
+The kiosk keeps its record (`kiosks`: slug, status, shelf, and the new view, card fields, functions,
+access, limits and templates) and gains **one companion project** (`Kiosk.projectId`, a project with
+the preset `kiosk`, hidden from the Progetti tab and from Arcade). Everything the Project Hub does
+already works on a `projectId`, so the companion project gives the kiosk brief, guide inheritance
+(`parentProjectId` replaces `Kiosk.guideProjectId`: one field, not two), brand, media, analytics and
+soft delete with no new code. Nothing is migrated away: existing kiosks get their companion project
+the first time they are read. Arcade's record is created the same way, with `isDefault: true`, no
+slug, and the shelf source *automatic: all my games* (today's `isArcadeProject` filter); other
+kiosks keep a hand-picked shelf. This replaces the first idea, a project kind with a migration of
+the collection, which would have rebuilt what the MVP already has.
 
-### 12.5 Phases
+### 12.5 Coherence review: the proposal on today's system (2026-12-09)
+
+Read against the code as released in 2026.12.09.1. The rule: evolve what exists, rebuild nothing.
+
+| Proposal | Exists today | Evolution | Size |
+|---|---|---|---|
+| Libreria view | **It is today's kiosk page**: `/k/[slug]` with `KioskShelf`, already navigable with arrows and gamepad, plus the Arcade pause menu and leaderboard sheet. It is the "dashboard-like" view the owner saw | card fields from the kiosk; nothing else | S |
+| Arcade view | `ArcadeLibrary` on `/arcade`, fed with `Project[]` of the owner and their token | an adapter from the kiosk's public items to the library's item shape; owner-only controls (composer, model, guide, Migliora) shown only by the kiosk's functions and access | M |
+| Choice of view, guest switch | `KIOSK_SKINS = ["console"]` and `Kiosk.skin`: a field reserved for exactly this | `skin` → `view: "arcade" \| "libreria"`, plus `guestCanSwitch` | S |
+| Kiosk Hub | `ProjectHubDialog` + `ProjectHub` with the fixed `HUB_TABS`; `KioskOwnerPanel` (shelf editor, editors, QR) on `/dashboard/kiosks` | `ProjectHub` takes its sections as a prop; the kiosk sections reuse `KioskOwnerPanel`'s pieces (shelf → Progetti, QR → Info); project sections work on the companion project | M |
+| Dashboard Kiosk tab | `DashboardTabs` with projects · templates · usage · guide; kiosk list on `/dashboard/kiosks`, entry in the account menu | add the `kiosks` tab between templates and usage; card in the `ProjectCardV2` style; `/dashboard/kiosks` redirects to the tab; the account-menu entry goes | S |
+| Arcade split button and menu | `AppBar` link to `/arcade` | split button + menu (recent kiosks by `updatedAt`, ↗ = `/k/{slug}` or `/arcade` in a new tab) | S |
+| QR ▾ on every published card | `KioskQrCode` (uqr); cards know `publishedUrl` only | a shared `QrCodeMenu`; the project list DTO also carries `betaUrl` (already on the deployment, `publish.ts`) | S |
+| Functions per kiosk | Arcade features always on; the kiosk page shows pause menu and leaderboard | a `functions` set on the kiosk read by both views; Arcade's record has all on | S |
+| Access: owner only or guests too | editor grants with an atomic monthly reservation per editor (`KioskEditorRuns`, `kiosk_editors`) | the same reservation moves to the kiosk (`monthlyCreations` per kiosk) plus a spending cap read from the ledger (`kioskId` on every row); grants retired | M |
+| Guest creation | runs start only for a signed-in editor, as the owner (`StartVibeBackgroundRun`) | an anonymous start on the kiosk route with the score route's guards (rate limits before work, app origin, body cap) and the kiosk caps; **critical tier** (unauthenticated paid calls): owner approval before publishing by default | M |
+| Templates per kiosk | generators (G1) and the Sorprendimi reels on Arcade | `templateIds` on the kiosk filter the reels and Vibe's offer | S |
+| Kiosk costs in the Hub | ledger rows carry `kioskId` and `actorUserId` | the Costi section filters by `kioskId` when the project is a kiosk's companion | S |
+
+Findings:
+
+1. **The view the owner called "dashboard-like" is the Libreria view, already built.** The missing
+   piece is only the Arcade view on a kiosk.
+2. **Two guide fields would drift** (`Kiosk.guideProjectId` and the companion project's
+   `parentProjectId`): K1 keeps only the project's.
+3. **Guest creation is the one critical change**: it is the first place where someone without an
+   account starts paid generations. It ships with the caps, the guards of the score route, and
+   approval on by default.
+4. **Nothing in the prompt path changes**: kiosk runs keep the single run start and the guide and
+   template inputs that already exist (PP-024..029).
+
+### 12.6 Phases
 
 - **K1 — model and entry points:**
-  - kiosk = project kind; migrate `kiosks`;
-  - Arcade as the default kiosk;
+  - companion project per kiosk (preset `kiosk`, created on first read); one guide field;
+  - Arcade as the default kiosk record (`isDefault`, automatic shelf);
   - the access switch replaces editor grants;
   - Arcade ▾ menu and dashboard Kiosk tab;
   - QR ▾ (public or beta) on every published project card and kiosk card.
@@ -459,9 +497,10 @@ shelf source is *automatic: all my games* (today's behaviour); other kiosks use 
 - **K4 — guest creation with caps:** count and spending cap per kiosk from the ledger, approval queue.
 - **Later:** *Su invito* with D5 members; *Migliora* for guests after the server-side turn assembly.
 
-### 12.6 Open questions for the owner
+### 12.7 Open questions for the owner
 
-1. Kiosk as a project of kind `kiosk` (recommended) instead of a separate entity?
+1. The kiosk keeps its record and gains a companion project (recommended after the coherence review,
+   12.5), instead of becoming a project kind?
 2. Can Arcade, the personal kiosk, be published as is, or only copied into a new `/k/` kiosk
    (proposed: *Pubblica come kiosk…* makes a copy)?
 3. Guest creations: publish only after the owner's approval by default (proposed), or at once?
