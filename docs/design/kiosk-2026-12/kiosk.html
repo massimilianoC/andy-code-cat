@@ -182,27 +182,55 @@
 .rcol .op:not(.on){color:var(--faint);text-decoration:line-through}
 .rcol.add{border-style:dashed;align-items:center;justify-content:center;color:var(--faint);font-size:12.5px;text-align:center}
 .rcol .lock{font-size:11.5px;color:var(--warn)}
-/* Crea: guest popup */
+/* GeneratorComposer: one component for the kiosk popup, Vibe and Guided */
 .vc.newc{border-style:dashed;display:grid;place-items:center;text-align:center;min-height:100%;cursor:pointer;background:transparent}
 .vc.newc b{font-size:15px}.vc.newc small{color:var(--faint);font-size:12.5px}
-.scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:50}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;place-items:center;z-index:50}
 .scrim.on{display:grid}
-.cdlg{width:min(760px,94vw);background:var(--surface);border:1px solid var(--border-2);border-radius:14px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
-.cdlg h3{font-size:18px;margin:0 0 2px}
-.cdlg .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
-.reels{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin-bottom:12px}
-.reel{border:1px solid var(--border-2);border-radius:10px;background:var(--bg);padding:6px;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center}
-.reel.f{outline:3px solid #fde047;outline-offset:1px}
-.reel .rl{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
-.reel .rv{font-size:13.5px;font-weight:600;min-height:38px;display:grid;place-items:center;line-height:1.2}
-.reel button{width:100%;height:22px;border-radius:5px;border:1px solid var(--border-2);background:var(--surface-2);font-size:11px}
-.cdlg textarea{width:100%;min-height:54px;border-radius:8px;border:1px solid var(--border-2);background:var(--bg);padding:8px;font-size:13px;resize:vertical}
-.andy{border:1px solid var(--border-2);border-radius:9px;padding:8px 10px;margin:10px 0;font-size:13px;background:var(--primary-bg)}
+.cdlg{width:min(820px,95vw);max-height:92vh;overflow:auto;background:var(--surface);border:1px solid var(--border-2);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.cdlg .mkbar{display:flex;gap:6px;align-items:center;padding:6px 14px;background:#2a2410;border-bottom:1px solid #5c4d12;font-size:11.5px;color:#fde68a;border-radius:14px 14px 0 0}
+.cdlg .mkbar button{font-size:11.5px;padding:2px 8px;border-radius:5px;border:1px solid #5c4d12;color:#fde68a}
+.cdlg .mkbar button.on{background:#5c4d12;color:#fff}
+.cdlg .in{padding:16px 20px 18px}
+.cdlg .hd2{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.cdlg .hd2 .tile{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:18px;background:var(--surface-3)}
+.cdlg h3{font-size:18px;margin:0}
+.cdlg .hd2 .pill{margin-left:6px}
+.cdlg .hd2 .x{margin-left:auto}
+.step{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
+.step .n{width:20px;height:20px;border-radius:99px;background:var(--primary);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center;flex-shrink:0;align-self:center}
+.step b{font-size:14.5px}.step span{font-size:12.5px;color:var(--faint)}
+.briefrow{display:flex;gap:8px;align-items:stretch;margin-bottom:18px}
+.briefrow textarea{flex:1;min-height:58px;border-radius:9px;border:1px solid var(--border-2);background:var(--bg);padding:9px 10px;font-size:13.5px;resize:vertical}
+.briefrow textarea.f{outline:3px solid #fde047;outline-offset:1px}
+.dicebtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:108px;border-radius:9px;border:1px solid var(--border-2);background:var(--surface-2);font-size:12.5px;font-weight:600}
+.dicebtn .em{font-size:22px}
+.dicebtn:hover{border-color:var(--primary)}
+.feats{display:flex;flex-direction:column;gap:10px}
+.frow{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;padding:4px;border-radius:9px}
+.frow.f{outline:3px solid #fde047;outline-offset:1px}
+.frow .fl{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500}
+.frow .fl .ti{width:24px;height:24px;border-radius:6px;background:var(--surface-3);display:grid;place-items:center;font-size:13px}
+.frow .fl small{display:block;font-size:11px;color:var(--faint);font-weight:400}
+.opts{display:flex;gap:6px;overflow-x:auto;padding:2px}
+.opt2{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:9px;border:1px solid var(--border-2);background:var(--bg);font-size:13px;white-space:nowrap;flex-shrink:0}
+.opt2 .e{font-size:16px}
+.opt2:hover{border-color:var(--primary)}
+.opt2.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.opt2.lk{opacity:.85;cursor:default}
+.andy{border:1px solid var(--border-2);border-radius:9px;padding:8px 10px;margin:14px 0 0;font-size:13px;background:var(--primary-bg)}
 .andy small{display:block;color:var(--faint);font-size:11.5px;margin-bottom:2px}
-.cdlg .act{display:flex;gap:8px;align-items:center;margin-top:12px}
+.cdlg .act{display:flex;gap:8px;align-items:center;margin-top:16px}
 .cdlg .keys{font-size:12px;color:var(--faint);margin-right:auto}
-.cdlg .done{display:none;text-align:center;padding:24px 0}
-.cdlg.sent .done{display:block}.cdlg.sent .form{display:none}
+.lockbar{display:none;align-items:center;gap:10px;padding:8px 10px;margin-bottom:14px;border-radius:9px;border:1px solid var(--border-2);background:var(--surface-2);font-size:13px}
+.lockbar .btn{margin-left:auto;flex-shrink:0}
+.cdlg.locked .lockbar{display:flex}
+.cdlg.locked .opt2:not(.on){opacity:.35;pointer-events:none}
+.cdlg.locked .opt2.on{pointer-events:none}
+.cdlg.locked .dicebtn,.cdlg.locked textarea,.cdlg.locked #go{opacity:.55;pointer-events:none}
+.cdlg.unlocked .lockbar{display:flex;background:var(--warn-bg)}
+.cdlg .done{display:none;text-align:center;padding:30px 0}
+.cdlg.sent .done{display:block}.cdlg.sent .form{display:none}.cdlg.sent .done{display:block}.cdlg.sent .form{display:none}
 .vgrid .vc:nth-child(2){outline:3px solid #fde047;outline-offset:2px}
 body.k-arcade [data-only=bib]{display:none!important}
 body:not(.k-arcade) [data-only=arcade]{display:none!important}
@@ -470,11 +498,11 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
   </div>
 
   <div class="g-vet" id="g-vet" style="display:none">
-    <div class="hd"><span class="lg"></span><h1>Sala giochi Biblioteca</h1><button class="btn pri" style="margin-left:auto" data-create>✨ Crea il tuo gioco</button></div>
+    <div class="hd"><span class="lg"></span><h1>Sala giochi Biblioteca</h1><button class="btn pri" style="margin-left:auto" data-create="kiosk">✨ Crea il tuo gioco</button></div>
     <div class="gsub">I giochi creati in biblioteca. Tocca una card, o scegli con frecce e gamepad e premi A.</div>
     <div class="flt"><span class="chip on">Tutti</span><span class="chip">platform</span><span class="chip">quiz</span><span class="chip">puzzle</span></div>
     <div class="vgrid">
-      <button class="vc newc" data-create><span style="display:grid;gap:4px;place-items:center;padding:20px"><span style="font-size:28px">✨</span><b>Crea il tuo gioco</b><small>gira i rulli o lancia i dadi</small></span></button>
+      <button class="vc newc" data-create="kiosk"><span style="display:grid;gap:4px;place-items:center;padding:20px"><span style="font-size:28px">✨</span><b>Crea il tuo gioco</b><small>gira i rulli o lancia i dadi</small></span></button>
       <div class="vc"><i class="c1"></i><div class="b"><b>Gatto astronauta</b><p class="f-desc">Salta tra i pianeti e raccogli le stelle.</p><div class="ft"><span class="pill f-tags">platform</span><span class="pill f-score">🏆 12.400</span><span class="pill pri f-new">NUOVO</span></div></div></div>
       <div class="vc"><i class="c2"></i><div class="b"><b>Quiz dei pianeti</b><p class="f-desc">Dieci domande sul sistema solare.</p><div class="ft"><span class="pill f-tags">quiz</span><span class="pill f-score">🏆 9/10</span></div></div></div>
       <div class="vc"><i class="c3"></i><div class="b"><b>Puzzle della biblioteca</b><p class="f-desc">Rimetti in ordine gli scaffali.</p><div class="ft"><span class="pill f-tags">puzzle</span></div></div></div>
@@ -483,24 +511,29 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
   </div>
   <div class="scrim" id="createDlg">
     <div class="cdlg" role="dialog" aria-modal="true" aria-labelledby="cdT">
-      <div class="form">
-        <h3 id="cdT">✨ Crea il tuo gioco</h3>
-        <div class="sub">Gira i rulli, oppure lancia i dadi e lascia fare ad Andy.</div>
-        <div class="reels" id="reels"></div>
-        <div class="andy" id="andy" style="display:none"><small>Andy propone</small><b id="andyT"></b> — <span id="andyS"></span></div>
-        <textarea placeholder="La tua idea, se ne hai una (facoltativa)"></textarea>
-        <div class="act">
-          <span class="keys">◀ ▶ rullo · ▲ ▼ giralo · Y dadi · A crea · B chiudi</span>
-          <button class="btn ghost" data-close-dlg>Annulla</button>
-          <button class="btn" id="dice">🎲 Sorprendimi</button>
-          <button class="btn pri" id="go">Crea</button>
+      <div class="mkbar">solo mockup · lo stesso componente in:
+        <button data-ctx="kiosk" class="on">Kiosk · gioco</button><button data-ctx="vibe">Vibe · sito</button><button data-ctx="guided">Guidata · presentazione</button><button data-ctx="hub">Project Hub · brief e stile</button></div>
+      <div class="in">
+        <div class="form">
+          <div class="hd2"><span class="tile" id="cdIcon">🎮</span><h3 id="cdT">Crea il tuo gioco</h3><span class="pill" id="cdCat">Giochi</span><button class="ib x" data-close-dlg aria-label="Chiudi">✕</button></div>
+          <div class="lockbar" id="lockbar"><span>🔒 Scelte usate per generare la <b>versione 3</b> il 9 dic. La prossima generazione le riusa.</span><button class="btn" id="unlock">Sblocca per cambiarle</button></div>
+          <div class="step"><span class="n">1</span><b id="cdBriefT">La tua idea</b><span id="cdBriefS">una frase basta; oppure lancia i dadi</span></div>
+          <div class="briefrow"><textarea id="cdBrief" placeholder="Di cosa parla il tuo gioco?"></textarea><button class="dicebtn" id="dice"><span class="em">🎲</span>Sorprendimi</button></div>
+          <div class="step"><span class="n">2</span><b id="cdFeatT">Scegli le caratteristiche del tuo gioco</b><span>tocca un’opzione per riga</span></div>
+          <div class="feats" id="feats"></div>
+          <div class="andy" id="andy" style="display:none"><small>Andy propone</small><b id="andyT"></b> — <span id="andyS"></span></div>
+          <div class="act">
+            <span class="keys">▲ ▼ riga · ◀ ▶ opzione · Y dadi · A crea · B chiudi</span>
+            <button class="btn ghost" data-close-dlg>Annulla</button>
+            <button class="btn pri" id="go">Crea il gioco</button>
+          </div>
         </div>
-      </div>
-      <div class="done">
-        <div style="font-size:34px">⏳</div>
-        <h3>Andy lo sta preparando</h3>
-        <div class="sub" style="margin:4px 0 14px">Ci vogliono un paio di minuti. Comparirà sullo scaffale dopo l’approvazione del kiosk<br><small class="faint">(con “Subito” in Accesso, appena pronto)</small></div>
-        <button class="btn pri" data-close-dlg>Torna allo scaffale</button>
+        <div class="done">
+          <div style="font-size:34px">⏳</div>
+          <h3>Andy lo sta preparando</h3>
+          <div class="sub" id="cdDone" style="margin:6px 0 14px;color:var(--muted)">Ci vogliono un paio di minuti. Comparirà sullo scaffale dopo l’approvazione del kiosk<br><small class="faint">(con “Subito” in Accesso, appena pronto)</small></div>
+          <button class="btn pri" data-close-dlg>Fatto</button>
+        </div>
       </div>
     </div>
   </div>
@@ -542,19 +575,51 @@ document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>
 function guestMode(m){document.getElementById('g-arc').style.display=m==='arc'?'':'none';document.getElementById('g-vet').style.display=m==='vet'?'':'none';document.querySelectorAll('[data-gm]').forEach(b=>b.classList.toggle('on',b.dataset.gm===m))}
 document.querySelectorAll('[data-gm]').forEach(b=>b.addEventListener('click',()=>guestMode(b.dataset.gm)));
 
-// create popup: the kiosk's reels (the Crea section), same behaviour as the Arcade composer
-const REELS=[['Genere',['Platform','Puzzle','Quiz']],['Stile',['Pixel art']],['Mondo',['Biblioteca','Spazio','Foresta']],['Eroe',['Gatto','Robot','Bibliotecaria']]];
-const pos=REELS.map(()=>0);let focusR=0,spinning=false;
-const dlg=document.getElementById('createDlg'),reelsEl=document.getElementById('reels');
-function paintReels(){reelsEl.style.setProperty('--n',REELS.length);reelsEl.innerHTML=REELS.map(([l,o],i)=>`<div class="reel ${i===focusR?'f':''}"><span class="rl">${l}${o.length===1?' 🔒':''}</span><button data-r="${i}" data-d="-1">▲</button><span class="rv">${o[pos[i]]}</span><button data-r="${i}" data-d="1">▼</button></div>`).join('');reelsEl.querySelectorAll('button').forEach(b=>b.onclick=()=>{turn(+b.dataset.r,+b.dataset.d)})}
-function turn(i,d){const n=REELS[i][1].length;pos[i]=(pos[i]+d+n)%n;focusR=i;document.getElementById('andy').style.display='none';paintReels()}
-function dice(){if(spinning)return;spinning=true;let k=0;const t=setInterval(()=>{REELS.forEach((r,i)=>{if(r[1].length>1)pos[i]=Math.floor(Math.random()*r[1].length)});paintReels();if(++k>12){clearInterval(t);spinning=false;const a=document.getElementById('andy');document.getElementById('andyT').textContent=`${REELS[2][1][pos[2]]} in fuga`;document.getElementById('andyS').textContent=`${REELS[3][1][pos[3]]} deve attraversare ${REELS[2][1][pos[2]].toLowerCase()} prima che si spengano le luci.`;a.style.display=''}},70)}
+// GeneratorComposer: everything below comes from the generator (title, copy, rows, icons)
+const GENS={
+ kiosk:{icon:'🎮',title:'Crea il tuo gioco',cat:'Giochi',brief:'Di cosa parla il tuo gioco?',feat:'Scegli le caratteristiche del tuo gioco',cta:'Crea il gioco',
+  done:'Ci vogliono un paio di minuti. Comparirà sullo scaffale dopo l’approvazione del kiosk<br><small class="faint">(con “Subito” in Accesso, appena pronto)</small>',
+  rows:[['🕹️','Genere','formato',[['🦘','Platform'],['🧩','Puzzle'],['❓','Quiz'],['🏎️','Corsa']]],['🎨','Stile','dal brand 🔒',[['👾','Pixel art']]],['🗺️','Mondo','',[['📚','Biblioteca'],['🚀','Spazio'],['🌲','Foresta'],['🏙️','Città']]],['🦸','Eroe','',[['🐱','Gatto'],['🤖','Robot'],['👩‍🏫','Bibliotecaria'],['🐉','Draghetto']]]],
+  andy:(v)=>[`${v[2]} in fuga`,`${v[3]} deve attraversare ${v[2].toLowerCase()} prima che si spengano le luci.`]},
+ vibe:{icon:'🌐',title:'Nuovo sito',cat:'Siti',brief:'Per chi è il sito e cosa deve fare?',feat:'Scegli le caratteristiche del tuo sito',cta:'Avvia Vibe',
+  done:'Vibe ha iniziato: trovi il progetto in dashboard con lo stato “In lavorazione”.',
+  rows:[['🧭','Tipo di sito','formato · template',[['🏪','Vetrina'],['📄','Landing'],['📰','Blog'],['🍽️','Ristorante'],['🎓','Corso']]],['💬','Tono','',[['🤝','Amichevole'],['🎩','Elegante'],['⚡','Energico'],['🧘','Calmo']]],['🎨','Stile','',[['⬜','Minimal'],['🌈','Colorato'],['🌑','Scuro'],['📜','Classico']]],['🧱','Sezioni','',[['⭐','Recensioni'],['📅','Prenota'],['🖼️','Galleria'],['✉️','Contatti']]]],
+  andy:(v)=>[`${v[0]} ${v[2].toLowerCase()}`,`Un sito ${v[0].toLowerCase()} dal tono ${v[1].toLowerCase()}, con ${v[3].toLowerCase()} in evidenza.`]},
+ hub:{icon:'🧭',title:'Brief e stile · Pizzeria da Gino',cat:'Siti',brief:'Per chi è il sito e cosa deve fare?',feat:'Le caratteristiche del sito',cta:'Salva nel brief',locked:true,preset:[3,0,3,1],
+  briefText:'Sito per una pizzeria di quartiere: menù, prenotazioni, orari.',
+  done:'Salvato nel brief del progetto: la prossima generazione usa queste scelte. Le versioni già fatte restano come sono.',
+  rows:null,andy:null},
+ guided:{icon:'📊',title:'Nuova presentazione',cat:'Presentazioni',brief:'Qual è l’argomento e cosa vuoi ottenere?',feat:'Scegli le caratteristiche della tua presentazione',cta:'Continua con la Guidata',
+  done:'La modalità Guidata continua con le domande sul brief, già compilate con queste scelte.',
+  rows:[['🎯','Obiettivo','formato · template',[['📢','Pitch'],['🏫','Lezione'],['📈','Report'],['🎉','Evento']]],['👥','Pubblico','',[['💼','Investitori'],['🧒','Studenti'],['🏢','Colleghi'],['🌍','Tutti']]],['⏱️','Durata','',[['⚡','5 slide'],['🕐','10 slide'],['📚','20 slide']]],['🎨','Stile','',[['⬜','Minimal'],['🌈','Vivace'],['🏛️','Istituzionale']]]],
+  andy:(v)=>[`${v[0]} per ${v[1].toLowerCase()}`,`${v[2]}, stile ${v[3].toLowerCase()}: un messaggio chiaro per slide.`]},
+};
+const ACC=['#7dd3fc','#fbbf24','#34d399','#f472b6','#a78bfa','#60a5fa'];
+let ctx='kiosk',sel=[],fRow=-1,spinning=false;
+const dlg=document.getElementById('createDlg'),featsEl=document.getElementById('feats');
+GENS.hub.rows=GENS.vibe.rows;GENS.hub.andy=GENS.vibe.andy;
+function g(){return GENS[ctx]}
+function setCtx(c){ctx=c;const G=g();sel=G.preset?[...G.preset]:G.rows.map(()=>0);fRow=-1;
+ const box=dlg.querySelector('.cdlg');box.classList.toggle('locked',!!G.locked);box.classList.remove('unlocked');
+ cdIcon.textContent=G.icon;cdT.textContent=G.title;cdCat.textContent=G.cat;cdBrief.placeholder=G.brief;cdBrief.value=G.briefText||'';cdFeatT.textContent=G.feat;go.textContent=G.cta;cdDone.innerHTML=G.done;
+ document.getElementById('andy').style.display='none';document.querySelectorAll('[data-ctx]').forEach(b=>b.classList.toggle('on',b.dataset.ctx===c));paint()}
+function paint(){const G=g();cdBrief.classList.toggle('f',fRow===-1);
+ featsEl.innerHTML=G.rows.map(([ic,l,hint,opts],i)=>`<div class="frow ${i===fRow?'f':''}"><div class="fl"><span class="ti" style="color:${ACC[i%ACC.length]};box-shadow:inset 0 0 0 1px ${ACC[i%ACC.length]}55">${ic}</span><span>${l}${hint?`<small>${hint}</small>`:''}</span></div><div class="opts">${opts.map(([e,t],j)=>`<button class="opt2 ${j===sel[i]?'on':''} ${opts.length===1?'lk':''}" data-r="${i}" data-o="${j}"><span class="e">${e}</span>${t}</button>`).join('')}</div></div>`).join('');
+ featsEl.querySelectorAll('.opt2').forEach(b=>b.onclick=()=>{sel[+b.dataset.r]=+b.dataset.o;fRow=+b.dataset.r;document.getElementById('andy').style.display='none';paint()})}
+function vals(){return g().rows.map((r,i)=>r[3][sel[i]][1])}
+function dice(){if(spinning)return;spinning=true;let k=0;const t=setInterval(()=>{g().rows.forEach((r,i)=>{if(r[3].length>1)sel[i]=Math.floor(Math.random()*r[3].length)});paint();if(++k>10){clearInterval(t);spinning=false;const [a,b]=g().andy(vals());andyT.textContent=a;andyS.textContent=b;document.getElementById('andy').style.display='';if(!cdBrief.value)cdBrief.value=b}},80)}
 document.getElementById('dice').onclick=dice;
+document.getElementById('unlock').onclick=()=>{const box=dlg.querySelector('.cdlg');box.classList.remove('locked');box.classList.add('unlocked');document.querySelector('#lockbar span').innerHTML='🔓 Sbloccate: le nuove scelte valgono dalla prossima generazione; le versioni già fatte non cambiano.';document.getElementById('unlock').style.display='none'};
 document.getElementById('go').onclick=()=>dlg.querySelector('.cdlg').classList.add('sent');
-document.querySelectorAll('[data-create]').forEach(b=>b.onclick=()=>{dlg.querySelector('.cdlg').classList.remove('sent');paintReels();dlg.classList.add('on')});
+document.querySelectorAll('[data-ctx]').forEach(b=>b.onclick=()=>{document.querySelector('#lockbar span').innerHTML='🔒 Scelte usate per generare la <b>versione 3</b> il 9 dic. La prossima generazione le riusa.';document.getElementById('unlock').style.display='';setCtx(b.dataset.ctx)});
+document.querySelectorAll('[data-create]').forEach(b=>b.onclick=()=>{dlg.querySelector('.cdlg').classList.remove('sent');setCtx(b.dataset.create||'kiosk');dlg.classList.add('on')});
 document.querySelectorAll('[data-close-dlg]').forEach(b=>b.onclick=()=>dlg.classList.remove('on'));
 dlg.onclick=e=>{if(e.target===dlg)dlg.classList.remove('on')};
-document.addEventListener('keydown',e=>{if(!dlg.classList.contains('on'))return;if(e.key==='ArrowLeft')focusR=Math.max(0,focusR-1),paintReels();else if(e.key==='ArrowRight')focusR=Math.min(REELS.length-1,focusR+1),paintReels();else if(e.key==='ArrowUp')turn(focusR,-1);else if(e.key==='ArrowDown')turn(focusR,1);else if(e.key==='y'||e.key==='Y')dice();else if(e.key==='Escape')dlg.classList.remove('on')});
+document.addEventListener('keydown',e=>{if(!dlg.classList.contains('on')||e.target===cdBrief&&!['ArrowDown','Escape'].includes(e.key))return;const n=g().rows.length;
+ if(e.key==='ArrowDown'){fRow=Math.min(n-1,fRow+1);e.preventDefault();if(fRow>=0)cdBrief.blur();paint()}
+ else if(e.key==='ArrowUp'){fRow=Math.max(-1,fRow-1);e.preventDefault();paint();if(fRow===-1)cdBrief.focus()}
+ else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&fRow>=0){const m=g().rows[fRow][3].length;sel[fRow]=(sel[fRow]+(e.key==='ArrowRight'?1:-1)+m)%m;paint()}
+ else if(e.key==='y'||e.key==='Y')dice();else if(e.key==='Escape')dlg.classList.remove('on')});
 document.querySelectorAll('.gen').forEach(g=>g.onclick=()=>document.querySelectorAll('.gen').forEach(x=>x.classList.toggle('on',x===g)));
 document.querySelectorAll('.rcol .op').forEach(o=>o.onclick=()=>o.classList.toggle('on'));
 document.querySelectorAll('.rcol .rh .tg').forEach(t=>t.addEventListener('click',()=>t.closest('.rcol').classList.toggle('off',!t.classList.contains('on'))));
