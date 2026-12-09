@@ -3580,5 +3580,23 @@
       "title": "Riferimenti di stile dai link",
       "hint": "Cosa è stato estratto da ogni link. Rileggi conta nel limite giornaliero di letture."
     }
+  },
+  "composer": {
+    "briefTitle": "La tua idea",
+    "briefHint": "scrivi qualcosa e i dadi lo migliorano; lascia vuoto e lo scrive Andy",
+    "surprise": "Sorprendimi",
+    "featuresTitle": "Scegli le caratteristiche",
+    "featuresHint": "un’opzione per riga",
+    "writing": "Andy sta scrivendo il brief…",
+    "improved": "Andy ha migliorato la tua idea con le caratteristiche estratte",
+    "written": "Scritto da Andy dalle caratteristiche estratte",
+    "restore": "Ripristina il mio testo",
+    "proposalFailed": "Andy non è riuscito a scrivere il brief: le caratteristiche sono estratte, scrivilo tu o riprova.",
+    "startFailed": "Non è partito: riprova tra poco.",
+    "keys": "▲ ▼ riga · ◀ ▶ opzione · Y dadi",
+    "cancel": "Annulla",
+    "create": "Crea",
+    "description": "Scrivi un’idea o lancia i dadi, poi scegli le caratteristiche.",
+    "open": "Componi con i dadi"
   }
 }

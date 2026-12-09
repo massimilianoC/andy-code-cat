@@ -53,6 +53,7 @@ import { ModeBar } from "@/components/dashboard-v2/ModeBar";
 import { ModelChip } from "@/components/dashboard-v2/ModelChip";
 import { KpiStrip } from "@/components/dashboard-v2/KpiStrip";
 import { DashboardTabs } from "@/components/dashboard-v2/DashboardTabs";
+import { SITE_GENERATOR } from "@/lib/generators/site";
 import { ProjectCardV2 } from "@/components/dashboard-v2/ProjectCardV2";
 import { ArcadeImproveSheet } from "@/components/arcade/ArcadeImproveSheet";
 
@@ -638,6 +639,7 @@ export default function DashboardPage() {
                             staticBackground={uiBeta}
                             cmdKFocus={!uiBeta}
                             modelSlot={uiBeta ? (control) => <ModelChip control={control} /> : undefined}
+                            composerGenerator={uiBeta ? SITE_GENERATOR : undefined}
                             heroSlot={uiBeta ? (busy) => (
                                 <div className="mb-3 flex justify-center">
                                     <AndySprite state={busy ? "typing" : "idle"} />

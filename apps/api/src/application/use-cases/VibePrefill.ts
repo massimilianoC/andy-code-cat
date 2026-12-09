@@ -545,11 +545,14 @@ export interface VibePrefillInput {
     webReferences?: string;
 }
 
-/** System prompt of the "proposal" variant: the fields the Arcade's proposal shows, nothing more. */
+/**
+ * System prompt of the "proposal" variant: the fields a proposal shows, nothing more. Used by the
+ * Arcade's dice and by the GeneratorComposer's (KIOSK_MODE.md §12.7) for games, sites and slides.
+ */
 export const PROPOSAL_SYSTEM_PROMPT = [
     "You turn a creative request into a short proposal for the person to accept or reroll.",
     "Reply with one JSON object only, no prose, no code fence:",
-    '{"businessName": "<an original title with personality, at most 6 words>", "projectSummary": "<two or three sentences: the story and how it plays>", "outputLanguage": "<ISO 639-1 code of the language you wrote in>"}',
+    '{"businessName": "<an original title with personality, at most 6 words>", "projectSummary": "<two or three sentences: what it is about, and how it plays or works>", "outputLanguage": "<ISO 639-1 code of the language you wrote in>"}',
     "Write in the language the request asks for. Everything must be original: no existing titles, characters, brands or franchises.",
 ].join("\n");
 

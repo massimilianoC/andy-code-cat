@@ -66,3 +66,18 @@ describe("generator schema", () => {
         expect(generatorConfigSchema.safeParse({ ...base, wheels: [wheel("a")] }).success).toBe(true);
     });
 });
+
+describe("generator composer data", () => {
+    it("takes icons and the composer's words as optional data that never reach the prompt", () => {
+        const withCopy = generatorConfigSchema.parse({
+            ...slides,
+            icon: "📊",
+            copy: { title: label("Nuova presentazione"), briefPlaceholder: label("Di cosa parla?"), featuresTitle: label("Caratteristiche"), cta: label("Crea") },
+            wheels: slides.wheels.map((wheel) => ({ ...wheel, icon: "🎯", options: wheel.options.map((o) => ({ ...o, icon: "⭐" })) })),
+        });
+        expect(withCopy.copy?.cta.it).toBe("Crea");
+        const selection = { values: { format: "deck", topic: "team" }, extra: "x" };
+        expect(buildGeneratorPrompt(withCopy, selection)).toBe(buildGeneratorPrompt(slides, selection));
+        expect(generatorConfigSchema.safeParse({ ...slides, icon: "x".repeat(17) }).success).toBe(false);
+    });
+});
