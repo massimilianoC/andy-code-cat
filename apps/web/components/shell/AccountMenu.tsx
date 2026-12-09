@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { Check, CircleUser, Gauge, Languages, LogOut, Palette, Shield, SlidersHorizontal, Sparkles } from "lucide-react";
+import { CircleUser, Gauge, Languages, LogOut, Palette, Shield, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -12,7 +12,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useUiBeta } from "@/lib/uiBeta";
 
 interface AccountMenuProps {
     canAccessSuperadmin: boolean;
@@ -26,13 +25,12 @@ const LANGS = ["it", "en"] as const;
 
 /**
  * Everything that is about the person rather than a project: language, brand identity, style
- * preferences, consumption, superadmin, the new-interface switch, logout. One place, one menu.
+ * preferences, consumption, superadmin, logout. One place, one menu.
  */
 export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onLogout, guardNavigation }: AccountMenuProps) {
     const { t, i18n } = useTranslation();
     const router = useRouter();
     const go = (href: string) => (guardNavigation ? guardNavigation(() => router.push(href)) : router.push(href));
-    const [beta, setBeta] = useUiBeta();
     const lang = i18n.language?.split("-")[0] ?? "it";
 
     return (
@@ -91,18 +89,6 @@ export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onL
                         {t("dashboard.superadmin")}
                     </DropdownMenuItem>
                 ) : null}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    className="gap-2 text-label"
-                    onSelect={(event) => {
-                        event.preventDefault();
-                        setBeta(!beta);
-                    }}
-                >
-                    <Sparkles className="h-4 w-4 text-faint" />
-                    <span className="flex-1">{t("shell.account.newUi")}</span>
-                    {beta ? <Check className="h-4 w-4 text-primary" /> : null}
-                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="gap-2 text-label text-destructive" onSelect={onLogout}>
                     <LogOut className="h-4 w-4" />

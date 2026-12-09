@@ -20,8 +20,6 @@ import {
     getPipelineRun,
     listPreviewSnapshots,
     createPreviewSnapshot,
-    activatePreviewSnapshot,
-    deletePreviewSnapshot,
     createWysiwygEditSession,
     saveWysiwygEditState,
     commitWysiwygSession,
@@ -63,7 +61,7 @@ import { MediaPickerDialog } from "@/components/projectHub/MediaPickerDialog";
 import { formatHubParam, parseHubParam, type HubLocation } from "@/components/projectHub/projectHubNav";
 import MediaInspectorPanel from "../../../components/MediaInspectorPanel";
 import { LlmProviderErrorDialog, type LlmProviderErrorDialogState } from "../../../components/LlmProviderErrorDialog";
-import { MediaGrid, type MediaItem } from "@/components/media";
+import { type MediaItem } from "@/components/media";
 import { ExportZipDialog } from "@/components/exports/ExportZipDialog";
 import { SiteDataApprovalDialog } from "@/components/siteData/SiteDataApprovalDialog";
 import type { BackgroundRunDto } from "@andy-code-cat/contracts";
@@ -81,7 +79,7 @@ import {
     runWorkspaceTurn,
     type BackgroundTurnApi,
 } from "../../../lib/workspace/backgroundTurn";
-import { ChevronDown, Columns2, FileText, ImageIcon, Loader2, Mic, Paperclip, RefreshCw, Settings, Square, X, Sparkles } from "lucide-react";
+import { ChevronDown, FileText, ImageIcon, Loader2, Mic, Paperclip, RefreshCw, Settings, Square, X, Sparkles } from "lucide-react";
 import { uploadProjectAsset, getProjectAsset, updateProjectAsset } from "../../../lib/api/assets";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { Button } from "@/components/ui/button";
@@ -99,8 +97,8 @@ import { ProviderModelPicker } from "@/components/llm/ProviderModelPicker";
 import { SessionInspectorPanel } from "@/components/workspace/inspector/SessionInspectorPanel";
 import { WorkspaceHeader } from "../../../components/workspace/WorkspaceHeader";
 import { DidacticPanel } from "../../../components/didactic/DidacticPanel";
-import { PreviewViewportSelector, viewportDimensions, viewportWidth } from "../../../components/workspace/PreviewViewportSelector";
-import type { PreviewViewport } from "../../../components/workspace/PreviewViewportSelector";
+import { PreviewViewportSelector, viewportDimensions } from "../../../components/workspace/PreviewViewportSelector";
+
 import { SnapshotHistoryPanel } from "../../../components/workspace/SnapshotHistoryPanel";
 import { DualView } from "../../../components/workspace/DualView";
 import { PF_INSPECT_SCRIPT, PF_EDIT_SCRIPT } from "./iframe-scripts";
@@ -118,18 +116,14 @@ import {
     getMediaResolvedCount,
     getMessageOutcomeSummary,
     parseChatFromContent,
-    type MessageMediaResolutionView,
 } from "../features/chat/messageUtils";
 import {
-    appendPromptSegment,
     extractMediaKeyFromSelectedElement,
     getElementTargetType,
     inferStockImageQuery,
     isFocusContextValidationError,
     sanitizeMediaElementPayload,
-    sanitizeRuntimeMediaUrl,
     sanitizeSelectedElementForFocus,
-    type SelectedFocusElement,
 } from "../features/focus/focusUtils";
 import {
     parseProtectedAssetDownloadUrl,
@@ -138,7 +132,6 @@ import {
 } from "../features/preview/resolvePreviewAssetUrls";
 import { buildVersionIndex } from "../features/versions/versionNumbering";
 import { useVersionActions } from "../features/versions/useVersionActions";
-import { useUiBeta } from "@/lib/uiBeta";
 import { AppBar } from "@/components/shell/AppBar";
 import { topTemplates } from "@/components/shell/topTemplates";
 import type { SearchEntry } from "@/components/shell/searchEntries";
@@ -422,8 +415,6 @@ function WorkspacePageContent() {
     // and sub-tab live in `?hub=` while it is open, so a view can be linked.
     const [hubLocation, setHubLocation] = useState<HubLocation>(() => parseHubParam(searchParams?.get("hub")));
     const [hubOpen, setHubOpen] = useState(() => Boolean(searchParams?.get("hub")));
-    // New interface (UI beta): the hub opens with the sidebar layout; costs live in its Costi section.
-    const [uiBeta] = useUiBeta();
     // New interface: where the code opens (below / side / full), remembered — see chooseCodeLayout.
     const [preferredCodeLayout, setPreferredCodeLayout] = useState<CodeLayout>(CODE_LAYOUT_DEFAULT);
     useEffect(() => {
@@ -441,13 +432,12 @@ function WorkspacePageContent() {
     const [sideCollapsed, setSideCollapsed] = useState(false);
     const [publishMenuOpen, setPublishMenuOpen] = useState(false);
     useEffect(() => {
-        if (!uiBeta) return;
         const tok = getToken();
         if (!tok) return;
         let live = true;
         listProjects(tok).then((res) => { if (live) setBarProjects(res.projects); }).catch(() => undefined);
         return () => { live = false; };
-    }, [uiBeta]);
+    }, []);
     const writeHubParam = useCallback((location: HubLocation | null) => {
         if (typeof window === "undefined") return;
         const params = new URLSearchParams(window.location.search);
@@ -3365,28 +3355,6 @@ function WorkspacePageContent() {
                 </div>
             </div>
             {/* The new interface lists these images from the dock ("Immagini"), same handlers. */}
-            {!uiBeta && editMode && editMediaList.length > 0 && (
-                <MediaGrid
-                    items={editMediaList}
-                    selectedId={editMediaSelectedId}
-                    onSelect={selectEditMediaItem}
-                    title="🖼 Assets"
-                    columns={1}
-                    filters={[
-                        { key: "img", label: t("workspace.editMediaFilters.images"), match: (i) => i.mediaType === "image" },
-                        { key: "bg", label: t("workspace.editMediaFilters.backgrounds"), match: (i) => i.mediaType === "background" },
-                    ]}
-                    headerActions={
-                        <button
-                            type="button"
-                            onClick={rescanEditMedia}
-                            className="bg-transparent border-none cursor-pointer text-muted-foreground text-[0.7rem] px-1 hover:text-foreground transition-colors"
-                            title={t("workspace.ui.rescanImages")}
-                        >↻</button>
-                    }
-                    className="w-[160px] min-w-[160px]"
-                />
-            )}
         </div>
     );
 
@@ -3465,7 +3433,7 @@ function WorkspacePageContent() {
     // Closing the tab or reloading with unsaved editor changes: the browser's own prompt (its text
     // cannot be customised). New interface only, like the in-app leave guard.
     const unloadBaseId = selectedBackendSnapshotIdRef.current;
-    const unsavedForUnload = uiBeta && hasUnsavedEditorChanges({
+    const unsavedForUnload = hasUnsavedEditorChanges({
         editor: { html: editorHtml, css: editorCss, js: editorJs },
         base: unloadBaseId ? previewSnapshots.find((snapshot) => snapshot.id === unloadBaseId)?.artifacts : null,
         focused: false,
@@ -3493,16 +3461,14 @@ function WorkspacePageContent() {
     };
     /** Leaves the project through the guard (new interface only; the classic workspace never asked). */
     const leaveProject = (go: () => void) => {
-        if (uiBeta && editorHasUnsavedChanges()) setLeaveTo(() => go);
+        if (editorHasUnsavedChanges()) setLeaveTo(() => go);
         else go();
     };
     const presetLabelOf = (preset: ProjectPreset) => preset.labelIt || preset.label;
-    const barSearch: SearchEntry[] = uiBeta
-        ? [
+    const barSearch: SearchEntry[] = [
             ...barProjects.filter((p) => p.id !== projectId).map((p) => ({ kind: "project" as const, id: p.id, label: p.name })),
             ...presetCatalog.filter((p) => p.id !== "neutral" && p.isActive !== false).map((p) => ({ kind: "template" as const, id: p.id, label: presetLabelOf(p) })),
-        ]
-        : [];
+    ];
 
     /** Tab change of the preview area (shared by the classic tab row and the new toolbar). */
     const selectPreviewTab = (tab: PreviewTabKey) => {
@@ -3582,22 +3548,20 @@ function WorkspacePageContent() {
     ) : null;
 
     return (
-        <div className={uiBeta ? "workspace-outer ws-v2 pt-14" : "workspace-outer"} data-pane={uiBeta ? mobilePane : undefined}>
-        {uiBeta ? (
-            <AppBar
-                canAccessSuperadmin={getRoles().includes("superadmin")}
-                searchEntries={barSearch}
-                templates={topTemplates(presetCatalog.map((p) => ({ ...p, label: presetLabelOf(p) })), barProjects)}
-                insideProject
-                guardNavigation={leaveProject}
-                onSearchPick={(entry) => leaveProject(() => router.push(entry.kind === "project" ? `/workspace/${entry.id}` : `/dashboard?create=${entry.id}`))}
-                onNewBlankProject={() => leaveProject(() => router.push("/dashboard?create=blank"))}
-                onCreateFromTemplate={(template) => leaveProject(() => router.push(`/dashboard?create=${template.id}`))}
-                onShowAllTemplates={() => leaveProject(() => router.push("/dashboard?tab=templates"))}
-                onOpenUsage={() => leaveProject(() => router.push("/dashboard?tab=usage"))}
-                onLogout={() => leaveProject(() => { clearSession(); router.replace("/login"); })}
-            />
-        ) : null}
+        <div className="workspace-outer ws-v2 pt-14" data-pane={mobilePane}>
+        <AppBar
+            canAccessSuperadmin={getRoles().includes("superadmin")}
+            searchEntries={barSearch}
+            templates={topTemplates(presetCatalog.map((p) => ({ ...p, label: presetLabelOf(p) })), barProjects)}
+            insideProject
+            guardNavigation={leaveProject}
+            onSearchPick={(entry) => leaveProject(() => router.push(entry.kind === "project" ? `/workspace/${entry.id}` : `/dashboard?create=${entry.id}`))}
+            onNewBlankProject={() => leaveProject(() => router.push("/dashboard?create=blank"))}
+            onCreateFromTemplate={(template) => leaveProject(() => router.push(`/dashboard?create=${template.id}`))}
+            onShowAllTemplates={() => leaveProject(() => router.push("/dashboard?tab=templates"))}
+            onOpenUsage={() => leaveProject(() => router.push("/dashboard?tab=usage"))}
+            onLogout={() => leaveProject(() => { clearSession(); router.replace("/login"); })}
+        />
         <LeaveGuardDialog
             open={leaveTo !== null}
             saving={savingBeforeLeave}
@@ -3618,107 +3582,89 @@ function WorkspacePageContent() {
                 go?.();
             })()}
         />
-        {uiBeta ? (
-            <WorkspaceBar
-                projectName={projectName || "…"}
-                onBack={() => leaveProject(() => router.push("/dashboard"))}
-                onOpenHub={openProjectHub}
-                live={{ online: publishDeployment?.status === "live", version: publishedVersionNumber, stale: isPublishStale }}
-                onStatusClick={() => setPublishMenuOpen(true)}
-                openSite={publishDeployment?.status === "live" ? (
-                    <OpenSiteButton
-                        href={ownerSiteLink(publishUrl || publishDeployment.betaUrl || `/p/${publishDeployment.publishId}/`)}
-                        stale={isPublishStale ? { published: publishedVersionNumber ?? null, current: activeVersionNumber ?? null } : null}
-                        onUpdate={() => void handlePublish()}
-                        updating={publishState === "loading"}
-                    />
-                ) : undefined}
-                costEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost)}
-                exporting={artifacts ? {
-                    zipBusy: exportState === "loading",
-                    captureBusy: captureState === "loading",
-                    onZip: () => setExportDialogOpen(true),
-                    onCapture: (format) => void handleCaptureSnapshot(format),
-                } : undefined}
-                publishSlot={
-                    <PublishMenu
-                        hasArtifacts={Boolean(artifacts)}
-                        state={publishState}
-                        deployment={publishDeployment}
-                        url={publishUrl}
-                        copied={publishCopied}
-                        publishedVersion={publishedVersionNumber}
-                        activeVersion={activeVersionNumber}
-                        stale={isPublishStale}
-                        siteLink={ownerSiteLink}
-                        open={publishMenuOpen}
-                        onOpenChange={setPublishMenuOpen}
-                        onPublish={() => void handlePublish()}
-                        onUnpublish={() => void handleUnpublish()}
-                        onCopyLink={() => void handleCopyPublishLink()}
-                        slug={{
-                            editMode: slugEditMode,
-                            input: slugInput,
-                            checkState: slugCheckState,
-                            saving: slugSaving,
-                            toggleEditor: toggleSlugEditor,
-                            updateInput: updateSlugInput,
-                            save: () => void handleSlugSave(),
-                            remove: () => void handleSlugRemove(),
-                            cancel: cancelSlugEdit,
-                        }}
-                    />
-                }
-            />
-        ) : null}
-        {uiBeta ? (
-            <MobilePaneSwitch
-                value={mobilePane === "preview" ? "preview" : workMode === "didactic" ? "learn" : sidePanel === "versions" ? "versions" : "chat"}
-                onChange={(pane: MobilePane) => {
-                    if (pane === "preview") { setMobilePane("preview"); return; }
-                    setMobilePane("chat");
-                    setSideCollapsed(false);
-                    if (pane === "learn") { setWorkMode("didactic"); return; }
-                    setWorkMode("build");
-                    setSidePanel(pane);
-                }}
-            />
-        ) : (
-    <WorkspaceHeader
-                projectName={projectName}
-                totalCostEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost)}
-                projectId={projectId}
-                onConfigOpen={() => openProjectHub({ tab: "info" })}
-                onDashboard={() => leaveProject(() => router.push("/dashboard"))}
-                workMode={workMode}
-                onWorkModeChange={setWorkMode}
-                onCostOpen={uiBeta ? () => openProjectHub({ tab: "costi" }) : undefined}
-                hideNotifications={uiBeta}
-            />
-        )}
-        <div className={uiBeta ? "flex min-h-0 flex-1" : "contents"}>
-        {uiBeta ? (
-            <WorkspaceRail
-                value={workMode === "didactic" ? "learn" : sidePanel}
-                onChange={(panel: SidePanel) => {
-                    setSideCollapsed(false);
-                    if (panel === "learn") { setWorkMode("didactic"); return; }
-                    setWorkMode("build");
-                    setSidePanel(panel);
-                }}
-                versionCount={previewSnapshots.length}
-                collapsed={sideCollapsed}
-                onToggleCollapsed={() => setSideCollapsed((v) => !v)}
-                onOpenProject={() => openProjectHub(hubLocation)}
-            />
-        ) : null}
+        <WorkspaceBar
+            projectName={projectName || "…"}
+            onBack={() => leaveProject(() => router.push("/dashboard"))}
+            onOpenHub={openProjectHub}
+            live={{ online: publishDeployment?.status === "live", version: publishedVersionNumber, stale: isPublishStale }}
+            onStatusClick={() => setPublishMenuOpen(true)}
+            openSite={publishDeployment?.status === "live" ? (
+                <OpenSiteButton
+                    href={ownerSiteLink(publishUrl || publishDeployment.betaUrl || `/p/${publishDeployment.publishId}/`)}
+                    stale={isPublishStale ? { published: publishedVersionNumber ?? null, current: activeVersionNumber ?? null } : null}
+                    onUpdate={() => void handlePublish()}
+                    updating={publishState === "loading"}
+                />
+            ) : undefined}
+            costEur={Math.max(projectDbCostEur, promptOpsSummary.totalCost)}
+            exporting={artifacts ? {
+                zipBusy: exportState === "loading",
+                captureBusy: captureState === "loading",
+                onZip: () => setExportDialogOpen(true),
+                onCapture: (format) => void handleCaptureSnapshot(format),
+            } : undefined}
+            publishSlot={
+                <PublishMenu
+                    hasArtifacts={Boolean(artifacts)}
+                    state={publishState}
+                    deployment={publishDeployment}
+                    url={publishUrl}
+                    copied={publishCopied}
+                    publishedVersion={publishedVersionNumber}
+                    activeVersion={activeVersionNumber}
+                    stale={isPublishStale}
+                    siteLink={ownerSiteLink}
+                    open={publishMenuOpen}
+                    onOpenChange={setPublishMenuOpen}
+                    onPublish={() => void handlePublish()}
+                    onUnpublish={() => void handleUnpublish()}
+                    onCopyLink={() => void handleCopyPublishLink()}
+                    slug={{
+                        editMode: slugEditMode,
+                        input: slugInput,
+                        checkState: slugCheckState,
+                        saving: slugSaving,
+                        toggleEditor: toggleSlugEditor,
+                        updateInput: updateSlugInput,
+                        save: () => void handleSlugSave(),
+                        remove: () => void handleSlugRemove(),
+                        cancel: cancelSlugEdit,
+                    }}
+                />
+            }
+        />
+        <MobilePaneSwitch
+            value={mobilePane === "preview" ? "preview" : workMode === "didactic" ? "learn" : sidePanel === "versions" ? "versions" : "chat"}
+            onChange={(pane: MobilePane) => {
+                if (pane === "preview") { setMobilePane("preview"); return; }
+                setMobilePane("chat");
+                setSideCollapsed(false);
+                if (pane === "learn") { setWorkMode("didactic"); return; }
+                setWorkMode("build");
+                setSidePanel(pane);
+            }}
+        />
+        <div className="flex min-h-0 flex-1">
+        <WorkspaceRail
+            value={workMode === "didactic" ? "learn" : sidePanel}
+            onChange={(panel: SidePanel) => {
+                setSideCollapsed(false);
+                if (panel === "learn") { setWorkMode("didactic"); return; }
+                setWorkMode("build");
+                setSidePanel(panel);
+            }}
+            versionCount={previewSnapshots.length}
+            collapsed={sideCollapsed}
+            onToggleCollapsed={() => setSideCollapsed((v) => !v)}
+            onOpenProject={() => openProjectHub(hubLocation)}
+        />
         <div
-            className={uiBeta ? "workspace-shell workspace-shell-resizable min-w-0 flex-1" : "workspace-shell workspace-shell-resizable"}
-            style={{ gridTemplateColumns: uiBeta && sideCollapsed ? "0px 0px minmax(0, 1fr)" : `${leftWidth}% 8px minmax(0, 1fr)` }}
-            data-collapsed={uiBeta && sideCollapsed ? "true" : undefined}
+            className="workspace-shell workspace-shell-resizable min-w-0 flex-1"
+            style={{ gridTemplateColumns: sideCollapsed ? "0px 0px minmax(0, 1fr)" : `${leftWidth}% 8px minmax(0, 1fr)` }}
+            data-collapsed={sideCollapsed ? "true" : undefined}
         >
-            <aside className="workspace-chat-panel" data-side={uiBeta && workMode === "build" ? sidePanel : undefined}>
-                {uiBeta && workMode === "build" && sidePanel === "versions" ? (
+            <aside className="workspace-chat-panel" data-side={workMode === "build" ? sidePanel : undefined}>
+                {workMode === "build" && sidePanel === "versions" ? (
                     <VersionsPanel
                         snapshots={previewSnapshots}
                         numbers={versionIndex}
@@ -3736,20 +3682,15 @@ function WorkspacePageContent() {
                     didactic calls silently re-derived a model from stored preferences — spending
                     the user's money on compute they had not chosen. Rendered here it stays visible
                     and stays the one answer both modes use. */}
-                <div className={uiBeta && workMode === "build" ? "hidden" : "workspace-chat-header"} style={{ paddingBottom: "0.5rem" }}>
+                <div className={workMode === "build" ? "hidden" : "workspace-chat-header"} style={{ paddingBottom: "0.5rem" }}>
                     <div className="row" style={{ gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
-                        {uiBeta ? null : (
-                        <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                            {t("workspace.ui.chatTitle")}
-                        </span>
-                        )}
                         {renderModelPicker()}
                     </div>
                 </div>
                 {workMode === "build" ? (<>
                 <div className="workspace-chat-header">
                     {/* Project name + cog — in the new interface both live in the workspace bar */}
-                    <div className={uiBeta ? "hidden" : "row"} style={{ gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem" }}>
+                    <div className="hidden" style={{ gap: "0.5rem", alignItems: "center", marginBottom: "0.5rem" }}>
                         <span style={{ flex: 1, fontSize: "0.92rem", fontWeight: 700, color: "var(--text-foreground, #fff)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {projectName || "…"}
                         </span>
@@ -4060,7 +4001,7 @@ function WorkspacePageContent() {
                         </div>
                     </div>
 
-                    <div className={uiBeta ? "hidden" : "flex items-center gap-2 rounded-md border border-dashed border-border bg-muted/30 px-2 py-1 text-[11px] text-muted-foreground"}>
+                    <div className="hidden">
                         <Paperclip className="h-3.5 w-3.5 shrink-0" />
                         <span>{t("workspace.ui.attachDropHint")}</span>
                     </div>
@@ -4302,13 +4243,11 @@ function WorkspacePageContent() {
                     </Dialog>
                     <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
                         <div className="row" style={{ gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-                            {uiBeta ? (
-                                <ComposerModelChip
-                                    label={selectedModel ? (providersCatalog.find((p) => p.provider === selectedProvider)?.models?.find((m) => m.id === selectedModel)?.displayName ?? selectedModel.split("/").pop() ?? selectedModel) : t("workspace.ui.providerPlaceholder")}
-                                    disabled={providersCatalog.length === 0 || sending || optimizingPrompt}
-                                    picker={renderModelPicker()}
-                                />
-                            ) : null}
+                            <ComposerModelChip
+                                label={selectedModel ? (providersCatalog.find((p) => p.provider === selectedProvider)?.models?.find((m) => m.id === selectedModel)?.displayName ?? selectedModel.split("/").pop() ?? selectedModel) : t("workspace.ui.providerPlaceholder")}
+                                disabled={providersCatalog.length === 0 || sending || optimizingPrompt}
+                                picker={renderModelPicker()}
+                            />
                             <RequestMetaInfo message={latestAssistant} variant="global" />
                             {promptOpsSummary.runs > 0 && (
                                 <span style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>
@@ -4329,46 +4268,18 @@ function WorkspacePageContent() {
                         </div>
                         <div className="row" style={{ gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
                             {/* Auto-optimize: a chip in the new interface (mockup «Auto»), the switch in the classic one. */}
-                            {uiBeta ? (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="xs"
-                                    aria-pressed={autoOptimize}
-                                    title={autoOptimize ? t("workspace.ui.autoOptimizeOnTitle") : t("workspace.ui.autoOptimizeOffTitle")}
-                                    onClick={() => setUserAutoOptimize((v) => !v)}
-                                    className={autoOptimize ? "h-8 gap-1 bg-primary/15 px-2 text-primary hover:bg-primary/20" : "h-8 gap-1 bg-transparent px-2 text-muted-strong"}
-                                >
-                                    <Sparkles className="h-3.5 w-3.5" />
-                                    {t("workspaceV2.composer.auto")}
-                                </Button>
-                            ) : (<>
-                            <button
+                            <Button
                                 type="button"
-                                role="switch"
-                                aria-checked={autoOptimize}
+                                variant="ghost"
+                                size="xs"
+                                aria-pressed={autoOptimize}
                                 title={autoOptimize ? t("workspace.ui.autoOptimizeOnTitle") : t("workspace.ui.autoOptimizeOffTitle")}
                                 onClick={() => setUserAutoOptimize((v) => !v)}
-                                style={{
-                                    position: "relative", display: "inline-flex", height: "1.1rem", width: "2rem",
-                                    flexShrink: 0, cursor: "pointer", borderRadius: "9999px", border: "none",
-                                    background: autoOptimize ? "var(--accent, #6366f1)" : "var(--border)",
-                                    transition: "background 0.2s",
-                                    padding: 0, outline: "none",
-                                }}
+                                className={autoOptimize ? "h-8 gap-1 bg-primary/15 px-2 text-primary hover:bg-primary/20" : "h-8 gap-1 bg-transparent px-2 text-muted-strong"}
                             >
-                                <span style={{
-                                    display: "inline-block", height: "0.85rem", width: "0.85rem", borderRadius: "9999px",
-                                    background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
-                                    transform: autoOptimize ? "translateX(1.05rem)" : "translateX(0.12rem)",
-                                    transition: "transform 0.2s", margin: "auto 0",
-                                    position: "absolute", top: "50%", translate: "0 -50%",
-                                }} />
-                            </button>
-                            <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
-                                {autoOptimize ? t("workspace.ui.autoOptimizeOn") : t("workspace.ui.autoOptimizeOff")}
-                            </span>
-                            </>)}
+                                <Sparkles className="h-3.5 w-3.5" />
+                                {t("workspaceV2.composer.auto")}
+                            </Button>
                             {/* Manual optimize only when auto is OFF */}
                             {!autoOptimize && (
                                 <Button
@@ -4441,460 +4352,25 @@ function WorkspacePageContent() {
                         void handleExportLayer1(options);
                     }}
                 />
-                {uiBeta ? (
-                    <PreviewFrameBar
-                        mode={previewTab === "preview" && !splitMode ? "preview" : previewTab === "prompt" ? "prompt" : "code"}
-                        version={selectedBackendSnapshotId ? versionIndex.get(selectedBackendSnapshotId) ?? null : null}
-                        address={publishDeployment?.status === "live" && publishUrl ? (publishDeployment.customSlug ?? publishUrl).replace(/^https?:\/\//, "") : null}
-                        source={{
-                            format: String(promptConfigVersion),
-                            provider: selectedBackendSnapshot?.metadata?.provider ?? latestAssistant?.metadata?.provider ?? null,
-                            model: selectedBackendSnapshot?.metadata?.model ?? latestAssistant?.metadata?.model ?? null,
-                            quality: previewQuality,
-                            exampleCollections: siteDataPreview.exampleCollections,
-                            previewError: siteDataPreview.error ?? null,
-                        }}
-                        onReload={() => setPreviewForceKey((k) => k + 1)}
-                        codeTab={previewTab === "css" || previewTab === "js" ? previewTab : "html"}
-                        onCodeTab={(tab: CodeTab) => selectPreviewTab(tab)}
-                        codeLayout={codeLayout}
-                        onCodeLayout={chooseCodeLayout}
-                        selectionLabel={editorSelectionLabel || undefined}
-                    />
-                ) : (
-                <>
-                <div className="workspace-preview-header">
-                    {/* LEFT: version/quality badges */}
-                    <div className="row" style={{ gap: "0.4rem", flexWrap: "wrap", alignItems: "center", flex: 1, minWidth: 0 }}>
-                        <span className="badge purple">format {promptConfigVersion}</span>
-                        {(selectedBackendSnapshot?.metadata?.provider ?? latestAssistant?.metadata?.provider) && (
-                            <span className="badge purple">
-                                {selectedBackendSnapshot?.metadata?.provider ?? latestAssistant?.metadata?.provider}
-                            </span>
-                        )}
-                        {(selectedBackendSnapshot?.metadata?.model ?? latestAssistant?.metadata?.model) && (
-                            <span className="badge purple">
-                                {selectedBackendSnapshot?.metadata?.model ?? latestAssistant?.metadata?.model}
-                            </span>
-                        )}
-                        {previewQuality !== "none" && (
-                            <span className={`badge ${previewQuality === "clean" ? "green" : previewQuality === "injected" ? "yellow" : "orange"}`}>
-                                {previewQuality}
-                            </span>
-                        )}
-                        {siteDataPreview.exampleCollections.length > 0 && (
-                            <span className="badge yellow" title={siteDataPreview.exampleCollections.join(", ")}>
-                                {t("workspace.siteData.exampleData")}
-                            </span>
-                        )}
-                        {siteDataPreview.error && (
-                            <span className="badge orange" title={siteDataPreview.error}>
-                                {t("workspace.siteData.previewUnavailable")}
-                            </span>
-                        )}
-                    </div>
-                    {/* RIGHT: export/capture/publish action buttons */}
-                    <div className="row" style={{ gap: "0.3rem", alignItems: "center", flexShrink: 0, flexWrap: "wrap" }}>
-                        {artifacts && (
-                            <button
-                                type="button"
-                                className="secondary"
-                                disabled={exportState === "loading"}
-                                onClick={() => setExportDialogOpen(true)}
-                                style={{ fontSize: "0.72rem", padding: "0.18rem 0.5rem" }}
-                                title={exportState === "error" ? (exportError ?? t("workspace.ui.exportError")) : t("workspace.ui.exportTitle")}
-                            >
-                                {exportState === "loading" ? "⏳" : "⬇ ZIP"}
-                            </button>
-                        )}
-                        {artifacts && (
-                            <div ref={captureDropdownRef} style={{ position: "relative" }}>
-                                <button
-                                    type="button"
-                                    className="secondary"
-                                    disabled={captureState === "loading"}
-                                    onClick={toggleCaptureDropdown}
-                                    style={{ fontSize: "0.72rem", padding: "0.18rem 0.5rem" }}
-                                    title={t("workspace.ui.captureTitle")}
-                                >
-                                    {captureState === "loading" ? "⏳" : captureState === "error" ? "⚠" : "📷"}
-                                </button>
-                                {captureDropdownOpen && (
-                                    <div style={{ position: "absolute", top: "calc(100% + 4px)", right: 0, zIndex: 300, background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "var(--radius)", boxShadow: "0 8px 24px rgba(0,0,0,0.28)", minWidth: 130, overflow: "hidden" }}>
-                                        {(["jpg", "pdf"] as const).map((fmt) => (
-                                            <button
-                                                key={fmt}
-                                                type="button"
-                                                onClick={() => void handleCaptureSnapshot(fmt)}
-                                                style={{ display: "block", width: "100%", background: "transparent", border: "none", borderBottom: fmt === "jpg" ? "1px solid var(--border)" : "none", color: "var(--text)", padding: "0.5rem 0.8rem", textAlign: "left", cursor: "pointer", fontSize: "0.8rem" }}
-                                                onMouseEnter={(e) => (e.currentTarget.style.background = "var(--surface-2)")}
-                                                onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                                            >
-                                                {fmt === "jpg" ? "🖼 JPG" : "📄 PDF"}
-                                            </button>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                        {artifacts && (
-                            <button
-                                type="button"
-                                className="secondary"
-                                disabled={publishState === "loading"}
-                                onClick={() => void handlePublish()}
-                                style={{ fontSize: "0.72rem", padding: "0.18rem 0.5rem" }}
-                                title={publishDeployment ? t("workspace.ui.publishUpdateTitle") : t("workspace.ui.publishTitle")}
-                            >
-                                {publishState === "loading" ? "⏳" : publishState === "error" ? t("workspace.ui.publishStateError") : publishDeployment ? t("workspace.ui.publishStateUpdate") : t("workspace.ui.publishStatePublish")}
-                            </button>
-                        )}
-                        {/* Version history — inline in header, right of action buttons */}
-                        {(previewSnapshots.length > 0 || loadingSnapshots) && (
-                            <>
-                                <div style={{ width: "1px", height: "18px", background: "var(--border)", margin: "0 0.1rem", flexShrink: 0 }} />
-                                {renderVersionMenu()}
-                            </>
-                        )}
-                    </div>
-                </div>
-
-                <div className="workspace-preview-tabs">
-                    {(["preview", "html", "css", "js"] as const)
-                        .filter((tab) => !splitMode || tab !== "preview")
-                        .map((tab) => (
-                            <button
-                                key={tab}
-                                className="secondary"
-                                data-active={previewTab === tab ? "true" : "false"}
-                                onClick={() => selectPreviewTab(tab)}
-                                type="button"
-                                style={{ position: "relative" }}
-                            >
-                                {tab.toUpperCase()}
-                                {tab === "preview" && previewPending && previewTab !== "preview" && (
-                                    <span
-                                        style={{
-                                            position: "absolute",
-                                            top: 3,
-                                            right: 3,
-                                            width: 7,
-                                            height: 7,
-                                            borderRadius: "50%",
-                                            background: "#7dd3fc",
-                                            boxShadow: "0 0 5px #7dd3fc",
-                                            animation: "pf-pulse 1.2s ease-in-out infinite",
-                                            display: "block",
-                                        }}
-                                    />
-                                )}
-                            </button>
-                        ))}
-
-                    {/* Prompt preview tab */}
-                    <button
-                        type="button"
-                        className="secondary"
-                        data-active={previewTab === "prompt" ? "true" : "false"}
-                        onClick={() => setPreviewTab("prompt")}
-                        title={t("workspace.ui.promptTabTitle")}
-                    >
-                        🔍 PROMPT
-                    </button>
-
-                    {/* Split view toggle */}
-                    <button
-                        type="button"
-                        className="secondary"
-                        data-active={splitMode ? "true" : "false"}
-                        onClick={() => setSplitMode((v) => !v)}
-                        title="Split view"
-                        style={{ marginLeft: "0.25rem" }}
-                    >
-                        <Columns2 size={14} />
-                    </button>
-
-                    {(previewTab === "preview" || splitMode) && (
-                        <>
-                            <button
-                                type="button"
-                                className="secondary"
-                                data-active={inspectMode ? "true" : "false"}
-                                disabled={!hasPreviewArtifacts}
-                                onClick={toggleInspectMode}
-                                style={{ marginLeft: "auto", fontSize: "0.74rem", padding: "0.2rem 0.6rem", opacity: hasPreviewArtifacts ? 1 : 0.5, cursor: hasPreviewArtifacts ? "pointer" : "not-allowed" }}
-                                title={hasPreviewArtifacts
-                                    ? (inspectMode ? t("workspace.ui.inspectOffTitle") : t("workspace.ui.inspectOnTitle"))
-                                    : t("workspace.ui.inspectNoArtifacts")}
-                            >
-                                {inspectMode ? t("workspace.ui.inspectOn") : t("workspace.ui.inspectOff")}
-                            </button>
-                            {/* EDIT Light toggle — only when there are artifacts */}
-                            {artifacts && !inspectMode && (
-                                <button
-                                    type="button"
-                                    className="secondary"
-                                    data-active={editMode ? "true" : "false"}
-                                    onClick={() => void handleToggleEditMode()}
-                                    style={{ fontSize: "0.74rem", padding: "0.2rem 0.6rem" }}
-                                    title={editMode ? t("workspace.ui.editOffTitle") : t("workspace.ui.editOnTitle")}
-                                >
-                                    {editMode ? t("workspace.ui.editOn") : t("workspace.ui.editOff")}
-                                </button>
-                            )}
-                            {/* Save as version button — only when EDIT Light is active */}
-                            {editMode && (
-                                <button
-                                    type="button"
-                                    className="primary"
-                                    disabled={isSavingEditVersion}
-                                    onClick={handleTriggerEditSave}
-                                    style={{ fontSize: "0.74rem", padding: "0.2rem 0.7rem" }}
-                                    title={t("workspace.ui.saveEditTitle")}
-                                >
-                                    {isSavingEditVersion ? t("workspace.ui.saveEditSaving") : t("workspace.ui.saveEdit")}
-                                </button>
-                            )}
-                        </>
-                    )}
-
-                    {!splitMode && previewTab !== "preview" && (
-                        <span style={{ marginLeft: "auto", color: "var(--text-muted)", fontSize: "0.75rem" }}>
-                            {editorSelectionLabel || t("workspace.selectionNone")}
-                        </span>
-                    )}
-
-                    {/* Project Hub tab — always last, at the right end (PROJECT_HUB_SPEC.md §1.1) */}
-                    <button
-                        type="button"
-                        className="secondary"
-                        data-active={hubOpen ? "true" : "false"}
-                        onClick={() => openProjectHub(hubLocation)}
-                        title={t("hub.workspaceTabTitle")}
-                    >
-                        <Settings size={13} style={{ marginRight: 4, verticalAlign: "-2px" }} aria-hidden="true" />
-                        {t("hub.workspaceTab")}
-                    </button>
-
-                </div>
-
-                {/* Published banner — shown when a live deployment exists */}
-                {publishDeployment && publishDeployment.status === "live" && (
-                    <div
-                        style={{
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "0.25rem",
-                            padding: "0.3rem 0.7rem",
-                            background: isPublishStale ? "rgba(245,158,11,0.07)" : "rgba(125,211,252,0.08)",
-                            borderBottom: isPublishStale ? "1px solid rgba(245,158,11,0.25)" : "1px solid rgba(125,211,252,0.20)",
-                            fontSize: "0.78rem",
-                            color: "#7dd3fc",
-                        }}
-                    >
-                        {/* Row 1: live badge + links + actions */}
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                            <span style={{ fontWeight: 600 }}>🌐 Live</span>
-                            {publishedVersionNumber != null && (
-                                <span style={{ fontSize: "0.72rem", opacity: 0.75, fontVariantNumeric: "tabular-nums" }}>
-                                    (v{publishedVersionNumber})
-                                </span>
-                            )}
-                            {/* Public address (primary): what the installation's publish URL mode advertises */}
-                            {publishUrl ? (
-                                <a
-                                    href={ownerSiteLink(publishUrl)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{ color: "#7dd3fc", textDecoration: "underline" }}
-                                >
-                                    {publishDeployment.customSlug ?? publishUrl}
-                                </a>
-                            ) : null}
-                            {/* Secondary: the beta path address (subdomain mode with a sites origin), otherwise the
-                                permanent /p/{publishId}, which answers in every mode, also after a slug change */}
-                            {publishDeployment.betaUrl || publishDeployment.customSlug ? (
-                                <a
-                                    href={ownerSiteLink(publishDeployment.betaUrl ?? `/p/${publishDeployment.publishId}/`)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{ color: "#7dd3fc", textDecoration: "underline", opacity: 0.6 }}
-                                >
-                                    {publishDeployment.betaUrl ? `beta: ${publishDeployment.betaUrl}` : `/p/${publishDeployment.publishId}`}
-                                </a>
-                            ) : null}
-                            <button
-                                type="button"
-                                onClick={handleCopyPublishLink}
-                                style={{
-                                    background: "transparent",
-                                    border: "1px solid rgba(125,211,252,0.30)",
-                                    color: "#7dd3fc",
-                                    borderRadius: "var(--radius)",
-                                    padding: "0.15rem 0.5rem",
-                                    cursor: "pointer",
-                                    fontSize: "0.72rem",
-                                }}
-                            >
-                                {publishCopied ? t("workspace.ui.copied") : t("workspace.ui.copyLink")}
-                            </button>
-                            {/* Slug edit toggle */}
-                            <button
-                                type="button"
-                                onClick={toggleSlugEditor}
-                                style={{
-                                    background: "transparent",
-                                    border: "1px solid rgba(125,211,252,0.25)",
-                                    color: "#7dd3fc",
-                                    borderRadius: "var(--radius)",
-                                    padding: "0.15rem 0.5rem",
-                                    cursor: "pointer",
-                                    fontSize: "0.72rem",
-                                    opacity: 0.75,
-                                }}
-                            >
-                                {publishDeployment.customSlug ? t("workspace.ui.editSlug") : t("workspace.ui.setSlug")}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={handleUnpublish}
-                                disabled={publishState === "loading"}
-                                style={{
-                                    background: "transparent",
-                                    border: "1px solid rgba(239,68,68,0.30)",
-                                    color: "#ef4444",
-                                    borderRadius: "var(--radius)",
-                                    padding: "0.15rem 0.5rem",
-                                    cursor: "pointer",
-                                    fontSize: "0.72rem",
-                                }}
-                            >
-                                {t("workspace.ui.unpublish")}
-                            </button>
-                            {isPublishStale && (
-                                <>
-                                    <span style={{ color: "#f59e0b", fontSize: "0.72rem", display: "flex", alignItems: "center", gap: "0.2rem" }}>
-                                        {t("workspace.ui.staleVersion", { published: publishedVersionNumber ?? "?", current: activeVersionNumber ?? "?" })}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => void handlePublish()}
-                                        disabled={publishState === "loading"}
-                                        style={{
-                                            background: "transparent",
-                                            border: "1px solid rgba(245,158,11,0.40)",
-                                            color: "#f59e0b",
-                                            borderRadius: "var(--radius)",
-                                            padding: "0.15rem 0.5rem",
-                                            cursor: "pointer",
-                                            fontSize: "0.72rem",
-                                        }}
-                                    >
-                                        {t("workspace.ui.updatePublish")}
-                                    </button>
-                                </>
-                            )}
-                        </div>
-
-                        {/* Row 2: inline slug editor (shown when slugEditMode) */}
-                        {slugEditMode && (
-                            <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", paddingTop: "0.15rem" }}>
-                                <input
-                                    type="text"
-                                    value={slugInput}
-                                    onChange={(e) => updateSlugInput(e.target.value)}
-                                    placeholder={t("workspace.ui.slugPlaceholder")}
-                                    maxLength={30}
-                                    style={{
-                                        background: "var(--surface)",
-                                        border: "1px solid rgba(125,211,252,0.35)",
-                                        borderRadius: "var(--radius)",
-                                        color: "var(--text)",
-                                        fontSize: "0.78rem",
-                                        padding: "0.15rem 0.45rem",
-                                        width: "14rem",
-                                        outline: "none",
-                                    }}
-                                />
-                                <span style={{
-                                    fontSize: "0.72rem",
-                                    color: slugCheckState === "available" ? "#4ade80"
-                                        : slugCheckState === "taken" ? "#ef4444"
-                                        : slugCheckState === "error" ? "#ef4444"
-                                        : slugCheckState === "invalid" ? "#f59e0b"
-                                        : slugCheckState === "reserved" ? "#f59e0b"
-                                        : slugCheckState === "checking" ? "#6b7280"
-                                        : "#6b7280",
-                                    minWidth: "4.5rem",
-                                }}>
-                                    {slugCheckState === "checking" ? t("workspace.ui.slugChecking")
-                                        : slugCheckState === "available" ? t("workspace.ui.slugAvailable")
-                                        : slugCheckState === "taken" ? t("workspace.ui.slugTaken")
-                                        : slugCheckState === "invalid" ? t("workspace.ui.slugInvalid")
-                                        : slugCheckState === "reserved" ? t("workspace.ui.slugReserved")
-                                        : slugCheckState === "error" ? t("workspace.ui.slugError")
-                                        : ""}
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={handleSlugSave}
-                                    disabled={slugSaving || (!!slugInput.trim() && slugCheckState !== "available")}
-                                    style={{
-                                        background: "transparent",
-                                        border: "1px solid rgba(74,222,128,0.40)",
-                                        color: "#4ade80",
-                                        borderRadius: "var(--radius)",
-                                        padding: "0.15rem 0.5rem",
-                                        cursor: slugSaving || (!!slugInput.trim() && slugCheckState !== "available") ? "not-allowed" : "pointer",
-                                        fontSize: "0.72rem",
-                                        opacity: slugSaving || (!!slugInput.trim() && slugCheckState !== "available") ? 0.45 : 1,
-                                    }}
-                                >
-                                    {slugSaving ? t("workspace.ui.slugSaving") : t("workspace.ui.slugSave")}
-                                </button>
-                                {publishDeployment.customSlug && (
-                                    <button
-                                        type="button"
-                                        onClick={() => void handleSlugRemove()}
-                                        disabled={slugSaving}
-                                        style={{
-                                            background: "transparent",
-                                            border: "1px solid rgba(239,68,68,0.30)",
-                                            color: "#ef4444",
-                                            borderRadius: "var(--radius)",
-                                            padding: "0.15rem 0.5rem",
-                                            cursor: "pointer",
-                                            fontSize: "0.72rem",
-                                        }}
-                                    >
-                                        {t("workspace.ui.slugRemove")}
-                                    </button>
-                                )}
-                                <button
-                                    type="button"
-                                    onClick={cancelSlugEdit}
-                                    style={{
-                                        background: "transparent",
-                                        border: "none",
-                                        color: "#6b7280",
-                                        cursor: "pointer",
-                                        fontSize: "0.72rem",
-                                        padding: "0.15rem 0.3rem",
-                                    }}
-                                >
-                                    {t("workspace.ui.slugCancel")}
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {(previewTab === "preview" || splitMode) && hasPreviewArtifacts && (
-                    <PreviewViewportSelector value={previewViewport} onChange={setPreviewViewport} />
-                )}
-
-                </>
-                )}
+                <PreviewFrameBar
+                    mode={previewTab === "preview" && !splitMode ? "preview" : previewTab === "prompt" ? "prompt" : "code"}
+                    version={selectedBackendSnapshotId ? versionIndex.get(selectedBackendSnapshotId) ?? null : null}
+                    address={publishDeployment?.status === "live" && publishUrl ? (publishDeployment.customSlug ?? publishUrl).replace(/^https?:\/\//, "") : null}
+                    source={{
+                        format: String(promptConfigVersion),
+                        provider: selectedBackendSnapshot?.metadata?.provider ?? latestAssistant?.metadata?.provider ?? null,
+                        model: selectedBackendSnapshot?.metadata?.model ?? latestAssistant?.metadata?.model ?? null,
+                        quality: previewQuality,
+                        exampleCollections: siteDataPreview.exampleCollections,
+                        previewError: siteDataPreview.error ?? null,
+                    }}
+                    onReload={() => setPreviewForceKey((k) => k + 1)}
+                    codeTab={previewTab === "css" || previewTab === "js" ? previewTab : "html"}
+                    onCodeTab={(tab: CodeTab) => selectPreviewTab(tab)}
+                    codeLayout={codeLayout}
+                    onCodeLayout={chooseCodeLayout}
+                    selectionLabel={editorSelectionLabel || undefined}
+                />
                 <div className="workspace-preview-canvas">
                     {/* The Prompt tab is the one view that must work WITHOUT an artifact: a turn
                         that produced no code is exactly the turn whose prompt needs reading. It
@@ -4915,7 +4391,7 @@ function WorkspacePageContent() {
 
                     {artifacts && splitMode && (
                         <DualView
-                            orientation={uiBeta ? splitOrientation(codeLayout) : "horizontal"}
+                            orientation={splitOrientation(codeLayout)}
                             leftPane={
                                 <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
                                     {PreviewCanvas()}
@@ -5032,37 +4508,35 @@ function WorkspacePageContent() {
 
                     {artifacts && !splitMode && previewTab === "prompt" && PromptCanvas()}
                 </div>
-                {uiBeta ? (
-                    <PreviewDock
-                        view={previewTab === "preview" && !splitMode ? "preview" : previewTab === "prompt" ? "prompt" : "code"}
-                        split={splitMode}
-                        mode={canvasMode}
-                        onMode={setCanvasMode}
-                        hasArtifacts={hasPreviewArtifacts}
-                        canEdit={Boolean(artifacts)}
-                        savingEdit={isSavingEditVersion}
-                        canSaveEdit={editDirty}
-                        notice={dockNotice ? {
-                            ...dockNotice,
-                            action: dockNotice.tone === "ok" && isPublishStale ? { label: t("workspaceV2.dock.updateSite"), onClick: () => { setDockNotice(null); void handlePublish(); } } : undefined,
-                            onClose: () => setDockNotice(null),
-                        } : null}
-                        onSaveEdit={handleTriggerEditSave}
-                        viewportSlot={<ViewportSwitch value={previewViewport} onChange={setPreviewViewport} />}
-                        onCode={() => (previewTab === "html" || previewTab === "css" || previewTab === "js" ? selectPreviewTab("preview") : openCodeView())}
-                        aboveCodeDrawer={splitMode && codeLayout === "below"}
-                        onPrompt={() => {
-                            // The prompt opens where the code opens — beside the preview by default — so the
-                            // preview stays in sight (owner, 2026-12-04).
-                            if (previewTab === "prompt") { selectPreviewTab("preview"); return; }
-                            selectPreviewTab("prompt");
-                            setSplitMode(preferredCodeLayout !== "full");
-                        }}
-                        onBackToPreview={() => selectPreviewTab("preview")}
-                        previewPending={previewPending}
-                        images={{ items: editMode ? editMediaList : [], selectedId: editMediaSelectedId, onPick: selectEditMediaItem, onRescan: rescanEditMedia }}
-                    />
-                ) : null}
+                <PreviewDock
+                    view={previewTab === "preview" && !splitMode ? "preview" : previewTab === "prompt" ? "prompt" : "code"}
+                    split={splitMode}
+                    mode={canvasMode}
+                    onMode={setCanvasMode}
+                    hasArtifacts={hasPreviewArtifacts}
+                    canEdit={Boolean(artifacts)}
+                    savingEdit={isSavingEditVersion}
+                    canSaveEdit={editDirty}
+                    notice={dockNotice ? {
+                        ...dockNotice,
+                        action: dockNotice.tone === "ok" && isPublishStale ? { label: t("workspaceV2.dock.updateSite"), onClick: () => { setDockNotice(null); void handlePublish(); } } : undefined,
+                        onClose: () => setDockNotice(null),
+                    } : null}
+                    onSaveEdit={handleTriggerEditSave}
+                    viewportSlot={<ViewportSwitch value={previewViewport} onChange={setPreviewViewport} />}
+                    onCode={() => (previewTab === "html" || previewTab === "css" || previewTab === "js" ? selectPreviewTab("preview") : openCodeView())}
+                    aboveCodeDrawer={splitMode && codeLayout === "below"}
+                    onPrompt={() => {
+                        // The prompt opens where the code opens — beside the preview by default — so the
+                        // preview stays in sight (owner, 2026-12-04).
+                        if (previewTab === "prompt") { selectPreviewTab("preview"); return; }
+                        selectPreviewTab("prompt");
+                        setSplitMode(preferredCodeLayout !== "full");
+                    }}
+                    onBackToPreview={() => selectPreviewTab("preview")}
+                    previewPending={previewPending}
+                    images={{ items: editMode ? editMediaList : [], selectedId: editMediaSelectedId, onPick: selectEditMediaItem, onRescan: rescanEditMedia }}
+                />
             </section>
         </div>
         </div>
@@ -5074,7 +4548,7 @@ function WorkspacePageContent() {
             location={hubLocation}
             onNavigate={navigateHub}
             onClose={closeProjectHub}
-            layout={uiBeta ? "sidebar" : "tabs"}
+            layout="sidebar"
             onRename={(name: string) => setProjectName(name)}
             facts={{
                 presetLabel: presetCatalog.find(p => p.id === projectPresetId)?.labelIt,

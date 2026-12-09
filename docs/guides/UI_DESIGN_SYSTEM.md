@@ -396,11 +396,10 @@ optimiser is called *Ottimizzatore*). Counters and hints live in tooltips, not u
 
 ## 11. Building the new interface
 
-- **Beta switch.** The new interface ships beside the classic one. `useUiBeta()` (`apps/web/lib/uiBeta.ts`)
-  says which one a browser sees; it is set from the account menu (*Nuova interfaccia (beta)*), from the
-  classic header (*Prova la nuova interfaccia*) or with `?ui=beta` / `?ui=classic` on any URL. Default:
-  classic. Classic screens are not changed while the switch exists, except where a shared component
-  gains something both need (e.g. the notification panel's empty state).
+- **One interface (2026-12-09).** The new interface is the only one: the beta switch (`useUiBeta`,
+  `?ui=beta|classic`, the account-menu entry) is gone, and the workspace, the dashboard and the
+  superadmin keep only their new-interface branches. Classic-only CSS and components still in the tree
+  are dead code to remove as they are found.
 - **Tokens in code.** `tailwind.config.ts` carries the §4 tokens as utilities: `bg-surface-2/3`,
   `border-border-strong`, `text-faint`, `text-muted-strong`, `bg-warning`, `text-section-<name>`, and the
   type scale `text-caption | text-label | text-body | text-title-sm | text-title | text-hero`. `Button`
