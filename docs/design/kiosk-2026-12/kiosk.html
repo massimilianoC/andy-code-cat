@@ -165,7 +165,45 @@
 .vc .b p{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
 .vc .b .ft{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .hidden-field{display:none!important}
-.vgrid .vc:first-child{outline:3px solid #fde047;outline-offset:2px}
+/* Crea: reel editor (hub) */
+.gens{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.gen{border:1px solid var(--border-2);border-radius:9px;background:var(--surface);padding:9px 11px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.gen b{font-size:13.5px}.gen small{font-size:12px;color:var(--faint)}
+.gen.on{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary) inset;background:var(--primary-bg)}
+.reeled{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.rcol{border:1px solid var(--border-2);border-radius:9px;background:var(--surface);padding:8px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.rcol.off{opacity:.45}
+.rcol .rh{display:flex;align-items:center;gap:6px}
+.rcol .rh b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcol .rh .tg{margin-left:auto;flex-shrink:0}
+.rcol .role{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+.rcol .op{font-size:12px;border:1px solid var(--border-2);border-radius:6px;padding:3px 6px;text-align:left;background:var(--bg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcol .op.on{border-color:var(--primary);color:var(--text)}
+.rcol .op:not(.on){color:var(--faint);text-decoration:line-through}
+.rcol.add{border-style:dashed;align-items:center;justify-content:center;color:var(--faint);font-size:12.5px;text-align:center}
+.rcol .lock{font-size:11.5px;color:var(--warn)}
+/* Crea: guest popup */
+.vc.newc{border-style:dashed;display:grid;place-items:center;text-align:center;min-height:100%;cursor:pointer;background:transparent}
+.vc.newc b{font-size:15px}.vc.newc small{color:var(--faint);font-size:12.5px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:50}
+.scrim.on{display:grid}
+.cdlg{width:min(760px,94vw);background:var(--surface);border:1px solid var(--border-2);border-radius:14px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.cdlg h3{font-size:18px;margin:0 0 2px}
+.cdlg .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+.reels{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin-bottom:12px}
+.reel{border:1px solid var(--border-2);border-radius:10px;background:var(--bg);padding:6px;text-align:center;display:flex;flex-direction:column;gap:4px;align-items:center}
+.reel.f{outline:3px solid #fde047;outline-offset:1px}
+.reel .rl{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+.reel .rv{font-size:13.5px;font-weight:600;min-height:38px;display:grid;place-items:center;line-height:1.2}
+.reel button{width:100%;height:22px;border-radius:5px;border:1px solid var(--border-2);background:var(--surface-2);font-size:11px}
+.cdlg textarea{width:100%;min-height:54px;border-radius:8px;border:1px solid var(--border-2);background:var(--bg);padding:8px;font-size:13px;resize:vertical}
+.andy{border:1px solid var(--border-2);border-radius:9px;padding:8px 10px;margin:10px 0;font-size:13px;background:var(--primary-bg)}
+.andy small{display:block;color:var(--faint);font-size:11.5px;margin-bottom:2px}
+.cdlg .act{display:flex;gap:8px;align-items:center;margin-top:12px}
+.cdlg .keys{font-size:12px;color:var(--faint);margin-right:auto}
+.cdlg .done{display:none;text-align:center;padding:24px 0}
+.cdlg.sent .done{display:block}.cdlg.sent .form{display:none}
+.vgrid .vc:nth-child(2){outline:3px solid #fde047;outline-offset:2px}
 body.k-arcade [data-only=bib]{display:none!important}
 body:not(.k-arcade) [data-only=arcade]{display:none!important}
 .proj{cursor:pointer;border-radius:7px}
@@ -265,7 +303,7 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
       <button class="nav on" data-p="esp"><span class="tile"><svg class="i s" data-i="monitor" style="color:#f472b6"></svg></span>Esperienza</button>
       <button class="nav" data-p="prog"><span class="tile"><svg class="i s" data-i="grid" style="color:#34d399"></svg></span>Progetti<span class="c">6</span></button>
       <button class="nav" data-p="acc"><span class="tile"><svg class="i s" data-i="users" style="color:#7dd3fc"></svg></span>Accesso<span class="c">ospiti</span></button>
-      <button class="nav" data-p="tpl"><span class="tile"><svg class="i s" data-i="sparkles" style="color:#a78bfa"></svg></span>Template Vibe<span class="c">3</span></button>
+      <button class="nav" data-p="tpl"><span class="tile"><svg class="i s" data-i="sparkles" style="color:#a78bfa"></svg></span>Crea<span class="c">5</span></button>
       <div class="nlbl">Come i progetti</div>
       <button class="nav" data-p="ana"><span class="tile"><svg class="i s" data-i="chart" style="color:#60a5fa"></svg></span>Analytics</button>
       <button class="nav" data-p="cost"><span class="tile"><svg class="i s" data-i="euro" style="color:#fbbf24"></svg></span>Costi</button>
@@ -321,8 +359,7 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
           <div class="sh"><h4>Funzioni</h4><span>gli stessi pezzi di Arcade, accesi o spenti per kiosk</span></div>
           <div class="feat">
             <div class="ft2"><span class="em">🏆</span><div><b>Classifiche</b><small>iniziali e record per ogni gioco che li supporta</small></div><span class="tg on"></span></div>
-            <div class="ft2"><span class="em">🎰</span><div><b>Sorprendimi</b><small>i rulli propongono un gioco nuovo con i template del kiosk</small></div><span class="tg on" data-only="arcade"></span><span class="tg" data-only="bib"></span></div>
-            <div class="ft2"><span class="em">✨</span><div><b>Crea un gioco</b><small>dal menu del kiosk; chi può farlo si decide in Accesso</small></div><span class="tg on"></span></div>
+            <div class="ft2"><span class="em">✨</span><div><b>Crea nuovo</b><small>pulsante, rulli e Sorprendimi si configurano nella sezione Crea; chi può creare, in Accesso</small></div><span class="tg on"></span></div>
             <div class="ft2"><span class="em">🛠️</span><div><b>Migliora questo gioco</b><small>dal menu di pausa, una richiesta alla volta</small></div><span class="tg on" data-only="arcade"></span><span class="tg" data-only="bib"></span></div>
             <div class="ft2"><span class="em">💾</span><div><b>Salvataggi</b><small>riprendi la partita; solo per chi ha un account</small></div><span class="tg on" data-only="arcade"></span><span class="tg" data-only="bib"></span></div>
             <div class="ft2"><span class="em">🎮</span><div><b>Comandi e gamepad</b><small>schermata dei comandi, mappa dei tasti</small></div><span class="tg on"></span></div>
@@ -369,18 +406,45 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
           </div>
         </div></div>
 
-        <!-- TEMPLATE -->
+        <!-- CREA -->
         <div class="pane2" id="p-tpl"><div class="narrow">
-          <div class="sh"><h4>Cosa si può creare in questo kiosk</h4><span>i template che Vibe propone a chi crea</span></div>
-          <div class="tcards">
-            <div class="tcard"><div class="top"><span class="em">🕹️</span><b>Platform</b><span class="tg on" style="margin-left:auto"></span></div><small>salti, livelli, record</small></div>
-            <div class="tcard"><div class="top"><span class="em">🧩</span><b>Puzzle</b><span class="tg on" style="margin-left:auto"></span></div><small>tessere, logica, tempo</small></div>
-            <div class="tcard"><div class="top"><span class="em">❓</span><b>Quiz</b><span class="tg on" style="margin-left:auto"></span></div><small>domande dal brief</small></div>
-            <div class="tcard"><div class="top"><span class="em">🏎️</span><b>Corsa</b><span class="tg" style="margin-left:auto"></span></div><small>piste, giri, ostacoli</small></div>
-            <div class="tcard"><div class="top"><span class="em">🌐</span><b>Sito vetrina</b><span class="tg" style="margin-left:auto"></span></div><small>per kiosk di siti e portfolio</small></div>
+          <div class="sh"><h4>Pulsante</h4><span>come si chiama l’invito a creare, nella vista Arcade e nella Libreria</span></div>
+          <div class="rows">
+            <div class="row"><div class="lb">Testo del pulsante<small>vuoto = “Crea nuovo”</small></div><div class="ct"><input class="inp" placeholder="Crea nuovo" value="Crea il tuo gioco"></div></div>
+            <div class="row"><div class="lb">Dove compare<small>Libreria: in alto e come prima card; Arcade: dove compare oggi</small></div><div class="ct"><span class="tg on"></span></div></div>
           </div>
-          <div class="sh"><h4>Rulli</h4></div>
-          <div class="rows"><div class="row"><div class="lb">Sorprendimi<small>i rulli usano solo i template accesi</small></div><div class="ct"><span class="tg on"></span></div></div></div>
+
+          <div class="sh"><h4>Generatore</h4><span>i rulli da cui si parte; il kiosk ne salva una copia sua</span></div>
+          <div class="gens">
+            <button class="gen on"><b>🎮 Giochi</b><small>i rulli di Arcade · 5 rulli</small></button>
+            <button class="gen"><b>🌐 Siti</b><small>tipo, tema, tono, stile · 4 rulli</small></button>
+            <button class="gen"><b>📊 Presentazioni</b><small>argomento, pubblico, durata, stile</small></button>
+            <button class="gen"><b>✨ Proposto da Andy</b><small>dal brief e dal brand del kiosk (§9.3)</small></button>
+          </div>
+          <p class="faint" style="font-size:12.5px;margin:6px 0 0">Copia di <b>Giochi</b>, modificata · <a href="#" onclick="return false" style="color:var(--primary-2)">torna all’originale</a></p>
+
+          <div class="sh"><h4>Rulli</h4><span>5 di 6 · accendi o spegni rulli e opzioni; il primo rullo sceglie il tipo di progetto</span></div>
+          <div class="reeled">
+            <div class="rcol"><div class="rh"><b>Genere</b><span class="tg on"></span></div><span class="role">formato · template</span>
+              <button class="op on">Platform</button><button class="op on">Puzzle</button><button class="op on">Quiz</button><button class="op">Sparatutto</button><button class="op">Corsa</button><span class="faint" style="font-size:11.5px">+ 7 altri</span></div>
+            <div class="rcol"><div class="rh"><b>Stile</b><span class="tg on"></span></div><span class="role">stile</span>
+              <span class="lock">🔒 dal brand della guida</span><button class="op on">Pixel art</button><button class="op">Neon</button><button class="op">Acquerello</button></div>
+            <div class="rcol"><div class="rh"><b>Mondo</b><span class="tg on"></span></div><span class="role">contenuto</span>
+              <button class="op on">Biblioteca</button><button class="op on">Spazio</button><button class="op on">Foresta</button><button class="op">Città</button><span class="faint" style="font-size:11.5px">+ 8 altri</span></div>
+            <div class="rcol"><div class="rh"><b>Eroe</b><span class="tg on"></span></div><span class="role">contenuto</span>
+              <button class="op on">Gatto</button><button class="op on">Robot</button><button class="op on">Bibliotecaria</button><span class="faint" style="font-size:11.5px">+ 9 altri</span></div>
+            <div class="rcol off"><div class="rh"><b>Twist</b><span class="tg"></span></div><span class="role">contenuto</span>
+              <button class="op on">Gravità al contrario</button><button class="op on">Il tempo si ferma</button><span class="faint" style="font-size:11.5px">spento: non si gira e non entra nel prompt</span></div>
+            <button class="rcol add">+ rullo<br><small>scritto da te, o proposto da Andy</small></button>
+          </div>
+
+          <div class="sh"><h4>Sorprendimi</h4><span>i dadi: un’estrazione dai rulli accesi</span></div>
+          <div class="rows">
+            <div class="row"><div class="lb">🎲 Sorprendimi<small>gira i rulli accesi e aggiunge un’idea a sorpresa (la riga del generatore)</small></div><div class="ct"><span class="tg on"></span></div></div>
+            <div class="row"><div class="lb">Andy propone titolo e storia<small>dopo l’estrazione, come in Arcade oggi; l’ospite può cambiarli</small></div><div class="ct"><span class="tg on"></span></div></div>
+            <div class="row"><div class="lb">Idea libera dell’ospite<small>una riga di testo che si aggiunge ai rulli</small></div><div class="ct"><span class="tg on"></span></div></div>
+          </div>
+          <p class="faint" style="font-size:12.5px;margin-top:8px">Una lista sola: le opzioni del primo rullo <b>sono</b> i template che Vibe può usare in questo kiosk. Nessun elenco di template separato.</p>
         </div></div>
 
         <div class="pane2" id="p-ana"><div class="narrow"><div class="ph2">La sezione Analytics del Project Hub, sul kiosk: visite della pagina, partite per gioco, giochi creati dagli ospiti.</div></div></div>
@@ -399,20 +463,45 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
     <div class="ph2" style="max-width:720px;margin:40px auto;color:#d4d4f5;border-color:#5b4a8a;background:rgba(0,0,0,.25);font-size:14px;line-height:1.55">
       <b style="color:#fff;font-size:16px">🎮 Qui c’è la vista Arcade di oggi, invariata</b><br>
       Lo scaffale a copertine, il menu di pausa, le iniziali e la classifica, i comandi da gamepad e tastiera: nessuna revisione grafica.
-      Il kiosk le passa soltanto l’elenco dei giochi del suo scaffale e quali funzioni sono accese (Classifiche, Sorprendimi, Crea, Migliora, Salvataggi).
+      Il kiosk le passa soltanto l’elenco dei giochi del suo scaffale e quali funzioni sono accese (Classifiche, Crea, Migliora, Salvataggi).
+      <b style="color:#fff">Crea e Sorprendimi:</b> il compositore con i rulli è quello di oggi, con lo stesso aspetto; i rulli, le opzioni e il testo del pulsante arrivano dalla sezione Crea del kiosk.
       Aprila nell’app su <code>/arcade</code> per vederla.
     </div>
   </div>
 
   <div class="g-vet" id="g-vet" style="display:none">
-    <div class="hd"><span class="lg"></span><h1>Sala giochi Biblioteca</h1><button class="btn pri" style="margin-left:auto">✨ Crea un gioco</button></div>
+    <div class="hd"><span class="lg"></span><h1>Sala giochi Biblioteca</h1><button class="btn pri" style="margin-left:auto" data-create>✨ Crea il tuo gioco</button></div>
     <div class="gsub">I giochi creati in biblioteca. Tocca una card, o scegli con frecce e gamepad e premi A.</div>
     <div class="flt"><span class="chip on">Tutti</span><span class="chip">platform</span><span class="chip">quiz</span><span class="chip">puzzle</span></div>
     <div class="vgrid">
+      <button class="vc newc" data-create><span style="display:grid;gap:4px;place-items:center;padding:20px"><span style="font-size:28px">✨</span><b>Crea il tuo gioco</b><small>gira i rulli o lancia i dadi</small></span></button>
       <div class="vc"><i class="c1"></i><div class="b"><b>Gatto astronauta</b><p class="f-desc">Salta tra i pianeti e raccogli le stelle.</p><div class="ft"><span class="pill f-tags">platform</span><span class="pill f-score">🏆 12.400</span><span class="pill pri f-new">NUOVO</span></div></div></div>
       <div class="vc"><i class="c2"></i><div class="b"><b>Quiz dei pianeti</b><p class="f-desc">Dieci domande sul sistema solare.</p><div class="ft"><span class="pill f-tags">quiz</span><span class="pill f-score">🏆 9/10</span></div></div></div>
       <div class="vc"><i class="c3"></i><div class="b"><b>Puzzle della biblioteca</b><p class="f-desc">Rimetti in ordine gli scaffali.</p><div class="ft"><span class="pill f-tags">puzzle</span></div></div></div>
       <div class="vc"><i class="c5"></i><div class="b"><b>Labirinto dei libri</b><p class="f-desc">Trova l’uscita prima della chiusura.</p><div class="ft"><span class="pill f-tags">labirinto</span><span class="pill f-score">🏆 0:42</span></div></div></div>
+    </div>
+  </div>
+  <div class="scrim" id="createDlg">
+    <div class="cdlg" role="dialog" aria-modal="true" aria-labelledby="cdT">
+      <div class="form">
+        <h3 id="cdT">✨ Crea il tuo gioco</h3>
+        <div class="sub">Gira i rulli, oppure lancia i dadi e lascia fare ad Andy.</div>
+        <div class="reels" id="reels"></div>
+        <div class="andy" id="andy" style="display:none"><small>Andy propone</small><b id="andyT"></b> — <span id="andyS"></span></div>
+        <textarea placeholder="La tua idea, se ne hai una (facoltativa)"></textarea>
+        <div class="act">
+          <span class="keys">◀ ▶ rullo · ▲ ▼ giralo · Y dadi · A crea · B chiudi</span>
+          <button class="btn ghost" data-close-dlg>Annulla</button>
+          <button class="btn" id="dice">🎲 Sorprendimi</button>
+          <button class="btn pri" id="go">Crea</button>
+        </div>
+      </div>
+      <div class="done">
+        <div style="font-size:34px">⏳</div>
+        <h3>Andy lo sta preparando</h3>
+        <div class="sub" style="margin:4px 0 14px">Ci vogliono un paio di minuti. Comparirà sullo scaffale dopo l’approvazione del kiosk<br><small class="faint">(con “Subito” in Accesso, appena pronto)</small></div>
+        <button class="btn pri" data-close-dlg>Torna allo scaffale</button>
+      </div>
     </div>
   </div>
 </section>
@@ -434,7 +523,7 @@ document.getElementById('notesT').onchange=e=>document.body.classList.toggle('no
 document.querySelectorAll('.kc[data-exp]').forEach((c,i)=>c.addEventListener('click',e=>{if(e.target.closest('button,.menu'))return;show('hub');setKiosk(i===0?'arcade':'bib')}));
 
 // hub sections
-const titles={info:'Info',brief:'Brief e stile',esp:'Esperienza',prog:'Progetti',acc:'Accesso',tpl:'Template Vibe',ana:'Analytics',cost:'Costi',media:'Media'};
+const titles={info:'Info',brief:'Brief e stile',esp:'Esperienza',prog:'Progetti',acc:'Accesso',tpl:'Crea',ana:'Analytics',cost:'Costi',media:'Media'};
 document.querySelectorAll('.nav[data-p]').forEach(n=>n.onclick=()=>{document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('on',x===n));document.querySelectorAll('.pane2').forEach(p=>p.classList.toggle('on',p.id==='p-'+n.dataset.p));document.getElementById('hTitle').textContent=titles[n.dataset.p]});
 document.querySelectorAll('.choice').forEach(ch=>ch.querySelectorAll('.opt').forEach(o=>o.onclick=()=>{ch.querySelectorAll('.opt').forEach(x=>x.classList.toggle('on',x===o));if(o.dataset.mode)guestMode(o.dataset.mode)}));
 document.querySelectorAll('.tg').forEach(t=>t.onclick=()=>t.classList.toggle('on'));
@@ -452,6 +541,23 @@ document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>
 // guest mode
 function guestMode(m){document.getElementById('g-arc').style.display=m==='arc'?'':'none';document.getElementById('g-vet').style.display=m==='vet'?'':'none';document.querySelectorAll('[data-gm]').forEach(b=>b.classList.toggle('on',b.dataset.gm===m))}
 document.querySelectorAll('[data-gm]').forEach(b=>b.addEventListener('click',()=>guestMode(b.dataset.gm)));
+
+// create popup: the kiosk's reels (the Crea section), same behaviour as the Arcade composer
+const REELS=[['Genere',['Platform','Puzzle','Quiz']],['Stile',['Pixel art']],['Mondo',['Biblioteca','Spazio','Foresta']],['Eroe',['Gatto','Robot','Bibliotecaria']]];
+const pos=REELS.map(()=>0);let focusR=0,spinning=false;
+const dlg=document.getElementById('createDlg'),reelsEl=document.getElementById('reels');
+function paintReels(){reelsEl.style.setProperty('--n',REELS.length);reelsEl.innerHTML=REELS.map(([l,o],i)=>`<div class="reel ${i===focusR?'f':''}"><span class="rl">${l}${o.length===1?' 🔒':''}</span><button data-r="${i}" data-d="-1">▲</button><span class="rv">${o[pos[i]]}</span><button data-r="${i}" data-d="1">▼</button></div>`).join('');reelsEl.querySelectorAll('button').forEach(b=>b.onclick=()=>{turn(+b.dataset.r,+b.dataset.d)})}
+function turn(i,d){const n=REELS[i][1].length;pos[i]=(pos[i]+d+n)%n;focusR=i;document.getElementById('andy').style.display='none';paintReels()}
+function dice(){if(spinning)return;spinning=true;let k=0;const t=setInterval(()=>{REELS.forEach((r,i)=>{if(r[1].length>1)pos[i]=Math.floor(Math.random()*r[1].length)});paintReels();if(++k>12){clearInterval(t);spinning=false;const a=document.getElementById('andy');document.getElementById('andyT').textContent=`${REELS[2][1][pos[2]]} in fuga`;document.getElementById('andyS').textContent=`${REELS[3][1][pos[3]]} deve attraversare ${REELS[2][1][pos[2]].toLowerCase()} prima che si spengano le luci.`;a.style.display=''}},70)}
+document.getElementById('dice').onclick=dice;
+document.getElementById('go').onclick=()=>dlg.querySelector('.cdlg').classList.add('sent');
+document.querySelectorAll('[data-create]').forEach(b=>b.onclick=()=>{dlg.querySelector('.cdlg').classList.remove('sent');paintReels();dlg.classList.add('on')});
+document.querySelectorAll('[data-close-dlg]').forEach(b=>b.onclick=()=>dlg.classList.remove('on'));
+dlg.onclick=e=>{if(e.target===dlg)dlg.classList.remove('on')};
+document.addEventListener('keydown',e=>{if(!dlg.classList.contains('on'))return;if(e.key==='ArrowLeft')focusR=Math.max(0,focusR-1),paintReels();else if(e.key==='ArrowRight')focusR=Math.min(REELS.length-1,focusR+1),paintReels();else if(e.key==='ArrowUp')turn(focusR,-1);else if(e.key==='ArrowDown')turn(focusR,1);else if(e.key==='y'||e.key==='Y')dice();else if(e.key==='Escape')dlg.classList.remove('on')});
+document.querySelectorAll('.gen').forEach(g=>g.onclick=()=>document.querySelectorAll('.gen').forEach(x=>x.classList.toggle('on',x===g)));
+document.querySelectorAll('.rcol .op').forEach(o=>o.onclick=()=>o.classList.toggle('on'));
+document.querySelectorAll('.rcol .rh .tg').forEach(t=>t.addEventListener('click',()=>t.closest('.rcol').classList.toggle('off',!t.classList.contains('on'))));
 
 const h=location.hash.slice(1);if(['list','hub','guest'].includes(h))show(h);
 </script>

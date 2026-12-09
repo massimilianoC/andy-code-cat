@@ -379,7 +379,7 @@ Kiosk, Kiosk Hub, guest view in both modes).
      line and meta on one line, both truncated; signals in a fixed slot. It replaces today's separate `/dashboard/kiosks` page.
 4. **A kiosk is a super-project.** Its home is the **Project Hub, declined for kiosks** (Kiosk Hub):
    the same dialog and sidebar. The kiosk-only sections are Esperienza, Progetti, Accesso and
-   Template Vibe. Info, Brief e stile, Analytics, Costi and Media are the project sections, reused.
+   Crea (§12.7). Info, Brief e stile, Analytics, Costi and Media are the project sections, reused.
    A kiosk has its own brief, or inherits one from a guide project, like any project.
 5. **A click on a kiosk card opens its Kiosk Hub**, the only place to edit. No summary expands in
    place. On hover the card shows quick actions only: **QR ▾** (public address or beta address, as SVG;
@@ -402,8 +402,9 @@ Kiosk, Kiosk Hub, guest view in both modes).
    questo gioco, Salvataggi, Comandi e gamepad. Arcade is the preset with all of them on. Another kiosk
    can, for example, keep Sorprendimi and leave Classifiche off. The leaderboard does not define a
    kiosk (already decided in §1).
-8. **Templates per kiosk:** the templates (generators, §9.2) that the kiosk's Vibe offers to whoever
-   creates, and that the Sorprendimi reels use.
+8. **Creating in a kiosk (§12.7):** the call to action is configurable (default *Crea nuovo*); the
+   kiosk's reels come from a generator (§9.2) it picks from a library and edits; Sorprendimi draws
+   from them. In the Libreria view, *Crea nuovo* opens a popup with the same reels.
 9. **Access, simplified for now:** *Solo io* or *Anche gli ospiti* (guests create at the owner's
    expense, within a monthly count and a spending cap per kiosk, with optional approval before
    publishing). **No editor level, no registration.** Per-person access (*Su invito*) arrives with
@@ -489,7 +490,7 @@ Read against the code as released in 2026.12.09.1. The rule: evolve what exists,
 | Functions per kiosk | Arcade features always on; the kiosk page shows pause menu and leaderboard | a `functions` set on the kiosk read by both views; Arcade's record has all on | S |
 | Access: owner only or guests too | editor grants with an atomic monthly reservation per editor (`KioskEditorRuns`, `kiosk_editors`) | the same reservation moves to the kiosk (`monthlyCreations` per kiosk) plus a spending cap read from the ledger (`kioskId` on every row); grants retired | M |
 | Guest creation | runs start only for a signed-in editor, as the owner (`StartVibeBackgroundRun`) | an anonymous start on the kiosk route with the score route's guards (rate limits before work, app origin, body cap) and the kiosk caps; **critical tier** (unauthenticated paid calls): owner approval before publishing by default | M |
-| Templates per kiosk | generators (G1) and the Sorprendimi reels on Arcade | `templateIds` on the kiosk filter the reels and Vibe's offer | S |
+| Crea, reels, Sorprendimi | generators (G1, `packages/contracts/src/generator.ts`: ≤ 8 wheels, roles format/content/style, `locked`, `incompatibleWith`); the reels inside `ArcadeLibrary`, bound to the Arcade's wheels | the kiosk keeps its own `GeneratorConfig` (a copy of a library generator); the reels are extracted from `ArcadeLibrary` into one component driven by a `GeneratorConfig`, used by the Arcade view (same look) and by the Libreria popup | M |
 | Kiosk costs in the Hub | ledger rows carry `kioskId` and `actorUserId` | the Costi section filters by `kioskId` when the project is a kiosk's companion | S |
 
 Findings:
@@ -519,14 +520,46 @@ Findings:
   - Arcade ▾ menu and dashboard Kiosk tab;
   - QR ▾ (public or beta) on every published project card and kiosk card.
 - **K2 — Kiosk Hub:** the sections list in the Hub, the kiosk sections (Esperienza, Progetti, Accesso,
-  Template), with the project sections reused.
+  Crea), with the project sections reused. Crea: button text, generator library (Giochi =
+  `arcade-default`, Siti, Presentazioni), the kiosk's copy, the reel editor (≤ 6 on, options on/off).
 - **K3 — guest views:** today's Arcade view fed by the kiosk shelf and functions, look unchanged;
   the Libreria view with card fields and controller navigation; the optional view switch; `/arcade`
-  stays the default kiosk's Arcade view plus the owner's controls.
+  stays the default kiosk's Arcade view plus the owner's controls. The reels component extracted
+  from `ArcadeLibrary` (golden test: Arcade's prompt byte-identical) and the Libreria popup.
 - **K4 — guest creation with caps:** count and spending cap per kiosk from the ledger, approval queue.
 - **Later:** *Su invito* with D5 members; *Migliora* for guests after the server-side turn assembly.
 
-### 12.7 Decisions and open questions
+### 12.7 Creating in a kiosk: button, reels, Sorprendimi (owner, 2026-12-09)
+
+The owner asked how Sorprendimi and the reels work outside the world of games. Answer: the game
+attributes (genre, hero, twist) are not generalised; the **structure** is, and it already exists.
+
+- **Button.** Each kiosk sets the text of its call to action in Crea; empty means *Crea nuovo*. One
+  switch hides it (a kiosk only to play). Who may press it is decided in Accesso.
+- **Generator library.** Ready generators, one per category, all `GeneratorConfig` data: *Giochi*
+  (`arcade-default`, unchanged), *Siti* (type, theme, tone, style), *Presentazioni* (topic,
+  audience, length, style), and *Proposto da Andy* from the kiosk's brief and brand (§9.3). New
+  categories are data, not code.
+- **The kiosk's copy.** Picking a generator saves a copy on the kiosk: switching reels and options
+  on or off, a reel locked by the guide's brand, a reel of its own. Editing never touches the library
+  or other kiosks; *torna all'originale* restores the copy.
+- **At most 6 reels on** per kiosk (gamepad use; the Arcade has 5). The schema keeps 8 as the hard
+  limit.
+- **One list, not two.** The options of the first reel (role *format*) are the templates Vibe may
+  use in the kiosk; there is no separate template list (this replaces `templateIds`). A kiosk with
+  several categories uses the format reel as the category; `incompatibleWith` keeps the other reels
+  sensible for each.
+- **Sorprendimi** = the dice: one draw from the reels that are on, plus the generator's surprise line,
+  then (switchable) Andy's proposed title and story, as in Arcade today. Same in every kiosk.
+- **Guest side.** Arcade view: today's composer, same look, fed by the kiosk's generator and button
+  text. Libreria view: *Crea nuovo* in the header and as the first card opens a **popup** with the
+  same reels (arrows and gamepad: ◀ ▶ reel, ▲ ▼ turn, Y dice, A create, B close), the dice, an
+  optional idea, *Crea*. After *Crea*: "Andy lo sta preparando", appearing on the shelf after
+  approval, or at once with *Subito*.
+- **Pipeline.** The selection becomes a prompt through the generator engine already shared by web and
+  API, and starts the one run (`StartVibeBackgroundRun`); no new prompt path (PP-024..029).
+
+### 12.8 Decisions and open questions
 
 - **Publishing guest creations (owner, 2026-12-09): a setting of each kiosk**, in Accesso:
   *La approvo io* (approval, the default) or *Subito* (published at once, automatic approval).
