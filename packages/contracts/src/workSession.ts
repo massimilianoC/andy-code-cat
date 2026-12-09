@@ -206,7 +206,7 @@ export interface CostTransactionDetailDto {
     infraCostEur: number;
     platformMarkupEur: number;
     /** "estimate" when the flat rate priced the call (`CostBasisDto` in cost.ts). */
-    costBasis?: "provider" | "price-table" | "estimate";
+    costBasis?: "provider" | "price-table" | "estimate" | "unknown" | "none";
     ratesSnapshot: CostRatesSnapshot;
     units: CostUnits;
     sourceRef: CostSourceRef;

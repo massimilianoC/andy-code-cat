@@ -1,4 +1,4 @@
-import type { CostTransaction, CostSourceRef } from "../entities/CostTransaction";
+import type { AttemptOutcome, CostBasis, CostTransaction, CostSourceRef } from "../entities/CostTransaction";
 
 export interface CostSummary {
     totalEur: number;
@@ -42,6 +42,9 @@ export interface AdminCostFilter {
     projectId?: string;
     resourceType?: string;
     status?: "settled" | "voided";
+    /** How the attempt ended; a row without an outcome reads as succeeded (interrupted with `meta.interrupted`). */
+    outcome?: AttemptOutcome;
+    costBasis?: CostBasis;
     fromDate?: Date;
     toDate?: Date;
 }
@@ -119,7 +122,17 @@ export interface ProjectCostRows {
     withKioskRows?: boolean;
 }
 
+/**
+ * The ledger is append-only: one immutable row per event, never updated or deleted. Every read below
+ * except `findById` and `listAll` (superadmin) covers billable rows only: a row whose `costBasis` is
+ * "unknown" or "none" records an attempt at €0 and never reaches a customer figure, count or
+ * statement.
+ */
 export interface ICostTransactionRepository {
+    /**
+     * Writes one row. A row with an `attemptId` is stored under that id: writing the same attempt
+     * again writes nothing and returns the row already there.
+     */
     create(tx: Omit<CostTransaction, "id" | "createdAt">): Promise<CostTransaction>;
     findById(id: string): Promise<CostTransaction | null>;
     findBySourceRef(ref: Partial<CostSourceRef>): Promise<CostTransaction[]>;
@@ -145,7 +158,7 @@ export interface ICostTransactionRepository {
     costsForSources(ids: { promptExecutionLogIds: readonly string[]; assetIds: readonly string[] }): Promise<LedgerSourceCosts>;
 
     /**
-     * Every row (settled and voided) written in `[from, to)`, of one account when `userId` is set,
+     * Every billable row (settled and voided) written in `[from, to)`, of one account when `userId` is set,
      * oldest first (createdAt, then txId): the input of a monthly cost statement.
      */
     listForStatement(range: { from: Date; to: Date; userId?: string }): Promise<CostTransaction[]>;
@@ -159,11 +172,11 @@ export interface ICostTransactionRepository {
     topProjectsByUser(userId: string, limit?: number): Promise<Array<{ projectId: string; totalEur: number }>>;
     topProjectsPlatform(fromDate?: Date, toDate?: Date, limit?: number): Promise<Array<{ projectId: string; totalEur: number }>>;
 
-    voidTransaction(txId: string, voidedByTxId: string): Promise<void>;
     /**
      * Account deletion: the rows stay (money spent stays spent, platform totals stay true) and lose
      * the person — `userId` becomes `DELETED_USER_ID`. Nothing ever deletes a ledger row: a project
      * deletion keeps its rows with an id that no longer resolves. Returns the number anonymized.
+     * The one write to existing rows (append-only exception, rule 12).
      */
     anonymizeUser(userId: string): Promise<number>;
 }

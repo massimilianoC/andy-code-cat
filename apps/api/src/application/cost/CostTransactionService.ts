@@ -28,6 +28,7 @@ import { MongoPlatformConfigRepository } from "../../infra/repositories/MongoPla
 import type { ICostTransactionRepository } from "../../domain/repositories/ICostTransactionRepository";
 import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
 import type {
+    AttemptOutcome,
     CostBasis,
     CostTransaction,
     CostSourceRef,
@@ -57,9 +58,24 @@ export interface RecordCostInput {
     providerCostUsd?: number;
     /** Where `providerCostUsd` came from; "provider" when omitted. */
     providerCostSource?: "provider" | "price-table";
+    /**
+     * The attempt cost nothing measurable: "none" (refused, provider error, usage reported as zero)
+     * or "unknown" (aborted before the response, no usage reported). Every amount is then 0 and the
+     * row stays out of every customer figure, whatever `providerCostUsd` and `units` say.
+     */
+    forcedBasis?: "none" | "unknown";
     units?: CostUnits;
     sourceRef?: CostSourceRef;
+    /** Free-form; the gateway adds `retryOf`, `httpStatus`, `errorKind`, `reasoningTokens`, written as given. */
     meta?: Record<string, unknown>;
+    /** The provider attempt this row records: also the row's id, so it is written once (`recordAttempt`). */
+    attemptId?: string;
+    /** How the attempt ended. */
+    outcome?: AttemptOutcome;
+    /** The user action the attempt served; defaults to the attribution's, then to `attemptId`. */
+    actionId?: string;
+    /** The provider's own id of the request. */
+    providerRequestId?: string;
 }
 
 /** A call priced: exactly what its ledger row says. */
@@ -131,6 +147,20 @@ export function priceCost(input: RecordCostInput, dbRates: PlatformCostRates | n
         imageEurPerAsset: rates.imageEurPerAsset,
         videoEurPerAsset: rates.videoEurPerAsset,
     };
+
+    if (input.forcedBasis) {
+        // An attempt that cost nothing measurable: recorded, never charged.
+        return {
+            input,
+            costBasis: input.forcedBasis,
+            providerCostUsd: 0,
+            providerCostEur: 0,
+            infraCostEur: 0,
+            platformMarkupEur: 0,
+            totalEur: 0,
+            ratesSnapshot,
+        };
+    }
 
     const measured = typeof input.providerCostUsd === "number" && Number.isFinite(input.providerCostUsd) && input.providerCostUsd >= 0;
     let baseCostEur: number;
@@ -270,6 +300,17 @@ export class CostTransactionService {
         return this.persistTracked(priced);
     }
 
+    /**
+     * Writes the row of one provider attempt and resolves once it is stored. Idempotent: the row is
+     * stored under `priced.input.attemptId`, so writing the same attempt again (a retry after a
+     * timeout, a replay from the outbox) leaves one row and returns it. Throws when the write fails,
+     * so the caller can keep the row for a later replay.
+     */
+    async recordAttempt(priced: PricedCost): Promise<CostTransaction> {
+        if (!priced.input.attemptId) throw new Error("recordAttempt needs an attemptId");
+        return this.persistTracked(priced);
+    }
+
     /** Every write goes through here, so `flush()` sees awaited and background writes alike. */
     private persistTracked(priced: PricedCost): Promise<CostTransaction> {
         const write = this.persist(priced);
@@ -313,6 +354,9 @@ export class CostTransactionService {
         // A kiosk run or a kiosk guest's proposal: its rows carry the kiosk (costAttribution.ts).
         const attribution = currentCostAttribution();
         const kioskId = input.kioskId ?? attribution?.kioskId;
+        // The action an attribution names (a request, a background run), read defensively: older
+        // attributions carry none.
+        const actionId = input.actionId ?? (attribution as { actionId?: string } | undefined)?.actionId ?? input.attemptId;
         return this.repo.create({
             txId: generateTxId(),
             userId: input.userId,
@@ -329,6 +373,10 @@ export class CostTransactionService {
             platformMarkupEur: priced.platformMarkupEur,
             totalEur: priced.totalEur,
             costBasis: priced.costBasis,
+            ...(input.attemptId ? { attemptId: input.attemptId } : {}),
+            ...(input.outcome ? { outcome: input.outcome } : {}),
+            ...(actionId ? { actionId } : {}),
+            ...(input.providerRequestId ? { providerRequestId: input.providerRequestId } : {}),
             ratesSnapshot: priced.ratesSnapshot,
             units: input.units ?? {},
             sourceRef: input.sourceRef ?? {},
