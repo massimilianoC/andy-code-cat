@@ -1,4 +1,5 @@
 import type { EmailDelivery, EmailLogQuery, EmailOutboxItem, EmailType, NewEmailOutboxItem } from "../email/Email";
+import type { EmailPriority } from "../email/emailPriority";
 
 export interface EmailOutboxRepository {
     /** Queues the item; false when its idempotency key is already queued or sent. */
@@ -7,8 +8,18 @@ export interface EmailOutboxRepository {
     deliveriesByKeys(ownerUserId: string, keys: string[]): Promise<EmailDelivery[]>;
     /** Items of a type queued for a project since `since` (rate limit). */
     countSince(type: EmailType, projectId: string, since: Date): Promise<number>;
-    /** Claims up to `limit` due items for `leaseMs`; a crashed sender's items come back after it. */
-    claimDue(now: Date, leaseMs: number, limit: number): Promise<EmailOutboxItem[]>;
+    /**
+     * Claims up to `limit` due items whose priority rank is at most `maxRank` (EMAIL_PRIORITY_RANK),
+     * highest priority first, then oldest first, for `leaseMs`; a crashed sender's items come back
+     * after it.
+     */
+    claimDue(now: Date, leaseMs: number, limit: number, maxRank: number): Promise<EmailOutboxItem[]>;
+    /** Gives a claimed item back to the queue untouched (the daily cap refused its slot). */
+    releaseClaim(id: string): Promise<void>;
+    /** Due items of exactly this priority rank waiting in the queue. */
+    countDue(now: Date, rank: number): Promise<number>;
+    /** Items waiting (queued or being sent), by priority. */
+    waitingByPriority(): Promise<Record<EmailPriority, number>>;
     markSent(id: string, messageId: string | undefined, now: Date): Promise<void>;
     /** `retryAt` null: given up — a failed record whose body is kept 14 days for a manual retry. */
     markFailed(id: string, error: { code: string; message: string }, retryAt: Date | null, now?: Date): Promise<void>;

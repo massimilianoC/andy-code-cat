@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import {
+    DEFAULT_EMAIL_DAILY_CAP,
+    EMAIL_PRIORITIES,
+    EMAIL_TYPE_PRIORITY,
+    EMAIL_TYPES,
+    emailLogSearchSchema,
+    emailSendingSettingsSchema,
+} from "../emailLog";
+import { setPlatformConfigSchema } from "../admin";
+
+describe("e-mail kinds and priorities", () => {
+    it("maps every kind to a known priority, and nothing else", () => {
+        for (const type of EMAIL_TYPES) {
+            expect(EMAIL_PRIORITIES, `kind ${type} has no priority`).toContain(EMAIL_TYPE_PRIORITY[type]);
+        }
+        expect(Object.keys(EMAIL_TYPE_PRIORITY).sort()).toEqual([...EMAIL_TYPES].sort());
+    });
+
+    it("keeps the agreed priority of the existing kinds", () => {
+        expect(EMAIL_TYPE_PRIORITY).toEqual({ form_owner_notice: "transactional", cost_statement_closed: "bulk" });
+    });
+
+    it("searches the log by any known kind only", () => {
+        for (const type of EMAIL_TYPES) expect(emailLogSearchSchema.parse({ type }).type).toBe(type);
+        expect(() => emailLogSearchSchema.parse({ type: "newsletter" })).toThrow();
+    });
+});
+
+describe("daily cap setting", () => {
+    it("accepts 0 (the default) and positive integers, refuses the rest", () => {
+        expect(DEFAULT_EMAIL_DAILY_CAP).toBe(90);
+        expect(emailSendingSettingsSchema.parse({ dailyCap: 0 })).toEqual({ dailyCap: 0 });
+        expect(emailSendingSettingsSchema.parse({ dailyCap: 60 })).toEqual({ dailyCap: 60 });
+        expect(() => emailSendingSettingsSchema.parse({ dailyCap: -1 })).toThrow();
+        expect(() => emailSendingSettingsSchema.parse({ dailyCap: 2.5 })).toThrow();
+        expect(() => emailSendingSettingsSchema.parse({ dailyCap: 100_001 })).toThrow();
+    });
+
+    it("travels in the admin config patch as `email`", () => {
+        expect(setPlatformConfigSchema.parse({ email: { dailyCap: 80 } }).email).toEqual({ dailyCap: 80 });
+        expect(() => setPlatformConfigSchema.parse({ email: { dailyCap: 80, reserve: 5 } })).toThrow();
+    });
+});

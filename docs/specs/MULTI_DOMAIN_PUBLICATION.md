@@ -95,7 +95,7 @@ request's host or origin.
 | Source | Read by | Notes |
 |---|---|---|
 | first `https://` entry of `CORS_ORIGIN` (`appHttpsOrigin`, `application/forms/defaultFormSettings.ts:34-36`) | kiosk redirect (`publishRoutes.ts:630`, `composeKiosk.ts:77`), platform privacy URL in default form settings (`composeDefaultFormSettings.ts:12`) | one origin only |
-| `PUBLIC_API_BASE_URL` (`config.ts:21`, default `http://localhost:{API_PORT}` at `:213`) | links in e-mails (`composeEmail.ts:15` → `ProjectDataNotifier.ts:65`, `CloseCostStatements.ts:113`), media URLs written into artifact HTML (`ResolveAndPersistHtmlImages.ts:36`, `RegenerateStockProjectImage.ts:32`) | an **API** base used as the **app** base for links; `install.sh` does not set it, so a fresh domain install links e-mails to `http://localhost:4000` |
+| `PUBLIC_API_BASE_URL` (`config.ts:21`, default `http://localhost:{API_PORT}` at `:213`) | links in e-mails (`composeEmail.ts:15` → `ProjectDataNotifier.ts:65`, `CloseCostStatements.ts:113`), media URLs written into artifact HTML (`ResolveAndPersistHtmlImages.ts:36`, `RegenerateStockProjectImage.ts:32`) | an **API** base used as the **app** base for links. `install.sh` writes it since 2026-12-09 (`http://localhost` local, `https://api.<domain>` domain mode); before, a fresh install linked e-mails to `http://localhost:4000`. In domain mode app-page links still land on the API host until §3.7 |
 | `NEXT_PUBLIC_API_URL` (build time; `apps/web/lib/api/call.ts:95-98`) | every browser call to the API | one API origin baked into the bundle: a second app host would call the first one cross-origin |
 
 `CORS_ORIGIN` (`config.ts:88`, `app.ts:54-73`) is also the list of app hosts for the

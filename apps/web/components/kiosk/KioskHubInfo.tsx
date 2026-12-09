@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ChevronDown, Copy, Link2Off, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Link2Off, Trash2 } from "lucide-react";
 import { KIOSK_TITLE_MAX_CHARS } from "@andy-code-cat/contracts";
 import { guideCandidates } from "@/lib/projectGuide";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { HubSegmented, HubSettingRow, HubSettingsGroup, HubSettingsRows, HubTextSetting } from "@/components/hub-v2/HubControls";
+import { CopyableAddress } from "@/components/shell/CopyableAddress";
 import { QrCodeMenu } from "@/components/shell/QrCodeMenu";
 import { kioskPublicLinks } from "./KioskCard";
 import type { KioskSectionProps } from "./KioskHubDialog";
@@ -18,7 +19,6 @@ import type { KioskSectionProps } from "./KioskHubDialog";
  */
 export function KioskHubInfo({ kiosk, projects, save, onDelete }: KioskSectionProps & { onDelete: () => void }) {
     const { t } = useTranslation();
-    const [copied, setCopied] = useState(false);
     const guides = useMemo(() => guideCandidates(projects), [projects]);
     const guide = kiosk.guideProjectId ? projects.find((project) => project.id === kiosk.guideProjectId) : undefined;
     const links = kioskPublicLinks(kiosk);
@@ -79,17 +79,11 @@ export function KioskHubInfo({ kiosk, projects, save, onDelete }: KioskSectionPr
                 {links ? (
                     <HubSettingsRows>
                         <HubSettingRow label={t("kioskHub.info.link")} hint={links.app ? t("kioskHub.info.thirdLevelHint") : undefined}>
-                            <code className="max-w-[18rem] truncate text-label text-muted-strong">{links.primary}</code>
-                            <Button type="button" variant="outline" size="xs" className="gap-1" onClick={() => {
-                                void navigator.clipboard?.writeText(links.primary).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }).catch(() => undefined);
-                            }}>
-                                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                                {t("kioskHub.info.copy")}
-                            </Button>
+                            <CopyableAddress value={links.primary} copyLabel={t("kioskHub.info.copy")} />
                         </HubSettingRow>
                         {links.app ? (
                             <HubSettingRow label={t("kioskHub.info.appLink")} hint={t("kioskHub.info.appLinkHint")}>
-                                <code className="max-w-[18rem] truncate text-label text-muted-strong">{links.app}</code>
+                                <CopyableAddress value={links.app} copyLabel={t("kioskHub.info.copy")} />
                             </HubSettingRow>
                         ) : null}
                         <HubSettingRow label={t("kioskHub.qr.title")} hint={t("kioskHub.info.qrHint")}>

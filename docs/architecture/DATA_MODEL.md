@@ -72,7 +72,8 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | `project_capabilities` | `MongoRecordCollectionRepository` | record collection definitions | `docs/specs/PROJECT_DATA_STORE.md` |
 | `project_records` | `MongoProjectRecordRepository` | records (products, events, news…) | `docs/specs/PROJECT_DATA_STORE.md` |
 | `project_data_exports` | `MongoProjectDataExportLogRepository` | the export register of project data | `docs/specs/PROJECT_HUB_SPEC.md` |
-| `email_outbox` | `MongoEmailOutboxRepository` | outgoing e-mail and its delivery log | `docs/specs/PROJECT_HUB_SPEC.md` |
+| `email_outbox` | `MongoEmailOutboxRepository` | outgoing e-mail and its delivery log; `priorityRank` orders the queue under the daily cap | `docs/specs/PROJECT_HUB_SPEC.md` |
+| `email_daily_sends` | `MongoEmailDailySendRepository` | messages handed to the transport per Europe/Rome day, by priority (daily cap; TTL 400 days) | `docs/specs/PROJECT_HUB_SPEC.md` §6.1 |
 | `system_notifications` | `MongoSystemNotificationRepository` | in-app notifications | `docs/specs/PROJECT_HUB_SPEC.md` |
 
 ## Statistics, logs and cost

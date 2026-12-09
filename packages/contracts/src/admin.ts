@@ -1,5 +1,6 @@
 import { accessibilityPlatformSchema, type AccessibilityPlatformSettings } from "./accessibility";
 import { costStatementSettingsSchema, type CostStatementSettings } from "./costStatement";
+import { emailSendingSettingsSchema, type EmailSendingSettingsDto } from "./emailLog";
 import { z } from "zod";
 import { PUBLISH_URL_MODES, type PublishUrlMode } from "./publish";
 
@@ -153,6 +154,8 @@ export const setPlatformConfigSchema = z.object({
     accessibility: accessibilityPlatformSchema.partial().strict().optional(),
     /** Monthly cost statements (MONTHLY_BILLING_SPEC.md B1): e-mail on close, off until a superadmin turns it on. */
     costStatements: costStatementSettingsSchema.partial().strict().optional(),
+    /** Outgoing e-mail (PROJECT_HUB_SPEC.md §6.1): daily cap; 0 = the default (DEFAULT_EMAIL_DAILY_CAP). */
+    email: emailSendingSettingsSchema.partial().strict().optional(),
     registrationOpen: z.boolean().optional(),
     emailVerificationRequired: z.boolean().optional(),
     defaultUserLimits: setUserLimitsSchema.optional(),
@@ -513,6 +516,8 @@ export interface PlatformConfigDto {
     backgroundRuns: BackgroundRunLimitsDto;
     accessibility: AccessibilityPlatformSettings;
     costStatements: CostStatementSettings;
+    /** Effective outgoing e-mail settings (the default cap while none is saved). */
+    email: EmailSendingSettingsDto;
     mediaProviderPolicy?: {
         stockImage: {
             primaryProvider: "pexels" | "pixabay" | "unsplash" | "loremflickr" | "picsum";

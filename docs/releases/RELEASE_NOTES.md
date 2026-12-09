@@ -10,6 +10,27 @@ database.
 
 ---
 
+## 2026.12.09.7 — Daily e-mail cap with priorities, kiosk addresses with copy
+
+### E-mail
+
+- **Daily cap on outgoing e-mail** (default 90 a day, superadmin setting): mail is handed to the
+  transport in priority order — critical (account security), then transactional (form notices), then
+  bulk (statements, reports) — and each tier keeps a reserve from the one below. Over the cap mail
+  stays queued and goes out after midnight (Europe/Rome). The admin e-mail page shows today's count,
+  the queue by priority and held critical mail; the overview lists a full day under *Da guardare*.
+- `install.sh` now writes `PUBLIC_API_BASE_URL`, so links in e-mails no longer point to localhost.
+
+### Kiosk
+
+- The Kiosk Hub shows both kiosk addresses in full, each with a copy button.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No data migration.
+
+---
+
 ## 2026.12.09.6 — Kiosk totem, the Kiosk Hub's project sections, SEO for published sites
 
 ### Kiosk

@@ -2598,7 +2598,11 @@
         "sites_one": "{{shown}} sito bloccato dall'amministratore",
         "sites_other": "{{shown}} siti bloccati dall'amministratore",
         "images_one": "{{shown}} immagine non generata",
-        "images_other": "{{shown}} immagini non generate"
+        "images_other": "{{shown}} immagini non generate",
+        "emailCritical_one": "{{shown}} email critica trattenuta dal tetto giornaliero",
+        "emailCritical_other": "{{shown}} email critiche trattenute dal tetto giornaliero",
+        "emailCap_one": "Tetto giornaliero delle email raggiunto: {{shown}} email in coda per domani",
+        "emailCap_other": "Tetto giornaliero delle email raggiunto: {{shown}} email in coda per domani"
       }
     },
     "costs": {
@@ -3196,7 +3200,35 @@
         "provider": "Provider",
         "empty": "Nessuna email.",
         "next": " · prossimo {{date}}",
-        "retry": "Riprova"
+        "retry": "Riprova",
+        "quota": {
+          "title": "Tetto giornaliero",
+          "hint": "Giorno {{day}} (ora di Roma) · si azzera alle {{time}}",
+          "loadFailed": "Impossibile leggere il tetto giornaliero.",
+          "today": "Inviate oggi",
+          "todayHint": "Critiche {{critical}} · transazionali {{transactional}} · massive {{bulk}}",
+          "of": "{{sent}} su {{cap}}",
+          "state": {
+            "open": "Invio regolare",
+            "bulkPaused": "Massive in pausa",
+            "criticalOnly": "Solo critiche",
+            "full": "Tetto raggiunto"
+          },
+          "queued": "In coda",
+          "queuedHint": "Partono per priorità, dalle più vecchie; quelle oltre il tetto partono il giorno dopo.",
+          "priority": {
+            "critical": "Critiche",
+            "transactional": "Transazionali",
+            "bulk": "Massive"
+          },
+          "criticalHeld_one": "{{count}} email critica trattenuta oggi: anche la riserva era esaurita.",
+          "criticalHeld_other": "{{count}} email critiche trattenute oggi: anche la riserva era esaurita.",
+          "cap": "Tetto al giorno",
+          "capHint": "Massive fino a {{bulk}}, transazionali fino a {{transactional}}, le ultime solo critiche. 0 = predefinito ({{fallback}}).",
+          "capDefault": "predefinito",
+          "capInvalid": "Un numero intero da 0 a 100000.",
+          "saveFailed": "Impossibile salvare il tetto."
+        }
       },
       "exports": {
         "loadFailed": "Impossibile caricare il registro.",

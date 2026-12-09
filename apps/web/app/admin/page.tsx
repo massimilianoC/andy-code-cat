@@ -7,7 +7,8 @@ import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import { getAdminAiAnalytics, getAdminStats, listAdminDeployments, type PlatformStatsDto } from "@/lib/api/admin";
 import { getLlmProviders } from "@/lib/api/llm";
-import { searchEmailLog } from "@/lib/api/adminRecords";
+import { getEmailQuota, searchEmailLog } from "@/lib/api/adminRecords";
+import { emailQuotaWatch } from "@/components/admin-v2/emailQuota";
 import { costPeriodFrom, pagedCount, type CostPeriod, type WatchInput } from "@/components/admin-v2/overviewWatch";
 import type { AiUsageAnalyticsDto } from "@/lib/api/assets";
 import { getAdminCostDashboard, type AdminCostDashboardDto } from "@/lib/api/cost";
@@ -140,9 +141,11 @@ export default function AdminDashboardPage() {
             listAdminDeployments(token, { page: 1, limit: 100 }),
             // The provider status the generation itself uses (key configured or not).
             getLlmProviders(token),
-        ]).then(([emails, deployments, registry]) => {
+            getEmailQuota(token),
+        ]).then(([emails, deployments, registry, quota]) => {
             if (!live) return;
             setWatch({
+                emailQuota: quota.status === "fulfilled" ? emailQuotaWatch(quota.value) : null,
                 failedEmails: emails.status === "fulfilled" ? pagedCount(emails.value.items.length, Boolean(emails.value.nextBefore)) : null,
                 blockedSites: deployments.status === "fulfilled"
                     ? pagedCount(deployments.value.deployments.filter((d) => d.isAdminBlocked).length, deployments.value.total > deployments.value.deployments.length)

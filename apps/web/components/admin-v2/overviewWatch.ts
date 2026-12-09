@@ -2,7 +2,9 @@
  * Superadmin overview extras: the cost period (the cost ledger is the only overview source that
  * accepts a date range) and the "Da guardare" list, built only from what the existing APIs report.
  */
-export type CostPeriod = "7d" | "30d" | "all";
+import type { EmailQuotaWatch } from "./emailQuota";
+
+export type CostPeriod ="7d" | "30d" | "all";
 export const COST_PERIODS: readonly CostPeriod[] = ["7d", "30d", "all"];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -31,9 +33,11 @@ export interface WatchInput {
     /** Active providers that need an API key and have none configured. */
     providersWithoutKey?: string[] | null;
     failedImages?: number | null;
+    /** The daily e-mail cap today (emailQuotaWatch of GET /admin/emails/quota). */
+    emailQuota?: EmailQuotaWatch | null;
 }
 
-export type WatchKey = "emails" | "users" | "sites" | "keys" | "images";
+export type WatchKey = "emailCritical" | "emails" | "emailCap" | "users" | "sites" | "keys" | "images";
 
 export interface WatchItem {
     key: WatchKey;
@@ -46,11 +50,18 @@ export interface WatchItem {
 /** Items worth a look, most urgent first; sources that failed to load (null) are skipped. */
 export function buildWatchItems(input: WatchInput): WatchItem[] {
     const items: WatchItem[] = [];
+    // Critical mail (verification, codes, password reset) held by a full day comes before anything.
+    if (input.emailQuota && input.emailQuota.criticalHeld > 0) {
+        items.push({ key: "emailCritical", count: input.emailQuota.criticalHeld, more: false, href: "/admin/records?tab=emails" });
+    }
     if (input.providersWithoutKey && input.providersWithoutKey.length > 0) {
         items.push({ key: "keys", count: input.providersWithoutKey.length, more: false, href: "/admin/models", names: [...input.providersWithoutKey].sort() });
     }
     if (input.failedEmails && input.failedEmails.count > 0) {
         items.push({ key: "emails", count: input.failedEmails.count, more: input.failedEmails.more, href: "/admin/records?tab=emails" });
+    }
+    if (input.emailQuota && input.emailQuota.full && input.emailQuota.queued > 0) {
+        items.push({ key: "emailCap", count: input.emailQuota.queued, more: false, href: "/admin/records?tab=emails" });
     }
     if (input.blockedUsers > 0) {
         items.push({ key: "users", count: input.blockedUsers, more: false, href: "/admin/users?blocked=true" });
