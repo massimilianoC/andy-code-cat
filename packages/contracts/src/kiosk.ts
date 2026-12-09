@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { customSlugSchema } from "./publish";
+import { kioskSlugFormatSchema } from "./publish";
 import { LEADERBOARD_PLAYER_MAX_CHARS, leaderboardBoardIdSchema, LEADERBOARD_DEFAULT_BOARD_ID, LEADERBOARD_MAX_SCORE } from "./leaderboard";
 import { BACKGROUND_RUN_PROMPT_MAX_CHARS, BACKGROUND_RUN_PROMPT_MIN_CHARS } from "./backgroundRun";
 import { GENERATOR_EXTRA_MAX_CHARS, GENERATOR_MAX_WHEELS, generatorConfigSchema, type GeneratorConfig } from "./generator";
@@ -293,7 +293,7 @@ export function kioskManifestPath(slug: string): string {
 
 const projectIdSchema = z.string().regex(/^[a-f0-9]{24}$/, "Invalid project id");
 
-export const kioskSlugSchema = customSlugSchema;
+export const kioskSlugSchema = kioskSlugFormatSchema;
 
 const shelfIdsSchema = z.array(projectIdSchema).max(KIOSK_MAX_ITEMS)
     .refine((ids) => new Set(ids).size === ids.length, "Duplicate items");
