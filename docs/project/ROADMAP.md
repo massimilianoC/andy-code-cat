@@ -404,6 +404,18 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   and superadmin UI) → M4 (editions, later) and open owner decisions:
   [MULTI_DOMAIN_PUBLICATION.md](../specs/MULTI_DOMAIN_PUBLICATION.md). Supersedes the April
   multi-domain plan; DNS, certificates and the edge proxy stay with the infrastructure team.
+- TODO (2026-12-09, prerequisite of prepaid credit): **cost ledger completeness**. Today 17 provider
+  calls in 12 use cases each call `CostTransactionService.record()` by hand; the gaps, also found while
+  comparing notes with a sibling product: (1) one provider adapter that does not return a response
+  until its cost row exists, and a CI architecture test that fails on any provider call outside it;
+  (2) `record()` is fire-and-forget — make the write awaited (or outboxed) so a row cannot be lost;
+  (3) always request usage from the provider, streams included; (4) record failed attempts and
+  retries (outcome, €0 or the known cost); (5) daily reconciliation of the ledger against the
+  provider's credit consumption, with an alert threshold; (6) use `voidTransaction` for corrections.
+  Then the credit ledger of [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md)
+  (reserve before the call, settle on the real cost, release on failure) builds on it. A shared
+  library with the sibling product (pricing snapshot, canonical statement + hash, credit ledger
+  schema) is under discussion.
 - TODO (owner 2026-12-09): **monthly billing for first adopters** (no top-up yet): a statement per
   account and month closed from the ledger, postpaid/blocked spend modes, soft thresholds with
   50/80/100 % alerts. Proposal with owner decisions: [MONTHLY_BILLING_SPEC.md](../specs/MONTHLY_BILLING_SPEC.md)
