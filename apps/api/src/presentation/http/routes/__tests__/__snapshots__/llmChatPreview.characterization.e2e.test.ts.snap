@@ -46,6 +46,7 @@ Non-negotiable rules for ALL output types:
 - artifacts.css and artifacts.js must be plain strings without <style> or <script> wrappers.
 - All JavaScript MUST go exclusively in artifacts.js. Never embed script logic inline in the HTML artifact — not in <script> tags, not as event attributes. In the HTML, reference exactly one external script — <script src="script.js"></script> — placed immediately before </body>, with no defer, async, or type='module'.
 - Reference the stylesheet exactly once in <head> with: <link rel="stylesheet" href="style.css">. The platform serves artifacts.css as style.css and artifacts.js as script.js — NEVER use other filenames (e.g. app.css, app.js, main.js) or they will 404 in publication.
+- In <head>, write a <title> (under 60 characters) and a <meta name="description"> (under 160 characters) specific to this page, in the output language. Do not write canonical, robots, Open Graph, Twitter or JSON-LD tags: the platform adds them at publication.
 
 HTML compactness rules (mandatory):
 - Target HTML under 30 KB (approx 30 000 chars). Aim for the minimum markup that achieves the design.
@@ -316,14 +317,14 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
 <!-- /PF_LAYER id=P -->",
     "layers": [
       {
-        "chars": 5319,
+        "chars": 5580,
         "id": "A",
         "key": "base-constraints",
         "label": "Layer A — Base constraints",
         "source": "code-default",
         "span": [
           0,
-          5387,
+          5648,
         ],
       },
       {
@@ -333,8 +334,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer L — Output language",
         "source": "empty",
         "span": [
-          5387,
-          5387,
+          5648,
+          5648,
         ],
       },
       {
@@ -344,8 +345,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer B — Preset output format",
         "source": "preset-catalog",
         "span": [
-          5394,
-          9116,
+          5655,
+          9377,
         ],
       },
       {
@@ -355,8 +356,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer V — Service contract",
         "source": "platform-default",
         "span": [
-          9123,
-          11614,
+          9384,
+          11875,
         ],
       },
       {
@@ -366,8 +367,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer W — Accessibility (optional)",
         "source": "empty",
         "span": [
-          11614,
-          11614,
+          11875,
+          11875,
         ],
       },
       {
@@ -377,8 +378,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:landing-conversion-copy,premium-landing-art-direction,visual-direction",
         "span": [
-          11621,
-          16642,
+          11882,
+          16903,
         ],
       },
       {
@@ -388,8 +389,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -399,8 +400,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -410,8 +411,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -421,8 +422,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -432,8 +433,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -443,8 +444,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          16649,
-          19042,
+          16910,
+          19303,
         ],
       },
       {
@@ -454,8 +455,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          19042,
-          19042,
+          19303,
+          19303,
         ],
       },
       {
@@ -465,8 +466,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          19049,
-          21957,
+          19310,
+          22218,
         ],
       },
       {
@@ -476,8 +477,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          21957,
-          21957,
+          22218,
+          22218,
         ],
       },
       {
@@ -487,8 +488,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          21957,
-          21957,
+          22218,
+          22218,
         ],
       },
     ],
@@ -519,6 +520,7 @@ Non-negotiable rules for ALL output types:
 - artifacts.css and artifacts.js must be plain strings without <style> or <script> wrappers.
 - All JavaScript MUST go exclusively in artifacts.js. Never embed script logic inline in the HTML artifact — not in <script> tags, not as event attributes. In the HTML, reference exactly one external script — <script src="script.js"></script> — placed immediately before </body>, with no defer, async, or type='module'.
 - Reference the stylesheet exactly once in <head> with: <link rel="stylesheet" href="style.css">. The platform serves artifacts.css as style.css and artifacts.js as script.js — NEVER use other filenames (e.g. app.css, app.js, main.js) or they will 404 in publication.
+- In <head>, write a <title> (under 60 characters) and a <meta name="description"> (under 160 characters) specific to this page, in the output language. Do not write canonical, robots, Open Graph, Twitter or JSON-LD tags: the platform adds them at publication.
 
 HTML compactness rules (mandatory):
 - Target HTML under 30 KB (approx 30 000 chars). Aim for the minimum markup that achieves the design.
@@ -927,6 +929,7 @@ Non-negotiable rules for ALL output types:
 - artifacts.css and artifacts.js must be plain strings without <style> or <script> wrappers.
 - All JavaScript MUST go exclusively in artifacts.js. Never embed script logic inline in the HTML artifact — not in <script> tags, not as event attributes. In the HTML, reference exactly one external script — <script src="script.js"></script> — placed immediately before </body>, with no defer, async, or type='module'.
 - Reference the stylesheet exactly once in <head> with: <link rel="stylesheet" href="style.css">. The platform serves artifacts.css as style.css and artifacts.js as script.js — NEVER use other filenames (e.g. app.css, app.js, main.js) or they will 404 in publication.
+- In <head>, write a <title> (under 60 characters) and a <meta name="description"> (under 160 characters) specific to this page, in the output language. Do not write canonical, robots, Open Graph, Twitter or JSON-LD tags: the platform adds them at publication.
 
 HTML compactness rules (mandatory):
 - Target HTML under 30 KB (approx 30 000 chars). Aim for the minimum markup that achieves the design.
@@ -1197,14 +1200,14 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
 <!-- /PF_LAYER id=P -->",
     "layers": [
       {
-        "chars": 5319,
+        "chars": 5580,
         "id": "A",
         "key": "base-constraints",
         "label": "Layer A — Base constraints",
         "source": "code-default",
         "span": [
           0,
-          5387,
+          5648,
         ],
       },
       {
@@ -1214,8 +1217,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer L — Output language",
         "source": "empty",
         "span": [
-          5387,
-          5387,
+          5648,
+          5648,
         ],
       },
       {
@@ -1225,8 +1228,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer B — Preset output format",
         "source": "preset-catalog",
         "span": [
-          5394,
-          9116,
+          5655,
+          9377,
         ],
       },
       {
@@ -1236,8 +1239,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer V — Service contract",
         "source": "platform-default",
         "span": [
-          9123,
-          11614,
+          9384,
+          11875,
         ],
       },
       {
@@ -1247,8 +1250,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer W — Accessibility (optional)",
         "source": "empty",
         "span": [
-          11614,
-          11614,
+          11875,
+          11875,
         ],
       },
       {
@@ -1258,8 +1261,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:landing-conversion-copy,premium-landing-art-direction,visual-direction",
         "span": [
-          11621,
-          16642,
+          11882,
+          16903,
         ],
       },
       {
@@ -1269,8 +1272,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -1280,8 +1283,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -1291,8 +1294,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -1302,8 +1305,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -1313,8 +1316,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -1324,8 +1327,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          16649,
-          19042,
+          16910,
+          19303,
         ],
       },
       {
@@ -1335,8 +1338,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          19042,
-          19042,
+          19303,
+          19303,
         ],
       },
       {
@@ -1346,8 +1349,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          19049,
-          21957,
+          19310,
+          22218,
         ],
       },
       {
@@ -1357,8 +1360,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          21957,
-          21957,
+          22218,
+          22218,
         ],
       },
       {
@@ -1368,8 +1371,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          21957,
-          21957,
+          22218,
+          22218,
         ],
       },
     ],
@@ -1400,6 +1403,7 @@ Non-negotiable rules for ALL output types:
 - artifacts.css and artifacts.js must be plain strings without <style> or <script> wrappers.
 - All JavaScript MUST go exclusively in artifacts.js. Never embed script logic inline in the HTML artifact — not in <script> tags, not as event attributes. In the HTML, reference exactly one external script — <script src="script.js"></script> — placed immediately before </body>, with no defer, async, or type='module'.
 - Reference the stylesheet exactly once in <head> with: <link rel="stylesheet" href="style.css">. The platform serves artifacts.css as style.css and artifacts.js as script.js — NEVER use other filenames (e.g. app.css, app.js, main.js) or they will 404 in publication.
+- In <head>, write a <title> (under 60 characters) and a <meta name="description"> (under 160 characters) specific to this page, in the output language. Do not write canonical, robots, Open Graph, Twitter or JSON-LD tags: the platform adds them at publication.
 
 HTML compactness rules (mandatory):
 - Target HTML under 30 KB (approx 30 000 chars). Aim for the minimum markup that achieves the design.
@@ -1815,6 +1819,7 @@ Non-negotiable rules for ALL output types:
 - artifacts.css and artifacts.js must be plain strings without <style> or <script> wrappers.
 - All JavaScript MUST go exclusively in artifacts.js. Never embed script logic inline in the HTML artifact — not in <script> tags, not as event attributes. In the HTML, reference exactly one external script — <script src="script.js"></script> — placed immediately before </body>, with no defer, async, or type='module'.
 - Reference the stylesheet exactly once in <head> with: <link rel="stylesheet" href="style.css">. The platform serves artifacts.css as style.css and artifacts.js as script.js — NEVER use other filenames (e.g. app.css, app.js, main.js) or they will 404 in publication.
+- In <head>, write a <title> (under 60 characters) and a <meta name="description"> (under 160 characters) specific to this page, in the output language. Do not write canonical, robots, Open Graph, Twitter or JSON-LD tags: the platform adds them at publication.
 
 HTML compactness rules (mandatory):
 - Target HTML under 30 KB (approx 30 000 chars). Aim for the minimum markup that achieves the design.
@@ -2085,14 +2090,14 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
 <!-- /PF_LAYER id=P -->",
     "layers": [
       {
-        "chars": 5319,
+        "chars": 5580,
         "id": "A",
         "key": "base-constraints",
         "label": "Layer A — Base constraints",
         "source": "code-default",
         "span": [
           0,
-          5387,
+          5648,
         ],
       },
       {
@@ -2102,8 +2107,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer L — Output language",
         "source": "empty",
         "span": [
-          5387,
-          5387,
+          5648,
+          5648,
         ],
       },
       {
@@ -2113,8 +2118,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer B — Preset output format",
         "source": "preset-catalog",
         "span": [
-          5394,
-          9116,
+          5655,
+          9377,
         ],
       },
       {
@@ -2124,8 +2129,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer V — Service contract",
         "source": "platform-default",
         "span": [
-          9123,
-          11614,
+          9384,
+          11875,
         ],
       },
       {
@@ -2135,8 +2140,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer W — Accessibility (optional)",
         "source": "empty",
         "span": [
-          11614,
-          11614,
+          11875,
+          11875,
         ],
       },
       {
@@ -2146,8 +2151,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer S — Template skills",
         "source": "filesystem-template-skills:landing:landing-conversion-copy,premium-landing-art-direction,visual-direction",
         "span": [
-          11621,
-          16642,
+          11882,
+          16903,
         ],
       },
       {
@@ -2157,8 +2162,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer T — Template resolution",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -2168,8 +2173,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer C — Style context",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -2179,8 +2184,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer G — Global brand identity",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -2190,8 +2195,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer D — Document context",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -2201,8 +2206,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer X — Grounded data context",
         "source": "empty",
         "span": [
-          16642,
-          16642,
+          16903,
+          16903,
         ],
       },
       {
@@ -2212,8 +2217,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer E — Pre-prompt template",
         "source": "project-config+model-template",
         "span": [
-          16649,
-          19042,
+          16910,
+          19303,
         ],
       },
       {
@@ -2223,8 +2228,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer F — Governance system prompt",
         "source": "empty",
         "span": [
-          19042,
-          19042,
+          19303,
+          19303,
         ],
       },
       {
@@ -2234,8 +2239,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Output budget policy",
         "source": "code-default",
         "span": [
-          19049,
-          21957,
+          19310,
+          22218,
         ],
       },
       {
@@ -2245,8 +2250,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Request-level system prompt override",
         "source": "empty",
         "span": [
-          21957,
-          21957,
+          22218,
+          22218,
         ],
       },
       {
@@ -2256,8 +2261,8 @@ Example: { "version": "media-manifest-v1", "requests": [ { "key": "hero-main", "
         "label": "Layer Q — Focused edit protocol",
         "source": "empty",
         "span": [
-          21957,
-          21957,
+          22218,
+          22218,
         ],
       },
     ],
@@ -2288,6 +2293,7 @@ Non-negotiable rules for ALL output types:
 - artifacts.css and artifacts.js must be plain strings without <style> or <script> wrappers.
 - All JavaScript MUST go exclusively in artifacts.js. Never embed script logic inline in the HTML artifact — not in <script> tags, not as event attributes. In the HTML, reference exactly one external script — <script src="script.js"></script> — placed immediately before </body>, with no defer, async, or type='module'.
 - Reference the stylesheet exactly once in <head> with: <link rel="stylesheet" href="style.css">. The platform serves artifacts.css as style.css and artifacts.js as script.js — NEVER use other filenames (e.g. app.css, app.js, main.js) or they will 404 in publication.
+- In <head>, write a <title> (under 60 characters) and a <meta name="description"> (under 160 characters) specific to this page, in the output language. Do not write canonical, robots, Open Graph, Twitter or JSON-LD tags: the platform adds them at publication.
 
 HTML compactness rules (mandatory):
 - Target HTML under 30 KB (approx 30 000 chars). Aim for the minimum markup that achieves the design.

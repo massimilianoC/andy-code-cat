@@ -39,7 +39,7 @@ store model in [PROJECT_DATA_STORE.md](PROJECT_DATA_STORE.md) stay valid.
 - Workspace: hub state lives in the URL query (`?hub=dati.moduli`) so a view can be linked and
   the browser back button works. Dialog (library): local state, same tab ids.
 - Tab ids are stable: `info`, `media`, `dati` (`moduli`, `arcade`, `record`, `export`),
-  `analytics` (`visite`, `errori`, `costi`), `brief`.
+  `analytics` (`visite`, `errori`, `costi`), `brief`, `seo`.
 
 ## 3. Tabs
 
@@ -108,6 +108,13 @@ routes (workspace, generation, publish, export) still refuse it. Props specialis
 game, guest creations, leaderboard entries) in place of runtime events and AI costs; `HubCostsTab`
 shows the kiosk's month against the guests' caps when the summary carries `kiosk`, and marks guest
 rows. The kiosk's visits and plays come from the kiosk page's beacon into the anonymous counters of §7.
+
+### SEO
+What the published site carries in its head (SEO_PUBLISHED_SITES.md, "As built"): a search-result and
+a social-card preview, the indexable switch and the canonical address, the owner's overrides for
+title, description and social image (empty = computed, with the source of each computed value), the
+language, every tag of the live page and whether the live page is in sync, and the action
+"Aggiorna metadati pubblicati". Built from `hub-v2/HubControls`; query value `?hub=seo`.
 
 ## 4. Library card
 

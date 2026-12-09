@@ -11,7 +11,7 @@
  */
 import React, { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { BarChart3, Database, Download, Euro, ExternalLink, FileText, Gamepad2, Image, Images, Inbox, Info, Table2 } from "lucide-react";
+import { BarChart3, Database, Download, Euro, ExternalLink, FileText, Gamepad2, Globe, Image, Images, Inbox, Info, Table2 } from "lucide-react";
 import { getToken } from "@/lib/token-store";
 import { cn } from "@/lib/utils";
 import { HubTabList } from "./HubTabList";
@@ -20,6 +20,7 @@ import { HubMediaTab } from "./HubMediaTab";
 import { HubDataTab } from "./HubDataTab";
 import { HubAnalyticsTab } from "./HubAnalyticsTab";
 import { HubBriefTab } from "./HubBriefTab";
+import { HubSeoTab } from "./HubSeoTab";
 import { LiveRefreshControl, useLiveRefresh } from "@/components/ui/live-refresh";
 import { DATA_SUBTAB_CAPABILITIES, HUB_TABS, formatHubParam, parseHubParam, resolveSubtab, type HubLocation, type HubTab } from "./projectHubNav";
 import { HUB_TILE, HubSidebar, type HubNavGroup, type HubNavItem } from "@/components/hub-v2/HubSidebar";
@@ -158,6 +159,7 @@ function ProjectSectionsHub({
         analytics: <BarChart3 className="w-4 h-4" aria-hidden="true" />,
         media: <Images className="w-4 h-4" aria-hidden="true" />,
         costi: <Euro className="w-4 h-4" aria-hidden="true" />,
+        seo: <Globe className="w-4 h-4" aria-hidden="true" />,
     };
     const items = HUB_TABS.map((id) => ({ id, label: <>{icons[id]}{t(`hub.tabs.${id}`)}</> }));
     const ready = active && Boolean(token);
@@ -182,6 +184,8 @@ function ProjectSectionsHub({
                     <HubCostsTab projectId={projectId} active={ready} refreshKey={refreshKey} />
                 ) : tab === "analytics" ? (
                     <HubAnalyticsTab projectId={projectId} token={token} active={ready} refreshKey={refreshKey} />
+                ) : tab === "seo" ? (
+                    <HubSeoTab projectId={projectId} token={token} active={ready} />
                 ) : (
                     <HubBriefTab projectId={projectId} token={token} active={ready} briefGuideQuestions={briefGuideQuestions} />
                 )}
@@ -203,6 +207,7 @@ function ProjectSectionsHub({
                 items: [
                     item({ tab: "info" }, <Info className="h-4 w-4" />, HUB_TILE.info),
                     item({ tab: "brief" }, <FileText className="h-4 w-4" />, HUB_TILE.brief),
+                    item({ tab: "seo" }, <Globe className="h-4 w-4" />, HUB_TILE.settings),
                 ],
             },
             {

@@ -1,4 +1,4 @@
-import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSiteMeta, ProjectTemplateResolution } from "../entities/Project";
+import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSeo, ProjectSiteMeta, ProjectTemplateResolution } from "../entities/Project";
 
 export interface AdminProjectFilters {
     search?: string;   // matches project name (case-insensitive)
@@ -63,6 +63,8 @@ export interface ProjectRepository {
     setSiteMetaIfAbsent(projectId: string, userId: string, meta: ProjectSiteMeta): Promise<boolean>;
     /** The owner's edit: replaces the synopsis and tags. */
     setSiteMeta(projectId: string, userId: string, meta: ProjectSiteMeta): Promise<Project | null>;
+    /** The owner's SEO overrides, replaced as a whole (SEO_PUBLISHED_SITES.md). */
+    setSeo(projectId: string, userId: string, seo: ProjectSeo): Promise<Project | null>;
     /** Records the owner's acceptance of the data export declaration; false when the project is not theirs. */
     recordDataExportResponsibility(projectId: string, userId: string, acceptance: { noticeVersion: string; acceptedAt: Date }): Promise<boolean>;
     // ── Admin ops ─────────────────────────────────────────────────────────────

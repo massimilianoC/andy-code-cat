@@ -45,4 +45,6 @@ export interface SiteDeploymentRepository {
     setAdminBlocked(publishId: string, blocked: boolean, adminUserId: string): Promise<SiteDeployment | null>;
     listAllPaginated(page: number, limit: number): Promise<ListDeploymentsResult>;
     countLive(): Promise<number>;
+    /** Every live deployment (re-render of the published heads when the public-sites config changes). */
+    listLive(): Promise<SiteDeployment[]>;
 }

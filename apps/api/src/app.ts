@@ -37,6 +37,7 @@ import { createKioskBeaconRoutes } from "./presentation/http/routes/kioskBeaconR
 import { createProjectDataRoutes } from "./presentation/http/routes/projectDataRoutes";
 import { createProjectRecordsRoutes } from "./presentation/http/routes/projectRecordsRoutes";
 import { createSiteDataRoutes } from "./presentation/http/routes/siteDataRoutes";
+import { createProjectSeoRoutes } from "./presentation/http/routes/projectSeoRoutes";
 import { createDidacticRoutes } from "./presentation/http/routes/didacticRoutes";
 import { createFormServiceRoutes } from "./presentation/http/routes/formServiceRoutes";
 import { createRecoveryRoutes } from "./presentation/http/routes/recoveryRoutes";
@@ -138,6 +139,7 @@ export function createApp() {
     app.use("/v1", createProjectDataRoutes());
     app.use("/v1", createProjectRecordsRoutes());
     app.use("/v1", createSiteDataRoutes());
+    app.use("/v1", createProjectSeoRoutes());
     app.use("/v1", createDidacticRoutes());
 
     // Public media serving must be mounted before publish static routes.

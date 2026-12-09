@@ -1,5 +1,5 @@
 import { ObjectId, type Collection, type Filter } from "mongodb";
-import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSiteMeta, ProjectTemplateResolution } from "../../domain/entities/Project";
+import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSeo, ProjectSiteMeta, ProjectTemplateResolution } from "../../domain/entities/Project";
 import type { ProjectRepository, AdminProjectFilters, AdminProjectListResult, ProjectIdentity, ProjectKind } from "../../domain/repositories/ProjectRepository";
 import { getDb } from "../db/mongo";
 import { ARTIFACT_PROJECT, KIOSK_PROJECT, PROJECTS_COLLECTION } from "./projectKinds";
@@ -15,6 +15,7 @@ interface ProjectDocument {
     coverAssetId?: string;
     accessibility?: Project["accessibility"];
     siteMeta?: ProjectSiteMeta;
+    seo?: ProjectSeo;
     dataExportResponsibility?: { noticeVersion: string; acceptedAt: Date; userId: ObjectId };
     createdAt: Date;
     deletedAt?: Date;
@@ -41,6 +42,7 @@ function mapDocument(doc: ProjectDocument): Project {
         ...(doc.coverAssetId ? { coverAssetId: doc.coverAssetId } : {}),
         ...(doc.accessibility ? { accessibility: doc.accessibility } : {}),
         ...(doc.siteMeta ? { siteMeta: doc.siteMeta } : {}),
+        ...(doc.seo ? { seo: doc.seo } : {}),
         ...(doc.dataExportResponsibility ? {
             dataExportResponsibility: { ...doc.dataExportResponsibility, userId: doc.dataExportResponsibility.userId.toHexString() },
         } : {}),
@@ -242,6 +244,16 @@ export class MongoProjectRepository implements ProjectRepository {
         const result = await collection.findOneAndUpdate(
             { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE },
             { $set: { siteMeta: meta } },
+            { returnDocument: "after" },
+        );
+        return result ? mapDocument(result) : null;
+    }
+
+    async setSeo(projectId: string, userId: string, seo: ProjectSeo): Promise<Project | null> {
+        const collection = await this.collection();
+        const result = await collection.findOneAndUpdate(
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), ...LIVE },
+            { $set: { seo } },
             { returnDocument: "after" },
         );
         return result ? mapDocument(result) : null;

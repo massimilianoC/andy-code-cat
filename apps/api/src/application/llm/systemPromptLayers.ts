@@ -317,6 +317,7 @@ export function buildBaseConstraintsLayer(): string {
         "- artifacts.css and artifacts.js must be plain strings without <style> or <script> wrappers.",
         "- All JavaScript MUST go exclusively in artifacts.js. Never embed script logic inline in the HTML artifact — not in <script> tags, not as event attributes. In the HTML, reference exactly one external script — <script src=\"script.js\"></script> — placed immediately before </body>, with no defer, async, or type='module'.",
         "- Reference the stylesheet exactly once in <head> with: <link rel=\"stylesheet\" href=\"style.css\">. The platform serves artifacts.css as style.css and artifacts.js as script.js — NEVER use other filenames (e.g. app.css, app.js, main.js) or they will 404 in publication.",
+        "- In <head>, write a <title> (under 60 characters) and a <meta name=\"description\"> (under 160 characters) specific to this page, in the output language. Do not write canonical, robots, Open Graph, Twitter or JSON-LD tags: the platform adds them at publication.",
         "",
         "HTML compactness rules (mandatory):",
         "- Target HTML under 30 KB (approx 30 000 chars). Aim for the minimum markup that achieves the design.",

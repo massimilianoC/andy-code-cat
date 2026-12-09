@@ -71,6 +71,7 @@ function projectRepo(over: Partial<ProjectRepository> = {}): ProjectRepository {
         setAccessibility: vi.fn(),
         setSiteMetaIfAbsent: vi.fn(async () => false),
         setSiteMeta: vi.fn(),
+        setSeo: vi.fn(),
         listAllPaginated: vi.fn(),
         countAll: vi.fn(),
         adminDeleteById: vi.fn(),
