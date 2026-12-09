@@ -490,7 +490,7 @@ Read against the code as released in 2026.12.09.1. The rule: evolve what exists,
 | Functions per kiosk | Arcade features always on; the kiosk page shows pause menu and leaderboard | a `functions` set on the kiosk read by both views; Arcade's record has all on | S |
 | Access: owner only or guests too | editor grants with an atomic monthly reservation per editor (`KioskEditorRuns`, `kiosk_editors`) | the same reservation moves to the kiosk (`monthlyCreations` per kiosk) plus a spending cap read from the ledger (`kioskId` on every row); grants retired | M |
 | Guest creation | runs start only for a signed-in editor, as the owner (`StartVibeBackgroundRun`) | an anonymous start on the kiosk route with the score route's guards (rate limits before work, app origin, body cap) and the kiosk caps; **critical tier** (unauthenticated paid calls): owner approval before publishing by default | M |
-| Crea, reels, Sorprendimi | generators (G1, `packages/contracts/src/generator.ts`: ≤ 8 wheels, roles format/content/style, `locked`, `incompatibleWith`); the reels inside `ArcadeLibrary`, bound to the Arcade's wheels | the kiosk keeps its own `GeneratorConfig` (a copy of a library generator); the reels are extracted from `ArcadeLibrary` into one component driven by a `GeneratorConfig`, used by the Arcade view (same look) and by the Libreria popup | M |
+| Crea, reels, Sorprendimi | generators (G1, `packages/contracts/src/generator.ts`: ≤ 8 wheels, roles format/content/style, `locked`, `incompatibleWith`); the reels inside `ArcadeLibrary`, bound to the Arcade's wheels | the kiosk keeps its own `GeneratorConfig` (a copy of a library generator); the Arcade reels move to a `GeneratorConfig`-driven core (Arcade keeps its look); **GeneratorComposer** (brief first, then the feature rows) serves the kiosk popup, Vibe, Guided and the Project Hub's Brief e stile (§12.7) | M |
 | Kiosk costs in the Hub | ledger rows carry `kioskId` and `actorUserId` | the Costi section filters by `kioskId` when the project is a kiosk's companion | S |
 
 Findings:
@@ -552,10 +552,34 @@ attributes (genre, hero, twist) are not generalised; the **structure** is, and i
 - **Sorprendimi** = the dice: one draw from the reels that are on, plus the generator's surprise line,
   then (switchable) Andy's proposed title and story, as in Arcade today. Same in every kiosk.
 - **Guest side.** Arcade view: today's composer, same look, fed by the kiosk's generator and button
-  text. Libreria view: *Crea nuovo* in the header and as the first card opens a **popup** with the
-  same reels (arrows and gamepad: ◀ ▶ reel, ▲ ▼ turn, Y dice, A create, B close), the dice, an
-  optional idea, *Crea*. After *Crea*: "Andy lo sta preparando", appearing on the shelf after
-  approval, or at once with *Subito*.
+  text. Libreria view: *Crea nuovo* in the header and as the first card opens the
+  **GeneratorComposer** popup (below). After *Crea*: "Andy lo sta preparando", appearing on the
+  shelf after approval, or at once with *Subito*.
+
+#### GeneratorComposer: one component, four places (owner, 2026-12-09)
+
+Layout, brief first: **1 · La tua idea** (one sentence, with 🎲 *Sorprendimi* beside it), then
+**2 · Scegli le caratteristiche del tuo …** (one row per reel: an accent icon tile, the label, the
+options as chips with emoji and text; the chosen one in primary), Andy's proposal after the dice,
+then the CTA. Keyboard and gamepad: ▲ ▼ row, ◀ ▶ option, Y dice, A create, B close. Every word
+comes from the generator, so the same component reads "gioco", "sito" or "presentazione":
+
+| Place | Generator | CTA | What happens |
+|---|---|---|---|
+| Kiosk, Libreria view (popup) | the kiosk's copy | *Crea il gioco* (the kiosk's button text) | a guest run, approval per kiosk |
+| Vibe mode (popup from the prompt) | a library generator, picked by category | *Avvia Vibe* | today's Vibe run, preset pinned by the format row |
+| Guided mode (first step) | same | *Continua con la Guidata* | the Guided questions open already filled (prefill) |
+| Project Hub, Brief e stile (inline) | the project's category | *Salva nel brief* | the selection is saved with the brief |
+
+**Lock.** In the Project Hub, choices that a run already used show **locked** ("Scelte usate per
+generare la versione 3"): the chips are read-only and the next generation reuses them. *Sblocca
+per cambiarle* opens them; new choices apply from the next generation, past versions keep theirs.
+The selection is stored with the brief (`ProjectMoodboard`) with the id of the run that used it;
+no new store.
+
+Contract additions to `GeneratorConfig` (data only): `icon` on the generator, wheels and options;
+`copy` on the generator (`title`, `briefPlaceholder`, `featuresTitle`, `cta`, localized). The engine
+and the prompt path are unchanged.
 - **Pipeline.** The selection becomes a prompt through the generator engine already shared by web and
   API, and starts the one run (`StartVibeBackgroundRun`); no new prompt path (PP-024..029).
 
