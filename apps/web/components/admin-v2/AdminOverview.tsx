@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Ban, ChevronRight, Euro, FolderKanban, Globe, ImageOff, KeyRound, Mail, Users, Zap } from "lucide-react";
+import { AlertTriangle, Ban, ChevronRight, Euro, FolderKanban, Globe, Hourglass, ImageOff, KeyRound, Mail, MailWarning, Users, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AiUsageSummaryPanel from "@/components/AiUsageSummaryPanel";
 import type { PlatformStatsDto } from "@/lib/api/admin";
@@ -168,6 +168,8 @@ export function AdminOverview({
 const WATCH_ICON: Record<WatchKey, ComponentType<{ className?: string }>> = {
     keys: KeyRound,
     emails: Mail,
+    emailCritical: MailWarning,
+    emailCap: Hourglass,
     users: Ban,
     sites: AlertTriangle,
     images: ImageOff,

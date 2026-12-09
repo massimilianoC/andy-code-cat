@@ -10,6 +10,7 @@ import type { EmailLogEntryDto, EmailLogSearchInput, ProjectDataExportEntryDto }
 import { AdminTabs, useTabParam } from "@/components/admin/AdminUi";
 import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { useAdminV2 } from "@/components/admin-v2/AdminV2Context";
+import { EmailDailyQuotaPanel } from "@/components/admin-v2/EmailDailyQuotaPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -110,6 +111,7 @@ function EmailLogPanel() {
 
     return (
         <section className="space-y-4" aria-label={t("adminPages.records.tabs.emails")}>
+            <EmailDailyQuotaPanel />
             <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); void load(); }}>
                 <div className="flex flex-col gap-1">
                     <Label htmlFor="email-log-status" className="text-xs text-muted-foreground">{t("adminPages.common.status")}</Label>

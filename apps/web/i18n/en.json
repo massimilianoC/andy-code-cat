@@ -2598,7 +2598,11 @@
         "sites_one": "{{shown}} site blocked by the admin",
         "sites_other": "{{shown}} sites blocked by the admin",
         "images_one": "{{shown}} image not generated",
-        "images_other": "{{shown}} images not generated"
+        "images_other": "{{shown}} images not generated",
+        "emailCritical_one": "{{shown}} critical e-mail held by the daily cap",
+        "emailCritical_other": "{{shown}} critical e-mails held by the daily cap",
+        "emailCap_one": "Daily e-mail cap reached: {{shown}} e-mail queued for tomorrow",
+        "emailCap_other": "Daily e-mail cap reached: {{shown}} e-mails queued for tomorrow"
       }
     },
     "costs": {
@@ -3196,7 +3200,35 @@
         "provider": "Provider",
         "empty": "No e-mail.",
         "next": " · next {{date}}",
-        "retry": "Retry"
+        "retry": "Retry",
+        "quota": {
+          "title": "Daily cap",
+          "hint": "Day {{day}} (Rome time) · resets at {{time}}",
+          "loadFailed": "Cannot read the daily cap.",
+          "today": "Sent today",
+          "todayHint": "Critical {{critical}} · transactional {{transactional}} · bulk {{bulk}}",
+          "of": "{{sent}} of {{cap}}",
+          "state": {
+            "open": "Sending normally",
+            "bulkPaused": "Bulk paused",
+            "criticalOnly": "Critical only",
+            "full": "Cap reached"
+          },
+          "queued": "Queued",
+          "queuedHint": "They go out by priority, oldest first; those over the cap go out the next day.",
+          "priority": {
+            "critical": "Critical",
+            "transactional": "Transactional",
+            "bulk": "Bulk"
+          },
+          "criticalHeld_one": "{{count}} critical e-mail held today: even the reserve was used up.",
+          "criticalHeld_other": "{{count}} critical e-mails held today: even the reserve was used up.",
+          "cap": "Cap per day",
+          "capHint": "Bulk up to {{bulk}}, transactional up to {{transactional}}, the last ones critical only. 0 = default ({{fallback}}).",
+          "capDefault": "default",
+          "capInvalid": "A whole number from 0 to 100000.",
+          "saveFailed": "Cannot save the cap."
+        }
       },
       "exports": {
         "loadFailed": "Could not load the register.",
