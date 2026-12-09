@@ -6,10 +6,11 @@
  *   GET  /v1/kiosks/:slug                                      the shelf a guest sees
  *   GET  /v1/kiosks/:slug/items/:itemId/leaderboard         an item's top scores
  *   POST /v1/kiosks/:slug/items/:itemId/scores              a guest's score
+ *   POST /v1/kiosks/:slug/guest-proposals                   Sorprendimi for a guest (KIOSK_MODE §12.6 K4)
+ *   POST /v1/kiosks/:slug/guest-runs                        a guest's creation
+ *   GET  /v1/kiosks/:slug/guest-runs/:runId?ticket=         its progress, with the run's signed ticket
  *
- * Signed in:
- *   GET  /v1/kiosks/:slug/viewer                               role, quota and runs of the caller
- *   POST /v1/kiosks/:slug/runs                                 "Nuovo gioco" (editors and owner)
+ * Signed in (the owner creates inside a kiosk through POST /v1/background-runs with `kioskId`):
  *   GET|POST            /v1/users/me/kiosks                    the owner's kiosks
  *   GET|PATCH|DELETE    /v1/users/me/kiosks/:kioskId
  *   POST                /v1/users/me/kiosks/:kioskId/pending/:itemId/approve|reject
@@ -24,40 +25,44 @@
  * `:itemId` is a project id, named for what it is here: an item of the kiosk named by `:slug`. These
  * routes carry no account and no x-project-id header; the kiosk is their scope (ReadPublicKiosk.item),
  * not the project-path scope of the signed-in project routes.
+ *
+ * The guest creation routes are the critical tier (anonymous calls the owner pays for). They carry
+ * the score route's stack with their own, tighter limits — per IP and per kiosk, counted before any
+ * work, a refused request included — JSON only, an app Origin/Referer, a 16 KB body, a strict
+ * envelope and a honeypot; KioskGuestCreation adds the kiosk's switches, its monthly count (reserved
+ * atomically) and its monthly spending cap (the ledger). A refusal answers a code, never what was
+ * sent, and never the owner's state (a full run queue reads KIOSK_GUEST_BUSY).
  */
 import express, { Router, type NextFunction, type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import {
+    KIOSK_GUEST_BODY_MAX_BYTES,
+    KIOSK_GUEST_ERROR_CODES,
     KIOSK_SCORE_MAX_BYTES,
     createKioskSchema,
-    kioskCreateRunSchema,
+    kioskGuestProposalSchema,
+    kioskGuestRunSchema,
     kioskScoreSubmitSchema,
     kioskSlugSchema,
     listLeaderboardQuerySchema,
     kioskOwnerUpdateSchema,
     type KioskErrorCode,
+    type KioskGuestErrorCode,
 } from "@andy-code-cat/contracts";
 import { env } from "../../../config";
-import { KioskEditorRuns } from "../../../application/kiosk/KioskEditorRuns";
 import { KioskScores } from "../../../application/kiosk/KioskScores";
 import { ManageKiosks } from "../../../application/kiosk/ManageKiosks";
-import { ReadPublicKiosk } from "../../../application/kiosk/ReadPublicKiosk";
 import { ManageLeaderboard } from "../../../application/leaderboard/ManageLeaderboard";
 import { ManageProject } from "../../../application/use-cases/ManageProject";
 import { resolveFormIpHashSalt } from "../../../application/forms/SubmitPublishedForm";
-import { appHostnames, resolvePublicSitesConfig } from "../../../application/publish/publicSiteAddress";
-import { composeBackgroundRunStart } from "../../../composition/composeBackgroundRunStart";
-import { MongoBackgroundRunRepository } from "../../../infra/repositories/MongoBackgroundRunRepository";
-import { MongoBrandAssetRepository } from "../../../infra/repositories/MongoBrandAssetRepository";
-import { MongoKioskEditorRepository } from "../../../infra/repositories/MongoKioskEditorRepository";
+import { appHostnames } from "../../../application/publish/publicSiteAddress";
+import { composeKioskGuestCreation, composeReadPublicKiosk } from "../../../composition/composeKiosk";
 import { MongoKioskRepository } from "../../../infra/repositories/MongoKioskRepository";
 import { MongoLeaderboardRepository } from "../../../infra/repositories/MongoLeaderboardRepository";
 import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
-import { MongoPreviewSnapshotRepository } from "../../../infra/repositories/MongoPreviewSnapshotRepository";
 import { MongoProjectMoodboardRepository } from "../../../infra/repositories/MongoProjectMoodboardRepository";
 import { MongoProjectPresetRepository } from "../../../infra/repositories/MongoProjectPresetRepository";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
-import { MongoSiteDeploymentRepository } from "../../../infra/repositories/MongoSiteDeploymentRepository";
 import { MongoUserRepository } from "../../../infra/repositories/MongoUserRepository";
 import { authMiddleware } from "../middlewares/authMiddleware";
 import type { RequestWithContext } from "../types";
@@ -77,9 +82,35 @@ export const DEFAULT_KIOSK_SCORE_LIMITS: KioskScoreLimits = {
     windowMs: 10 * 60_000,
 };
 
-const PROJECT_ID_RE = /^[a-f0-9]{24}$/;
+/**
+ * Guest creation (proposals and runs): far tighter than scores, each a paid model call. The kiosk's
+ * own monthly count and spending cap are the real budget; these stop bursts before any work.
+ */
+export interface KioskGuestLimits {
+    /** Proposals (Sorprendimi) per window from one client IP, across every kiosk. */
+    proposalsPerIp: number;
+    /** Run starts per window from one client IP, across every kiosk. */
+    runsPerIp: number;
+    /** Proposals and run starts per window addressed to one kiosk, from any IP. */
+    perKiosk: number;
+    windowMs: number;
+}
 
-const MESSAGES: Partial<Record<KioskErrorCode, string>> = {
+export const DEFAULT_KIOSK_GUEST_LIMITS: KioskGuestLimits = {
+    proposalsPerIp: 20,
+    runsPerIp: 5,
+    perKiosk: 120,
+    windowMs: 60 * 60_000,
+};
+
+const PROJECT_ID_RE = /^[a-f0-9]{24}$/;
+/** A background run's id (randomUUID). */
+const RUN_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const GUEST_CODES = new Set<string>(KIOSK_GUEST_ERROR_CODES);
+
+type KioskRefusalCode = KioskErrorCode | KioskGuestErrorCode;
+
+const MESSAGES: Partial<Record<KioskRefusalCode, string>> = {
     KIOSK_NOT_FOUND: "Not found",
     KIOSK_SCORES_UNAVAILABLE: "This item keeps no scores",
     KIOSK_SCORE_INVALID: "Invalid score",
@@ -88,10 +119,22 @@ const MESSAGES: Partial<Record<KioskErrorCode, string>> = {
     KIOSK_ORIGIN_REFUSED: "Scores are accepted only from the kiosk page",
     KIOSK_RATE_LIMITED: "Too many scores, try again later",
     KIOSK_TEMPORARILY_UNAVAILABLE: "Temporarily unavailable",
+    KIOSK_GUEST_CREATION_OFF: "Guests cannot create in this kiosk",
+    KIOSK_GUEST_SURPRISE_OFF: "Sorprendimi is off in this kiosk",
+    KIOSK_GUEST_QUOTA_REACHED: "This kiosk's creations for this month are used up",
+    KIOSK_GUEST_SPEND_CAP_REACHED: "This kiosk's monthly budget for guests is used up",
+    KIOSK_GUEST_PRESET_REFUSED: "This kiosk does not make that kind of item",
+    KIOSK_GUEST_TICKET_INVALID: "This proposal has expired",
+    KIOSK_GUEST_INVALID: "Invalid request",
+    KIOSK_GUEST_TOO_LARGE: "Request too large",
+    KIOSK_GUEST_UNSUPPORTED_MEDIA_TYPE: "Requests must be application/json",
+    KIOSK_GUEST_PROPOSAL_FAILED: "Andy could not write a proposal now",
+    KIOSK_GUEST_RUN_NOT_FOUND: "Not found",
+    KIOSK_GUEST_BUSY: "Andy is busy, try again in a few minutes",
 };
 
 /** Refusals of the public routes: a code, never an echo of what was sent; logs carry slug, item and code. */
-function refuse(req: Request, res: Response, status: number, code: KioskErrorCode) {
+function refuse(req: Request, res: Response, status: number, code: KioskRefusalCode) {
     console.warn("[kiosk-public] refused", {
         slug: String(req.params.slug ?? "").slice(0, 32),
         projectId: String(req.params.itemId ?? "").slice(0, 24),
@@ -120,24 +163,13 @@ export function fromAppOrigin(req: Request, appHosts: readonly string[]): boolea
     }
 }
 
-function composeReadPublicKiosk(): ReadPublicKiosk {
-    const platformConfig = new MongoPlatformConfigRepository();
-    return new ReadPublicKiosk({
-        kiosks: new MongoKioskRepository(),
-        users: new MongoUserRepository(),
-        projects: new MongoProjectRepository(),
-        deployments: new MongoSiteDeploymentRepository(),
-        snapshots: new MongoPreviewSnapshotRepository(),
-        brandAssets: new MongoBrandAssetRepository(),
-        publicSites: async () => resolvePublicSitesConfig(await platformConfig.get()),
-    });
-}
-
 /** The public routes: mount before express.json() and before every router that applies authMiddleware. */
-export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits } = {}): Router {
+export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; guestLimits?: KioskGuestLimits } = {}): Router {
     const router = Router();
     const limits = options.limits ?? DEFAULT_KIOSK_SCORE_LIMITS;
+    const guestLimits = options.guestLimits ?? DEFAULT_KIOSK_GUEST_LIMITS;
     const read = composeReadPublicKiosk();
+    const guestCreation = composeKioskGuestCreation({ read });
     const scores = new KioskScores({
         read,
         leaderboard: new ManageLeaderboard(new MongoLeaderboardRepository()),
@@ -208,9 +240,132 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits } =
         });
     }
 
+    // ── Guest creation (critical tier) ───────────────────────────────────────────────────────
+    const guestLimiter = (limit: number, key: (req: Request) => string) => rateLimit({
+        windowMs: guestLimits.windowMs,
+        limit,
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator: key,
+        handler: (req, res) => refuse(req, res, 429, "KIOSK_RATE_LIMITED"),
+    });
+    const ipKey = (prefix: string) => (req: Request) => `${prefix}:${req.ip ?? ""}`;
+    const proposalsPerIp = guestLimiter(guestLimits.proposalsPerIp, ipKey("guest-proposal"));
+    const runsPerIp = guestLimiter(guestLimits.runsPerIp, ipKey("guest-run"));
+    // One budget per kiosk for proposals and runs together: a crowd (or a botnet) on one kiosk.
+    const guestPerKiosk = guestLimiter(guestLimits.perKiosk, (req) => `guest-kiosk:${String(req.params.slug ?? "").slice(0, 32)}`);
+    const parseGuestJson = express.json({ limit: KIOSK_GUEST_BODY_MAX_BYTES, type: "application/json", strict: true });
+
+    function requireGuestJson(req: Request, res: Response, next: NextFunction) {
+        if (!req.is("application/json")) {
+            refuse(req, res, 415, "KIOSK_GUEST_UNSUPPORTED_MEDIA_TYPE");
+            return;
+        }
+        next();
+    }
+
+    function parseGuestBody(req: Request, res: Response, next: NextFunction) {
+        parseGuestJson(req, res, (error?: unknown) => {
+            if (error) {
+                const tooLarge = (error as { type?: string }).type === "entity.too.large";
+                refuse(req, res, tooLarge ? 413 : 400, tooLarge ? "KIOSK_GUEST_TOO_LARGE" : "KIOSK_GUEST_INVALID");
+                return;
+            }
+            next();
+        });
+    }
+
+    /** The use case's refusals by their code; the run start's own (limits, worker) never reach a guest as they are. */
+    function guestFailure(req: Request, res: Response, error: unknown) {
+        const { code, statusCode } = error as { code?: string; statusCode?: number };
+        if (code === "KIOSK_NOT_FOUND") refuse(req, res, 404, "KIOSK_NOT_FOUND");
+        else if (code && GUEST_CODES.has(code) && statusCode) refuse(req, res, statusCode, code as KioskGuestErrorCode);
+        else if (statusCode === 429) refuse(req, res, 429, "KIOSK_GUEST_BUSY");
+        else {
+            console.error("[kiosk-public] guest creation failed", { slug: String(req.params.slug).slice(0, 32), code: code ?? null, error: error instanceof Error ? error.name : "unknown" });
+            refuse(req, res, 503, "KIOSK_TEMPORARILY_UNAVAILABLE");
+        }
+    }
+
+    router.post(
+        "/kiosks/:slug/guest-proposals",
+        proposalsPerIp,
+        guestPerKiosk,
+        validPath,
+        requireGuestJson,
+        requireAppOrigin,
+        parseGuestBody,
+        async (req: Request, res: Response) => {
+            const envelope = kioskGuestProposalSchema.safeParse(req.body);
+            if (!envelope.success) {
+                refuse(req, res, 400, "KIOSK_GUEST_INVALID");
+                return;
+            }
+            if (envelope.data.hp) {
+                console.warn("[kiosk-public] honeypot", { slug: String(req.params.slug).slice(0, 32) });
+                res.status(202).setHeader("Cache-Control", "no-store").json({ ok: true });
+                return;
+            }
+            try {
+                const { hp: _hp, ...input } = envelope.data;
+                const proposal = await guestCreation.propose(String(req.params.slug), input);
+                res.status(200).setHeader("Cache-Control", "no-store").json({ proposal });
+            } catch (error) {
+                guestFailure(req, res, error);
+            }
+        },
+    );
+
+    router.post(
+        "/kiosks/:slug/guest-runs",
+        runsPerIp,
+        guestPerKiosk,
+        validPath,
+        requireGuestJson,
+        requireAppOrigin,
+        parseGuestBody,
+        async (req: Request, res: Response) => {
+            const envelope = kioskGuestRunSchema.safeParse(req.body);
+            if (!envelope.success) {
+                refuse(req, res, 400, "KIOSK_GUEST_INVALID");
+                return;
+            }
+            if (envelope.data.hp) {
+                console.warn("[kiosk-public] honeypot", { slug: String(req.params.slug).slice(0, 32) });
+                res.status(202).setHeader("Cache-Control", "no-store").json({ ok: true });
+                return;
+            }
+            try {
+                const { hp: _hp, ...input } = envelope.data;
+                const run = await guestCreation.start(String(req.params.slug), input);
+                res.status(201).setHeader("Cache-Control", "no-store").json({ run });
+            } catch (error) {
+                guestFailure(req, res, error);
+            }
+        },
+    );
+
+    router.get("/kiosks/:slug/guest-runs/:runId", readLimiter, validPath, async (req: Request, res: Response) => {
+        const runId = String(req.params.runId ?? "");
+        const ticket = typeof req.query.ticket === "string" ? req.query.ticket : "";
+        if (!RUN_ID_RE.test(runId) || !ticket || ticket.length > 512) {
+            refuse(req, res, 404, "KIOSK_GUEST_RUN_NOT_FOUND");
+            return;
+        }
+        try {
+            const run = await guestCreation.state(String(req.params.slug), runId, ticket);
+            res.setHeader("Cache-Control", "no-store");
+            res.json({ run });
+        } catch (error) {
+            guestFailure(req, res, error);
+        }
+    });
+
     router.get("/kiosks/:slug", readLimiter, validPath, async (req: Request, res: Response) => {
         try {
             const kiosk = await read.execute(String(req.params.slug));
+            // Proposals' drafts no run took in time go (the guest page reads this every minute).
+            void guestCreation.sweepDraftsOf(String(req.params.slug)).catch(() => undefined);
             // Short: the shelf changes when the owner publishes, and it is read on every visit.
             res.setHeader("Cache-Control", "no-cache");
             res.json({ kiosk });
@@ -286,45 +441,19 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits } =
     return router;
 }
 
-/** The signed-in routes (owner screens, editors). Mount after express.json(). */
+/** The signed-in routes (the owner's kiosks and approval queue). Mount after express.json(). */
 export function createKioskRoutes(): Router {
     const router = Router();
     const kiosks = new MongoKioskRepository();
-    const editors = new MongoKioskEditorRepository();
     const projects = new MongoProjectRepository();
     const guides = new ManageProject(projects, new MongoProjectPresetRepository(), new MongoProjectMoodboardRepository(), new MongoPlatformConfigRepository());
     const manageKiosks = new ManageKiosks({ kiosks, projects, guides });
-    const editorRuns = new KioskEditorRuns({
-        kiosks,
-        editors,
-        runs: new MongoBackgroundRunRepository(),
-        projects,
-        startVibeRun: composeBackgroundRunStart().startVibeRun,
-    });
     const readLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: true, legacyHeaders: false });
     const writeLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
-    // Same budget as the owner's own run starts (backgroundRunRoutes).
-    const runLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false });
 
-    const slugOf = (req: Request) => kioskSlugSchema.parse(String(req.params.slug ?? ""));
-
-    // ── Editors and owner on a kiosk ──────────────────────────────────────────────────────────
-    router.get("/kiosks/:slug/viewer", readLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
-        try {
-            res.json({ viewer: await editorRuns.viewer(slugOf(req), req.auth!.userId) });
-        } catch (error) {
-            next(error);
-        }
-    });
-
-    router.post("/kiosks/:slug/runs", runLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {
-        try {
-            const result = await editorRuns.create(slugOf(req), req.auth!.userId, kioskCreateRunSchema.parse(req.body));
-            res.status(201).json(result);
-        } catch (error) {
-            next(error);
-        }
-    });
+    // The editors' "Nuovo gioco" (GET /kiosks/:slug/viewer, POST /kiosks/:slug/runs) is retired
+    // (KIOSK_MODE.md §12.1.9): guests create through the guest routes, the owner through
+    // POST /v1/background-runs with the kiosk's id. The `kiosk_editors` records stay untouched.
 
     // ── The owner's kiosks ───────────────────────────────────────────────────────────────────
     router.get("/users/me/kiosks", readLimiter, authMiddleware, async (req: RequestWithContext, res, next) => {

@@ -13,9 +13,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import {
-    BACKGROUND_RUN_TERMINAL_STATUSES,
-    type BackgroundRunDto, type LeaderboardEntryDto, type LeaderboardProjectSummaryDto,
+    ARCADE_GENERATOR, BACKGROUND_RUN_TERMINAL_STATUSES, buildGeneratorPrompt, generatorPresetId,
+    type BackgroundRunDto, type GeneratorConfig, type GeneratorSelection, type KioskFunction, type LeaderboardEntryDto, type LeaderboardProjectSummaryDto,
 } from "@andy-code-cat/contracts";
+import { getMyDefaultKiosk } from "@/lib/api/kiosks";
+import { composerProposalPrompt } from "@/lib/generators/composer";
 import { getToken } from "@/lib/token-store";
 import { listProjects, renameProject, updateProject, type Project } from "@/lib/api/projects";
 import { discardPendingProjectOnExit } from "@/lib/api/recovery";
@@ -41,8 +43,8 @@ import {
     useArcadeGamepad, type ArcadeAction, type GamepadBindings,
 } from "@/lib/arcade/gamepad";
 import {
-    ARCADE_PROMPT_PREFIX, arcadeGuideOptions, arcadeModelOptions, arcadeRunModel, buildArcadeGamePrompt, isArcadeProject, loadArcadeGuide,
-    loadArcadeModel, saveArcadeGuide, saveArcadeModel, type ArcadeRecipe,
+    ARCADE_PROMPT_PREFIX, arcadeGuideOptions, arcadeModelOptions, arcadeRunModel, isArcadeProject, loadArcadeGuide,
+    loadArcadeModel, saveArcadeGuide, saveArcadeModel,
 } from "@/lib/arcade/arcadeRecipe";
 import { validGuideId } from "@/lib/projectGuide";
 import { getLlmProviders, type LlmProviderCatalogDto } from "@/lib/api/llm";
@@ -173,6 +175,21 @@ export default function ArcadePage() {
     const [pads, setPads] = useState<Gamepad[]>([]);
 
     const lang = i18n.language?.startsWith("en") ? "en" : "it";
+
+    // The default kiosk (KIOSK_MODE.md §12.6): its functions, generator and button text. Unreadable
+    // (an older API, an error): the Arcade as it always was, every function on.
+    const [arcadeKiosk, setArcadeKiosk] = useState<{ generator: GeneratorConfig; functions: KioskFunction[]; createLabel: string } | null>(null);
+    useEffect(() => {
+        if (!token) return;
+        let live = true;
+        void getMyDefaultKiosk(token)
+            .then(({ kiosk }) => { if (live) setArcadeKiosk({ generator: kiosk.settings.generator ?? ARCADE_GENERATOR, functions: kiosk.settings.functions, createLabel: kiosk.settings.createLabel }); })
+            .catch(() => { if (live) setArcadeKiosk(null); });
+        return () => { live = false; };
+    }, [token]);
+    const generator = arcadeKiosk?.generator ?? ARCADE_GENERATOR;
+    const offers = useCallback((name: KioskFunction) => !arcadeKiosk || arcadeKiosk.functions.includes(name), [arcadeKiosk]);
+    const pauseItems = useMemo(() => PAUSE_ITEMS.filter((item) => (item !== "improve" || offers("improve")) && (item !== "leaderboard" || offers("leaderboards"))), [offers]);
 
     useEffect(() => {
         const tok = getToken();
@@ -380,14 +397,15 @@ export default function ArcadePage() {
     // Saves of the game being played, for the player signed in (one bridge per game).
     const gameId = game?.id ?? null;
     const saveBridge = useMemo(() => {
-        if (!token || !gameId) return null;
+        // Saves off in the default kiosk: the game is told at once and plays without them.
+        if (!token || !gameId || !offers("saves")) return null;
         return new ArcadeSaveBridge({
             list: () => listArcadeSaves(token, gameId),
             load: (key) => loadArcadeSave(token, gameId, key),
             put: (key, value, revision) => putArcadeSave(token, gameId, key, value, revision),
             remove: (key, revision) => deleteArcadeSave(token, gameId, key, revision),
         });
-    }, [token, gameId]);
+    }, [token, gameId, offers]);
 
     // Messages from the game frame: only from our own frame, only well-formed.
     useEffect(() => {
@@ -497,12 +515,13 @@ export default function ArcadePage() {
         window.addEventListener("pagehide", discardProposal);
         return () => { window.removeEventListener("pagehide", discardProposal); discardProposal(); };
     }, [discardProposal]);
-    const proposeGame = useCallback(async (recipe: ArcadeRecipe): Promise<{ title: string; story: string } | null> => {
+    // The player's own text is the seed Andy improves (composerProposalPrompt, the request a kiosk guest's proposal gets too).
+    const proposeGame = useCallback(async (values: Record<string, string>, seed: string): Promise<{ title: string; story: string } | null> => {
         if (!token) return null;
         try {
             const model = arcadeRunModel(modelChoice, providers, activeProvider);
             const result = await prefillGuidedDraft(token, {
-                prompt: `${buildArcadeGamePrompt(recipe, { surprise: true })}\nWrite the title and the story in ${lang === "it" ? "Italian" : "English"}.`,
+                prompt: composerProposalPrompt(generator, values, seed, lang),
                 projectId: proposalProjectRef.current ?? undefined,
                 generationMode: "auto",
                 uiLanguage: lang,
@@ -527,9 +546,9 @@ export default function ArcadePage() {
         } catch {
             return null;
         }
-    }, [token, modelChoice, providers, activeProvider, lang, guideId]);
+    }, [token, modelChoice, providers, activeProvider, lang, guideId, generator]);
 
-    const startArcadeRun = useCallback(async (prompt: string, projectId?: string): Promise<boolean> => {
+    const startArcadeRun = useCallback(async (prompt: string, projectId?: string, presetId?: string): Promise<boolean> => {
         if (!token || creating) return false;
         setCreating(true);
         try {
@@ -540,6 +559,7 @@ export default function ArcadePage() {
             await startBackgroundRun(token, {
                 prompt, uiLanguage: lang, generationMode: "auto", provider: model?.provider, model: model?.model,
                 ...(projectId ? { projectId } : {}),
+                ...(presetId ? { presetId } : {}),
                 ...(guideId ? { parentProjectId: guideId } : {}),
             });
             if (projectId) { proposalProjectRef.current = null; proposalGuideRef.current = null; }
@@ -556,9 +576,13 @@ export default function ArcadePage() {
 
     // With Andy's proposal in the brief, the run gets that title and story as the player's idea (the
     // surprise line would ask it to invent new ones) and the project the proposal was billed to.
-    const createGame = useCallback((recipe: ArcadeRecipe, surprise: boolean, proposed: boolean) =>
-        startArcadeRun(buildArcadeGamePrompt(recipe, { surprise: surprise && !proposed }), proposed ? proposalProjectRef.current ?? undefined : undefined),
-    [startArcadeRun]);
+    const createGame = useCallback((selection: GeneratorSelection, surprise: boolean, proposed: boolean) =>
+        startArcadeRun(
+            buildGeneratorPrompt(generator, selection, { surprise: surprise && !proposed }),
+            proposed ? proposalProjectRef.current ?? undefined : undefined,
+            generatorPresetId(generator, selection),
+        ),
+    [startArcadeRun, generator]);
     // "Riprova": the failed run's own prompt (it carries the recipe and the player's idea).
     const retryRun = useCallback((run: BackgroundRunDto) => { void startArcadeRun(run.prompt); }, [startArcadeRun]);
 
@@ -612,13 +636,13 @@ export default function ArcadePage() {
             }
             if (paused) {
                 if (action === "up") setPauseFocus((f) => Math.max(0, f - 1));
-                if (action === "down") setPauseFocus((f) => Math.min(PAUSE_ITEMS.length - 1, f + 1));
-                if (action === "a" || action === "start") choosePause(PAUSE_ITEMS[pauseFocus]!);
+                if (action === "down") setPauseFocus((f) => Math.min(pauseItems.length - 1, f + 1));
+                if (action === "a" || action === "start") choosePause(pauseItems[pauseFocus]!);
                 if (action === "b" || action === "select") resumeGame();
             }
         }
     }, [improve, sheet, sheetPrimary, sheetClose, view,
-        remap, pendingScore, initialsSlot, submitScore, skipScore, paused, pauseFocus, choosePause, resumeGame, hung, restartGame, backToLibrary]);
+        remap, pendingScore, initialsSlot, submitScore, skipScore, paused, pauseFocus, pauseItems, choosePause, resumeGame, hung, restartGame, backToLibrary]);
 
     // Gamepad: in a running game, forward to the frame (SELECT opens the pause menu); everywhere else, drive the menus.
     const inGame = view === "play" && pendingScore === null && !sheet && !paused && !hung && !improve;
@@ -862,6 +886,9 @@ export default function ArcadePage() {
                     loading={loading}
                     error={error}
                     lang={lang}
+                    generator={generator}
+                    createLabel={arcadeKiosk?.createLabel || undefined}
+                    features={{ create: offers("create"), surprise: offers("surprise"), leaderboards: offers("leaderboards"), controls: offers("controls") }}
                     modelOptions={modelOptions}
                     modelIndex={modelIndex}
                     onTurnModel={turnModel}
@@ -875,7 +902,7 @@ export default function ArcadePage() {
                     onExit={leaveArcade}
                     onCreate={createGame}
                     improving={improving}
-                    onImprove={(project) => setImprove({ project, ...(lastSession.current.get(project.id) ?? { issues: [], hung: false }) })}
+                    onImprove={offers("improve") ? (project) => setImprove({ project, ...(lastSession.current.get(project.id) ?? { issues: [], hung: false }) }) : undefined}
                     onPropose={proposeGame}
                     onRetry={retryRun}
                 />
@@ -999,7 +1026,7 @@ export default function ArcadePage() {
                     ) : null}
 
                     {paused && !sheet ? (
-                        <ArcadePauseMenu title={game.name} focus={pauseFocus} onChoose={choosePause}
+                        <ArcadePauseMenu title={game.name} focus={pauseFocus} onChoose={choosePause} items={pauseItems}
                             hint={touch ? undefined : t("arcade.pauseHint")} />
                     ) : null}
 

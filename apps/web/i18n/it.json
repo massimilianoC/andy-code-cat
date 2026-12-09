@@ -3844,5 +3844,30 @@
     "create": "Crea",
     "description": "Scrivi un’idea o lancia i dadi, poi scegli le caratteristiche.",
     "open": "Componi con i dadi"
+  },
+  "kioskGuest": {
+    "createDefault": "Crea nuovo",
+    "createCardHint": "Gira i rulli o lancia i dadi",
+    "restoreMine": "Ripristina il mio testo",
+    "published": "Pubblicato",
+    "newBadge": "NUOVO",
+    "toArcade": "Vista Arcade",
+    "toLibreria": "Vista Libreria",
+    "controlsTitle": "Comandi",
+    "dismiss": "Chiudi",
+    "phase": {
+      "working": "Andy lo sta preparando",
+      "awaitingApproval": "In attesa di approvazione",
+      "ready": "È sullo scaffale",
+      "failed": "Non è riuscito. Riprova."
+    },
+    "error": {
+      "quota": "Le creazioni di questo mese sono finite.",
+      "budget": "Il budget di questo mese è finito.",
+      "busy": "Andy è occupato. Riprova tra qualche minuto.",
+      "off": "Qui ora non si può creare.",
+      "expired": "La proposta è scaduta. Lancia di nuovo i dadi.",
+      "generic": "Non è partito. Riprova."
+    }
   }
 }

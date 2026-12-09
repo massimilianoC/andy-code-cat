@@ -405,6 +405,77 @@ owner.
     `betaUrl`); web `library.test.ts` (library, slides, reel editor) and `kioskHub.test.ts` (menu
     order, launch links, shelf source, links to the Hub).
 
+- **K3 + K4 guest side done** (`feat/kiosk-guest-views`, 2026-12-09; the owner side — Hub, approval
+  queue — is a separate branch):
+  - **Public read (`ReadPublicKiosk`):** the shelf follows `settings.shelfSource`: `manual` = the
+    kiosk's `itemIds` in order; `allGames` = every live project of the owner with a game preset
+    (`ARCADE_GAME_PRESET_IDS`, the Arcade's filter) and a live, unblocked deployment, newest first,
+    at most `KIOSK_MAX_ITEMS`. An item in `pendingItemIds` is never returned, nor scored. The optional
+    card fields are read and sent only when `cardFields` shows them: `author` (the owner's first and
+    last name, never the e-mail), `publishedAt` (`date`, the live deployment's date), `record` (best on
+    the default board, only for an item with a leaderboard), `isNew` (`newBadge`, published in the
+    last 7 days), `costEur` (`cost`, the ledger's total for the project).
+  - **Guest creation (critical tier):** `POST /v1/kiosks/:slug/guest-proposals` (Sorprendimi:
+    `{values, seed, uiLanguage?, proposalTicket?}`; the server builds the request with the kiosk's
+    generator, `generatorProposalPrompt`, and runs the Guided prefill's `proposal` variant as the
+    owner), `POST /v1/kiosks/:slug/guest-runs` (`{prompt, presetId?, uiLanguage?, proposalTicket?}`,
+    the composer's prompt; started through `StartVibeBackgroundRun` with `userId = owner`,
+    `origin {kioskId, guest: true}`, `generationMode: auto`, the kiosk's guide as `parentProjectId`),
+    `GET /v1/kiosks/:slug/guest-runs/:runId?ticket=` (the phase only: working, awaiting approval,
+    ready, failed, and the title once done). `KioskGuestCreation` holds the rules; refusal codes are
+    `KIOSK_GUEST_*` (contracts, "Guest creation" block).
+  - **Placement:** publish mode `approve` puts the new project in `pendingItemIds` (the owner's queue);
+    `immediate` appends it to the shelf. Guests see it once the run has published it.
+  - **Owner inside the kiosk:** `POST /v1/background-runs` with `kioskId` (owner only, kiosk active):
+    the normal start without guest caps, origin `{kioskId, editorUserId: owner}`, the kiosk's guide,
+    appended to a hand-picked shelf.
+  - **Ledger attribution:** ledger rows had a `kioskId` field nothing filled. `costAttribution.ts`
+    (AsyncLocalStorage) now stamps `kioskId` (and the actor) on every row written inside a kiosk run
+    (the worker wraps `engine.process`) or a guest proposal, in the one writer
+    (`CostTransactionService`). `sumCost({kioskId, since})` reads the monthly spending.
+  - **Web:** `/k/[slug]` shows the Arcade view (`ArcadeLibrary` fed by the items through
+    `kioskItemAsProject`, the kiosk's functions as `features`, never improve or saves) or the
+    Libreria view (`KioskShelf` in the ProjectCardV2 look, the card fields, arrows and gamepad); the
+    switch only with `guestCanSwitchView`. Crea (guests when `guestCanCreate`, or the signed-in owner)
+    is in the header, the first card and the Arcade composer, with `createLabel` or "Crea nuovo" and
+    `experience.generator ?? ARCADE_GENERATOR`; a banner follows the run ("Andy lo sta preparando",
+    then "In attesa di approvazione" or "È sullo scaffale"), tickets kept in `sessionStorage`. The
+    reels are `ArcadeReels`, driven by a `GeneratorConfig` (the Arcade's prompt stays byte-identical:
+    golden test). `/arcade` reads `GET /v1/users/me/kiosks/default` for functions, generator and
+    button text, and falls back to today's behaviour on error. Sorprendimi now sends the player's text
+    as the seed (`composerProposalPrompt`) and offers "↩ Ripristina il mio testo".
+  - **Retired:** the editors' `GET /v1/kiosks/:slug/viewer`, `POST /v1/kiosks/:slug/runs`,
+    `KioskEditorRuns`, `KioskEditorBar` and `kioskGamePrompt`. The `kiosk_editors` records are kept
+    untouched (and still served by the owner's `/v1/users/me/kiosk-editors*` routes).
+  - **Security notes:**
+    - Guards in front of any work, in this order: per-IP limit (proposals 20/h, runs 5/h), per-kiosk
+      limit (120/h, proposals and runs together, keyed by slug), path shape, JSON only (415), an app
+      Origin or Referer (403), a 16 KB body (413), a strict envelope (400), a honeypot `hp` (202,
+      nothing done). Refusals answer a code, never what was sent; logs carry slug and code only.
+    - Then `KioskGuestCreation`: the kiosk must be active, access `guests`, `create` on (Sorprendimi
+      also needs `surprise`); `presetId` only from the generator's format row; the monthly spending
+      cap from the ledger rows carrying the kiosk's id since the first of the UTC month (proposals
+      count); the monthly count reserved atomically on the kiosk (`kiosk.guestUsage {month,
+      creations}`, one conditional update) and given back when the start is refused. A 429 from the
+      run start (the owner's runs in flight) reads `KIOSK_GUEST_BUSY`, never the owner's limits.
+    - Drafts: a proposal creates (or reuses) an owner draft named "Vibe draft — …", tracked in
+      `kiosk.guestDrafts` with a 30-minute expiry **before** the paid call. A run takes it only with
+      the signed ticket the proposal returned (HMAC-SHA256, key derived from `EXPORT_JWT_SECRET`,
+      bound to kind, kiosk, id and expiry, compared in constant time) and only once (atomic pull). A
+      failed proposal removes its draft at once; an expired one is removed on the kiosk's next guest
+      request or read, through the guarded discard (never a project with a version, never a guide).
+      No proposal prompt ever comes from the browser.
+    - Run tickets (24 h) only read the phase of that run of that kiosk; a run of another kiosk or an
+      owner's run answers 404. The ticket travels in the query string, so request logs may carry it:
+      it grants that read only.
+    - Known limits: in-memory rate-limit counters (one API instance); the owner's own runs inside
+      the kiosk also carry its id, so they count toward the guest spending cap (open question).
+  - **Tests:** api `kioskGuest.e2e.test.ts` (allGames shelf, card fields only when on, no pending
+    item or score, every refusal, honeypot, preset, forged and reused tickets, quota, spending cap,
+    concurrent reservation, pending vs immediate, drafts removed, progress view, owner's start, ledger
+    attribution); `kioskRoutes.e2e.test.ts` (editor routes retired, grants kept); web
+    `kioskGuest.test.ts` (adapter, gating, view, errors, stored runs), `library.test.ts`, golden.
+
 ## 12. Kiosk Hub and one experience (owner, 2026-12-09) — proposal
 
 Owner's review after trying the MVP in production. The kiosk guest page looked like the project
@@ -577,11 +648,12 @@ Findings:
   **Done (`feat/kiosk-owner-hub`, §11)** with the owner's approval queue, except the project sections
   (Brief e stile, Analytics, Costi, Media): not shown for kiosks in this iteration, their routes
   answer 403 for a kiosk project by design.
-- **K3 — guest views:** today's Arcade view fed by the kiosk shelf and functions, look unchanged;
+- **K3 — guest views (done, `feat/kiosk-guest-views`, see §11):** today's Arcade view fed by the kiosk shelf and functions, look unchanged;
   the Libreria view with card fields and controller navigation; the optional view switch; `/arcade`
   stays the default kiosk's Arcade view plus the owner's controls. The reels component extracted
   from `ArcadeLibrary` (golden test: Arcade's prompt byte-identical) and the Libreria popup.
-- **K4 — guest creation with caps:** count and spending cap per kiosk from the ledger, approval queue.
+- **K4 — guest creation with caps (guest side done, `feat/kiosk-guest-views`, see §11):** count and
+  spending cap per kiosk from the ledger, approval queue (the queue's owner screens are the owner side).
 - **Later:** *Su invito* with D5 members; *Migliora* for guests after the server-side turn assembly.
 
 ### 12.7 Creating in a kiosk: button, reels, Sorprendimi (owner, 2026-12-09)

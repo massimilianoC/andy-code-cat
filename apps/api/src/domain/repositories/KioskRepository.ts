@@ -46,6 +46,25 @@ export interface KioskRepository {
     approvePending(id: string, ownerUserId: string, projectId: string, maxItems: number): Promise<KioskApprovalOutcome>;
     /** Takes a guest creation off the approval queue; the project stays among the owner's projects. */
     rejectPending(id: string, ownerUserId: string, projectId: string): Promise<boolean>;
+
+    // ── Guest creation ────────────────────────────────────────────────────────────────────────
+    // KIOSK_MODE.md §12.6 K4: what anonymous guests create at the owner's expense, within the caps.
+
+    /**
+     * Takes one guest creation of `month` (UTC "YYYY-MM") when fewer than `limit` were taken in it:
+     * atomic, so two concurrent starts cannot both take the last one. Another month reads as zero.
+     */
+    reserveGuestCreation(kioskId: string, month: string, limit: number): Promise<boolean>;
+    /** Gives back one creation of `month` (the start was refused after the reservation). */
+    releaseGuestCreation(kioskId: string, month: string): Promise<void>;
+    /** A guest's item waiting for the owner's approval (publish mode "approve"): never on the shelf. */
+    appendPendingItem(id: string, ownerUserId: string, projectId: string, maxItems: number): Promise<boolean>;
+    /** Remembers the draft project of a guest's proposal until `expiresAt`; no run takes it → removed. */
+    addGuestDraft(kioskId: string, projectId: string, expiresAt: Date): Promise<void>;
+    /** Takes a live draft for a run or a new proposal, once: false when it is not there or expired. */
+    takeGuestDraft(kioskId: string, projectId: string, now: Date): Promise<boolean>;
+    /** Takes every draft expired at `now` (each taken once, also under concurrent sweeps), for removal. */
+    takeExpiredGuestDrafts(kioskId: string, now: Date): Promise<string[]>;
 }
 
 /** What an approval did: moved, or why not (the kiosk itself is checked by the caller). */

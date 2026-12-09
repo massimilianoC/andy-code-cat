@@ -22,6 +22,7 @@
 
 import { randomUUID } from "crypto";
 import { env } from "../../config";
+import { currentCostAttribution } from "./costAttribution";
 import { MongoCostTransactionRepository } from "../../infra/repositories/MongoCostTransactionRepository";
 import { MongoPlatformConfigRepository } from "../../infra/repositories/MongoPlatformConfigRepository";
 import type { ICostTransactionRepository } from "../../domain/repositories/ICostTransactionRepository";
@@ -309,11 +310,14 @@ export class CostTransactionService {
 
     private async persist(priced: PricedCost): Promise<CostTransaction> {
         const { input } = priced;
+        // A kiosk run or a kiosk guest's proposal: its rows carry the kiosk (costAttribution.ts).
+        const attribution = currentCostAttribution();
+        const kioskId = input.kioskId ?? attribution?.kioskId;
         return this.repo.create({
             txId: generateTxId(),
             userId: input.userId,
-            actorUserId: input.actorUserId ?? input.userId,
-            ...(input.kioskId ? { kioskId: input.kioskId } : {}),
+            actorUserId: input.actorUserId ?? attribution?.actorUserId ?? input.userId,
+            ...(kioskId ? { kioskId } : {}),
             projectId: input.projectId,
             resourceType: input.resourceType,
             resourceSubtype: input.resourceSubtype,
