@@ -18,9 +18,36 @@ import type {
     LedgerUserActivity,
 } from "../../domain/repositories/ICostTransactionRepository";
 import { DELETED_USER_ID } from "../../domain/repositories/ICostTransactionRepository";
-import { MEDIA_GENERATION_RESOURCE_TYPES, type CostTransaction, type CostSourceRef } from "../../domain/entities/CostTransaction";
+import {
+    MEDIA_GENERATION_RESOURCE_TYPES,
+    NON_BILLABLE_COST_BASES,
+    type AttemptOutcome,
+    type CostTransaction,
+    type CostSourceRef,
+} from "../../domain/entities/CostTransaction";
 
+/**
+ * The cost ledger. Append-only: rows are inserted, never updated or deleted. The one exception is
+ * `anonymizeUser` (account deletion, rule 12). The static test `ledgerAppendOnly.test.ts` holds it.
+ */
 const COLLECTION = "cost_transactions";
+
+/**
+ * The rows a customer figure reads: every row except the 0 EUR records of attempts that cost nothing
+ * measurable (`costBasis` "unknown" or "none"). A row with no basis (written before 2026-12-08)
+ * stays billable, so every figure computed before these rows existed is unchanged.
+ */
+export const BILLABLE: Document = { costBasis: { $nin: [...NON_BILLABLE_COST_BASES] } };
+
+const isDuplicateKey = (error: unknown) => (error as { code?: unknown } | null)?.code === 11000;
+
+/** An outcome filter; a row written before outcomes existed reads as succeeded, or interrupted with `meta.interrupted`. */
+function outcomeMatch(outcome: AttemptOutcome): Document {
+    const legacy = { outcome: { $exists: false } };
+    if (outcome === "succeeded") return { $or: [{ outcome }, { ...legacy, "meta.interrupted": { $ne: true } }] };
+    if (outcome === "interrupted") return { $or: [{ outcome }, { ...legacy, "meta.interrupted": true }] };
+    return { outcome };
+}
 
 interface CostTransactionDocument extends Omit<CostTransaction, "id"> {
     _id: string;
@@ -48,6 +75,10 @@ function toDoc(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Dat
         platformMarkupEur: tx.platformMarkupEur,
         totalEur: tx.totalEur,
         ...(tx.costBasis ? { costBasis: tx.costBasis } : {}),
+        ...(tx.attemptId ? { attemptId: tx.attemptId } : {}),
+        ...(tx.outcome ? { outcome: tx.outcome } : {}),
+        ...(tx.actionId ? { actionId: tx.actionId } : {}),
+        ...(tx.providerRequestId ? { providerRequestId: tx.providerRequestId } : {}),
         ratesSnapshot: tx.ratesSnapshot,
         units: tx.units,
         sourceRef: tx.sourceRef,
@@ -58,9 +89,9 @@ function toDoc(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Dat
     };
 }
 
-/** The `$match` of a scope, settled rows only. */
+/** The `$match` of a scope, settled billable rows only. */
 function scopeMatch(scope: CostScope): Document {
-    const match: Document = { status: "settled" };
+    const match: Document = { status: "settled", ...BILLABLE };
     if (scope.userId) match.userId = scope.userId;
     if (scope.projectId) match.projectId = scope.projectId;
     if (scope.promptExecutionLogId) match["sourceRef.promptExecutionLogId"] = scope.promptExecutionLogId;
@@ -98,7 +129,7 @@ function projectRowsMatch(projectId: string, rows?: ProjectCostRows): Document {
 async function buildSumPipeline(match: Document): Promise<CostSummary> {
     const col = await collection();
     const rows = await col.aggregate<Omit<CostSummary, "estimatedEur"> & { estimatedEur?: number }>([
-        { $match: { ...match, status: "settled" } },
+        { $match: { ...match, status: "settled", ...BILLABLE } },
         {
             $group: {
                 _id: null,
@@ -133,7 +164,7 @@ async function buildBreakdownPipeline(match: Document): Promise<CostTypeBreakdow
         platformMarkupEur: number;
         txCount: number;
     }>([
-        { $match: { ...match, status: "settled" } },
+        { $match: { ...match, status: "settled", ...BILLABLE } },
         {
             $group: {
                 _id: "$resourceType",
@@ -162,7 +193,7 @@ async function buildTrendPipeline(match: Document, days: number): Promise<CostTr
     const fromDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
     const rows = await col.aggregate<{ _id: string; totalEur: number; txCount: number }>([
-        { $match: { ...match, status: "settled", createdAt: { $gte: fromDate } } },
+        { $match: { ...match, status: "settled", ...BILLABLE, createdAt: { $gte: fromDate } } },
         {
             $group: {
                 _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
@@ -192,15 +223,27 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
             col.createIndex({ "sourceRef.conversationId": 1 }, { sparse: true }),
             col.createIndex({ "sourceRef.promptExecutionLogId": 1 }, { sparse: true }),
             col.createIndex({ "sourceRef.assetId": 1 }, { sparse: true }),
+            // One row per provider attempt (the row's `_id` is the attempt id as well).
+            col.createIndex({ attemptId: 1 }, { unique: true, partialFilterExpression: { attemptId: { $type: "string" } } }),
         ]).catch(() => { /* Index creation failures are non-fatal */ });
         return col;
     }
 
     async create(tx: Omit<CostTransaction, "id" | "createdAt">): Promise<CostTransaction> {
         const col = await this.col();
-        const id = randomUUID();
+        // An attempt's row is stored under its attempt id: a second write of it is a duplicate key.
+        const id = tx.attemptId ?? randomUUID();
         const doc: CostTransactionDocument = { _id: id, ...toDoc(tx) };
-        await col.insertOne(doc as unknown as Parameters<typeof col.insertOne>[0]);
+        try {
+            await col.insertOne(doc as unknown as Parameters<typeof col.insertOne>[0]);
+        } catch (error) {
+            if (tx.attemptId && isDuplicateKey(error)) {
+                // Already written (a retry of the same attempt): that row is the answer.
+                const existing = await col.findOne({ attemptId: tx.attemptId } as unknown as Parameters<typeof col.findOne>[0]);
+                if (existing) return toEntity(existing);
+            }
+            throw error;
+        }
         return toEntity(doc);
     }
 
@@ -212,7 +255,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
 
     async findBySourceRef(ref: Partial<CostSourceRef>): Promise<CostTransaction[]> {
         const col = await this.col();
-        const query: Document = {};
+        const query: Document = { ...BILLABLE };
         for (const [k, v] of Object.entries(ref)) {
             if (v !== undefined) query[`sourceRef.${k}`] = v;
         }
@@ -398,6 +441,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
             {
                 $match: {
                     status: "settled",
+                    ...BILLABLE,
                     $or: [
                         { "sourceRef.promptExecutionLogId": { $in: [...ids.promptExecutionLogIds] } },
                         { "sourceRef.assetId": { $in: [...ids.assetIds] } },
@@ -422,7 +466,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
 
     async listForStatement(range: { from: Date; to: Date; userId?: string }): Promise<CostTransaction[]> {
         const col = await collection();
-        const query: Document = { createdAt: { $gte: range.from, $lt: range.to } };
+        const query: Document = { createdAt: { $gte: range.from, $lt: range.to }, ...BILLABLE };
         if (range.userId) query.userId = range.userId;
         const docs = await col
             .find(query as unknown as Parameters<typeof col.find>[0], { projection: { sourceRef: 0 } })
@@ -434,7 +478,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
     async listByProject(projectId: string, opts: PageOpts, rows?: ProjectCostRows): Promise<PagedResult<CostTransaction>> {
         const col = await this.col();
         const skip = (opts.page - 1) * opts.limit;
-        const query = projectRowsMatch(projectId, rows) as unknown as Parameters<typeof col.find>[0];
+        const query = { ...projectRowsMatch(projectId, rows), ...BILLABLE } as unknown as Parameters<typeof col.find>[0];
         const [docs, total] = await Promise.all([
             col.find(query).sort({ createdAt: -1 }).skip(skip).limit(opts.limit).toArray(),
             col.countDocuments(query),
@@ -445,7 +489,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
     async listByUser(userId: string, opts: PageOpts): Promise<PagedResult<CostTransaction>> {
         const col = await this.col();
         const skip = (opts.page - 1) * opts.limit;
-        const query = { userId } as unknown as Parameters<typeof col.find>[0];
+        const query = { userId, ...BILLABLE } as unknown as Parameters<typeof col.find>[0];
         const [docs, total] = await Promise.all([
             col.find(query).sort({ createdAt: -1 }).skip(skip).limit(opts.limit).toArray(),
             col.countDocuments(query),
@@ -453,6 +497,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         return { items: docs.map(toEntity), total, page: opts.page, limit: opts.limit };
     }
 
+    /** Superadmin: every row, billable or not, filterable by outcome and basis. */
     async listAll(filter: AdminCostFilter, opts: PageOpts): Promise<PagedResult<CostTransaction>> {
         const col = await this.col();
         const skip = (opts.page - 1) * opts.limit;
@@ -461,6 +506,8 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         if (filter.projectId) query.projectId = filter.projectId;
         if (filter.resourceType) query.resourceType = filter.resourceType;
         if (filter.status) query.status = filter.status;
+        if (filter.costBasis) query.costBasis = filter.costBasis;
+        if (filter.outcome) Object.assign(query, outcomeMatch(filter.outcome));
         if (filter.fromDate || filter.toDate) {
             query.createdAt = {};
             if (filter.fromDate) query.createdAt.$gte = filter.fromDate;
@@ -477,7 +524,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
     async summarizeProjectsByUser(userId: string, resourceTypes?: readonly string[]): Promise<Record<string, number>> {
         const col = await collection();
         const rows = await col.aggregate<{ _id: string; totalEur: number }>([
-            { $match: { userId, status: "settled", ...(resourceTypes ? { resourceType: { $in: [...resourceTypes] } } : {}) } },
+            { $match: { userId, status: "settled", ...BILLABLE, ...(resourceTypes ? { resourceType: { $in: [...resourceTypes] } } : {}) } },
             { $group: { _id: "$projectId", totalEur: { $sum: "$totalEur" } } },
         ]).toArray();
 
@@ -491,7 +538,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
     async topProjectsByUser(userId: string, limit = 10): Promise<Array<{ projectId: string; totalEur: number }>> {
         const col = await collection();
         const rows = await col.aggregate<{ _id: string; totalEur: number }>([
-            { $match: { userId, status: "settled" } },
+            { $match: { userId, status: "settled", ...BILLABLE } },
             { $group: { _id: "$projectId", totalEur: { $sum: "$totalEur" } } },
             { $sort: { totalEur: -1 } },
             { $limit: limit },
@@ -501,7 +548,7 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
 
     async topProjectsPlatform(fromDate?: Date, toDate?: Date, limit = 20): Promise<Array<{ projectId: string; totalEur: number }>> {
         const col = await collection();
-        const match: Document = { status: "settled" };
+        const match: Document = { status: "settled", ...BILLABLE };
         if (fromDate || toDate) {
             match.createdAt = {};
             if (fromDate) match.createdAt.$gte = fromDate;
@@ -516,15 +563,8 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
         return rows.map((r) => ({ projectId: r._id, totalEur: r.totalEur ?? 0 }));
     }
 
-    async voidTransaction(txId: string, voidedByTxId: string): Promise<void> {
-        const col = await collection();
-        await col.updateOne(
-            { txId } as unknown as Parameters<typeof col.updateOne>[0],
-            { $set: { status: "voided", voidedByTxId } } as Document,
-        );
-    }
-
     async anonymizeUser(userId: string): Promise<number> {
+        // append-only exception: rule 12
         const col = await collection();
         const result = await col.updateMany(
             { userId } as unknown as Document,

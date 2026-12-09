@@ -362,4 +362,32 @@ describe("Cost Routes E2E", () => {
         expect(res.status).toBe(200);
         expect(res.body.items.length).toBe(0);
     });
+
+    it("a 0 EUR failed attempt stays out of the customer's figures; the superadmin list filters it by outcome and basis", async () => {
+        const { CostTransactionService } = await import("../../../../application/cost/CostTransactionService");
+        const { ResourceType } = await import("../../../../domain/entities/CostTransaction");
+        const service = CostTransactionService.instance;
+        await service.recordAttempt(service.price({
+            userId: normalUserId, projectId, resourceType: ResourceType.LLM_CHAT, resourceSubtype: "test-model",
+            forcedBasis: "none", attemptId: "attempt-e2e-1", outcome: "failed", meta: { httpStatus: 502 },
+        }));
+
+        const userToken = signToken(normalUserId);
+        const summary = await request(app).get("/v1/users/me/cost").set("Authorization", `Bearer ${userToken}`);
+        expect(summary.body.summary.txCount).toBe(1);
+        const list = await request(app)
+            .get(`/v1/projects/${projectId}/cost/transactions`)
+            .set("Authorization", `Bearer ${userToken}`)
+            .set("x-project-id", projectId);
+        expect(list.body.items.map((tx: { attemptId?: string }) => tx.attemptId)).not.toContain("attempt-e2e-1");
+
+        const adminToken = signToken(adminUserId, ["user", "superadmin"]);
+        const all = await request(app).get(`/v1/admin/cost/transactions?userId=${normalUserId}`).set("Authorization", `Bearer ${adminToken}`);
+        expect(all.body.items.length).toBe(2);
+        const failed = await request(app).get("/v1/admin/cost/transactions?outcome=failed&costBasis=none").set("Authorization", `Bearer ${adminToken}`);
+        expect(failed.body.items).toHaveLength(1);
+        expect(failed.body.items[0]).toMatchObject({ attemptId: "attempt-e2e-1", outcome: "failed", costBasis: "none", totalEur: 0 });
+        const succeeded = await request(app).get(`/v1/admin/cost/transactions?outcome=succeeded&userId=${normalUserId}`).set("Authorization", `Bearer ${adminToken}`);
+        expect(succeeded.body.items).toHaveLength(1);
+    });
 });
