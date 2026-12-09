@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ARCADE_MODULE_SOURCE, arcadeStickDirections, classifyArcadeGesture, parseArcadeGameMessage } from "../arcade";
+import { ARCADE_MODULE_SOURCE, ARCADE_SDK_VERSION, arcadeFitSize, arcadeStickDirections, classifyArcadeGesture, isArcadeFitMode, parseArcadeGameMessage } from "../arcade";
 import { buildAndyRuntimeBundle } from "../andyRuntime";
 
 /** A minimal browser for running the runtime in Node: enough DOM for the SDK's own code paths. */
@@ -56,7 +56,8 @@ function fakeBrowser(options: { touch?: boolean; framed?: boolean } = {}) {
 describe("arcade SDK runtime", () => {
     it("announces itself and posts scores within bounds", () => {
         const { window, posted } = fakeBrowser();
-        expect(posted[0]).toMatchObject({ source: "andy-arcade", type: "ready", version: 4 });
+        expect(posted[0]).toMatchObject({ source: "andy-arcade", type: "ready", version: ARCADE_SDK_VERSION });
+        expect(ARCADE_SDK_VERSION).toBe(5);
         const sdk = window.AndyArcade as { submitScore(n: unknown): void; version: number };
         sdk.submitScore(1234.9);
         sdk.submitScore(-5);
@@ -192,6 +193,30 @@ describe("arcade SDK runtime", () => {
         expect(after.prevented()).toBe(false); // the page lock CSS handles it once configured
     });
 
+    it("letterboxes a fitted canvas, says so once, and stretches it when the shell asks for expand (v5)", () => {
+        const { window, posted, fire, parent } = fakeBrowser();
+        const sdk = window.AndyArcade as { fit(canvas: unknown, w: number, h: number): void };
+        const canvas = { width: 0, height: 0, style: {} as Record<string, string> };
+        const other = { width: 0, height: 0, style: {} as Record<string, string> };
+        sdk.fit(canvas, 960, 540);
+        sdk.fit(other, 200, 200);
+        // 400×800 frame: 960×540 scales by 400/960.
+        expect(canvas.style).toMatchObject({ width: "400px", height: "225px", position: "fixed" });
+        expect(posted.filter((m) => m.type === "fitted")).toEqual([{ source: "andy-arcade", type: "fitted" }]);
+
+        fire("message", { source: parent, data: { source: "andy-arcade-shell", type: "fitMode", mode: "expand" } });
+        expect(canvas.style).toMatchObject({ width: "400px", height: "800px" });
+        expect(other.style).toMatchObject({ width: "400px", height: "800px" });
+
+        // Not from the parent, or an unknown mode: ignored.
+        fire("message", { source: {}, data: { source: "andy-arcade-shell", type: "fitMode", mode: "fit" } });
+        fire("message", { source: parent, data: { source: "andy-arcade-shell", type: "fitMode", mode: "zoom" } });
+        expect(canvas.style).toMatchObject({ width: "400px", height: "800px" });
+
+        fire("message", { source: parent, data: { source: "andy-arcade-shell", type: "fitMode", mode: "fit" } });
+        expect(canvas.style).toMatchObject({ width: "400px", height: "225px" });
+    });
+
     it("stays silent towards a parent on a published page", () => {
         const page = fakeBrowser({ framed: false });
         (page.window.AndyArcade as { submitScore(n: number): void }).submitScore(10);
@@ -205,6 +230,12 @@ describe("arcade SDK runtime", () => {
             return new Function(`${match![0]}; return ${name};`)() as (...args: number[]) => unknown;
         };
         const dirOf = runtimeFn("dirOf");
+        const sizeOf = runtimeFn("sizeOf");
+        for (const mode of ["fit", "expand"] as const) {
+            for (const [vw, vh, w, h] of [[400, 800, 960, 540], [1280, 720, 320, 480], [1023, 767, 640, 480]] as const) {
+                expect(sizeOf(mode as unknown as number, vw, vh, w, h)).toEqual(arcadeFitSize(mode, vw, vh, w, h));
+            }
+        }
         const gestureOf = runtimeFn("gestureOf");
         for (let dx = -60; dx <= 60; dx += 7) {
             for (let dy = -60; dy <= 60; dy += 7) {
@@ -230,12 +261,21 @@ describe("arcade SDK helpers", () => {
         expect(classifyArcadeGesture(80, 0, 1500)).toBeNull();
     });
 
+    it("sizes a fitted canvas by the fit mode", () => {
+        expect(arcadeFitSize("fit", 400, 800, 960, 540)).toEqual({ width: 400, height: 225 });
+        expect(arcadeFitSize("fit", 1280, 720, 320, 480)).toEqual({ width: 480, height: 720 });
+        expect(arcadeFitSize("expand", 1280.6, 720.4, 320, 480)).toEqual({ width: 1280, height: 720 });
+        expect(isArcadeFitMode("expand")).toBe(true);
+        expect(isArcadeFitMode("cover")).toBe(false);
+    });
+
     it("validates every message a game may post", () => {
         expect(parseArcadeGameMessage({ source: "andy-arcade", type: "config", config: { touch: "swipe", buttons: ["a", "a", "q"], orientation: "sideways" } }))
             .toEqual({ source: "andy-arcade", type: "config", config: { touch: "swipe", buttons: ["a"], orientation: "any" } });
         expect(parseArcadeGameMessage({ source: "andy-arcade", type: "haptic", ms: 5000 })).toEqual({ source: "andy-arcade", type: "haptic", ms: 200 });
         expect(parseArcadeGameMessage({ source: "andy-arcade", type: "ready" })).toEqual({ source: "andy-arcade", type: "ready", version: 1 });
         expect(parseArcadeGameMessage({ source: "andy-arcade", type: "menu" })?.type).toBe("menu");
+        expect(parseArcadeGameMessage({ source: "andy-arcade", type: "fitted", extra: 1 })).toEqual({ source: "andy-arcade", type: "fitted" });
         for (const bad of [null, "x", { source: "other", type: "score", score: 1 }, { source: "andy-arcade", type: "score", score: -1 },
             { source: "andy-arcade", type: "score", score: 1.5 }, { source: "andy-arcade", type: "config", config: { touch: "mouse" } },
             { source: "andy-arcade", type: "haptic", ms: -3 }, { source: "andy-arcade", type: "eval" }]) {
