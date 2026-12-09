@@ -13,6 +13,7 @@ import type {
     KioskGuestRunInput,
     KioskGuestRunStateDto,
     KioskBeacon,
+    KioskInProgressItemDto,
     KioskPublicDto,
     LeaderboardEntryDto,
     LeaderboardSubmitResultDto,
@@ -100,6 +101,11 @@ export function listMyKiosks(token: string) {
 /** The account's default kiosk (Arcade): its functions, generator and button text. */
 export function getMyDefaultKiosk(token: string) {
     return call<{ kiosk: KioskDto }>("GET", "/v1/users/me/kiosks/default", undefined, bearer(token));
+}
+
+/** The owner's work in progress in one of their kiosks ("In sviluppo" on the shelf): never a guest's read. */
+export function listKioskInProgress(token: string, kioskId: string) {
+    return call<{ items: KioskInProgressItemDto[] }>("GET", `/v1/users/me/kiosks/${encodeURIComponent(kioskId)}/in-progress`, undefined, bearer(token));
 }
 
 /** One kiosk of the owner, as stored now (the Hub reloads it when its shelf changed meanwhile). */

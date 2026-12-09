@@ -5,6 +5,7 @@
  */
 import { env } from "../config";
 import { ReadPublicKiosk } from "../application/kiosk/ReadPublicKiosk";
+import { ReadKioskInProgress } from "../application/kiosk/ReadKioskInProgress";
 import { KioskGuestCreation, sweepKioskGuestDrafts, type KioskGuestDraftStore } from "../application/kiosk/KioskGuestCreation";
 import { ManageKiosks } from "../application/kiosk/ManageKiosks";
 import { resolveKioskTicketKey } from "../application/kiosk/kioskGuestTicket";
@@ -44,6 +45,16 @@ export function composeReadPublicKiosk(): ReadPublicKiosk {
         leaderboard: new MongoLeaderboardRepository(),
         costs: new MongoCostTransactionRepository(),
         publicSites: async () => resolvePublicSitesConfig(await platformConfig.get()),
+    });
+}
+
+/** The owner's work in progress in a kiosk ("In sviluppo"), for the owner's route only. */
+export function composeReadKioskInProgress(): ReadKioskInProgress {
+    return new ReadKioskInProgress({
+        kiosks: new MongoKioskRepository(),
+        projects: new MongoProjectRepository(),
+        deployments: new MongoSiteDeploymentRepository(),
+        snapshots: new MongoPreviewSnapshotRepository(),
     });
 }
 
