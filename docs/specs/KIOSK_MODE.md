@@ -383,9 +383,14 @@ Kiosk, Kiosk Hub, guest view in both modes).
    **The same QR ▾ goes on every published project card** in the dashboard: one shared QR component
    (today's `KioskQrCode`, generalised), fed by the deployment's `publicUrl` and `betaUrl`
    ([PUBLISHED_SITE_ADDRESSES.md](../guides/PUBLISHED_SITE_ADDRESSES.md)).
-6. **Two guest modes** for the same shelf, chosen in Esperienza:
-   - **Arcade:** console, full screen, a featured game, a row of covers, gamepad;
-   - **Vetrina:** a grid of cards like the dashboard.
+6. **Two guest views** for the same shelf, chosen in Esperienza (the view the kiosk opens with):
+   - **Arcade:** **today's Arcade shelf view, unchanged** (covers, pause menu, initials and
+     leaderboard, gamepad and keyboard). No visual redesign: the kiosk only feeds it its shelf and
+     which functions are on;
+   - **Libreria:** a grid of cards like the dashboard, also navigable by arrows and gamepad.
+
+   An optional switch lets the guest change view inside the kiosk. It appears only when the owner
+   turns it on and when the Libreria view is fully usable with controller and keyboard.
 
    **The card fields shown are configurable:** cover and title are always shown; description, tags,
    record, author, the NUOVO badge, cost and date can each be switched on or off.
@@ -408,8 +413,8 @@ Kiosk, Kiosk Hub, guest view in both modes).
 | Kiosk Hub | `ProjectHubDialog`, `ProjectHub`, `HubSidebar`, settings rows | sections list as a prop (project vs kiosk) |
 | Info, Brief e stile, Analytics, Costi, Media | the Hub sections | read a kiosk as a project |
 | Progetti section | the list rows of *Dati → Moduli* | reorderable shelf, "Nuovo progetto nel kiosk" opens Vibe with the kiosk's guide and templates |
-| Arcade guest mode | `ArcadeLibrary`, `ArcadeSheets`, pause menu, initials entry | fed by the kiosk shelf DTO instead of the account's game list; functions read from the kiosk |
-| Vetrina guest mode | `KioskShelf` grid → `ProjectCardV2` look | card fields from the kiosk configuration |
+| Arcade view | `ArcadeLibrary`, `ArcadeSheets`, pause menu, initials entry: **unchanged look** | fed by the kiosk shelf instead of the account's game list; functions read from the kiosk |
+| Libreria view | `KioskShelf` grid → `ProjectCardV2` look, with the Arcade input layer (arrows, gamepad) | card fields from the kiosk configuration |
 | Sorprendimi, Crea, Migliora | the existing Arcade flows and the one run-start path (`StartVibeBackgroundRun`) | no new prompt path (PP-024..029) |
 | Costs | the cost ledger (`kioskId` and `actorUserId` already on every row) | none |
 | Address | `publicSlugNamespace` | none |
@@ -448,9 +453,9 @@ shelf source is *automatic: all my games* (today's behaviour); other kiosks use 
   - QR ▾ (public or beta) on every published project card and kiosk card.
 - **K2 — Kiosk Hub:** the sections list in the Hub, the kiosk sections (Esperienza, Progetti, Accesso,
   Template), with the project sections reused.
-- **K3 — one guest renderer:** `ArcadeLibrary` generalised to the kiosk shelf; Vetrina mode; card
-  fields and functions applied; Arcade becomes `/arcade` = the default kiosk's guest view plus the
-  owner's controls.
+- **K3 — guest views:** today's Arcade view fed by the kiosk shelf and functions, look unchanged;
+  the Libreria view with card fields and controller navigation; the optional view switch; `/arcade`
+  stays the default kiosk's Arcade view plus the owner's controls.
 - **K4 — guest creation with caps:** count and spending cap per kiosk from the ledger, approval queue.
 - **Later:** *Su invito* with D5 members; *Migliora* for guests after the server-side turn assembly.
 

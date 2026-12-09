@@ -158,6 +158,7 @@
 .vc .b p{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
 .vc .b .ft{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .hidden-field{display:none!important}
+.vgrid .vc:first-child{outline:3px solid #fde047;outline-offset:2px}
 body.k-arcade [data-only=bib]{display:none!important}
 body:not(.k-arcade) [data-only=arcade]{display:none!important}
 .proj{cursor:pointer;border-radius:7px}
@@ -221,7 +222,7 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
       </div>
 
       <div class="kc" data-exp>
-        <div class="cov"><i class="c2"></i><i class="c4"></i><i class="c1"></i><i class="c3"></i><span class="st"><span class="pill ok"><span class="dot"></span>Online</span></span><span class="md"><span class="pill">🗂️ Vetrina</span></span><span class="hov"><span class="wrap"><button class="ib tt" data-menu="qr3" data-tip="QR code"><svg class="i s" data-i="qr"></svg><svg class="i xs" data-i="chev"></svg></button><div class="menu r" id="qr3"><div class="lbl">QR code</div><button class="it"><svg class="i s" data-i="globe"></svg>Indirizzo pubblico<span class="k">SVG</span></button><button class="it"><svg class="i s" data-i="hammer"></svg>Indirizzo beta<span class="k">SVG</span></button><hr><button class="it"><svg class="i s" data-i="copy"></svg>Copia link pubblico</button></div></span><button class="ib tt" data-tip="Apri come ospite" data-go="guest"><svg class="i s" data-i="play"></svg></button></span></div>
+        <div class="cov"><i class="c2"></i><i class="c4"></i><i class="c1"></i><i class="c3"></i><span class="st"><span class="pill ok"><span class="dot"></span>Online</span></span><span class="md"><span class="pill">🗂️ Libreria</span></span><span class="hov"><span class="wrap"><button class="ib tt" data-menu="qr3" data-tip="QR code"><svg class="i s" data-i="qr"></svg><svg class="i xs" data-i="chev"></svg></button><div class="menu r" id="qr3"><div class="lbl">QR code</div><button class="it"><svg class="i s" data-i="globe"></svg>Indirizzo pubblico<span class="k">SVG</span></button><button class="it"><svg class="i s" data-i="hammer"></svg>Indirizzo beta<span class="k">SVG</span></button><hr><button class="it"><svg class="i s" data-i="copy"></svg>Copia link pubblico</button></div></span><button class="ib tt" data-tip="Apri come ospite" data-go="guest"><svg class="i s" data-i="play"></svg></button></span></div>
         <div class="inf"><div><div class="n">Laboratorio 3B</div><div class="m">/k/lab-3b · 11 progetti · crea solo io</div></div><div class="sig"><span class="sigi"><svg class="i s" data-i="shield"></svg>solo io</span></div></div>
       </div>
 
@@ -299,10 +300,10 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
 
         <!-- ESPERIENZA -->
         <div class="pane2 on" id="p-esp"><div class="narrow">
-          <div class="sh"><h4>Come si presenta</h4><span>la stessa scelta vale per Arcade</span></div>
+          <div class="sh"><h4>Come si presenta</h4><span>la vista con cui si apre il kiosk</span></div>
           <div class="choice">
-            <button class="opt on" data-mode="arc"><div class="mini arc"><i class="c1"></i><i class="c2 f"></i><i class="c3"></i><i class="c4"></i></div><b>🎮 Arcade</b><small>Console a tutto schermo: gioco in evidenza, fila di copertine, comandi da gamepad e tastiera. Per schermi in sala.</small></button>
-            <button class="opt" data-mode="vet"><div class="mini vet"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><i class="c5"></i><i class="c6"></i></div><b>🗂️ Vetrina</b><small>Griglia di card come la dashboard: titolo, descrizione, tag. Per portfolio, classi, raccolte di siti e app.</small></button>
+            <button class="opt on" data-mode="arc"><div class="mini arc"><i class="c1"></i><i class="c2 f"></i><i class="c3"></i><i class="c4"></i></div><b>🎮 Arcade</b><small>La vista Arcade di oggi, a scaffale, invariata: copertine, menu di pausa, comandi da gamepad e tastiera. Per schermi in sala.</small></button>
+            <button class="opt" data-mode="vet"><div class="mini vet"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><i class="c5"></i><i class="c6"></i></div><b>🗂️ Libreria</b><small>Griglia di card come la dashboard: titolo, descrizione, tag. Per portfolio, classi, raccolte di siti e app. Navigabile anche da gamepad.</small></button>
           </div>
           <div class="sh"><h4>Cosa mostra ogni card</h4><span>le stesse informazioni delle card di progetto</span></div>
           <div class="rows"><div class="row full"><div class="fields" id="fields">
@@ -322,6 +323,7 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
           <p class="faint" style="margin-top:8px;font-size:12.5px" data-only="arcade">Arcade è il kiosk predefinito con tutte le funzioni accese: oggi è questa configurazione, scritta nel codice.</p>
           <div class="sh"><h4>Comportamento</h4></div>
           <div class="rows">
+            <div class="row"><div class="lb">L’ospite può cambiare vista<small>un tasto Arcade ↔ Libreria nel kiosk; appare solo se la Libreria è usabile da gamepad e tastiera</small></div><div class="ct"><span class="tg"></span></div></div>
             <div class="row"><div class="lb">Ordine dello scaffale</div><div class="ct"><div class="seg"><button class="on">Manuale</button><button>Più recenti</button><button>Più giocati</button></div></div></div>
             <div class="row"><div class="lb">Torna allo scaffale dopo<small>schermi lasciati incustoditi</small></div><div class="ct"><div class="seg"><button>mai</button><button class="on">3 min</button><button>10 min</button></div></div></div>
             <div class="row"><div class="lb">Classifiche</div><div class="ct"><span class="tg on"></span></div></div>
@@ -384,27 +386,20 @@ body:not(.k-arcade) [data-only=arcade]{display:none!important}
 
 <!-- ════════ 3 · GUEST VIEW ════════ -->
 <section class="view" id="v-guest">
-  <div class="gbar"><b>Anteprima ospite</b><div class="seg" style="background:#2a2410;border-color:#5c4d12"><button class="on" data-gm="arc">🎮 Arcade</button><button data-gm="vet">🗂️ Vetrina</button></div><span>stessi giochi, stesse card configurate nel Kiosk Hub</span></div>
+  <div class="gbar"><b>Anteprima ospite</b><span style="opacity:.8">vista scelta nel Kiosk Hub ·</span><div class="seg" style="background:#2a2410;border-color:#5c4d12"><button class="on" data-gm="arc">🎮 Arcade</button><button data-gm="vet">🗂️ Libreria</button></div><span>il cambio vista appare all’ospite solo se attivato e compatibile con i controller</span></div>
 
   <div class="g-arc" id="g-arc">
-    <h1>SALA GIOCHI BIBLIOTECA</h1>
-    <div class="gsub">Frecce o gamepad per scegliere · A o Invio per giocare</div>
-    <div class="hero">
-      <div class="big c1"><span class="badge pill pri f-new">NUOVO</span></div>
-      <div class="gmeta"><h2>Gatto astronauta</h2><p class="f-desc">Salta tra i pianeti e raccogli le stelle prima che finisca l’ossigeno.</p><div class="tags f-tags"><span>platform</span><span>1 giocatore</span></div><p class="f-score">🏆 Record: <b>12.400</b> · LUC</p><p class="f-author" style="font-size:12.5px;color:#c4b5fd">creato da un ospite · 3 dic</p><span class="start">▶ GIOCA</span></div>
+    <div class="ph2" style="max-width:720px;margin:40px auto;color:#d4d4f5;border-color:#5b4a8a;background:rgba(0,0,0,.25);font-size:14px;line-height:1.55">
+      <b style="color:#fff;font-size:16px">🎮 Qui c’è la vista Arcade di oggi, invariata</b><br>
+      Lo scaffale a copertine, il menu di pausa, le iniziali e la classifica, i comandi da gamepad e tastiera: nessuna revisione grafica.
+      Il kiosk le passa soltanto l’elenco dei giochi del suo scaffale e quali funzioni sono accese (Classifiche, Sorprendimi, Crea, Migliora, Salvataggi).
+      Aprila nell’app su <code>/arcade</code> per vederla.
     </div>
-    <div class="row2">
-      <div class="t"><i class="c2"></i><b>Quiz dei pianeti</b><small class="f-tags">quiz</small></div>
-      <div class="t"><i class="c3"></i><b>Puzzle della biblioteca</b><small class="f-tags">puzzle</small></div>
-      <div class="t"><i class="c5"></i><b>Labirinto dei libri</b><small class="f-tags">labirinto</small></div>
-      <div class="t"><i class="c4"></i><b>Corsa dei libri</b><small class="f-tags">corsa</small></div>
-    </div>
-    <div class="hint"><span>SELECT: menu</span><span>X: crea un gioco nuovo ›</span></div>
   </div>
 
   <div class="g-vet" id="g-vet" style="display:none">
     <div class="hd"><span class="lg"></span><h1>Sala giochi Biblioteca</h1><button class="btn pri" style="margin-left:auto">✨ Crea un gioco</button></div>
-    <div class="gsub">I giochi creati in biblioteca. Tocca una card per giocare.</div>
+    <div class="gsub">I giochi creati in biblioteca. Tocca una card, o scegli con frecce e gamepad e premi A.</div>
     <div class="flt"><span class="chip on">Tutti</span><span class="chip">platform</span><span class="chip">quiz</span><span class="chip">puzzle</span></div>
     <div class="vgrid">
       <div class="vc"><i class="c1"></i><div class="b"><b>Gatto astronauta</b><p class="f-desc">Salta tra i pianeti e raccogli le stelle.</p><div class="ft"><span class="pill f-tags">platform</span><span class="pill f-score">🏆 12.400</span><span class="pill pri f-new">NUOVO</span></div></div></div>
