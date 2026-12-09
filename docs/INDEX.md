@@ -56,7 +56,7 @@ Read in this order before making changes:
 | --- | --- |
 | [docs/guides/UI_DESIGN_SYSTEM.md](guides/UI_DESIGN_SYSTEM.md) | **UI design system manual** — placement rules (where a new feature goes), budgets, tokens, section accents, component catalog, page templates, and the no-feature-loss protocol for redesigns; Project Hub is the reference screen |
 | [docs/design/ui-review-2026-12/README.md](design/ui-review-2026-12/README.md) | Reference mockups of the 2026-12 UI review (dashboard, workspace, Project Hub, Superadmin) with *Dove è finito cosa* maps |
-| [docs/design/kiosk-2026-12/README.md](design/kiosk-2026-12/README.md) | Kiosk proposal mockup (2026-12-09): Arcade ▾ menu, dashboard Kiosk tab, Kiosk Hub (Project Hub declined), guest view in Arcade and Vetrina mode |
+| [docs/design/kiosk-2026-12/README.md](design/kiosk-2026-12/README.md) | Kiosk proposal mockup (2026-12-09): Arcade ▾ menu, dashboard Kiosk tab, Kiosk Hub (Project Hub declined), guest view (Arcade unchanged, Libreria) |
 | [docs/runbooks/TESTABLE_STEPS.md](runbooks/TESTABLE_STEPS.md) | Baseline checks plus current active validation tracks, including local publish persistence, Tailwind artifact-repair, and nginx-recreation checks |
 | [docs/runbooks/PRESET_RESEED.md](runbooks/PRESET_RESEED.md) | Local, deploy-stack, and remote-server procedure for reseeding project template models from the static preset catalog |
 | [docs/runbooks/CDN_COMPATIBILITY.md](runbooks/CDN_COMPATIBILITY.md) | Verified CDN whitelist and compatibility notes for generated interactive, game, 3D, and VR artifacts |
