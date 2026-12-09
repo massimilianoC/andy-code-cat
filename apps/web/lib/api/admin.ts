@@ -377,9 +377,10 @@ export function getAdminProjectAiAnalytics(
 }
 
 export interface AdminUserGenerationBucketDto {
-    /** Succeeded generations (billed, counted in the totals). */
+    /** Succeeded generations (journal). */
     runs: number;
     failedRuns: number;
+    /** Cost and tokens of every call in the group (cost ledger). */
     totalCost: number;
     totalTokens: number;
 }
@@ -395,7 +396,7 @@ export interface AdminUserAnalyticsDto extends AiUsageAnalyticsDto {
         windowDays: number;
         window: AdminUserGenerationBucketDto;
         byMonth: Array<AdminUserGenerationBucketDto & { month: string }>;
-        /** Every day of the window (last 30 days), zeros included; text generations only. */
+        /** Every day of the window (last 30 days), zeros included. */
         byDay?: Array<AdminUserGenerationBucketDto & { day: string }>;
         byProject: Array<AdminUserGenerationBucketDto & {
             projectId: string;
@@ -403,6 +404,7 @@ export interface AdminUserAnalyticsDto extends AiUsageAnalyticsDto {
             projectName?: string;
             /** The owner deleted the project: its costs stay. */
             deleted?: boolean;
+            /** Image and video generation. */
             imageCost: number;
             live: boolean;
             formSubmissions: number;

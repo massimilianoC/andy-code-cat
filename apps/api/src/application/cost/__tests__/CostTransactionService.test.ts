@@ -10,19 +10,29 @@ vi.mock("../../../config", () => ({
     },
 }));
 
-import { CostTransactionService } from "../CostTransactionService";
+import { CostTransactionService, costEstimateOf, priceCost } from "../CostTransactionService";
 import { ResourceType } from "../../../domain/entities/CostTransaction";
+
+const LIVE_RATES = {
+    usdToEurRate: 0.9,
+    platformMarkupPct: 0.1,
+    infraCostPct: 0.05,
+    textEurPer1kTokens: 0.005,
+    imageEurPerAsset: 0.1,
+    videoEurPerAsset: 0.2,
+    computeEurPerMs: 0.000001,
+    storageEurPerGbMonth: 0.023,
+};
 
 function createService(dbRates: Record<string, unknown> | null = null) {
     const created: Array<Record<string, unknown>> = [];
+    let release: (() => void) | null = null;
     const repo = {
+        hold: false,
         create: vi.fn(async (input: Record<string, unknown>) => {
+            if (repo.hold) await new Promise<void>((resolve) => { release = resolve; });
             created.push(input);
-            return {
-                id: "tx-1",
-                createdAt: new Date(),
-                ...input,
-            };
+            return { id: `tx-${created.length}`, createdAt: new Date(), ...input };
         }),
     };
     const platformConfigRepo = {
@@ -33,6 +43,7 @@ function createService(dbRates: Record<string, unknown> | null = null) {
         service: new CostTransactionService(repo as any, platformConfigRepo as any),
         repo,
         created,
+        release: () => release?.(),
     };
 }
 
@@ -45,17 +56,8 @@ function expectConsistentBreakdown(tx: Record<string, unknown>) {
 }
 
 describe("CostTransactionService", () => {
-    it("computes a consistent provider-based breakdown from live rates", async () => {
-        const { service, repo } = createService({
-            usdToEurRate: 0.9,
-            platformMarkupPct: 0.1,
-            infraCostPct: 0.05,
-            textEurPer1kTokens: 0.005,
-            imageEurPerAsset: 0.1,
-            videoEurPerAsset: 0.2,
-            computeEurPerMs: 0.000001,
-            storageEurPerGbMonth: 0.023,
-        });
+    it("prices a provider-reported cost with the one rate table (spec §5.2) and marks its basis", async () => {
+        const { service, repo } = createService(LIVE_RATES);
 
         const result = await service.recordAsync({
             userId: "user-1",
@@ -69,72 +71,61 @@ describe("CostTransactionService", () => {
         expect(result.infraCostEur).toBe(0.45);
         expect(result.platformMarkupEur).toBe(0.945);
         expect(result.totalEur).toBe(10.395);
+        expect(result.costBasis).toBe("provider");
         expectConsistentBreakdown(result as unknown as Record<string, unknown>);
     });
 
-    it("preserves legacy provider-based precomputed totals while keeping the ledger row consistent", async () => {
-        const { service } = createService({
-            usdToEurRate: 0.9,
-            platformMarkupPct: 0.1,
-            infraCostPct: 0.05,
-            textEurPer1kTokens: 0.005,
-            imageEurPerAsset: 0.1,
-            videoEurPerAsset: 0.2,
-            computeEurPerMs: 0.000001,
-            storageEurPerGbMonth: 0.023,
-        });
+    it("records a price-table figure with its own basis", async () => {
+        const { service } = createService(LIVE_RATES);
 
         const result = await service.recordAsync({
             userId: "user-1",
             projectId: "project-1",
             resourceType: ResourceType.LLM_CHAT,
-            providerCostUsd: 10,
-            precomputedTotalEur: 9.9,
+            providerCostUsd: 1,
+            providerCostSource: "price-table",
         });
 
-        expect(result.providerCostEur).toBe(9);
-        expect(result.infraCostEur).toBe(0.45);
-        expect(result.platformMarkupEur).toBe(0.45);
-        expect(result.totalEur).toBe(9.9);
-        expectConsistentBreakdown(result as unknown as Record<string, unknown>);
+        expect(result.costBasis).toBe("price-table");
+        expect(result.providerCostEur).toBe(0.9);
     });
 
-    it("treats legacy flat-rate precomputed values as base cost and computes the recorded total from policy", async () => {
-        const { service } = createService({
-            usdToEurRate: 0.92,
-            platformMarkupPct: 0.1,
-            infraCostPct: 0.05,
-            textEurPer1kTokens: 0.005,
-            imageEurPerAsset: 0.1,
-            videoEurPerAsset: 0.2,
-            computeEurPerMs: 0.000001,
-            storageEurPerGbMonth: 0.023,
-        });
+    it("falls back to the flat rate only when no provider cost exists, and marks the row an estimate", async () => {
+        const { service } = createService(LIVE_RATES);
 
         const result = await service.recordAsync({
             userId: "user-1",
             projectId: "project-1",
             resourceType: ResourceType.LLM_PROMPT_OPT,
-            precomputedTotalEur: 5,
+            units: { promptTokens: 600, completionTokens: 400, totalTokens: 1000 },
         });
 
-        expect(result.providerCostEur).toBe(5);
-        expect(result.infraCostEur).toBe(0.25);
-        expect(result.platformMarkupEur).toBe(0.525);
-        expect(result.totalEur).toBe(5.775);
+        // 1 000 tokens × 0.005 €/1k = 0.005 base
+        expect(result.providerCostEur).toBe(0.005);
+        expect(result.providerCostUsd).toBe(0);
+        expect(result.costBasis).toBe("estimate");
         expectConsistentBreakdown(result as unknown as Record<string, unknown>);
+    });
+
+    it("records an explicit provider cost of zero as zero, not as a flat-rate estimate", async () => {
+        const { service } = createService(LIVE_RATES);
+
+        const result = await service.recordAsync({
+            userId: "user-1",
+            projectId: "project-1",
+            resourceType: ResourceType.LLM_CHAT,
+            providerCostUsd: 0,
+            units: { totalTokens: 50_000 },
+        });
+
+        expect(result.totalEur).toBe(0);
+        expect(result.costBasis).toBe("provider");
     });
 
     it("applies fixed fees and per-type overrides consistently", async () => {
         const { service } = createService({
+            ...LIVE_RATES,
             usdToEurRate: 0.92,
-            platformMarkupPct: 0.1,
-            infraCostPct: 0.05,
-            textEurPer1kTokens: 0.005,
-            imageEurPerAsset: 0.1,
-            videoEurPerAsset: 0.2,
-            computeEurPerMs: 0.000001,
-            storageEurPerGbMonth: 0.023,
             perType: {
                 [ResourceType.IMAGE_GEN]: {
                     markupPct: 0.2,
@@ -158,5 +149,84 @@ describe("CostTransactionService", () => {
         expect(result.totalEur).toBe(1.62);
         expectConsistentBreakdown(result as unknown as Record<string, unknown>);
         expect(result.ratesSnapshot.fixedFeeEur).toBe(0.3);
+    });
+
+    it("defaults the actor to the paying user and keeps an explicit actor and kiosk", async () => {
+        const { service } = createService(LIVE_RATES);
+
+        const own = await service.recordAsync({
+            userId: "owner-1", projectId: "p", resourceType: ResourceType.LLM_CHAT, providerCostUsd: 1,
+        });
+        const kiosk = await service.recordAsync({
+            userId: "owner-1", actorUserId: "editor-7", kioskId: "kiosk-3",
+            projectId: "p", resourceType: ResourceType.LLM_CHAT, providerCostUsd: 1,
+        });
+
+        expect(own.actorUserId).toBe("owner-1");
+        expect(own.kioskId).toBeUndefined();
+        expect(kiosk.userId).toBe("owner-1");
+        expect(kiosk.actorUserId).toBe("editor-7");
+        expect(kiosk.kioskId).toBe("kiosk-3");
+    });
+
+    it("returns from record() the very figure the row stores, and the journal shape agrees", async () => {
+        const { service, created } = createService(LIVE_RATES);
+        await service.warmRates();
+
+        const priced = service.record({
+            userId: "user-1",
+            projectId: "project-1",
+            resourceType: ResourceType.LLM_CHAT,
+            providerCostUsd: 0.02,
+            units: { totalTokens: 1200 },
+        });
+        await service.flush();
+
+        expect(created).toHaveLength(1);
+        expect(created[0]!.totalEur).toBe(priced.totalEur);
+        const estimate = costEstimateOf(priced);
+        expect(estimate.amount).toBe(priced.totalEur);
+        expect(estimate.source).toBe("provider");
+        expect(estimate.providerCostUsd).toBe(0.02);
+    });
+
+    it("flush() waits for writes still in flight, including awaited ones", async () => {
+        const { service, repo, created, release } = createService(LIVE_RATES);
+        await service.warmRates();
+        repo.hold = true;
+
+        service.record({ userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT, providerCostUsd: 1 });
+        let flushed = false;
+        const flushing = service.flush().then(() => { flushed = true; });
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        expect(flushed).toBe(false);
+
+        release();
+        await flushing;
+        expect(flushed).toBe(true);
+        expect(created).toHaveLength(1);
+    });
+
+    it("prices with the bootstrap defaults when no platform rates are configured", () => {
+        const priced = priceCost({
+            userId: "u",
+            projectId: "p",
+            resourceType: ResourceType.LLM_CHAT,
+            providerCostUsd: 1,
+        }, null);
+
+        // 1 USD × 0.92 = 0.92; infra 5% = 0.046; markup 10% of 0.966 = 0.0966
+        expect(priced.providerCostEur).toBe(0.92);
+        expect(priced.infraCostEur).toBe(0.046);
+        expect(priced.platformMarkupEur).toBe(0.0966);
+        expect(priced.totalEur).toBe(1.0626);
+    });
+
+    it("setRates() makes a rate change apply to the next call at once", () => {
+        const { service } = createService(null);
+        service.setRates({ ...LIVE_RATES, usdToEurRate: 0.5, platformMarkupPct: 0, infraCostPct: 0 } as any);
+
+        const priced = service.price({ userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT, providerCostUsd: 2 });
+        expect(priced.totalEur).toBe(1);
     });
 });

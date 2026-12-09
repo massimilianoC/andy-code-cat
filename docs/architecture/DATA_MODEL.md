@@ -36,7 +36,7 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | `work_sessions` | `MongoWorkSessionRepository` | work sessions that group model calls | `docs/specs/WORK_SESSION_TRACING_SPEC.md` |
 | `vibe_intakes` | `MongoVibeIntakeRepository` | Vibe entries and their classification | `docs/specs/GUIDED_MODE_PREFILL_SPEC.md` |
 | `zero_effort_form_proposals` | `MongoZeroEffortFormProposalRepository` | Zero Effort guided forms | `docs/specs/GUIDED_MODE_PREFILL_SPEC.md` |
-| `background_runs` | `MongoBackgroundRunRepository` | the worker's queue: Vibe runs and workspace turns | `docs/specs/BACKGROUND_RUNS.md` |
+| `background_runs` | `MongoBackgroundRunRepository` | the worker's queue: Vibe runs and workspace turns; a kiosk editor's run keeps `origin` (kiosk, editor) | `docs/specs/BACKGROUND_RUNS.md` |
 | `worker_heartbeats` | `MongoWorkerHeartbeat` | one document: the background worker's last sign of life; the API refuses new runs while it is stale (90 s) | `docs/specs/BACKGROUND_RUNS.md` |
 | `wysiwyg_edit_sessions` | `MongoWysiwygEditSessionRepository` | visual edit sessions | `docs/specs/WYSIWYG_EDIT_MODE_SPEC.md` |
 | `llm_providers` | `MongoLlmCatalogRepository` | dispatchable providers and models | `docs/specs/SUPER_ADMIN_SPEC.md` |
@@ -65,7 +65,9 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | Collection | Repository | Holds | Reference |
 | --- | --- | --- | --- |
 | `form_submissions` | `MongoFormSubmissionRepository` | form submissions stored for the owner | `docs/specs/FORMS_CAPTURE.md` |
-| `leaderboard_scores` | `MongoLeaderboardRepository` | Arcade leaderboards | `docs/specs/ARCADE_SDK.md` |
+| `leaderboard_scores` | `MongoLeaderboardRepository` | Arcade leaderboards; a guest score from a kiosk also keeps `source` (kiosk id, salted IP hash) | `docs/specs/ARCADE_SDK.md`, `docs/specs/KIOSK_MODE.md` |
+| `kiosks` | `MongoKioskRepository` | kiosks: address (slug shared with published sites), shelf, guide, status | `docs/specs/KIOSK_MODE.md` |
+| `kiosk_editors` | `MongoKioskEditorRepository` | editors an owner granted, with monthly counts and usage | `docs/specs/KIOSK_MODE.md` |
 | `project_state` | `MongoArcadeStateRepository` | Arcade saves per player | `docs/specs/ARCADE_SDK.md` |
 | `project_capabilities` | `MongoRecordCollectionRepository` | record collection definitions | `docs/specs/PROJECT_DATA_STORE.md` |
 | `project_records` | `MongoProjectRecordRepository` | records (products, events, news…) | `docs/specs/PROJECT_DATA_STORE.md` |

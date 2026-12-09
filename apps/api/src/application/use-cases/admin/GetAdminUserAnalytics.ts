@@ -1,58 +1,63 @@
 /**
- * Superadmin → user → Analytics: what one account has spent and produced, aggregated across all
- * its projects. Read-only; values come from the prompt-execution journal, generated assets,
- * site deployments, background runs and form submissions.
+ * Superadmin → user → Analytics, and the user's own home dashboard (`/users/me/usage`): what one
+ * account has spent and produced, aggregated across all its projects. Read-only.
+ *
+ * Every cost and token figure comes from the cost ledger, the single source of truth for costs
+ * (COST_TRANSACTION_LEDGER_SPEC.md §0) — the same rows the Costs tab, the superadmin cost dashboard
+ * and the background-run cost cap read. The prompt-execution journal supplies activity only (how
+ * many generations ran or failed, and when); generated assets, site deployments, background runs
+ * and form submissions supply their counts.
  */
 import type { PromptExecutionLog, PromptExecutionUsageSummary } from "../../../domain/entities/PromptExecutionLog";
 import type { AssetGenerationUsageSummary, ProjectAsset } from "../../../domain/entities/ProjectAsset";
+import type { ICostTransactionRepository, LedgerCostBucket } from "../../../domain/repositories/ICostTransactionRepository";
 import type { ProjectRepository } from "../../../domain/repositories/ProjectRepository";
 import type { SiteDeploymentRepository } from "../../../domain/repositories/SiteDeploymentRepository";
 import type { UserRepository } from "../../../domain/repositories/UserRepository";
-import { buildAiUsageAnalytics, type AiUsageAnalyticsResult } from "../GetProjectAiAnalytics";
+import { buildAiUsageAnalytics, recentSourceIds, type AiUsageAnalyticsResult } from "../GetProjectAiAnalytics";
 
-/** Generation counts of one group (a project, a month, a time window). */
-export interface UserGenerationBucket {
-    /** Succeeded generations (the ones that are billed and counted in the totals). */
+/** Generation runs of one group, from the journal: what ran, not what it cost. */
+export interface UserRunBucket {
+    /** Succeeded generations. */
     runs: number;
     failedRuns: number;
-    totalCost: number;
-    totalTokens: number;
 }
 
-export interface UserGenerationActivity {
-    byProject: Array<UserGenerationBucket & { projectId: string; lastAt?: Date }>;
-    /** `month` is "YYYY-MM" (UTC), oldest first. */
-    byMonth: Array<UserGenerationBucket & { month: string }>;
+/** The journal's activity of one user. */
+export interface UserRunActivity {
+    byProject: Array<UserRunBucket & { projectId: string; lastAt?: Date }>;
+    /** `month` is "YYYY-MM" (UTC). */
+    byMonth: Array<UserRunBucket & { month: string }>;
     /** Days of the window that had activity ("YYYY-MM-DD", UTC). */
-    byDay?: Array<UserGenerationBucket & { day: string }>;
-    window: UserGenerationBucket;
+    byDay?: Array<UserRunBucket & { day: string }>;
+    window: UserRunBucket;
     failedRuns: number;
     firstAt?: Date;
     lastAt?: Date;
 }
 
+/** One group (a project, a month, a day, the window): runs from the journal, cost from the ledger. */
+export interface UserGenerationBucket extends UserRunBucket {
+    totalCost: number;
+    totalTokens: number;
+}
+
 /** The per-user reads this view needs; the Mongo repositories implement them. */
 export interface UserUsageSources {
     promptLogs: {
-        summarizeByUser(userId: string): Promise<PromptExecutionUsageSummary>;
+        summarizeByUser(userId: string): Promise<Pick<PromptExecutionUsageSummary, "runs">>;
         listRecentByUser(userId: string, limit: number): Promise<PromptExecutionLog[]>;
-        summarizeUserActivity(userId: string, windowStart: Date): Promise<UserGenerationActivity>;
+        summarizeUserActivity(userId: string, windowStart: Date): Promise<UserRunActivity>;
     };
     assets: {
-        summarizeGenerationByUser(userId: string): Promise<AssetGenerationUsageSummary>;
+        summarizeGenerationByUser(userId: string): Promise<Pick<AssetGenerationUsageSummary, "totalImages" | "queued" | "failed">>;
         listRecentGeneratedByUser(userId: string, limit: number): Promise<ProjectAsset[]>;
     };
-    /**
-     * Image cost per project from the cost ledger, which outlives a deleted project (its assets do
-     * not): the owner's per-project costs stay true after a deletion.
-     */
-    costLedger: { summarizeProjectsByUser(userId: string, resourceTypes?: readonly string[]): Promise<Record<string, number>> };
+    /** The ledger: totals, top models, spend by project / month / day, cost of each recent request. */
+    costLedger: Pick<ICostTransactionRepository, "usageSummary" | "activityByUser" | "costsForSources">;
     backgroundRuns: { countByStatusForUser(userId: string): Promise<Record<string, number>> };
     formSubmissions: { countByProjectForOwner(ownerUserId: string): Promise<Record<string, number>> };
 }
-
-/** The ledger resource types counted as image costs. */
-const IMAGE_COST_TYPES = ["image.gen", "image.prompt_opt", "image.suggest"] as const;
 
 export const USER_ANALYTICS_WINDOW_DAYS = 30;
 
@@ -75,6 +80,7 @@ export interface AdminUserAnalyticsResult extends AiUsageAnalyticsResult {
             projectName?: string;
             /** The owner deleted the project: its costs stay. */
             deleted?: boolean;
+            /** Image and video generation (ledger). */
             imageCost: number;
             live: boolean;
             formSubmissions: number;
@@ -87,6 +93,30 @@ export interface AdminUserAnalyticsResult extends AiUsageAnalyticsResult {
         formSubmissions: number;
         backgroundRuns: Record<string, number>;
     };
+}
+
+const NO_RUNS: UserRunBucket = { runs: 0, failedRuns: 0 };
+const NO_COST: LedgerCostBucket = { totalEur: 0, totalTokens: 0, txCount: 0 };
+
+function merge(runs: UserRunBucket | undefined, cost: LedgerCostBucket | undefined): UserGenerationBucket {
+    return {
+        runs: (runs ?? NO_RUNS).runs,
+        failedRuns: (runs ?? NO_RUNS).failedRuns,
+        totalCost: (cost ?? NO_COST).totalEur,
+        totalTokens: (cost ?? NO_COST).totalTokens,
+    };
+}
+
+/** Joins journal runs and ledger costs on a key (a month, a day): every key either side has. */
+function mergeBy<K extends string>(
+    key: K,
+    runs: Array<UserRunBucket & Record<K, string>>,
+    costs: Array<LedgerCostBucket & Record<K, string>>,
+): Array<UserGenerationBucket & Record<K, string>> {
+    const runsByKey = new Map<string, UserRunBucket>(runs.map((row) => [row[key] as string, row]));
+    const costsByKey = new Map<string, LedgerCostBucket>(costs.map((row) => [row[key] as string, row]));
+    const keys: string[] = [...new Set([...runsByKey.keys(), ...costsByKey.keys()])].sort();
+    return keys.map((value) => ({ [key]: value, ...merge(runsByKey.get(value), costsByKey.get(value)) }) as UserGenerationBucket & Record<K, string>);
 }
 
 /** The window's days in order, each with its activity or zeros. */
@@ -119,51 +149,56 @@ export class GetAdminUserAnalytics {
         if (!user) throw Object.assign(new Error("User not found"), { statusCode: 404 });
 
         const windowStart = new Date(this.now().getTime() - USER_ANALYTICS_WINDOW_DAYS * 24 * 60 * 60 * 1000);
-        const [llmSummary, llmRecent, imageSummary, imageRecent, activity, imageCosts, runCounts, submissions, projects, live] =
+        const [llmSummary, llmRecent, imageSummary, imageRecent, runs, ledger, spend, runCounts, submissions, projects, live] =
             await Promise.all([
                 this.sources.promptLogs.summarizeByUser(userId),
                 this.sources.promptLogs.listRecentByUser(userId, 10),
                 this.sources.assets.summarizeGenerationByUser(userId),
                 this.sources.assets.listRecentGeneratedByUser(userId, 10),
                 this.sources.promptLogs.summarizeUserActivity(userId, windowStart),
-                this.sources.costLedger.summarizeProjectsByUser(userId, IMAGE_COST_TYPES),
+                this.sources.costLedger.usageSummary({ userId }, 10),
+                this.sources.costLedger.activityByUser(userId, windowStart),
                 this.sources.backgroundRuns.countByStatusForUser(userId),
                 this.sources.formSubmissions.countByProjectForOwner(userId),
                 // Deleted projects too: their costs stay the owner's and need a name.
                 this.projects.listForUser(userId, { includeDeleted: true }),
                 this.deployments.findActivesByUserId(userId),
             ]);
+        const recentCosts = await this.sources.costLedger.costsForSources(recentSourceIds(llmRecent, imageRecent));
 
-        const ai = buildAiUsageAnalytics({ llmSummary, llmRecent, imageSummary, imageRecent }, { recent: 15, topModels: 10 });
+        const ai = buildAiUsageAnalytics(
+            { llmSummary, llmRecent, imageSummary, imageRecent, ledger, recentCosts },
+            { recent: 15, topModels: 10 },
+        );
         const names = new Map(projects.map((project) => [project.id, project.name]));
         const deleted = new Set(projects.filter((project) => project.deletedAt).map((project) => project.id));
         const liveOwned = projects.filter((project) => !project.deletedAt);
         const liveProjects = new Set(live.map((deployment) => deployment.projectId));
 
-        // Every project that has generations, image costs or submissions, plus every owned project.
+        // Every project that has generations, costs or submissions, plus every owned project.
         const projectIds = new Set<string>([
-            ...activity.byProject.map((row) => row.projectId),
-            ...Object.keys(imageCosts),
+            ...runs.byProject.map((row) => row.projectId),
+            ...spend.byProject.map((row) => row.projectId),
             ...Object.keys(submissions),
             ...liveOwned.map((project) => project.id),
         ]);
-        const generation = new Map(activity.byProject.map((row) => [row.projectId, row]));
+        const runsByProject = new Map(runs.byProject.map((row) => [row.projectId, row]));
+        const spendByProject = new Map(spend.byProject.map((row) => [row.projectId, row]));
         const byProject = [...projectIds].map((projectId) => {
-            const row = generation.get(projectId);
-            const imageCost = imageCosts[projectId] ?? 0;
-            const llmCost = row?.totalCost ?? 0;
+            const ran = runsByProject.get(projectId);
+            const spent = spendByProject.get(projectId);
+            const lastAt = [ran?.lastAt, spent?.lastAt]
+                .filter((value): value is Date => value instanceof Date)
+                .sort((a, b) => b.getTime() - a.getTime())[0];
             return {
                 projectId,
                 projectName: names.get(projectId),
                 ...(deleted.has(projectId) ? { deleted: true } : {}),
-                runs: row?.runs ?? 0,
-                failedRuns: row?.failedRuns ?? 0,
-                totalTokens: row?.totalTokens ?? 0,
-                imageCost,
-                totalCost: Number((llmCost + imageCost).toFixed(6)),
+                ...merge(ran, spent),
+                imageCost: spent?.mediaEur ?? 0,
                 live: liveProjects.has(projectId),
                 formSubmissions: submissions[projectId] ?? 0,
-                lastAt: row?.lastAt?.toISOString(),
+                lastAt: lastAt?.toISOString(),
             };
         }).sort((a, b) => b.totalCost - a.totalCost || b.runs - a.runs);
 
@@ -173,13 +208,13 @@ export class GetAdminUserAnalytics {
             tokensConsumedLifetime: user.tokensConsumedLifetime ?? 0,
             ...ai,
             activity: {
-                firstAt: activity.firstAt?.toISOString(),
-                lastAt: activity.lastAt?.toISOString(),
-                failedRuns: activity.failedRuns,
+                firstAt: runs.firstAt?.toISOString(),
+                lastAt: runs.lastAt?.toISOString(),
+                failedRuns: runs.failedRuns,
                 windowDays: USER_ANALYTICS_WINDOW_DAYS,
-                window: activity.window,
-                byMonth: activity.byMonth,
-                byDay: fillDays(activity.byDay ?? [], windowStart, USER_ANALYTICS_WINDOW_DAYS),
+                window: merge(runs.window, spend.window),
+                byMonth: mergeBy("month", runs.byMonth, spend.byMonth),
+                byDay: fillDays(mergeBy("day", runs.byDay ?? [], spend.byDay), windowStart, USER_ANALYTICS_WINDOW_DAYS),
                 byProject,
             },
             counts: {

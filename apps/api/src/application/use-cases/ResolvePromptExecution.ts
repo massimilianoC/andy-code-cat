@@ -22,6 +22,7 @@ import type { ResolveBrandContext } from "./ResolveBrandContext";
 import { ResolveBrandDocumentContext, BRAND_DOC_WAIT_FOR_PENDING_MS } from "./ResolveBrandDocumentContext";
 import { buildStyleContextBlock } from "../llm/styleContextBuilder";
 import { ResolveGuideContext } from "../guide/ResolveGuideContext";
+import { buildWebReferenceContext } from "../webReference/ResolveWebReferenceContext";
 import { buildAccessibilityLayer } from "../llm/accessibilityLayer";
 import { companionSupportedFor, resolveAccessibilityPlatform } from "../accessibility/accessibilitySettings";
 import { resolveAccessibilitySwitches } from "@andy-code-cat/contracts";
@@ -61,6 +62,9 @@ export type LlmRuntimeContext = {
      * artifact's own row silent about the documents that shaped it.
      */
     contextAssetIds: string[];
+    /** Whether the project moodboard / the user's style profile fed Layer C of this prompt. */
+    usedMoodboard?: boolean;
+    usedUserProfile?: boolean;
     providerCatalog: {
         provider: string;
         baseUrl: string;
@@ -163,7 +167,10 @@ export class ResolvePromptExecution {
         const guide = await new ResolveGuideContext(this.projectRepository, this.moodboardRepository)
             .execute({ userId: input.userId, project: project ?? null })
             .catch(() => null);
-        const styleBlock = [buildStyleContextBlock(userProfile, moodboard, { userMessage: input.userMessage }), guide?.block ?? ""]
+        const userStyleLayer = buildStyleContextBlock(userProfile, moodboard, { userMessage: input.userMessage });
+        // Then the pages the project's links gave (STYLE_FROM_URL.md §8): stored, never fetched here.
+        const webReferences = buildWebReferenceContext(projectAssets, input.projectId).block;
+        const styleBlock = [userStyleLayer, guide?.block ?? "", webReferences]
             .filter(Boolean)
             .join("\n\n");
         const presetLayer = buildPresetLayerFromPreset(preset ?? undefined);
@@ -465,6 +472,10 @@ export class ResolvePromptExecution {
             systemPrompt,
             promptLayers: composedLayers.layers,
             contextAssetIds: projectLayerD.assets.map((asset) => asset.id).filter(Boolean),
+            // What shaped Layer C, for the journal: the input existed and the style layer was
+            // actually emitted from it. The generate path journalled `false` for both always.
+            usedMoodboard: Boolean(moodboard) && userStyleLayer.length > 0,
+            usedUserProfile: Boolean(userProfile) && userStyleLayer.length > 0,
         };
     }
 }

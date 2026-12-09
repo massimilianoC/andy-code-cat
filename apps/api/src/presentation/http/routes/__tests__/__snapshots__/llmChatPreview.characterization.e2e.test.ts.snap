@@ -3,10 +3,10 @@
 exports[`chat-preview generation core — characterisation > non-stream: an unparseable reply is a parse failure, not an artifact 1`] = `
 {
   "costEstimate": {
-    "amount": 0.0075,
+    "amount": 0.008663,
     "breakdown": {
       "imageCost": 0,
-      "tokenCost": 0.0075,
+      "tokenCost": 0.008663,
       "videoCost": 0,
     },
     "currency": "EUR",
@@ -885,10 +885,10 @@ Prossimi passi:
 exports[`chat-preview generation core — characterisation > non-stream: result, journal row, cost ledger and execution log 1`] = `
 {
   "costEstimate": {
-    "amount": 0.0075,
+    "amount": 0.008663,
     "breakdown": {
       "imageCost": 0,
-      "tokenCost": 0.0075,
+      "tokenCost": 0.008663,
       "videoCost": 0,
     },
     "currency": "EUR",
@@ -1773,10 +1773,10 @@ exports[`chat-preview generation core — characterisation > stream: SSE sequenc
 exports[`chat-preview generation core — characterisation > stream: SSE sequence thinking → answer → done, same result as the single call 2`] = `
 {
   "costEstimate": {
-    "amount": 0.0075,
+    "amount": 0.008663,
     "breakdown": {
       "imageCost": 0,
-      "tokenCost": 0.0075,
+      "tokenCost": 0.008663,
       "videoCost": 0,
     },
     "currency": "EUR",

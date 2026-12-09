@@ -1,0 +1,24 @@
+# LOCAL DEV ONLY — opt-in override for trying "copia questo stile" (web references) on localhost.
+#
+# The web-reference capture refuses to start Chrome as root (it would need --no-sandbox), and the dev
+# api and worker run as root, so on localhost every link comes back "non leggibile". This override
+# runs those two services as the image's non-root user (`node`, uid 1000), so Chrome starts WITH its
+# sandbox. Chrome's sandbox needs user namespaces, which Docker's default seccomp profile blocks for
+# a process without CAP_SYS_ADMIN: the two services run without the seccomp filter instead (no added
+# capability). The root refusal in the code is unchanged.
+#
+# Use (recreates only api and worker; MongoDB and its data are untouched):
+#   npm run local:dev:webcapture
+# Back to the default dev stack:
+#   npm run local:dev:restart:api && docker compose up -d --no-deps worker
+#
+# Never use this file with docker-compose.deploy.yml. See docs/specs/WEB_REFERENCE_MODULE.md §8.
+services:
+  api:
+    user: "node"
+    security_opt:
+      - seccomp=unconfined
+  worker:
+    user: "node"
+    security_opt:
+      - seccomp=unconfined

@@ -20,6 +20,7 @@ import { MongoPlatformConfigRepository } from "./infra/repositories/MongoPlatfor
 import { SystemNotifier } from "./application/services/SystemNotifier";
 import { MongoSystemNotificationRepository } from "./infra/repositories/MongoSystemNotificationRepository";
 import { installProcessSafetyNet } from "./composition/processSafetyNet";
+import { CostTransactionService } from "./application/cost/CostTransactionService";
 import { composeEmailDrainer } from "./composition/composeEmail";
 import { MongoWorkerHeartbeat } from "./infra/repositories/MongoWorkerHeartbeat";
 
@@ -37,6 +38,8 @@ async function main(): Promise<void> {
     await getDb();
     const repository = new MongoBackgroundRunRepository();
     await repository.ensureIndexes();
+    // Runs price their calls with the one rate table from the first call on.
+    await CostTransactionService.instance.warmRates();
 
     const workerId = `${hostname()}-${randomUUID().slice(0, 8)}`;
     // Pool and cost ceiling are read from PlatformConfig at every use (superadmin → Background runs).

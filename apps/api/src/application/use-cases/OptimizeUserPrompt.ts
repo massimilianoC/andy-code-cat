@@ -10,9 +10,10 @@ import type { UserRepository } from "../../domain/repositories/UserRepository";
 import type { PromptExecutionLogRepository } from "../../domain/repositories/PromptExecutionLogRepository";
 import type { GetLlmCatalog } from "./GetLlmCatalog";
 import type { IFileStorage } from "../../infra/storage/IFileStorage";
-import { estimateCost, type CostEstimate } from "../llm/costPolicy";
-import { getSiliconFlowPrice } from "../llm/siliconflowPricing";
+import type { CostEstimate } from "../../domain/entities/Conversation";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
+import { resolveProviderAuthHeader } from "../llm/providerAuth";
+import { llmCallCost } from "../cost/resolveLlmCallCost";
 import { env } from "../../config";
 import { buildOptimizeUserPromptRequest } from "../prompting/optimizeUserPromptInstruction";
 import { buildProjectKnowledgeLayer } from "../llm/systemPromptLayers";
@@ -23,7 +24,7 @@ import {
     resolvePromptTaskSettingFromConfig,
     type PromptTaskSetting,
 } from "../../domain/entities/PlatformConfig";
-import { CostTransactionService } from "../cost/CostTransactionService";
+import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import { resolveModelSelection, type ResolveModelSelectionInput } from "../llm/modelSelection";
 import { observeModelSelectionShadow } from "../llm/modelSelectionShadow";
@@ -103,13 +104,6 @@ type PreparedExecutionContext = {
     effectiveTaskKey: string;
 };
 
-function resolveAuthHeader(providerKey: string, authType?: "api-key" | "bearer" | "none") {
-    if (authType === "none") return undefined;
-    const key = env.providerApiKeys[providerKey];
-    if (!key) return undefined;
-    return (authType ?? "bearer") === "api-key" ? key : `Bearer ${key}`;
-}
-
 /**
  * When strict dispatch (I13/I14) throws before a `PreparedExecutionContext` exists (blocked or
  * catalog-mismatch), `persistFailureLog` would otherwise fall back to the hardcoded
@@ -162,30 +156,38 @@ export class OptimizeUserPrompt {
         };
     }
 
-    private computeProviderCostUsd(input: {
-        provider: string;
-        modelId: string;
-        usage: OptimizerUsage;
-        rawProviderCost?: unknown;
-    }) {
-        let providerCostUsd: number | undefined = undefined;
-        if (typeof input.rawProviderCost === "number") {
-            providerCostUsd = input.rawProviderCost;
-        } else if (typeof input.rawProviderCost === "string") {
-            const parsed = parseFloat(input.rawProviderCost);
-            if (!Number.isNaN(parsed)) providerCostUsd = parsed;
-        }
-
-        if (providerCostUsd === undefined && input.provider === "siliconflow") {
-            const sfPrice = getSiliconFlowPrice(input.modelId);
-            if (sfPrice && sfPrice.priceUnit === "per_m_tokens") {
-                providerCostUsd =
-                    (input.usage.promptTokens / 1_000_000) * sfPrice.input +
-                    (input.usage.completionTokens / 1_000_000) * sfPrice.output;
-            }
-        }
-
-        return providerCostUsd;
+    /**
+     * Journalled before dispatch (PP-027): the row exists before the provider is called, so a call
+     * that never comes back is still on record. Failing to journal does not block the optimisation.
+     */
+    private async openJournal(request: {
+        projectId: string;
+        userId: string;
+        rawPrompt: string;
+        conversationId?: string;
+        sessionId?: string;
+    }, context: PreparedExecutionContext): Promise<string | null> {
+        return this.promptExecutionLogRepository.createPending({
+            taskKey: context.effectiveTaskKey,
+            projectId: request.projectId,
+            userId: request.userId,
+            conversationId: request.conversationId,
+            sessionId: request.sessionId,
+            endpoint: `${context.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`,
+            provider: context.providerCatalog.provider,
+            model: context.modelId,
+            inputPrompt: request.rawPrompt,
+            renderedSystemPrompt: context.systemPrompt,
+            renderedUserPrompt: context.userPrompt,
+            contextMeta: {
+                projectPresetId: context.project.presetId,
+                projectType: context.preset?.labelEn ?? context.project.presetId,
+                detectedDomain: [context.project.name].filter(Boolean),
+                assetIds: context.selectedAssets.map((asset) => asset.id),
+                usedMoodboard: context.usedMoodboard,
+                usedUserProfile: context.usedUserProfile,
+            },
+        }).then((log) => log.id).catch(() => null);
     }
 
     private buildResult(input: {
@@ -199,7 +201,7 @@ export class OptimizeUserPrompt {
         finishReason?: string;
         truncated?: boolean;
         usage?: OptimizerUsage;
-        providerCostUsd?: number;
+        costEstimate?: CostEstimate;
         skipped?: boolean;
     }): OptimizePromptResponse {
         const usage = input.usage ?? estimateTokens({ messages: input.context.messages, outputText: input.optimizedPrompt });
@@ -209,18 +211,7 @@ export class OptimizeUserPrompt {
             provider: input.context.providerCatalog.provider,
             model: input.context.modelId,
             usage,
-            costEstimate: input.skipped
-                ? undefined
-                : estimateCost(
-                    { capability: "chat", tokenUsage: usage, providerCostUsd: input.providerCostUsd },
-                    {
-                        textEurPer1kTokens: env.COST_POLICY_TEXT_EUR_PER_1K_TOKENS,
-                        imageEurPerAsset: env.COST_POLICY_IMAGE_EUR_PER_ASSET,
-                        videoEurPerAsset: env.COST_POLICY_VIDEO_EUR_PER_ASSET,
-                        usdToEurRate: env.COST_POLICY_USD_TO_EUR_RATE,
-                        providerMarkupFactor: env.COST_POLICY_PROVIDER_MARKUP_FACTOR,
-                    },
-                ),
+            costEstimate: input.skipped ? undefined : input.costEstimate,
             durationMs: Date.now() - input.startedAt,
             skipped: input.skipped ?? false,
             rawResponse: input.rawResponse ?? input.optimizedPrompt,
@@ -230,7 +221,11 @@ export class OptimizeUserPrompt {
         };
     }
 
-    private async persistSuccessLog(input: {
+    /**
+     * The provider answered: one ledger row, priced once, and the journal completed with the same
+     * figure. Returns the result carrying that figure.
+     */
+    private async persistSuccess(input: {
         request: {
             projectId: string;
             userId: string;
@@ -240,62 +235,49 @@ export class OptimizeUserPrompt {
         };
         context: PreparedExecutionContext;
         result: OptimizePromptResponse;
-    }) {
-        const { request, context, result } = input;
-        if (result.usage) {
-            this.userRepository.incrementTokensConsumed(request.userId, result.usage.totalTokens).catch(() => { });
-        }
+        providerUsage?: unknown;
+        pendingLogId: string | null;
+    }): Promise<OptimizePromptResponse> {
+        const { request, context, pendingLogId } = input;
+        const usage = input.result.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+        this.userRepository.incrementTokensConsumed(request.userId, usage.totalTokens).catch(() => { });
 
-        await this.promptExecutionLogRepository.create({
-            taskKey: context.effectiveTaskKey,
-            projectId: request.projectId,
+        const priced = CostTransactionService.instance.record({
             userId: request.userId,
-            conversationId: request.conversationId,
-            sessionId: request.sessionId,
-            provider: result.provider,
-            model: result.model,
-            inputPrompt: request.rawPrompt,
-            optimizedPrompt: result.optimizedPrompt,
-            renderedSystemPrompt: context.systemPrompt,
-            renderedUserPrompt: context.userPrompt,
-            contextMeta: {
-                projectPresetId: context.project.presetId,
-                projectType: context.preset?.labelEn ?? context.project.presetId,
-                detectedDomain: [context.project.name].filter(Boolean),
-                assetIds: context.selectedAssets.map((asset) => asset.id),
-                usedMoodboard: context.usedMoodboard,
-                usedUserProfile: context.usedUserProfile,
+            projectId: request.projectId,
+            resourceType: ResourceType.LLM_PROMPT_OPT,
+            resourceSubtype: input.result.model,
+            ...llmCallCost({
+                provider: context.providerCatalog.provider,
+                modelId: context.modelId,
+                providerUsage: input.providerUsage,
+                usage,
+            }),
+            sourceRef: {
+                conversationId: request.conversationId,
+                sessionId: request.sessionId,
+                ...(pendingLogId ? { promptExecutionLogId: pendingLogId } : {}),
             },
-            usage: result.usage,
-            costEstimate: result.costEstimate,
-            status: "succeeded",
-            durationMs: result.durationMs,
+            meta: {
+                taskKey: context.effectiveTaskKey,
+                provider: input.result.provider,
+                model: input.result.model,
+            },
         });
+        const result: OptimizePromptResponse = { ...input.result, costEstimate: costEstimateOf(priced) };
 
-        // Cost ledger (fire-and-forget)
-        if (result.usage && !result.skipped) {
-            CostTransactionService.instance.record({
-                userId: request.userId,
-                projectId: request.projectId,
-                resourceType: ResourceType.LLM_PROMPT_OPT,
-                resourceSubtype: result.model,
-                precomputedTotalEur: result.costEstimate?.amount,
-                units: {
-                    promptTokens: result.usage.promptTokens,
-                    completionTokens: result.usage.completionTokens,
-                    totalTokens: result.usage.totalTokens,
-                },
-                sourceRef: {
-                    conversationId: request.conversationId,
-                    sessionId: request.sessionId,
-                },
-                meta: {
-                    taskKey: context.effectiveTaskKey,
-                    provider: result.provider,
-                    model: result.model,
-                },
+        if (pendingLogId) {
+            await this.promptExecutionLogRepository.complete(pendingLogId, {
+                status: "succeeded",
+                usage: result.usage,
+                costEstimate: result.costEstimate,
+                optimizedPrompt: result.optimizedPrompt,
+                durationMs: result.durationMs,
+                finishReason: result.finishReason,
+                rawResponse: result.rawResponse,
             });
         }
+        return result;
     }
 
     private async persistFailureLog(input: {
@@ -311,8 +293,18 @@ export class OptimizeUserPrompt {
         context?: PreparedExecutionContext;
         error: unknown;
         startedAt: number;
+        pendingLogId?: string | null;
     }) {
         const { request, context, error, startedAt } = input;
+        if (input.pendingLogId) {
+            await this.promptExecutionLogRepository.complete(input.pendingLogId, {
+                status: "failed",
+                errorMessage: error instanceof Error ? error.message : "Prompt optimization failed",
+                durationMs: Date.now() - startedAt,
+            });
+            return;
+        }
+        // Refused before any call was dispatched (no project, no key, a strict-dispatch refusal).
         await this.promptExecutionLogRepository.create({
             taskKey: context?.effectiveTaskKey ?? TASK_KEY,
             projectId: request.projectId,
@@ -580,7 +572,7 @@ export class OptimizeUserPrompt {
             };
         }
 
-        const authHeader = resolveAuthHeader(providerCatalog.provider, providerCatalog.authType);
+        const authHeader = resolveProviderAuthHeader(providerCatalog.provider, providerCatalog.authType);
         if (!authHeader && providerCatalog.authType !== "none") {
             throw new Error(`Missing API key for provider ${providerCatalog.provider}`);
         }
@@ -619,6 +611,7 @@ export class OptimizeUserPrompt {
     }): Promise<OptimizePromptResponse> {
         const startedAt = Date.now();
         let preparedContext: PreparedExecutionContext | undefined;
+        let pendingLogId: string | null = null;
 
         try {
             const prepared = await this.prepareExecutionContext(input);
@@ -630,6 +623,7 @@ export class OptimizeUserPrompt {
             }
 
             preparedContext = prepared.context;
+            pendingLogId = await this.openJournal(input, preparedContext);
             const response = await fetch(`${preparedContext.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`, {
                 method: "POST",
                 headers: {
@@ -667,13 +661,6 @@ export class OptimizeUserPrompt {
                 }
                 : estimateTokens({ messages: preparedContext.messages, outputText: optimizedPrompt });
 
-            const providerCostUsd = this.computeProviderCostUsd({
-                provider: preparedContext.providerCatalog.provider,
-                modelId: preparedContext.modelId,
-                usage,
-                rawProviderCost: payload?.usage?.cost,
-            });
-
             const result = this.buildResult({
                 startedAt,
                 request: input,
@@ -683,17 +670,16 @@ export class OptimizeUserPrompt {
                 finishReason: finishReasonRaw,
                 truncated,
                 usage,
-                providerCostUsd,
             });
 
-            await this.persistSuccessLog({ request: input, context: preparedContext, result });
-            return result;
+            return await this.persistSuccess({ request: input, context: preparedContext, result, providerUsage: payload?.usage, pendingLogId });
         } catch (error) {
             await this.persistFailureLog({
                 request: { ...input, ...extractLockedModelFields(error) },
                 context: preparedContext,
                 error,
                 startedAt,
+                pendingLogId,
             });
             throw error;
         }
@@ -717,6 +703,7 @@ export class OptimizeUserPrompt {
     }): Promise<OptimizePromptResponse> {
         const startedAt = Date.now();
         let preparedContext: PreparedExecutionContext | undefined;
+        let pendingLogId: string | null = null;
 
         try {
             const prepared = await this.prepareExecutionContext(input);
@@ -728,6 +715,7 @@ export class OptimizeUserPrompt {
             }
 
             preparedContext = prepared.context;
+            pendingLogId = await this.openJournal(input, preparedContext);
             const response = await fetch(`${preparedContext.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`, {
                 method: "POST",
                 headers: {
@@ -755,7 +743,7 @@ export class OptimizeUserPrompt {
             let reasoningReply = "";
             let finishReason: string | undefined;
             let usage: OptimizerUsage | undefined;
-            let providerCostUsd: number | undefined;
+            let providerUsage: unknown;
 
             while (true) {
                 const { done, value } = await reader.read();
@@ -816,12 +804,7 @@ export class OptimizeUserPrompt {
                                 completionTokens: Number(payload.usage.completion_tokens ?? 0),
                                 totalTokens: Number(payload.usage.total_tokens ?? 0),
                             };
-                            providerCostUsd = this.computeProviderCostUsd({
-                                provider: preparedContext.providerCatalog.provider,
-                                modelId: preparedContext.modelId,
-                                usage,
-                                rawProviderCost: payload.usage.cost,
-                            });
+                            providerUsage = payload.usage;
                         }
                     } catch {
                         // Ignore malformed chunk.
@@ -842,17 +825,16 @@ export class OptimizeUserPrompt {
                 finishReason: streamFinishReason,
                 truncated: streamTruncated,
                 usage,
-                providerCostUsd,
             });
 
-            await this.persistSuccessLog({ request: input, context: preparedContext, result });
-            return result;
+            return await this.persistSuccess({ request: input, context: preparedContext, result, providerUsage, pendingLogId });
         } catch (error) {
             await this.persistFailureLog({
                 request: { ...input, ...extractLockedModelFields(error) },
                 context: preparedContext,
                 error,
                 startedAt,
+                pendingLogId,
             });
             throw error;
         }

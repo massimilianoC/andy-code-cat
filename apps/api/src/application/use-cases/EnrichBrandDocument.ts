@@ -64,13 +64,15 @@ class CaptureAssetRepository implements ProjectAssetRepository {
     totalProjectSize(): never { return this.unsupported(); }
     countByProject(): never { return this.unsupported(); }
     summarizeGenerationByProject(): never { return this.unsupported(); }
-    summarizeGenerationCostsByUser(): never { return this.unsupported(); }
     listRecentGeneratedByProject(): never { return this.unsupported(); }
     summarizeGenerationAll(): never { return this.unsupported(); }
     listRecentGeneratedAll(): never { return this.unsupported(); }
     listOwnedByProject(): never { return this.unsupported(); }
     deleteByProject(): never { return this.unsupported(); }
     deleteByUser(): never { return this.unsupported(); }
+    saveWebReference(): never { return this.unsupported(); }
+    findLatestWebReading(): never { return this.unsupported(); }
+    countWebReadingsSince(): never { return this.unsupported(); }
 }
 
 /**

@@ -4,12 +4,12 @@ import { guidedLaunchSchema, isGenericProjectName } from "@andy-code-cat/contrac
 import { resolvePromptTaskSettingFromConfig } from "../../domain/entities/PlatformConfig";
 import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
 import type { GetLlmCatalog } from "./GetLlmCatalog";
-import { CostTransactionService } from "../cost/CostTransactionService";
+import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
 import type { PromptExecutionLogRepository } from "../../domain/repositories/PromptExecutionLogRepository";
 import { ResourceType } from "../../domain/entities/CostTransaction";
-import { estimateCost } from "../llm/costPolicy";
-import { getSiliconFlowPrice } from "../llm/siliconflowPricing";
+import { llmCallCost } from "../cost/resolveLlmCallCost";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
+import { resolveProviderAuthHeader } from "../llm/providerAuth";
 import { env } from "../../config";
 import { PRESET_MAP, PRESET_CATALOG } from "../../domain/entities/ProjectPreset";
 import { buildCanonicalPresetSelectionRules } from "../prompting/vibePresetCatalog";
@@ -115,15 +115,6 @@ function defaultDraft(prompt: string, outputLanguage = "en", presetId = "neutral
         sourceRequest: prompt.trim().slice(0, 4000),
         outputLanguage,
     };
-}
-
-// ── Auth helper ───────────────────────────────────────────────────────────────
-
-function resolveAuthHeader(providerKey: string, authType?: "api-key" | "bearer" | "none"): string | undefined {
-    if (authType === "none") return undefined;
-    const key = env.providerApiKeys[providerKey];
-    if (!key) return undefined;
-    return (authType ?? "bearer") === "api-key" ? key : `Bearer ${key}`;
 }
 
 // ── Prompts ───────────────────────────────────────────────────────────────────
@@ -547,6 +538,11 @@ export interface VibePrefillInput {
      * "always my mascot" holds from the first title and story.
      */
     guidelines?: string;
+    /**
+     * The STYLE REFERENCE block of the prompt's links (ResolveWebReferenceContext), the same text the
+     * generation's style block carries. The brief only; the proposal sends no context layers.
+     */
+    webReferences?: string;
 }
 
 /** System prompt of the "proposal" variant: the fields the Arcade's proposal shows, nothing more. */
@@ -724,7 +720,7 @@ export class VibePrefill {
         const providerCatalog = decision.providerCatalog;
         const modelId = decision.effective.model;
 
-        const authHeader = resolveAuthHeader(providerCatalog.provider, providerCatalog.authType);
+        const authHeader = resolveProviderAuthHeader(providerCatalog.provider, providerCatalog.authType);
         if (!authHeader && providerCatalog.authType !== "none") {
             return this.fallback({
                 prompt: input.prompt,
@@ -764,6 +760,7 @@ export class VibePrefill {
                     ? `${basePrompt}\n\n${contextLayers.join("\n\n")}`
                     : basePrompt,
             guidelines ?? "",
+            proposal ? "" : input.webReferences?.trim() ?? "",
         ].filter(Boolean).join("\n\n");
 
         // Bound the provider fetch — without this a stalled provider hangs the request
@@ -903,26 +900,37 @@ export class VibePrefill {
                 const completionTokens = Number(usage?.completion_tokens ?? 0);
                 const totalTokens = Number(usage?.total_tokens ?? (promptTokens + completionTokens));
 
-                let providerCostUsd: number | undefined;
-                if (providerCatalog.provider === "siliconflow") {
-                    const sfPrice = getSiliconFlowPrice(modelId);
-                    if (sfPrice && sfPrice.priceUnit === "per_m_tokens") {
-                        providerCostUsd =
-                            (promptTokens / 1_000_000) * sfPrice.input +
-                            (completionTokens / 1_000_000) * sfPrice.output;
-                    }
-                }
-
-                const costEstimate = estimateCost(
-                    { capability: "chat", tokenUsage: { promptTokens, completionTokens, totalTokens }, providerCostUsd },
-                    {
-                        textEurPer1kTokens: env.COST_POLICY_TEXT_EUR_PER_1K_TOKENS,
-                        imageEurPerAsset: env.COST_POLICY_IMAGE_EUR_PER_ASSET,
-                        videoEurPerAsset: env.COST_POLICY_VIDEO_EUR_PER_ASSET,
-                        usdToEurRate: env.COST_POLICY_USD_TO_EUR_RATE,
-                        providerMarkupFactor: env.COST_POLICY_PROVIDER_MARKUP_FACTOR,
+                // One ledger row, priced once: the provider's own figure (OpenRouter `usage.cost`)
+                // or the price table — this flow used to read only the SiliconFlow table, so
+                // OpenRouter calls were billed at the flat rate. The journal shows the same figure.
+                const priced = CostTransactionService.instance.record({
+                    userId: input.userId,
+                    projectId: input.projectId,
+                    resourceType: ResourceType.LLM_BACKGROUND,
+                    sourceRef: { workSessionId: input.workSessionId, promptExecutionLogId: pendingLogId ?? undefined },
+                    resourceSubtype: modelId,
+                    ...llmCallCost({
+                        provider: providerCatalog.provider,
+                        modelId,
+                        providerUsage: usage,
+                        usage: { promptTokens, completionTokens, totalTokens },
+                    }),
+                    meta: {
+                        taskKey: TASK_KEY,
+                        provider: providerCatalog.provider,
+                        model: modelId,
+                        finishReason,
+                        filledOptionalFields,
+                        // Without this the cost record shows 6,000 completion tokens for a
+                        // five-field brief and no way to tell that thinking ate the budget.
+                        reasoningTokens: Number(
+                            (usage as { completion_tokens_details?: { reasoning_tokens?: number } } | undefined)
+                                ?.completion_tokens_details?.reasoning_tokens ?? 0,
+                        ),
+                        maxCompletionTokens: zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
                     },
-                );
+                });
+                const costEstimate = costEstimateOf(priced);
 
                 if (pendingLogId) {
                     // The brief this call returns is what the whole downstream generation is built
@@ -945,29 +953,6 @@ export class VibePrefill {
                             : undefined,
                     }).catch(() => undefined);
                 }
-
-                CostTransactionService.instance.record({
-                    userId: input.userId,
-                    projectId: input.projectId,
-                    resourceType: ResourceType.LLM_BACKGROUND,
-                    sourceRef: { workSessionId: input.workSessionId, promptExecutionLogId: pendingLogId ?? undefined },
-                    resourceSubtype: modelId,
-                    precomputedTotalEur: costEstimate.amount,
-                    units: { promptTokens, completionTokens, totalTokens },
-                    meta: {
-                        taskKey: TASK_KEY,
-                        provider: providerCatalog.provider,
-                        finishReason,
-                        filledOptionalFields,
-                        // Without this the cost record shows 6,000 completion tokens for a
-                        // five-field brief and no way to tell that thinking ate the budget.
-                        reasoningTokens: Number(
-                            (usage as { completion_tokens_details?: { reasoning_tokens?: number } } | undefined)
-                                ?.completion_tokens_details?.reasoning_tokens ?? 0,
-                        ),
-                        maxCompletionTokens: zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
-                    },
-                });
             }
 
             // A partial brief must never leave here looking like a complete one. This bug has

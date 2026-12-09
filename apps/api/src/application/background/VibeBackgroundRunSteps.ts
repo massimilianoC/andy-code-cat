@@ -3,6 +3,7 @@
  * with the clicks taken out". Every step calls what the interactive path calls, in the same order
  * and with the same inputs a browser would send:
  *
+ *   reading_links → ReadProjectWebReferences     (POST /vibecore/read-links) — the prompt's links, read first
  *   classifying  → VibeClassifyStage            (POST /vibecore/classify)  + the preset the home applies
  *   briefing     → VibePrefillStage             (POST /vibecore/prefill)   + guidedIntakeFromDraft, auto-approved
  *   launching    → WorkspaceLaunchStage         (POST /pipeline/launch-workspace, optimizationPolicy "skip")
@@ -45,12 +46,14 @@ import { PROMPT_EXECUTION_IDEMPOTENCY_STALE_MS, type GenerateArtifact } from "..
 import type { ManageProject } from "../use-cases/ManageProject";
 import type { PublishProject } from "../use-cases/PublishProject";
 import type { VibeClassifyStage, VibePrefillStage, WorkspaceLaunchStage } from "../vibe/VibeEntryStages";
+import type { ReadProjectWebReferences } from "../webReference/ReadProjectWebReferences";
 import {
     BackgroundRunDeferred,
     BackgroundRunStepError,
     RunInterrupt,
     type BackgroundRunStepContext,
     type BackgroundRunSteps,
+    type RunCostLedger,
 } from "./BackgroundRunEngine";
 
 /** How often the streamed size of a generation is written to the run (the progress bar). */
@@ -75,6 +78,8 @@ export interface VibeBackgroundRunDependencies {
     generateArtifact: GenerateArtifact;
     snapshots: PreviewSnapshotRepository;
     journal: PromptExecutionLogRepository;
+    /** What the cost cap reads. */
+    costLedger: RunCostLedger;
     publishProject: PublishProject;
     deployments: SiteDeploymentRepository;
     /** The address a deployment is shown and shared at (PlatformConfig.publicSites). */
@@ -86,6 +91,8 @@ export interface VibeBackgroundRunDependencies {
     assets?: Pick<ProjectAssetRepository, "findById">;
     /** How long the brief waits for the attachments' analysis (default 120 s). */
     attachmentWaitMs?: number;
+    /** The prompt's links read as style references (STYLE_FROM_URL.md §8); absent: the step does nothing. */
+    webReferences?: Pick<ReadProjectWebReferences, "execute">;
 }
 
 /** Idempotency key of a run's generation: one per run, so a resumed worker never pays twice. */
@@ -152,6 +159,7 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
 
     async execute(step: BackgroundRunStep, ctx: BackgroundRunStepContext): Promise<Partial<BackgroundRunOutputs>> {
         switch (step) {
+            case "reading_links": return this.readLinks(ctx);
             case "classifying": return this.classify(ctx);
             case "briefing": return this.brief(ctx);
             case "launching": return this.launchWorkspace(ctx);
@@ -162,9 +170,11 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
     }
 
     async measureCostEur({ run }: BackgroundRunStepContext): Promise<number> {
-        // The run owns its project from creation, so the project's journal is the run's cost.
-        const summary = await this.deps.journal.summarizeByProject(run.projectId, run.userId);
-        return summary.totalCost;
+        // The run owns its project from creation, so the project's ledger rows are the run's cost:
+        // every call it made (classification, brief, generation, enrichment of its attachments),
+        // not only the journalled generations.
+        await this.deps.costLedger.flush();
+        return this.deps.costLedger.sumCost({ projectId: run.projectId, userId: run.userId });
     }
 
     async onFinished(run: BackgroundRun): Promise<void> {
@@ -204,6 +214,22 @@ export class VibeBackgroundRunSteps implements BackgroundRunSteps {
             });
         }
         return describe(ready);
+    }
+
+    // ── reading_links ──────────────────────────────────────────────────────
+
+    /**
+     * The prompt's links, read first and stored on the project's url_reference assets; the brief and
+     * every generation render them from there. A link that cannot be read never fails the run: its
+     * status and reason are stored and the brief says it was not available.
+     */
+    private async readLinks({ run, signal }: BackgroundRunStepContext): Promise<Partial<BackgroundRunOutputs>> {
+        if (!this.deps.webReferences) return {};
+        const result = await this.deps.webReferences.execute({ userId: run.userId, projectId: run.projectId, prompt: run.input.prompt, signal });
+        if (signal.aborted) {
+            throw signal.reason instanceof RunInterrupt ? signal.reason : new RunInterrupt("shutdown");
+        }
+        return result.references.length > 0 ? { webReferences: result } : {};
     }
 
     // ── classifying ────────────────────────────────────────────────────────

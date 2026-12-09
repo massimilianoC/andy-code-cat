@@ -1,0 +1,53 @@
+import type { KioskSkin, KioskStatus } from "@andy-code-cat/contracts";
+
+/**
+ * A kiosk (docs/specs/KIOSK_MODE.md §5): a shelf of the owner's published projects at `/k/{slug}`.
+ * Items belong to the owner; the shelf only names them. Guests see an item while its project has a
+ * live deployment, so publishing stays the one way something becomes public (§10.1).
+ */
+export interface Kiosk {
+    id: string;
+    ownerUserId: string;
+    /** Shares the published-site slug namespace (§10.3): never the slug of a live site. */
+    slug: string;
+    title: string;
+    /** Project ids, in shelf order. */
+    itemIds: string[];
+    /** The guide project items created here inherit from (§9.1); null for none. */
+    guideProjectId: string | null;
+    status: KioskStatus;
+    skin: KioskSkin;
+    brand: "owner";
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+/**
+ * An editor of one owner (§2, §10.2): may create and improve items in every kiosk of that owner,
+ * within monthly counts. Usage is reserved atomically before a run starts, so two concurrent
+ * requests cannot both take the last unit.
+ */
+export interface KioskEditorGrant {
+    ownerUserId: string;
+    editorUserId: string;
+    monthlyCreations: number;
+    monthlyImprovements: number;
+    /** Usage of `month` (UTC, "YYYY-MM"); another month reads as zero. */
+    usage: { month: string; creations: number; improvements: number };
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export type KioskRunKind = "creations" | "improvements";
+
+/** "YYYY-MM" of an instant, in UTC: the window of an editor's monthly counts. */
+export function kioskUsageMonth(at: Date): string {
+    return at.toISOString().slice(0, 7);
+}
+
+/** The usage of `month`: a grant last used in another month has used nothing in this one. */
+export function kioskUsageOf(grant: KioskEditorGrant, month: string): { creations: number; improvements: number } {
+    return grant.usage.month === month
+        ? { creations: grant.usage.creations, improvements: grant.usage.improvements }
+        : { creations: 0, improvements: 0 };
+}

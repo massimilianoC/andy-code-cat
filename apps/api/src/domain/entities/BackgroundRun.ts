@@ -2,8 +2,8 @@
  * BackgroundRun — one Vibe flow carried by the server for one user, in one project
  * (docs/specs/BACKGROUND_RUNS.md §3.2).
  *
- *   queued ─▶ classifying ─▶ briefing ─▶ launching ─▶ generating ─▶ snapshotting ─▶ publishing ─▶ done
- *      └──────────────┴────────────┴────────────┴─────────────┴──────────────┴──────────────┴─▶ failed | cancelled
+ *   queued ─▶ reading_links ─▶ classifying ─▶ briefing ─▶ launching ─▶ generating ─▶ snapshotting ─▶ publishing ─▶ done
+ *      └───────────────┴────────────────┴──────────────┴────────────┴─────────────┴──────────────┴──────────────┴─▶ failed | cancelled
  *
  * `status` always names the step that has NOT completed yet. Completing a step and entering the
  * next are one write, so a worker that dies at any point leaves a run whose status is exactly the
@@ -18,6 +18,7 @@ import {
     type BackgroundRunStep,
     type WorkspaceTurnRun,
     type LaunchWorkspacePipelineInput,
+    type WebReferenceOutcomeDto,
 } from "@andy-code-cat/contracts";
 
 export type { BackgroundRunKind, BackgroundRunStatus, BackgroundRunStep };
@@ -34,6 +35,11 @@ export interface BackgroundRunTransition {
 
 /** What each completed step left behind — the resume point of a restarted worker. */
 export interface BackgroundRunOutputs {
+    /** The prompt's links, read first (STYLE_FROM_URL.md §8); the readings live on the url_reference assets. */
+    webReferences?: {
+        references: WebReferenceOutcomeDto[];
+        ignoredUrls: string[];
+    };
     classification?: {
         templateId: string | null;
         formatHint: string | null;
@@ -116,10 +122,23 @@ export interface BackgroundRunError {
     details?: Record<string, unknown>;
 }
 
+/**
+ * Where a run was started from, when not by its owner in person: a kiosk editor's run is the
+ * owner's run (`userId` = owner, one ledger) with the kiosk and the editor recorded here, so the
+ * editor's monthly count and the run's author stay knowable (docs/specs/KIOSK_MODE.md §4, §5).
+ */
+export interface BackgroundRunOrigin {
+    kioskId: string;
+    /** The account that asked for the run: an editor, or the owner using their own kiosk. */
+    editorUserId: string;
+}
+
 export interface BackgroundRun {
     id: string;
     /** Absent on runs stored before kinds existed: those are `vibe`. */
     kind?: BackgroundRunKind;
+    /** Absent for runs the owner started in person. */
+    origin?: BackgroundRunOrigin;
     userId: string;
     projectId: string;
     status: BackgroundRunStatus;

@@ -8,7 +8,10 @@ import type { GetLlmCatalog } from "../use-cases/GetLlmCatalog";
 import { resolveComposerCascade } from "../llm/catalogModels";
 import { buildContextAwareImagePrompt, type ImagePromptContextPacket } from "./buildImagePromptContext";
 import { buildSuggestImageIdeaRequest } from "./buildSuggestImageIdeaInstruction";
-import { resolveLlmCallCost } from "../cost/resolveLlmCallCost";
+import { llmCallCost } from "../cost/resolveLlmCallCost";
+import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
+import { ResourceType } from "../../domain/entities/CostTransaction";
+import { resolveProviderAuthHeader } from "../llm/providerAuth";
 
 const TASK_KEY = "suggest_image_direction";
 const FALLBACK_PROVIDER = "siliconflow";
@@ -29,13 +32,6 @@ export interface SuggestProjectImageIdeaResult {
     skipped: boolean;
     usage?: SuggestionUsage;
     costEstimate?: CostEstimate;
-}
-
-function resolveAuthHeader(providerKey: string, authType?: "api-key" | "bearer" | "none") {
-    if (authType === "none") return undefined;
-    const key = env.providerApiKeys[providerKey];
-    if (!key) return undefined;
-    return (authType ?? "bearer") === "api-key" ? key : `Bearer ${key}`;
 }
 
 function estimateTokens(input: { messages: Array<{ content: string }>; outputText: string }): SuggestionUsage {
@@ -108,7 +104,16 @@ export class SuggestProjectImageIdea {
             systemTemplate: taskSettings.systemTemplate,
         });
 
-        const persistLog = async (status: "succeeded" | "failed", suggestion: string, usage?: SuggestionUsage, costEstimate?: CostEstimate, errorMessage?: string, provider?: string, model?: string) => {
+        const contextMeta = {
+            projectPresetId: input.projectPresetId,
+            projectType: input.packet.projectType,
+            detectedDomain: [input.packet.projectName],
+            assetIds: input.packet.selectedAssetIds,
+            usedMoodboard: input.usedMoodboard,
+            usedUserProfile: input.usedUserProfile,
+        };
+        /** A refusal before any call was dispatched (no provider, no key): one failed row. */
+        const persistRefusal = async (suggestion: string, errorMessage: string, provider?: string, model?: string) => {
             await this.promptExecutionLogRepository.create({
                 taskKey: TASK_KEY,
                 projectId: input.projectId,
@@ -119,17 +124,8 @@ export class SuggestProjectImageIdea {
                 optimizedPrompt: suggestion,
                 renderedSystemPrompt: systemPrompt,
                 renderedUserPrompt: userPrompt,
-                contextMeta: {
-                    projectPresetId: input.projectPresetId,
-                    projectType: input.packet.projectType,
-                    detectedDomain: [input.packet.projectName],
-                    assetIds: input.packet.selectedAssetIds,
-                    usedMoodboard: input.usedMoodboard,
-                    usedUserProfile: input.usedUserProfile,
-                },
-                usage,
-                costEstimate,
-                status,
+                contextMeta,
+                status: "failed",
                 errorMessage,
                 durationMs: Date.now() - startedAt,
             }).catch(() => { });
@@ -146,6 +142,7 @@ export class SuggestProjectImageIdea {
             };
         }
 
+        let pendingLogId: string | null = null;
         try {
             const catalog = await this.getLlmCatalog.execute();
             // Single shared cascade (see AGENTS.md Rule Zero's second corollary): a caller-supplied
@@ -160,7 +157,7 @@ export class SuggestProjectImageIdea {
             });
 
             if (!cascade.providerCatalog || !cascade.roleModel) {
-                await persistLog("failed", fallback.suggestion, undefined, undefined, "No active provider/model configured for suggestion");
+                await persistRefusal(fallback.suggestion, "No active provider/model configured for suggestion");
                 return {
                     suggestion: fallback.suggestion,
                     suggestedPrompt: fallback.suggestedPrompt,
@@ -174,9 +171,9 @@ export class SuggestProjectImageIdea {
             const providerCatalog = cascade.providerCatalog;
             const modelId = cascade.roleModel.id;
 
-            const authHeader = resolveAuthHeader(providerCatalog.provider, providerCatalog.authType);
+            const authHeader = resolveProviderAuthHeader(providerCatalog.provider, providerCatalog.authType);
             if (!authHeader && providerCatalog.authType !== "none") {
-                await persistLog("failed", fallback.suggestion, undefined, undefined, `Missing API key for provider ${providerCatalog.provider}`, providerCatalog.provider, modelId);
+                await persistRefusal(fallback.suggestion, `Missing API key for provider ${providerCatalog.provider}`, providerCatalog.provider, modelId);
                 return {
                     suggestion: fallback.suggestion,
                     suggestedPrompt: fallback.suggestedPrompt,
@@ -192,7 +189,23 @@ export class SuggestProjectImageIdea {
                 { role: "user", content: userPrompt },
             ] as const;
 
-            const response = await fetch(`${providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`, {
+            const endpoint = `${providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`;
+            // Journalled before dispatch (PP-027). Failing to journal must not fail the suggestion,
+            // which already degrades to the fallback on any error.
+            pendingLogId = await this.promptExecutionLogRepository.createPending({
+                taskKey: TASK_KEY,
+                projectId: input.projectId,
+                userId: input.userId,
+                endpoint,
+                provider: providerCatalog.provider,
+                model: modelId,
+                inputPrompt: input.rawPrompt ?? "",
+                renderedSystemPrompt: systemPrompt,
+                renderedUserPrompt: userPrompt,
+                contextMeta,
+            }).then((log) => log.id).catch(() => null);
+
+            const response = await fetch(endpoint, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -224,15 +237,33 @@ export class SuggestProjectImageIdea {
                 }
                 : estimateTokens({ messages: [...messages], outputText: rawContent || suggestion });
 
-            const { providerCostUsd, estimate: costEstimate } = resolveLlmCallCost({
-                provider: providerCatalog.provider,
-                modelId,
-                providerUsage: payload?.usage,
-                usage,
-                capability: "chat",
+            // ── Cost ledger: the call was paid for; this flow used to write no row at all ──
+            const priced = CostTransactionService.instance.record({
+                userId: input.userId,
+                projectId: input.projectId,
+                resourceType: ResourceType.IMAGE_SUGGEST,
+                resourceSubtype: modelId,
+                ...llmCallCost({ provider: providerCatalog.provider, modelId, providerUsage: payload?.usage, usage }),
+                sourceRef: pendingLogId ? { promptExecutionLogId: pendingLogId } : {},
+                meta: {
+                    taskKey: TASK_KEY,
+                    provider: providerCatalog.provider,
+                    model: modelId,
+                },
             });
+            const costEstimate = costEstimateOf(priced);
 
-            await persistLog("succeeded", suggestion, usage, costEstimate, undefined, providerCatalog.provider, modelId);
+            if (pendingLogId) {
+                await this.promptExecutionLogRepository.complete(pendingLogId, {
+                    status: "succeeded",
+                    usage,
+                    costEstimate,
+                    optimizedPrompt: suggestion,
+                    durationMs: Date.now() - startedAt,
+                    finishReason: payload?.choices?.[0]?.finish_reason ?? undefined,
+                    rawResponse: rawContent,
+                }).catch(() => { });
+            }
 
             return {
                 suggestion,
@@ -246,7 +277,16 @@ export class SuggestProjectImageIdea {
             };
         } catch (error) {
             const message = error instanceof Error ? error.message : "Image suggestion failed";
-            await persistLog("failed", fallback.suggestion, undefined, undefined, message);
+            if (pendingLogId) {
+                await this.promptExecutionLogRepository.complete(pendingLogId, {
+                    status: "failed",
+                    errorMessage: message,
+                    optimizedPrompt: fallback.suggestion,
+                    durationMs: Date.now() - startedAt,
+                }).catch(() => { });
+            } else {
+                await persistRefusal(fallback.suggestion, message);
+            }
             return {
                 suggestion: fallback.suggestion,
                 suggestedPrompt: fallback.suggestedPrompt,

@@ -1,6 +1,6 @@
 # Style from URL — "copia questo stile" and the Brand page
 
-Status: analysis (2026-12-08), owner request. Not implemented.
+Status: analysis (2026-12-08), owner request. U0–U1 implemented, plus a static style reading without a browser (HTML + linked CSS) as the base layer that always runs, the capture refining it when available ([WEB_REFERENCE_MODULE.md](WEB_REFERENCE_MODULE.md) §4.1); U2 wired into Vibe with the result shown at once (card in the composer, the run notification and the Project Hub, "Rileggi") without the vision style card (§7); U3–U4 not implemented.
 Related: [KIOSK_MODE.md](KIOSK_MODE.md) §9.1 (guide project), [GLOBAL_BRAND_IDENTITY_SPEC.md](GLOBAL_BRAND_IDENTITY_SPEC.md),
 [BRAND_REUSABLE_CONTEXT_IMPLEMENTATION.md](BRAND_REUSABLE_CONTEXT_IMPLEMENTATION.md), [ONBOARDING_AND_STYLE_PROFILING_SPEC.md](ONBOARDING_AND_STYLE_PROFILING_SPEC.md).
 
@@ -160,7 +160,12 @@ U3 pairs with kiosk G2: the guide project's brand is exactly what the Brand page
 5. Still open: fetcher isolation on the production server (infrastructure operator), and the cost of the vision call per URL.
 
 **Work started 2026-12-08:** U0–U1 (guard, static fetch, capture, tokens, context block) on
-`feat/style-from-url`.
+`feat/style-from-url`. U2 (Vibe wiring: `reading_links` run step, interactive reading, storage on
+`url_reference` assets, one STYLE REFERENCE block for brief and generation, limits) on
+`feat/style-from-url-vibe` — see [WEB_REFERENCE_MODULE.md](WEB_REFERENCE_MODULE.md) §7. On the same
+branch: the static style reading "like curl" (HTML + linked CSS, never JavaScript; §4.1), so links are
+read in production while the capture is refused; the card of what was extracted, shown at once; and
+`npm run web-reference:try` to try any site from the terminal. The vision style card is not built yet.
 
 ## 9. Input from llmserver (2026-12-08)
 

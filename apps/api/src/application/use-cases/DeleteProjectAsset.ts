@@ -16,6 +16,10 @@ export class DeleteProjectAsset {
         // Delete from filesystem first; if DB delete fails the file is already gone —
         // orphaned records are harmless since storedFilename is system-generated.
         await this.storage.deleteUpload(input.userId, asset.projectId, asset.storedFilename);
+        // A url_reference keeps its page's screenshots as uploads of its own (STYLE_FROM_URL.md U2).
+        for (const screenshot of Object.values(asset.webReference?.screenshots ?? {})) {
+            if (screenshot) await this.storage.deleteUpload(input.userId, asset.projectId, screenshot);
+        }
         await this.assetRepository.delete(input.assetId, input.projectId, input.userId);
     }
 }

@@ -28,6 +28,7 @@ import { composePublishProject } from "../../../composition/composeVibeEntryStag
 import { UnpublishProject } from "../../../application/use-cases/UnpublishProject";
 import { GetSiteDeployment } from "../../../application/use-cases/GetSiteDeployment";
 import { publishProjectSchema, customSlugSchema, classifySlugFormat, isPublicSiteSlug, siteEventSchema } from "@andy-code-cat/contracts";
+import { publishedFrameAncestors } from "../../../application/publish/publishedFraming";
 import { appHostnames, decideSiteRequest, resolveBetaSiteUrl, resolvePublicSitesConfig, resolvePublicSiteUrl, subdomainSiteLabel } from "../../../application/publish/publicSiteAddress";
 import { env } from "../../../config";
 import { formSubmissionLimits } from "../../../composition/formSubmissionLimits";
@@ -350,6 +351,10 @@ export function createPublishRoutes() {
     // -----------------------------------------------------------------
     // CSP for published pages: allow CDN scripts, external images, fonts and styles.
     // This overrides helmet's restrictive default-src 'self' for public static sites.
+    // frame-ancestors (KIOSK_MODE.md §8): the app origins may frame a published page (a kiosk shows
+    // the published version of its items), nobody else. It replaces X-Frame-Options, which helmet
+    // sets to SAMEORIGIN and which is removed from published responses (frame-ancestors wins in
+    // every current browser anyway, but one rule is clearer than two).
     const PUBLISHED_PAGE_CSP =
         "default-src 'self' https:; " +
         "script-src 'self' https: 'unsafe-inline' 'unsafe-eval'; " +
@@ -357,7 +362,8 @@ export function createPublishRoutes() {
         "img-src 'self' data: https: blob:; " +
         "font-src 'self' data: https:; " +
         "connect-src 'self' https:; " +
-        "frame-src 'self' https:;";
+        "frame-src 'self' https:; " +
+        `frame-ancestors ${publishedFrameAncestors(env.CORS_ORIGIN, env.NODE_ENV)};`;
 
     // One serving path for both public addresses of a site: /p/{publishId}/ and /{slug}/.
     // The slug router only translates its slug to the live deployment's publishId; suspension
@@ -490,6 +496,7 @@ export function createPublishRoutes() {
         // removeHeader first eliminates any existing CSP set by helmet, ensuring a single header.
         res.removeHeader("Content-Security-Policy");
         res.setHeader("Content-Security-Policy", PUBLISHED_PAGE_CSP);
+        res.removeHeader("X-Frame-Options");
         res.setHeader("ETag", etag);
         res.setHeader("Last-Modified", stat.mtime.toUTCString());
         if (req.headers["if-none-match"] === etag) {
@@ -538,6 +545,7 @@ export function createPublishRoutes() {
         // first, then set the permissive one before the 304 check.
         res.removeHeader("Content-Security-Policy");
         res.setHeader("Content-Security-Policy", PUBLISHED_PAGE_CSP);
+        res.removeHeader("X-Frame-Options");
         res.setHeader("ETag", etag);
         res.setHeader("Last-Modified", stat.mtime.toUTCString());
         if (req.headers["if-none-match"] === etag) {

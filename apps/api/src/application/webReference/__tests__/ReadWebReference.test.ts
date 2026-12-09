@@ -124,6 +124,16 @@ describe("ReadWebReference", () => {
         expect(result).toMatchObject({ status: "failed", reason: "capture: capture took longer than 30000 ms" });
     });
 
+    it("a server that cannot render pages (root, no browser) makes the reference unreadable, not failed", async () => {
+        const { useCase } = build({ capture: async () => { throw new WebCaptureError("unavailable", "Chrome will not run unsandboxed as root"); } });
+        const [result] = await useCase.execute({ urls: ["https://example.com/"] });
+        expect(result!.status).toBe("unreadable");
+        expect(result!.tokens).toBeNull();
+        expect(result!.reason).toContain("ask the user for a screenshot");
+        expect(result!.reason).toContain("Chrome will not run unsandboxed as root");
+        expect(result!.trace.staticFetch?.status).toBe(200);
+    });
+
     it("spaces top-level requests to the same host by one second", async () => {
         const { useCase, sleeps } = build();
         await useCase.execute({ urls: ["https://example.com/a", "https://example.com/b"] });

@@ -20,7 +20,7 @@ function run(over: Partial<BackgroundRun> = {}): BackgroundRun {
     };
 }
 
-function deps(over: { journalRow?: unknown; result?: unknown; snapshot?: unknown } = {}) {
+function deps(over: { journalRow?: unknown; result?: unknown; snapshot?: unknown; ledgerCost?: number } = {}) {
     const result = over.result ?? {
         reply: "Fatto", promptExecutionId: "pe-1",
         persisted: { assistantMessage: { id: "m-assistant" }, snapshot: { id: "snap-1" } },
@@ -38,6 +38,7 @@ function deps(over: { journalRow?: unknown; result?: unknown; snapshot?: unknown
         },
         snapshots: { findById: vi.fn(async () => over.snapshot ?? { id: "snap-1" }) },
         journal: { findActiveByIdempotencyKey: vi.fn(async () => over.journalRow ?? null) },
+        costLedger: { flush: vi.fn(async () => undefined), sumCost: vi.fn(async () => over.ledgerCost ?? 0) },
         notifyFinished: vi.fn(async () => undefined),
         addMessage: { execute: vi.fn(async () => ({ id: "m-error" })) },
         generationTimeoutMs: 60_000,
@@ -93,9 +94,18 @@ describe("WorkspaceTurnRunSteps", () => {
         expect(d.notifyFinished).toHaveBeenCalledTimes(2);
     });
 
-    it("costs only its own generation, not the project's history", async () => {
-        const d = deps({ journalRow: { id: "pe", status: "succeeded", costEstimate: { amount: 0.02 } } });
+    it("costs only its own generation, not the project's history, as the ledger records it", async () => {
+        // The journal row's own figure is deliberately different: the cap reads the ledger.
+        const d = deps({ journalRow: { id: "pe", status: "succeeded", costEstimate: { amount: 0.99 } }, ledgerCost: 0.02 });
         expect(await new WorkspaceTurnRunSteps(d as never).measureCostEur(ctx(run()))).toBe(0.02);
         expect(d.journal.findActiveByIdempotencyKey).toHaveBeenCalledWith("p-1", "u-1", "bgturn-run-1", expect.any(Number));
+        expect(d.costLedger.flush).toHaveBeenCalledOnce();
+        expect(d.costLedger.sumCost).toHaveBeenCalledWith({ projectId: "p-1", userId: "u-1", promptExecutionLogId: "pe" });
+    });
+
+    it("costs nothing before its generation was journalled", async () => {
+        const d = deps({ journalRow: null, ledgerCost: 5 });
+        expect(await new WorkspaceTurnRunSteps(d as never).measureCostEur(ctx(run()))).toBe(0);
+        expect(d.costLedger.sumCost).not.toHaveBeenCalled();
     });
 });

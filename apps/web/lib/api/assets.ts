@@ -1,4 +1,5 @@
 import { call, ApiError, getValidAccessToken, refreshAccessToken } from "./call";
+import type { RereadWebReferenceResponse, WebReferenceSummaryDto } from "@andy-code-cat/contracts";
 
 export interface DocumentBriefDto {
     documentType: string;
@@ -151,6 +152,8 @@ export interface ProjectAssetDto {
             };
         } | null;
     } | null;
+    /** URL references read as style references: what the reading found. */
+    webReference?: WebReferenceSummaryDto;
     createdAt: string;
 }
 
@@ -317,6 +320,8 @@ export interface AiUsageAnalyticsDto {
         totalCost: number;
         llmCost: number;
         imageCost: number;
+        /** The part of `totalCost` priced at the flat rate: no provider cost existed for those calls. */
+        estimatedCost?: number;
         totalTokens: number;
         llmRuns: number;
         imageRuns: number;
@@ -443,6 +448,35 @@ export function addUrlReference(
         data,
         { Authorization: `Bearer ${token}`, "x-project-id": projectId }
     );
+}
+
+/** "Rileggi": a new reading of a link of the project now (429 over the daily limit). */
+export function rereadWebReference(token: string, projectId: string, assetId: string) {
+    return call<RereadWebReferenceResponse>(
+        "POST",
+        `/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/web-reference/read`,
+        {},
+        { Authorization: `Bearer ${token}`, "x-project-id": projectId },
+        false,
+        60_000,
+    );
+}
+
+/** The stored desktop screenshot of a read link, as a data URL (authenticated). */
+export async function downloadWebReferenceScreenshotDataUrl(token: string, projectId: string, assetId: string): Promise<string> {
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+    const url = `${baseUrl}/v1/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/web-reference/screenshot`;
+    const fetchShot = async (accessToken: string) => fetch(url, { cache: "no-store", headers: { Authorization: `Bearer ${accessToken}`, "x-project-id": projectId } });
+    let res = await fetchShot(await getValidAccessToken(token));
+    if (res.status === 401) res = await fetchShot(await refreshAccessToken());
+    if (!res.ok) throw new ApiError(res.status, undefined);
+    const blob = await res.blob();
+    return await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Unable to read the screenshot"));
+        reader.onloadend = () => resolve(String(reader.result ?? ""));
+        reader.readAsDataURL(blob);
+    });
 }
 
 export function updateProjectAsset(

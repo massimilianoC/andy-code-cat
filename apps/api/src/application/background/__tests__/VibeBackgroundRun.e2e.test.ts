@@ -186,8 +186,10 @@ describe("background run — the Vibe flow carried by the worker", () => {
         expect(run.site?.publicUrl).toContain(run.site!.publishId);
         expect(run.site?.proposedSlug).toBe("forno-rossi");
         expect(run.transitions.filter((t) => t.phase === "completed").map((t) => t.status)).toEqual([
-            "queued", "classifying", "briefing", "launching", "generating", "snapshotting", "publishing",
+            "queued", "reading_links", "classifying", "briefing", "launching", "generating", "snapshotting", "publishing",
         ]);
+        // No link in the prompt: the reading step did nothing and left nothing.
+        expect(run.webReferences).toBeUndefined();
         expect(calls.generation).toBe(1);
         expect(calls.vibe).toBe(2); // classify + prefill
 
