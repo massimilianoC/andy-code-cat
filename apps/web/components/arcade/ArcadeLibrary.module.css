@@ -60,6 +60,12 @@
 .rowFailed .th { background: rgba(248, 113, 113, .12); color: var(--bad); font-size: 1.3em; }
 .rowFailed .s { color: var(--bad); }
 .rowNew .th { color: var(--pink); font-size: 1.4em; }
+/* the owner's work in progress ("In sviluppo"): dashed, dimmed cover, a gold badge as the Libreria card's */
+.rowDraft .th { outline: 1px dashed var(--gold); outline-offset: -1px; }
+.rowDraft .th img { opacity: .7; }
+.rowDraft .s { color: var(--muted); }
+.wip { display: inline-flex; align-items: center; gap: .3em; font: 700 .62em var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: .08em .4em; border-radius: .25em; border: 1px dashed var(--gold); color: var(--gold); flex-shrink: 0; }
+.wip svg, .chipWip svg { width: 1em; height: 1em; flex-shrink: 0; }
 .nb { font: 700 .62em var(--mono); letter-spacing: .08em; padding: .08em .35em; border-radius: .25em; background: var(--gold); color: #111; flex-shrink: 0; }
 .sep { height: 1.75em; display: flex; align-items: flex-end; padding: 0 1.2em .25em; font: 700 .74em var(--mono); letter-spacing: .12em; color: var(--faint); text-transform: uppercase; }
 .empty { padding: 1em 1.2em; color: var(--faint); font-size: .9em; }
@@ -75,6 +81,9 @@
 .pvFill { position: absolute; inset: 0; }
 .pvTag { position: absolute; left: .55em; top: .55em; font: 700 .7em var(--mono); letter-spacing: .1em; padding: .2em .45em; border-radius: .27em; background: rgba(0, 0, 0, .55); color: var(--muted); }
 .pvBig { font-size: 3.2em; }
+.pv.pvDraft { border: 1px dashed var(--gold); }
+.pvDraft img { opacity: .7; }
+.pvDraft .pvTag { color: var(--gold); }
 .lb { background: var(--panel); border: 1px solid var(--line); border-radius: .55em; padding: .6em .75em; min-width: 0; }
 .lb h3 { font: 700 .74em var(--mono); letter-spacing: .12em; color: var(--faint); text-transform: uppercase; margin: 0 0 .35em; display: flex; justify-content: space-between; }
 .lr { display: flex; gap: .55em; font: 600 .95em var(--mono); padding: .2em 0; font-variant-numeric: tabular-nums; }
@@ -93,6 +102,7 @@
 .chipPk { background: var(--pinkBg); color: var(--pink); border-color: transparent; }
 .chipOk { color: var(--ok); background: rgba(52, 211, 153, .12); border-color: transparent; }
 .chipBad { color: var(--bad); background: rgba(248, 113, 113, .12); border-color: transparent; }
+.chipWip { display: inline-flex; align-items: center; gap: .35em; color: var(--gold); background: rgba(251, 191, 36, .12); border: 1px dashed var(--gold); }
 .tags { margin-top: .35em; font-size: .8em; color: var(--faint); }
 .tags span { margin-right: .5em; }
 .acts { display: flex; gap: .5em; flex-shrink: 0; }
