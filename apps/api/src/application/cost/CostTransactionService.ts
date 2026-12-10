@@ -4,16 +4,13 @@
  * The ledger (`cost_transactions`) is the single source of truth for costs
  * (COST_TRANSACTION_LEDGER_SPEC.md §0): every usage view, the background-run cost cap and the
  * superadmin dashboards read it, and nothing else. So the figure a caller shows (the per-answer
- * cost, the journal's `costEstimate`) must be the figure the row stores. `record()` prices the call
- * synchronously and returns that price; the row it writes carries exactly the same numbers.
+ * cost, the journal's `costEstimate`) must be the figure the row stores. `price()` prices
+ * a call synchronously and returns that price; the row written from it carries exactly the same
+ * numbers. Paid provider calls are written by the provider gateway (`recordAttempt`, one row per
+ * attempt: ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §7); `recordAsync` serves tests and scripts.
  *
- * Usage:
- *   const priced = CostTransactionService.instance.record({ userId, projectId, resourceType, ... });
- *   journal.complete(id, { costEstimate: costEstimateOf(priced), ... });
- *
- * The write is asynchronous and never throws into the caller (a ledger failure must not fail the
- * user's request); it is logged, and `flush()` awaits every write still in flight — the cost cap
- * calls it before it sums, so it never measures a run without its last call.
+ * `flush()` awaits every write still in flight — the cost cap calls it before it sums, so it never
+ * measures a run without its last call.
  *
  * One rate table: `PlatformConfig.costRates` (superadmin, Cost Policy), with the `COST_POLICY_*`
  * environment variables as bootstrap defaults only (spec §4). Per-type policies
@@ -279,23 +276,6 @@ export class CostTransactionService {
     price(input: RecordCostInput): PricedCost {
         this.refreshRatesIfStale();
         return priceCost(input, this._cachedRates);
-    }
-
-    /**
-     * Prices the call (or takes a price already computed with `price()`), writes its ledger row in
-     * the background, and returns the price — the figure the caller may show or journal.
-     */
-    record(input: RecordCostInput | PricedCost): PricedCost {
-        const priced = isPriced(input) ? input : this.price(input);
-        this.persistTracked(priced).catch((err: unknown) => {
-            console.error("[CostTransactionService] Failed to persist cost transaction:", {
-                resourceType: priced.input.resourceType,
-                projectId: priced.input.projectId,
-                totalEur: priced.totalEur,
-                error: err instanceof Error ? err.message : String(err),
-            });
-        });
-        return priced;
     }
 
     /** Awaitable version — use in tests, scripts, and where the row must exist before replying. */

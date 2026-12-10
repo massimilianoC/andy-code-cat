@@ -12,7 +12,7 @@ vi.hoisted(() => {
  * The cost-ledger row of the small text calls (image-prompt optimisation, image-direction
  * suggestion, template drafting), pinned so the move of the three calls onto the provider gateway
  * (C0 M4) can be proven to keep it. Rows are read from whichever writer the code under test uses:
- * the cost service's `record` (hand-written record) or the gateway's test ledger.
+ * the cost service's `recordAsync` or the gateway's test ledger.
  */
 import { CostTransactionService } from "../../cost/CostTransactionService";
 import { testLedger } from "../../../testing/providerGatewaySetup";
@@ -103,12 +103,6 @@ async function runCall(kind: Kind, provider: Provider) {
 describe.each(["optimize", "suggest", "draft"] as const)("%s: ledger row (characterization)", (kind) => {
     beforeEach(() => {
         handRows = [];
-        const original = CostTransactionService.instance.record.bind(CostTransactionService.instance);
-        vi.spyOn(CostTransactionService.instance, "record").mockImplementation((input) => {
-            const priced = original(input);
-            handRows.push(priced);
-            return priced;
-        });
     });
     afterEach(() => {
         vi.restoreAllMocks();

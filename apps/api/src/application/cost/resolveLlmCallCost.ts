@@ -13,7 +13,6 @@
  */
 
 import { getSiliconFlowPrice } from "../llm/siliconflowPricing";
-import type { RecordCostInput } from "./CostTransactionService";
 
 export interface LlmTokenUsage {
     promptTokens: number;
@@ -75,20 +74,4 @@ export function readProviderCost(input: ReadProviderCostInput): ProviderCost | u
 /** `readProviderCost`, USD only. */
 export function readProviderCostUsd(input: ReadProviderCostInput): number | undefined {
     return readProviderCost(input)?.usd;
-}
-
-/**
- * The cost part of a ledger row for one text-model call: the provider figure with its source, and
- * the tokens. Spread into `CostTransactionService.record({ ... })`.
- */
-export function llmCallCost(input: ReadProviderCostInput): Pick<RecordCostInput, "providerCostUsd" | "providerCostSource" | "units"> {
-    const cost = readProviderCost(input);
-    return {
-        ...(cost ? { providerCostUsd: cost.usd, providerCostSource: cost.source } : {}),
-        units: {
-            promptTokens: input.usage.promptTokens,
-            completionTokens: input.usage.completionTokens,
-            totalTokens: input.usage.totalTokens,
-        },
-    };
 }

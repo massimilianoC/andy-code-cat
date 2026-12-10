@@ -764,7 +764,7 @@ export class GenerateArtifact {
         finishReason?: string;
     }): Promise<InterruptedGeneration> {
         const partialUsage = tokenUsageOf(args.priced);
-        // TODO(C0 Z): goes when slice T moves the lifetime token counter onto the ledger.
+        // TODO(C0 T): goes when slice T moves the lifetime token counter onto the ledger.
         this.userRepository.incrementTokensConsumed(args.input.userId, partialUsage.totalTokens).catch(() => { });
         const partialCost = costEstimateOf(args.priced);
         // I11: the journal never got a success write for this run — mark it failed (interrupted)
@@ -1114,7 +1114,7 @@ export class GenerateArtifact {
             }
         }
         const formattedReply = (parsed.parseValid || focusPatchParseError || generationParseError) ? buildFormattedReply(structured) : rawReply;
-        // TODO(C0 Z): goes when slice T moves the lifetime token counter onto the ledger.
+        // TODO(C0 T): goes when slice T moves the lifetime token counter onto the ledger.
         this.userRepository.incrementTokensConsumed(input.userId, resolvedUsage.totalTokens).catch(() => { });
 
         const result: LlmChatPreviewResult = {

@@ -4,7 +4,7 @@ import { Readable } from "stream";
 /**
  * The cost-ledger row a successful prompt optimization writes (plain and streamed), pinned so the
  * move of both calls onto the provider gateway (C0 M2) can be proven to keep it. Rows are read from
- * whichever writer the code under test uses: the cost service's `record` (hand-written record) or
+ * whichever writer the code under test uses: the cost service's `recordAsync` or
  * the gateway's test ledger.
  */
 vi.mock("../../../config", () => ({
@@ -158,12 +158,6 @@ const sseReply = (usage: Record<string, unknown> | undefined) => streamResponse(
 describe("OptimizeUserPrompt ledger rows (characterization)", () => {
     beforeEach(() => {
         handRows = [];
-        const original = CostTransactionService.instance.record.bind(CostTransactionService.instance);
-        vi.spyOn(CostTransactionService.instance, "record").mockImplementation((input) => {
-            const priced = original(input);
-            handRows.push(priced);
-            return priced;
-        });
     });
     afterEach(() => {
         vi.restoreAllMocks();

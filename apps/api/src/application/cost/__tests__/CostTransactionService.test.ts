@@ -170,17 +170,18 @@ describe("CostTransactionService", () => {
         expect(kiosk.kioskId).toBe("kiosk-3");
     });
 
-    it("returns from record() the very figure the row stores, and the journal shape agrees", async () => {
+    it("returns from price() the very figure the row stores, and the journal shape agrees", async () => {
         const { service, created } = createService(LIVE_RATES);
         await service.warmRates();
 
-        const priced = service.record({
+        const priced = service.price({
             userId: "user-1",
             projectId: "project-1",
             resourceType: ResourceType.LLM_CHAT,
             providerCostUsd: 0.02,
             units: { totalTokens: 1200 },
         });
+        await service.recordAsync(priced);
         await service.flush();
 
         expect(created).toHaveLength(1);
@@ -196,7 +197,7 @@ describe("CostTransactionService", () => {
         await service.warmRates();
         repo.hold = true;
 
-        service.record({ userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT, providerCostUsd: 1 });
+        void service.recordAsync(service.price({ userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT, providerCostUsd: 1 }));
         let flushed = false;
         const flushing = service.flush().then(() => { flushed = true; });
         await new Promise((resolve) => setTimeout(resolve, 5));

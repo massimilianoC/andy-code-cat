@@ -266,7 +266,7 @@ export class OptimizeUserPrompt {
     }): Promise<OptimizePromptResponse> {
         const { request, context, pendingLogId } = input;
         const usage = input.result.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
-        // TODO(C0 Z): goes when slice T moves the lifetime token counter onto the ledger.
+        // TODO(C0 T): goes when slice T moves the lifetime token counter onto the ledger.
         this.userRepository.incrementTokensConsumed(request.userId, usage.totalTokens).catch(() => { });
 
         // The ledger row is the gateway's, already written; the journal shows the same figure.

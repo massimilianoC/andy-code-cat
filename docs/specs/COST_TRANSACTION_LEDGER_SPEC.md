@@ -14,13 +14,21 @@ The ledger is the only place a cost is read from. Every figure the product shows
 sum of `cost_transactions` rows; nothing sums the journal's `costEstimate`, an asset's
 `generationMetadata.cost` or a client-reported amount any more.
 
-**Writers.** Every LLM, vision or image call writes exactly one ledger row, through
-`CostTransactionService` (the only writer and the only pricing code), as soon as the provider has
-answered — before parsing, so a reply the app cannot use is still on the ledger. A call the provider
-never answered writes no row. A call interrupted mid-stream writes a row for the tokens it consumed.
+**Writers (updated 2026-12-10).** One writer: the provider gateway (`ProviderGateway`), which owns
+the only paid `fetch` and writes **one row per provider attempt**, with an `outcome` (succeeded, failed,
+interrupted, rejected), through `CostTransactionService.recordAttempt`. The row id is the attempt id Andy
+chose, the write is awaited and backed by a durable outbox and a reconciler. Rows with basis `none`
+(failed attempt, nothing consumed) and `unknown` are non-billable: they explain a statement but
+never enter a customer figure. A call interrupted mid-stream writes a row for the tokens it consumed.
+Details: [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) §7.
 
-**Pricing.** `CostTransactionService.record()` prices the call synchronously with the cached rate
-table and returns that price (`PricedCost`); the row it writes carries the same numbers. The figure
+> **Superseded (2026-12-10):** the earlier statements that a call is written "before parsing" and
+> that "a call the provider never answered writes no row" described the per-use-case writers. The
+> gateway now records every attempt, including failed ones, as above.
+
+**Pricing.** `CostTransactionService.price()` prices the call synchronously with the cached rate
+table and returns that price (`PricedCost`); the row written from it carries the same numbers
+(`record()` is removed). The figure
 the caller shows or journals (`costEstimateOf(priced)`) is therefore the ledger's figure.
 
 | `costBasis` | Base cost | When |
@@ -379,6 +387,8 @@ read: a provider figure, when one exists, is always preferred.
 ---
 
 ## 6. Integration Points — Where Transactions Are Emitted
+
+> **Superseded (2026-12-10):** the `record()` calls named in this section and in §8-§12 were replaced by the provider gateway, which writes one row per attempt (see §0 and ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §7). Read the table as the list of cost-bearing paths, not as the writer.
 
 The following table maps every current cost-bearing code path to the new `CostTransactionService.record()` call.
 Existing metadata on the originating object is **not removed** — it remains as local context.
