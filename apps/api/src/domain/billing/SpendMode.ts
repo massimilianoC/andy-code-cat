@@ -29,6 +29,11 @@ export function resolveInstallationDefault(adminSetting: InstallationSpendMode |
     return { mode: DEFAULT_SPEND_MODE as InstallationSpendMode, source: "builtin" };
 }
 
+/** A stored default that is a known installation mode, else null (`blocked`, a typo, a wrong type). */
+export function asInstallationSpendMode(value: unknown): InstallationSpendMode | null {
+    return (INSTALLATION_SPEND_MODES as readonly unknown[]).includes(value) ? value as InstallationSpendMode : null;
+}
+
 /** An account's mode with its provenance, for the superadmin view. */
 export interface ResolvedSpendMode {
     /** Enforced now: record or installation default, kill switch applied. */

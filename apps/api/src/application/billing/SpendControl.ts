@@ -16,6 +16,7 @@ import { AdminAuditLogger } from "../services/AdminAuditLogger";
 import { AccountCredits } from "./AccountCredits";
 import { SpendGate } from "./SpendGate";
 import { SpendModes } from "./SpendModes";
+import { adminDefaultSpendModeReader } from "./billingSettings";
 import { Wallet } from "./Wallet";
 
 export interface SpendControlParts {
@@ -34,7 +35,7 @@ function build(): SpendControlParts {
         forcePrepaid: env.spendEnforcementForcePrepaid,
         clock: () => Date.now(),
         environmentDefault: env.DEFAULT_SPEND_MODE,
-        adminDefault: async () => (await platformConfig.get())?.billing?.defaultSpendMode ?? null,
+        adminDefault: adminDefaultSpendModeReader(platformConfig),
     });
     const wallet = new Wallet({
         movements: new MongoCreditMovementRepository(),

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { SpendModes } from "../SpendModes";
 import { resolveInstallationDefault, type InstallationSpendMode, type SpendMode } from "../../../domain/billing/SpendMode";
-import { resolveBillingSettings } from "../billingSettings";
+import { adminDefaultSpendModeReader, resolveBillingSettings } from "../billingSettings";
 
 /**
  * The installation default (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.4): account record >
@@ -92,5 +92,20 @@ describe("installation default spend mode", () => {
         expect(resolveBillingSettings({}, undefined)).toEqual({ defaultSpendMode: null, effectiveDefaultSpendMode: "unlimited", source: "builtin" });
         expect(resolveBillingSettings({ billing: { defaultSpendMode: "prepaid" } }, "unlimited")).toEqual({ defaultSpendMode: "prepaid", effectiveDefaultSpendMode: "prepaid", source: "admin" });
         expect(resolveInstallationDefault(null, null)).toEqual({ mode: "unlimited", source: "builtin" });
+    });
+
+    it("ignores a stored default that is not unlimited or prepaid, with a warning", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        for (const value of ["blocked", "PREPAID", 3]) {
+            const read = adminDefaultSpendModeReader({ get: async () => ({ billing: { defaultSpendMode: value } }) as never });
+            expect(await read(), String(value)).toBeNull();
+            expect(resolveBillingSettings({ billing: { defaultSpendMode: value as never } }, "prepaid")).toEqual({ defaultSpendMode: null, effectiveDefaultSpendMode: "prepaid", source: "environment" });
+        }
+        expect(warn).toHaveBeenCalledTimes(3);
+        warn.mockClear();
+        expect(await adminDefaultSpendModeReader({ get: async () => ({ billing: { defaultSpendMode: "prepaid" } }) as never })()).toBe("prepaid");
+        expect(await adminDefaultSpendModeReader({ get: async () => null })()).toBeNull();
+        expect(warn).not.toHaveBeenCalled();
+        warn.mockRestore();
     });
 });
