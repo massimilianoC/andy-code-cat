@@ -81,7 +81,8 @@ export class SpendModes {
             if (this.generationOf(accountId) === generation) this.cache.set(accountId, { stored, at: now });
             return stored;
         } catch (error) {
-            if (cached && now - cached.at < this.graceMs) {
+            // The value read before a write made during this read is not last-known any more.
+            if (cached && this.generationOf(accountId) === generation && now - cached.at < this.graceMs) {
                 console.warn("[SpendModes] spend mode unreadable; using the last-known mode", {
                     accountId,
                     ageMs: now - cached.at,
@@ -112,7 +113,7 @@ export class SpendModes {
             if (this.installationGeneration === generation) this.installation = { value, at: now };
             return value;
         } catch (error) {
-            if (cached && now - cached.at < this.graceMs) {
+            if (cached && this.installationGeneration === generation && now - cached.at < this.graceMs) {
                 console.warn("[SpendModes] installation default unreadable; using the last-known one", {
                     ageMs: now - cached.at,
                     error: error instanceof Error ? error.message : String(error),

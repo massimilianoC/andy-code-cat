@@ -77,6 +77,20 @@ describe("spend modes", () => {
         expect(await modes.effective("acc")).toBe("blocked");
     });
 
+    it("a read that fails after a write began does not fall back to the mode from before the write", async () => {
+        const repo = repository({ acc: "unlimited" });
+        let now = 0;
+        const modes = new SpendModes({ repository: repo, forcePrepaid: false, clock: () => now, cacheTtlMs: 30_000 });
+        expect(await modes.effective("acc")).toBe("unlimited");
+        now = 40_000; // the entry expired, still inside the 5 min grace
+        let failRead: (error: Error) => void = () => undefined;
+        repo.get.mockImplementationOnce(() => new Promise((_resolve, reject) => { failRead = reject; }));
+        const inFlight = modes.effective("acc");
+        await modes.set("acc", "blocked", "admin");
+        failRead(new Error("mongo down"));
+        await expect(inFlight).rejects.toThrow("mongo down");
+    });
+
     it("lets a failed read throw (the gate refuses), and caches nothing", async () => {
         const repo = repository();
         repo.get.mockRejectedValueOnce(new Error("mongo down"));
