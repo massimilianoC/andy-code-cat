@@ -26,6 +26,7 @@ import { randomUUID } from "crypto";
 import { env } from "../../config";
 import { CostTransactionService, type PricedCost, type RecordCostInput } from "../cost/CostTransactionService";
 import { currentCostAttribution } from "../cost/costAttribution";
+import { currentSpendBudget, type SpendBudget } from "../cost/spendBudget";
 import { readProviderCost, type LlmTokenUsage, type ProviderCost } from "../cost/resolveLlmCallCost";
 import { resolveUsageWithFallback, type LlmMessage } from "../llm/llmMessageBuilder";
 import { getSiliconFlowPrice } from "../llm/siliconflowPricing";
@@ -34,6 +35,7 @@ import type { ProviderTransport } from "../../domain/billing/ports/ProviderTrans
 import type { AttemptMarker, UsageOutbox } from "../../domain/billing/ports/UsageOutbox";
 import type { UsageAttemptInput, UsageAttemptRow, UsageSink } from "../../domain/billing/ports/UsageSink";
 import { isAbortError, readChatCompletionStream } from "./chatCompletionStream";
+import { estimatePromptTokens, SpendMeter, type TokenPricePerM } from "./SpendMeter";
 import { costLedgerUsageSink } from "./costLedgerUsageSink";
 import { fetchProviderTransport } from "./fetchProviderTransport";
 import { MemoryUsageOutbox } from "./MemoryUsageOutbox";
@@ -114,6 +116,20 @@ export interface StreamCallOptions {
     isStopped?: () => boolean;
     /** Aborts the call when no response has arrived within this time. */
     connectTimeoutMs?: number;
+    /**
+     * What the work may still spend (EUR, the ledger's total). Default: the ambient budget of the
+     * work in progress (`runWithSpendBudget`, opened by a background run's engine); none = no limit
+     * and no meter, byte-identical to a call without this option. With one, a live SpendMeter runs
+     * on the streamed text and the stream is stopped, as `isStopped` stops it, once the running
+     * cost comes within SPEND_MARGIN_EUR of `remainingEur`; the row says `meta.stopReason: "budget"`.
+     * The gateway lowers `remainingEur` by each row it writes and sets `exhausted` on a budget stop.
+     */
+    budget?: SpendBudget;
+    /**
+     * Per-token price of the model for the meter (the catalog's, discovered from the provider). When
+     * absent SiliconFlow's price table is used; with neither the meter is inactive.
+     */
+    tokenPricePerM?: TokenPricePerM;
 }
 
 export type ProviderStreamResult = {
@@ -373,11 +389,27 @@ export class ProviderGatewayService implements ProviderGateway {
             }
 
             sink.opened?.();
-            const read = await readChatCompletionStream(response.body, {
-                handlers: { thinking: sink.thinking, answer: sink.answer },
-                isStopped: opts.isStopped,
-            });
+            const budget = opts.budget ?? currentSpendBudget();
+            const metered = budget ? this.meterFor(ctx, req, opts) : undefined;
+            let budgetTripped = false;
+            const handlers = metered
+                ? {
+                    thinking: (chunk: string) => { metered.add(chunk); sink.thinking?.(chunk); },
+                    answer: (chunk: string) => { metered.add(chunk); sink.answer?.(chunk); },
+                }
+                : { thinking: sink.thinking, answer: sink.answer };
+            const isStopped = metered && budget
+                ? () => {
+                    if (opts.isStopped?.() === true) return true;
+                    if (!metered.shouldStop(budget.remainingEur)) return false;
+                    budgetTripped = true;
+                    return true;
+                }
+                : opts.isStopped;
+            const read = await readChatCompletionStream(response.body, { handlers, isStopped });
             const stopped = read.ended === "stopped" || (read.ended === "done" && opts.isStopped?.() === true);
+            const budgetStop = budgetTripped && read.ended === "stopped" && opts.isStopped?.() !== true;
+            if (budgetStop && budget) budget.exhausted = true;
             const interrupted = stopped || read.ended === "error";
             const outcome: AttemptOutcome = interrupted ? "interrupted" : "succeeded";
             const row = this.priceTokens(attempt, {
@@ -395,9 +427,11 @@ export class ProviderGatewayService implements ProviderGateway {
                     reasoningTokens: read.reasoningTokens,
                     ...(interrupted ? { interrupted: true } : {}),
                     ...(read.ended === "error" ? { errorKind: "read-error" } : {}),
+                    ...(budgetStop ? { stopReason: "budget" } : {}),
+                    ...(metered && !metered.active ? { meterInactive: metered.inactiveReason } : {}),
                 },
             });
-            await this.writeRow(row);
+            await this.writeRow(row, budget);
 
             const base = {
                 attemptId: attempt.attemptId,
@@ -417,6 +451,27 @@ export class ProviderGatewayService implements ProviderGateway {
             clearTimeout(connectTimer);
             req.signal?.removeEventListener("abort", onExternalAbort);
         }
+    }
+
+    /** The live meter of a call that has a budget: the model's per-token price, and the prompt as estimated. */
+    private meterFor(ctx: ProviderCallContext, req: ProviderHttpRequest, opts: StreamCallOptions): SpendMeter {
+        let price = opts.tokenPricePerM;
+        if (!price && ctx.provider === "siliconflow") {
+            const table = getSiliconFlowPrice(ctx.model);
+            if (table?.priceUnit === "per_m_tokens") price = { inputUsdPerM: table.input, outputUsdPerM: table.output };
+        }
+        return new SpendMeter({
+            ...(price ? { price } : {}),
+            promptTokens: estimatePromptTokens(req.body.messages),
+            // The ledger's own pricing of a measured provider cost: FX, infra share, markup, fixed fee.
+            toEur: (usd) => this.deps.price({
+                userId: ctx.userId,
+                projectId: ctx.projectId,
+                resourceType: ctx.resourceType,
+                providerCostUsd: usd,
+                providerCostSource: "price-table",
+            }).totalEur,
+        });
     }
 
     async recordRejection(ctx: ProviderCallContext, reason: string): Promise<void> {
@@ -613,7 +668,9 @@ export class ProviderGatewayService implements ProviderGateway {
      * the replay collapse into one row, the sink being idempotent on attemptId). Only a row stored
      * or spooled settles its marker; otherwise the reconciler will find it.
      */
-    private async writeRow(row: PricedAttempt): Promise<void> {
+    private async writeRow(row: PricedAttempt, budget: SpendBudget | undefined = currentSpendBudget()): Promise<void> {
+        // What the attempt cost comes off the budget of the work it belongs to, stored or not.
+        if (budget && Number.isFinite(row.totalEur)) budget.remainingEur -= row.totalEur;
         let safe = false;
         try {
             safe = await withDeadline(this.deps.sink.write(row), this.deps.ledgerDeadlineMs) === "done";

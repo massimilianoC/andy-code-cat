@@ -41,6 +41,7 @@ import { describeGeneratedJavaScriptSyntaxError } from "../artifacts/generatedJa
 import { costEstimateOf } from "../cost/CostTransactionService";
 import type { LlmTokenUsage } from "../cost/resolveLlmCallCost";
 import { providerGateway, type PricedAttempt, type ProviderCallContext } from "../billing/ProviderGateway";
+import type { TokenPricePerM } from "../billing/SpendMeter";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { emitLlmFailureLog } from "../llm/llmFailureLog";
 import {
@@ -146,6 +147,13 @@ interface ProviderReply {
 }
 
 /** The tokens a priced chat attempt was counted at (reported by the provider, else estimated). */
+/** The per-token price the catalog holds for the call's model (OpenRouter's discovered, SiliconFlow's table); none when unknown. */
+function catalogTokenPrice(context: LlmRuntimeContext): TokenPricePerM | undefined {
+    const model = context.providerCatalog.models.find((candidate) => candidate.id === context.modelId);
+    if (typeof model?.priceInputUsdPerM !== "number" || typeof model.priceOutputUsdPerM !== "number") return undefined;
+    return { inputUsdPerM: model.priceInputUsdPerM, outputUsdPerM: model.priceOutputUsdPerM };
+}
+
 function tokenUsageOf(priced: PricedAttempt): LlmTokenUsage {
     const units = priced.input.units ?? {};
     return {
@@ -692,6 +700,8 @@ export class GenerateArtifact {
                 usageFallback: { kind: "estimate", messages: args.messages },
                 isStopped: input.isStopped,
                 connectTimeoutMs: STREAM_CONNECT_TIMEOUT_MS,
+                // For the live meter of a call that has a budget (a background run); unused otherwise.
+                tokenPricePerM: catalogTokenPrice(context),
             });
         } catch (fetchErr) {
             // A network error before any response; its row (failed, €0) is already written.
