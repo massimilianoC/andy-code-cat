@@ -359,15 +359,34 @@ ships (it is not needed today: the only retries are after HTTP failures).
 
 `unlimited | prepaid | blocked`, one per account (the account is the user that pays, §9.6), stored
 in `account_spend_modes` (`_id` = account id).
-- **A missing record means `unlimited`.** No migration: every existing account, the owner's
-  included, keeps today's behaviour.
+- **A missing record takes the installation default.** No migration: with nothing configured the
+  default is `unlimited`, so every existing account, the owner's included, keeps today's behaviour.
+  `unlimited` stays a fully supported mode, not a transition state.
+- **Installation default** (accounts without a record of their own), resolved in this order:
+  1. the account's own record (`account_spend_modes`);
+  2. `PlatformConfig.billing.defaultSpendMode`, set by the superadmin in Admin → Configurazione,
+     panel "Crediti di servizio" (`PATCH /v1/admin/config` `{ billing: { defaultSpendMode } }`;
+     `null` removes the choice);
+  3. `DEFAULT_SPEND_MODE` in the environment (`unlimited | prepaid`, case and spaces forgiven, any
+     other value stops the boot; unset = no environment default): the bootstrap value of a new
+     installation;
+  4. `unlimited`.
+
+  The default is `unlimited` or `prepaid`, never `blocked`. It is read like an account's mode (the
+  same cache, deadline and last-known grace) and only when it decides, i.e. for an account without
+  a record. A superadmin change applies at once in the API process and within 30 s in the worker.
 - Only the superadmin changes a mode; each change writes an `admin_audit_logs` entry.
-- **Kill switch** `SPEND_ENFORCEMENT_FORCE_PREPAID=true` (installation, environment): every account
-  whose mode is `unlimited` (stored or missing) is treated as `prepaid`; `blocked` is never relaxed.
+- **Kill switch** `SPEND_ENFORCEMENT_FORCE_PREPAID=true` (installation, environment; `1`, `yes`,
+  `on` are accepted too): every account whose effective mode is `unlimited` (its record, or the
+  installation default) is treated as `prepaid`; `blocked` is never relaxed.
   The API and the worker log a warning at boot while it is on. With it on, an account that has no
   credit is refused: it is an emergency brake, not a configuration.
-- The mode is read through a per-process cache of 30 s, dropped on every write made by that process.
-  Another process (API vs worker) sees a change within 30 s.
+- The mode is read through a per-process cache of 30 s, dropped on every write made by that process
+  (a read that was in flight during the write does not put the old mode back). Another process (API
+  vs worker) sees a change within 30 s.
+- Each read has a 3 s deadline. When it fails or times out, the last mode this process read for the
+  account is used if it is less than 5 minutes old; otherwise the gate refuses (`SPEND_CHECK_FAILED`).
+  The balance read of a `prepaid` account has the same deadline and no stand-in: it fails closed.
 
 ### 9.5 Wallet: credit movements, no lots yet
 
@@ -392,6 +411,32 @@ chooses (the admin UI sends one per grant request). Each movement records `accou
 - Account deletion: movements are kept with `accountId` → `deleted-user` and the note cleared (the
   ledger's rule-12 exception); the spend-mode record is deleted.
 
+**Cancelling a grant is a reversible soft delete** (`domain/billing/GrantChain.ts`). The superadmin
+can "Annulla" a grant made by hand (`source: superadmin`, positive, not itself a cancel or restore)
+and later "Ripristina" it, as many times as needed. Nothing is edited or deleted:
+- cancel *n* of grant *G* is a negative `adjustment` with `movementId` `cancel:<G>:<n>` and
+  `cancelsMovementId = G`;
+- restore *n* is a positive `adjustment` `restore:<G>:<n>` with `restoresMovementId =
+  cancel:<G>:<n>`, giving back exactly what cancel *n* took;
+- both carry `chainOf = G` and `chainStep` (cancel *n* = 2*n*−1, restore *n* = 2*n*). A unique partial
+  index on `(chainOf, chainStep)` holds one movement per step, and the step's parity is its action:
+  only a live grant can be cancelled, only a cancelled grant restored, whatever the timing of two
+  requests;
+- the request names its cycle *n* (from the view the superadmin acted on). The same cycle again
+  returns the stored movement (`200`, `created: false`): a double click or a retry records once. A
+  transition that does not fit the chain is refused (`409`: `CREDIT_GRANT_ALREADY_CANCELLED`,
+  `CREDIT_GRANT_NOT_CANCELLED`, `CREDIT_GRANT_STATE_CHANGED`);
+- **how much a cancel takes:** by default only the unspent part, `min(grant, balance floored at 0)`
+  (`CREDIT_NOTHING_TO_CANCEL` when that is 0); or, chosen explicitly, the whole grant, which may take
+  the balance below zero, so the account is then refused paid calls;
+- the grant's state (`live | cancelled`) is derived from its chain and shown to the superadmin and,
+  without notes, to the customer;
+- each cancel and restore writes an audit entry (`admin_cancelled_credit`, `admin_restored_credit`).
+  `reversal` stays reserved for the store connector (a refund, C3).
+
+API: `POST /v1/admin/users/:userId/credits/:movementId/cancel` `{ cycle, scope?: "unspent" | "full",
+note? }` and `.../restore` `{ cycle, note? }`.
+
 ### 9.6 The gate before the provider
 
 `ProviderGateway.callJson` and `callStream` admit every attempt before contacting the provider:
@@ -410,20 +455,36 @@ A refusal never reaches the provider. It writes one `rejected` row at zero cost 
 `meta.rejectionReason`) and throws `SpendRefusedError` (`statusCode`, `code`, Italian
 `userMessage`), which the HTTP error handler and the background-run engine already surface.
 Callers that used to turn any provider error into a fallback (classification, prefill, the
-generation stream) rethrow it.
+generation stream, image-prompt optimisation, image-direction suggestion, the enrichment brief and
+appendix) rethrow it. Work that runs after the request answered (image generation, enrichment)
+records the refusal's `userMessage` on the failed image or trace. A kiosk guest keeps the generic
+answer (the guest does not pay); the server log names the refusal code.
 
 ### 9.7 Superadmin and customer views
 
-- **Superadmin** (`/admin/users`, user panel, tab "Crediti"): stored and effective mode, mode
-  selector, balance, grant form (amount in euro or credits, kind, note, optional validity) and the
-  movement list. API: `GET /v1/admin/users/:userId/credits`, `PATCH /v1/admin/users/:userId/spend-mode`,
+- **Superadmin** (`/admin/users`, user panel, tab "Crediti"): the effective mode and its source (the
+  account's own record, or the installation default and where that comes from), mode selector,
+  balance, grant form (amount in euro or credits, kind, note, optional validity) and the movement
+  list with each grant's state and its "Annulla" / "Ripristina" action. API: `GET /v1/admin/users/:userId/credits`, `PATCH /v1/admin/users/:userId/spend-mode`,
   `POST /v1/admin/users/:userId/credits`. Contracts in `packages/contracts/src/credits.ts`.
 - **Customer** (`GET /v1/users/me/credits`): for a `prepaid` account, the balance and the movements
   (kind, amount, date; never the admin note); for other modes only the mode. The dashboard KPI strip
   and the Consumi tab show "Crediti di servizio" only for `prepaid` accounts; `unlimited` accounts see
   what they saw before. Wording per rule 13.
 
-### 9.8 Acceptance (observable)
+### 9.8 Three ways to stop someone, as built
+
+| Level | What it does | What the person can still do | How it is undone |
+|---|---|---|---|
+| **Account suspension** (`isBlocked`, Admin → Utenti → Blocca) | login and refresh refused with `ACCOUNT_SUSPENDED`; sessions revoked; background runs of the account refused | nothing | unblock |
+| **Spend mode `blocked`** (§9.4) | every paid call refused with `SPEND_BLOCKED` (403) | sign in, see and edit their work, publish, export | set another mode |
+| **Cancelling a grant** (§9.5) | takes that credit back (the unspent part, or all of it) | everything a `prepaid` account can do while it has credit | "Ripristina" |
+
+A **gift code not yet redeemed** is not credit yet: it is disabled in the store, where it was issued,
+not in Andy (C3, `docs/specs/GIFT_CARD_REDEEM_MODULE.md`). Once redeemed, it is a grant like any other
+and the levels above apply.
+
+### 9.9 Acceptance (observable)
 
 1. An account with no record runs as before; its new rows say `charge: false`, and no balance query
    runs for it.
@@ -436,8 +497,13 @@ generation stream) rethrow it.
 6. Saving the Cost Policy creates version N+1; the next row carries `rateCardVersion` N+1.
 7. With `SPEND_ENFORCEMENT_FORCE_PREPAID=true` an unlimited account without credit is refused; a
    blocked account stays blocked.
+8. With `DEFAULT_SPEND_MODE=prepaid`, or the superadmin's default set to `prepaid`, an account without
+   a record is enforced as prepaid and the superadmin view says "installation default"; the
+   superadmin's choice wins over the environment, the account's own record over both.
+9. Cancel → restore → cancel of one grant writes three linked adjustments and leaves the grant
+   untouched; the same click twice writes one; a restore gives back exactly what its cancel took.
 
 Evidence: unit tests for Money, rate-card selection, spend modes (cache, kill switch), wallet
-(balance, idempotency), the gate (refusals, no provider call, zero-cost rows) and the who-pays
+(balance, idempotency, cancel/restore chains), the gate (refusals, no provider call, zero-cost rows) and the who-pays
 flags; the architecture tests for paid egress and append-only (extended to `credit_movements` and
 `rate_card_versions`).
