@@ -1,0 +1,63 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`GenerateProjectImage ledger rows (characterization) > image downloaded by URL: the same row 1`] = `
+[
+  {
+    "costBasis": "price-table",
+    "meta": {
+      "imageSize": "1024x1024",
+      "model": "black-forest-labs/FLUX.1-schnell",
+      "provider": "siliconflow",
+      "targetMode": "background",
+    },
+    "metaKeys": [
+      "imageSize",
+      "model",
+      "provider",
+      "targetMode",
+    ],
+    "providerCostUsd": 0.0014,
+    "resourceSubtype": "black-forest-labs/FLUX.1-schnell",
+    "resourceType": "image.gen",
+    "sourceRef": {
+      "assetId": "asset-1",
+      "promptExecutionLogId": "log-1",
+    },
+    "totalEur": 0.001622,
+    "units": {
+      "imageCount": 1,
+    },
+  },
+]
+`;
+
+exports[`GenerateProjectImage ledger rows (characterization) > inline base64 image: one row, priced from the table, the same figure in the journal and the asset 1`] = `
+[
+  {
+    "costBasis": "price-table",
+    "meta": {
+      "imageSize": "1024x1024",
+      "model": "black-forest-labs/FLUX.1-schnell",
+      "provider": "siliconflow",
+      "targetMode": "background",
+    },
+    "metaKeys": [
+      "imageSize",
+      "model",
+      "provider",
+      "targetMode",
+    ],
+    "providerCostUsd": 0.0014,
+    "resourceSubtype": "black-forest-labs/FLUX.1-schnell",
+    "resourceType": "image.gen",
+    "sourceRef": {
+      "assetId": "asset-1",
+      "promptExecutionLogId": "log-1",
+    },
+    "totalEur": 0.001622,
+    "units": {
+      "imageCount": 1,
+    },
+  },
+]
+`;
