@@ -116,6 +116,7 @@ application/billing/
   ProviderGateway.ts    THE call wrapper: row per attempt (awaited), meter ticks, pre-call check, AbortSignal
   LocalBudgetSource.ts  spend modes + wallet + open-action budgets + narrowing caps
   SpendMeter.ts         running cost from stream deltas; warn / stop; correction with the real cost
+                        (C2 step 1, built: pure meter + `cost/spendBudget.ts` ambient budget; the gateway stops a metered stream at budget minus `SPEND_MARGIN_EUR` (0.02 EUR) with `meta.stopReason: "budget"`; background runs open the budget per step from `maxCostEur`)
   EstimateFromHistory.ts  median cost per feature × model × account; a warning only
   Wallet.ts             lots, balance from the ledger, expiry, reversal
   Grants.ts             store grants → wallet lots (paid / free), reversals, pack-table check, alert on mismatch

@@ -17,6 +17,7 @@ import {
 import { MemoryUsageOutbox } from "../MemoryUsageOutbox";
 import { priceCost, type RecordCostInput } from "../../cost/CostTransactionService";
 import { runWithCostAttribution } from "../../cost/costAttribution";
+import type { SpendBudget } from "../../cost/spendBudget";
 import { ResourceType } from "../../../domain/entities/CostTransaction";
 import type { PlatformCostRates } from "../../../domain/entities/PlatformConfig";
 import type { ProviderTransportRequest, ProviderTransportResponse } from "../../../domain/billing/ports/ProviderTransport";
@@ -563,5 +564,94 @@ describe("providerGateway() in a unit test file", () => {
         } finally {
             vi.unstubAllGlobals();
         }
+    });
+});
+
+describe("ProviderGateway.callStream — the live meter and a budget", () => {
+    // 40 characters = 10 output tokens; at 1000 USD per million that is 0.01 USD (about 0.0104 EUR priced by the rate card).
+    const piece = "x".repeat(40);
+    const pieces = Array.from({ length: 10 }, () => sse({ id: "gen-b", choices: [{ delta: { content: piece } }] }));
+    const stream = [...pieces, sse({ id: "gen-b", choices: [{ delta: {}, finish_reason: "stop" }] }), "data: [DONE]\n\n"];
+    const tokenPricePerM = { inputUsdPerM: 0, outputUsdPerM: 1000 };
+    const fallback = { kind: "estimate" as const, messages: [{ role: "user" as const, content: "q".repeat(40) }] };
+
+    it("stops the stream when the running cost comes within the margin of the budget: stopped, one interrupted row, stopReason budget, priced on the partial", async () => {
+        const { gateway, sink } = setup(async () => sseResponse(stream));
+        const budget: SpendBudget = { remainingEur: 0.05 };
+        const received: string[] = [];
+        const result = await gateway.callStream(OPENROUTER, REQUEST, { answer: (c) => received.push(c) }, {
+            budget, tokenPricePerM, usageFallback: fallback,
+        });
+
+        // 0.05 - 0.02 margin = 0.03: the third piece (about 0.0312 EUR) trips it.
+        expect(result.kind).toBe("stopped");
+        expect(result.outcome).toBe("interrupted");
+        expect(received).toHaveLength(3);
+        expect(result.content).toBe(piece.repeat(3));
+        expect(sink.rows).toHaveLength(1);
+        const row = first(sink.rows);
+        expect(row).toMatchObject({ outcome: "interrupted", costBasis: "estimate" });
+        expect(row.totalEur).toBeGreaterThan(0);
+        expect(row.input.meta).toMatchObject({ interrupted: true, stopReason: "budget", finishReason: "interrupted", streaming: true });
+        // The row is the budget's debit, and the budget knows it stopped the call.
+        expect(budget.exhausted).toBe(true);
+        expect(budget.remainingEur).toBeCloseTo(0.05 - row.totalEur, 9);
+    });
+
+    it("reads the ambient budget of the work in progress", async () => {
+        const { runWithSpendBudget } = await import("../../cost/spendBudget");
+        const { gateway, sink } = setup(async () => sseResponse(stream));
+        const budget: SpendBudget = { remainingEur: 0.05 };
+        const result = await runWithSpendBudget(budget, () => gateway.callStream(OPENROUTER, REQUEST, {}, { tokenPricePerM, usageFallback: fallback }));
+        expect(result.kind).toBe("stopped");
+        expect(first(sink.rows).input.meta).toMatchObject({ stopReason: "budget" });
+    });
+
+    it("a stream that stays under the budget completes as ever and the row is debited", async () => {
+        const { gateway, sink } = setup(async () => sseResponse(stream));
+        const budget: SpendBudget = { remainingEur: 10 };
+        const result = await gateway.callStream(OPENROUTER, REQUEST, {}, { budget, tokenPricePerM, usageFallback: fallback });
+        expect(result.kind).toBe("completed");
+        expect(first(sink.rows).input.meta).not.toHaveProperty("stopReason");
+        expect(budget).not.toHaveProperty("exhausted");
+        expect(budget.remainingEur).toBeCloseTo(10 - first(sink.rows).totalEur, 9);
+    });
+
+    it("the caller's own stop wins over the budget: no stopReason", async () => {
+        const { gateway, sink } = setup(async () => sseResponse(stream));
+        const budget: SpendBudget = { remainingEur: 0.05 };
+        const result = await gateway.callStream(OPENROUTER, REQUEST, {}, { budget, tokenPricePerM, isStopped: () => true, usageFallback: fallback });
+        expect(result.kind).toBe("stopped");
+        expect(first(sink.rows).input.meta).not.toHaveProperty("stopReason");
+        expect(budget).not.toHaveProperty("exhausted");
+    });
+
+    it("SiliconFlow is metered from the price table without a catalog price", async () => {
+        // DeepSeek-V3: 1.00 USD per million output tokens: 400k characters of output cost about 0.1 USD.
+        const big = Array.from({ length: 40 }, () => sse({ choices: [{ delta: { content: "y".repeat(10_000) } }] }));
+        const { gateway, sink } = setup(async () => sseResponse(big));
+        const result = await gateway.callStream(SILICONFLOW, REQUEST, {}, { budget: { remainingEur: 0.05 }, usageFallback: fallback });
+        expect(result.kind).toBe("stopped");
+        expect(first(sink.rows).input.meta).toMatchObject({ stopReason: "budget" });
+        // Stopped within the margin: the partial costs less than the budget.
+        expect(first(sink.rows).totalEur).toBeLessThan(0.05);
+    });
+
+    it("a model with no known per-token price: the meter is inactive, the stream completes and the row says so", async () => {
+        const { gateway, sink } = setup(async () => sseResponse(stream));
+        const budget: SpendBudget = { remainingEur: 0.0001 };
+        const result = await gateway.callStream(OPENROUTER, REQUEST, {}, { budget, usageFallback: fallback });
+        expect(result.kind).toBe("completed");
+        expect(first(sink.rows).input.meta).toMatchObject({ meterInactive: expect.any(String) });
+        expect(budget).not.toHaveProperty("exhausted");
+    });
+
+    it("without a budget nothing is metered: the same stream completes and the meta is untouched", async () => {
+        const { gateway, sink } = setup(async () => sseResponse(stream));
+        const result = await gateway.callStream(OPENROUTER, REQUEST, {}, { tokenPricePerM, usageFallback: fallback });
+        expect(result.kind).toBe("completed");
+        const meta = first(sink.rows).input.meta as Record<string, unknown>;
+        expect(meta).not.toHaveProperty("stopReason");
+        expect(meta).not.toHaveProperty("meterInactive");
     });
 });
