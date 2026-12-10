@@ -39,6 +39,8 @@ export interface UsageAttemptInput {
     providerRequestId?: string;
     /** When the attempt happened: the row's time, kept on a replay. */
     occurredAt?: Date;
+    /** The row consumes the paying account's prepaid credit (domain/billing/WhoPays.ts). */
+    charge?: boolean;
 }
 
 /** One attempt priced: exactly what its ledger row says. */
@@ -51,6 +53,10 @@ export interface UsageAttemptRow {
     platformMarkupEur: number;
     totalEur: number;
     ratesSnapshot: CostRatesSnapshot;
+    /** The rate-card version that priced it (0 = environment defaults); absent on rows spooled before C1. */
+    rateCardVersion?: number;
+    /** The customer price in micro-credits, from the unrounded price; absent on rows spooled before C1. */
+    creditsMicro?: number;
 }
 
 export interface UsageSink {

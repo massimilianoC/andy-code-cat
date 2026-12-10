@@ -225,22 +225,6 @@ export class MongoPlatformConfigRepository implements PlatformConfigRepository {
         if (input.updatedByUserId !== undefined) {
             setFields.updatedByUserId = input.updatedByUserId;
         }
-        if (input.costRates !== undefined) {
-            const existingRates = existingDoc?.costRates;
-            const inputRates = input.costRates;
-            // Deep-merge perType: new entries are merged key by key with existing ones
-            let mergedPerType: PlatformCostRates["perType"] = existingRates?.perType;
-            if (inputRates.perType !== undefined) {
-                mergedPerType = { ...(existingRates?.perType ?? {}), ...inputRates.perType };
-            }
-            setFields.costRates = {
-                ...existingRates,
-                ...inputRates,
-                perType: mergedPerType,
-                updatedAt: new Date(),
-                updatedByUserId: inputRates.updatedByUserId ?? input.updatedByUserId,
-            } as PlatformCostRates;
-        }
         if (input.backgroundRuns !== undefined) {
             setFields.backgroundRuns = { ...(existingDoc?.backgroundRuns ?? {}), ...input.backgroundRuns };
         }

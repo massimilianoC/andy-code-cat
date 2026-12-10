@@ -26,6 +26,7 @@ import { MongoWorkerHeartbeat } from "./infra/repositories/MongoWorkerHeartbeat"
 import { composeCostStatementCloser } from "./composition/composeCostStatements";
 import { composeProviderGateway, startOutboxTimer, SPOOL_DRAIN_WORKER_MS } from "./composition/composeProviderGateway";
 import { MongoCostMonthlyStatementRepository } from "./infra/repositories/MongoCostMonthlyStatementRepository";
+import { logSpendEnforcement } from "./application/billing/SpendControl";
 
 installProcessSafetyNet("background-worker");
 
@@ -43,8 +44,9 @@ async function main(): Promise<void> {
     await getDb();
     const repository = new MongoBackgroundRunRepository();
     await repository.ensureIndexes();
-    // Runs price their calls with the one rate table from the first call on.
+    // Runs price their calls with the active rate-card version from the first call on.
     await CostTransactionService.instance.warmRates();
+    logSpendEnforcement("worker");
 
     const workerId = `${hostname()}-${randomUUID().slice(0, 8)}`;
     // Pool and cost ceiling are read from PlatformConfig at every use (superadmin → Background runs).

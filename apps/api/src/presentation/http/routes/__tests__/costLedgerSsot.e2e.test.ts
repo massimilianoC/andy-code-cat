@@ -78,7 +78,13 @@ describe("Cost ledger as the single source of truth — every reader agrees", ()
         // One rate table for the fixture, so the expected figures are computable by hand.
         await db.collection("platform_config").deleteMany({});
         const service = CostTransactionService.instance;
-        service.setRates({
+        service.setActiveRateCard({
+            version: 1,
+            effectiveFrom: new Date(0),
+            createdAt: new Date(0),
+            source: "seed",
+            computeEurPerMs: 0,
+            storageEurPerGbMonth: 0,
             usdToEurRate: 0.9,
             platformMarkupPct: 0.1,
             infraCostPct: 0.05,

@@ -14,6 +14,7 @@ import { beforeEach, expect } from "vitest";
 import { MemoryUsageOutbox } from "../application/billing/MemoryUsageOutbox";
 import { setProviderGatewayDefaults } from "../application/billing/providerGatewayDefaults";
 import type { UsageAttemptRow, UsageSink } from "../domain/billing/ports/UsageSink";
+import type { SpendCheck } from "../application/billing/ProviderGateway";
 
 export const testLedger: { rows: UsageAttemptRow[] } = { rows: [] };
 
@@ -25,12 +26,21 @@ export const testUsageSink: UsageSink = {
     },
 };
 
+/**
+ * Every account unlimited, as an account without a spend-mode record is: unit tests never read a
+ * real mode or balance. Tests of the gate install their own `spend`.
+ */
+export const unlimitedSpend: SpendCheck = {
+    async admit() { return { admitted: true, prepaid: false }; },
+    async isPrepaidNow() { return false; },
+};
+
 const testPath = expect.getState().testPath ?? "";
 
 if (testPath.endsWith(".e2e.test.ts")) {
     setProviderGatewayDefaults({});
 } else {
-    setProviderGatewayDefaults({ sink: testUsageSink, outbox: new MemoryUsageOutbox() });
+    setProviderGatewayDefaults({ sink: testUsageSink, outbox: new MemoryUsageOutbox(), spend: unlimitedSpend });
     beforeEach(() => {
         testLedger.rows = [];
     });

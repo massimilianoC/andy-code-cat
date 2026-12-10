@@ -19,6 +19,7 @@ import { describeError } from "../errors/describeError";
 import { STATUS_CODES } from "http";
 import { zeroEffortCompletionBudget } from "../llm/zeroEffortBudget";
 import { ExecutionLogger } from "../services/ExecutionLogger";
+import { isSpendRefusal } from "../billing/SpendGate";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -978,6 +979,8 @@ export class VibePrefill {
                 ...echoProject,
             };
         } catch (error) {
+            // A spend refusal is the user's answer, not a provider failure to fall back from.
+            if (isSpendRefusal(error)) throw error;
             // Was an empty `catch {}`. An abort after the 4.5-minute timeout, a DNS failure and a
             // malformed provider payload all produced the identical silent default draft.
             const aborted = providerAbort.signal.aborted;

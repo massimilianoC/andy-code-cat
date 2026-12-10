@@ -71,6 +71,7 @@ import type { AddMessage } from "./AddMessage";
 import type { CommitArtifactVersion } from "./CommitArtifactVersion";
 import type { OpenWorkSession } from "./OpenWorkSession";
 import type { LlmRuntimeContext, ResolvePromptExecution } from "./ResolvePromptExecution";
+import { isSpendRefusal } from "../billing/SpendGate";
 
 /**
  * I11 (SSOT program): a "pending" PromptExecutionLog older than this is treated as abandoned
@@ -704,6 +705,8 @@ export class GenerateArtifact {
                 tokenPricePerM: catalogTokenPrice(context),
             });
         } catch (fetchErr) {
+            // Refused by the spend gate before the provider: its own code and message reach the user.
+            if (isSpendRefusal(fetchErr)) throw fetchErr;
             // A network error before any response; its row (failed, €0) is already written.
             console.log(`[stream-debug] fetch threw non-abort error at ${Date.now() - startedAt}ms:`, fetchErr);
             throw buildProviderResponseError({

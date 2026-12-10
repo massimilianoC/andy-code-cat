@@ -337,7 +337,10 @@ export interface PlatformConfig {
     updatedAt: Date;
     /** userId of the superadmin that last modified this config. */
     updatedByUserId?: string;
-    /** Live cost-rate overrides. When absent, CostTransactionService falls back to env vars. */
+    /**
+     * The rate table as it was before C1. Read once, to seed rate-card version 1, and never written
+     * again: the rates live in `rate_card_versions` (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.2).
+     */
     costRates?: PlatformCostRates;
     /** Superadmin media-provider policy for deterministic media orchestration. */
     mediaProviderPolicy?: MediaProviderPolicy;

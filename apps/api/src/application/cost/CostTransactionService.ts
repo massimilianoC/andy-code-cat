@@ -12,9 +12,12 @@
  * `flush()` awaits every write still in flight — the cost cap calls it before it sums, so it never
  * measures a run without its last call.
  *
- * One rate table: `PlatformConfig.costRates` (superadmin, Cost Policy), with the `COST_POLICY_*`
- * environment variables as bootstrap defaults only (spec §4). Per-type policies
- * (`costRates.perType`) override the global rates for one `ResourceType`.
+ * One rate table: the versioned rate card (`rate_card_versions`, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md
+ * §9.2), edited from the superadmin Cost Policy. Version 1 was seeded from the old
+ * `PlatformConfig.costRates` or the `COST_POLICY_*` environment variables; those variables price a
+ * call only when no version could ever be read (`rateCardVersion: 0`). Per-type policies (`perType`)
+ * override the global rates for one `ResourceType`. Every row carries the version that priced it,
+ * its price in micro-credits and whether it consumed prepaid credit (`charge`).
  */
 
 import { randomUUID } from "crypto";
@@ -22,8 +25,11 @@ import { env } from "../../config";
 import { currentCostAttribution } from "./costAttribution";
 import { MongoCostTransactionRepository } from "../../infra/repositories/MongoCostTransactionRepository";
 import { MongoPlatformConfigRepository } from "../../infra/repositories/MongoPlatformConfigRepository";
+import { MongoRateCardRepository } from "../../infra/repositories/MongoRateCardRepository";
 import type { ICostTransactionRepository } from "../../domain/repositories/ICostTransactionRepository";
-import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
+import { microCreditsFromEur } from "../../domain/billing/Money";
+import type { RateCardVersion, RateTable } from "../../domain/billing/RateCard";
+import { RateCards } from "../billing/RateCards";
 import type {
     AttemptOutcome,
     CostBasis,
@@ -34,7 +40,17 @@ import type {
     CostRatesSnapshot,
 } from "../../domain/entities/CostTransaction";
 import type { CostEstimate } from "../../domain/entities/Conversation";
-import type { PlatformCostRates, ResourceTypeCostPolicy } from "../../domain/entities/PlatformConfig";
+import type { ResourceTypeCostPolicy } from "../../domain/entities/PlatformConfig";
+
+/** What prices a call: a rate-card version, or (no version readable) nothing, i.e. the environment defaults. */
+export type PricingRates = Partial<RateTable> & { version?: number };
+
+/** Where the active rate card comes from (`RateCards` in production). */
+export interface RateCardSource {
+    active(): Promise<RateCardVersion | null>;
+    ensureSeeded(): Promise<unknown>;
+    saveNext(patch: Partial<RateTable>, createdByUserId: string): Promise<RateCardVersion>;
+}
 
 export interface RecordCostInput {
     /** The account that pays: the project's owner. */
@@ -78,6 +94,11 @@ export interface RecordCostInput {
      * row replayed from the outbox spool keeps its time instead of taking the replay's.
      */
     occurredAt?: Date;
+    /**
+     * The row consumes the paying account's prepaid credit (set by the gateway from the account's
+     * mode and the who-pays rules, domain/billing/WhoPays.ts). Absent = false.
+     */
+    charge?: boolean;
 }
 
 /** A call priced: exactly what its ledger row says. */
@@ -90,6 +111,17 @@ export interface PricedCost {
     platformMarkupEur: number;
     totalEur: number;
     ratesSnapshot: CostRatesSnapshot;
+    /**
+     * The rate-card version that priced the call; 0 = the environment defaults. Optional only for
+     * rows spooled before C1 and replayed after it.
+     */
+    rateCardVersion?: number;
+    /**
+     * The customer price in micro-credits (1 € = 100 credits = 10^8), computed from the unrounded
+     * price, before `totalEur` is rounded to micro-euro (§9.1). A safe integer. Optional only for
+     * rows spooled before C1 and replayed after it.
+     */
+    creditsMicro?: number;
 }
 
 function generateTxId(): string {
@@ -105,7 +137,7 @@ const round6 = (value: number) => Number(value.toFixed(6));
  * Effective rates for a resource type.
  * Priority: per-type DB override > global DB rates > env-var bootstrap defaults.
  */
-function resolveRates(dbRates: PlatformCostRates | null, resourceType: string): {
+function resolveRates(dbRates: PricingRates | null, resourceType: string): {
     usdToEurRate: number;
     markupPct: number;
     infraPct: number;
@@ -137,8 +169,9 @@ function resolveRates(dbRates: PlatformCostRates | null, resourceType: string): 
 }
 
 /** The spec §5.2 computation, and the only one: base, then infra share, then markup and fee. */
-export function priceCost(input: RecordCostInput, dbRates: PlatformCostRates | null): PricedCost {
+export function priceCost(input: RecordCostInput, dbRates: PricingRates | null): PricedCost {
     const rates = resolveRates(dbRates, input.resourceType);
+    const rateCardVersion = dbRates?.version ?? 0;
     const fixedFeeEur = round6(rates.fixedFeeEur);
     const ratesSnapshot: CostRatesSnapshot = {
         usdToEurRate: rates.usdToEurRate,
@@ -161,31 +194,36 @@ export function priceCost(input: RecordCostInput, dbRates: PlatformCostRates | n
             platformMarkupEur: 0,
             totalEur: 0,
             ratesSnapshot,
+            rateCardVersion,
+            creditsMicro: 0,
         };
     }
 
     const measured = typeof input.providerCostUsd === "number" && Number.isFinite(input.providerCostUsd) && input.providerCostUsd >= 0;
-    let baseCostEur: number;
+    let preciseBaseEur: number;
     let costBasis: CostBasis;
     if (measured) {
-        baseCostEur = round6(input.providerCostUsd! * rates.usdToEurRate);
+        preciseBaseEur = input.providerCostUsd! * rates.usdToEurRate;
         costBasis = input.providerCostSource ?? "provider";
     } else {
         // No provider cost exists: the flat rate applied to what the call consumed.
         const tokens = input.units?.totalTokens ?? 0;
         const images = input.units?.imageCount ?? 0;
         const videoSec = input.units?.videoSeconds ?? 0;
-        baseCostEur = round6(
-            (tokens / 1000) * rates.textEurPer1kTokens
+        preciseBaseEur = (tokens / 1000) * rates.textEurPer1kTokens
             + images * rates.imageEurPerAsset
-            + (videoSec / 60) * rates.videoEurPerAsset,
-        );
+            + (videoSec / 60) * rates.videoEurPerAsset;
         costBasis = "estimate";
     }
+    const baseCostEur = round6(preciseBaseEur);
 
     const infraCostEur = round6(baseCostEur * rates.infraPct);
     const platformMarkupEur = round6((baseCostEur + infraCostEur) * rates.markupPct + fixedFeeEur);
     const totalEur = round6(baseCostEur + infraCostEur + platformMarkupEur);
+    // The same computation without the micro-euro rounding, for the credits: a call cheaper than a
+    // micro-euro still costs micro-credits (§9.1).
+    const preciseInfraEur = preciseBaseEur * rates.infraPct;
+    const preciseTotalEur = preciseBaseEur + preciseInfraEur + (preciseBaseEur + preciseInfraEur) * rates.markupPct + rates.fixedFeeEur;
     return {
         input,
         costBasis,
@@ -195,6 +233,8 @@ export function priceCost(input: RecordCostInput, dbRates: PlatformCostRates | n
         platformMarkupEur,
         totalEur,
         ratesSnapshot,
+        rateCardVersion,
+        creditsMicro: Number(microCreditsFromEur(preciseTotalEur)),
     };
 }
 
@@ -230,7 +270,7 @@ function isPriced(value: RecordCostInput | PricedCost): value is PricedCost {
 export class CostTransactionService {
     private static _instance: CostTransactionService | null = null;
 
-    private _cachedRates: PlatformCostRates | null = null;
+    private _cachedRates: RateCardVersion | null = null;
     private _ratesCachedAt = 0;
     private _ratesRefresh: Promise<void> | null = null;
     private readonly RATES_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
@@ -239,9 +279,22 @@ export class CostTransactionService {
     /** Lazily-initialised singleton. */
     static get instance(): CostTransactionService {
         if (!CostTransactionService._instance) {
+            const platformConfig = new MongoPlatformConfigRepository();
             CostTransactionService._instance = new CostTransactionService(
                 new MongoCostTransactionRepository(),
-                new MongoPlatformConfigRepository(),
+                new RateCards({
+                    repository: new MongoRateCardRepository(),
+                    now: () => new Date(),
+                    bootstrap: {
+                        usdToEurRate: env.COST_POLICY_USD_TO_EUR_RATE,
+                        markupFactor: env.COST_POLICY_PROVIDER_MARKUP_FACTOR,
+                        textEurPer1kTokens: env.COST_POLICY_TEXT_EUR_PER_1K_TOKENS,
+                        imageEurPerAsset: env.COST_POLICY_IMAGE_EUR_PER_ASSET,
+                        videoEurPerAsset: env.COST_POLICY_VIDEO_EUR_PER_ASSET,
+                    },
+                    // Read once, to seed version 1; never written again (§9.2).
+                    legacyRates: async () => (await platformConfig.get())?.costRates ?? null,
+                }),
             );
         }
         return CostTransactionService._instance;
@@ -249,18 +302,30 @@ export class CostTransactionService {
 
     constructor(
         private readonly repo: ICostTransactionRepository,
-        private readonly platformConfigRepo: PlatformConfigRepository,
+        /** The versioned rate card; `RateCards` in production. */
+        readonly rateCards: RateCardSource,
     ) { }
 
-    /** Loads the live rates; call at process start so the first call is priced with them. */
+    /**
+     * Seeds rate-card version 1 when none exists, then loads the active version; call at process
+     * start so the first call is priced with it.
+     */
     async warmRates(): Promise<void> {
+        await this.rateCards.ensureSeeded().catch((error: unknown) => {
+            console.error("[CostTransactionService] rate card not seeded; pricing with the environment defaults until it is", error);
+        });
         await this.refreshRates();
     }
 
-    /** Applies rates just saved by a superadmin, so the next call is priced with them. */
-    setRates(rates: PlatformCostRates | null | undefined): void {
-        if (rates) {
-            this._cachedRates = rates;
+    /** The version the next call is priced with (null: none read yet, the environment defaults). */
+    activeRateCard(): RateCardVersion | null {
+        return this._cachedRates;
+    }
+
+    /** Applies a version just saved by a superadmin, so the next call is priced with it. */
+    setActiveRateCard(card: RateCardVersion | null | undefined): void {
+        if (card) {
+            this._cachedRates = card;
             this._ratesCachedAt = Date.now();
         } else {
             this.invalidateRatesCache();
@@ -322,13 +387,16 @@ export class CostTransactionService {
 
     private refreshRates(): Promise<void> {
         if (!this._ratesRefresh) {
-            this._ratesRefresh = this.platformConfigRepo.get()
-                .then((config) => {
-                    // Absent DB rates mean the bootstrap defaults apply; that is an answer too.
-                    this._cachedRates = config?.costRates ?? null;
+            this._ratesRefresh = this.rateCards.active()
+                .then((card) => {
+                    // No version yet means the environment defaults price the call (version 0).
+                    this._cachedRates = card;
                     this._ratesCachedAt = Date.now();
                 })
-                .catch(() => { /* keep whatever is cached: env defaults when nothing is */ })
+                .catch((error: unknown) => {
+                    // Keep whatever is cached: the environment defaults when nothing is.
+                    console.warn("[CostTransactionService] rate card not read; keeping the cached version", { error: error instanceof Error ? error.message : String(error) });
+                })
                 .finally(() => { this._ratesRefresh = null; });
         }
         return this._ratesRefresh;
@@ -362,6 +430,11 @@ export class CostTransactionService {
             ...(input.outcome ? { outcome: input.outcome } : {}),
             ...(actionId ? { actionId } : {}),
             ...(input.providerRequestId ? { providerRequestId: input.providerRequestId } : {}),
+            ...(priced.rateCardVersion !== undefined ? { rateCardVersion: priced.rateCardVersion } : {}),
+            // The customer price in micro-credits, derived once from the row's own total (§9.1).
+            // Priced from the unrounded cost (§9.1); a row spooled before C1 has none and gets it from its total.
+            creditsMicro: priced.creditsMicro ?? Number(microCreditsFromEur(priced.totalEur)),
+            charge: input.charge === true,
             ratesSnapshot: priced.ratesSnapshot,
             units: input.units ?? {},
             sourceRef: input.sourceRef ?? {},
