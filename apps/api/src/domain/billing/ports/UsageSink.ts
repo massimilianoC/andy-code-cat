@@ -41,6 +41,11 @@ export interface UsageAttemptInput {
     occurredAt?: Date;
     /** The row consumes the paying account's prepaid credit (domain/billing/WhoPays.ts). */
     charge?: boolean;
+    /**
+     * The prepaid credit action the attempt spent from (C2): a charged row written while it is open
+     * also comes off its hold. Not a ledger column (the row's `meta` carries it for the operator).
+     */
+    creditActionId?: string;
 }
 
 /** One attempt priced: exactly what its ledger row says. */

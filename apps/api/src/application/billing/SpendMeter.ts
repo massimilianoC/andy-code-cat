@@ -36,6 +36,12 @@ export interface SpendMeterInit {
     promptTokens: number;
     /** USD of provider cost to EUR as the ledger will price it. */
     toEur(usd: number): number;
+    /**
+     * The ledger's EUR for a call of these token counts, when the caller prices it itself (a prepaid
+     * account's estimate, callPricing.ts, which also covers models with only the flat rate). Wins over
+     * `price` + `toEur` and makes the meter active.
+     */
+    costEurOf?(promptTokens: number, outputTokens: number): number;
     marginEur?: number;
 }
 
@@ -52,6 +58,7 @@ export class SpendMeter {
     }
 
     get active(): boolean {
+        if (this.init.costEurOf) return true;
         return usable(this.init.price?.inputUsdPerM) && usable(this.init.price?.outputUsdPerM);
     }
 
@@ -78,6 +85,7 @@ export class SpendMeter {
 
     /** What the ledger would write for the call so far, EUR; 0 when inactive. */
     get costEur(): number {
+        if (this.init.costEurOf) return this.init.costEurOf(Math.max(1, this.init.promptTokens), this.outputTokens);
         return this.active ? this.init.toEur(this.costUsd) : 0;
     }
 
