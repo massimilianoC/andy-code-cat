@@ -198,3 +198,41 @@ describe("GenerateProjectImage ledger rows (characterization)", () => {
         expect(rows()).toMatchSnapshot();
     });
 });
+
+describe("GenerateProjectImage ledger rows on failure (gateway)", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    const attempts = () => testLedger.rows.map((row) => ({
+        outcome: row.input.outcome,
+        basis: row.costBasis,
+        positive: row.totalEur > 0,
+        imageCount: row.input.units?.imageCount,
+        status: row.input.meta?.httpStatus,
+    }));
+
+    it("the byte download fails after a paid 2xx: the priced row exists and the asset fails as before", async () => {
+        vi.stubGlobal("fetch", vi.fn(async (url: string) => url === CDN
+            ? new Response("gone", { status: 404 })
+            : generationReply({ url: CDN })));
+        const { asset } = await generate(new RecordingJournal());
+        expect(asset.generationStatus).toBe("failed");
+        expect(attempts()).toEqual([{ outcome: "succeeded", basis: "price-table", positive: true, imageCount: 1, status: 200 }]);
+    });
+
+    it("the downloaded bytes come back empty: the priced row exists", async () => {
+        vi.stubGlobal("fetch", vi.fn(async (url: string) => url === CDN
+            ? new Response(new Uint8Array(0), { status: 200, headers: { "content-type": "image/png" } })
+            : generationReply({ url: CDN })));
+        await generate(new RecordingJournal());
+        expect(attempts()).toEqual([{ outcome: "succeeded", basis: "price-table", positive: true, imageCount: 1, status: 200 }]);
+    });
+
+    it("non-2xx: one failed/none row at EUR 0 and the asset fails", async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 500 })));
+        const journal = new RecordingJournal();
+        const { asset } = await generate(journal);
+        expect(asset.generationStatus).toBe("failed");
+        expect(testLedger.rows.map((row) => [row.input.outcome, row.costBasis, row.totalEur])).toEqual([["failed", "none", 0]]);
+        expect(journal.completions[0]!.completion.status).toBe("failed");
+    });
+});

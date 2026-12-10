@@ -1,10 +1,22 @@
 import { env } from "../../config";
 import { getSiliconFlowPrice } from "../llm/siliconflowPricing";
+import { ResourceType, type CostSourceRef } from "../../domain/entities/CostTransaction";
+import { providerGateway, type PricedAttempt } from "../billing/ProviderGateway";
+import { fetchGeneratedImageBytes } from "./fetchGeneratedImageBytes";
 
 export interface ImageProviderTokenUsage {
     promptTokens?: number;
     completionTokens?: number;
     totalTokens?: number;
+}
+
+/** Who pays for a generated image and what its ledger row is attributed to. */
+export interface ImageLedgerContext {
+    userId: string;
+    projectId: string;
+    sourceRef: CostSourceRef;
+    /** Extra `meta` for the row (the caller's targetMode). */
+    meta?: Record<string, unknown>;
 }
 
 export interface SiliconFlowImageGenerationResult {
@@ -25,6 +37,8 @@ export interface SiliconFlowImageGenerationResult {
     providerCostUsd?: number;
     tokenUsage?: ImageProviderTokenUsage;
     providerResponse?: Record<string, unknown>;
+    /** The attempt's ledger row, written before the image bytes were downloaded. */
+    priced: PricedAttempt;
     buffer: Buffer;
 }
 
@@ -84,15 +98,6 @@ export function resolveSiliconFlowImageEndpoint(): string {
     return `${env.SILICONFLOW_BASE_URL.replace(/\/$/, "")}/images/generations`;
 }
 
-function inferMimeType(url: string, header: string | null): string {
-    if (header?.startsWith("image/")) return header;
-    const lower = url.toLowerCase();
-    if (lower.includes(".jpg") || lower.includes(".jpeg")) return "image/jpeg";
-    if (lower.includes(".webp")) return "image/webp";
-    if (lower.includes(".gif")) return "image/gif";
-    return "image/png";
-}
-
 function parseImageSize(imageSize: string): { width?: number; height?: number } {
     const match = imageSize.match(/^(\d+)x(\d+)$/);
     if (!match) return {};
@@ -104,7 +109,7 @@ export async function generateImageWithSiliconFlow(input: {
     model?: string;
     imageSize?: string;
     numInferenceSteps?: number;
-}): Promise<SiliconFlowImageGenerationResult> {
+}, ledger: ImageLedgerContext): Promise<SiliconFlowImageGenerationResult> {
     if (!env.SILICONFLOW_API_KEY?.trim()) {
         throw Object.assign(new Error("SiliconFlow API key not configured"), { statusCode: 503 });
     }
@@ -115,28 +120,39 @@ export async function generateImageWithSiliconFlow(input: {
     const requestedAt = new Date();
     const t0 = Date.now();
 
-    const response = await fetch(resolveSiliconFlowImageEndpoint(), {
-        method: "POST",
+    // One request for one image: the gateway prices it and writes its row, whatever its end, before
+    // the image bytes (if the response names a URL rather than carrying them) are downloaded.
+    const call = await providerGateway().callJson({
+        userId: ledger.userId,
+        projectId: ledger.projectId,
+        resourceType: ResourceType.IMAGE_GEN,
+        resourceSubtype: model,
+        provider: "siliconflow",
+        model,
+        sourceRef: ledger.sourceRef,
+        meta: { ...ledger.meta, imageSize },
+    }, {
+        endpoint: resolveSiliconFlowImageEndpoint(),
         headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${env.SILICONFLOW_API_KEY.trim()}`,
         },
-        body: JSON.stringify({
+        body: {
             model,
             prompt: input.prompt,
             n: 1,
             image_size: imageSize,
             num_inference_steps: numInferenceSteps,
-        }),
-    });
+        },
+    }, { pricing: { kind: "image", images: 1 } });
 
     const completedAt = new Date();
     const latencyMs = Date.now() - t0;
-    const body = await response.json().catch(() => ({})) as Record<string, unknown>;
+    const body = (call.json && typeof call.json === "object" ? call.json : {}) as Record<string, unknown>;
 
-    if (!response.ok) {
-        throw Object.assign(new Error(`SiliconFlow image generation failed (${response.status})`), {
-            statusCode: response.status,
+    if (!call.ok) {
+        throw Object.assign(new Error(`SiliconFlow image generation failed (${call.status})`), {
+            statusCode: call.status,
             details: body,
         });
     }
@@ -153,14 +169,9 @@ export async function generateImageWithSiliconFlow(input: {
         buffer = Buffer.from(String(first["b64_json"]), "base64");
     } else if (typeof first?.["url"] === "string" && first["url"]) {
         sourceUrl = String(first["url"]);
-        const imageResponse = await fetch(sourceUrl);
-        if (!imageResponse.ok) {
-            throw Object.assign(new Error(`Unable to fetch generated image bytes (${imageResponse.status})`), {
-                statusCode: imageResponse.status,
-            });
-        }
-        outputMimeType = inferMimeType(sourceUrl, imageResponse.headers.get("content-type"));
-        buffer = Buffer.from(await imageResponse.arrayBuffer());
+        const downloaded = await fetchGeneratedImageBytes(sourceUrl);
+        outputMimeType = downloaded.outputMimeType;
+        buffer = downloaded.buffer;
     }
 
     if (!buffer) {
@@ -190,6 +201,7 @@ export async function generateImageWithSiliconFlow(input: {
         providerCostUsd,
         tokenUsage: usage,
         providerResponse: sanitizeProviderResponse(body),
+        priced: call.priced,
         buffer,
     };
 }

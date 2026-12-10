@@ -11,9 +11,11 @@ exports[`GenerateProjectImage ledger rows (characterization) > image downloaded 
       "targetMode": "background",
     },
     "metaKeys": [
+      "httpStatus",
       "imageSize",
       "model",
       "provider",
+      "streaming",
       "targetMode",
     ],
     "providerCostUsd": 0.0014,
@@ -42,9 +44,11 @@ exports[`GenerateProjectImage ledger rows (characterization) > inline base64 ima
       "targetMode": "background",
     },
     "metaKeys": [
+      "httpStatus",
       "imageSize",
       "model",
       "provider",
+      "streaming",
       "targetMode",
     ],
     "providerCostUsd": 0.0014,
