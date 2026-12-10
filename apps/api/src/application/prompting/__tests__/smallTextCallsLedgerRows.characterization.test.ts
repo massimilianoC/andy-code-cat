@@ -135,3 +135,41 @@ describe.each(["optimize", "suggest", "draft"] as const)("%s: ledger row (charac
         expect((result as { usage?: { totalTokens: number } }).usage?.totalTokens).toBe(rows()[0]!.units.totalTokens);
     });
 });
+
+describe.each(["optimize", "suggest", "draft"] as const)("%s: ledger row on failure (gateway)", (kind) => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    const attempts = () => testLedger.rows.map((row) => ({
+        outcome: row.input.outcome,
+        basis: row.costBasis,
+        totalEur: row.totalEur,
+        status: row.input.meta?.httpStatus,
+        errorKind: row.input.meta?.errorKind,
+        projectId: row.input.projectId,
+    }));
+    const projectId = kind === "draft" ? "admin-template-registry" : "p1";
+
+    it("non-2xx: one failed/none row at EUR 0, and the caller sees what it saw before", async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+        if (kind === "draft") {
+            await expect(runCall(kind, "siliconflow")).rejects.toThrow("Template drafting provider error 503");
+        } else {
+            expect(await runCall(kind, "siliconflow")).toMatchObject({ skipped: true });
+        }
+        expect(attempts()).toEqual([{ outcome: "failed", basis: "none", totalEur: 0, status: 503, errorKind: "http", projectId }]);
+    });
+
+    it("network error: one failed/none row, and the caller sees what it saw before", async () => {
+        const boom = new TypeError("fetch failed");
+        vi.stubGlobal("fetch", vi.fn(async () => { throw boom; }));
+        if (kind === "draft") {
+            await expect(runCall(kind, "siliconflow")).rejects.toBe(boom);
+        } else {
+            expect(await runCall(kind, "siliconflow")).toMatchObject({ skipped: true });
+        }
+        expect(attempts()).toEqual([{ outcome: "failed", basis: "none", totalEur: 0, status: undefined, errorKind: "network", projectId }]);
+    });
+});

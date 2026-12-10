@@ -8,8 +8,8 @@ import type { GetLlmCatalog } from "../use-cases/GetLlmCatalog";
 import { resolveComposerCascade } from "../llm/catalogModels";
 import { buildContextAwareImagePrompt, type ImagePromptContextPacket } from "./buildImagePromptContext";
 import { buildOptimizeImagePromptRequest } from "./optimizeImagePromptInstruction";
-import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
-import { llmCallCost } from "../cost/resolveLlmCallCost";
+import { costEstimateOf } from "../cost/CostTransactionService";
+import { providerGateway } from "../billing/ProviderGateway";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import { resolveProviderAuthHeader } from "../llm/providerAuth";
 
@@ -38,17 +38,6 @@ export interface OptimizeImagePromptResult {
         fallbackPrompt: string;
         contextSummary: string;
         selectedAssetIds: string[];
-    };
-}
-
-function estimateTokens(input: { messages: Array<{ content: string }>; outputText: string }): OptimizerUsage {
-    const promptChars = input.messages.reduce((acc, msg) => acc + msg.content.length, 0);
-    const promptTokens = Math.max(1, Math.round(promptChars / 4));
-    const completionTokens = Math.max(1, Math.round(input.outputText.length / 4));
-    return {
-        promptTokens,
-        completionTokens,
-        totalTokens: promptTokens + completionTokens,
     };
 }
 
@@ -203,49 +192,53 @@ export class OptimizeImagePrompt {
                 },
             }).then((log) => log.id).catch(() => null);
 
-            const response = await fetch(endpoint, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(authHeader ? { Authorization: authHeader } : {}),
-                },
-                body: JSON.stringify(buildChatCompletionRequestBody({
-                    provider: providerCatalog.provider,
-                    model: modelId,
-                    maxTokens: Math.min(taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
-                    temperature: taskSettings.temperature,
-                    messages: [...messages],
-                })),
-            });
-
-            const payload = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(`Image prompt optimizer provider error ${response.status}`);
-            }
-
-            const optimizedPrompt = String(payload?.choices?.[0]?.message?.content ?? "").trim() || fallbackPrompt;
-            const usage = payload?.usage
-                ? {
-                    promptTokens: Number(payload.usage.prompt_tokens ?? 0),
-                    completionTokens: Number(payload.usage.completion_tokens ?? 0),
-                    totalTokens: Number(payload.usage.total_tokens ?? 0),
-                }
-                : estimateTokens({ messages: [...messages], outputText: optimizedPrompt });
-
-            // ── Cost ledger: the one row of this call, priced once; the journal shows the same figure ──
-            const priced = CostTransactionService.instance.record({
+            // The call is one attempt on the cost ledger, whatever its end (C0): the gateway writes the
+            // row before this use case hears the result, and a network error is rethrown (degrading to
+            // the fallback prompt below) with its failed row already written.
+            const call = await providerGateway().callJson({
                 userId: input.userId,
                 projectId: input.projectId,
                 resourceType: ResourceType.IMAGE_PROMPT_OPT,
                 resourceSubtype: modelId,
-                ...llmCallCost({ provider: providerCatalog.provider, modelId, providerUsage: payload?.usage, usage }),
+                provider: providerCatalog.provider,
+                model: modelId,
                 sourceRef: pendingLogId ? { promptExecutionLogId: pendingLogId } : {},
                 meta: {
                     taskKey: TASK_KEY,
                     provider: providerCatalog.provider,
                     model: modelId,
                 },
+            }, {
+                endpoint,
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(authHeader ? { Authorization: authHeader } : {}),
+                },
+                body: buildChatCompletionRequestBody({
+                    provider: providerCatalog.provider,
+                    model: modelId,
+                    maxTokens: Math.min(taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
+                    temperature: taskSettings.temperature,
+                    messages: [...messages],
+                }),
+            }, {
+                pricing: { kind: "chat", usageFallback: { kind: "estimate", messages: [...messages] } },
             });
+
+            const payload = call.json ?? {};
+            if (!call.ok) {
+                throw new Error(`Image prompt optimizer provider error ${call.status}`);
+            }
+
+            const optimizedPrompt = String(payload?.choices?.[0]?.message?.content ?? "").trim() || fallbackPrompt;
+            // The ledger row is the gateway's; the journal and the caller get the same tokens and figure.
+            const units = call.priced.input.units ?? {};
+            const usage: OptimizerUsage = {
+                promptTokens: units.promptTokens ?? 0,
+                completionTokens: units.completionTokens ?? 0,
+                totalTokens: units.totalTokens ?? 0,
+            };
+            const priced = call.priced;
             const costEstimate = costEstimateOf(priced);
 
             if (pendingLogId) {
