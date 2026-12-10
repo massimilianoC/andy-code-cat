@@ -1,11 +1,11 @@
 import { createHash } from "crypto";
 import { describeError } from "../errors/describeError";
-import { llmCallCost } from "../cost/resolveLlmCallCost";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { instrumentArtifactHtml, validateAnchors } from "../didactic/instrumentArtifactHtml";
 import { buildDidacticPrompt, DIDACTIC_OUTPUT_CONTRACT } from "../llm/didacticPrompts";
 import { parseJsonWithRepairs } from "../llm/llmParser";
-import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
+import { costEstimateOf } from "../cost/CostTransactionService";
+import { providerGateway } from "../billing/ProviderGateway";
 import { ExecutionLogger } from "../services/ExecutionLogger";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import type { DidacticArtifactKnowledge, DidacticTopic, DidacticQuiz } from "../../domain/entities/DidacticArtifactKnowledge";
@@ -200,51 +200,45 @@ export class GenerateDidacticKnowledge {
         let journalResolved = false;
 
         try {
-            const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
-            if (!res.ok) {
-                const text = await res.text().catch(() => "unknown");
-                throw new Error(`LLM request failed: ${res.status} ${text}`);
-            }
-
-            const json = await res.json();
-            const rawReply = String(json.choices?.[0]?.message?.content ?? "");
-            const usage = json.usage
-                ? {
-                      promptTokens: Number(json.usage.prompt_tokens ?? 0),
-                      completionTokens: Number(json.usage.completion_tokens ?? 0),
-                      totalTokens: Number(json.usage.total_tokens ?? 0),
-                  }
-                : undefined;
-            const finishReason = String(json.choices?.[0]?.finish_reason ?? "") || undefined;
-
-            // Priced once, with the one rate table: the ledger row, the journal and the number
-            // returned to the panel are the same figure. The provider answered, so the call is
-            // paid for — the write starts now, before parsing, so a reply this app cannot parse
-            // is still on the ledger. It is awaited before replying (see below).
-            const priced = CostTransactionService.instance.price({
+            // One attempt on the cost ledger, whatever its end (C0): the gateway writes the row
+            // (awaited, bounded) before this use case hears the result. The provider answering means
+            // the call is paid for, so the row exists before parsing: a reply this app cannot parse
+            // is still on the ledger, and the panel's re-read of the ledger on reply finds it. A
+            // network error is rethrown as it is, its row (failed, EUR 0) already written.
+            const call = await providerGateway().callJson({
                 userId: input.userId,
                 projectId: input.projectId,
                 resourceType: ResourceType.LLM_DIDACTIC_KNOWLEDGE,
                 resourceSubtype: llmContext.model,
-                ...llmCallCost({
-                    provider: llmContext.provider,
-                    modelId: llmContext.model,
-                    providerUsage: json.usage,
-                    usage: usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-                }),
+                provider: llmContext.provider,
+                model: llmContext.model,
                 sourceRef: { promptExecutionLogId: pendingLogId ?? undefined },
                 meta: { provider: llmContext.provider, model: llmContext.model, snapshotId: input.snapshotId },
+            }, {
+                endpoint: url,
+                headers,
+                body,
+            }, {
+                pricing: { kind: "chat", usageFallback: { kind: "zero" } },
             });
-            // Awaited further down, unlike almost every other call site, because this response
-            // tells the panel to re-read the ledger the moment it arrives: a fire-and-forget write
-            // raced the refresh that followed it. The catch keeps the original guarantee — a
-            // ledger failure never fails a generation that is already paid for.
-            const ledgerWrite = CostTransactionService.instance.recordAsync(priced).then(
-                () => undefined,
-                (err: unknown) => {
-                    console.error("[GenerateDidacticKnowledge] cost ledger write failed:", describeError(err));
-                },
-            );
+            if (!call.ok) {
+                throw new Error(`LLM request failed: ${call.status} ${call.text || "unknown"}`);
+            }
+
+            const json = call.json ?? {};
+            const rawReply = String(json.choices?.[0]?.message?.content ?? "");
+            const usage = call.usage
+                ? {
+                      promptTokens: call.usage.promptTokens,
+                      completionTokens: call.usage.completionTokens,
+                      totalTokens: call.usage.totalTokens,
+                  }
+                : undefined;
+            const finishReason = String(json.choices?.[0]?.finish_reason ?? "") || undefined;
+
+            // The ledger row is the gateway's: the journal and the number returned to the panel are
+            // the same figure.
+            const priced = call.priced;
 
             if (pendingLogId) {
                 const journalCostEstimate = costEstimateOf(priced);
@@ -344,10 +338,6 @@ export class GenerateDidacticKnowledge {
                     shortfall: shortfall ?? undefined,
                 },
             });
-
-            // The read-after-write the panel relies on: the drawer re-reads the ledger the moment
-            // this reply arrives.
-            await ledgerWrite;
 
             return { knowledge: saved, costEstimate, shortfall };
         } catch (error) {

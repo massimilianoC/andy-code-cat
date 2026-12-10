@@ -1,0 +1,163 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`didactic ledger rows (characterization) > ask, OpenRouter: the provider's own cost 1`] = `
+[
+  {
+    "costBasis": "provider",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "openrouter",
+      "snapshotId": "snap-1",
+    },
+    "projectId": "p1",
+    "providerCostUsd": 0.0042,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.didactic.ask",
+    "sourceRef": {
+      "promptExecutionLogId": "log-9",
+    },
+    "totalEur": 0.004868,
+    "units": {
+      "completionTokens": 200,
+      "promptTokens": 1000,
+      "totalTokens": 1200,
+    },
+    "userId": "u1",
+  },
+]
+`;
+
+exports[`didactic ledger rows (characterization) > ask, SiliconFlow: the usage and the price table 1`] = `
+[
+  {
+    "costBasis": "estimate",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "siliconflow",
+      "snapshotId": "snap-1",
+    },
+    "projectId": "p1",
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.didactic.ask",
+    "sourceRef": {
+      "promptExecutionLogId": "log-9",
+    },
+    "totalEur": 0.003024,
+    "units": {
+      "completionTokens": 200,
+      "promptTokens": 1000,
+      "totalTokens": 1200,
+    },
+    "userId": "u1",
+  },
+]
+`;
+
+exports[`didactic ledger rows (characterization) > ask, no usage reported: zero tokens, as before 1`] = `
+[
+  {
+    "costBasis": "unknown",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "siliconflow",
+      "snapshotId": "snap-1",
+    },
+    "projectId": "p1",
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.didactic.ask",
+    "sourceRef": {
+      "promptExecutionLogId": "log-9",
+    },
+    "totalEur": 0,
+    "units": {
+      "completionTokens": 0,
+      "promptTokens": 0,
+      "totalTokens": 0,
+    },
+    "userId": "u1",
+  },
+]
+`;
+
+exports[`didactic ledger rows (characterization) > generate, OpenRouter: the provider's own cost 1`] = `
+[
+  {
+    "costBasis": "provider",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "openrouter",
+      "snapshotId": "snap-1",
+    },
+    "projectId": "p1",
+    "providerCostUsd": 0.0042,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.didactic.knowledge",
+    "sourceRef": {
+      "promptExecutionLogId": "log-9",
+    },
+    "totalEur": 0.004868,
+    "units": {
+      "completionTokens": 200,
+      "promptTokens": 1000,
+      "totalTokens": 1200,
+    },
+    "userId": "u1",
+  },
+]
+`;
+
+exports[`didactic ledger rows (characterization) > generate, SiliconFlow: the usage and the price table 1`] = `
+[
+  {
+    "costBasis": "estimate",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "siliconflow",
+      "snapshotId": "snap-1",
+    },
+    "projectId": "p1",
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.didactic.knowledge",
+    "sourceRef": {
+      "promptExecutionLogId": "log-9",
+    },
+    "totalEur": 0.003024,
+    "units": {
+      "completionTokens": 200,
+      "promptTokens": 1000,
+      "totalTokens": 1200,
+    },
+    "userId": "u1",
+  },
+]
+`;
+
+exports[`didactic ledger rows (characterization) > generate, no usage reported: zero tokens, as before 1`] = `
+[
+  {
+    "costBasis": "unknown",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "siliconflow",
+      "snapshotId": "snap-1",
+    },
+    "projectId": "p1",
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.didactic.knowledge",
+    "sourceRef": {
+      "promptExecutionLogId": "log-9",
+    },
+    "totalEur": 0,
+    "units": {
+      "completionTokens": 0,
+      "promptTokens": 0,
+      "totalTokens": 0,
+    },
+    "userId": "u1",
+  },
+]
+`;
