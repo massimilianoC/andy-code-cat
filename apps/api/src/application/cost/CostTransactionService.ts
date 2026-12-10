@@ -307,13 +307,10 @@ export class CostTransactionService {
     ) { }
 
     /**
-     * Seeds rate-card version 1 when none exists, then loads the active version; call at process
-     * start so the first call is priced with it.
+     * Loads the active version, seeding version 1 first when none exists; call at process start so
+     * the first call is priced with it. A seed that fails here is retried at every refresh.
      */
     async warmRates(): Promise<void> {
-        await this.rateCards.ensureSeeded().catch((error: unknown) => {
-            console.error("[CostTransactionService] rate card not seeded; pricing with the environment defaults until it is", error);
-        });
         await this.refreshRates();
     }
 
@@ -388,14 +385,18 @@ export class CostTransactionService {
     private refreshRates(): Promise<void> {
         if (!this._ratesRefresh) {
             this._ratesRefresh = this.rateCards.active()
+                // No version yet: seed version 1 now (idempotent), so a seed that failed at boot is
+                // not left undone for the life of the process.
+                .then(async (card) => card ?? (await this.rateCards.ensureSeeded(), await this.rateCards.active()))
                 .then((card) => {
-                    // No version yet means the environment defaults price the call (version 0).
+                    // Still none (seeded in the future, or not visible yet): the environment defaults (version 0).
                     this._cachedRates = card;
                     this._ratesCachedAt = Date.now();
                 })
                 .catch((error: unknown) => {
-                    // Keep whatever is cached: the environment defaults when nothing is.
-                    console.warn("[CostTransactionService] rate card not read; keeping the cached version", { error: error instanceof Error ? error.message : String(error) });
+                    // Keep whatever is cached (the environment defaults when nothing is) and retry at
+                    // the next pricing: the cache time is not advanced.
+                    console.warn("[CostTransactionService] rate card not read or not seeded; keeping the cached version", { error: error instanceof Error ? error.message : String(error) });
                 })
                 .finally(() => { this._ratesRefresh = null; });
         }

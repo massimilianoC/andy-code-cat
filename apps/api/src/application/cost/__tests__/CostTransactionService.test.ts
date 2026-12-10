@@ -323,6 +323,39 @@ describe("CostTransactionService", () => {
         });
     });
 
+    describe("rate-card seed retried on refresh (§9.2)", () => {
+        const call = { userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT } as const;
+
+        it("a seed that failed at boot is retried when the rates are refreshed, and the seeded version prices", async () => {
+            let seeded = false;
+            const rateCards = {
+                active: vi.fn(async () => (seeded ? { ...LIVE_RATES, version: 1 } : null)),
+                ensureSeeded: vi.fn(async () => {
+                    if (rateCards.ensureSeeded.mock.calls.length === 1) throw new Error("mongo down at boot");
+                    seeded = true;
+                }),
+                saveNext: vi.fn(),
+            };
+            const created: Array<Record<string, unknown>> = [];
+            const repo = { create: vi.fn(async (input: Record<string, unknown>) => { created.push(input); return { id: "tx", createdAt: new Date(), ...input }; }) };
+            const service = new CostTransactionService(repo as any, rateCards as any);
+
+            await service.warmRates();
+            expect(service.activeRateCard()).toBeNull();
+            // The failed refresh did not advance the cache: the next pricing refreshes and seeds.
+            await service.recordAsync({ ...call, providerCostUsd: 1 });
+            expect(rateCards.ensureSeeded).toHaveBeenCalledTimes(2);
+            expect(service.activeRateCard()?.version).toBe(1);
+            expect(created[0]).toMatchObject({ rateCardVersion: 1 });
+        });
+
+        it("does not seed when a version is active", async () => {
+            const { service } = createService(LIVE_RATES);
+            await service.warmRates();
+            expect((service.rateCards as unknown as { ensureSeeded: ReturnType<typeof vi.fn> }).ensureSeeded).not.toHaveBeenCalled();
+        });
+    });
+
     describe("credits and rate-card version on the row (C1, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.1–9.3)", () => {
         const call = { userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT } as const;
 
