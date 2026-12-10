@@ -93,6 +93,14 @@ const envSchema = z.object({
      * checking the cost basis of the production OpenRouter streaming rows (C0, owner risk 1).
      */
     PROVIDER_USAGE_ACCOUNTING: z.string().default("false"),
+    /**
+     * Kill switch of the spend modes (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.4): "true" enforces every
+     * `unlimited` account as `prepaid` (an account without credit is refused); `blocked` stays blocked.
+     * An emergency brake, logged at boot while on.
+     */
+    SPEND_ENFORCEMENT_FORCE_PREPAID: z.enum(["true", "false"]).default("false"),
+    /** Recorded validity of paid credit, in years (installation parameter; expiry not enforced yet). */
+    PAID_CREDIT_VALIDITY_YEARS: z.coerce.number().int().positive().max(1000).default(100),
     // --- CORS ---
     // Comma-separated list of allowed origins, or "*" for development.
     // Production example: https://app.yourdomain.com
@@ -283,4 +291,5 @@ export const env = {
     enrichmentInjectLayerD: parsed.data.ENRICHMENT_INJECT_LAYER_D === "true",
     vibeClassifierEnabled: parsed.data.VIBE_CLASSIFIER_ENABLED === "true",
     providerUsageAccounting: parsed.data.PROVIDER_USAGE_ACCOUNTING === "true",
+    spendEnforcementForcePrepaid: parsed.data.SPEND_ENFORCEMENT_FORCE_PREPAID === "true",
 };

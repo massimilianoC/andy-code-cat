@@ -8,7 +8,12 @@
  */
 
 /** Stable action identifiers. Extend as more admin actions gain audit coverage. */
-export type AdminAuditAction = "admin_viewed_project_snapshot";
+export type AdminAuditAction =
+    | "admin_viewed_project_snapshot"
+    /** An account's spend mode changed (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.4). */
+    | "admin_set_spend_mode"
+    /** Credit granted or adjusted by hand (§9.5). */
+    | "admin_granted_credits";
 
 export interface AdminAuditLog {
     /** UUID primary key. */
