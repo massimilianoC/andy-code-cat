@@ -87,3 +87,4 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | `execution_logs` | `MongoExecutionLogRepository` | technical execution log (TTL) | `docs/specs/EXECUTION_LOG_SPEC.md` |
 | `cost_transactions` | `MongoCostTransactionRepository` | the cost ledger per project | `docs/specs/COST_TRANSACTION_LEDGER_SPEC.md` |
 | `cost_monthly_statements` | `MongoCostMonthlyStatementRepository` | closed monthly cost statements per account (canonical JSON + sha256, never updated) | `docs/specs/MONTHLY_BILLING_SPEC.md` |
+| `cost_attempt_markers` | `MongoUsageOutbox` | one marker per provider call in flight (`_id` = attempt id, `openedAt`, `deadlineAt`, ctx); deleted once the attempt's `cost_transactions` row is stored, and turned by the worker into an `interrupted`/`unknown` row when older than 60 minutes. Index `{openedAt: 1}` | `docs/specs/COST_TRANSACTION_LEDGER_SPEC.md` |

@@ -645,7 +645,7 @@ export class ProviderGatewayService implements ProviderGateway {
 function builtInDeps(): ProviderGatewayDeps {
     return {
         transport: fetchProviderTransport,
-        // TODO(C0 S3): composeProviderGateway installs the durable outbox (Mongo markers + JSONL spool).
+        // In production composeProviderGateway installs the durable outbox (Mongo markers + JSONL spool).
         sink: costLedgerUsageSink(),
         outbox: new MemoryUsageOutbox(),
         newId: () => randomUUID(),
