@@ -67,6 +67,14 @@ describe("credits routes", () => {
         expect(bad.status).toBe(400);
         const ghost = await request(app).get(`/v1/admin/users/${new ObjectId().toHexString()}/credits`).set("Authorization", `Bearer ${adminToken}`);
         expect(ghost.status).toBe(404);
+        // A malformed id names no account: 404, never a driver error (500).
+        for (const bad of ["not-an-id", "123", "zzzzzzzzzzzzzzzzzzzzzzzz"]) {
+            const auth = { Authorization: `Bearer ${adminToken}` };
+            expect((await request(app).get(`/v1/admin/users/${bad}/credits`).set(auth)).status, bad).toBe(404);
+            expect((await request(app).patch(`/v1/admin/users/${bad}/spend-mode`).set(auth).send({ mode: "blocked" })).status, bad).toBe(404);
+            expect((await request(app).post(`/v1/admin/users/${bad}/credits`).set(auth)
+                .send({ movementId: "grant-bad-0001", amount: { unit: "eur", value: "1" }, kind: "gift" })).status, bad).toBe(404);
+        }
     });
 
     it("sets prepaid, grants 2 € once for one key, and the customer sees 200 credits", async () => {

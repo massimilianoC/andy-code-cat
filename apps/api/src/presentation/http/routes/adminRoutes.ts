@@ -77,6 +77,7 @@ import { composePublishProject } from "../../../composition/composeVibeEntryStag
 import { composeAuthTokens } from "../../../composition/composeAccount";
 import { adminGrantCreditsSchema, adminSetSpendModeSchema } from "@andy-code-cat/contracts";
 import { spendControl } from "../../../application/billing/SpendControl";
+import { accountNotFoundError } from "../../../application/billing/AccountCredits";
 
 
 function getRequiredRouteParam(value: string | undefined, name: string): string {
@@ -565,9 +566,16 @@ export function createAdminRoutes(): Router {
     });
 
     // ── Spend mode and service credits (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.7) ──
+    // User ids are ObjectIds (24 hex characters); anything else names no account, and would make the
+    // database driver throw (a 500) instead of answering 404.
+    const creditAccountId = (raw: unknown): string => {
+        const id = getRequiredRouteParam(raw as string, "userId");
+        if (!/^[0-9a-f]{24}$/i.test(id)) throw accountNotFoundError();
+        return id;
+    };
     router.get("/admin/users/:userId/credits", async (req, res, next) => {
         try {
-            const userId = getRequiredRouteParam(req.params.userId, "userId");
+            const userId = creditAccountId(req.params.userId);
             res.setHeader("Cache-Control", "no-store");
             res.json(await spendControl().credits.adminView(userId));
         } catch (err) {
@@ -577,7 +585,7 @@ export function createAdminRoutes(): Router {
 
     router.patch("/admin/users/:userId/spend-mode", async (req: RequestWithContext, res, next) => {
         try {
-            const userId = getRequiredRouteParam(req.params.userId, "userId");
+            const userId = creditAccountId(req.params.userId);
             const { mode } = adminSetSpendModeSchema.parse(req.body);
             res.json(await spendControl().credits.adminSetMode(userId, mode, req.auth!.userId));
         } catch (err) {
@@ -587,7 +595,7 @@ export function createAdminRoutes(): Router {
 
     router.post("/admin/users/:userId/credits", async (req: RequestWithContext, res, next) => {
         try {
-            const userId = getRequiredRouteParam(req.params.userId, "userId");
+            const userId = creditAccountId(req.params.userId);
             const request = adminGrantCreditsSchema.parse(req.body);
             const result = await spendControl().credits.adminGrant(userId, request, req.auth!.userId);
             res.status(result.created ? 201 : 200).json(result);

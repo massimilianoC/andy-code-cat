@@ -44,7 +44,7 @@ function movementDto(movement: CreditMovement): CreditMovementDto {
     };
 }
 
-function notFound(): Error {
+export function accountNotFoundError(): Error {
     return Object.assign(new Error("User not found"), { statusCode: 404, code: "USER_NOT_FOUND", userMessage: "Utente non trovato." });
 }
 
@@ -54,7 +54,7 @@ export class AccountCredits {
     /** The account id from the request, resolved against the users before anything is read or written. */
     private async resolveAccount(accountId: string): Promise<string> {
         const user = await this.deps.users.findById(accountId);
-        if (!user) throw notFound();
+        if (!user) throw accountNotFoundError();
         return user.id;
     }
 
