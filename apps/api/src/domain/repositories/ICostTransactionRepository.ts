@@ -1,4 +1,5 @@
 import type { AttemptOutcome, CostBasis, CostTransaction, CostSourceRef } from "../entities/CostTransaction";
+import type { MicroCredits } from "../billing/Money";
 
 export interface CostSummary {
     totalEur: number;
@@ -172,6 +173,12 @@ export interface ICostTransactionRepository {
     summarizeProjectsByUser(userId: string, resourceTypes?: readonly string[]): Promise<Record<string, number>>;
     topProjectsByUser(userId: string, limit?: number): Promise<Array<{ projectId: string; totalEur: number }>>;
     topProjectsPlatform(fromDate?: Date, toDate?: Date, limit?: number): Promise<Array<{ projectId: string; totalEur: number }>>;
+
+    /**
+     * Σ `creditsMicro` of the account's rows with `charge: true`: what its prepaid credit paid for
+     * (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.5). 0 when it has none.
+     */
+    sumChargedCreditsMicro(userId: string): Promise<MicroCredits>;
 
     /**
      * Account deletion: the rows stay (money spent stays spent, platform totals stay true) and lose
