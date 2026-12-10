@@ -57,7 +57,7 @@ exports[`didactic ledger rows (characterization) > ask, SiliconFlow: the usage a
 exports[`didactic ledger rows (characterization) > ask, no usage reported: zero tokens, as before 1`] = `
 [
   {
-    "costBasis": "estimate",
+    "costBasis": "unknown",
     "meta": {
       "model": "vendor/model-x",
       "provider": "siliconflow",
@@ -138,7 +138,7 @@ exports[`didactic ledger rows (characterization) > generate, SiliconFlow: the us
 exports[`didactic ledger rows (characterization) > generate, no usage reported: zero tokens, as before 1`] = `
 [
   {
-    "costBasis": "estimate",
+    "costBasis": "unknown",
     "meta": {
       "model": "vendor/model-x",
       "provider": "siliconflow",

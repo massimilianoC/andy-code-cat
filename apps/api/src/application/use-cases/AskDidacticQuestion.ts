@@ -1,7 +1,7 @@
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { buildDidacticPrompt } from "../llm/didacticPrompts";
-import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
-import { llmCallCost } from "../cost/resolveLlmCallCost";
+import { costEstimateOf } from "../cost/CostTransactionService";
+import { providerGateway } from "../billing/ProviderGateway";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
 import type { DidacticQnaEntry, DidacticQnaFocus } from "../../domain/entities/DidacticQnaEntry";
@@ -116,82 +116,48 @@ export class AskDidacticQuestion {
             : null;
 
         try {
-            const res = await fetch(url, {
-                method: "POST",
-                headers,
-                body: JSON.stringify({ ...body, stream: true }),
-            });
-            if (!res.ok) {
-                const text = await res.text().catch(() => "unknown");
-                throw new Error(`LLM request failed: ${res.status} ${text}`);
-            }
-
-            const reader = res.body?.getReader();
-            if (!reader) throw new Error("No response body from LLM");
-
-            const decoder = new TextDecoder();
-            let sseBuffer = "";
+            // One attempt on the cost ledger, whatever its end (C0): the gateway writes the row, at
+            // the provider's own figure when it reports one (OpenRouter sends `usage.cost` in the
+            // final chunk). It never throws for an HTTP or read error; those become the same thrown
+            // errors as before, after their row (failed, or interrupted and priced on the partial
+            // reply) is written. No abort is added: a closed client does not stop this call.
             let fullAnswer = "";
-            let usage: { promptTokens: number; completionTokens: number; totalTokens: number } | undefined;
-            let finishReason: string | undefined;
-            let rawProviderUsage: unknown;
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                sseBuffer += decoder.decode(value, { stream: true });
-
-                const lines = sseBuffer.split("\n");
-                sseBuffer = lines.pop() ?? "";
-
-                for (const line of lines) {
-                    if (!line.startsWith("data:")) continue;
-                    const data = line.slice(5).trim();
-                    if (data === "[DONE]") continue;
-                    try {
-                        const chunk = JSON.parse(data) as {
-                            choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }>;
-                            usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
-                        };
-                        const delta = chunk.choices?.[0]?.delta?.content;
-                        if (delta) {
-                            fullAnswer += delta;
-                            onToken(delta);
-                        }
-                        if (chunk.choices?.[0]?.finish_reason) {
-                            finishReason = chunk.choices[0]!.finish_reason ?? undefined;
-                        }
-                        if (chunk.usage) {
-                            rawProviderUsage = chunk.usage;
-                            usage = {
-                                promptTokens: Number(chunk.usage.prompt_tokens ?? 0),
-                                completionTokens: Number(chunk.usage.completion_tokens ?? 0),
-                                totalTokens: Number(chunk.usage.total_tokens ?? 0),
-                            };
-                        }
-                    } catch {
-                        // skip malformed SSE chunks
-                    }
-                }
-            }
-
-            // One ledger row at the provider's own figure when it reports one (OpenRouter sends
-            // `usage.cost` in the final chunk). The route used to record this call with a provider
-            // cost of zero and no link to its journal row.
-            const priced = CostTransactionService.instance.record({
+            const streamed = await providerGateway().callStream({
                 userId: input.userId,
                 projectId: input.projectId,
                 resourceType: ResourceType.LLM_DIDACTIC_ASK,
                 resourceSubtype: llmContext.model,
-                ...llmCallCost({
-                    provider: llmContext.provider,
-                    modelId: llmContext.model,
-                    providerUsage: rawProviderUsage,
-                    usage: usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-                }),
+                provider: llmContext.provider,
+                model: llmContext.model,
                 sourceRef: pendingLogId ? { promptExecutionLogId: pendingLogId } : {},
                 meta: { provider: llmContext.provider, model: llmContext.model, snapshotId: input.snapshotId },
+            }, {
+                endpoint: url,
+                headers,
+                body: { ...body, stream: true },
+            }, {
+                answer: (delta) => {
+                    fullAnswer += delta;
+                    onToken(delta);
+                },
+            }, {
+                usageFallback: { kind: "zero" },
             });
+
+            if (streamed.kind === "http-error") {
+                throw new Error(`LLM request failed: ${streamed.status} ${streamed.errorBody || "unknown"}`);
+            }
+            if (streamed.kind === "read-error") throw streamed.error;
+
+            const usage = streamed.usage
+                ? {
+                      promptTokens: streamed.usage.promptTokens,
+                      completionTokens: streamed.usage.completionTokens,
+                      totalTokens: streamed.usage.totalTokens,
+                  }
+                : undefined;
+            const finishReason = streamed.finishReason;
+            const priced = streamed.priced;
 
             if (pendingLogId) {
                 const costEstimate = costEstimateOf(priced);

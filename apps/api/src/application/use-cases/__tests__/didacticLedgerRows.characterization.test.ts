@@ -173,3 +173,104 @@ describe("didactic ledger rows (characterization)", () => {
         expect(out.usage).toBeUndefined();
     });
 });
+
+describe("didactic ledger rows on failure (gateway)", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    const attempts = () => testLedger.rows.map((row) => ({
+        outcome: row.input.outcome,
+        basis: row.costBasis,
+        totalEur: row.totalEur,
+        status: row.input.meta?.httpStatus,
+        errorKind: row.input.meta?.errorKind,
+        totalTokens: row.input.units?.totalTokens,
+    }));
+    const failedHttp = (status: number) => ({ outcome: "failed", basis: "none", totalEur: 0, status, errorKind: "http", totalTokens: undefined });
+    const failedNetwork = { outcome: "failed", basis: "none", totalEur: 0, status: undefined, errorKind: "network", totalTokens: undefined };
+
+    it("generate, non-2xx: one failed/none row at EUR 0, the same thrown error, the journal row failed", async () => {
+        const j = journal();
+        vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 429 })));
+        await expect(generate("siliconflow", j)).rejects.toThrow("LLM request failed: 429 nope");
+        expect(attempts()).toEqual([failedHttp(429)]);
+        expect(j.complete).toHaveBeenCalledWith("log-9", expect.objectContaining({ status: "failed" }));
+    });
+
+    it("generate, network error: one failed/none row and the error rethrown as it is", async () => {
+        const boom = new TypeError("fetch failed");
+        vi.stubGlobal("fetch", vi.fn(async () => { throw boom; }));
+        await expect(generate("siliconflow")).rejects.toBe(boom);
+        expect(attempts()).toEqual([failedNetwork]);
+    });
+
+    it("generate, 2xx with a reply that cannot be parsed: the paid call is on the ledger before the parse error", async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+            choices: [{ message: { content: "not json at all" }, finish_reason: "stop" }],
+            usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+        }), { status: 200 })));
+        await expect(generate("siliconflow")).rejects.toThrow("Failed to parse didactic knowledge JSON");
+        expect(attempts()).toEqual([expect.objectContaining({ outcome: "succeeded", totalTokens: 15 })]);
+    });
+
+    it("ask, non-2xx: one failed/none row at EUR 0, the same thrown error, the journal row failed", async () => {
+        const j = journal();
+        vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 429 })));
+        await expect(ask("siliconflow", () => {}, j)).rejects.toThrow("LLM request failed: 429 nope");
+        expect(attempts()).toEqual([failedHttp(429)]);
+        expect(j.complete).toHaveBeenCalledWith("log-9", expect.objectContaining({ status: "failed" }));
+    });
+
+    it("ask, network error: one failed/none row and the error rethrown as it is", async () => {
+        const boom = new TypeError("fetch failed");
+        vi.stubGlobal("fetch", vi.fn(async () => { throw boom; }));
+        await expect(ask("siliconflow")).rejects.toBe(boom);
+        expect(attempts()).toEqual([failedNetwork]);
+    });
+
+    it("ask, read error mid-stream: one interrupted row, the error rethrown, the tokens already delivered", async () => {
+        const encoder = new TextEncoder();
+        const boom = new Error("socket hang up");
+        let sent = false;
+        vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({
+            pull(controller) {
+                if (!sent) {
+                    sent = true;
+                    controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "The h1 renders" } }] })}\n`));
+                    return;
+                }
+                controller.error(boom);
+            },
+        }), { status: 200 })));
+        const j = journal();
+        const tokens: string[] = [];
+        await expect(ask("siliconflow", (d) => tokens.push(d), j)).rejects.toBe(boom);
+        expect(tokens.join("")).toBe("The h1 renders");
+        // No usage reached us and the fallback is zero: the row is interrupted, EUR 0.
+        expect(attempts()).toEqual([expect.objectContaining({ outcome: "interrupted", errorKind: "read-error", totalEur: 0 })]);
+        expect(j.complete).toHaveBeenCalledWith("log-9", expect.objectContaining({ status: "failed" }));
+    });
+
+    it("ask, read error after the provider reported usage: the interrupted row is priced on it", async () => {
+        const encoder = new TextEncoder();
+        const boom = new Error("socket hang up");
+        let step = 0;
+        vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({
+            pull(controller) {
+                step += 1;
+                if (step === 1) {
+                    controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "The h1" } }], usage: { prompt_tokens: 1000, completion_tokens: 200, total_tokens: 1200 } })}\n`));
+                    return;
+                }
+                controller.error(boom);
+            },
+        }), { status: 200 })));
+        await expect(ask("siliconflow")).rejects.toBe(boom);
+        const [row] = attempts();
+        expect(attempts()).toHaveLength(1);
+        expect(row).toMatchObject({ outcome: "interrupted", totalTokens: 1200 });
+        expect(row!.totalEur).toBeGreaterThan(0);
+    });
+});
