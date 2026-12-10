@@ -211,6 +211,11 @@
         "promo": "Promozione",
         "adjustment": "Rettifica",
         "reversal": "Storno"
+      },
+      "cancelled": "annullato",
+      "links": {
+        "cancel": "Annullamento",
+        "restore": "Ripristino"
       }
     }
   },
@@ -3106,6 +3111,30 @@
         "modeSource": {
           "account": "Impostata sull'account",
           "installation": "Default dell'installazione"
+        },
+        "cancelHint": "«Annulla» toglie un accredito fatto a mano, «Ripristina» lo ridà: ogni passo è un movimento in più, l'accredito resta nello storico.",
+        "cancelScope": "Quanto annullare",
+        "cancelScopes": {
+          "unspent": "Solo la parte non spesa",
+          "full": "Tutto"
+        },
+        "cancel": "Annulla",
+        "restore": "Ripristina",
+        "confirmCancel": {
+          "unspent": "Annullare questo accredito? Viene tolta solo la parte non ancora spesa.",
+          "full": "Annullare tutto l'accredito? Il saldo può andare sotto zero e l'account viene fermato."
+        },
+        "confirmRestore": "Ripristinare l'accredito? Tornano {{amount}} crediti.",
+        "cancelDone": "Accredito annullato.",
+        "restoreDone": "Accredito ripristinato.",
+        "alreadyDone": "Già registrato: nessun movimento in più.",
+        "grantStates": {
+          "live": "Attivo",
+          "cancelled": "Annullato"
+        },
+        "links": {
+          "cancel": "Annullamento",
+          "restore": "Ripristino"
         }
       }
     },

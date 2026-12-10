@@ -13,6 +13,17 @@ import {
     type CreditMovement,
     type CreditMovementKind,
 } from "../../domain/billing/CreditMovement";
+import {
+    cancelAmount,
+    cancelMovementId,
+    cancelStep,
+    grantChainState,
+    isCancellableGrant,
+    restoreMovementId,
+    restoreStep,
+    type CreditCancelScope,
+    type GrantChainState,
+} from "../../domain/billing/GrantChain";
 import { microCredits, type MicroCredits } from "../../domain/billing/Money";
 import type { CreditMovementRepository } from "../../domain/repositories/CreditMovementRepository";
 import type { ICostTransactionRepository } from "../../domain/repositories/ICostTransactionRepository";
@@ -52,6 +63,40 @@ export class IdempotencyKeyReusedError extends Error {
         this.name = "IdempotencyKeyReusedError";
     }
 }
+
+export interface CancelGrantInput {
+    accountId: string;
+    grantId: string;
+    /** The cancel's number: the grant's cancels so far + 1 (from the view the superadmin acted on). */
+    cycle: number;
+    scope: CreditCancelScope;
+    note?: string;
+    createdByUserId: string;
+}
+
+export interface RestoreGrantInput {
+    accountId: string;
+    grantId: string;
+    /** The number of the cancel being undone (the grant's cancels). */
+    cycle: number;
+    note?: string;
+    createdByUserId: string;
+}
+
+export interface ChainActionResult {
+    movement: CreditMovement;
+    /** False when this cycle's cancel or restore was already recorded (a double click, a retry). */
+    created: boolean;
+    grant: CreditMovement;
+    state: GrantChainState;
+}
+
+function grantError(statusCode: number, code: string, message: string, userMessage: string): Error {
+    return Object.assign(new Error(message), { statusCode, code, userMessage });
+}
+
+const STATE_CHANGED = () => grantError(409, "CREDIT_GRANT_STATE_CHANGED", "The grant's state changed since the view was read",
+    "Lo stato dell'accredito è cambiato nel frattempo: ricarica la pagina.");
 
 export class Wallet {
     constructor(private readonly deps: WalletDeps) { }
@@ -97,5 +142,111 @@ export class Wallet {
 
     movements(accountId: string, limit = 200): Promise<CreditMovement[]> {
         return this.deps.movements.listByAccount(accountId, limit);
+    }
+
+    /** The state of each cancellable grant among `movements`, by grant id. */
+    async grantStates(movements: readonly CreditMovement[]): Promise<Map<string, GrantChainState>> {
+        const grants = movements.filter(isCancellableGrant);
+        const chains = await this.deps.movements.listChains(grants.map((grant) => grant.movementId));
+        return new Map(grants.map((grant) => [grant.movementId, grantChainState(grant.movementId, chains)]));
+    }
+
+    private async cancellableGrant(accountId: string, grantId: string): Promise<{ grant: CreditMovement; state: GrantChainState }> {
+        const grant = await this.deps.movements.findById(grantId);
+        if (!grant || grant.accountId !== accountId) {
+            throw grantError(404, "CREDIT_GRANT_NOT_FOUND", `No grant ${grantId} on this account`, "Accredito non trovato.");
+        }
+        if (!isCancellableGrant(grant)) {
+            throw grantError(400, "CREDIT_GRANT_NOT_CANCELLABLE", `Movement ${grantId} is not a grant made by hand`,
+                "Si può annullare solo un accredito fatto a mano dal superadmin.");
+        }
+        return { grant, state: grantChainState(grantId, await this.deps.movements.listChains([grantId])) };
+    }
+
+    /**
+     * Cancels a live grant (GrantChain.ts): a negative adjustment `cancel:<grant>:<cycle>`. The same
+     * cycle again returns the stored cancel (`created: false`); any other transition is refused.
+     */
+    async cancelGrant(input: CancelGrantInput): Promise<ChainActionResult> {
+        const { grant, state } = await this.cancellableGrant(input.accountId, input.grantId);
+        const id = cancelMovementId(grant.movementId, input.cycle);
+        if (input.cycle <= state.cancels) {
+            // This cycle's cancel exists: a replay. An older cycle means the view was stale.
+            if (input.cycle !== state.cancels) throw STATE_CHANGED();
+            const stored = await this.deps.movements.findById(id);
+            if (!stored) throw STATE_CHANGED();
+            return { movement: stored, created: false, grant, state };
+        }
+        if (input.cycle !== state.cancels + 1) throw STATE_CHANGED();
+        if (state.state === "cancelled") {
+            throw grantError(409, "CREDIT_GRANT_ALREADY_CANCELLED", `Grant ${grant.movementId} is cancelled`, "L'accredito è già annullato.");
+        }
+        const amount = cancelAmount(grant.amountMicroCredits, (await this.balance(input.accountId)).balance, input.scope);
+        if (amount <= 0n) {
+            throw grantError(409, "CREDIT_NOTHING_TO_CANCEL", `Nothing left of grant ${grant.movementId}`,
+                "Il credito di questo accredito è già stato speso: per toglierlo comunque scegli «tutto».");
+        }
+        return this.appendChainStep(grant, {
+            movementId: id,
+            accountId: input.accountId,
+            kind: "adjustment",
+            amountMicroCredits: microCredits(-amount),
+            expiresAt: grant.expiresAt,
+            ...(input.note ? { note: input.note } : {}),
+            createdAt: this.deps.now(),
+            createdByUserId: input.createdByUserId,
+            source: "superadmin",
+            cancelsMovementId: grant.movementId,
+            chainOf: grant.movementId,
+            chainStep: cancelStep(input.cycle),
+            cancelScope: input.scope,
+        });
+    }
+
+    /**
+     * Restores a cancelled grant: a positive adjustment `restore:<grant>:<cycle>` giving back exactly
+     * what cancel `cycle` took. The same cycle again returns the stored restore (`created: false`).
+     */
+    async restoreGrant(input: RestoreGrantInput): Promise<ChainActionResult> {
+        const { grant, state } = await this.cancellableGrant(input.accountId, input.grantId);
+        const id = restoreMovementId(grant.movementId, input.cycle);
+        if (input.cycle <= state.restores) {
+            if (input.cycle !== state.restores) throw STATE_CHANGED();
+            const stored = await this.deps.movements.findById(id);
+            if (!stored) throw STATE_CHANGED();
+            return { movement: stored, created: false, grant, state };
+        }
+        if (state.state !== "cancelled" || !state.activeCancel) {
+            throw grantError(409, "CREDIT_GRANT_NOT_CANCELLED", `Grant ${grant.movementId} is not cancelled`,
+                "L'accredito non è annullato: non c'è niente da ripristinare.");
+        }
+        if (input.cycle !== state.cancels) throw STATE_CHANGED();
+        return this.appendChainStep(grant, {
+            movementId: id,
+            accountId: input.accountId,
+            kind: "adjustment",
+            amountMicroCredits: microCredits(-state.activeCancel.amountMicroCredits),
+            expiresAt: grant.expiresAt,
+            ...(input.note ? { note: input.note } : {}),
+            createdAt: this.deps.now(),
+            createdByUserId: input.createdByUserId,
+            source: "superadmin",
+            restoresMovementId: state.activeCancel.movementId,
+            chainOf: grant.movementId,
+            chainStep: restoreStep(input.cycle),
+        });
+    }
+
+    private async appendChainStep(grant: CreditMovement, movement: CreditMovement): Promise<ChainActionResult> {
+        let result: { movement: CreditMovement; created: boolean };
+        try {
+            result = await this.deps.movements.append(movement);
+        } catch (error) {
+            // Another movement holds this step of the chain (unique index): the state moved on.
+            if ((error as { code?: unknown } | null)?.code === 11000) throw STATE_CHANGED();
+            throw error;
+        }
+        const chain = await this.deps.movements.listChains([grant.movementId]);
+        return { ...result, grant, state: grantChainState(grant.movementId, chain) };
     }
 }

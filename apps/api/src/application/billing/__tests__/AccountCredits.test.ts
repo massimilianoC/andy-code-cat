@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AccountCredits } from "../AccountCredits";
 import { SpendModes } from "../SpendModes";
 import { Wallet } from "../Wallet";
+import { memoryCreditMovements } from "../../../testing/memoryCreditMovements";
 import { microCredits } from "../../../domain/billing/Money";
 import type { CreditMovement } from "../../../domain/billing/CreditMovement";
 import type { SpendMode } from "../../../domain/billing/SpendMode";
@@ -10,7 +11,8 @@ const NOW = new Date("2026-12-10T10:00:00Z");
 
 function setup(options: { mode?: SpendMode; forcePrepaid?: boolean; chargedMicro?: bigint } = {}) {
     const stored = new Map<string, SpendMode>(options.mode ? [["acc", options.mode]] : []);
-    const rows: CreditMovement[] = [];
+    const movements = memoryCreditMovements();
+    const rows = movements.rows;
     const modes = new SpendModes({
         repository: {
             get: async (id) => stored.get(id) ?? null,
@@ -21,17 +23,7 @@ function setup(options: { mode?: SpendMode; forcePrepaid?: boolean; chargedMicro
         clock: () => 0,
     });
     const wallet = new Wallet({
-        movements: {
-            async append(movement) {
-                const existing = rows.find((row) => row.movementId === movement.movementId);
-                if (existing) return { movement: existing, created: false };
-                rows.push(movement);
-                return { movement, created: true };
-            },
-            async listByAccount(id) { return rows.filter((row) => row.accountId === id).reverse(); },
-            async sumByAccount(id) { return microCredits(rows.filter((row) => row.accountId === id).reduce((sum, row) => sum + row.amountMicroCredits, 0n)); },
-            async anonymizeAccount() { return 0; },
-        },
+        movements,
         ledger: { sumChargedCreditsMicro: vi.fn(async () => microCredits(options.chargedMicro ?? 0n)) },
         now: () => NOW,
         paidCreditValidityYears: 100,

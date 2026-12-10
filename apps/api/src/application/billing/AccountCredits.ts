@@ -4,12 +4,15 @@
  */
 import type {
     AdminAccountCreditsDto,
+    AdminCancelCreditRequest,
+    AdminRestoreCreditRequest,
     AdminGrantCreditsRequest,
     AdminGrantCreditsResultDto,
     CreditMovementDto,
     MyCreditsDto,
 } from "@andy-code-cat/contracts";
 import type { CreditMovement } from "../../domain/billing/CreditMovement";
+import type { GrantChainState } from "../../domain/billing/GrantChain";
 import { MoneyFormatError, parseAmountToMicroCredits, type MicroCredits } from "../../domain/billing/Money";
 import type { SpendMode } from "../../domain/billing/SpendMode";
 import type { AdminAuditLog } from "../../domain/entities/AdminAuditLog";
@@ -23,7 +26,7 @@ export const CREDIT_MOVEMENTS_LISTED = 200;
 export interface AccountCreditsDeps {
     users: Pick<UserRepository, "findById">;
     modes: Pick<SpendModes, "stored" | "resolve" | "effective" | "set" | "forcePrepaid">;
-    wallet: Pick<Wallet, "balance" | "grant" | "movements">;
+    wallet: Pick<Wallet, "balance" | "grant" | "movements" | "grantStates" | "cancelGrant" | "restoreGrant">;
     /** Awaited: a money action is not answered before its audit entry is written (or the failure logged). */
     audit(entry: Omit<AdminAuditLog, "id" | "createdAt">): Promise<unknown>;
 }
@@ -32,7 +35,23 @@ function amount(value: MicroCredits): string {
     return value.toString();
 }
 
-function movementDto(movement: CreditMovement): CreditMovementDto {
+function linkOf(movement: CreditMovement): CreditMovementDto["link"] {
+    if (movement.cancelsMovementId) return "cancel";
+    if (movement.restoresMovementId) return "restore";
+    return undefined;
+}
+
+function grantDto(state: GrantChainState): NonNullable<CreditMovementDto["grant"]> {
+    return {
+        state: state.state,
+        cancels: state.cancels,
+        restores: state.restores,
+        ...(state.activeCancel ? { cancelledMicroCredits: (-state.activeCancel.amountMicroCredits).toString() } : {}),
+    };
+}
+
+function movementDto(movement: CreditMovement, state?: GrantChainState): CreditMovementDto {
+    const link = linkOf(movement);
     return {
         movementId: movement.movementId,
         kind: movement.kind,
@@ -41,6 +60,11 @@ function movementDto(movement: CreditMovement): CreditMovementDto {
         createdAt: movement.createdAt.toISOString(),
         ...(movement.note ? { note: movement.note } : {}),
         ...(movement.createdByUserId ? { createdByUserId: movement.createdByUserId } : {}),
+        ...(link ? { link } : {}),
+        ...(movement.cancelsMovementId ? { cancelsMovementId: movement.cancelsMovementId } : {}),
+        ...(movement.restoresMovementId ? { restoresMovementId: movement.restoresMovementId } : {}),
+        ...(movement.cancelScope ? { cancelScope: movement.cancelScope } : {}),
+        ...(state ? { grant: grantDto(state) } : {}),
     };
 }
 
@@ -65,6 +89,7 @@ export class AccountCredits {
             this.deps.wallet.balance(id),
             this.deps.wallet.movements(id, CREDIT_MOVEMENTS_LISTED),
         ]);
+        const states = await this.deps.wallet.grantStates(movements);
         return {
             accountId: id,
             storedMode: resolved.stored,
@@ -76,8 +101,54 @@ export class AccountCredits {
             balanceMicroCredits: amount(balance.balance),
             creditedMicroCredits: amount(balance.credited),
             chargedMicroCredits: amount(balance.charged),
-            movements: movements.map(movementDto),
+            movements: movements.map((movement) => movementDto(movement, states.get(movement.movementId))),
         };
+    }
+
+    /** Cancels a grant (reversible soft delete, §9.5); audited when a movement is written. */
+    async adminCancelGrant(accountId: string, grantId: string, request: AdminCancelCreditRequest, actorUserId: string): Promise<AdminGrantCreditsResultDto> {
+        const id = await this.resolveAccount(accountId);
+        const scope = request.scope ?? "unspent";
+        const result = await this.deps.wallet.cancelGrant({
+            accountId: id,
+            grantId,
+            cycle: request.cycle,
+            scope,
+            ...(request.note ? { note: request.note } : {}),
+            createdByUserId: actorUserId,
+        });
+        if (result.created) {
+            await this.audit({
+                actorUserId,
+                action: "admin_cancelled_credit",
+                targetUserId: id,
+                metadata: { grantId, movementId: result.movement.movementId, cycle: request.cycle, scope, amountMicroCredits: amount(result.movement.amountMicroCredits) },
+            });
+        }
+        const balance = await this.deps.wallet.balance(id);
+        return { movement: movementDto(result.movement), created: result.created, balanceMicroCredits: amount(balance.balance) };
+    }
+
+    /** Restores a cancelled grant (§9.5); audited when a movement is written. */
+    async adminRestoreGrant(accountId: string, grantId: string, request: AdminRestoreCreditRequest, actorUserId: string): Promise<AdminGrantCreditsResultDto> {
+        const id = await this.resolveAccount(accountId);
+        const result = await this.deps.wallet.restoreGrant({
+            accountId: id,
+            grantId,
+            cycle: request.cycle,
+            ...(request.note ? { note: request.note } : {}),
+            createdByUserId: actorUserId,
+        });
+        if (result.created) {
+            await this.audit({
+                actorUserId,
+                action: "admin_restored_credit",
+                targetUserId: id,
+                metadata: { grantId, movementId: result.movement.movementId, cycle: request.cycle, amountMicroCredits: amount(result.movement.amountMicroCredits) },
+            });
+        }
+        const balance = await this.deps.wallet.balance(id);
+        return { movement: movementDto(result.movement), created: result.created, balanceMicroCredits: amount(balance.balance) };
     }
 
     async adminSetMode(accountId: string, mode: SpendMode, actorUserId: string): Promise<AdminAccountCreditsDto> {
@@ -143,17 +214,24 @@ export class AccountCredits {
             this.deps.wallet.balance(userId),
             this.deps.wallet.movements(userId, CREDIT_MOVEMENTS_LISTED),
         ]);
+        const states = await this.deps.wallet.grantStates(movements);
         return {
             mode,
             balanceMicroCredits: amount(balance.balance),
             // The customer sees kind, amount and dates; never the superadmin's note or id.
-            movements: movements.map((movement) => ({
-                movementId: movement.movementId,
-                kind: movement.kind,
-                amountMicroCredits: amount(movement.amountMicroCredits),
-                expiresAt: movement.expiresAt.toISOString(),
-                createdAt: movement.createdAt.toISOString(),
-            })),
+            movements: movements.map((movement) => {
+                const link = linkOf(movement);
+                const state = states.get(movement.movementId);
+                return {
+                    movementId: movement.movementId,
+                    kind: movement.kind,
+                    amountMicroCredits: amount(movement.amountMicroCredits),
+                    expiresAt: movement.expiresAt.toISOString(),
+                    createdAt: movement.createdAt.toISOString(),
+                    ...(link ? { link } : {}),
+                    ...(state ? { grantState: state.state } : {}),
+                };
+            }),
         };
     }
 

@@ -26,6 +26,15 @@ export interface CreditMovement {
     createdByUserId?: string;
     /** Who wrote it: a superadmin by hand, or (C3) the store connector. */
     source: "superadmin" | "store";
+    /** A cancel (GrantChain.ts): the grant it cancels. */
+    cancelsMovementId?: string;
+    /** A restore: the cancel it undoes. */
+    restoresMovementId?: string;
+    /** Cancel and restore: the grant whose chain they belong to, and their step in it (unique pair). */
+    chainOf?: string;
+    chainStep?: number;
+    /** A cancel: whether it took the unspent part (default) or the whole grant. */
+    cancelScope?: "unspent" | "full";
 }
 
 export class CreditMovementError extends Error {

@@ -4,6 +4,8 @@
  */
 import type {
     AdminAccountCreditsDto,
+    AdminCancelCreditRequest,
+    AdminRestoreCreditRequest,
     AdminGrantCreditsRequest,
     AdminGrantCreditsResultDto,
     MyCreditsDto,
@@ -24,6 +26,16 @@ export function adminSetSpendMode(token: string, userId: string, mode: SpendMode
 
 export function adminGrantCredits(token: string, userId: string, body: AdminGrantCreditsRequest): Promise<AdminGrantCreditsResultDto> {
     return call<AdminGrantCreditsResultDto>("POST", `${userPath(userId)}/credits`, body, auth(token));
+}
+
+/** Cancels a grant (reversible): `cycle` = the grant's cancels + 1. A repeat of the same cycle records nothing. */
+export function adminCancelCredit(token: string, userId: string, grantId: string, body: AdminCancelCreditRequest): Promise<AdminGrantCreditsResultDto> {
+    return call<AdminGrantCreditsResultDto>("POST", `${userPath(userId)}/credits/${encodeURIComponent(grantId)}/cancel`, body, auth(token));
+}
+
+/** Restores a cancelled grant: `cycle` = the number of the cancel it undoes (the grant's cancels). */
+export function adminRestoreCredit(token: string, userId: string, grantId: string, body: AdminRestoreCreditRequest): Promise<AdminGrantCreditsResultDto> {
+    return call<AdminGrantCreditsResultDto>("POST", `${userPath(userId)}/credits/${encodeURIComponent(grantId)}/restore`, body, auth(token));
 }
 
 export function getMyCredits(token: string): Promise<MyCreditsDto> {

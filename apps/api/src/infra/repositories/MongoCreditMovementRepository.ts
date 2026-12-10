@@ -24,6 +24,21 @@ interface CreditMovementDocument {
     createdAt: Date;
     createdByUserId?: string;
     source: CreditMovement["source"];
+    cancelsMovementId?: string;
+    restoresMovementId?: string;
+    chainOf?: string;
+    chainStep?: number;
+    cancelScope?: CreditMovement["cancelScope"];
+}
+
+/** The optional chain fields (GrantChain.ts), copied only when present. */
+const CHAIN_FIELDS = ["cancelsMovementId", "restoresMovementId", "chainOf", "chainStep", "cancelScope"] as const;
+function chainFields(source: Partial<Pick<CreditMovement, (typeof CHAIN_FIELDS)[number]>>) {
+    const out: Partial<Pick<CreditMovement, (typeof CHAIN_FIELDS)[number]>> = {};
+    for (const field of CHAIN_FIELDS) {
+        if (source[field] !== undefined) (out as Record<string, unknown>)[field] = source[field];
+    }
+    return out;
 }
 
 const isDuplicateKey = (error: unknown) => (error as { code?: unknown } | null)?.code === 11000;
@@ -39,6 +54,7 @@ function toDoc(movement: CreditMovement): CreditMovementDocument {
         createdAt: movement.createdAt,
         ...(movement.createdByUserId ? { createdByUserId: movement.createdByUserId } : {}),
         source: movement.source,
+        ...chainFields(movement),
     };
 }
 
@@ -53,13 +69,20 @@ function toEntity(doc: CreditMovementDocument): CreditMovement {
         createdAt: doc.createdAt,
         ...(doc.createdByUserId ? { createdByUserId: doc.createdByUserId } : {}),
         source: doc.source,
+        ...chainFields(doc),
     };
 }
 
 export class MongoCreditMovementRepository implements CreditMovementRepository {
     /** Created once at boot (ensureDatabaseIndexes), never on a read: the gate sums movements before paid calls. */
     async ensureIndexes(): Promise<void> {
-        await (await this.col()).createIndex({ accountId: 1, createdAt: -1 }, { name: "credit_movements_account_created" });
+        const col = await this.col();
+        await col.createIndex({ accountId: 1, createdAt: -1 }, { name: "credit_movements_account_created" });
+        // One movement per step of a grant's cancel/restore chain (GrantChain.ts): the state guard.
+        await col.createIndex(
+            { chainOf: 1, chainStep: 1 },
+            { name: "credit_movements_chain_step", unique: true, partialFilterExpression: { chainOf: { $type: "string" } } },
+        );
     }
 
     private async col(): Promise<Collection<CreditMovementDocument>> {
@@ -77,6 +100,17 @@ export class MongoCreditMovementRepository implements CreditMovementRepository {
             if (!existing) throw error;
             return { movement: toEntity(existing), created: false };
         }
+    }
+
+    async findById(movementId: string): Promise<CreditMovement | null> {
+        const doc = await (await this.col()).findOne({ _id: movementId }, { useBigInt64: true });
+        return doc ? toEntity(doc) : null;
+    }
+
+    async listChains(grantIds: readonly string[]): Promise<CreditMovement[]> {
+        if (grantIds.length === 0) return [];
+        const docs = await (await this.col()).find({ chainOf: { $in: [...grantIds] } }, { useBigInt64: true }).toArray();
+        return docs.map(toEntity);
     }
 
     async listByAccount(accountId: string, limit: number): Promise<CreditMovement[]> {

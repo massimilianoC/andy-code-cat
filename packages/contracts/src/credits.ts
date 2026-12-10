@@ -63,6 +63,32 @@ export const adminGrantCreditsSchema = z.object({
 }).strict();
 export type AdminGrantCreditsRequest = z.infer<typeof adminGrantCreditsSchema>;
 
+/** Cancel a grant: the unspent part (default) or all of it; `cycle` is the cancel's number (cancels + 1). */
+export const CREDIT_CANCEL_SCOPES = ["unspent", "full"] as const;
+export type CreditCancelScopeDto = (typeof CREDIT_CANCEL_SCOPES)[number];
+export const adminCancelCreditSchema = z.object({
+    cycle: z.number().int().min(1).max(10_000),
+    scope: z.enum(CREDIT_CANCEL_SCOPES).default("unspent"),
+    note: z.string().trim().max(500).optional(),
+}).strict();
+export type AdminCancelCreditRequest = z.input<typeof adminCancelCreditSchema>;
+/** Restore a cancelled grant; `cycle` is the number of the cancel it undoes (the grant's `cancels`). */
+export const adminRestoreCreditSchema = z.object({
+    cycle: z.number().int().min(1).max(10_000),
+    note: z.string().trim().max(500).optional(),
+}).strict();
+export type AdminRestoreCreditRequest = z.infer<typeof adminRestoreCreditSchema>;
+
+export type CreditGrantStateDto = "live" | "cancelled";
+/** A cancellable grant's state, derived from its cancel/restore chain. */
+export interface CreditGrantChainDto {
+    state: CreditGrantStateDto;
+    cancels: number;
+    restores: number;
+    /** While cancelled: the credit the cancel in force took away (positive, micro-credits). */
+    cancelledMicroCredits?: string;
+}
+
 export interface CreditMovementDto {
     movementId: string;
     kind: CreditMovementKindDto;
@@ -75,6 +101,14 @@ export interface CreditMovementDto {
     note?: string;
     /** Superadmin only. */
     createdByUserId?: string;
+    /** A cancel or a restore of a grant. */
+    link?: "cancel" | "restore";
+    /** Superadmin only: the grant a cancel cancels, the cancel a restore undoes, the cancel's scope. */
+    cancelsMovementId?: string;
+    restoresMovementId?: string;
+    cancelScope?: CreditCancelScopeDto;
+    /** On a grant the superadmin may cancel: its state. */
+    grant?: CreditGrantChainDto;
 }
 
 export interface AdminAccountCreditsDto {
@@ -111,5 +145,8 @@ export interface AdminGrantCreditsResultDto {
 export interface MyCreditsDto {
     mode: SpendModeDto;
     balanceMicroCredits?: string;
-    movements?: Array<Pick<CreditMovementDto, "movementId" | "kind" | "amountMicroCredits" | "expiresAt" | "createdAt">>;
+    movements?: Array<Pick<CreditMovementDto, "movementId" | "kind" | "amountMicroCredits" | "expiresAt" | "createdAt" | "link"> & {
+        /** On a cancellable grant: live or cancelled. No notes, no admin ids. */
+        grantState?: CreditGrantStateDto;
+    }>;
 }

@@ -106,6 +106,42 @@ describe("credits routes", () => {
         expect(res.status).toBe(400);
     });
 
+    it("cancels and restores a grant: idempotent per cycle, refused out of order, visible to both sides", async () => {
+        const auth = { Authorization: `Bearer ${adminToken}` };
+        const { MongoCreditMovementRepository } = await import("../../../../infra/repositories/MongoCreditMovementRepository");
+        await new MongoCreditMovementRepository().ensureIndexes();
+        const base = `/v1/admin/users/${userId}/credits`;
+        expect((await request(app).post(base).set(auth).send({ movementId: "grant-cancel-0001", amount: { unit: "eur", value: "1" }, kind: "gift" })).status).toBe(201);
+        const before = BigInt((await request(app).get(base).set(auth)).body.balanceMicroCredits);
+
+        // A double click: one movement.
+        const [a, b] = await Promise.all([
+            request(app).post(`${base}/grant-cancel-0001/cancel`).set(auth).send({ cycle: 1 }),
+            request(app).post(`${base}/grant-cancel-0001/cancel`).set(auth).send({ cycle: 1 }),
+        ]);
+        expect([a.status, b.status].sort()).toEqual([200, 201]);
+        expect(BigInt(a.body.balanceMicroCredits)).toBe(before - 100_000_000n);
+
+        expect((await request(app).post(`${base}/grant-cancel-0001/cancel`).set(auth).send({ cycle: 2 })).status).toBe(409);
+        const restored = await request(app).post(`${base}/grant-cancel-0001/restore`).set(auth).send({ cycle: 1 });
+        expect(restored.status).toBe(201);
+        expect(BigInt(restored.body.balanceMicroCredits)).toBe(before);
+        expect((await request(app).post(`${base}/grant-cancel-0001/cancel`).set(auth).send({ cycle: 2, scope: "full", note: "Doppio accredito" })).status).toBe(201);
+
+        const view = (await request(app).get(base).set(auth)).body;
+        expect(view.movements.find((m: { movementId: string }) => m.movementId === "grant-cancel-0001").grant).toMatchObject({ state: "cancelled", cancels: 2, restores: 1 });
+        const mine = (await request(app).get("/v1/users/me/credits").set("Authorization", `Bearer ${userToken}`)).body;
+        expect(mine.movements.find((m: { movementId: string }) => m.movementId === "grant-cancel-0001")).toMatchObject({ grantState: "cancelled" });
+        expect(JSON.stringify(mine)).not.toContain("Doppio accredito");
+
+        // Bad input: an unknown grant, a malformed id, a missing cycle.
+        expect((await request(app).post(`${base}/grant-none-0001/cancel`).set(auth).send({ cycle: 1 })).status).toBe(404);
+        expect((await request(app).post(`${base}/bad%20id/cancel`).set(auth).send({ cycle: 1 })).status).toBe(404);
+        expect((await request(app).post(`${base}/grant-cancel-0001/restore`).set(auth).send({})).status).toBe(400);
+        // Customers cannot.
+        expect((await request(app).post(`${base}/grant-cancel-0001/restore`).set("Authorization", `Bearer ${userToken}`).send({ cycle: 2 })).status).toBe(403);
+    });
+
     it("the superadmin's installation default applies to accounts without a record, at once", async () => {
         const auth = { Authorization: `Bearer ${adminToken}` };
         const other = new ObjectId();

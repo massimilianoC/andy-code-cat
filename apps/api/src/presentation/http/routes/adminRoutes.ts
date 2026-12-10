@@ -75,7 +75,7 @@ import { resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../applica
 import { resolvePlatformSeoSettings } from "../../../application/seo/platformSeoSettings";
 import { composePublishProject } from "../../../composition/composeVibeEntryStages";
 import { composeAuthTokens } from "../../../composition/composeAccount";
-import { adminGrantCreditsSchema, adminSetSpendModeSchema } from "@andy-code-cat/contracts";
+import { adminCancelCreditSchema, adminGrantCreditsSchema, adminRestoreCreditSchema, adminSetSpendModeSchema } from "@andy-code-cat/contracts";
 import { spendControl } from "../../../application/billing/SpendControl";
 import { accountNotFoundError } from "../../../application/billing/AccountCredits";
 
@@ -600,6 +600,38 @@ export function createAdminRoutes(): Router {
             const userId = creditAccountId(req.params.userId);
             const request = adminGrantCreditsSchema.parse(req.body);
             const result = await spendControl().credits.adminGrant(userId, request, req.auth!.userId);
+            res.status(result.created ? 201 : 200).json(result);
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    // Cancel / restore a grant (reversible soft delete, §9.5). A movement id that cannot exist is a 404.
+    const creditMovementId = (raw: unknown): string => {
+        const id = getRequiredRouteParam(raw as string, "movementId");
+        if (!/^[A-Za-z0-9._:-]{1,120}$/.test(id)) {
+            throw Object.assign(new Error("Grant not found"), { statusCode: 404, code: "CREDIT_GRANT_NOT_FOUND", userMessage: "Accredito non trovato." });
+        }
+        return id;
+    };
+    router.post("/admin/users/:userId/credits/:movementId/cancel", async (req: RequestWithContext, res, next) => {
+        try {
+            const userId = creditAccountId(req.params.userId);
+            const grantId = creditMovementId(req.params.movementId);
+            const request = adminCancelCreditSchema.parse(req.body);
+            const result = await spendControl().credits.adminCancelGrant(userId, grantId, request, req.auth!.userId);
+            res.status(result.created ? 201 : 200).json(result);
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    router.post("/admin/users/:userId/credits/:movementId/restore", async (req: RequestWithContext, res, next) => {
+        try {
+            const userId = creditAccountId(req.params.userId);
+            const grantId = creditMovementId(req.params.movementId);
+            const request = adminRestoreCreditSchema.parse(req.body);
+            const result = await spendControl().credits.adminRestoreGrant(userId, grantId, request, req.auth!.userId);
             res.status(result.created ? 201 : 200).json(result);
         } catch (err) {
             next(err);

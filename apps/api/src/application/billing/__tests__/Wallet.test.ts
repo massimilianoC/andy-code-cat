@@ -2,30 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { IdempotencyKeyReusedError, Wallet } from "../Wallet";
 import { CreditMovementError, type CreditMovement } from "../../../domain/billing/CreditMovement";
 import { microCredits, type MicroCredits } from "../../../domain/billing/Money";
-import type { CreditMovementRepository } from "../../../domain/repositories/CreditMovementRepository";
+import { memoryCreditMovements } from "../../../testing/memoryCreditMovements";
 
 const NOW = new Date("2026-12-10T10:00:00Z");
 
-/** In memory, idempotent on movementId like the Mongo repository. */
-function memoryMovements(): CreditMovementRepository & { rows: CreditMovement[] } {
-    const rows: CreditMovement[] = [];
-    return {
-        rows,
-        async append(movement) {
-            const existing = rows.find((row) => row.movementId === movement.movementId);
-            if (existing) return { movement: existing, created: false };
-            rows.push(movement);
-            return { movement, created: true };
-        },
-        async listByAccount(accountId, limit) {
-            return rows.filter((row) => row.accountId === accountId).reverse().slice(0, limit);
-        },
-        async sumByAccount(accountId) {
-            return microCredits(rows.filter((row) => row.accountId === accountId).reduce((sum, row) => sum + row.amountMicroCredits, 0n));
-        },
-        async anonymizeAccount() { return 0; },
-    };
-}
+const memoryMovements = memoryCreditMovements;
 
 /** A ledger whose charged sum is computed from rows, `charge: false` ones ignored, like the Mongo aggregation. */
 function ledger(rows: Array<{ userId: string; creditsMicro: number; charge?: boolean }>) {

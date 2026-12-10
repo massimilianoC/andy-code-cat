@@ -13,7 +13,11 @@ export type AdminAuditAction =
     /** An account's spend mode changed (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.4). */
     | "admin_set_spend_mode"
     /** Credit granted or adjusted by hand (§9.5). */
-    | "admin_granted_credits";
+    | "admin_granted_credits"
+    /** A grant cancelled (reversible soft delete, §9.5). */
+    | "admin_cancelled_credit"
+    /** A cancelled grant restored (§9.5). */
+    | "admin_restored_credit";
 
 export interface AdminAuditLog {
     /** UUID primary key. */

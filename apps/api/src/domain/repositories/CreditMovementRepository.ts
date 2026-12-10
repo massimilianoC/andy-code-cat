@@ -12,6 +12,9 @@ export interface CreditMovementRepository {
      * movement is returned with `created: false` and nothing is written.
      */
     append(movement: CreditMovement): Promise<{ movement: CreditMovement; created: boolean }>;
+    findById(movementId: string): Promise<CreditMovement | null>;
+    /** The cancels and restores of these grants (`chainOf` in `grantIds`), any order. */
+    listChains(grantIds: readonly string[]): Promise<CreditMovement[]>;
     /** Newest first. */
     listByAccount(accountId: string, limit: number): Promise<CreditMovement[]>;
     /** Σ `amountMicroCredits` of the account's movements (0 when it has none). */

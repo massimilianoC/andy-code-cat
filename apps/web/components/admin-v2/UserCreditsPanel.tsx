@@ -3,16 +3,18 @@
 /**
  * Superadmin → Utenti → Crediti (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.7): one account's spend
  * mode, its service-credit balance, a grant form and the movements. Built from the Hub's settings
- * rows. Every grant carries its own idempotency key, kept while the same request is retried.
+ * rows. Every grant carries its own idempotency key, kept while the same request is retried. A grant
+ * can be cancelled ("Annulla", only the unspent part unless "tutto" is chosen) and restored, again
+ * and again: each step is a linked adjustment, never an edit (§9.5).
  */
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ADMIN_GRANT_KINDS, type AdminAccountCreditsDto, type AdminGrantKindDto, type SpendModeDto } from "@andy-code-cat/contracts";
+import { ADMIN_GRANT_KINDS, CREDIT_CANCEL_SCOPES, type AdminAccountCreditsDto, type AdminGrantKindDto, type CreditCancelScopeDto, type CreditMovementDto, type SpendModeDto } from "@andy-code-cat/contracts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { HubSegmented, HubSettingRow, HubSettingsGroup, HubSettingsRows } from "@/components/hub-v2/HubControls";
-import { adminGrantCredits, adminSetSpendMode, getAdminAccountCredits } from "@/lib/api/credits";
+import { adminCancelCredit, adminGrantCredits, adminRestoreCredit, adminSetSpendMode, getAdminAccountCredits } from "@/lib/api/credits";
 import { ApiError } from "@/lib/api/call";
 import { formatCredits, formatCreditsAsEur, isExhausted, newMovementKey } from "@/lib/credits";
 import { getToken } from "@/lib/token-store";
@@ -40,6 +42,7 @@ export function UserCreditsPanel({ userId }: { userId: string }) {
     // One key per grant request: a retry after a network error keeps it, so it records once.
     const [movementKey, setMovementKey] = useState(() => newMovementKey());
     const [notice, setNotice] = useState<string | null>(null);
+    const [cancelScope, setCancelScope] = useState<CreditCancelScopeDto>("unspent");
 
     const load = useCallback(async () => {
         const token = getToken();
@@ -102,6 +105,31 @@ export function UserCreditsPanel({ userId }: { userId: string }) {
             // A refused request (400/409) will not succeed with the same key and other values: new key.
             if (caught instanceof ApiError && caught.status >= 400 && caught.status < 500) setMovementKey(newMovementKey());
             setError(messageOf(caught, t("adminPages.users.credits.saveFailed")));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    /** Cancel or restore one grant; the cycle comes from the view, so a double click records once. */
+    const changeGrant = async (movement: CreditMovementDto, action: "cancel" | "restore") => {
+        const token = getToken();
+        const grant = movement.grant;
+        if (!token || busy || !grant) return;
+        const question = action === "cancel"
+            ? t(`adminPages.users.credits.confirmCancel.${cancelScope}`)
+            : t("adminPages.users.credits.confirmRestore", { amount: formatCredits(grant.cancelledMicroCredits ?? "0", i18n.language || undefined) });
+        if (!window.confirm(question)) return;
+        setBusy(true);
+        setNotice(null);
+        try {
+            const result = action === "cancel"
+                ? await adminCancelCredit(token, userId, movement.movementId, { cycle: grant.cancels + 1, scope: cancelScope })
+                : await adminRestoreCredit(token, userId, movement.movementId, { cycle: grant.cancels });
+            setNotice(t(result.created ? `adminPages.users.credits.${action}Done` : "adminPages.users.credits.alreadyDone"));
+            await load();
+        } catch (caught) {
+            setError(messageOf(caught, t("adminPages.users.credits.saveFailed")));
+            await load();
         } finally {
             setBusy(false);
         }
@@ -199,7 +227,18 @@ export function UserCreditsPanel({ userId }: { userId: string }) {
                 </HubSettingsRows>
             </HubSettingsGroup>
 
-            <HubSettingsGroup title={t("adminPages.users.credits.movementsTitle")}>
+            <HubSettingsGroup
+                title={t("adminPages.users.credits.movementsTitle")}
+                hint={t("adminPages.users.credits.cancelHint")}
+                actions={(
+                    <HubSegmented<CreditCancelScopeDto>
+                        value={cancelScope}
+                        options={CREDIT_CANCEL_SCOPES.map((value) => ({ value, label: t(`adminPages.users.credits.cancelScopes.${value}`) }))}
+                        onChange={setCancelScope}
+                        label={t("adminPages.users.credits.cancelScope")}
+                    />
+                )}
+            >
                 {data.movements.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{t("adminPages.users.credits.noMovements")}</p>
                 ) : (
@@ -207,10 +246,32 @@ export function UserCreditsPanel({ userId }: { userId: string }) {
                         {data.movements.map((movement) => (
                             <HubSettingRow
                                 key={movement.movementId}
-                                label={`${t(`adminPages.users.credits.kinds.${movement.kind}`)} · ${date(movement.createdAt)}`}
-                                hint={[movement.note, t("adminPages.users.credits.expires", { date: date(movement.expiresAt) })].filter(Boolean).join(" · ")}
+                                label={`${t(movement.link ? `adminPages.users.credits.links.${movement.link}` : `adminPages.users.credits.kinds.${movement.kind}`)} · ${date(movement.createdAt)}`}
+                                hint={[
+                                    movement.note,
+                                    movement.cancelScope ? t(`adminPages.users.credits.cancelScopes.${movement.cancelScope}`) : null,
+                                    movement.link ? null : t("adminPages.users.credits.expires", { date: date(movement.expiresAt) }),
+                                ].filter(Boolean).join(" · ")}
                             >
-                                <span className="font-mono">{t("adminPages.users.credits.amount", { amount: formatCredits(movement.amountMicroCredits, locale) })}</span>
+                                {movement.grant ? (
+                                    <Badge variant={movement.grant.state === "cancelled" ? "destructive" : "outline"}>
+                                        {t(`adminPages.users.credits.grantStates.${movement.grant.state}`)}
+                                    </Badge>
+                                ) : null}
+                                <span className={movement.grant?.state === "cancelled" ? "font-mono text-muted-foreground line-through" : "font-mono"}>
+                                    {t("adminPages.users.credits.amount", { amount: formatCredits(movement.amountMicroCredits, locale) })}
+                                </span>
+                                {movement.grant ? (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={busy}
+                                        onClick={() => void changeGrant(movement, movement.grant!.state === "live" ? "cancel" : "restore")}
+                                    >
+                                        {t(movement.grant.state === "live" ? "adminPages.users.credits.cancel" : "adminPages.users.credits.restore")}
+                                    </Button>
+                                ) : null}
                             </HubSettingRow>
                         ))}
                     </HubSettingsRows>

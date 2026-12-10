@@ -211,6 +211,11 @@
         "promo": "Promotion",
         "adjustment": "Adjustment",
         "reversal": "Reversal"
+      },
+      "cancelled": "cancelled",
+      "links": {
+        "cancel": "Cancellation",
+        "restore": "Restore"
       }
     }
   },
@@ -3106,6 +3111,30 @@
         "modeSource": {
           "account": "Set on the account",
           "installation": "Installation default"
+        },
+        "cancelHint": "“Cancel” takes back a grant made by hand, “Restore” gives it back: each step is one more movement, the grant stays in the history.",
+        "cancelScope": "How much to cancel",
+        "cancelScopes": {
+          "unspent": "Only the unspent part",
+          "full": "All of it"
+        },
+        "cancel": "Cancel",
+        "restore": "Restore",
+        "confirmCancel": {
+          "unspent": "Cancel this grant? Only the part not spent yet is taken back.",
+          "full": "Cancel the whole grant? The balance may go below zero and the account is then stopped."
+        },
+        "confirmRestore": "Restore the grant? {{amount}} credits come back.",
+        "cancelDone": "Grant cancelled.",
+        "restoreDone": "Grant restored.",
+        "alreadyDone": "Already recorded: no further movement.",
+        "grantStates": {
+          "live": "Active",
+          "cancelled": "Cancelled"
+        },
+        "links": {
+          "cancel": "Cancellation",
+          "restore": "Restore"
         }
       }
     },

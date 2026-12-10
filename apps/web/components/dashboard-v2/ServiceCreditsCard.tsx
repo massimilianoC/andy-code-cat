@@ -51,9 +51,12 @@ export function ServiceCreditsCard({ token }: { token: string }) {
                         {movements.map((movement) => (
                             <li key={movement.movementId} className="flex items-baseline justify-between gap-3 text-label">
                                 <span className="text-muted-strong">
-                                    {t(`dashboard.credits.kinds.${movement.kind}`)} · {new Date(movement.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}
+                                    {t(movement.link ? `dashboard.credits.links.${movement.link}` : `dashboard.credits.kinds.${movement.kind}`)} · {new Date(movement.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}
+                                    {movement.grantState === "cancelled" ? ` · ${t("dashboard.credits.cancelled")}` : null}
                                 </span>
-                                <span className="font-mono tabular-nums text-foreground">{formatCredits(movement.amountMicroCredits, locale)}</span>
+                                <span className={movement.grantState === "cancelled" ? "font-mono tabular-nums text-muted-strong line-through" : "font-mono tabular-nums text-foreground"}>
+                                    {formatCredits(movement.amountMicroCredits, locale)}
+                                </span>
                             </li>
                         ))}
                     </ul>
