@@ -18,6 +18,8 @@ export interface CostAttribution {
     actorUserId?: string;
     /** The work is an anonymous guest's (a guest run, a guest proposal): its rows are `kioskGuest`. */
     guest?: true;
+    /** The guest's network as an opaque salted hash: the per-IP guest spending cap's rows (C2 §10.8). */
+    guestIpKey?: string;
 }
 
 const storage = new AsyncLocalStorage<CostAttribution>();

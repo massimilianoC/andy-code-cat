@@ -31,8 +31,13 @@ describe("paletteColors", () => {
 });
 
 describe("kiosk usage month", () => {
-    it("counts per UTC month and starts a new month at zero", () => {
-        expect(kioskUsageMonth(new Date("2026-12-31T23:30:00Z"))).toBe("2026-12");
+    it("counts per Europe/Rome month (C2 closed R1) and starts a new month at zero", () => {
+        // 23:30 UTC on 31 December is already January in Rome (CET, +1).
+        expect(kioskUsageMonth(new Date("2026-12-31T23:30:00Z"))).toBe("2027-01");
+        expect(kioskUsageMonth(new Date("2026-12-31T22:59:59Z"))).toBe("2026-12");
+        // Summer time (CEST, +2): 22:00 UTC on 31 July is 00:00 on 1 August in Rome.
+        expect(kioskUsageMonth(new Date("2026-07-31T21:59:59Z"))).toBe("2026-07");
+        expect(kioskUsageMonth(new Date("2026-07-31T22:00:00Z"))).toBe("2026-08");
         const grant = {
             ownerUserId: "o", editorUserId: "e", monthlyCreations: 3, monthlyImprovements: 1,
             usage: { month: "2026-11", creations: 3, improvements: 1 }, createdAt: new Date(), updatedAt: new Date(),

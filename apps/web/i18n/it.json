@@ -4170,8 +4170,7 @@
       "failed": "Non è riuscito. Riprova."
     },
     "error": {
-      "quota": "Le creazioni di questo mese sono finite.",
-      "budget": "Il budget di questo mese è finito.",
+      "unavailable": "Il servizio è momentaneamente non disponibile, riprova più tardi.",
       "busy": "Andy è occupato. Riprova tra qualche minuto.",
       "off": "Qui ora non si può creare.",
       "expired": "La proposta è scaduta. Lancia di nuovo i dadi.",

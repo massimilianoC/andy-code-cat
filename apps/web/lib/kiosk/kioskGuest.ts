@@ -111,8 +111,10 @@ export function kioskDraftStateKey(state: KioskInProgressState): string {
 /** The plain message of a refused proposal or start, by the API's code (never the server's text). */
 export function kioskGuestErrorKey(code: string): string {
     switch (code) {
-        case "KIOSK_GUEST_QUOTA_REACHED": return "kioskGuest.error.quota";
-        case "KIOSK_GUEST_SPEND_CAP_REACHED": return "kioskGuest.error.budget";
+        // Caps and the owner's credit: one neutral message (C2); the two older codes read the same.
+        case "KIOSK_GUEST_UNAVAILABLE":
+        case "KIOSK_GUEST_QUOTA_REACHED":
+        case "KIOSK_GUEST_SPEND_CAP_REACHED": return "kioskGuest.error.unavailable";
         case "KIOSK_GUEST_BUSY":
         case "KIOSK_RATE_LIMITED": return "kioskGuest.error.busy";
         case "KIOSK_GUEST_CREATION_OFF":

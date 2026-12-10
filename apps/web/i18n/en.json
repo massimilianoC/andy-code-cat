@@ -4170,8 +4170,7 @@
       "failed": "It didn't work. Try again."
     },
     "error": {
-      "quota": "This month's creations are used up.",
-      "budget": "This month's budget is used up.",
+      "unavailable": "The service is temporarily unavailable, please try again later.",
       "busy": "Andy is busy. Try again in a few minutes.",
       "off": "Creating is off here right now.",
       "expired": "The proposal has expired. Roll the dice again.",

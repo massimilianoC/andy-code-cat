@@ -133,6 +133,7 @@ const MESSAGES: Partial<Record<KioskRefusalCode, string>> = {
     KIOSK_GUEST_SURPRISE_OFF: "Sorprendimi is off in this kiosk",
     KIOSK_GUEST_QUOTA_REACHED: "This kiosk's creations for this month are used up",
     KIOSK_GUEST_SPEND_CAP_REACHED: "This kiosk's monthly budget for guests is used up",
+    KIOSK_GUEST_UNAVAILABLE: "Il servizio è momentaneamente non disponibile, riprova più tardi.",
     KIOSK_GUEST_PRESET_REFUSED: "This kiosk does not make that kind of item",
     KIOSK_GUEST_TICKET_INVALID: "This proposal has expired",
     KIOSK_GUEST_INVALID: "Invalid request",
@@ -334,7 +335,8 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
             }
             try {
                 const { hp: _hp, ...input } = envelope.data;
-                const proposal = await guestCreation.propose(String(req.params.slug), input);
+                // The guest's network, as the per-IP limits group it: hashed by the use case, never stored.
+                const proposal = await guestCreation.propose(String(req.params.slug), { ...input, network: ipKeyGenerator(req.ip ?? "") });
                 res.status(200).setHeader("Cache-Control", "no-store").json({ proposal });
             } catch (error) {
                 guestFailure(req, res, error);
@@ -363,7 +365,7 @@ export function createKioskPublicRoutes(options: { limits?: KioskScoreLimits; gu
             }
             try {
                 const { hp: _hp, ...input } = envelope.data;
-                const run = await guestCreation.start(String(req.params.slug), input);
+                const run = await guestCreation.start(String(req.params.slug), { ...input, network: ipKeyGenerator(req.ip ?? "") });
                 res.status(201).setHeader("Cache-Control", "no-store").json({ run });
             } catch (error) {
                 guestFailure(req, res, error);

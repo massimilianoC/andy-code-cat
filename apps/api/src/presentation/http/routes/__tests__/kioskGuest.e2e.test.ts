@@ -369,6 +369,9 @@ describe("kiosk guests", () => {
             await flushLedger();
             const row = await (await db()).collection("cost_transactions").findOne({ projectId: draftId });
             expect(row).toMatchObject({ userId: owner.toHexString(), kioskId: salaId });
+            // The guest's network as an opaque salted hash (C2 per-IP cap), never the address.
+            expect(row?.guestIpKey).toMatch(/^[0-9a-f]{16,}$/);
+            expect(JSON.stringify(row)).not.toContain("127.0.0.1");
         });
 
         it("reuses the draft for the next proposal with the ticket", async () => {
@@ -501,9 +504,19 @@ describe("kiosk guests", () => {
             expect((await (await db()).collection("projects").findOne({ _id: new ObjectId(stored!.projectId) }))?.parentProjectId).toBe(salaId);
 
             const over = await guestPost(guestApp, "/v1/kiosks/sala-giochi/guest-runs", RUN);
-            expect(over.status).toBe(429);
-            expect(over.body.code).toBe("KIOSK_GUEST_QUOTA_REACHED");
+            // C2: the guest reads a neutral answer, never that the kiosk's creations are used up.
+            expect(over.status).toBe(503);
+            expect(over.body.code).toBe("KIOSK_GUEST_UNAVAILABLE");
+            expect(over.body.userMessage ?? over.body.error).toBe("Il servizio è momentaneamente non disponibile, riprova più tardi.");
             expect(await (await db()).collection("background_runs").countDocuments({ "origin.guest": true })).toBe(2);
+            // The refusal is a zero-cost `rejected` row on the owner, carrying the kiosk and the reason.
+            await flushLedger();
+            const rejected = await (await db()).collection("cost_transactions").findOne({ kioskId: salaId, "meta.rejectionReason": "rejected_kiosk_quota" });
+            expect(rejected).toMatchObject({ userId: owner.toHexString(), outcome: "rejected", totalEur: 0, kioskGuest: true });
+            // The owner is told the real reason, once.
+            const notices = await (await db()).collection("system_notifications").find({ sourceEventType: "kiosk_guest_refused", projectId: salaId }).toArray();
+            expect(notices).toHaveLength(1);
+            expect(notices[0]).toMatchObject({ userId: owner.toHexString(), metadata: { reason: "rejected_kiosk_quota" } });
         });
 
         it("pins the preset of the generator's format row, never one the browser names", async () => {
@@ -536,16 +549,21 @@ describe("kiosk guests", () => {
             await (await kiosks()).update(salaId, owner.toHexString(), { settings: { guestMonthlyCreations: 50, guestMonthlySpendCapEur: 0.01 } });
             await flushLedger();
             const proposal = await guestPost(guestApp, "/v1/kiosks/sala-giochi/guest-proposals", { values: {}, seed: "" });
-            expect(proposal.status).toBe(429);
-            expect(proposal.body.code).toBe("KIOSK_GUEST_SPEND_CAP_REACHED");
+            expect(proposal.status).toBe(503);
+            expect(proposal.body.code).toBe("KIOSK_GUEST_UNAVAILABLE");
             const started = await guestPost(guestApp, "/v1/kiosks/sala-giochi/guest-runs", RUN);
-            expect(started.body.code).toBe("KIOSK_GUEST_SPEND_CAP_REACHED");
+            expect(started.body.code).toBe("KIOSK_GUEST_UNAVAILABLE");
             expect((await kioskDoc("sala-giochi"))?.kiosk.guestUsage).toMatchObject({ creations: 3 });
+            // Every refusal at a cap writes its row; the owner's notice stays one per kiosk per hour.
+            await flushLedger();
+            expect(await (await db()).collection("cost_transactions").countDocuments({ kioskId: salaId, "meta.rejectionReason": "rejected_kiosk_spend_cap" })).toBe(2);
+            expect(await (await db()).collection("system_notifications").countDocuments({ sourceEventType: "kiosk_guest_refused", projectId: salaId })).toBe(1);
 
             // A row of the owner's own run inside the kiosk carries the kiosk, not `kioskGuest`: not summed.
             const { MongoCostTransactionRepository } = await import("../../../../infra/repositories/MongoCostTransactionRepository");
             const ledger = new MongoCostTransactionRepository();
-            const since = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1));
+            const { kioskMonthStart } = await import("../../../../application/kiosk/KioskGuestCreation");
+            const since = kioskMonthStart(new Date());
             const guestsBefore = await ledger.sumCost({ kioskId: salaId, kioskGuest: true, since });
             expect(guestsBefore).toBeGreaterThan(0);
             await (await db()).collection("cost_transactions").insertOne({
@@ -582,6 +600,32 @@ describe("kiosk guests", () => {
             // No live "Vibe draft" is left in the owner's projects but the runs' own (renamed by their brief).
             const runProjects = (await (await db()).collection("background_runs").find({}).toArray()).map((r) => new ObjectId(r.projectId as string));
             expect(await (await db()).collection("projects").countDocuments({ ownerUserId: owner, name: /^Vibe draft/, deletedAt: { $exists: false }, _id: { $nin: runProjects } })).toBe(0);
+        });
+
+        it("stops one guest network at its daily spending cap, summed from the ledger across kiosks (C2)", async () => {
+            await flushLedger();
+            const mine = await (await db()).collection("cost_transactions").findOne({ kioskId: salaId, kioskGuest: true, guestIpKey: { $type: "string" } });
+            const guestIpKey = mine!.guestIpKey as string;
+            // Today (Europe/Rome) the same network spent 1 € on another kiosk: over the 0.50 € default.
+            await (await db()).collection("cost_transactions").insertOne({
+                txId: "TX-OTHER-KIOSK", userId: stranger.toHexString(), kioskId: new ObjectId().toHexString(), kioskGuest: true, guestIpKey, projectId: newGame, resourceType: "llm_background",
+                providerCostUsd: 0, providerCostEur: 1, infraCostEur: 0, platformMarkupEur: 0, totalEur: 1, ratesSnapshot: {}, units: {}, sourceRef: {}, meta: {}, status: "settled", createdAt: new Date(),
+            });
+            try {
+                const calls = prefill.calls.length;
+                const refused = await guestPost(guestApp, "/v1/kiosks/sala-giochi/guest-proposals", { values: {}, seed: "" });
+                expect(refused.status).toBe(503);
+                expect(refused.body.code).toBe("KIOSK_GUEST_UNAVAILABLE");
+                expect(prefill.calls.length).toBe(calls);
+                const started = await guestPost(guestApp, "/v1/kiosks/sala-giochi/guest-runs", RUN);
+                expect(started.body.code).toBe("KIOSK_GUEST_UNAVAILABLE");
+                await flushLedger();
+                const rejected = await (await db()).collection("cost_transactions").find({ "meta.rejectionReason": "rejected_ip_spend_cap" }).toArray();
+                expect(rejected).toHaveLength(2);
+                expect(rejected[0]).toMatchObject({ kioskId: salaId, guestIpKey, outcome: "rejected", totalEur: 0 });
+            } finally {
+                await (await db()).collection("cost_transactions").deleteOne({ txId: "TX-OTHER-KIOSK" });
+            }
         });
 
         it("reserves the monthly count atomically under concurrent starts", async () => {
