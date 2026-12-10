@@ -4,10 +4,14 @@
  * - `unlimited` → admitted; the balance is not read.
  * - `prepaid`   → admitted while the balance is above zero; the attempt's row may be charged.
  * - `blocked`   → refused.
- * A mode or a balance that cannot be read refuses as well: money checks fail closed.
+ * A mode or a balance that cannot be read refuses as well: money checks fail closed. Both reads have
+ * a short deadline (`SPEND_CHECK_DEADLINE_MS`), so a database that hangs refuses in seconds, not
+ * after the driver's 30 s; the mode alone may fall back to a recent last-known value (SpendModes).
  */
 import type { MicroCredits } from "../../domain/billing/Money";
 import type { SpendMode } from "../../domain/billing/SpendMode";
+import { withinDeadline } from "./deadline";
+import { SPEND_CHECK_DEADLINE_MS } from "./SpendModes";
 
 export type SpendRefusalReason = "rejected_blocked" | "rejected_balance" | "rejected_check_failed";
 
@@ -18,6 +22,8 @@ export type Admission =
 export interface SpendGateDeps {
     modes: { effective(accountId: string): Promise<SpendMode> };
     balance(accountId: string): Promise<MicroCredits>;
+    /** The balance read's deadline; past it a prepaid call is refused (fail closed, no last-known balance). */
+    balanceDeadlineMs?: number;
 }
 
 const REFUSALS: Record<SpendRefusalReason, { statusCode: number; code: string; userMessage: string }> = {
@@ -73,7 +79,7 @@ export class SpendGate {
         if (mode === "blocked") return { admitted: false, reason: "rejected_blocked" };
         let balance: MicroCredits;
         try {
-            balance = await this.deps.balance(accountId);
+            balance = await withinDeadline(this.deps.balance(accountId), this.deps.balanceDeadlineMs ?? SPEND_CHECK_DEADLINE_MS, "balance read");
         } catch (error) {
             console.error("[SpendGate] balance unreadable; the call is refused", { accountId, error: error instanceof Error ? error.message : String(error) });
             return { admitted: false, reason: "rejected_check_failed" };

@@ -36,6 +36,15 @@ describe("spend gate", () => {
         expect(await gate("prepaid", new Error("down")).gate.admit("acc")).toEqual({ admitted: false, reason: "rejected_check_failed" });
     });
 
+    it("refuses a prepaid call when the balance read hangs past its deadline (no last-known balance)", async () => {
+        const modes = { effective: vi.fn(async () => "prepaid" as const) };
+        const balance = vi.fn(() => new Promise<never>(() => undefined));
+        const started = Date.now();
+        const admission = await new SpendGate({ modes, balance, balanceDeadlineMs: 20 }).admit("acc");
+        expect(admission).toEqual({ admitted: false, reason: "rejected_check_failed" });
+        expect(Date.now() - started).toBeLessThan(1_000);
+    });
+
     it("turns a refusal into the codes and Italian messages the clients show", () => {
         const balance = new SpendRefusedError("rejected_balance");
         expect([balance.statusCode, balance.code]).toEqual([402, "CREDIT_EXHAUSTED"]);

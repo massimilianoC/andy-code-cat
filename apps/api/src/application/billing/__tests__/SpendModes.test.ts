@@ -53,6 +53,42 @@ describe("spend modes", () => {
         expect(await modes.effective("acc")).toBe("unlimited");
     });
 
+    describe("deadline and last-known mode", () => {
+        const never = () => new Promise<never>(() => undefined);
+
+        it("gives up a read that hangs past the deadline and throws when nothing is cached", async () => {
+            const repo = repository();
+            repo.get.mockImplementation(never);
+            const modes = new SpendModes({ repository: repo, forcePrepaid: false, clock: () => 0, readDeadlineMs: 20 });
+            const started = Date.now();
+            await expect(modes.effective("acc")).rejects.toThrow("spend mode read did not answer within 20 ms");
+            expect(Date.now() - started).toBeLessThan(1_000);
+        });
+
+        it("uses a last-known mode younger than the grace period when the read fails", async () => {
+            const repo = repository({ acc: "blocked" });
+            let now = 0;
+            const modes = new SpendModes({ repository: repo, forcePrepaid: false, clock: () => now, cacheTtlMs: 30_000, staleGraceMs: 300_000, readDeadlineMs: 20 });
+            expect(await modes.effective("acc")).toBe("blocked");
+            repo.get.mockImplementation(never);
+            now = 60_000;
+            expect(await modes.effective("acc")).toBe("blocked");
+            repo.get.mockRejectedValueOnce(new Error("not primary"));
+            now = 299_999;
+            expect(await modes.effective("acc")).toBe("blocked");
+        });
+
+        it("refuses once the last-known mode is older than the grace period", async () => {
+            const repo = repository({ acc: "prepaid" });
+            let now = 0;
+            const modes = new SpendModes({ repository: repo, forcePrepaid: false, clock: () => now, staleGraceMs: 300_000, readDeadlineMs: 20 });
+            await modes.effective("acc");
+            repo.get.mockRejectedValue(new Error("not primary"));
+            now = 300_000;
+            await expect(modes.effective("acc")).rejects.toThrow("not primary");
+        });
+    });
+
     describe("kill switch SPEND_ENFORCEMENT_FORCE_PREPAID", () => {
         it("turns unlimited (stored or missing) into prepaid", () => {
             expect(effectiveSpendMode(null, true)).toBe("prepaid");
