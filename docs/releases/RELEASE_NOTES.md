@@ -10,6 +10,40 @@ database.
 
 ---
 
+## 2026.12.10.2 — Every paid provider call on the cost ledger, run cost ceiling enforced mid-stream
+
+> Staging was skipped for this release: the staging instance does not exist yet
+> (docs/guides/GITFLOW_RELEASE_POLICY.md, "Staging Before Production").
+
+### Cost ledger (C0)
+
+- Every paid provider call (generation, Vibe classify and prefill, prompt optimisation, enrichment,
+  image generation, the small text calls, the didactic calls) goes through one provider gateway that
+  writes one ledger row per attempt, before the caller hears the result.
+- Rows that were missing now exist: a non-2xx or network error, an abort, a paid reply with empty
+  content, a mid-stream read error, every earlier attempt of a retried call. Rows without a known
+  cost are labelled `none` or `unknown` at EUR 0 and stay out of every customer figure, so totals,
+  statements and reports are unchanged; the superadmin ledger list shows them with new filters.
+- A durable outbox keeps a row from being lost when the process stops mid-call: an attempt marker in
+  Mongo (`cost_attempt_markers`), a local JSONL spool as a fallback, and a reconciler in the worker
+  that writes the interrupted row of an orphaned attempt.
+
+### Background runs (C2, step 1)
+
+- A background run with a cost ceiling is stopped while the provider is still streaming, once the
+  step reaches the ceiling, and fails with the existing cost-ceiling error; the check after each step
+  stays as a backstop.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No data migration.
+- New indexes, created on first use: `attemptId_1` on `cost_transactions` (unique, partial: only rows
+  that carry an attempt id) and `openedAt_1` on the new `cost_attempt_markers` collection.
+- New optional setting `PROVIDER_USAGE_ACCOUNTING` (default `false`): leave it off until the cost
+  basis of OpenRouter streaming rows has been checked.
+
+---
+
 ## 2026.12.10.1 — Kiosk fixes, responsive Arcade games, refused versions said aloud
 
 > Staging was skipped for this release: the staging instance does not exist yet
