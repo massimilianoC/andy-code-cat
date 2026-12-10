@@ -10,6 +10,64 @@ database.
 
 ---
 
+## 2026.12.11.1 — Service credits (C1 minimal): spend modes, credit grants, versioned rate card
+
+> Staging was skipped for this release: the staging instance does not exist yet
+> (docs/guides/GITFLOW_RELEASE_POLICY.md, "Staging Before Production").
+
+### Service credits (B1 = C1 minimal)
+
+Specified in §9 of `docs/architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md`.
+
+- **Spend modes per account:** `unlimited`, `prepaid` or `blocked`, set by the superadmin in
+  Admin → Utenti → user panel → *Crediti*. An account without a mode of its own takes the
+  installation default; with nothing configured that default is `unlimited`, so every existing
+  account keeps working exactly as before.
+- **Installation default:** the superadmin's choice in Admin → Configurazione → *Crediti di servizio*,
+  else `DEFAULT_SPEND_MODE` in the environment, else `unlimited`.
+- **Kill switch:** `SPEND_ENFORCEMENT_FORCE_PREPAID=true` treats every unlimited account as prepaid
+  (an emergency brake; accounts without credit are refused).
+- **Credit movements:** an append-only wallet (`credit_movements`). The superadmin grants credit
+  (top-up, gift, trial, promo, adjustment), idempotently; a grant can be cancelled and restored as
+  many times as needed, without editing or deleting anything.
+- **Spend gate:** every paid provider call is admitted by the provider gateway first. A prepaid
+  account with no credit is refused (`CREDIT_EXHAUSTED`), a blocked account too (`SPEND_BLOCKED`); a
+  refused call never reaches the provider and leaves a zero-cost `rejected` ledger row. Money checks
+  fail closed.
+- **Versioned rate card:** `rate_card_versions` replaces `PlatformConfig.costRates`. Version 1 is
+  written at the first boot from the stored Cost Policy, so prices do not change; each save of the
+  Cost Policy appends a new version. New ledger rows carry `rateCardVersion`, `creditsMicro` and
+  `charge`.
+- **Customer view:** prepaid accounts see their service credits (balance and movements) in the
+  dashboard and in *Consumi*; unlimited accounts see what they saw before.
+
+### Kiosk, sign-in, admin help
+
+- A kiosk with the slug `arcade` now answers on `arcade.<domain>`.
+- One sign-in gate: no page shell flashes before the redirect to /login.
+- The superadmin published-sites settings explain each field in plain words.
+
+### Docs
+
+- Owner decisions, and the specification of the gift-card redeem module (TODO).
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No data migration.
+- **No new setting is required.** Leave `DEFAULT_SPEND_MODE` and `SPEND_ENFORCEMENT_FORCE_PREPAID`
+  unset to keep today's behaviour (every account unlimited). `DEFAULT_SPEND_MODE` accepts only
+  `unlimited` or `prepaid`: any other value stops the boot. `PAID_CREDIT_VALIDITY_YEARS` (default 100)
+  sets the recorded validity of granted credit.
+- At the first boot the API (or the worker, whichever starts first) seeds rate card version 1 from
+  `PlatformConfig.costRates`, falling back to the `COST_POLICY_*` environment only when no Cost
+  Policy was ever saved. It logs `[rate-card] version 1 seeded` with its source: check it. From then
+  on `PlatformConfig.costRates` is no longer read or written.
+- New indexes, created at boot: `credit_movements_account_created` and `credit_movements_chain_step`
+  (unique, partial) on `credit_movements`, `rate_card_versions_version` (unique) on
+  `rate_card_versions`, `cost_transactions_charged_by_user` (partial) on `cost_transactions`.
+
+---
+
 ## 2026.12.10.2 — Every paid provider call on the cost ledger, run cost ceiling enforced mid-stream
 
 > Staging was skipped for this release: the staging instance does not exist yet
