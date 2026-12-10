@@ -4,10 +4,10 @@ import { guidedLaunchSchema, isGenericProjectName } from "@andy-code-cat/contrac
 import { resolvePromptTaskSettingFromConfig } from "../../domain/entities/PlatformConfig";
 import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
 import type { GetLlmCatalog } from "./GetLlmCatalog";
-import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
+import { costEstimateOf } from "../cost/CostTransactionService";
+import { providerGateway, type ProviderJsonResult } from "../billing/ProviderGateway";
 import type { PromptExecutionLogRepository } from "../../domain/repositories/PromptExecutionLogRepository";
 import { ResourceType } from "../../domain/entities/CostTransaction";
-import { llmCallCost } from "../cost/resolveLlmCallCost";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { resolveProviderAuthHeader } from "../llm/providerAuth";
 import { env } from "../../config";
@@ -16,12 +16,15 @@ import { buildCanonicalPresetSelectionRules } from "../prompting/vibePresetCatal
 import { resolveModelSelection, type ResolveModelSelectionInput } from "../llm/modelSelection";
 import { observeModelSelectionShadow } from "../llm/modelSelectionShadow";
 import { describeError } from "../errors/describeError";
+import { STATUS_CODES } from "http";
 import { zeroEffortCompletionBudget } from "../llm/zeroEffortBudget";
 import { ExecutionLogger } from "../services/ExecutionLogger";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const TASK_KEY = "vibe_intent_prefill";
+/** Ledger owner of a call whose caller names no account or project (the routes always do). */
+const UNATTRIBUTED = "unattributed";
 const FALLBACK_PROVIDER = "siliconflow";
 const FALLBACK_MODEL = "MiniMaxAI/MiniMax-M3";
 const MAX_PROMPT_CHARS = 2000;
@@ -806,13 +809,30 @@ export class VibePrefill {
             // measured on google/gemini-3.8-flash, 9 s and 550 reasoning tokens by default, 3 s and
             // none with effort "low". A model that refuses the parameter (400) is asked again without.
             let reasoningEffort: "low" | undefined = proposal ? "low" : undefined;
-            const send = () => fetch(endpoint, {
-                method: "POST",
+            // Each send is one attempt on the cost ledger (C0): the gateway writes its row before
+            // we hear the result, and a re-send names the attempt it retries.
+            const send = (retryOf?: string): Promise<ProviderJsonResult> => providerGateway().callJson({
+                userId: input.userId ?? UNATTRIBUTED,
+                projectId: input.projectId ?? UNATTRIBUTED,
+                resourceType: ResourceType.LLM_BACKGROUND,
+                resourceSubtype: modelId,
+                provider: providerCatalog.provider,
+                model: modelId,
+                sourceRef: { workSessionId: input.workSessionId, promptExecutionLogId: pendingLogId ?? undefined },
+                meta: {
+                    taskKey: TASK_KEY,
+                    provider: providerCatalog.provider,
+                    model: modelId,
+                    maxCompletionTokens: zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
+                },
+                ...(retryOf ? { retryOf } : {}),
+            }, {
+                endpoint,
                 headers: {
                     "Content-Type": "application/json",
                     ...(authHeader ? { Authorization: authHeader } : {}),
                 },
-                body: JSON.stringify(buildChatCompletionRequestBody({
+                body: buildChatCompletionRequestBody({
                     provider: providerCatalog.provider,
                     model: modelId,
                     maxTokens: proposal
@@ -824,28 +844,28 @@ export class VibePrefill {
                         { role: "system" as const, content: systemPrompt },
                         { role: "user" as const, content: userMessage },
                     ],
-                })),
+                }),
                 signal: providerAbort.signal,
+            }, {
+                pricing: { kind: "chat", usageFallback: { kind: "zero" } },
             });
             // A provider-side failure (5xx) gets one more attempt on the SAME model: a different
             // model is the user's choice, proposed in the error, never substituted here.
             let response = await send();
             if (reasoningEffort && response.status === 400) {
-                await response.text().catch(() => undefined);
                 reasoningEffort = undefined;
-                response = await send();
+                response = await send(response.attemptId);
             }
             if (isTransientProviderStatus(response.status)) {
-                await response.text().catch(() => undefined);
                 await new Promise((resolve) => setTimeout(resolve, 1500));
-                response = await send();
+                response = await send(response.attemptId);
             }
 
             if (!response.ok) {
                 // The provider's own words are the only thing that explains a model that worked
                 // yesterday and fails today (rate limit, context overflow, decommissioned id).
                 // Read it before discarding the response — without this the failure is unknowable.
-                const errorBody = await response.text().catch(() => "<body non leggibile>");
+                const errorBody = response.text;
                 const alternatives = alternativeModels(activeProviders, { provider: providerCatalog.provider, model: modelId });
                 if (pendingLogId) {
                     await this.promptExecutionLogRepository!.complete(pendingLogId, {
@@ -867,14 +887,14 @@ export class VibePrefill {
                         provider: providerCatalog.provider,
                         model: modelId,
                         providerStatus: response.status,
-                        providerStatusText: response.statusText,
+                        providerStatusText: STATUS_CODES[response.status] ?? "",
                         providerBody: errorBody.slice(0, 2000),
                         alternatives,
                     },
                 });
             }
 
-            const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+            const payload = (response.json ?? {}) as Record<string, unknown>;
             const raw = String(
                 (payload?.choices as Array<{ message?: { content?: string } }>)?.[0]?.message?.content ?? ""
             ).trim();
@@ -907,66 +927,32 @@ export class VibePrefill {
                 .filter(([key, value]) => key !== "sourceRequest" && typeof value === "string" && value.trim())
                 .length;
 
-            // Record cost transaction when userId + projectId are both present
-            if (input.userId && input.projectId) {
-                const usage = payload.usage as { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | undefined;
-                const promptTokens = Number(usage?.prompt_tokens ?? 0);
-                const completionTokens = Number(usage?.completion_tokens ?? 0);
-                const totalTokens = Number(usage?.total_tokens ?? (promptTokens + completionTokens));
-
-                // One ledger row, priced once: the provider's own figure (OpenRouter `usage.cost`)
-                // or the price table — this flow used to read only the SiliconFlow table, so
-                // OpenRouter calls were billed at the flat rate. The journal shows the same figure.
-                const priced = CostTransactionService.instance.record({
-                    userId: input.userId,
-                    projectId: input.projectId,
-                    resourceType: ResourceType.LLM_BACKGROUND,
-                    sourceRef: { workSessionId: input.workSessionId, promptExecutionLogId: pendingLogId ?? undefined },
-                    resourceSubtype: modelId,
-                    ...llmCallCost({
-                        provider: providerCatalog.provider,
-                        modelId,
-                        providerUsage: usage,
-                        usage: { promptTokens, completionTokens, totalTokens },
-                    }),
-                    meta: {
-                        taskKey: TASK_KEY,
-                        provider: providerCatalog.provider,
-                        model: modelId,
-                        finishReason,
-                        filledOptionalFields,
-                        // Without this the cost record shows 6,000 completion tokens for a
-                        // five-field brief and no way to tell that thinking ate the budget.
-                        reasoningTokens: Number(
-                            (usage as { completion_tokens_details?: { reasoning_tokens?: number } } | undefined)
-                                ?.completion_tokens_details?.reasoning_tokens ?? 0,
-                        ),
-                        maxCompletionTokens: zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
+            // The ledger row is the gateway's; the journal shows the same figure and the same tokens.
+            if (pendingLogId) {
+                const units = response.priced.input.units ?? {};
+                // The brief this call returns is what the whole downstream generation is built
+                // on, so `rawResponse` holds the JSON exactly as the model emitted it, before
+                // closeTruncatedJson and the field normalisers get to it. A brief that arrived
+                // half-written and was repaired into shape is a different fact from one the
+                // model actually completed, and only this field can tell them apart.
+                await this.promptExecutionLogRepository!.complete(pendingLogId, {
+                    status: "succeeded",
+                    durationMs: Date.now() - llmStartedAt,
+                    usage: {
+                        promptTokens: units.promptTokens ?? 0,
+                        completionTokens: units.completionTokens ?? 0,
+                        totalTokens: units.totalTokens ?? 0,
                     },
-                });
-                const costEstimate = costEstimateOf(priced);
-
-                if (pendingLogId) {
-                    // The brief this call returns is what the whole downstream generation is built
-                    // on, so `rawResponse` holds the JSON exactly as the model emitted it — before
-                    // closeTruncatedJson and the field normalisers get to it. A brief that arrived
-                    // half-written and was repaired into shape is a different fact from one the
-                    // model actually completed, and only this field can tell them apart.
-                    await this.promptExecutionLogRepository!.complete(pendingLogId, {
-                        status: "succeeded",
-                        durationMs: Date.now() - llmStartedAt,
-                        usage: { promptTokens, completionTokens, totalTokens },
-                        costEstimate,
-                        finishReason,
-                        rawResponse: raw,
-                        // Kept when the call did not end cleanly. A "stop" finish means the model
-                        // said what it meant to and the trace is dead weight; anything else means
-                        // work was cut short, and then this is the only record of it.
-                        reasoningTrace: finishReason !== "stop" && reasoningTrace
-                            ? reasoningTrace.slice(0, 20_000)
-                            : undefined,
-                    }).catch(() => undefined);
-                }
+                    costEstimate: costEstimateOf(response.priced),
+                    finishReason,
+                    rawResponse: raw,
+                    // Kept when the call did not end cleanly. A "stop" finish means the model
+                    // said what it meant to and the trace is dead weight; anything else means
+                    // work was cut short, and then this is the only record of it.
+                    reasoningTrace: finishReason !== "stop" && reasoningTrace
+                        ? reasoningTrace.slice(0, 20_000)
+                        : undefined,
+                }).catch(() => undefined);
             }
 
             // A partial brief must never leave here looking like a complete one. This bug has
