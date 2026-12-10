@@ -429,6 +429,11 @@ and later "Ripristina" it, as many times as needed. Nothing is edited or deleted
 - **how much a cancel takes:** by default only the unspent part, `min(grant, balance floored at 0)`
   (`CREDIT_NOTHING_TO_CANCEL` when that is 0); or, chosen explicitly, the whole grant, which may take
   the balance below zero, so the account is then refused paid calls;
+- **concurrency:** the cancels and restores of one account run one at a time in the API process, so
+  two "unspent part" cancels of different grants do not both take the same leftover. What is not
+  serialised (a paid call charged during the cancel, a cancel from another process) can still make
+  an unspent-part cancel take more than is left, and the balance then goes below zero. It only
+  removes credit, never adds it, and the matching restore gives back exactly what was taken;
 - the grant's state (`live | cancelled`) is derived from its chain and shown to the superadmin and,
   without notes, to the customer;
 - each cancel and restore writes an audit entry (`admin_cancelled_credit`, `admin_restored_credit`).

@@ -141,6 +141,20 @@ describe("cancel and restore a grant", () => {
         expect((await wallet.grantStates(await wallet.movements("acc"))).get("grant-0007")).toMatchObject({ state: "live", cancels: 0 });
     });
 
+    it("two unspent-part cancels of different grants do not both take the same leftover", async () => {
+        const { credits, grant, spend } = setup();
+        await grant("grant-0008", 1n);
+        await grant("grant-0009", 1n);
+        spend(EUR); // 1 € left of 2 €
+        const results = await Promise.allSettled([
+            credits.adminCancelGrant("acc", "grant-0008", { cycle: 1 }, "admin"),
+            credits.adminCancelGrant("acc", "grant-0009", { cycle: 1 }, "admin"),
+        ]);
+        expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+        expect(results.find((result) => result.status === "rejected")).toMatchObject({ reason: { code: "CREDIT_NOTHING_TO_CANCEL" } });
+        expect(await balance(credits)).toBe(0n);
+    });
+
     it("the customer sees the state and the linked rows, never notes", async () => {
         const { credits, grant } = setup();
         await grant("grant-0006", 1n);

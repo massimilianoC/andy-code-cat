@@ -105,7 +105,23 @@ function isChainStep(movement: CreditMovement, grantId: string, step: number): b
 }
 
 export class Wallet {
+    /**
+     * Cancels and restores of one account run one at a time in this process: two "unspent part"
+     * cancels of different grants would otherwise both read the same leftover balance and take it
+     * twice. (Calls charged meanwhile, or another process, can still interleave: see §9.5.)
+     */
+    private readonly chainQueues = new Map<string, Promise<unknown>>();
+
     constructor(private readonly deps: WalletDeps) { }
+
+    private serialised<T>(accountId: string, work: () => Promise<T>): Promise<T> {
+        const previous = this.chainQueues.get(accountId) ?? Promise.resolve();
+        const run = previous.then(work);
+        const tail = run.then(() => undefined, () => undefined);
+        this.chainQueues.set(accountId, tail);
+        void tail.then(() => { if (this.chainQueues.get(accountId) === tail) this.chainQueues.delete(accountId); });
+        return run;
+    }
 
     async balance(accountId: string): Promise<WalletBalance> {
         const [credited, charged] = await Promise.all([
@@ -177,7 +193,11 @@ export class Wallet {
      * Cancels a live grant (GrantChain.ts): a negative adjustment `cancel:<grant>:<cycle>`. The same
      * cycle again returns the stored cancel (`created: false`); any other transition is refused.
      */
-    async cancelGrant(input: CancelGrantInput): Promise<ChainActionResult> {
+    cancelGrant(input: CancelGrantInput): Promise<ChainActionResult> {
+        return this.serialised(input.accountId, () => this.cancelGrantNow(input));
+    }
+
+    private async cancelGrantNow(input: CancelGrantInput): Promise<ChainActionResult> {
         const { grant, state } = await this.cancellableGrant(input.accountId, input.grantId);
         const id = cancelMovementId(grant.movementId, input.cycle);
         if (input.cycle <= state.cancels) {
@@ -217,7 +237,11 @@ export class Wallet {
      * Restores a cancelled grant: a positive adjustment `restore:<grant>:<cycle>` giving back exactly
      * what cancel `cycle` took. The same cycle again returns the stored restore (`created: false`).
      */
-    async restoreGrant(input: RestoreGrantInput): Promise<ChainActionResult> {
+    restoreGrant(input: RestoreGrantInput): Promise<ChainActionResult> {
+        return this.serialised(input.accountId, () => this.restoreGrantNow(input));
+    }
+
+    private async restoreGrantNow(input: RestoreGrantInput): Promise<ChainActionResult> {
         const { grant, state } = await this.cancellableGrant(input.accountId, input.grantId);
         const id = restoreMovementId(grant.movementId, input.cycle);
         if (input.cycle <= state.restores) {
