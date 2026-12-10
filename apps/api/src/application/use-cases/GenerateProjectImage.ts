@@ -18,8 +18,7 @@ import {
     safeAssetLabelFromText,
 } from "../media/projectAssetSemantics";
 import { ExecutionLogger } from "../services/ExecutionLogger";
-import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
-import { ResourceType } from "../../domain/entities/CostTransaction";
+import { costEstimateOf } from "../cost/CostTransactionService";
 import { buildContextAwareImagePrompt, buildImagePromptContextPacket } from "../prompting/buildImagePromptContext";
 import type { OptimizeImagePrompt } from "../prompting/OptimizeImagePrompt";
 import { SavePlatformAsset } from "./SavePlatformAsset";
@@ -309,32 +308,19 @@ export class GenerateProjectImage {
                             model,
                             imageSize,
                             numInferenceSteps,
+                        }, {
+                            userId: input.userId,
+                            projectId: input.projectId,
+                            sourceRef: { assetId: created.id, ...(pendingLogId ? { promptExecutionLogId: pendingLogId } : {}) },
+                            meta: { targetMode: input.targetMode },
                         });
                         finalBuffer = liveResult.buffer;
                         finalMimeType = liveResult.outputMimeType;
 
-                        // Cost ledger: the provider delivered the image, so it is paid for — the
-                        // row is written now, not after storage, and priced once: the asset
-                        // metadata and the journal carry the same figure as the row.
-                        const priced = CostTransactionService.instance.record({
-                            userId: input.userId,
-                            projectId: input.projectId,
-                            resourceType: ResourceType.IMAGE_GEN,
-                            resourceSubtype: liveResult.model,
-                            // SiliconFlow reports no charge; its per-image price is the table's.
-                            ...(liveResult.providerCostUsd !== undefined
-                                ? { providerCostUsd: liveResult.providerCostUsd, providerCostSource: "price-table" as const }
-                                : {}),
-                            units: { imageCount: 1 },
-                            sourceRef: { assetId: created.id, ...(pendingLogId ? { promptExecutionLogId: pendingLogId } : {}) },
-                            meta: {
-                                provider: liveResult.provider,
-                                model: liveResult.model,
-                                imageSize: liveResult.imageSize,
-                                targetMode: input.targetMode,
-                            },
-                        });
-                        const cost = costEstimateOf(priced);
+                        // Cost ledger: the gateway wrote the row when the provider answered, before
+                        // the image bytes were fetched; the asset metadata and the journal carry the
+                        // same figure as that row.
+                        const cost = costEstimateOf(liveResult.priced);
 
                         finalMetadata = {
                             provider: liveResult.provider,
