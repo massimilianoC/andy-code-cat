@@ -508,6 +508,14 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
 
 ## Future Candidate Backlog
 
+### Gift cards and one redeem module (owner idea, 2026-12-10)
+
+Store-issued codes that belong to no account until they are redeemed, then bound and authenticated on
+the account that redeems them. One server use case, and one front-end panel reused in the Account
+Hub and the kiosk: typed code, barcode reader or camera. Purchases open the store through a deep link.
+After the beta-hardening plan (B1–B5), with C3. Spec:
+[GIFT_CARD_REDEEM_MODULE.md](../specs/GIFT_CARD_REDEEM_MODULE.md).
+
 ### Async Project Orchestration & Resumable Generation
 
 **Status: partly delivered.** The Vibe flow runs in the background since releases
