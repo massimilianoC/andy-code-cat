@@ -2,7 +2,6 @@
 
 import type { AccessibilityPlatformSettings } from "@andy-code-cat/contracts";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import { getAdminConfig, updateAdminConfig, type PlatformConfigDto, type PublishUrlMode, type UserLimitsDto } from "@/lib/api/admin";
@@ -26,7 +25,6 @@ function labelsOf(text: string): string[] {
 
 export default function AdminConfigPage() {
     const { t } = useTranslation();
-    const router = useRouter();
     const [config, setConfig] = useState<PlatformConfigDto | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -109,7 +107,7 @@ export default function AdminConfigPage() {
 
     useEffect(() => {
         const token = getToken();
-        if (!token) { router.replace("/login"); return; }
+        if (!token) return;
 
         // Load platform config and cost rates in parallel
         Promise.allSettled([
@@ -140,7 +138,7 @@ export default function AdminConfigPage() {
                 setCostRatesLoaded(true);
             }
         }).finally(() => setLoading(false));
-    }, [router]);
+    }, []);
 
     async function handleSave(): Promise<boolean> {
         const token = getToken();

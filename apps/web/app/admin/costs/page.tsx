@@ -7,7 +7,6 @@
  * the new sidebar.
  */
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { CostLedger } from "@/components/admin-v2/CostLedger";
@@ -17,18 +16,17 @@ import { getToken } from "@/lib/token-store";
 
 export default function AdminCostsPage() {
     const { t } = useTranslation();
-    const router = useRouter();
     const [dashboard, setDashboard] = useState<AdminCostDashboardDto | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!getToken()) { router.replace("/login"); return; }
+        if (!getToken()) return;
         getAdminCostDashboard()
             .then(setDashboard)
             .catch((e: unknown) => setError(e instanceof Error ? e.message : t("adminV2.costs.loadFailed")))
             .finally(() => setLoading(false));
-    }, [router, t]);
+    }, [t]);
 
     return (
         <div className="flex max-w-[1400px] flex-col gap-8">
