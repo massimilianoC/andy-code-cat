@@ -97,6 +97,23 @@ describe("C1 money repositories", () => {
         expect(await movements.listByAccount("acc-1", 10)).toHaveLength(1);
     });
 
+    it("lists a grant's cancel/restore chain through the partial chain index", async () => {
+        await movements.ensureIndexes();
+        await movements.append(movement("g-1", 100n));
+        await movements.append({ ...movement("cancel:g-1:1", -100n), cancelsMovementId: "g-1", chainOf: "g-1", chainStep: 1, cancelScope: "unspent" });
+        await movements.append({ ...movement("restore:g-1:1", 100n), kind: "adjustment", restoresMovementId: "cancel:g-1:1", chainOf: "g-1", chainStep: 2 });
+        const chain = await movements.listChains(["g-1"]);
+        expect(chain.map((m) => [m.movementId, m.chainStep]).sort()).toEqual([["cancel:g-1:1", 1], ["restore:g-1:1", 2]]);
+        expect(chain.find((m) => m.chainStep === 1)).toMatchObject({ cancelsMovementId: "g-1", cancelScope: "unspent", amountMicroCredits: -100n });
+        // A second movement for the same step is refused by the unique index.
+        await expect(movements.append({ ...movement("other-key", -1n), chainOf: "g-1", chainStep: 1 })).rejects.toMatchObject({ code: 11000 });
+
+        const { chainFilter } = await import("../MongoCreditMovementRepository");
+        const plan = JSON.stringify(await (await getDb()).collection("credit_movements").find(chainFilter(["g-1"])).explain());
+        expect(plan).toContain("credit_movements_chain_step");
+        expect(plan).not.toContain("COLLSCAN");
+    });
+
     it("anonymizes an account's movements on deletion, keeping the amounts", async () => {
         await movements.append(movement("m-1", 100n));
         expect(await movements.anonymizeAccount("acc-1")).toBe(1);

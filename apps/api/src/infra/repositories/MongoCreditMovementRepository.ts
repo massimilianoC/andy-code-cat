@@ -41,6 +41,14 @@ function chainFields(source: Partial<Pick<CreditMovement, (typeof CHAIN_FIELDS)[
     return out;
 }
 
+/**
+ * The chain movements of these grants. `$type: "string"` makes the filter imply the partial index's
+ * own filter, so the planner can use `credit_movements_chain_step` instead of a collection scan.
+ */
+export function chainFilter(grantIds: readonly string[]): Document {
+    return { chainOf: { $in: [...grantIds], $type: "string" } };
+}
+
 const isDuplicateKey = (error: unknown) => (error as { code?: unknown } | null)?.code === 11000;
 
 function toDoc(movement: CreditMovement): CreditMovementDocument {
@@ -109,7 +117,7 @@ export class MongoCreditMovementRepository implements CreditMovementRepository {
 
     async listChains(grantIds: readonly string[]): Promise<CreditMovement[]> {
         if (grantIds.length === 0) return [];
-        const docs = await (await this.col()).find({ chainOf: { $in: [...grantIds] } }, { useBigInt64: true }).toArray();
+        const docs = await (await this.col()).find(chainFilter(grantIds), { useBigInt64: true }).toArray();
         return docs.map(toEntity);
     }
 
