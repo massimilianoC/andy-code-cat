@@ -53,6 +53,7 @@ import type { ModelRef } from "@/components/dashboard-v2/modelChoice";
 import {
     normaliseInitials, readRecentGames, readRecentPlayers, rememberPlayedGame, rememberPlayer, stepInitial, typeInitial,
 } from "@/lib/arcade/shelf";
+import { AuthGate } from "@/components/shell/AuthGate";
 
 type View = "library" | "play" | "controls";
 type Sheet = { project: Project; entries: LeaderboardEntryDto[] | null; highlightId?: string; rank?: number; mode: "shelf" | "gameover" | "pause" };
@@ -90,7 +91,7 @@ async function leaveFullscreen() {
     try { if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* already gone */ }
 }
 
-export default function ArcadePage() {
+function ArcadePageContent() {
     const router = useRouter();
     const { t, i18n } = useTranslation();
     const touch = useCoarsePointer();
@@ -188,7 +189,7 @@ export default function ArcadePage() {
 
     useEffect(() => {
         const tok = getToken();
-        if (!tok) { router.replace("/login"); return; }
+        if (!tok) return;
         setToken(tok);
         const players = readRecentPlayers();
         setRecentPlayers(players);
@@ -985,5 +986,13 @@ export default function ArcadePage() {
                 </div>
             ) : null}
         </div>
+    );
+}
+
+export default function ArcadePage() {
+    return (
+        <AuthGate>
+            <ArcadePageContent />
+        </AuthGate>
     );
 }

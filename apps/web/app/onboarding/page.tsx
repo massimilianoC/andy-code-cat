@@ -12,6 +12,7 @@ import {
 } from "../../lib/api";
 import { getToken } from "../../lib/token-store";
 import TagPicker from "../../components/TagPicker";
+import { AuthGate } from "@/components/shell/AuthGate";
 
 // Category-to-profile-field mappings
 const CAT_TO_FIELD: Record<string, keyof SelectedTags> = {
@@ -61,7 +62,7 @@ const EMPTY_TAGS: SelectedTags = {
     featureTags: [],
 };
 
-export default function OnboardingPage() {
+function OnboardingPageContent() {
     const router = useRouter();
     const { t } = useTranslation();
     const [token, setToken] = useState<string | null>(null);
@@ -74,10 +75,7 @@ export default function OnboardingPage() {
 
     useEffect(() => {
         const tok = getToken();
-        if (!tok) {
-            router.replace("/login");
-            return;
-        }
+        if (!tok) return;
         setToken(tok);
 
         // Load catalog + current profile in parallel
@@ -287,5 +285,13 @@ export default function OnboardingPage() {
                 </div>
             </main>
         </div>
+    );
+}
+
+export default function OnboardingPage() {
+    return (
+        <AuthGate>
+            <OnboardingPageContent />
+        </AuthGate>
     );
 }

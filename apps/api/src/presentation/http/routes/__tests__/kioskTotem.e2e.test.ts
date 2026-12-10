@@ -142,6 +142,24 @@ describe("Kiosk totem (§6 step B)", () => {
             expect((await onHost("fiera")).status).toBe(302);
         });
 
+        it("a kiosk named arcade (a name no site may hold) is answered on its own host", async () => {
+            const created = await request(app).post("/v1/users/me/kiosks").set(auth).send({ slug: "arcade", title: "Arcade" });
+            expect(created.status).toBe(201);
+            try {
+                await publicSites({ urlMode: "subdomain", publicDomain: DOMAIN, sitesOrigin: "" });
+                const kiosk = (await request(app).get(`/v1/users/me/kiosks/${created.body.kiosk.id}`).set(auth)).body.kiosk;
+                expect(kiosk.publicUrl).toBe(`https://arcade.${DOMAIN}`);
+                const root = await onHost("arcade");
+                expect(root.status).toBe(302);
+                expect(root.headers.location).toBe("https://app.example.test/k/arcade");
+                // A site cannot take the name.
+                const check = await request(app).get("/v1/publish/check-slug").query({ slug: "arcade" });
+                expect(check.body).toMatchObject({ available: false, reason: "reserved" });
+            } finally {
+                await request(app).delete(`/v1/users/me/kiosks/${created.body.kiosk.id}`).set(auth);
+            }
+        });
+
         it("the slug stays one namespace: a kiosk cannot take a site's slug", async () => {
             const taken = await request(app).post("/v1/users/me/kiosks").set(auth).send({ slug: "sito", title: "Copia" });
             expect(taken.status).toBe(409);

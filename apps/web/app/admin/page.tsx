@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { AdminHeader } from "@/components/admin-v2/AdminHeader";
-import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import { getAdminAiAnalytics, getAdminStats, listAdminDeployments, type PlatformStatsDto } from "@/lib/api/admin";
@@ -120,7 +119,6 @@ function QuickLink({ href, label, description }: { href: string; label: string; 
 
 export default function AdminDashboardPage() {
     const { t } = useTranslation();
-    const router = useRouter();
     const [stats, setStats] = useState<PlatformStatsDto | null>(null);
     const [aiAnalytics, setAiAnalytics] = useState<AiUsageAnalyticsDto | null>(null);
     const [costDashboard, setCostDashboard] = useState<AdminCostDashboardDto | null>(null);
@@ -173,7 +171,7 @@ export default function AdminDashboardPage() {
 
     useEffect(() => {
         const token = getToken();
-        if (!token) { router.replace("/login"); return; }
+        if (!token) return;
         Promise.allSettled([getAdminStats(token), getAdminAiAnalytics(token)])
             .then((results) => {
                 const [statsResult, aiResult] = results;
@@ -189,7 +187,7 @@ export default function AdminDashboardPage() {
 
             })
             .finally(() => setLoading(false));
-    }, [router]);
+    }, []);
 
     if (loading) {
         return (

@@ -92,7 +92,7 @@ function AdminProjectsContent() {
     const fetchProjects = useCallback(
         async (p: number, s: string) => {
             const token = getToken();
-            if (!token) { router.replace("/login"); return; }
+            if (!token) return;
             setLoading(true);
             setFetchError(null);
             try {
@@ -105,7 +105,7 @@ function AdminProjectsContent() {
                 setLoading(false);
             }
         },
-        [router, ownerId],
+        [ownerId],
     );
 
     useEffect(() => {

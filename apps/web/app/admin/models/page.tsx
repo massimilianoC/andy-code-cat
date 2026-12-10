@@ -70,13 +70,10 @@ export default function AdminModelsPage() {
 
     useEffect(() => {
         const token = getToken();
-        if (!token) {
-            router.replace("/login");
-            return;
-        }
+        if (!token) return;
 
         void loadRegistry(token);
-    }, [router]);
+    }, []);
 
     useEffect(() => {
         const token = getToken();

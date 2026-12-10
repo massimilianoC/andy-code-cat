@@ -60,6 +60,7 @@ import { listMyKiosks } from "@/lib/api/kiosks";
 import { parseKioskHubTarget, type KioskHubTarget } from "@/lib/kiosk/kioskHub";
 import { KioskCreateDialog, KioskTab } from "@/components/kiosk/KioskTab";
 import { KioskHubDialog, type KioskHubSection } from "@/components/kiosk/KioskHubDialog";
+import { AuthGate } from "@/components/shell/AuthGate";
 
 type DashTab = "projects" | "templates" | "kiosks" | "usage" | "guide";
 
@@ -117,7 +118,7 @@ function pushRecentId(id: string) {
     localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...ids].slice(0, MAX_RECENTS)));
 }
 
-export default function DashboardPage() {
+function DashboardPageContent() {
     const router = useRouter();
     const { t, i18n } = useTranslation();
     const { activeRunByProject } = useNotifications();
@@ -158,11 +159,7 @@ export default function DashboardPage() {
 
     useEffect(() => {
         const tok = getToken();
-        if (!tok) {
-            router.replace("/login");
-            setCheckingAuth(false);
-            return;
-        }
+        if (!tok) return;
         setToken(tok);
         setRecentIds(getRecentIds());
         setAccordionOpen(loadAccordionState());
@@ -821,5 +818,13 @@ export default function DashboardPage() {
                 </div>
             )}
         </div>
+    );
+}
+
+export default function DashboardPage() {
+    return (
+        <AuthGate>
+            <DashboardPageContent />
+        </AuthGate>
     );
 }

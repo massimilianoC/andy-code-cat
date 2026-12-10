@@ -28,6 +28,7 @@ import {
     Trash2,
     Upload,
 } from "lucide-react";
+import { AuthGate } from "@/components/shell/AuthGate";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
@@ -541,7 +542,7 @@ function templateLabel(templateId: string | null | undefined, t: ReturnType<type
 
 // ─── Main page ────────────────────────────────────────────────────────────────
 
-export default function GuidedLaunchPage() {
+function GuidedLaunchPageContent() {
     const { t, i18n } = useTranslation();
     const params = useParams<{ projectId: string }>();
     const router = useRouter();
@@ -628,7 +629,7 @@ export default function GuidedLaunchPage() {
 
     useEffect(() => {
         const currentToken = getToken();
-        if (!currentToken) { router.replace("/login"); return; }
+        if (!currentToken) return;
         setToken(currentToken);
         void getProject(currentToken, projectId)
             .then((res) => {
@@ -1360,5 +1361,13 @@ export default function GuidedLaunchPage() {
 
             </main>
         </div>
+    );
+}
+
+export default function GuidedLaunchPage() {
+    return (
+        <AuthGate>
+            <GuidedLaunchPageContent />
+        </AuthGate>
     );
 }

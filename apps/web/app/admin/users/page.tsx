@@ -9,7 +9,6 @@ import UserAnalyticsPanel from "@/components/admin/UserAnalyticsPanel";
 import { UserCreditsPanel } from "@/components/admin-v2/UserCreditsPanel";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import {
@@ -67,7 +66,6 @@ const SIDEBAR_TABS: { id: SidebarTab; label: string }[] = [
 
 export default function AdminUsersPage() {
     const { t } = useTranslation();
-    const router = useRouter();
     const [result, setResult] = useState<ListUsersResult | null>(null);
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
@@ -100,7 +98,7 @@ export default function AdminUsersPage() {
 
     async function fetchUsers() {
         const token = getToken();
-        if (!token) { router.replace("/login"); return; }
+        if (!token) return;
         setLoading(true);
         setError(null);
         try {
@@ -121,7 +119,7 @@ export default function AdminUsersPage() {
 
     useEffect(() => {
         void fetchUsers();
-    }, [page, search, roleFilter, blockedFilter, router]);
+    }, [page, search, roleFilter, blockedFilter]);
 
     // "View owner in Users" on /admin/projects links here with ?highlight=<userId>: open that
     // user's detail directly instead of leaving the superadmin to search for them.
@@ -136,7 +134,7 @@ export default function AdminUsersPage() {
 
     async function loadUserDetail(userId: string) {
         const token = getToken();
-        if (!token) { router.replace("/login"); return; }
+        if (!token) return;
 
         setSelectedUserId(userId);
         setDetailLoading(true);
@@ -232,7 +230,7 @@ export default function AdminUsersPage() {
     async function executeConfirmedAction() {
         if (!confirmAction || !selectedUser) return;
         const token = getToken();
-        if (!token) { router.replace("/login"); return; }
+        if (!token) return;
 
         setActionLoading(true);
         setDetailError(null);
