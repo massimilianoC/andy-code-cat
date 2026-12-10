@@ -114,7 +114,7 @@ exports[`enrichment ledger rows (characterization) > document brief, SiliconFlow
 exports[`enrichment ledger rows (characterization) > document brief, no usage reported: a zero-token row (price table) 1`] = `
 [
   {
-    "costBasis": "price-table",
+    "costBasis": "unknown",
     "meta": {
       "assetId": "asset-doc",
       "model": "Qwen/Qwen2.5-72B-Instruct",
@@ -201,7 +201,7 @@ exports[`enrichment ledger rows (characterization) > vision, SiliconFlow: the us
 exports[`enrichment ledger rows (characterization) > vision, no usage reported: a zero-token row (price table) 1`] = `
 [
   {
-    "costBasis": "price-table",
+    "costBasis": "unknown",
     "meta": {
       "assetId": "asset-img",
       "model": "Qwen/Qwen3-VL-32B-Instruct",

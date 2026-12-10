@@ -155,3 +155,65 @@ describe("enrichment ledger rows (characterization)", () => {
         expect(trace.provenance.llmCostEur).toBeCloseTo(rows().reduce((sum, row) => sum + row.totalEur, 0), 10);
     });
 });
+
+describe("enrichment ledger rows on failure (gateway)", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    const attempts = () => testLedger.rows.map((row) => ({
+        outcome: row.input.outcome,
+        basis: row.costBasis,
+        taskKey: row.input.meta?.taskKey,
+        totalEur: row.totalEur,
+        totalTokens: row.input.units?.totalTokens,
+        status: row.input.meta?.httpStatus,
+        errorKind: row.input.meta?.errorKind,
+    }));
+    const unparseable = () => reply({ prompt_tokens: 800, completion_tokens: 150, total_tokens: 950 }, "this is not json at all {{{");
+
+    it("vision, a 2xx whose JSON fails to parse: the paid attempt has its row and the trace fails as before", async () => {
+        const { trace } = await enrich(IMAGE_ASSET, PNG, "siliconflow", unparseable);
+        expect(trace.provenance.enrichmentStatus).toBe("failed");
+        expect(trace.provenance.errorMessage).toMatch(/could not be parsed as JSON/);
+        const [row] = attempts();
+        expect(attempts()).toHaveLength(1);
+        expect(row).toMatchObject({ outcome: "succeeded", taskKey: "enrich_image", totalTokens: 950 });
+        expect(row!.basis).not.toBe("none");
+        expect(row!.totalEur).toBeGreaterThan(0);
+    });
+
+    it("document brief, a 2xx whose JSON fails to parse: the paid attempt has its row, the brief fails softly", async () => {
+        const { trace } = await enrich(TEXT_ASSET, DOC_TEXT, "siliconflow", unparseable);
+        expect(trace.provenance.errorMessage).toMatch(/could not be parsed/);
+        expect(attempts()).toEqual([expect.objectContaining({ outcome: "succeeded", taskKey: "enrich_document", totalTokens: 950 })]);
+        expect(attempts()[0]!.totalEur).toBeGreaterThan(0);
+    });
+
+    it("dataset appendix, a 2xx whose JSON fails to parse: both attempts have a row", async () => {
+        await enrich(CSV_ASSET, CSV_TEXT, "siliconflow", unparseable);
+        expect(attempts().map((row) => row.taskKey).sort()).toEqual(["enrich_dataset_appendix", "enrich_document"]);
+        expect(attempts().every((row) => row.outcome === "succeeded" && row.totalEur > 0)).toBe(true);
+    });
+
+    it.each([
+        ["vision", IMAGE_ASSET, PNG, "enrich_image"],
+        ["document brief", TEXT_ASSET, DOC_TEXT, "enrich_document"],
+    ] as const)("%s, non-2xx: one failed/none row at EUR 0", async (_name, asset, buffer, taskKey) => {
+        await enrich(asset, buffer, "siliconflow", () => new Response("upstream down", { status: 503 }));
+        expect(attempts()).toEqual([expect.objectContaining({ outcome: "failed", basis: "none", taskKey, totalEur: 0, status: 503, errorKind: "http" })]);
+    });
+
+    it("dataset appendix, non-2xx: the brief and the appendix each leave a failed/none row", async () => {
+        await enrich(CSV_ASSET, CSV_TEXT, "siliconflow", () => new Response("{}", { status: 502 }));
+        expect(attempts()).toHaveLength(2);
+        expect(attempts().every((row) => row.outcome === "failed" && row.basis === "none" && row.totalEur === 0)).toBe(true);
+    });
+
+    it("network error: one failed/none row, the enrichment fails as before", async () => {
+        const { trace } = await enrich(TEXT_ASSET, DOC_TEXT, "siliconflow", () => { throw new TypeError("fetch failed"); });
+        expect(trace.provenance.errorMessage).toBe("fetch failed");
+        expect(attempts()).toEqual([expect.objectContaining({ outcome: "failed", basis: "none", totalEur: 0, errorKind: "network" })]);
+    });
+});

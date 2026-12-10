@@ -9,6 +9,8 @@ import type {
 import type { EnrichmentAssetKind } from "../../../domain/entities/AssetEnrichmentTrace";
 import type { ParsedDocumentSheet, ParsedDocumentSlide } from "../parsers/PdfParser";
 import type { PromptExecutionLogRepository } from "../../../domain/repositories/PromptExecutionLogRepository";
+import { providerGateway } from "../../billing/ProviderGateway";
+import { enrichmentCallContext, enrichmentCostEur, type EnrichmentLedgerContext } from "./enrichmentLedger";
 
 const DOCUMENT_BRIEF_TASK_KEY = "enrich_document";
 const DATASET_APPENDIX_TASK_KEY = "enrich_dataset_appendix";
@@ -107,6 +109,10 @@ export interface DocumentBriefInput {
     model: string;
     authHeader: string | undefined;
     journal?: DocumentJournalContext;
+    /** The catalog provider key: the ledger row names it. */
+    provider: string;
+    /** Who pays and what the call is attributed to: its attempt is a row on the cost ledger. */
+    ledger: EnrichmentLedgerContext;
 }
 
 export interface DocumentBriefResult {
@@ -123,6 +129,8 @@ export interface DocumentBriefResult {
     providerUsage?: unknown;
     /** The journal row of this call, so its ledger row can point at it. */
     promptExecutionLogId?: string;
+    /** The charge of this call (EUR) as the ledger priced it. */
+    costEur: number;
 }
 
 // ── Generic document prompt ───────────────────────────────────────────────
@@ -353,6 +361,8 @@ export async function extractDatasetAppendix(input: {
     model: string;
     authHeader: string | undefined;
     journal?: DocumentJournalContext;
+    provider: string;
+    ledger: EnrichmentLedgerContext;
 }): Promise<{
     appendix: DatasetLlmAppendix;
     tokensUsed: number | null;
@@ -363,6 +373,7 @@ export async function extractDatasetAppendix(input: {
     };
     providerUsage?: unknown;
     promptExecutionLogId?: string;
+    costEur: number;
 }> {
     const appendixPrompt = buildDatasetAppendixPrompt(input.datasetStructuredData);
     const body = {
@@ -387,19 +398,21 @@ export async function extractDatasetAppendix(input: {
         renderedUserPrompt: appendixPrompt,
     });
 
+    let costEur = 0;
     try {
-        const res = await fetch(endpoint, {
-            method: "POST",
-            headers,
-            body: JSON.stringify(body),
-        });
+        const call = await providerGateway().callJson(
+            enrichmentCallContext(input.ledger, { provider: input.provider, model: input.model, taskKey: DATASET_APPENDIX_TASK_KEY, promptExecutionLogId: pendingLogId }),
+            { endpoint, headers, body },
+            { pricing: { kind: "chat" } },
+        );
+        costEur = enrichmentCostEur(call.priced);
 
-        if (!res.ok) {
-            const responseSnippet = await res.text().catch(() => "(unable to read body)");
-            throw new Error(`LLM returned HTTP ${res.status} for dataset appendix extraction: ${responseSnippet.slice(0, 400)}`);
+        if (!call.ok) {
+            const responseSnippet = call.text || "(unable to read body)";
+            throw new Error(`LLM returned HTTP ${call.status} for dataset appendix extraction: ${responseSnippet.slice(0, 400)}`);
         }
 
-        const json = (await res.json()) as {
+        const json = (call.json ?? JSON.parse(call.text)) as {
             choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
             usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
         };
@@ -435,6 +448,7 @@ export async function extractDatasetAppendix(input: {
             usage: { promptTokens, completionTokens, totalTokens },
             providerUsage: json.usage,
             promptExecutionLogId: pendingLogId ?? undefined,
+            costEur,
         };
     } catch (err) {
         await completeJournalRow(input.journal, pendingLogId, {
@@ -482,22 +496,24 @@ export async function extractDocumentBrief(input: DocumentBriefInput): Promise<D
         renderedUserPrompt: safePrompt,
     });
 
+    let costEur = 0;
     try {
-        const res = await fetch(endpoint, {
-            method: "POST",
-            headers,
-            body: JSON.stringify(body),
-        });
+        const call = await providerGateway().callJson(
+            enrichmentCallContext(input.ledger, { provider: input.provider, model: input.model, taskKey: DOCUMENT_BRIEF_TASK_KEY, promptExecutionLogId: pendingLogId }),
+            { endpoint, headers, body },
+            { pricing: { kind: "chat" } },
+        );
+        costEur = enrichmentCostEur(call.priced);
 
-        if (!res.ok) {
+        if (!call.ok) {
             // Surface the provider's error body so the trace explains what went wrong.
-            const responseSnippet = await res.text().catch(() => "(unable to read body)");
+            const responseSnippet = call.text || "(unable to read body)";
             throw new Error(
-                `LLM returned HTTP ${res.status} for document brief extraction (assetKind=${input.assetKind}, model=${input.model}, promptLen=${safePrompt.length}): ${responseSnippet.slice(0, 400)}`,
+                `LLM returned HTTP ${call.status} for document brief extraction (assetKind=${input.assetKind}, model=${input.model}, promptLen=${safePrompt.length}): ${responseSnippet.slice(0, 400)}`,
             );
         }
 
-        const json = (await res.json()) as {
+        const json = (call.json ?? JSON.parse(call.text)) as {
             choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
             usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
         };
@@ -556,6 +572,7 @@ export async function extractDocumentBrief(input: DocumentBriefInput): Promise<D
             usage: { promptTokens, completionTokens, totalTokens },
             providerUsage: json.usage,
             promptExecutionLogId: pendingLogId ?? undefined,
+            costEur,
         };
     } catch (err) {
         await completeJournalRow(input.journal, pendingLogId, {

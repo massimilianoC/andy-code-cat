@@ -11,11 +11,25 @@
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 
+vi.mock("../../../config", () => ({
+    env: {
+        providerApiKeys: {},
+        LLM_DEFAULT_PROVIDER: "siliconflow",
+        COST_POLICY_TEXT_EUR_PER_1K_TOKENS: 0.002,
+        COST_POLICY_IMAGE_EUR_PER_ASSET: 0.02,
+        COST_POLICY_VIDEO_EUR_PER_ASSET: 0.2,
+        COST_POLICY_USD_TO_EUR_RATE: 0.92,
+        COST_POLICY_PROVIDER_MARKUP_FACTOR: 1.2,
+    },
+}));
+
 import { analyzeImage } from "../image/ImageAnalyzer";
 import { extractDocumentBrief, extractDatasetAppendix } from "../enrichment/DocumentBriefExtractor";
 import type { PromptExecutionLogRepository } from "../../../domain/repositories/PromptExecutionLogRepository";
 import type { PromptExecutionLog, PromptExecutionCompletion, NewPendingPromptExecution } from "../../../domain/entities/PromptExecutionLog";
 import type { DatasetStructuredData } from "../../../domain/entities/AssetEnrichmentTrace";
+
+const LEDGER = { userId: "user-1", projectId: "project-1", sourceRef: { assetId: "asset-1" } };
 
 class RecordingJournal implements PromptExecutionLogRepository {
     pending: NewPendingPromptExecution[] = [];
@@ -74,6 +88,7 @@ describe("Zero Effort journalling — ImageAnalyzer", () => {
         }));
 
         await analyzeImage({
+            ledger: LEDGER,
             buffer: Buffer.from("fake-image-bytes"),
             mimeType: "image/png",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -93,6 +108,7 @@ describe("Zero Effort journalling — ImageAnalyzer", () => {
         const journal = new RecordingJournal();
 
         await analyzeImage({
+            ledger: LEDGER,
             buffer: Buffer.from("fake-image-bytes"),
             mimeType: "image/png",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -124,6 +140,7 @@ describe("Zero Effort journalling — ImageAnalyzer", () => {
         const journal = new RecordingJournal();
 
         await analyzeImage({
+            ledger: LEDGER,
             buffer: Buffer.from("fake-image-bytes"),
             mimeType: "image/png",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -147,6 +164,7 @@ describe("Zero Effort journalling — ImageAnalyzer", () => {
         const journal = new RecordingJournal();
 
         await expect(analyzeImage({
+            ledger: LEDGER,
             buffer: Buffer.from("fake-image-bytes"),
             mimeType: "image/png",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -169,6 +187,7 @@ describe("Zero Effort journalling — ImageAnalyzer", () => {
         brokenJournal.complete = async () => { throw new Error("mongo down"); };
 
         const result = await analyzeImage({
+            ledger: LEDGER,
             buffer: Buffer.from("fake-image-bytes"),
             mimeType: "image/png",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -186,6 +205,7 @@ describe("Zero Effort journalling — ImageAnalyzer", () => {
     it("still analyzes when no journal is wired at all", async () => {
         stubFetch();
         const result = await analyzeImage({
+            ledger: LEDGER,
             buffer: Buffer.from("fake-image-bytes"),
             mimeType: "image/png",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -226,6 +246,8 @@ describe("Zero Effort journalling — DocumentBriefExtractor.extractDocumentBrie
         }));
 
         await extractDocumentBrief({
+            provider: "siliconflow",
+            ledger: LEDGER,
             textSnippet: "This is a test document with enough text to pass the length gate for analysis.",
             assetKind: "pdf",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -247,6 +269,8 @@ describe("Zero Effort journalling — DocumentBriefExtractor.extractDocumentBrie
         const journal = new RecordingJournal();
 
         await extractDocumentBrief({
+            provider: "siliconflow",
+            ledger: LEDGER,
             textSnippet: "This is a test document with enough text to pass the length gate for analysis.",
             assetKind: "pdf",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -280,6 +304,8 @@ describe("Zero Effort journalling — DocumentBriefExtractor.extractDocumentBrie
         const journal = new RecordingJournal();
 
         await extractDocumentBrief({
+            provider: "siliconflow",
+            ledger: LEDGER,
             textSnippet: "This is a test document with enough text to pass the length gate for analysis.",
             assetKind: "pdf",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -300,6 +326,8 @@ describe("Zero Effort journalling — DocumentBriefExtractor.extractDocumentBrie
         const journal = new RecordingJournal();
 
         await expect(extractDocumentBrief({
+            provider: "siliconflow",
+            ledger: LEDGER,
             textSnippet: "This is a test document with enough text to pass the length gate for analysis.",
             assetKind: "pdf",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -319,6 +347,8 @@ describe("Zero Effort journalling — DocumentBriefExtractor.extractDocumentBrie
         brokenJournal.complete = async () => { throw new Error("mongo down"); };
 
         const result = await extractDocumentBrief({
+            provider: "siliconflow",
+            ledger: LEDGER,
             textSnippet: "This is a test document with enough text to pass the length gate for analysis.",
             assetKind: "pdf",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -333,6 +363,8 @@ describe("Zero Effort journalling — DocumentBriefExtractor.extractDocumentBrie
     it("still extracts the brief when no journal is wired at all", async () => {
         stubFetch();
         const result = await extractDocumentBrief({
+            provider: "siliconflow",
+            ledger: LEDGER,
             textSnippet: "This is a test document with enough text to pass the length gate for analysis.",
             assetKind: "pdf",
             baseUrl: "https://api.siliconflow.com/v1",
@@ -385,6 +417,8 @@ describe("Zero Effort journalling — DocumentBriefExtractor.extractDatasetAppen
         }));
 
         await extractDatasetAppendix({
+            provider: "siliconflow",
+            ledger: LEDGER,
             datasetStructuredData,
             baseUrl: "https://api.siliconflow.com/v1",
             model: "text-model",
@@ -401,6 +435,8 @@ describe("Zero Effort journalling — DocumentBriefExtractor.extractDatasetAppen
         stubFetch();
         const okJournal = new RecordingJournal();
         await extractDatasetAppendix({
+            provider: "siliconflow",
+            ledger: LEDGER,
             datasetStructuredData,
             baseUrl: "https://api.siliconflow.com/v1",
             model: "text-model",
@@ -413,6 +449,8 @@ describe("Zero Effort journalling — DocumentBriefExtractor.extractDatasetAppen
         vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 500 })));
         const failJournal = new RecordingJournal();
         await expect(extractDatasetAppendix({
+            provider: "siliconflow",
+            ledger: LEDGER,
             datasetStructuredData,
             baseUrl: "https://api.siliconflow.com/v1",
             model: "text-model",
@@ -429,6 +467,8 @@ describe("Zero Effort journalling — DocumentBriefExtractor.extractDatasetAppen
         brokenJournal.complete = async () => { throw new Error("mongo down"); };
 
         const result = await extractDatasetAppendix({
+            provider: "siliconflow",
+            ledger: LEDGER,
             datasetStructuredData,
             baseUrl: "https://api.siliconflow.com/v1",
             model: "text-model",

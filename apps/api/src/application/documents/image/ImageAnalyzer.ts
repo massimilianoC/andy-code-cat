@@ -2,6 +2,8 @@ import { jsonrepair } from "jsonrepair";
 import type { ImageColorPalette, ImageVisualAnalysis, ImageDesignSignals, ImageCategory } from "../../../domain/entities/AssetEnrichmentTrace";
 import { normalizeHexList } from "./ColorPaletteNormalizer";
 import type { PromptExecutionLogRepository } from "../../../domain/repositories/PromptExecutionLogRepository";
+import { providerGateway } from "../../billing/ProviderGateway";
+import { enrichmentCallContext, enrichmentCostEur, type EnrichmentLedgerContext } from "../enrichment/enrichmentLedger";
 
 const TASK_KEY = "enrich_image";
 
@@ -24,6 +26,8 @@ export interface ImageAnalysisInput {
     workSessionId?: string;
     pipelineRunId?: string;
     assetId?: string;
+    /** Who pays and what the call is attributed to: its attempt is a row on the cost ledger. */
+    ledger: EnrichmentLedgerContext;
 }
 
 export interface ImageAnalysisOutput {
@@ -41,6 +45,8 @@ export interface ImageAnalysisOutput {
     providerUsage?: unknown;
     /** The journal row of this call, so its ledger row can point at it. */
     promptExecutionLogId?: string;
+    /** The charge of this call (EUR) as the ledger priced it. */
+    costEur: number;
 }
 
 const VISION_PROMPT = `You are an asset classification specialist for a web design platform.
@@ -147,18 +153,22 @@ export async function analyzeImage(input: ImageAnalysisInput): Promise<ImageAnal
         }).then((log) => log.id).catch(() => null)
         : null;
 
+    let costEur = 0;
     try {
-        const res = await fetch(endpoint, {
-            method: "POST",
-            headers,
-            body: JSON.stringify(body),
-        });
+        // The attempt is a ledger row from here on, written before the reply is parsed: a reply
+        // that cannot be parsed was paid all the same.
+        const call = await providerGateway().callJson(
+            enrichmentCallContext(input.ledger, { provider: input.provider, model: input.model, taskKey: TASK_KEY, promptExecutionLogId: pendingLogId }),
+            { endpoint, headers, body },
+            { pricing: { kind: "chat" } },
+        );
+        costEur = enrichmentCostEur(call.priced);
 
-        if (!res.ok) {
-            throw new Error(`Vision model returned HTTP ${res.status}`);
+        if (!call.ok) {
+            throw new Error(`Vision model returned HTTP ${call.status}`);
         }
 
-        const json = (await res.json()) as {
+        const json = (call.json ?? JSON.parse(call.text)) as {
             choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
             usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
         };
@@ -233,6 +243,7 @@ export async function analyzeImage(input: ImageAnalysisInput): Promise<ImageAnal
             usage: { promptTokens, completionTokens, totalTokens },
             providerUsage: json.usage,
             promptExecutionLogId: pendingLogId ?? undefined,
+            costEur,
         };
     } catch (err) {
         if (pendingLogId) {
