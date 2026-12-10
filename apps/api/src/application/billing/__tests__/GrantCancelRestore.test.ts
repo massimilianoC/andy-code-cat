@@ -27,7 +27,7 @@ function setup(chargedMicro = 0n) {
         forcePrepaid: false,
         clock: () => 0,
     });
-    const audit = vi.fn(async () => undefined);
+    const audit = vi.fn(async (_entry: { action: string }) => undefined);
     const users = { findById: vi.fn(async (id: string) => (id === "acc" ? { id: "acc" } as never : null)) };
     const credits = new AccountCredits({ users, modes, wallet, audit });
     const grant = (movementId: string, euros: bigint, extra: { source?: "superadmin" | "store" } = {}) => wallet.grant({
@@ -59,7 +59,7 @@ describe("cancel and restore a grant", () => {
         // Append-only: the grant is untouched, three movements were added.
         expect(movements.rows.map((row) => row.movementId)).toEqual(["grant-0001", "cancel:grant-0001:1", "restore:grant-0001:1", "cancel:grant-0001:2"]);
         expect(movements.rows[0]).toMatchObject({ amountMicroCredits: 5n * EUR, note: "Benvenuto" });
-        expect(audit.mock.calls.map(([entry]) => (entry as { action: string }).action)).toEqual(["admin_cancelled_credit", "admin_restored_credit", "admin_cancelled_credit"]);
+        expect(audit.mock.calls.map(([entry]) => entry.action)).toEqual(["admin_cancelled_credit", "admin_restored_credit", "admin_cancelled_credit"]);
     });
 
     it("a double click records one cancel and one restore, and audits each once", async () => {
