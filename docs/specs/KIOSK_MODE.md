@@ -474,12 +474,25 @@ owner.
       also needs `surprise`); every reel value must be an option of the kiosk's generator (an
       unknown reel or option → `400 KIOSK_GUEST_INVALID`; a free `prompt` or `presetId` field is
       refused by the strict envelope); the preset only from the generator's format row; the monthly
-      spending cap from the guests' ledger rows (`kioskGuest`) carrying the kiosk's id since the
-      first of the UTC month (proposals count); the monthly count reserved atomically on the kiosk
-      (`kiosk.guestUsage {month, creations}`, one conditional update) and given back when the start
-      is refused. A 429 from the run start (the owner's runs in flight) reads `KIOSK_GUEST_BUSY`,
-      never the owner's limits.
-    - **The spending cap is soft, the count is hard:** the cap is checked at each start and
+      spending cap from the guests' ledger rows (`kioskGuest`) carrying the kiosk's id since 00:00
+      Europe/Rome of the first of the month (proposals count; UTC until C2, R1 closed 2026-12-11);
+      the **per-network daily cap** (C2, `KIOSK_GUEST_IP_DAILY_CAP_EUR`, default 0.50 €, 0 = off):
+      the guest rows carrying the network's `guestIpKey` (salted hash of the network as the rate
+      limiter groups it, never the IP) since 00:00 Europe/Rome, across kiosks; the owner's prepaid
+      credit before a run is queued; the monthly count reserved atomically on the kiosk
+      (`kiosk.guestUsage {month, creations}`, Rome month, one conditional update) and given back
+      when the start is refused. A 429 from the run start (the owner's runs in flight) reads
+      `KIOSK_GUEST_BUSY`, never the owner's limits.
+    - **Refusals at a cap or for credit (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.8):** each
+      writes one zero-cost `rejected` ledger row on the owner (`meta.rejectionReason`:
+      `rejected_kiosk_spend_cap`, `rejected_ip_spend_cap`, `rejected_kiosk_quota`, or the spend
+      gate's reason) carrying the kiosk and the guest's `guestIpKey`. The guest reads only
+      `503 KIOSK_GUEST_UNAVAILABLE`, «Il servizio è momentaneamente non disponibile, riprova più
+      tardi.», never that the operator ran out (`KIOSK_GUEST_QUOTA_REACHED` and
+      `KIOSK_GUEST_SPEND_CAP_REACHED` are no longer sent). The owner gets the real reason as a
+      notification (`kiosk_guest_refused`), at most one per kiosk per hour (`notification_throttles`).
+      The in-memory rate limiters write no row.
+    - **The spending caps are soft, the count is hard:** the caps are checked at each start and
       proposal, against what the ledger holds then; runs already in flight keep spending, so a month
       may close above the cap by what those runs cost. The monthly count of creations is reserved
       atomically and never exceeded: it bounds what guests can start.
