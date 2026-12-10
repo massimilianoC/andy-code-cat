@@ -194,9 +194,10 @@ web/
   (`external_ref` = HMAC of the mailbox).
 - **Superadmin promos:** issued as store promo grants, so free credits are documented in the store too.
 
-**Who pays (proposal, owner to confirm):**
-- retries and failed runs caused by Andy are recorded with `charge: false`;
-- a stopped partial is paid for what it consumed.
+**Who pays (owner, 2026-12-10, decided; built in C1 minimal, §9):**
+- attempts that fail, or are retried, because of Andy are recorded with `charge: false`;
+- a generation stopped mid-stream is paid for what it consumed;
+- an image job that fails after the provider accepted it is paid at the estimate.
 
 ## 5. Invoices and statements
 
@@ -271,3 +272,156 @@ and run caps, and the €1 demo as a `prepaid` grant set by the superadmin.
 - No token counts arrive during the stream: usage comes only in the last chunk, and no call asks
   for it.
 - No rate limiter on the chat-preview and optimize-prompt endpoints.
+
+## 9. C1 minimal (beta-hardening B1, 2026-12-10)
+
+The smallest C1 that lets the superadmin put one account on prepaid credit, give it credit by hand,
+and have Andy refuse paid calls once that credit is gone. **Owning rules:** §1 rules 2, 4, 5, 7, 10,
+11, 13. **Risk tier:** critical. Payments (C3), budgets with reservation and the live meter for
+interactive flows (C2/B2) are not part of it.
+
+### 9.1 Money
+
+`domain/billing/Money.ts`. Integers only:
+- **micro-credits** (`MicroCredits`, branded `bigint`, 1 credit = 10^6);
+- **cents** (`Cents`, branded `bigint`) for euro amounts typed by a person;
+- **1 € = 100 credits**, so 1 cent = 1 credit = 10^6 micro-credits;
+- a ledger row's customer price (`totalEur`, a float rounded to 6 decimals) becomes micro-credits
+  once, when the row is written: `round(totalEur × 10^6) × 100`.
+
+Decimals exist only in presentation. Amounts cross HTTP as decimal strings of micro-credits.
+
+### 9.2 Rate card: one rate table, versioned
+
+Before C1 the one rate table was `PlatformConfig.costRates` (superadmin Cost Policy), with the
+`COST_POLICY_*` environment variables as bootstrap defaults. C1 does not add a second table: it
+**turns that table into the rate card**.
+- Collection `rate_card_versions`, append-only: `version` (unique, 1, 2, …), `effectiveFrom`,
+  `createdAt`, `createdByUserId`, `source` (`seed` | `superadmin`) and the whole rate table
+  (`usdToEurRate`, `platformMarkupPct` = markup factor − 1, `infraCostPct`, the flat rates,
+  `perType`).
+- **Active version:** the highest `version` whose `effectiveFrom` is not in the future.
+- **Version 1** is written at the first boot (API or worker, whichever is first; the unique index
+  makes the other a no-op) from `PlatformConfig.costRates` when present, else from
+  `COST_POLICY_USD_TO_EUR_RATE`, `COST_POLICY_PROVIDER_MARKUP_FACTOR` and the other `COST_POLICY_*`
+  defaults. From then on `PlatformConfig.costRates` is not read or written.
+- Saving the Cost Policy (`PATCH /v1/admin/cost/rates`, same body as before) **appends** a version:
+  the active table with the saved fields over it. The editor shows the version it edits.
+- Pricing (`CostTransactionService.price`) uses the cached active version (refreshed every five
+  minutes, replaced at once on a save in the same process). If no version could ever be read, the
+  environment defaults price the call and the row says `rateCardVersion: 0`.
+- The ECB rate per period is out of scope: the FX is the manual rate stored in the version.
+
+### 9.3 Ledger rows
+
+Every row written from C1 on carries, besides what C0 writes:
+- `rateCardVersion`: the version that priced it;
+- `creditsMicro`: its customer price in micro-credits (`int64`; 0 for `none`/`unknown` rows);
+- `charge`: whether the row consumes the account's credit.
+
+Rows stay append-only (no update, no backfill); rows written before C1 have none of the three and
+never count against a balance.
+
+**`charge` is true only when** the paying account was `prepaid` when the attempt was admitted
+**and** the attempt is chargeable under the who-pays rules (§4):
+
+| How the attempt ended | Chargeable |
+|---|---|
+| completed (2xx, body read) | yes |
+| stopped mid-stream by the caller, the user or the budget (`stopped`, abort after the response) | yes, for what it consumed |
+| image request accepted (2xx) whose body then broke off | yes, at the estimate (price table, else flat rate) |
+| text request whose stream or body broke off with a read error (not a stop) | no: a failure on Andy's side |
+| failed (non-2xx, network error), aborted before the response, refused | no (and its amount is 0) |
+| basis `none` or `unknown` | no (amount 0) |
+
+A retry carries `retryOf`: the attempt that was retried failed (non-2xx, amount 0, not chargeable);
+the retry that produced the answer is charged like any attempt. A future caller that retries
+after a 2xx it judged unusable must make the first attempt non-chargeable before such a retry
+ships (it is not needed today: the only retries are after HTTP failures).
+
+### 9.4 Spend modes
+
+`unlimited | prepaid | blocked`, one per account (the account is the user that pays, §9.6), stored
+in `account_spend_modes` (`_id` = account id).
+- **A missing record means `unlimited`.** No migration: every existing account, the owner's
+  included, keeps today's behaviour.
+- Only the superadmin changes a mode; each change writes an `admin_audit_logs` entry.
+- **Kill switch** `SPEND_ENFORCEMENT_FORCE_PREPAID=true` (installation, environment): every account
+  whose mode is `unlimited` (stored or missing) is treated as `prepaid`; `blocked` is never relaxed.
+  The API and the worker log a warning at boot while it is on. With it on, an account that has no
+  credit is refused: it is an emergency brake, not a configuration.
+- The mode is read through a per-process cache of 30 s, dropped on every write made by that process.
+  Another process (API vs worker) sees a change within 30 s.
+
+### 9.5 Wallet: credit movements, no lots yet
+
+Collection `credit_movements`, append-only, `_id` = `movementId`, the idempotency key the caller
+chooses (the admin UI sends one per grant request). Each movement records `accountId`, `kind`
+(`topup | gift | trial | promo | adjustment | reversal`), a signed `amountMicroCredits` (`int64`),
+`expiresAt`, `note`, `createdAt`, `createdByUserId`, `source`.
+
+- **Balance** = Σ movements of the account − Σ `creditsMicro` of its ledger rows with
+  `charge: true`, two Mongo aggregations, no cache (read only for `prepaid` accounts).
+- **Idempotent:** the same `movementId` twice records one movement; reused with a different account,
+  kind or amount it is refused (`IDEMPOTENCY_KEY_REUSED`).
+- **Signs:** `topup`, `gift`, `trial`, `promo` are positive; `reversal` negative; `adjustment` either.
+  The superadmin may grant `topup` (credit paid outside Andy, e.g. invoiced by hand), `gift`,
+  `trial`, `promo` and `adjustment`; `reversal` is reserved to the store connector (C3).
+- **Expiry is recorded, not enforced.** `expiresAt` = now + `PAID_CREDIT_VALIDITY_YEARS` (installation
+  parameter, default 100) unless the grant gives a shorter validity in days. No lots: the history of
+  movements is enough to build lots with expiring-first consumption later, and until expiry is
+  enforced lots would change no figure.
+- **No reservation:** two actions started together both see the same positive balance; the balance
+  can go below zero by what they spend. Budgets that reserve concurrent actions are B2 (C2).
+- Account deletion: movements are kept with `accountId` → `deleted-user` and the note cleared (the
+  ledger's rule-12 exception); the spend-mode record is deleted.
+
+### 9.6 The gate before the provider
+
+`ProviderGateway.callJson` and `callStream` admit every attempt before contacting the provider:
+- the **account that pays** is the call's `userId`, which is already the paying owner on every
+  path: the project's owner for the owner's own calls; the **kiosk owner** for a kiosk guest's run or
+  proposal (the guest pays nothing, the kiosk owner's account does); the run's owner for a
+  background run (whoever started it inside a kiosk, `actorUserId` only records who acted);
+- `unlimited` → admitted, **no balance read**; rows `charge: false`;
+- `prepaid` with balance > 0 → admitted; rows `charge` per §9.3;
+- `prepaid` with balance ≤ 0 → refused, reason `rejected_balance`, error `CREDIT_EXHAUSTED` (402);
+- `blocked` → refused, reason `rejected_blocked`, error `SPEND_BLOCKED` (403);
+- the mode or the balance cannot be read → refused, reason `rejected_check_failed`, error
+  `SPEND_CHECK_FAILED` (503): money checks fail closed.
+
+A refusal never reaches the provider. It writes one `rejected` row at zero cost (`recordRejection`,
+`meta.rejectionReason`) and throws `SpendRefusedError` (`statusCode`, `code`, Italian
+`userMessage`), which the HTTP error handler and the background-run engine already surface.
+Callers that used to turn any provider error into a fallback (classification, prefill, the
+generation stream) rethrow it.
+
+### 9.7 Superadmin and customer views
+
+- **Superadmin** (`/admin/users`, user panel, tab "Crediti"): stored and effective mode, mode
+  selector, balance, grant form (amount in euro or credits, kind, note, optional validity) and the
+  movement list. API: `GET /v1/admin/users/:userId/credits`, `PATCH /v1/admin/users/:userId/spend-mode`,
+  `POST /v1/admin/users/:userId/credits`. Contracts in `packages/contracts/src/credits.ts`.
+- **Customer** (`GET /v1/users/me/credits`): for a `prepaid` account, the balance and the movements
+  (kind, amount, date; never the admin note); for other modes only the mode. The dashboard KPI strip
+  and the Consumi tab show "Crediti di servizio" only for `prepaid` accounts; `unlimited` accounts see
+  what they saw before. Wording per rule 13.
+
+### 9.8 Acceptance (observable)
+
+1. An account with no record runs as before; its new rows say `charge: false`, and no balance query
+   runs for it.
+2. The superadmin sets an account to `prepaid` and grants 1 € (100 credits): the account generates;
+   its rows say `charge: true` with `creditsMicro` > 0; the balance falls by their sum.
+3. When the balance is ≤ 0 the next paid call is refused with `CREDIT_EXHAUSTED`, no request reaches
+   the provider, and a `rejected` row at 0 € with `rejectionReason: rejected_balance` is written.
+4. `blocked` refuses with `SPEND_BLOCKED`, whatever the balance.
+5. A grant sent twice with the same `movementId` records one movement.
+6. Saving the Cost Policy creates version N+1; the next row carries `rateCardVersion` N+1.
+7. With `SPEND_ENFORCEMENT_FORCE_PREPAID=true` an unlimited account without credit is refused; a
+   blocked account stays blocked.
+
+Evidence: unit tests for Money, rate-card selection, spend modes (cache, kill switch), wallet
+(balance, idempotency), the gate (refusals, no provider call, zero-cost rows) and the who-pays
+flags; the architecture tests for paid egress and append-only (extended to `credit_movements` and
+`rate_card_versions`).
