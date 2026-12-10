@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * The cost-ledger rows the enrichment pipeline writes for its three provider calls (vision, document
  * brief, dataset appendix), pinned so the move of those calls onto the provider gateway (C0 M7) can
  * be proven to keep them. Rows are read from whichever writer the code under test uses: the cost
- * service's `record` (the pipeline's own hand-written record) or the gateway's test ledger.
+ * service's `recordAsync` or the gateway's test ledger.
  */
 vi.mock("../../../config", () => ({
     env: {
@@ -102,12 +102,6 @@ function enrich(asset: Record<string, unknown>, fileBuffer: Buffer, provider: "s
 describe("enrichment ledger rows (characterization)", () => {
     beforeEach(() => {
         handRows = [];
-        const original = CostTransactionService.instance.record.bind(CostTransactionService.instance);
-        vi.spyOn(CostTransactionService.instance, "record").mockImplementation((input) => {
-            const priced = original(input);
-            handRows.push(priced);
-            return priced;
-        });
     });
     afterEach(() => {
         vi.restoreAllMocks();

@@ -10,10 +10,9 @@ process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret";
 type Mod = typeof import("../resolveLlmCallCost");
 let readProviderCostUsd: Mod["readProviderCostUsd"];
 let readProviderCost: Mod["readProviderCost"];
-let llmCallCost: Mod["llmCallCost"];
 
 beforeAll(async () => {
-    ({ readProviderCostUsd, readProviderCost, llmCallCost } = await import("../resolveLlmCallCost"));
+    ({ readProviderCostUsd, readProviderCost } = await import("../resolveLlmCallCost"));
 });
 
 /**
@@ -90,34 +89,5 @@ describe("readProviderCost — where the figure came from", () => {
             providerUsage: { cost: 0.02 },
             usage: USAGE,
         })).toEqual({ usd: 0.02, source: "provider" });
-    });
-});
-
-describe("llmCallCost", () => {
-    it("spreads the provider figure, its source and the tokens into a ledger input", () => {
-        expect(llmCallCost({
-            provider: "openrouter",
-            modelId: "z-ai/glm-5.3",
-            providerUsage: { cost: 0.0512 },
-            usage: USAGE,
-        })).toEqual({
-            providerCostUsd: 0.0512,
-            providerCostSource: "provider",
-            units: USAGE,
-        });
-    });
-
-    it("leaves the provider figure out when nothing can price the call, so the ledger marks an estimate", () => {
-        // The distinction is the whole point: a reader must be able to tell a measured cost from
-        // a guessed one.
-        const cost = llmCallCost({
-            provider: "lmstudio",
-            modelId: "local/model",
-            providerUsage: {},
-            usage: USAGE,
-        });
-        expect(cost.providerCostUsd).toBeUndefined();
-        expect(cost.providerCostSource).toBeUndefined();
-        expect(cost.units).toEqual(USAGE);
     });
 });

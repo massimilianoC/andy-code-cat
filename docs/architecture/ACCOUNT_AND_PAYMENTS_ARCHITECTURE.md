@@ -214,12 +214,19 @@ web/
 
 | Phase | Content | Depends on |
 |---|---|---|
-| **C0 Ledger completeness** | `ProviderGateway`, one row per attempt with outcome, ids chosen by Andy, awaited write + outbox + reconciler, usage requested explicitly (OpenRouter `usage: {include: true}`), one token counter, Europe/Rome month, CI egress test, append-only test | — |
+| **C0 Ledger completeness** (done 2026-12-10, except the two items below) | `ProviderGateway`, one row per attempt with outcome, ids chosen by Andy, awaited write + outbox + reconciler, usage requested explicitly (OpenRouter `usage: {include: true}`), one token counter, Europe/Rome month, CI egress test, append-only test | — |
 | **C1 Money module** | integers, versioned rate card with ECB FX, spend modes, wallet lots, one formatter, audience prop on the cost views, one rate editor | C0 |
 | **C2 Budget and stop** | actions, local budget source, live meter, pre-call check, stop with draft, estimate as warning, guest caps per kiosk and IP, persisted sessions for runs | C0, C1 |
 | **C3 Store connector** | prepare-purchase link, signed `order.paid` / `order.refunded` receiver, pack-table check, wallet lots; later redeem codes and trial requests; Account Hub "Piano e crediti"; test store for the beta | C2, AH1, store plugin v0, the staging stack |
 | **C4 Statements** | frozen customer and internal variants | C1 |
 | **C5 Invoices** | none in Andy: the store's e-invoice plugin (or by hand for now) | — |
+
+C0 status (2026-12-10): done and live in the code: gateway for every paid call, one row per attempt
+with outcome (failed/none and unknown rows are non-billable), awaited write with outbox and reconciler,
+CI egress test (`providerEgress.test.ts`) and append-only test, `CostTransactionService.record()` removed.
+Deferred: one token counter (T: the lifetime counter `incrementTokensConsumed` stays, marked
+`TODO(C0 T)`) and the Europe/Rome kiosk month (R1). The explicit usage request is implemented behind
+`PROVIDER_USAGE_ACCOUNTING`, present but off by default.
 
 C0–C2 are useful with no payments at all: correct costs, a live cost on screen, clean stops for kiosk
 and run caps, and the €1 demo as a `prepaid` grant set by the superadmin.

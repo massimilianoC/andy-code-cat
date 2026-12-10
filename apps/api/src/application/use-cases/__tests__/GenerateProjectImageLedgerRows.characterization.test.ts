@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * The cost-ledger row a successful image generation writes (inline base64 and downloaded-by-URL),
  * pinned so the move of the provider call onto the gateway (C0 M6) can be proven to keep it. Rows
- * are read from whichever writer the code under test uses: the cost service's `record` (hand-written
- * record) or the gateway's test ledger.
+ * are read from whichever writer the code under test uses: the cost service's `recordAsync` or the
+ * gateway's test ledger.
  */
 vi.mock("../../../config", () => ({
     env: {
@@ -165,12 +165,6 @@ async function generate(journal: RecordingJournal) {
 describe("GenerateProjectImage ledger rows (characterization)", () => {
     beforeEach(() => {
         handRows = [];
-        const original = CostTransactionService.instance.record.bind(CostTransactionService.instance);
-        vi.spyOn(CostTransactionService.instance, "record").mockImplementation((input) => {
-            const priced = original(input);
-            handRows.push(priced as any);
-            return priced;
-        });
     });
     afterEach(() => {
         vi.restoreAllMocks();

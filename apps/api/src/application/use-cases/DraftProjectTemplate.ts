@@ -217,7 +217,7 @@ export class DraftProjectTemplate {
             totalTokens: units.totalTokens ?? 0,
         };
 
-        // TODO(C0 Z): the lifetime token counter is retired when the ledger is the one counter.
+        // TODO(C0 T): the lifetime token counter is retired when the ledger is the one counter.
         this.userRepository.incrementTokensConsumed(input.userId, usage.totalTokens).catch(() => undefined);
 
         const costEstimate = costEstimateOf(priced);

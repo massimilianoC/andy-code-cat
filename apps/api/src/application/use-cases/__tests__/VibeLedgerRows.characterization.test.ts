@@ -2,7 +2,7 @@
  * The cost-ledger row a successful Vibe classification and a successful Vibe prefill write,
  * pinned (resource, subtype, units, provider cost, basis, source, meta keys, total) so the move of
  * both calls onto the provider gateway (C0 M3) can be proven to keep them. The rows are read from
- * whichever writer the code under test uses: the cost service's `record` (hand-written record) or
+ * whichever writer the code under test uses: the cost service's `recordAsync` or
  * the gateway's test ledger.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,12 +73,6 @@ const PREFILL_REPLY = '{"businessName":"Forno Rossi","projectSummary":"Pane fres
 describe("Vibe ledger rows (characterization)", () => {
     beforeEach(() => {
         handRows = [];
-        const original = CostTransactionService.instance.record.bind(CostTransactionService.instance);
-        vi.spyOn(CostTransactionService.instance, "record").mockImplementation((input) => {
-            const priced = original(input);
-            handRows.push(priced);
-            return priced;
-        });
     });
     afterEach(() => {
         vi.restoreAllMocks();

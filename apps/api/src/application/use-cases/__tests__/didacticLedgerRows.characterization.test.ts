@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * The cost-ledger row of the two didactic calls (knowledge generation, streamed question), pinned
  * so the move of both onto the provider gateway (C0 M5) can be proven to keep it. Rows are read
- * from whichever writer the code under test uses: the cost service's `record` / `recordAsync`
+ * from whichever writer the code under test uses: the cost service's `recordAsync`
  * (hand-written record) or the gateway's test ledger.
  */
 vi.mock("../../../config", () => ({
@@ -114,12 +114,6 @@ describe("didactic ledger rows (characterization)", () => {
     beforeEach(() => {
         handRows = [];
         const service = CostTransactionService.instance;
-        const original = service.record.bind(service);
-        vi.spyOn(service, "record").mockImplementation((input) => {
-            const priced = original(input);
-            handRows.push(priced);
-            return priced;
-        });
         const originalAsync = service.recordAsync.bind(service);
         vi.spyOn(service, "recordAsync").mockImplementation(async (priced) => {
             handRows.push(priced);
