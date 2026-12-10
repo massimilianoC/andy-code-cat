@@ -190,7 +190,7 @@ describe("OptimizeUserPrompt ledger rows (characterization)", () => {
     it("plain, no usage reported: tokens estimated from the text", async () => {
         const result = await run("plain", "siliconflow", jsonReply(undefined));
         expect(rows()).toMatchSnapshot();
-        expect(result.usage.totalTokens).toBe(rows()[0]!.units.totalTokens);
+        expect(result.usage?.totalTokens).toBe(rows()[0]!.units.totalTokens);
     });
 
     it("stream, SiliconFlow: the usage and the price table", async () => {
@@ -206,5 +206,72 @@ describe("OptimizeUserPrompt ledger rows (characterization)", () => {
     it("stream, no usage reported: tokens estimated from the text", async () => {
         await run("stream", "siliconflow", sseReply(undefined));
         expect(rows()).toMatchSnapshot();
+    });
+});
+
+describe("OptimizeUserPrompt ledger rows on failure (gateway)", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    const attempts = () => testLedger.rows.map((row) => ({
+        outcome: row.input.outcome,
+        basis: row.costBasis,
+        totalEur: row.totalEur,
+        status: row.input.meta?.httpStatus,
+        errorKind: row.input.meta?.errorKind,
+        totalTokens: row.input.units?.totalTokens,
+    }));
+    const useCase = () => createUseCase(null, { catalog: catalogOf("siliconflow") }).useCase;
+
+    it("plain, non-2xx: one failed/none row at EUR 0 and the same thrown error", async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 503 })));
+        await expect(useCase().execute(INPUT)).rejects.toThrow("Prompt optimizer provider error 503");
+        expect(attempts()).toEqual([expect.objectContaining({ outcome: "failed", basis: "none", totalEur: 0, status: 503, errorKind: "http" })]);
+    });
+
+    it("plain, network error: one failed/none row and the network error rethrown as it is", async () => {
+        const boom = new TypeError("fetch failed");
+        vi.stubGlobal("fetch", vi.fn(async () => { throw boom; }));
+        await expect(useCase().execute(INPUT)).rejects.toBe(boom);
+        expect(attempts()).toEqual([expect.objectContaining({ outcome: "failed", basis: "none", totalEur: 0, errorKind: "network" })]);
+    });
+
+    it("stream, non-2xx: one failed/none row at EUR 0 and the same thrown error", async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 502 })));
+        await expect(useCase().executeStream(INPUT)).rejects.toThrow("Prompt optimizer provider error 502");
+        expect(attempts()).toEqual([expect.objectContaining({ outcome: "failed", basis: "none", totalEur: 0, status: 502 })]);
+    });
+
+    it("stream, network error: one failed/none row and the error rethrown as it is", async () => {
+        const boom = new TypeError("fetch failed");
+        vi.stubGlobal("fetch", vi.fn(async () => { throw boom; }));
+        await expect(useCase().executeStream(INPUT)).rejects.toBe(boom);
+        expect(attempts()).toEqual([expect.objectContaining({ outcome: "failed", basis: "none", totalEur: 0, errorKind: "network" })]);
+    });
+
+    it("stream, read error after some text: one interrupted row priced on the partial reply, the error rethrown", async () => {
+        const encoder = new TextEncoder();
+        const boom = new Error("socket hang up");
+        let sent = false;
+        vi.stubGlobal("fetch", vi.fn(async () => new Response(new ReadableStream({
+            pull(controller) {
+                if (!sent) {
+                    sent = true;
+                    controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "Landing page concreta" } }] })}\n`));
+                    return;
+                }
+                controller.error(boom);
+            },
+        }), { status: 200 })));
+        const answers: string[] = [];
+        await expect(useCase().executeStream(INPUT, { onAnswer: (chunk) => answers.push(chunk) })).rejects.toBe(boom);
+        expect(answers.join("")).toBe("Landing page concreta");
+        const [row] = attempts();
+        expect(attempts()).toHaveLength(1);
+        expect(row).toMatchObject({ outcome: "interrupted" });
+        expect(row!.totalTokens).toBeGreaterThan(0);
+        expect(row!.totalEur).toBeGreaterThan(0);
     });
 });
