@@ -198,6 +198,20 @@
       "visitsHintInternal_one": "esterne · {{count}} tua esclusa",
       "visitsHintInternal_other": "esterne · {{count}} tue escluse",
       "deletedNamed": "{{name}} (eliminato)"
+    },
+    "credits": {
+      "title": "Crediti di servizio",
+      "unit": "crediti disponibili",
+      "hint": "I consumi di testo, immagini e ricerca vengono scalati da questi crediti. 100 crediti = 1 €.",
+      "exhausted": "Crediti di servizio esauriti: le operazioni a pagamento sono ferme finché non arriva una ricarica. Contatta l'assistenza.",
+      "kinds": {
+        "topup": "Ricarica",
+        "gift": "Omaggio",
+        "trial": "Prova",
+        "promo": "Promozione",
+        "adjustment": "Rettifica",
+        "reversal": "Storno"
+      }
     }
   },
   "onboarding": {
@@ -2132,7 +2146,8 @@
       "visits30": "Visite · 30 giorni",
       "liveSites": "Siti online",
       "submissions": "Risposte ai moduli",
-      "details": "Dettagli"
+      "details": "Dettagli",
+      "serviceCredits": "Crediti di servizio"
     },
     "tabs": {
       "templates": "Template",
@@ -2702,7 +2717,9 @@
         },
         "rateIs": "tariffa",
         "inherit": "globale",
-        "saveFailed": "Impossibile salvare le tariffe"
+        "saveFailed": "Impossibile salvare le tariffe",
+        "version": "Tariffe in vigore: versione {{version}}",
+        "versionDefaults": "Tariffe in vigore: valori predefiniti dell'installazione"
       },
       "groups": {
         "llm": "Chiamate LLM",
@@ -2887,7 +2904,8 @@
         "identity": "Profilo",
         "permissions": "Permessi",
         "resources": "Progetti e consumi",
-        "analytics": "Statistiche"
+        "analytics": "Statistiche",
+        "credits": "Crediti"
       },
       "confirm": {
         "title": "Conferma l'operazione",
@@ -3012,6 +3030,60 @@
         "rowSubmissions_other": "{{count}} invii",
         "live": "online",
         "rowLast": "ultima {{date}}"
+      },
+      "credits": {
+        "loading": "Caricamento crediti…",
+        "loadFailed": "Impossibile caricare i crediti dell'account.",
+        "saveFailed": "Salvataggio non riuscito.",
+        "forcePrepaid": "Su questa installazione è attivo SPEND_ENFORCEMENT_FORCE_PREPAID: gli account senza limiti sono trattati come prepagati.",
+        "modeTitle": "Modalità di spesa",
+        "modeHint": "Decide se l'account può usare i servizi a pagamento (testo, immagini, ricerca).",
+        "modeLabel": "Modalità",
+        "noRecord": "Nessuna impostazione salvata: l'account è senza limiti.",
+        "confirmMode": "Impostare la modalità «{{mode}}» per questo account?",
+        "modes": {
+          "unlimited": "Senza limiti",
+          "prepaid": "Prepagato",
+          "blocked": "Bloccato"
+        },
+        "balanceTitle": "Crediti di servizio",
+        "balanceHint": "100 crediti = 1 €. Il saldo è la somma dei movimenti meno i consumi addebitati.",
+        "balance": "Saldo",
+        "credited": "Accreditati in totale",
+        "charged": "Consumi addebitati",
+        "chargedHint": "Solo i consumi fatti mentre l'account era prepagato.",
+        "amount": "{{amount}} crediti",
+        "grantTitle": "Accredita crediti",
+        "grantHint": "Ogni accredito viene registrato una sola volta, anche se il pulsante viene premuto due volte.",
+        "grantAmount": "Importo",
+        "unit": "Unità",
+        "unitCredits": "crediti",
+        "kind": "Tipo",
+        "kinds": {
+          "topup": "Ricarica",
+          "gift": "Omaggio",
+          "trial": "Prova",
+          "promo": "Promozione",
+          "adjustment": "Rettifica",
+          "reversal": "Storno"
+        },
+        "kindHints": {
+          "topup": "Credito pagato dal cliente (per ora registrato a mano).",
+          "gift": "Credito regalato.",
+          "trial": "Credito di prova.",
+          "promo": "Credito di una promozione.",
+          "adjustment": "Correzione: può essere negativa."
+        },
+        "validity": "Validità (giorni)",
+        "validityHint": "Facoltativa. Senza valore vale la validità dei crediti pagati. Registrata, non ancora applicata.",
+        "validityInvalid": "La validità deve essere un numero intero di giorni.",
+        "note": "Nota interna",
+        "grant": "Accredita",
+        "granted": "Crediti accreditati.",
+        "alreadyGranted": "Questo accredito era già stato registrato: nessuna modifica.",
+        "movementsTitle": "Movimenti",
+        "noMovements": "Nessun movimento.",
+        "expires": "scade il {{date}}"
       }
     },
     "projects": {

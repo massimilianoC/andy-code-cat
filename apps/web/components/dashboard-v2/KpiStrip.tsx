@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Coins, Eye, Globe, Inbox, Sparkles } from "lucide-react";
+import { ChevronRight, Coins, Eye, Globe, Inbox, Sparkles, Wallet } from "lucide-react";
+import type { MyCreditsDto } from "@andy-code-cat/contracts";
 import { Button } from "@/components/ui/button";
 import { getMyUsage, type MyUsageDto } from "@/lib/api/admin";
+import { getMyCredits } from "@/lib/api/credits";
+import { formatCredits } from "@/lib/credits";
 import { formatEur } from "./format";
 
 /**
@@ -16,10 +19,13 @@ export function KpiStrip({ token, onOpen }: { token: string; onOpen: () => void 
     const { t, i18n } = useTranslation();
     const [usage, setUsage] = useState<MyUsageDto | null>(null);
     const [failed, setFailed] = useState(false);
+    const [credits, setCredits] = useState<MyCreditsDto | null>(null);
 
     useEffect(() => {
         let live = true;
         getMyUsage(token).then((data) => { if (live) setUsage(data); }).catch(() => { if (live) setFailed(true); });
+        // Only a prepaid account has a balance; a failure leaves the strip as it was before credits.
+        getMyCredits(token).then((data) => { if (live) setCredits(data); }).catch(() => undefined);
         return () => { live = false; };
     }, [token]);
 
@@ -27,6 +33,9 @@ export function KpiStrip({ token, onOpen }: { token: string; onOpen: () => void 
     const number = (n: number) => n.toLocaleString(i18n.language || undefined);
     const items = usage
         ? [
+            ...(credits?.mode === "prepaid" && credits.balanceMicroCredits !== undefined
+                ? [{ icon: Wallet, label: t("dashboardV2.kpi.serviceCredits"), value: formatCredits(credits.balanceMicroCredits, i18n.language || undefined) }]
+                : []),
             { icon: Coins, label: t("dashboardV2.kpi.spend30"), value: formatEur(usage.activity.window.totalCost) },
             { icon: Sparkles, label: t("dashboardV2.kpi.generations30"), value: number(usage.activity.window.runs) },
             ...(usage.siteVisits ? [{ icon: Eye, label: t("dashboardV2.kpi.visits30"), value: number(usage.siteVisits.total) }] : []),

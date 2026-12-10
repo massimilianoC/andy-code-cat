@@ -50,6 +50,7 @@ import { AndySprite } from "@/components/brand/AndySprite";
 import { ModeBar } from "@/components/dashboard-v2/ModeBar";
 import { ModelChip } from "@/components/dashboard-v2/ModelChip";
 import { KpiStrip } from "@/components/dashboard-v2/KpiStrip";
+import { ServiceCreditsCard } from "@/components/dashboard-v2/ServiceCreditsCard";
 import { DashboardTabs } from "@/components/dashboard-v2/DashboardTabs";
 import { SITE_GENERATOR } from "@/lib/generators/site";
 import { ProjectCardV2 } from "@/components/dashboard-v2/ProjectCardV2";
@@ -675,7 +676,7 @@ export default function DashboardPage() {
                                 onOpen={(kiosk) => setKioskHub({ kioskId: kiosk.id, section: "info" })}
                                 onCreate={() => setKioskCreateOpen(true)} />
                         ) : null}
-                        {dashTab === "usage" ? <><UsageDashboard token={token} /><MonthlyCostReports token={token} /></> : null}
+                        {dashTab === "usage" ? <><ServiceCreditsCard token={token} /><UsageDashboard token={token} /><MonthlyCostReports token={token} /></> : null}
                         {dashTab === "guide" ? (
                             <GuideTab onSeen={markGuideSeen} />
                         ) : null}
