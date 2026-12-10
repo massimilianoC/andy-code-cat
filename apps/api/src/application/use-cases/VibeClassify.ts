@@ -6,8 +6,8 @@ import type { PlatformConfigRepository } from "../../domain/repositories/Platfor
 import type { GetLlmCatalog } from "./GetLlmCatalog";
 import { FORMAT_HINT_RULES } from "../prompting/formatHintRules";
 import { env } from "../../config";
-import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
-import { llmCallCost } from "../cost/resolveLlmCallCost";
+import { costEstimateOf } from "../cost/CostTransactionService";
+import { providerGateway } from "../billing/ProviderGateway";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { resolveProviderAuthHeader } from "../llm/providerAuth";
 import { ResourceType } from "../../domain/entities/CostTransaction";
@@ -18,6 +18,8 @@ import { jsonrepair } from "jsonrepair";
 import { zeroEffortCompletionBudget } from "../llm/zeroEffortBudget";
 
 const TASK_KEY = "vibe_intent_classify";
+/** Ledger owner of a call whose caller names no account or project (the routes always do). */
+const UNATTRIBUTED = "unattributed";
 const FALLBACK_PROVIDER = "siliconflow";
 const FALLBACK_MODEL = "MiniMaxAI/MiniMax-M3";
 const CONFIDENCE_THRESHOLD = 0.65;
@@ -283,13 +285,25 @@ export class VibeClassify {
             : null;
 
         try {
-            const response = await fetch(endpoint, {
-                method: "POST",
+            // One attempt on the cost ledger, whatever its end (C0): the gateway writes the row
+            // before this use case hears the result. A network error is rethrown and degrades to
+            // `skipped` below, as before; its row (failed, EUR 0) is already written.
+            const call = await providerGateway().callJson({
+                userId: input.userId ?? UNATTRIBUTED,
+                projectId: input.projectId ?? UNATTRIBUTED,
+                resourceType: ResourceType.LLM_PREPROMPT,
+                resourceSubtype: modelId,
+                provider: providerCatalog.provider,
+                model: modelId,
+                sourceRef: { workSessionId: input.workSessionId, promptExecutionLogId: pendingLogId ?? undefined },
+                meta: { taskKey: TASK_KEY, provider: providerCatalog.provider, model: modelId },
+            }, {
+                endpoint,
                 headers: {
                     "Content-Type": "application/json",
                     ...(authHeader ? { Authorization: authHeader } : {}),
                 },
-                body: JSON.stringify(buildChatCompletionRequestBody({
+                body: buildChatCompletionRequestBody({
                     provider: providerCatalog.provider,
                     model: modelId,
                     // Was min(setting, 512): a reasoning model spent all of it thinking and
@@ -297,76 +311,47 @@ export class VibeClassify {
                     maxTokens: zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
                     temperature: taskSettings.temperature,
                     messages,
-                })),
+                }),
+            }, {
+                pricing: { kind: "chat", usageFallback: { kind: "zero" } },
             });
 
-            if (!response.ok) {
+            if (!call.ok) {
                 if (pendingLogId) {
                     await this.promptExecutionLogRepository!.complete(pendingLogId, {
                         status: "failed",
                         durationMs: Date.now() - startedAt,
-                        errorMessage: `provider error ${response.status}`,
+                        errorMessage: `provider error ${call.status}`,
                     }).catch(() => undefined);
                 }
-                return { templateId: null, formatHint: null, confidence: 0, reasoning: `provider error ${response.status}`, skipped: true, ...echoProject };
+                return { templateId: null, formatHint: null, confidence: 0, reasoning: `provider error ${call.status}`, skipped: true, ...echoProject };
             }
 
-            const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+            const payload = (call.json ?? {}) as Record<string, unknown>;
             const raw = String((payload?.choices as Array<{ message?: { content?: string } }>)?.[0]?.message?.content ?? "").trim();
 
             const parsed = parseClassifyResponse(raw);
 
-            // ── Cost ledger: classifier LLM call (fire-and-forget) ──
-            // Only recorded when the route layer ensured a (userId, projectId)
-            // pair — keeps backward compatibility with legacy callers.
-            if (input.userId && input.projectId) {
-                const usage = payload.usage as {
-                    prompt_tokens?: number;
-                    completion_tokens?: number;
-                    total_tokens?: number;
-                } | undefined;
-                const promptTokens = Number(usage?.prompt_tokens ?? 0);
-                const completionTokens = Number(usage?.completion_tokens ?? 0);
-                const totalTokens = Number(usage?.total_tokens ?? (promptTokens + completionTokens));
-
-                // The provider's own figure first (OpenRouter `usage.cost`), then the price table —
-                // this flow used to read only the SiliconFlow table, so OpenRouter calls were billed
-                // at the flat rate.
-                const priced = CostTransactionService.instance.record({
-                    userId: input.userId,
-                    projectId: input.projectId,
-                    resourceType: ResourceType.LLM_PREPROMPT,
-                    sourceRef: { workSessionId: input.workSessionId, promptExecutionLogId: pendingLogId ?? undefined },
-                    resourceSubtype: modelId,
-                    ...llmCallCost({
-                        provider: providerCatalog.provider,
-                        modelId,
-                        providerUsage: usage,
-                        usage: { promptTokens, completionTokens, totalTokens },
-                    }),
-                    meta: {
-                        taskKey: TASK_KEY,
-                        provider: providerCatalog.provider,
-                        model: modelId,
+            // The ledger row is the gateway's; the journal shows the same figure and the same tokens.
+            if (pendingLogId) {
+                const units = call.priced.input.units ?? {};
+                // `rawResponse` is the reply before parseClassifyResponse touches it. The parsed
+                // result records what we concluded; only the raw text records what the model
+                // actually said, including the cases where it said something we could not read.
+                await this.promptExecutionLogRepository!.complete(pendingLogId, {
+                    status: "succeeded",
+                    durationMs: Date.now() - startedAt,
+                    usage: {
+                        promptTokens: units.promptTokens ?? 0,
+                        completionTokens: units.completionTokens ?? 0,
+                        totalTokens: units.totalTokens ?? 0,
                     },
-                });
-                const costEstimate = costEstimateOf(priced);
-
-                if (pendingLogId) {
-                    // `rawResponse` is the reply before parseClassifyResponse touches it. The parsed
-                    // result records what we concluded; only the raw text records what the model
-                    // actually said — including the cases where it said something we could not read.
-                    await this.promptExecutionLogRepository!.complete(pendingLogId, {
-                        status: "succeeded",
-                        durationMs: Date.now() - startedAt,
-                        usage: { promptTokens, completionTokens, totalTokens },
-                        costEstimate,
-                        finishReason: String(
-                            (payload?.choices as Array<{ finish_reason?: string }>)?.[0]?.finish_reason ?? "",
-                        ) || undefined,
-                        rawResponse: raw,
-                    }).catch(() => undefined);
-                }
+                    costEstimate: costEstimateOf(call.priced),
+                    finishReason: String(
+                        (payload?.choices as Array<{ finish_reason?: string }>)?.[0]?.finish_reason ?? "",
+                    ) || undefined,
+                    rawResponse: raw,
+                }).catch(() => undefined);
             }
 
             // The LLM is the sole selection authority: enforce only the confidence

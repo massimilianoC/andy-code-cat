@@ -4,11 +4,6 @@ exports[`Vibe ledger rows (characterization) > classify on OpenRouter: the provi
 [
   {
     "costBasis": "provider",
-    "metaKeys": [
-      "model",
-      "provider",
-      "taskKey",
-    ],
     "providerCostUsd": 0.0042,
     "resourceSubtype": "vendor/model-x",
     "resourceType": "llm.preprompt",
@@ -30,11 +25,6 @@ exports[`Vibe ledger rows (characterization) > classify on SiliconFlow: the usag
 [
   {
     "costBasis": "estimate",
-    "metaKeys": [
-      "model",
-      "provider",
-      "taskKey",
-    ],
     "providerCostUsd": 0,
     "resourceSubtype": "vendor/model-x",
     "resourceType": "llm.preprompt",
@@ -52,15 +42,10 @@ exports[`Vibe ledger rows (characterization) > classify on SiliconFlow: the usag
 ]
 `;
 
-exports[`Vibe ledger rows (characterization) > classify with no usage reported: zero tokens 1`] = `
+exports[`Vibe ledger rows (characterization) > classify with no usage reported: zero tokens, EUR 0 (basis is now unknown, was estimate) 1`] = `
 [
   {
-    "costBasis": "estimate",
-    "metaKeys": [
-      "model",
-      "provider",
-      "taskKey",
-    ],
+    "costBasis": "unknown",
     "providerCostUsd": 0,
     "resourceSubtype": "vendor/model-x",
     "resourceType": "llm.preprompt",
@@ -82,15 +67,6 @@ exports[`Vibe ledger rows (characterization) > prefill on OpenRouter: the provid
 [
   {
     "costBasis": "provider",
-    "metaKeys": [
-      "filledOptionalFields",
-      "finishReason",
-      "maxCompletionTokens",
-      "model",
-      "provider",
-      "reasoningTokens",
-      "taskKey",
-    ],
     "providerCostUsd": 0.0123,
     "resourceSubtype": "vendor/model-x",
     "resourceType": "llm.background",
@@ -112,15 +88,6 @@ exports[`Vibe ledger rows (characterization) > prefill on SiliconFlow: the usage
 [
   {
     "costBasis": "estimate",
-    "metaKeys": [
-      "filledOptionalFields",
-      "finishReason",
-      "maxCompletionTokens",
-      "model",
-      "provider",
-      "reasoningTokens",
-      "taskKey",
-    ],
     "providerCostUsd": 0,
     "resourceSubtype": "vendor/model-x",
     "resourceType": "llm.background",
