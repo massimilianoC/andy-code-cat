@@ -49,9 +49,15 @@ export type AdminSetSpendModeRequest = z.infer<typeof adminSetSpendModeSchema>;
 /** A decimal amount as typed: up to 9 whole digits, up to 6 decimals (euro: 2, checked by the API), signed. */
 const decimalAmount = z.string().trim().regex(/^[+-]?\d{1,9}(?:[.,]\d{1,6})?$/, "Importo non valido");
 
+/** Movement keys reserved to the cancel/restore chain of a grant (§9.5). */
+export const RESERVED_MOVEMENT_KEY = /^(cancel|restore):/i;
+
 export const adminGrantCreditsSchema = z.object({
     /** Idempotency key chosen by the client, one per grant request: the same key twice records one movement. */
-    movementId: z.string().trim().min(8).max(100).regex(/^[A-Za-z0-9._:-]+$/, "Chiave non valida"),
+    movementId: z.string().trim().min(8).max(100).regex(/^[A-Za-z0-9._:-]+$/, "Chiave non valida")
+        // `cancel:` and `restore:` name the steps of a grant's cancel/restore chain: a grant under
+        // such a key would take a step's place and make that grant uncancellable.
+        .refine((key) => !RESERVED_MOVEMENT_KEY.test(key), "Chiave riservata"),
     amount: z.object({
         unit: z.enum(["eur", "credits"]),
         value: decimalAmount,

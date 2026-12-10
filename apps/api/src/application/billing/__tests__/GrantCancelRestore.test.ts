@@ -128,6 +128,19 @@ describe("cancel and restore a grant", () => {
         expect((await wallet.grantStates(await wallet.movements("acc"))).get("grant-0005")).toMatchObject({ state: "live", cancels: 1, restores: 1 });
     });
 
+    it("a grant cannot take a chain key, and a foreign movement under one is never taken for the step", async () => {
+        const { credits, wallet, movements, grant } = setup();
+        await grant("grant-0007", 1n);
+        // The server refuses the reserved prefixes (the contract does too).
+        await expect(grant("cancel:grant-0007:1", 1n)).rejects.toMatchObject({ statusCode: 400, code: "CREDIT_MOVEMENT_ID_RESERVED" });
+        await expect(grant("Restore:grant-0007:1", 1n)).rejects.toMatchObject({ code: "CREDIT_MOVEMENT_ID_RESERVED" });
+
+        // A movement already stored under the key (written before the refusal existed).
+        movements.rows.push({ ...movements.rows[0]!, movementId: "cancel:grant-0007:1" });
+        await expect(credits.adminCancelGrant("acc", "grant-0007", { cycle: 1 }, "admin")).rejects.toMatchObject({ statusCode: 409, code: "CREDIT_CHAIN_KEY_TAKEN" });
+        expect((await wallet.grantStates(await wallet.movements("acc"))).get("grant-0007")).toMatchObject({ state: "live", cancels: 0 });
+    });
+
     it("the customer sees the state and the linked rows, never notes", async () => {
         const { credits, grant } = setup();
         await grant("grant-0006", 1n);

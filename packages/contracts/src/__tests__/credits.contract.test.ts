@@ -33,6 +33,10 @@ describe("credits contracts", () => {
         expect(() => adminGrantCreditsSchema.parse({ ...grant, movementId: "short" })).toThrow();
         expect(() => adminGrantCreditsSchema.parse({ ...grant, movementId: "has spaces in it" })).toThrow();
         expect(() => adminGrantCreditsSchema.parse({ ...grant, movementId: undefined })).toThrow();
+        // The cancel/restore chain keys are reserved (a grant there would block that cancel).
+        expect(() => adminGrantCreditsSchema.parse({ ...grant, movementId: "cancel:grant-0001-abcd:1" })).toThrow();
+        expect(() => adminGrantCreditsSchema.parse({ ...grant, movementId: "RESTORE:grant-0001-abcd:1" })).toThrow();
+        expect(adminGrantCreditsSchema.parse({ ...grant, movementId: "grant-cancel-0001" }).movementId).toBe("grant-cancel-0001");
     });
 
     it("bounds the optional validity", () => {

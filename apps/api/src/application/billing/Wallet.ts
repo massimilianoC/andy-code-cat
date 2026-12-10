@@ -5,6 +5,7 @@
  * `charge: true`. Two aggregations, no cache. Movements are append-only and idempotent on the
  * caller's `movementId`. Expiry is recorded on each movement and not enforced.
  */
+import { RESERVED_MOVEMENT_KEY } from "@andy-code-cat/contracts";
 import {
     addDays,
     addYears,
@@ -98,6 +99,11 @@ function grantError(statusCode: number, code: string, message: string, userMessa
 const STATE_CHANGED = () => grantError(409, "CREDIT_GRANT_STATE_CHANGED", "The grant's state changed since the view was read",
     "Lo stato dell'accredito è cambiato nel frattempo: ricarica la pagina.");
 
+/** Whether `movement` is step `step` of grant `grantId`'s chain (a cancel or restore adjustment). */
+function isChainStep(movement: CreditMovement, grantId: string, step: number): boolean {
+    return movement.kind === "adjustment" && movement.chainOf === grantId && movement.chainStep === step;
+}
+
 export class Wallet {
     constructor(private readonly deps: WalletDeps) { }
 
@@ -114,6 +120,10 @@ export class Wallet {
         assertMovementSign(input.kind, input.amount);
         if (!input.movementId.trim()) {
             throw new CreditMovementError("CREDIT_MOVEMENT_ID_MISSING", "movementId is required", "Manca la chiave dell'operazione.");
+        }
+        if (RESERVED_MOVEMENT_KEY.test(input.movementId)) {
+            // The chain's keys: a grant under one would sit on a cancel's or restore's place.
+            throw new CreditMovementError("CREDIT_MOVEMENT_ID_RESERVED", `movementId ${input.movementId} is reserved`, "Chiave dell'operazione riservata.");
         }
         const now = this.deps.now();
         const paidExpiry = addYears(now, this.deps.paidCreditValidityYears);
@@ -174,7 +184,7 @@ export class Wallet {
             // This cycle's cancel exists: a replay. An older cycle means the view was stale.
             if (input.cycle !== state.cancels) throw STATE_CHANGED();
             const stored = await this.deps.movements.findById(id);
-            if (!stored) throw STATE_CHANGED();
+            if (!stored || !isChainStep(stored, grant.movementId, cancelStep(input.cycle))) throw STATE_CHANGED();
             return { movement: stored, created: false, grant, state };
         }
         if (input.cycle !== state.cancels + 1) throw STATE_CHANGED();
@@ -213,7 +223,7 @@ export class Wallet {
         if (input.cycle <= state.restores) {
             if (input.cycle !== state.restores) throw STATE_CHANGED();
             const stored = await this.deps.movements.findById(id);
-            if (!stored) throw STATE_CHANGED();
+            if (!stored || !isChainStep(stored, grant.movementId, restoreStep(input.cycle))) throw STATE_CHANGED();
             return { movement: stored, created: false, grant, state };
         }
         if (state.state !== "cancelled" || !state.activeCancel) {
@@ -245,6 +255,12 @@ export class Wallet {
             // Another movement holds this step of the chain (unique index): the state moved on.
             if ((error as { code?: unknown } | null)?.code === 11000) throw STATE_CHANGED();
             throw error;
+        }
+        // An existing movement under this key must be this very step, not something else stored
+        // under the same id (a grant written with a chain key before such keys were refused).
+        if (!result.created && !isChainStep(result.movement, grant.movementId, movement.chainStep!)) {
+            throw grantError(409, "CREDIT_CHAIN_KEY_TAKEN", `Movement ${movement.movementId} exists and is not this chain step`,
+                "Questo accredito non si può annullare o ripristinare da qui: la sua chiave è occupata da un altro movimento. Contatta lo sviluppo.");
         }
         const chain = await this.deps.movements.listChains([grant.movementId]);
         return { ...result, grant, state: grantChainState(grant.movementId, chain) };
