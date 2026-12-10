@@ -215,9 +215,12 @@ async function buildTrendPipeline(match: Document, days: number): Promise<CostTr
 }
 
 export class MongoCostTransactionRepository implements ICostTransactionRepository {
-    private async col(): Promise<Collection<CostTransactionDocument>> {
+    /**
+     * The ledger's indexes, created once at boot (ensureDatabaseIndexes), never on a read: the spend
+     * gate sums this collection before every paid call of a prepaid account.
+     */
+    async ensureIndexes(): Promise<void> {
         const col = await collection();
-        // Indexes are created lazily — idempotent in MongoDB
         await Promise.all([
             col.createIndex({ userId: 1, createdAt: -1 }),
             col.createIndex({ projectId: 1, createdAt: -1 }),
@@ -234,8 +237,11 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
             col.createIndex({ attemptId: 1 }, { unique: true, partialFilterExpression: { attemptId: { $type: "string" } } }),
             // The charged rows of an account: the debit side of its balance (C1).
             col.createIndex({ userId: 1 }, { name: "cost_transactions_charged_by_user", partialFilterExpression: { charge: true } }),
-        ]).catch(() => { /* Index creation failures are non-fatal */ });
-        return col;
+        ]);
+    }
+
+    private async col(): Promise<Collection<CostTransactionDocument>> {
+        return collection();
     }
 
     async create(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Date }): Promise<CostTransaction> {

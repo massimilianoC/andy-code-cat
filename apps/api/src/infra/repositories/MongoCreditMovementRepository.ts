@@ -57,11 +57,13 @@ function toEntity(doc: CreditMovementDocument): CreditMovement {
 }
 
 export class MongoCreditMovementRepository implements CreditMovementRepository {
+    /** Created once at boot (ensureDatabaseIndexes), never on a read: the gate sums movements before paid calls. */
+    async ensureIndexes(): Promise<void> {
+        await (await this.col()).createIndex({ accountId: 1, createdAt: -1 }, { name: "credit_movements_account_created" });
+    }
+
     private async col(): Promise<Collection<CreditMovementDocument>> {
-        const db = await getDb();
-        const col = db.collection<CreditMovementDocument>(COLLECTION);
-        await col.createIndex({ accountId: 1, createdAt: -1 }).catch(() => { /* non-fatal, idempotent */ });
-        return col;
+        return (await getDb()).collection<CreditMovementDocument>(COLLECTION);
     }
 
     async append(movement: CreditMovement): Promise<{ movement: CreditMovement; created: boolean }> {

@@ -20,11 +20,16 @@ function toEntity(doc: RateCardDocument): RateCardVersion {
 }
 
 export class MongoRateCardRepository implements RateCardRepository {
+    /**
+     * Created once at boot (ensureDatabaseIndexes). Seeding stays race-safe without it: a version is
+     * stored under `_id` `v<N>`, so a second version N is a duplicate key anyway.
+     */
+    async ensureIndexes(): Promise<void> {
+        await (await this.col()).createIndex({ version: 1 }, { unique: true, name: "rate_card_versions_version" });
+    }
+
     private async col(): Promise<Collection<RateCardDocument>> {
-        const db = await getDb();
-        const col = db.collection<RateCardDocument>(COLLECTION);
-        await col.createIndex({ version: 1 }, { unique: true, name: "rate_card_versions_version" }).catch(() => { /* non-fatal */ });
-        return col;
+        return (await getDb()).collection<RateCardDocument>(COLLECTION);
     }
 
     async active(now: Date): Promise<RateCardVersion | null> {
