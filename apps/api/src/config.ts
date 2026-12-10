@@ -1,5 +1,6 @@
 import path from "path";
 import { config as loadEnv } from "dotenv";
+import { isFlagOn } from "./configFlags";
 import { z } from "zod";
 
 // Load .env from monorepo root regardless of cwd
@@ -98,7 +99,8 @@ const envSchema = z.object({
      * `unlimited` account as `prepaid` (an account without credit is refused); `blocked` stays blocked.
      * An emergency brake, logged at boot while on.
      */
-    SPEND_ENFORCEMENT_FORCE_PREPAID: z.enum(["true", "false"]).default("false"),
+    // Parsed leniently (configFlags.ts): a misspelt value never stops the boot.
+    SPEND_ENFORCEMENT_FORCE_PREPAID: z.string().default("false"),
     /** Recorded validity of paid credit, in years (installation parameter; expiry not enforced yet). */
     PAID_CREDIT_VALIDITY_YEARS: z.coerce.number().int().positive().max(1000).default(100),
     // --- CORS ---
@@ -291,5 +293,5 @@ export const env = {
     enrichmentInjectLayerD: parsed.data.ENRICHMENT_INJECT_LAYER_D === "true",
     vibeClassifierEnabled: parsed.data.VIBE_CLASSIFIER_ENABLED === "true",
     providerUsageAccounting: parsed.data.PROVIDER_USAGE_ACCOUNTING === "true",
-    spendEnforcementForcePrepaid: parsed.data.SPEND_ENFORCEMENT_FORCE_PREPAID === "true",
+    spendEnforcementForcePrepaid: isFlagOn(parsed.data.SPEND_ENFORCEMENT_FORCE_PREPAID),
 };
