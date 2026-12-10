@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import { getAdminConfig, updateAdminConfig, type PlatformConfigDto, type PublishUrlMode, type UserLimitsDto } from "@/lib/api/admin";
-import { resolvePublicSiteAddress } from "@/app/workspace/features/header/publishUrl";
 import { getAdminCostDashboard, updateCostRates, type CostRatesDto, type ResourceTypeCostPolicyDto } from "@/lib/api/cost";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -414,14 +413,14 @@ export default function AdminConfigPage() {
                                 <label className="flex items-start gap-2 cursor-pointer">
                                     <input type="radio" name="urlMode" className="mt-1" checked={urlMode === "path"} onChange={() => setUrlMode("path")} />
                                     <span>
-                                        <span className="font-medium">{t("adminPages.config.sites.path")}</span> — <span className="font-mono text-xs">{sitesOrigin.trim() ? `${sitesOrigin.trim().replace(/\/+$/, "")}/my-site/` : resolvePublicSiteAddress("/my-site/")}</span>
+                                        <span className="font-medium">{t("adminPages.config.sites.path")}</span> — <span className="font-mono text-xs">{t("adminPages.config.sites.pathExample")}</span>
                                         <span className="block text-xs text-muted-foreground">{t("adminPages.config.sites.pathHint")}</span>
                                     </span>
                                 </label>
                                 <label className="flex items-start gap-2 cursor-pointer">
                                     <input type="radio" name="urlMode" className="mt-1" checked={urlMode === "subdomain"} onChange={() => setUrlMode("subdomain")} />
                                     <span>
-                                        <span className="font-medium">{t("adminPages.config.sites.subdomain")}</span> — <span className="font-mono text-xs">https://my-site.{publicDomain.trim() || "example.com"}{publicPort.trim() && publicPort.trim() !== "443" ? `:${publicPort.trim()}` : ""}</span>
+                                        <span className="font-medium">{t("adminPages.config.sites.subdomain")}</span> — <span className="font-mono text-xs">{t("adminPages.config.sites.subdomainExample")}</span>
                                         <span className="block text-xs text-muted-foreground">{t("adminPages.config.sites.subdomainHint")}</span>
                                     </span>
                                 </label>
