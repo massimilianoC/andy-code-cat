@@ -4,7 +4,7 @@
  *   - the generate journal row says what shaped Layer C: `usedMoodboard` / `usedUserProfile` are
  *     the facts, not a hard-coded `false`;
  *   - a focused edit is journalled as its own stage, `focused_edit`, as the model lock names it;
- *   - a provider call that never answered writes no ledger row;
+ *   - a provider call that failed writes one failed row at €0 (C0), which no customer sum sees;
  *   - the conversation task route no longer books a client-reported cost on the ledger.
  *
  * Only the provider's own `/chat/completions` call is stubbed (to a failure: the pending row is
@@ -103,7 +103,19 @@ describe("journal hygiene of the generate path", () => {
         await mongod.stop();
     });
 
-    it("journals what shaped Layer C, and a failed provider call writes no ledger row", async () => {
+    it("journals what shaped Layer C, and a failed provider call writes one failed row at €0 that no sum sees", async () => {
+        const { MongoCostTransactionRepository } = await import("../../../../infra/repositories/MongoCostTransactionRepository");
+        const ledger = new MongoCostTransactionRepository();
+        const sums = async () => ({
+            projectTotal: await ledger.sumCost({ projectId }),
+            userTotal: await ledger.sumCost({ userId: ownerUserId }),
+            byProject: await ledger.sumByProject(projectId),
+            byUser: await ledger.sumByUser(ownerUserId),
+            usage: await ledger.usageSummary({ userId: ownerUserId }, 0),
+            statement: await ledger.listForStatement({ from: new Date(0), to: new Date(Date.now() + 60_000), userId: ownerUserId }),
+        });
+        const before = await sums();
+
         const res = await chatPreview({ message: "Una landing per un forno." });
         expect(res.status).toBe(502);
 
@@ -113,9 +125,21 @@ describe("journal hygiene of the generate path", () => {
         expect(row?.contextMeta?.usedMoodboard).toBe(true);
         expect(row?.contextMeta?.usedUserProfile).toBe(false);
 
+        // C0: every provider attempt has its row, a failed one included — at €0, basis "none".
         const { CostTransactionService } = await import("../../../../application/cost/CostTransactionService");
         await CostTransactionService.instance.flush();
-        expect(await database.collection("cost_transactions").countDocuments({ projectId })).toBe(0);
+        const rows = await database.collection("cost_transactions").find({ projectId }).toArray();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+            outcome: "failed",
+            costBasis: "none",
+            totalEur: 0,
+            providerCostUsd: 0,
+            resourceType: "llm.chat",
+            sourceRef: { promptExecutionLogId: String(row?._id) },
+            meta: { httpStatus: 500, errorKind: "http" },
+        });
+        expect(await sums()).toEqual(before);
     }, 30_000);
 
     it("journals a focused edit as the focused_edit stage", async () => {
@@ -136,6 +160,11 @@ describe("journal hygiene of the generate path", () => {
     }, 30_000);
 
     it("the conversation task route no longer books a client-reported cost", async () => {
+        const { CostTransactionService } = await import("../../../../application/cost/CostTransactionService");
+        await CostTransactionService.instance.flush();
+        const database = await db();
+        // The failed provider attempts of the tests above have their (€0) rows; this route adds none.
+        const rowsBefore = await database.collection("cost_transactions").countDocuments({ projectId });
         const res = await request(app)
             .patch(`/v1/projects/${projectId}/conversations/conv-1/messages/msg-1/tasks/task-1`)
             .set("Authorization", `Bearer ${signToken(ownerUserId)}`)
@@ -151,9 +180,8 @@ describe("journal hygiene of the generate path", () => {
             });
         expect(res.status).toBe(200);
 
-        const { CostTransactionService } = await import("../../../../application/cost/CostTransactionService");
         await CostTransactionService.instance.flush();
-        const database = await db();
-        expect(await database.collection("cost_transactions").countDocuments({ projectId })).toBe(0);
+        expect(await database.collection("cost_transactions").countDocuments({ projectId })).toBe(rowsBefore);
+        expect(await database.collection("cost_transactions").countDocuments({ projectId, totalEur: { $gt: 0 } })).toBe(0);
     });
 });
