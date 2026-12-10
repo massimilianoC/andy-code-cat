@@ -6,6 +6,7 @@
  * Built on first use, like `CostTransactionService.instance`; tests install their own with `configure`.
  */
 import { env } from "../../config";
+import { flagWarning } from "../../configFlags";
 import { MongoCostTransactionRepository } from "../../infra/repositories/MongoCostTransactionRepository";
 import { MongoCreditMovementRepository } from "../../infra/repositories/MongoCreditMovementRepository";
 import { MongoSpendModeRepository } from "../../infra/repositories/MongoSpendModeRepository";
@@ -63,6 +64,10 @@ export function configureSpendControl(parts: SpendControlParts | null): void {
 
 /** The boot line of the API and the worker: loud while the kill switch is on. */
 export function logSpendEnforcement(processName: string): void {
+    // A misspelt kill switch is read as off: say so loudly. (An unknown DEFAULT_SPEND_MODE does not
+    // get this far: config.ts refuses to boot with it, a money default is never guessed.)
+    const misspelt = flagWarning("SPEND_ENFORCEMENT_FORCE_PREPAID", env.SPEND_ENFORCEMENT_FORCE_PREPAID);
+    if (misspelt) console.warn(`[${processName}] !!! ${misspelt} !!!`);
     if (env.DEFAULT_SPEND_MODE === "prepaid") {
         console.info(`[${processName}] DEFAULT_SPEND_MODE=prepaid: accounts without a mode of their own are prepaid unless the superadmin sets another default.`);
     }
