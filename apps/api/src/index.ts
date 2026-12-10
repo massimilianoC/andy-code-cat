@@ -10,6 +10,7 @@ import { ensureDatabaseIndexes } from "./infra/db/ensureDatabaseIndexes";
 import { installProcessSafetyNet } from "./composition/processSafetyNet";
 import { CostTransactionService } from "./application/cost/CostTransactionService";
 import { MongoPlatformConfigRepository } from "./infra/repositories/MongoPlatformConfigRepository";
+import { composeProviderGateway, startOutboxTimer, SPOOL_DRAIN_API_MS } from "./composition/composeProviderGateway";
 
 installProcessSafetyNet("api");
 
@@ -24,6 +25,11 @@ async function bootstrap() {
     // The rate table is loaded before the first call is priced, so no call is priced with the
     // bootstrap defaults while the configured rates are still on their way.
     await CostTransactionService.instance.warmRates();
+
+    // The provider gateway's durable outbox (markers in Mongo, JSONL spool); the API replays its own
+    // spool, the worker reconciles orphaned markers. The timer is unref'd: it never holds the process.
+    const providerGateway = composeProviderGateway();
+    startOutboxTimer("provider-outbox", SPOOL_DRAIN_API_MS, () => providerGateway.drain());
 
     if (env.LLM_CATALOG_SOURCE === "mongo" && env.llmAutoSeedOnStartup) {
         const repository = new MongoLlmCatalogRepository();
