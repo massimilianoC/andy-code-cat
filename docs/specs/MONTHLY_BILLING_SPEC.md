@@ -61,6 +61,9 @@ COST_TRANSACTION_LEDGER_SPEC.md §8 and added with SERVICE_PLANS_AND_PAYMENTS.md
   statement e-mailed.
 - **B3 — Spend modes:** `postpaid` / `blocked` / block-at-threshold, checked once before every paid
   call (the run cap's existing check point), with a clear refusal message.
+  **Partly built 2026-12-10 by C1 minimal** (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.4, §9.6):
+  modes `unlimited` (this spec's `postpaid`, the default when no record exists), `prepaid` and
+  `blocked`, checked in the provider gateway before every paid call. Block-at-threshold remains open.
 - **Later:** prepaid wallet and top-up; organisations (§7.1); fiscal invoicing stays outside Andy.
 
 ## 5. Not in scope

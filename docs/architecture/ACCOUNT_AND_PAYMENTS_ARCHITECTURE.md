@@ -1,6 +1,8 @@
 # Account, Cost and Payments: Module Architecture
 
-**Status:** Planned (2026-12-09, revised): **local first**. Nothing built.
+**Status:** Planned (2026-12-09, revised): **local first**. C0 built (2026-12-10); **C1 minimal built**
+(beta-hardening B1, 2026-12-10, §9: rate card, spend modes, wallet, gate). C1's remaining parts, C2–C5
+not built.
 **Risk tier:** critical (money, credit enforcement, provider calls).
 **Owner direction (2026-12-09):**
 - **Andy is fully independent.** Its credits and costs module lives in Andy's own account manager, with
@@ -232,7 +234,7 @@ web/
 | Phase | Content | Depends on |
 |---|---|---|
 | **C0 Ledger completeness** (done 2026-12-10, except the two items below) | `ProviderGateway`, one row per attempt with outcome, ids chosen by Andy, awaited write + outbox + reconciler, usage requested explicitly (OpenRouter `usage: {include: true}`), one token counter, Europe/Rome month, CI egress test, append-only test | — |
-| **C1 Money module** | integers, versioned rate card with ECB FX, spend modes, wallet lots (paid-credit validity as an installation parameter, default 100 years; grants keep their own short expiry), one formatter, audience prop on the cost views, one rate editor | C0 |
+| **C1 Money module** (minimal part built 2026-12-10, §9; ECB FX, lots, one formatter, audience prop remain) | integers, versioned rate card with ECB FX, spend modes, wallet lots (paid-credit validity as an installation parameter, default 100 years; grants keep their own short expiry), one formatter, audience prop on the cost views, one rate editor | C0 |
 | **C2 Budget and stop** | actions, local budget source, live meter, pre-call check, stop with draft, estimate as warning, guest caps per kiosk and IP, persisted sessions for runs | C0, C1 |
 | **C3 Store connector** | WooCommerce + its plugins + TassoPay take the payment (the only payment path of the open-source app; no refunds, subscriptions or auto-recharge are built): prepare-purchase link, signed `order.paid` / `order.refunded` receiver, pack-table check, wallet lots; later redeem codes, trial requests and entitlement grants (registry of paid entitlements, [SITE_ADDRESS_TIERS.md](../specs/SITE_ADDRESS_TIERS.md) §4b); Account Hub "Piano e crediti"; test store for the beta | C2, AH1, store plugin v0, the staging stack |
 | **C4 Statements** | frozen customer and internal variants | C1 |
@@ -244,6 +246,14 @@ CI egress test (`providerEgress.test.ts`) and append-only test, `CostTransaction
 Deferred: one token counter (T: the lifetime counter `incrementTokensConsumed` stays, marked
 `TODO(C0 T)`) and the Europe/Rome kiosk month (R1). The explicit usage request is implemented behind
 `PROVIDER_USAGE_ACCOUNTING`, present but off by default.
+
+C1 minimal status (2026-12-10): built as specified in §9 (branch `feat/b1-wallet-spend-modes`):
+integer money, the rate card (`rate_card_versions`, version 1 seeded from the old table), spend modes
+with kill switch, the wallet (`credit_movements`), `rateCardVersion` / `creditsMicro` / `charge` on
+every new ledger row, the gate in the gateway, the superadmin "Crediti" tab and the customer's
+"Crediti di servizio". Not built from C1: ECB FX per period, lots with expiry enforcement, one
+formatter for every cost view, the audience prop. Next: B2 (C2's budgets with reservation, pre-call
+check, live meter, guest caps).
 
 C0–C2 are useful with no payments at all: correct costs, a live cost on screen, clean stops for kiosk
 and run caps, and the €1 demo as a `prepaid` grant set by the superadmin.
@@ -286,8 +296,11 @@ interactive flows (C2/B2) are not part of it.
 - **micro-credits** (`MicroCredits`, branded `bigint`, 1 credit = 10^6);
 - **cents** (`Cents`, branded `bigint`) for euro amounts typed by a person;
 - **1 € = 100 credits**, so 1 cent = 1 credit = 10^6 micro-credits;
-- a ledger row's customer price (`totalEur`, a float rounded to 6 decimals) becomes micro-credits
-  once, when the row is written: `round(totalEur × 10^6) × 100`.
+- a ledger row's customer price becomes micro-credits once, when the row is priced, **from the
+  unrounded price** (`microCreditsFromEur`: `round(eur × 10^8)`), never from the micro-euro
+  `totalEur` already rounded to 6 decimals. 1 micro-credit = 10^-8 €, so a sub-micro-euro call (an
+  embedding of about 1.9e-7 USD) keeps a positive amount instead of rounding to 0. Rows spooled
+  before C1 that reach the ledger without it fall back to `round(totalEur × 10^8)`.
 
 Decimals exist only in presentation. Amounts cross HTTP as decimal strings of micro-credits.
 
@@ -322,8 +335,11 @@ Every row written from C1 on carries, besides what C0 writes:
 Rows stay append-only (no update, no backfill); rows written before C1 have none of the three and
 never count against a balance.
 
-**`charge` is true only when** the paying account was `prepaid` when the attempt was admitted
-**and** the attempt is chargeable under the who-pays rules (§4):
+**`charge` is true only when** the paying account was `prepaid` when the attempt was admitted,
+**is still `prepaid` when the row is written** (the gateway re-reads the mode, through the cache,
+before writing a row it would charge; if that read fails the admission value stands), **and** the
+attempt is chargeable under the who-pays rules (§4). Consumption while the account was `unlimited`
+is never deducted later, when the mode changes: `charge` is decided on the row and never revised.
 
 | How the attempt ended | Chargeable |
 |---|---|
