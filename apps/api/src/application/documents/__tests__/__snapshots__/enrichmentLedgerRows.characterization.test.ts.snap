@@ -1,0 +1,228 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`enrichment ledger rows (characterization) > dataset: the brief and the appendix each write a row 1`] = `
+[
+  {
+    "costBasis": "price-table",
+    "meta": {
+      "assetId": "asset-csv",
+      "model": "Qwen/Qwen2.5-72B-Instruct",
+      "provider": "siliconflow",
+      "taskKey": "enrich_document",
+    },
+    "providerCostUsd": 0.00059,
+    "resourceSubtype": "Qwen/Qwen2.5-72B-Instruct",
+    "resourceType": "llm.background",
+    "sourceRef": {
+      "assetId": "asset-csv",
+      "backgroundTaskId": "task-1",
+      "conversationId": "conv-1",
+      "messageId": "msg-1",
+    },
+    "totalEur": 0.000684,
+    "units": {
+      "completionTokens": 100,
+      "promptTokens": 900,
+      "totalTokens": 1000,
+    },
+  },
+  {
+    "costBasis": "price-table",
+    "meta": {
+      "assetId": "asset-csv",
+      "model": "Qwen/Qwen2.5-72B-Instruct",
+      "provider": "siliconflow",
+      "taskKey": "enrich_dataset_appendix",
+    },
+    "providerCostUsd": 0.00059,
+    "resourceSubtype": "Qwen/Qwen2.5-72B-Instruct",
+    "resourceType": "llm.background",
+    "sourceRef": {
+      "assetId": "asset-csv",
+      "backgroundTaskId": "task-1",
+      "conversationId": "conv-1",
+      "messageId": "msg-1",
+    },
+    "totalEur": 0.000684,
+    "units": {
+      "completionTokens": 100,
+      "promptTokens": 900,
+      "totalTokens": 1000,
+    },
+  },
+]
+`;
+
+exports[`enrichment ledger rows (characterization) > document brief, OpenRouter: the provider's own cost 1`] = `
+[
+  {
+    "costBasis": "provider",
+    "meta": {
+      "assetId": "asset-doc",
+      "model": "Qwen/Qwen2.5-72B-Instruct",
+      "provider": "openrouter",
+      "taskKey": "enrich_document",
+    },
+    "providerCostUsd": 0.0052,
+    "resourceSubtype": "Qwen/Qwen2.5-72B-Instruct",
+    "resourceType": "llm.background",
+    "sourceRef": {
+      "assetId": "asset-doc",
+      "backgroundTaskId": "task-1",
+      "conversationId": "conv-1",
+      "messageId": "msg-1",
+    },
+    "totalEur": 0.006028,
+    "units": {
+      "completionTokens": 150,
+      "promptTokens": 800,
+      "totalTokens": 950,
+    },
+  },
+]
+`;
+
+exports[`enrichment ledger rows (characterization) > document brief, SiliconFlow: the usage and the price table 1`] = `
+[
+  {
+    "costBasis": "price-table",
+    "meta": {
+      "assetId": "asset-doc",
+      "model": "Qwen/Qwen2.5-72B-Instruct",
+      "provider": "siliconflow",
+      "taskKey": "enrich_document",
+    },
+    "providerCostUsd": 0.0005605,
+    "resourceSubtype": "Qwen/Qwen2.5-72B-Instruct",
+    "resourceType": "llm.background",
+    "sourceRef": {
+      "assetId": "asset-doc",
+      "backgroundTaskId": "task-1",
+      "conversationId": "conv-1",
+      "messageId": "msg-1",
+    },
+    "totalEur": 0.00065,
+    "units": {
+      "completionTokens": 150,
+      "promptTokens": 800,
+      "totalTokens": 950,
+    },
+  },
+]
+`;
+
+exports[`enrichment ledger rows (characterization) > document brief, no usage reported: a zero-token row (price table) 1`] = `
+[
+  {
+    "costBasis": "price-table",
+    "meta": {
+      "assetId": "asset-doc",
+      "model": "Qwen/Qwen2.5-72B-Instruct",
+      "provider": "siliconflow",
+      "taskKey": "enrich_document",
+    },
+    "providerCostUsd": 0,
+    "resourceSubtype": "Qwen/Qwen2.5-72B-Instruct",
+    "resourceType": "llm.background",
+    "sourceRef": {
+      "assetId": "asset-doc",
+      "backgroundTaskId": "task-1",
+      "conversationId": "conv-1",
+      "messageId": "msg-1",
+    },
+    "totalEur": 0,
+    "units": {
+      "completionTokens": 0,
+      "promptTokens": 0,
+      "totalTokens": 0,
+    },
+  },
+]
+`;
+
+exports[`enrichment ledger rows (characterization) > vision, OpenRouter: the provider's own cost 1`] = `
+[
+  {
+    "costBasis": "provider",
+    "meta": {
+      "assetId": "asset-img",
+      "model": "Qwen/Qwen3-VL-32B-Instruct",
+      "provider": "openrouter",
+      "taskKey": "enrich_image",
+    },
+    "providerCostUsd": 0.0031,
+    "resourceSubtype": "Qwen/Qwen3-VL-32B-Instruct",
+    "resourceType": "llm.background",
+    "sourceRef": {
+      "assetId": "asset-img",
+      "backgroundTaskId": "task-1",
+      "conversationId": "conv-1",
+      "messageId": "msg-1",
+    },
+    "totalEur": 0.003594,
+    "units": {
+      "completionTokens": 120,
+      "promptTokens": 500,
+      "totalTokens": 620,
+    },
+  },
+]
+`;
+
+exports[`enrichment ledger rows (characterization) > vision, SiliconFlow: the usage and the price table 1`] = `
+[
+  {
+    "costBasis": "price-table",
+    "meta": {
+      "assetId": "asset-img",
+      "model": "Qwen/Qwen3-VL-32B-Instruct",
+      "provider": "siliconflow",
+      "taskKey": "enrich_image",
+    },
+    "providerCostUsd": 0.000172,
+    "resourceSubtype": "Qwen/Qwen3-VL-32B-Instruct",
+    "resourceType": "llm.background",
+    "sourceRef": {
+      "assetId": "asset-img",
+      "backgroundTaskId": "task-1",
+      "conversationId": "conv-1",
+      "messageId": "msg-1",
+    },
+    "totalEur": 0.000199,
+    "units": {
+      "completionTokens": 120,
+      "promptTokens": 500,
+      "totalTokens": 620,
+    },
+  },
+]
+`;
+
+exports[`enrichment ledger rows (characterization) > vision, no usage reported: a zero-token row (price table) 1`] = `
+[
+  {
+    "costBasis": "price-table",
+    "meta": {
+      "assetId": "asset-img",
+      "model": "Qwen/Qwen3-VL-32B-Instruct",
+      "provider": "siliconflow",
+      "taskKey": "enrich_image",
+    },
+    "providerCostUsd": 0,
+    "resourceSubtype": "Qwen/Qwen3-VL-32B-Instruct",
+    "resourceType": "llm.background",
+    "sourceRef": {
+      "assetId": "asset-img",
+      "backgroundTaskId": "task-1",
+      "conversationId": "conv-1",
+      "messageId": "msg-1",
+    },
+    "totalEur": 0,
+    "units": {
+      "completionTokens": 0,
+      "promptTokens": 0,
+      "totalTokens": 0,
+    },
+  },
+]
+`;
