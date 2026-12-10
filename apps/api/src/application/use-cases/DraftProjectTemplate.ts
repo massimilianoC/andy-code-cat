@@ -10,8 +10,8 @@ import type { CostEstimate } from "../../domain/entities/Conversation";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { resolveProviderAuthHeader } from "../llm/providerAuth";
 import { env } from "../../config";
-import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
-import { llmCallCost } from "../cost/resolveLlmCallCost";
+import { costEstimateOf } from "../cost/CostTransactionService";
+import { providerGateway, type PricedAttempt } from "../billing/ProviderGateway";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 
 const TASK_KEY = "draft_template_model";
@@ -31,17 +31,6 @@ export interface DraftProjectTemplateResult {
     costEstimate?: CostEstimate;
     durationMs: number;
     rawResponse?: string;
-}
-
-function estimateTokens(messages: Array<{ content: string }>, outputText: string): DraftTemplateUsage {
-    const promptChars = messages.reduce((acc, msg) => acc + msg.content.length, 0);
-    const promptTokens = Math.max(1, Math.round(promptChars / 4));
-    const completionTokens = Math.max(1, Math.round(outputText.length / 4));
-    return {
-        promptTokens,
-        completionTokens,
-        totalTokens: promptTokens + completionTokens,
-    };
 }
 
 function stripCodeFences(text: string): string {
@@ -175,56 +164,62 @@ export class DraftProjectTemplate {
         };
 
         let payload: Record<string, any>;
+        let priced: PricedAttempt;
         try {
-            const response = await fetch(endpoint, {
-                method: "POST",
+            // One attempt on the cost ledger, whatever its end (C0): the gateway writes the row before
+            // this use case hears the result, paid or not, parsed or not. A network error is rethrown
+            // as it is, its row (failed, EUR 0) already written.
+            const call = await providerGateway().callJson({
+                userId: input.userId,
+                projectId: INTERNAL_PROJECT_ID,
+                resourceType: ResourceType.LLM_TEMPLATE_DRAFT,
+                resourceSubtype: modelId,
+                provider: providerCatalog.provider,
+                model: modelId,
+                sourceRef: pendingLogId ? { promptExecutionLogId: pendingLogId } : {},
+                meta: {
+                    taskKey: TASK_KEY,
+                    provider: providerCatalog.provider,
+                    model: modelId,
+                    category: input.category,
+                },
+            }, {
+                endpoint,
                 headers: {
                     "Content-Type": "application/json",
                     ...(authHeader ? { Authorization: authHeader } : {}),
                 },
-                body: JSON.stringify(buildChatCompletionRequestBody({
+                body: buildChatCompletionRequestBody({
                     provider: providerCatalog.provider,
                     model: modelId,
                     maxTokens: Math.min(taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
                     temperature: taskSettings.temperature,
                     messages,
-                })),
+                }),
+            }, {
+                pricing: { kind: "chat", usageFallback: { kind: "estimate", messages } },
             });
-            payload = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(`Template drafting provider error ${response.status}`);
+            payload = call.json ?? {};
+            if (!call.ok) {
+                throw new Error(`Template drafting provider error ${call.status}`);
             }
+            priced = call.priced;
         } catch (error) {
             await failJournal(error instanceof Error ? error.message : "Template drafting call failed");
             throw error;
         }
 
         const rawResponse = String(payload?.choices?.[0]?.message?.content ?? "").trim();
-        const usage = payload?.usage
-            ? {
-                promptTokens: Number(payload.usage.prompt_tokens ?? 0),
-                completionTokens: Number(payload.usage.completion_tokens ?? 0),
-                totalTokens: Number(payload.usage.total_tokens ?? 0),
-            }
-            : estimateTokens(messages, rawResponse);
+        const units = priced.input.units ?? {};
+        const usage: DraftTemplateUsage = {
+            promptTokens: units.promptTokens ?? 0,
+            completionTokens: units.completionTokens ?? 0,
+            totalTokens: units.totalTokens ?? 0,
+        };
 
+        // TODO(C0 T): the lifetime token counter is retired when the ledger is the one counter.
         this.userRepository.incrementTokensConsumed(input.userId, usage.totalTokens).catch(() => undefined);
 
-        // Cost ledger: the provider answered, so the call is paid for whether or not the draft parses.
-        const priced = CostTransactionService.instance.record({
-            userId: input.userId,
-            projectId: INTERNAL_PROJECT_ID,
-            resourceType: ResourceType.LLM_TEMPLATE_DRAFT,
-            resourceSubtype: modelId,
-            ...llmCallCost({ provider: providerCatalog.provider, modelId, providerUsage: payload?.usage, usage }),
-            sourceRef: pendingLogId ? { promptExecutionLogId: pendingLogId } : {},
-            meta: {
-                taskKey: TASK_KEY,
-                provider: providerCatalog.provider,
-                model: modelId,
-                category: input.category,
-            },
-        });
         const costEstimate = costEstimateOf(priced);
 
         let draft: Partial<ProjectPreset>;

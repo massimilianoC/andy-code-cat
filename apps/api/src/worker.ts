@@ -24,6 +24,7 @@ import { CostTransactionService } from "./application/cost/CostTransactionServic
 import { composeEmailDrainer } from "./composition/composeEmail";
 import { MongoWorkerHeartbeat } from "./infra/repositories/MongoWorkerHeartbeat";
 import { composeCostStatementCloser } from "./composition/composeCostStatements";
+import { composeProviderGateway, startOutboxTimer, SPOOL_DRAIN_WORKER_MS } from "./composition/composeProviderGateway";
 import { MongoCostMonthlyStatementRepository } from "./infra/repositories/MongoCostMonthlyStatementRepository";
 
 installProcessSafetyNet("background-worker");
@@ -109,12 +110,22 @@ async function main(): Promise<void> {
     closeStatements();
     const statementTimer = setInterval(closeStatements, COST_STATEMENT_CLOSE_MS);
 
+    // Provider gateway outbox: orphaned attempt markers get their interrupted row, the spool is replayed.
+    const providerGateway = composeProviderGateway();
+    const outboxTick = async () => {
+        const report = await providerGateway.reconciler.run();
+        const replayed = await providerGateway.drain();
+        if (report.interrupted > 0 || report.failed > 0 || replayed > 0) console.log("[provider-outbox] tick", { ...report, replayed });
+    };
+    const outboxTimer = startOutboxTimer("provider-outbox", SPOOL_DRAIN_WORKER_MS, outboxTick);
+
     let shuttingDown = false;
     const shutdown = async (signal: string) => {
         if (shuttingDown) return;
         shuttingDown = true;
         if (emailTimer) clearInterval(emailTimer);
         clearInterval(statementTimer);
+        clearInterval(outboxTimer);
         console.log(`[background-worker] ${signal}: stopping, releasing ${worker.activeRunIds.length} run(s)`);
         await worker.stop(SHUTDOWN_GRACE_MS);
         const db = await getDb();

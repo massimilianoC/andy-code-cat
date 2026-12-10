@@ -273,9 +273,10 @@ describe("Cost ledger as the single source of truth — every reader agrees", ()
 
         const ledgerRows = new MongoCostTransactionRepository();
         const costLedger = { flush: () => CostTransactionService.instance.flush(), sumCost: ledgerRows.sumCost.bind(ledgerRows) };
-        const priced = CostTransactionService.instance.record({
+        const priced = CostTransactionService.instance.price({
             userId, projectId, resourceType: ResourceType.LLM_CHAT, providerCostUsd: 0.1, units: { totalTokens: 10 },
         });
+        await CostTransactionService.instance.recordAsync(priced);
         const vibe = new VibeBackgroundRunSteps({ costLedger } as never);
         const measured = await vibe.measureCostEur({ run: { id: RUN_ID, projectId, userId } as never, workerId: "w-1", signal: new AbortController().signal });
         expect(measured).toBeCloseTo(ledgerTotal + priced.totalEur, 6);

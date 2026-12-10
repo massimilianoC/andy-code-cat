@@ -11,6 +11,7 @@
  * the order, the persistence of every transition, the cost ceiling and how a run ends.
  */
 import type { BackgroundRun, BackgroundRunOutputs, BackgroundRunStep } from "../../domain/entities/BackgroundRun";
+import { runWithSpendBudget, type SpendBudget } from "../cost/spendBudget";
 import { isTerminalStatus, statusAfter, stepToRun } from "../../domain/entities/BackgroundRun";
 import type { BackgroundRunRepository } from "../../domain/repositories/BackgroundRunRepository";
 import type { CostScope } from "../../domain/repositories/ICostTransactionRepository";
@@ -105,6 +106,14 @@ function describe(error: unknown): { code: string; message: string; details?: Re
     return { code, message: message.slice(0, 500), ...(details ? { details } : {}) };
 }
 
+/** The one error of the cost ceiling: raised after a step that crossed it, or when a call was stopped mid-stream at it. */
+function costCeilingError(costEur: number, maxCostEur: number): BackgroundRunStepError {
+    return new BackgroundRunStepError(
+        "BACKGROUND_RUN_COST_CEILING",
+        `The run has cost €${costEur.toFixed(4)}, above its ceiling of €${maxCostEur.toFixed(2)}; it is stopped.`,
+    );
+}
+
 export class BackgroundRunEngine {
     constructor(
         private readonly repository: BackgroundRunRepository,
@@ -144,9 +153,28 @@ export class BackgroundRunEngine {
                     detail: run.status === step ? `resumed (attempt ${run.attempts})` : undefined,
                 });
 
-                const outputs = await this.steps.execute(step, { run, workerId, signal });
+                // What the step may still spend: the ceiling minus what the run already cost (the figure
+                // the after-step check reads). The provider gateway stops a generation that would cross
+                // it, mid-stream, so one long call cannot overshoot by its whole cost.
+                // The run's recorded cost is what the last completed step measured; a run picked up again
+                // (attempts > 1) may have paid for a call of the attempt that died, so it is measured afresh.
+                const spentSoFar = run.attempts > 1
+                    ? await this.steps.measureCostEur({ run, workerId, signal })
+                    : run.costEur;
+                const budget: SpendBudget = { remainingEur: maxCostEur - spentSoFar };
+                let outputs: Partial<BackgroundRunOutputs>;
+                try {
+                    outputs = await runWithSpendBudget(budget, () => this.steps.execute(step, { run, workerId, signal }));
+                } catch (error) {
+                    // A generation stopped at the ceiling surfaces as an interrupted one: say what it was.
+                    if (budget.exhausted && !(error instanceof RunInterrupt) && !signal.aborted) {
+                        throw costCeilingError(await this.steps.measureCostEur({ run, workerId, signal }), maxCostEur);
+                    }
+                    throw error;
+                }
                 this.throwIfInterrupted(signal);
                 const costEur = await this.steps.measureCostEur({ run, workerId, signal });
+                if (budget.exhausted) throw costCeilingError(costEur, maxCostEur);
 
                 run = await this.write(run.id, workerId, {
                     status: statusAfter(step, run.kind),
@@ -159,10 +187,7 @@ export class BackgroundRunEngine {
                 });
 
                 if (costEur > maxCostEur && !isTerminalStatus(run.status)) {
-                    throw new BackgroundRunStepError(
-                        "BACKGROUND_RUN_COST_CEILING",
-                        `The run has cost €${costEur.toFixed(4)}, above its ceiling of €${maxCostEur.toFixed(2)}; it is stopped.`,
-                    );
+                    throw costCeilingError(costEur, maxCostEur);
                 }
             }
             await this.finished(run);

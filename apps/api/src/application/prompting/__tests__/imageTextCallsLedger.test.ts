@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LlmProviderCatalog } from "../../../domain/entities/LlmCatalog";
 
 // config.ts validates process.env on import: set the minimum before any module loads.
@@ -8,19 +8,7 @@ vi.hoisted(() => {
     process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret-min-32-chars-!!xyz";
 });
 
-const recorded = vi.hoisted(() => [] as Array<Record<string, unknown>>);
-vi.mock("../../cost/CostTransactionService", () => ({
-    CostTransactionService: {
-        instance: {
-            record: vi.fn((input: Record<string, unknown>) => {
-                recorded.push(input);
-                return { input, costBasis: "provider", totalEur: 0.0123, providerCostUsd: input.providerCostUsd };
-            }),
-        },
-    },
-    costEstimateOf: vi.fn((priced: { totalEur: number }) => ({ currency: "EUR", amount: priced.totalEur, source: "provider" })),
-}));
-
+import { testLedger } from "../../../testing/providerGatewaySetup";
 import { SuggestProjectImageIdea } from "../SuggestProjectImageIdea";
 import { OptimizeImagePrompt } from "../OptimizeImagePrompt";
 
@@ -66,10 +54,6 @@ function journal() {
     };
 }
 
-beforeEach(() => {
-    recorded.length = 0;
-});
-
 afterEach(() => {
     vi.unstubAllGlobals();
 });
@@ -94,24 +78,25 @@ describe("image-flow text calls on the ledger", () => {
             projectId: "p1", userId: "u1", productKey: "default", packet, usedMoodboard: true, usedUserProfile: false,
         });
 
-        expect(recorded).toHaveLength(1);
-        expect(recorded[0]).toMatchObject({
+        expect(testLedger.rows).toHaveLength(1);
+        const row = testLedger.rows[0]!;
+        expect(row.input).toMatchObject({
             userId: "u1",
             projectId: "p1",
             resourceType: "image.suggest",
-            providerCostUsd: 0.0004,
-            providerCostSource: "provider",
             units: { promptTokens: 100, completionTokens: 20, totalTokens: 120 },
             sourceRef: { promptExecutionLogId: "log-7" },
         });
+        expect(row.providerCostUsd).toBe(0.0004);
+        expect(row.costBasis).toBe("provider");
         // Journalled before dispatch, completed after, never a post-call `create`.
         expect(j.order).toEqual(["createPending", "fetch", "complete"]);
         expect(j.complete).toHaveBeenCalledWith("log-7", expect.objectContaining({
             status: "succeeded",
-            costEstimate: expect.objectContaining({ amount: 0.0123 }),
+            costEstimate: expect.objectContaining({ amount: testLedger.rows[0]!.totalEur }),
         }));
         // The figure the caller gets is the ledger's.
-        expect(result.costEstimate?.amount).toBe(0.0123);
+        expect(result.costEstimate?.amount).toBe(testLedger.rows[0]!.totalEur);
     });
 
     it("the image-prompt optimisation journals before dispatch and records its row at the provider's cost", async () => {
@@ -133,12 +118,12 @@ describe("image-flow text calls on the ledger", () => {
             projectId: "p1", userId: "u1", productKey: "default", rawPrompt: "a cat", packet, usedMoodboard: false, usedUserProfile: false,
         });
 
-        expect(recorded).toHaveLength(1);
-        expect(recorded[0]).toMatchObject({
+        expect(testLedger.rows).toHaveLength(1);
+        expect(testLedger.rows[0]!.input).toMatchObject({
             resourceType: "image.prompt_opt",
-            providerCostUsd: 0.0002,
             sourceRef: { promptExecutionLogId: "log-7" },
         });
+        expect(testLedger.rows[0]!.providerCostUsd).toBe(0.0002);
         expect(j.order).toEqual(["createPending", "fetch", "complete"]);
         expect(j.create).not.toHaveBeenCalled();
     });

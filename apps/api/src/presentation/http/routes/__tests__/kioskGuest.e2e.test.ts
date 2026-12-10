@@ -45,7 +45,7 @@ vi.mock("../../../../composition/composeVibeEntryStages", async (importOriginal)
         composeVibePrefillStage: () => ({
             async execute(input: { userId: string; projectId: string; prompt: string; variant?: string }) {
                 prefill.calls.push(input);
-                CostTransactionService.instance.record({ userId: input.userId, projectId: input.projectId, resourceType: ResourceType.LLM_BACKGROUND, providerCostUsd: 0.02 });
+                await CostTransactionService.instance.recordAsync({ userId: input.userId, projectId: input.projectId, resourceType: ResourceType.LLM_BACKGROUND, providerCostUsd: 0.02 });
                 if (prefill.mode === "skip") return { result: { skipped: true, draft: { businessName: "", projectSummary: "" } } };
                 return { result: { skipped: false, draft: { businessName: "Gatto Spaziale", projectSummary: "Un gatto salta tra i pianeti." } } };
             },

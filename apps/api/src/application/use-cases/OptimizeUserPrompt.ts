@@ -13,7 +13,6 @@ import type { IFileStorage } from "../../infra/storage/IFileStorage";
 import type { CostEstimate } from "../../domain/entities/Conversation";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { resolveProviderAuthHeader } from "../llm/providerAuth";
-import { llmCallCost } from "../cost/resolveLlmCallCost";
 import { env } from "../../config";
 import { buildOptimizeUserPromptRequest } from "../prompting/optimizeUserPromptInstruction";
 import { buildProjectKnowledgeLayer } from "../llm/systemPromptLayers";
@@ -24,7 +23,8 @@ import {
     resolvePromptTaskSettingFromConfig,
     type PromptTaskSetting,
 } from "../../domain/entities/PlatformConfig";
-import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
+import { costEstimateOf } from "../cost/CostTransactionService";
+import { providerGateway, type PricedAttempt, type ProviderCallContext } from "../billing/ProviderGateway";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import { resolveModelSelection, type ResolveModelSelectionInput } from "../llm/modelSelection";
 import { observeModelSelectionShadow } from "../llm/modelSelectionShadow";
@@ -221,9 +221,35 @@ export class OptimizeUserPrompt {
         };
     }
 
+    /** The provider call as one attempt on the cost ledger (C0): the gateway writes its row, whatever its end. */
+    private ledgerContext(
+        request: { projectId: string; userId: string; conversationId?: string; sessionId?: string },
+        context: PreparedExecutionContext,
+        pendingLogId: string | null,
+    ): ProviderCallContext {
+        return {
+            userId: request.userId,
+            projectId: request.projectId,
+            resourceType: ResourceType.LLM_PROMPT_OPT,
+            resourceSubtype: context.modelId,
+            provider: context.providerCatalog.provider,
+            model: context.modelId,
+            sourceRef: {
+                conversationId: request.conversationId,
+                sessionId: request.sessionId,
+                ...(pendingLogId ? { promptExecutionLogId: pendingLogId } : {}),
+            },
+            meta: {
+                taskKey: context.effectiveTaskKey,
+                provider: context.providerCatalog.provider,
+                model: context.modelId,
+            },
+        };
+    }
+
     /**
-     * The provider answered: one ledger row, priced once, and the journal completed with the same
-     * figure. Returns the result carrying that figure.
+     * The provider answered: its attempt row is on the ledger (the gateway wrote it) and the
+     * journal is completed with the same figure. Returns the result carrying that figure.
      */
     private async persistSuccess(input: {
         request: {
@@ -235,36 +261,16 @@ export class OptimizeUserPrompt {
         };
         context: PreparedExecutionContext;
         result: OptimizePromptResponse;
-        providerUsage?: unknown;
+        priced: PricedAttempt;
         pendingLogId: string | null;
     }): Promise<OptimizePromptResponse> {
         const { request, context, pendingLogId } = input;
         const usage = input.result.usage ?? { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+        // TODO(C0 T): goes when slice T moves the lifetime token counter onto the ledger.
         this.userRepository.incrementTokensConsumed(request.userId, usage.totalTokens).catch(() => { });
 
-        const priced = CostTransactionService.instance.record({
-            userId: request.userId,
-            projectId: request.projectId,
-            resourceType: ResourceType.LLM_PROMPT_OPT,
-            resourceSubtype: input.result.model,
-            ...llmCallCost({
-                provider: context.providerCatalog.provider,
-                modelId: context.modelId,
-                providerUsage: input.providerUsage,
-                usage,
-            }),
-            sourceRef: {
-                conversationId: request.conversationId,
-                sessionId: request.sessionId,
-                ...(pendingLogId ? { promptExecutionLogId: pendingLogId } : {}),
-            },
-            meta: {
-                taskKey: context.effectiveTaskKey,
-                provider: input.result.provider,
-                model: input.result.model,
-            },
-        });
-        const result: OptimizePromptResponse = { ...input.result, costEstimate: costEstimateOf(priced) };
+        // The ledger row is the gateway's, already written; the journal shows the same figure.
+        const result: OptimizePromptResponse = { ...input.result, costEstimate: costEstimateOf(input.priced) };
 
         if (pendingLogId) {
             await this.promptExecutionLogRepository.complete(pendingLogId, {
@@ -624,24 +630,27 @@ export class OptimizeUserPrompt {
 
             preparedContext = prepared.context;
             pendingLogId = await this.openJournal(input, preparedContext);
-            const response = await fetch(`${preparedContext.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`, {
-                method: "POST",
+            // A network error is rethrown as it is, its row (failed, €0) already written.
+            const call = await providerGateway().callJson(this.ledgerContext(input, preparedContext, pendingLogId), {
+                endpoint: `${preparedContext.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`,
                 headers: {
                     "Content-Type": "application/json",
                     ...(preparedContext.authHeader ? { Authorization: preparedContext.authHeader } : {}),
                 },
-                body: JSON.stringify(buildChatCompletionRequestBody({
+                body: buildChatCompletionRequestBody({
                     provider: preparedContext.providerCatalog.provider,
                     model: preparedContext.modelId,
                     maxTokens: Math.min(preparedContext.taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
                     temperature: preparedContext.taskSettings.temperature,
                     messages: preparedContext.messages,
-                })),
+                }),
+            }, {
+                pricing: { kind: "chat", usageFallback: { kind: "estimate", messages: preparedContext.messages } },
             });
 
-            const payload = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(`Prompt optimizer provider error ${response.status}`);
+            const payload = call.json ?? {};
+            if (!call.ok) {
+                throw new Error(`Prompt optimizer provider error ${call.status}`);
             }
 
             const optimizerMessage = payload?.choices?.[0]?.message;
@@ -672,7 +681,7 @@ export class OptimizeUserPrompt {
                 usage,
             });
 
-            return await this.persistSuccess({ request: input, context: preparedContext, result, providerUsage: payload?.usage, pendingLogId });
+            return await this.persistSuccess({ request: input, context: preparedContext, result, priced: call.priced, pendingLogId });
         } catch (error) {
             await this.persistFailureLog({
                 request: { ...input, ...extractLockedModelFields(error) },
@@ -716,101 +725,48 @@ export class OptimizeUserPrompt {
 
             preparedContext = prepared.context;
             pendingLogId = await this.openJournal(input, preparedContext);
-            const response = await fetch(`${preparedContext.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`, {
-                method: "POST",
+            // Read through the gateway's one stream parser. A network error before the response is
+            // rethrown as it is, its row (failed, €0) already written.
+            const streamed = await providerGateway().callStream(this.ledgerContext(input, preparedContext, pendingLogId), {
+                endpoint: `${preparedContext.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`,
                 headers: {
                     "Content-Type": "application/json",
                     ...(preparedContext.authHeader ? { Authorization: preparedContext.authHeader } : {}),
                 },
-                body: JSON.stringify(buildChatCompletionRequestBody({
+                body: buildChatCompletionRequestBody({
                     provider: preparedContext.providerCatalog.provider,
                     model: preparedContext.modelId,
                     stream: true,
                     maxTokens: Math.min(preparedContext.taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
                     temperature: preparedContext.taskSettings.temperature,
                     messages: preparedContext.messages,
-                })),
+                }),
+            }, {
+                thinking: (chunk) => handlers?.onThinking?.(chunk),
+                answer: (chunk) => handlers?.onAnswer?.(chunk),
+            }, {
+                usageFallback: { kind: "estimate", messages: preparedContext.messages },
             });
 
-            if (!response.ok || !response.body) {
-                throw new Error(`Prompt optimizer provider error ${response.status}`);
+            switch (streamed.kind) {
+                case "http-error":
+                    throw new Error(`Prompt optimizer provider error ${streamed.status}`);
+                case "read-error":
+                    // Its row (interrupted, priced on the partial reply) is already written.
+                    throw streamed.error;
+                case "aborted-before-response":
+                case "stopped":
+                    // No abort signal and no stop flag are passed, so neither can happen here
+                    // (client-disconnect abort is C2).
+                    throw new Error("Prompt optimizer stream ended before completion");
+                case "completed":
+                    break;
             }
 
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = "";
-            let rawReply = "";
-            let reasoningReply = "";
-            let finishReason: string | undefined;
-            let usage: OptimizerUsage | undefined;
-            let providerUsage: unknown;
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split("\n");
-                buffer = lines.pop() ?? "";
-
-                for (const line of lines) {
-                    const trimmed = line.trim();
-                    if (!trimmed.startsWith("data:")) continue;
-
-                    const data = trimmed.slice(5).trim();
-                    if (!data || data === "[DONE]") continue;
-
-                    try {
-                        const payload = JSON.parse(data) as {
-                            choices?: Array<{
-                                delta?: {
-                                    content?: string;
-                                    reasoning_content?: string;
-                                    reasoning?: string;
-                                    thinking?: string;
-                                };
-                                finish_reason?: string | null;
-                            }>;
-                            usage?: {
-                                prompt_tokens?: number;
-                                completion_tokens?: number;
-                                total_tokens?: number;
-                                cost?: number | string;
-                            };
-                        };
-
-                        const delta = payload.choices?.[0]?.delta;
-                        const thinking = delta?.reasoning_content ?? delta?.reasoning ?? delta?.thinking;
-                        const content = delta?.content;
-
-                        if (thinking) {
-                            reasoningReply += String(thinking);
-                            handlers?.onThinking?.(String(thinking));
-                        }
-
-                        if (content) {
-                            rawReply += String(content);
-                            handlers?.onAnswer?.(String(content));
-                        }
-
-                        const fr = payload.choices?.[0]?.finish_reason;
-                        if (fr) {
-                            finishReason = String(fr);
-                        }
-
-                        if (payload.usage) {
-                            usage = {
-                                promptTokens: Number(payload.usage.prompt_tokens ?? 0),
-                                completionTokens: Number(payload.usage.completion_tokens ?? 0),
-                                totalTokens: Number(payload.usage.total_tokens ?? 0),
-                            };
-                            providerUsage = payload.usage;
-                        }
-                    } catch {
-                        // Ignore malformed chunk.
-                    }
-                }
-            }
+            const rawReply = streamed.content;
+            const reasoningReply = streamed.thinking;
+            const finishReason = streamed.finishReason;
+            const usage = streamed.usage;
 
             const resolvedStreamText = resolveOptimizedText(rawReply, reasoningReply, input.rawPrompt);
             const streamFinishReason = finishReason ?? "stop";
@@ -827,7 +783,7 @@ export class OptimizeUserPrompt {
                 usage,
             });
 
-            return await this.persistSuccess({ request: input, context: preparedContext, result, providerUsage, pendingLogId });
+            return await this.persistSuccess({ request: input, context: preparedContext, result, priced: streamed.priced, pendingLogId });
         } catch (error) {
             await this.persistFailureLog({
                 request: { ...input, ...extractLockedModelFields(error) },

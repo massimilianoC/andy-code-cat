@@ -8,11 +8,7 @@ vi.hoisted(() => {
     process.env.JWT_REFRESH_SECRET ??= "test-refresh-secret-min-32-chars-!!xyz";
 });
 
-vi.mock("../../cost/CostTransactionService", () => ({
-    CostTransactionService: { instance: { record: vi.fn(() => ({ totalEur: 0 })) } },
-    costEstimateOf: vi.fn(() => ({ currency: "EUR", amount: 0, source: "flat-rate" })),
-}));
-
+import { testLedger } from "../../../testing/providerGatewaySetup";
 import { OptimizeImagePrompt } from "../OptimizeImagePrompt";
 
 /**
@@ -111,6 +107,8 @@ describe("OptimizeImagePrompt model selection", () => {
 
         expect(dispatched).toEqual(["vendor/dialogue-default"]);
         expect(result.model).toBe("vendor/dialogue-default");
+        // The one ledger row names the model that was really dispatched.
+        expect(testLedger.rows.map((row) => row.input.resourceSubtype)).toEqual(["vendor/dialogue-default"]);
     });
 
     it("honours a requested model that is active", async () => {

@@ -474,6 +474,38 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   kinds; owner decisions pending (§12). Market references: white-label trade-show game vendors (Interacty,
   Peek & Poke, Made for Arcade, BeeLiked) and the Rive/Blynk airport kiosk case.
 
+- **Owner decisions of 2026-12-10 (credits, payments, addresses, account).**
+  - **Payments:** delegated to WooCommerce, its plugins and the TassoPay plugin; the open-source app
+    ships only the store connector (C3). Paid credit does not expire for now (an installation
+    parameter, default 100 years, keeps the control); no refunds (the credit is a service credit; the
+    lawyer confirms the EU withdrawal-right handling); no subscriptions and no auto-recharge for now;
+    EU sales only; the free plan stays €1 one-time. Records: [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md)
+    §10.9 (D4–D11) and [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md).
+  - **Order of work:** Account Hub AH0 + AH1 next, as a prerequisite for costing and paid accounts
+    ([ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md) §9).
+  - **Addresses:** multi-domain stays postponed; only the per-installation switch (nickname + folders,
+    or a third level per project). TODO: a registry of paid entitlements, for example a dedicated
+    third-level label sold as a WooCommerce product, granted as a quota of N labels by `order.paid` and
+    consumed one per project ([SITE_ADDRESS_TIERS.md](../specs/SITE_ADDRESS_TIERS.md) §4b).
+  - **Brand inside games and the style card** stay TODO: the style card is not started, it needs the
+    account → project inheritance walk (AH2), and no new prompt paths until the single pipeline
+    ([STYLE_CARD_AND_BRAND_ASSETS.md](../specs/STYLE_CARD_AND_BRAND_ASSETS.md), [KIOSK_MODE.md](../specs/KIOSK_MODE.md) step D).
+- TODO (owner 2026-12-10): **switch e-mail verification on at sign-up in production.** The code is
+  ready (SP1, `PlatformConfig.emailVerificationRequired`, [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md)
+  §2.6). Activation steps: (1) the operator provides a mailbox and SMTP credentials; (2) set
+  `MAIL_TRANSPORT=smtp` and the mail variables on the production stack, and send a test mail;
+  (3) check that `AUTH_BYPASS_EMAIL_VERIFICATION` is not `true`; (4) turn `emailVerificationRequired` on in the
+  superadmin settings; (5) check the sign-up, resend and password-reset flows on staging first, then in
+  production. Existing unverified accounts can then verify themselves from the sign-in page.
+- TODO (owner 2026-12-10): **password policy aligned with the sibling product**: minimum 12 characters
+  and a bundled list of common passwords. **Today:** registration, password change and reset enforce
+  `strongPasswordSchema` (`packages/contracts/src/auth.ts`): 12 to 128 characters with at least one
+  lowercase, one uppercase, one digit and one symbol; there is no common-passwords check. Login
+  accepts 8 or more characters (so older accounts can still sign in), and the superadmin
+  create-user form (`adminCreateUserSchema`) accepts 8 or more. To do: add the bundled common-passwords
+  list (and decide whether to keep the character-class rules), apply the same check to the admin
+  create-user form, keep `CURRENT_PASSWORD_POLICY_VERSION` coherent.
+
 ## Future Candidate Backlog
 
 ### Async Project Orchestration & Resumable Generation

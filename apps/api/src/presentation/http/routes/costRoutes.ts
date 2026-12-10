@@ -6,7 +6,8 @@
  *   GET  /v1/projects/:projectId/cost/transactions → paginated ledger for the project
  *   GET  /v1/users/me/cost                         → authenticated user cost summary
  *   GET  /v1/admin/cost/dashboard                  → platform-wide dashboard (superadmin)
- *   GET  /v1/admin/cost/transactions               → all transactions (superadmin, filterable)
+ *   GET  /v1/admin/cost/transactions               → all transactions (superadmin, filterable;
+ *                                                    the only list with the €0 none/unknown attempt rows)
  *   PATCH /v1/admin/cost/rates                     → update PlatformConfig.costRates (superadmin)
  */
 
@@ -21,6 +22,10 @@ import { MongoProjectRepository } from "../../../infra/repositories/MongoProject
 import { MongoCostTransactionRepository } from "../../../infra/repositories/MongoCostTransactionRepository";
 import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
 import { CostTransactionService } from "../../../application/cost/CostTransactionService";
+import type { AttemptOutcome, CostBasis } from "../../../domain/entities/CostTransaction";
+
+const ATTEMPT_OUTCOMES: readonly AttemptOutcome[] = ["succeeded", "failed", "interrupted", "rejected"];
+const COST_BASES: readonly CostBasis[] = ["provider", "price-table", "estimate", "unknown", "none"];
 
 export function createCostRoutes(): Router {
     const router = Router();
@@ -149,6 +154,9 @@ export function createCostRoutes(): Router {
                     projectId: typeof req.query.projectId === "string" ? req.query.projectId : undefined,
                     resourceType: typeof req.query.resourceType === "string" ? req.query.resourceType : undefined,
                     status: req.query.status === "voided" ? "voided" : req.query.status === "settled" ? "settled" : undefined,
+                    // Every row, billable or not: these two narrow to the attempts (C0).
+                    outcome: ATTEMPT_OUTCOMES.find((value) => value === req.query.outcome),
+                    costBasis: COST_BASES.find((value) => value === req.query.costBasis),
                     fromDate: fromParam && !isNaN(fromParam.getTime()) ? fromParam : undefined,
                     toDate: toParam && !isNaN(toParam.getTime()) ? toParam : undefined,
                 },

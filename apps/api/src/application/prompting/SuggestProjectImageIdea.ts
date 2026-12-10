@@ -8,8 +8,8 @@ import type { GetLlmCatalog } from "../use-cases/GetLlmCatalog";
 import { resolveComposerCascade } from "../llm/catalogModels";
 import { buildContextAwareImagePrompt, type ImagePromptContextPacket } from "./buildImagePromptContext";
 import { buildSuggestImageIdeaRequest } from "./buildSuggestImageIdeaInstruction";
-import { llmCallCost } from "../cost/resolveLlmCallCost";
-import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
+import { costEstimateOf } from "../cost/CostTransactionService";
+import { providerGateway } from "../billing/ProviderGateway";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import { resolveProviderAuthHeader } from "../llm/providerAuth";
 
@@ -32,17 +32,6 @@ export interface SuggestProjectImageIdeaResult {
     skipped: boolean;
     usage?: SuggestionUsage;
     costEstimate?: CostEstimate;
-}
-
-function estimateTokens(input: { messages: Array<{ content: string }>; outputText: string }): SuggestionUsage {
-    const promptChars = input.messages.reduce((acc, msg) => acc + msg.content.length, 0);
-    const promptTokens = Math.max(1, Math.round(promptChars / 4));
-    const completionTokens = Math.max(1, Math.round(input.outputText.length / 4));
-    return {
-        promptTokens,
-        completionTokens,
-        totalTokens: promptTokens + completionTokens,
-    };
 }
 
 function buildFallbackSuggestion(packet: ImagePromptContextPacket, rawPrompt?: string): { suggestion: string; suggestedPrompt: string } {
@@ -205,52 +194,55 @@ export class SuggestProjectImageIdea {
                 contextMeta,
             }).then((log) => log.id).catch(() => null);
 
-            const response = await fetch(endpoint, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(authHeader ? { Authorization: authHeader } : {}),
-                },
-                body: JSON.stringify(buildChatCompletionRequestBody({
-                    provider: providerCatalog.provider,
-                    model: modelId,
-                    maxTokens: Math.min(taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
-                    temperature: taskSettings.temperature,
-                    messages: [...messages],
-                })),
-            });
-
-            const payload = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(`Suggest image provider error ${response.status}`);
-            }
-
-            const rawContent = String(payload?.choices?.[0]?.message?.content ?? "").trim();
-            const parsed = parseSuggestionPayload(rawContent);
-            const suggestion = parsed.suggestion || fallback.suggestion;
-            const suggestedPrompt = parsed.prompt || fallback.suggestedPrompt;
-            const usage = payload?.usage
-                ? {
-                    promptTokens: Number(payload.usage.prompt_tokens ?? 0),
-                    completionTokens: Number(payload.usage.completion_tokens ?? 0),
-                    totalTokens: Number(payload.usage.total_tokens ?? 0),
-                }
-                : estimateTokens({ messages: [...messages], outputText: rawContent || suggestion });
-
-            // ── Cost ledger: the call was paid for; this flow used to write no row at all ──
-            const priced = CostTransactionService.instance.record({
+            // One attempt on the cost ledger, whatever its end (C0): the gateway writes the row before
+            // this use case hears the result; a network error is rethrown and degrades to the fallback.
+            const call = await providerGateway().callJson({
                 userId: input.userId,
                 projectId: input.projectId,
                 resourceType: ResourceType.IMAGE_SUGGEST,
                 resourceSubtype: modelId,
-                ...llmCallCost({ provider: providerCatalog.provider, modelId, providerUsage: payload?.usage, usage }),
+                provider: providerCatalog.provider,
+                model: modelId,
                 sourceRef: pendingLogId ? { promptExecutionLogId: pendingLogId } : {},
                 meta: {
                     taskKey: TASK_KEY,
                     provider: providerCatalog.provider,
                     model: modelId,
                 },
+            }, {
+                endpoint,
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(authHeader ? { Authorization: authHeader } : {}),
+                },
+                body: buildChatCompletionRequestBody({
+                    provider: providerCatalog.provider,
+                    model: modelId,
+                    maxTokens: Math.min(taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
+                    temperature: taskSettings.temperature,
+                    messages: [...messages],
+                }),
+            }, {
+                pricing: { kind: "chat", usageFallback: { kind: "estimate", messages: [...messages] } },
             });
+
+            const payload = call.json ?? {};
+            if (!call.ok) {
+                throw new Error(`Suggest image provider error ${call.status}`);
+            }
+
+            const rawContent = String(payload?.choices?.[0]?.message?.content ?? "").trim();
+            const parsed = parseSuggestionPayload(rawContent);
+            const suggestion = parsed.suggestion || fallback.suggestion;
+            const suggestedPrompt = parsed.prompt || fallback.suggestedPrompt;
+            // The ledger row is the gateway's; the journal and the caller get the same tokens and figure.
+            const units = call.priced.input.units ?? {};
+            const usage: SuggestionUsage = {
+                promptTokens: units.promptTokens ?? 0,
+                completionTokens: units.completionTokens ?? 0,
+                totalTokens: units.totalTokens ?? 0,
+            };
+            const priced = call.priced;
             const costEstimate = costEstimateOf(priced);
 
             if (pendingLogId) {

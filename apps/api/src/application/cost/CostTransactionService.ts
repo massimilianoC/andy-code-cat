@@ -4,16 +4,13 @@
  * The ledger (`cost_transactions`) is the single source of truth for costs
  * (COST_TRANSACTION_LEDGER_SPEC.md §0): every usage view, the background-run cost cap and the
  * superadmin dashboards read it, and nothing else. So the figure a caller shows (the per-answer
- * cost, the journal's `costEstimate`) must be the figure the row stores. `record()` prices the call
- * synchronously and returns that price; the row it writes carries exactly the same numbers.
+ * cost, the journal's `costEstimate`) must be the figure the row stores. `price()` prices
+ * a call synchronously and returns that price; the row written from it carries exactly the same
+ * numbers. Paid provider calls are written by the provider gateway (`recordAttempt`, one row per
+ * attempt: ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §7); `recordAsync` serves tests and scripts.
  *
- * Usage:
- *   const priced = CostTransactionService.instance.record({ userId, projectId, resourceType, ... });
- *   journal.complete(id, { costEstimate: costEstimateOf(priced), ... });
- *
- * The write is asynchronous and never throws into the caller (a ledger failure must not fail the
- * user's request); it is logged, and `flush()` awaits every write still in flight — the cost cap
- * calls it before it sums, so it never measures a run without its last call.
+ * `flush()` awaits every write still in flight — the cost cap calls it before it sums, so it never
+ * measures a run without its last call.
  *
  * One rate table: `PlatformConfig.costRates` (superadmin, Cost Policy), with the `COST_POLICY_*`
  * environment variables as bootstrap defaults only (spec §4). Per-type policies
@@ -28,6 +25,7 @@ import { MongoPlatformConfigRepository } from "../../infra/repositories/MongoPla
 import type { ICostTransactionRepository } from "../../domain/repositories/ICostTransactionRepository";
 import type { PlatformConfigRepository } from "../../domain/repositories/PlatformConfigRepository";
 import type {
+    AttemptOutcome,
     CostBasis,
     CostTransaction,
     CostSourceRef,
@@ -57,9 +55,29 @@ export interface RecordCostInput {
     providerCostUsd?: number;
     /** Where `providerCostUsd` came from; "provider" when omitted. */
     providerCostSource?: "provider" | "price-table";
+    /**
+     * The attempt cost nothing measurable: "none" (refused, provider error, usage reported as zero)
+     * or "unknown" (aborted before the response, no usage reported). Every amount is then 0 and the
+     * row stays out of every customer figure, whatever `providerCostUsd` and `units` say.
+     */
+    forcedBasis?: "none" | "unknown";
     units?: CostUnits;
     sourceRef?: CostSourceRef;
+    /** Free-form; the gateway adds `retryOf`, `httpStatus`, `errorKind`, `reasoningTokens`, written as given. */
     meta?: Record<string, unknown>;
+    /** The provider attempt this row records: also the row's id, so it is written once (`recordAttempt`). */
+    attemptId?: string;
+    /** How the attempt ended. */
+    outcome?: AttemptOutcome;
+    /** The user action the attempt served; defaults to the attribution's, then to `attemptId`. */
+    actionId?: string;
+    /** The provider's own id of the request. */
+    providerRequestId?: string;
+    /**
+     * When the attempt happened; the row's `createdAt` (now when absent). Set by the gateway so a
+     * row replayed from the outbox spool keeps its time instead of taking the replay's.
+     */
+    occurredAt?: Date;
 }
 
 /** A call priced: exactly what its ledger row says. */
@@ -131,6 +149,20 @@ export function priceCost(input: RecordCostInput, dbRates: PlatformCostRates | n
         imageEurPerAsset: rates.imageEurPerAsset,
         videoEurPerAsset: rates.videoEurPerAsset,
     };
+
+    if (input.forcedBasis) {
+        // An attempt that cost nothing measurable: recorded, never charged.
+        return {
+            input,
+            costBasis: input.forcedBasis,
+            providerCostUsd: 0,
+            providerCostEur: 0,
+            infraCostEur: 0,
+            platformMarkupEur: 0,
+            totalEur: 0,
+            ratesSnapshot,
+        };
+    }
 
     const measured = typeof input.providerCostUsd === "number" && Number.isFinite(input.providerCostUsd) && input.providerCostUsd >= 0;
     let baseCostEur: number;
@@ -246,27 +278,21 @@ export class CostTransactionService {
         return priceCost(input, this._cachedRates);
     }
 
-    /**
-     * Prices the call (or takes a price already computed with `price()`), writes its ledger row in
-     * the background, and returns the price — the figure the caller may show or journal.
-     */
-    record(input: RecordCostInput | PricedCost): PricedCost {
-        const priced = isPriced(input) ? input : this.price(input);
-        this.persistTracked(priced).catch((err: unknown) => {
-            console.error("[CostTransactionService] Failed to persist cost transaction:", {
-                resourceType: priced.input.resourceType,
-                projectId: priced.input.projectId,
-                totalEur: priced.totalEur,
-                error: err instanceof Error ? err.message : String(err),
-            });
-        });
-        return priced;
-    }
-
     /** Awaitable version — use in tests, scripts, and where the row must exist before replying. */
     async recordAsync(input: RecordCostInput | PricedCost): Promise<CostTransaction> {
         if (!isPriced(input)) await this.refreshRatesIfStale(true);
         const priced = isPriced(input) ? input : priceCost(input, this._cachedRates);
+        return this.persistTracked(priced);
+    }
+
+    /**
+     * Writes the row of one provider attempt and resolves once it is stored. Idempotent: the row is
+     * stored under `priced.input.attemptId`, so writing the same attempt again (a retry after a
+     * timeout, a replay from the outbox) leaves one row and returns it. Throws when the write fails,
+     * so the caller can keep the row for a later replay.
+     */
+    async recordAttempt(priced: PricedCost): Promise<CostTransaction> {
+        if (!priced.input.attemptId) throw new Error("recordAttempt needs an attemptId");
         return this.persistTracked(priced);
     }
 
@@ -313,6 +339,9 @@ export class CostTransactionService {
         // A kiosk run or a kiosk guest's proposal: its rows carry the kiosk (costAttribution.ts).
         const attribution = currentCostAttribution();
         const kioskId = input.kioskId ?? attribution?.kioskId;
+        // The action an attribution names (a request, a background run), read defensively: older
+        // attributions carry none.
+        const actionId = input.actionId ?? (attribution as { actionId?: string } | undefined)?.actionId ?? input.attemptId;
         return this.repo.create({
             txId: generateTxId(),
             userId: input.userId,
@@ -329,11 +358,16 @@ export class CostTransactionService {
             platformMarkupEur: priced.platformMarkupEur,
             totalEur: priced.totalEur,
             costBasis: priced.costBasis,
+            ...(input.attemptId ? { attemptId: input.attemptId } : {}),
+            ...(input.outcome ? { outcome: input.outcome } : {}),
+            ...(actionId ? { actionId } : {}),
+            ...(input.providerRequestId ? { providerRequestId: input.providerRequestId } : {}),
             ratesSnapshot: priced.ratesSnapshot,
             units: input.units ?? {},
             sourceRef: input.sourceRef ?? {},
             meta: input.meta ?? {},
             status: "settled",
+            ...(input.occurredAt ? { createdAt: input.occurredAt } : {}),
         });
     }
 }
