@@ -75,6 +75,8 @@ import { resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../applica
 import { resolvePlatformSeoSettings } from "../../../application/seo/platformSeoSettings";
 import { composePublishProject } from "../../../composition/composeVibeEntryStages";
 import { composeAuthTokens } from "../../../composition/composeAccount";
+import { adminGrantCreditsSchema, adminSetSpendModeSchema } from "@andy-code-cat/contracts";
+import { spendControl } from "../../../application/billing/SpendControl";
 
 
 function getRequiredRouteParam(value: string | undefined, name: string): string {
@@ -557,6 +559,38 @@ export function createAdminRoutes(): Router {
             const userId = getRequiredRouteParam(req.params.userId, "userId");
             const result = await setUserPasswordResetRequired.execute(userId, req.body);
             res.json(result);
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    // ── Spend mode and service credits (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.7) ──
+    router.get("/admin/users/:userId/credits", async (req, res, next) => {
+        try {
+            const userId = getRequiredRouteParam(req.params.userId, "userId");
+            res.setHeader("Cache-Control", "no-store");
+            res.json(await spendControl().credits.adminView(userId));
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    router.patch("/admin/users/:userId/spend-mode", async (req: RequestWithContext, res, next) => {
+        try {
+            const userId = getRequiredRouteParam(req.params.userId, "userId");
+            const { mode } = adminSetSpendModeSchema.parse(req.body);
+            res.json(await spendControl().credits.adminSetMode(userId, mode, req.auth!.userId));
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    router.post("/admin/users/:userId/credits", async (req: RequestWithContext, res, next) => {
+        try {
+            const userId = getRequiredRouteParam(req.params.userId, "userId");
+            const request = adminGrantCreditsSchema.parse(req.body);
+            const result = await spendControl().credits.adminGrant(userId, request, req.auth!.userId);
+            res.status(result.created ? 201 : 200).json(result);
         } catch (err) {
             next(err);
         }
