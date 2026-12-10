@@ -30,6 +30,11 @@ export interface SpendModesDeps {
 
 export class SpendModes {
     private readonly cache = new Map<string, { stored: SpendMode | null; at: number }>();
+    /**
+     * Bumped by every write of an account's mode (before and after it): a read that started before
+     * a write and returns after it must not put the old mode back into the cache.
+     */
+    private readonly generations = new Map<string, number>();
     private readonly ttlMs: number;
     private readonly deadlineMs: number;
     private readonly graceMs: number;
@@ -52,9 +57,11 @@ export class SpendModes {
         const now = this.deps.clock();
         const cached = this.cache.get(accountId);
         if (cached && now - cached.at < this.ttlMs) return cached.stored;
+        const generation = this.generationOf(accountId);
         try {
             const stored = await withinDeadline(this.deps.repository.get(accountId), this.deadlineMs, "spend mode read");
-            this.cache.set(accountId, { stored, at: now });
+            // Cached only when no write of this account happened while the read was in flight.
+            if (this.generationOf(accountId) === generation) this.cache.set(accountId, { stored, at: now });
             return stored;
         } catch (error) {
             if (cached && now - cached.at < this.graceMs) {
@@ -76,14 +83,25 @@ export class SpendModes {
 
     /** Writes the mode and drops the cached one, so this process enforces it from the next call. */
     async set(accountId: string, mode: SpendMode, updatedByUserId: string): Promise<void> {
+        this.bump(accountId);
         try {
             await this.deps.repository.set(accountId, mode, updatedByUserId);
         } finally {
-            this.cache.delete(accountId);
+            // Bumped again: a read that started during the write cannot cache what it read.
+            this.bump(accountId);
         }
     }
 
     invalidate(accountId: string): void {
+        this.bump(accountId);
+    }
+
+    private generationOf(accountId: string): number {
+        return this.generations.get(accountId) ?? 0;
+    }
+
+    private bump(accountId: string): void {
+        this.generations.set(accountId, this.generationOf(accountId) + 1);
         this.cache.delete(accountId);
     }
 }

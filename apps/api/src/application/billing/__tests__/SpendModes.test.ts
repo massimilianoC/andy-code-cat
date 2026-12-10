@@ -45,6 +45,38 @@ describe("spend modes", () => {
         expect(repo.set).toHaveBeenCalledWith("acc", "blocked", "admin");
     });
 
+    it("a read that started before a write does not put the old mode back in the cache", async () => {
+        const repo = repository({ acc: "unlimited" });
+        let releaseOldRead: (mode: SpendMode | null) => void = () => undefined;
+        repo.get.mockImplementationOnce(() => new Promise((resolve) => { releaseOldRead = resolve; }));
+        const modes = new SpendModes({ repository: repo, forcePrepaid: false, clock: () => 0 });
+
+        const inFlight = modes.effective("acc");
+        await modes.set("acc", "blocked", "admin");
+        releaseOldRead("unlimited");
+        // The in-flight read answers what it read...
+        expect(await inFlight).toBe("unlimited");
+        // ...but did not cache it: the next read goes to the store and sees the write.
+        expect(await modes.effective("acc")).toBe("blocked");
+        expect(repo.get).toHaveBeenCalledTimes(2);
+    });
+
+    it("a read that started during a write does not cache either", async () => {
+        const repo = repository({ acc: "prepaid" });
+        let finishWrite: () => void = () => undefined;
+        repo.set.mockImplementationOnce(async (id: string, mode: SpendMode) => {
+            await new Promise<void>((resolve) => { finishWrite = resolve; });
+            repo.stored.set(id, mode);
+        });
+        const modes = new SpendModes({ repository: repo, forcePrepaid: false, clock: () => 0 });
+        const writing = modes.set("acc", "blocked", "admin");
+        // Reads the old value while the write is still in progress.
+        expect(await modes.effective("acc")).toBe("prepaid");
+        finishWrite();
+        await writing;
+        expect(await modes.effective("acc")).toBe("blocked");
+    });
+
     it("lets a failed read throw (the gate refuses), and caches nothing", async () => {
         const repo = repository();
         repo.get.mockRejectedValueOnce(new Error("mongo down"));
