@@ -9,6 +9,7 @@
  * editor and every row's `ratesSnapshot` already speak.
  */
 import type { ResourceTypeCostPolicy } from "../entities/PlatformConfig";
+import { ResourceType } from "../entities/CostTransaction";
 
 export interface RateTable {
     /** USD → EUR, set by hand in the version (the ECB rate per period is later). */
@@ -75,7 +76,7 @@ export function bootstrapRateTable(env: RateCardBootstrap, legacy?: Partial<Rate
         videoEurPerAsset: legacy?.videoEurPerAsset ?? env.videoEurPerAsset,
         computeEurPerMs: legacy?.computeEurPerMs ?? 0,
         storageEurPerGbMonth: legacy?.storageEurPerGbMonth ?? 0,
-        ...(legacy?.perType && Object.keys(legacy.perType).length > 0 ? { perType: legacy.perType } : {}),
+        ...(legacy?.perType && Object.keys(knownPerType(legacy.perType)).length > 0 ? { perType: knownPerType(legacy.perType) } : {}),
     };
 }
 
@@ -118,6 +119,48 @@ export class RateCardError extends Error {
 }
 
 /** Every rate finite and not negative; the FX rate above zero; a percentage below 10 (1000 %). */
+const RESOURCE_TYPES: ReadonlySet<string> = new Set(Object.values(ResourceType));
+const PER_TYPE_NUMBERS = ["markupPct", "infraPct", "fixedFeeEur", "tokenRateEurPer1k", "assetRateEur"] as const;
+const PER_TYPE_FIELDS: ReadonlySet<string> = new Set([...PER_TYPE_NUMBERS, "useProviderCost", "note"]);
+
+/** Only the overrides of known resource types: an old table's stray key is not carried into version 1. */
+function knownPerType(perType: Record<string, ResourceTypeCostPolicy>): Record<string, ResourceTypeCostPolicy> {
+    return Object.fromEntries(Object.entries(perType).filter(([type]) => RESOURCE_TYPES.has(type)));
+}
+
+function assertValidPerType(perType: unknown): void {
+    if (perType === undefined) return;
+    if (perType === null || typeof perType !== "object" || Array.isArray(perType)) {
+        throw new RateCardError("perType must be an object", "Le regole per tipo non sono valide.");
+    }
+    for (const [type, policy] of Object.entries(perType as Record<string, unknown>)) {
+        if (!RESOURCE_TYPES.has(type)) throw new RateCardError(`Unknown resource type ${type}`, `Tipo di costo sconosciuto: ${type}.`);
+        if (policy === null || typeof policy !== "object" || Array.isArray(policy)) {
+            throw new RateCardError(`perType.${type} must be an object`, `Le regole di ${type} non sono valide.`);
+        }
+        const fields = policy as Record<string, unknown>;
+        for (const key of Object.keys(fields)) {
+            if (!PER_TYPE_FIELDS.has(key)) throw new RateCardError(`Unknown field perType.${type}.${key}`, `Campo sconosciuto nelle regole di ${type}: ${key}.`);
+        }
+        for (const key of PER_TYPE_NUMBERS) {
+            const value = fields[key];
+            if (value === undefined) continue;
+            if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+                throw new RateCardError(`perType.${type}.${key} must be a finite number >= 0`, `Il valore ${key} di ${type} non è valido (numero non negativo).`);
+            }
+            if ((key === "markupPct" || key === "infraPct") && value > 10) {
+                throw new RateCardError(`perType.${type}.${key} above 1000 %`, `Ricarico e quota infrastruttura di ${type} sono frazioni (0.1 = 10%).`);
+            }
+        }
+        if (fields.useProviderCost !== undefined && typeof fields.useProviderCost !== "boolean") {
+            throw new RateCardError(`perType.${type}.useProviderCost must be a boolean`, `L'opzione costo del fornitore di ${type} non è valida.`);
+        }
+        if (fields.note !== undefined && (typeof fields.note !== "string" || fields.note.length > 500)) {
+            throw new RateCardError(`perType.${type}.note must be a string up to 500 characters`, `La nota di ${type} non è valida.`);
+        }
+    }
+}
+
 export function assertValidRateTable(table: RateTable): void {
     for (const field of RATE_TABLE_NUMERIC_FIELDS) {
         const value = table[field];
@@ -129,4 +172,5 @@ export function assertValidRateTable(table: RateTable): void {
     if (table.platformMarkupPct > 10 || table.infraCostPct > 10) {
         throw new RateCardError("Percentages above 1000 %", "Ricarico e quota infrastruttura sono frazioni (0.1 = 10%).");
     }
+    assertValidPerType(table.perType);
 }

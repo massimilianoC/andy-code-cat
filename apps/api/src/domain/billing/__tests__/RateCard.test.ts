@@ -59,6 +59,27 @@ describe("RateCard", () => {
         expect(merged.perType).toEqual({ "llm.chat": { markupPct: 0.3 }, "image.gen": { fixedFeeEur: 0.01 } });
     });
 
+    it("validates perType: known types, known fields, non-negative numbers (a negative markupPct is refused)", () => {
+        const base = bootstrapRateTable(ENV);
+        const withPerType = (perType: unknown) => ({ ...base, perType }) as never;
+        expect(() => assertValidRateTable(withPerType({ "llm.chat": { markupPct: 0.2, fixedFeeEur: 0.01, useProviderCost: true, note: "ok" } }))).not.toThrow();
+        expect(() => assertValidRateTable(withPerType({ "llm.chat": { markupPct: -0.1 } }))).toThrow(RateCardError);
+        expect(() => assertValidRateTable(withPerType({ "llm.chat": { infraPct: 11 } }))).toThrow(RateCardError);
+        expect(() => assertValidRateTable(withPerType({ "llm.chat": { fixedFeeEur: Number.NaN } }))).toThrow(RateCardError);
+        expect(() => assertValidRateTable(withPerType({ "llm.chat": { assetRateEur: "1" } }))).toThrow(RateCardError);
+        expect(() => assertValidRateTable(withPerType({ "made.up": { markupPct: 0.1 } }))).toThrow(RateCardError);
+        expect(() => assertValidRateTable(withPerType({ "llm.chat": { surprise: 1 } }))).toThrow(RateCardError);
+        expect(() => assertValidRateTable(withPerType({ "llm.chat": { useProviderCost: "yes" } }))).toThrow(RateCardError);
+        expect(() => assertValidRateTable(withPerType({ "llm.chat": null }))).toThrow(RateCardError);
+        expect(() => assertValidRateTable(withPerType([]))).toThrow(RateCardError);
+    });
+
+    it("does not carry an old table's unknown perType key into version 1", () => {
+        const table = bootstrapRateTable(ENV, { perType: { "llm.chat": { markupPct: 0.3 }, "gone.type": { markupPct: 0.1 } } as never });
+        expect(table.perType).toEqual({ "llm.chat": { markupPct: 0.3 } });
+        expect(() => assertValidRateTable(table)).not.toThrow();
+    });
+
     it("refuses negative, non-finite or zero-FX tables", () => {
         expect(() => assertValidRateTable({ ...bootstrapRateTable(ENV), usdToEurRate: 0 })).toThrow(RateCardError);
         expect(() => assertValidRateTable({ ...bootstrapRateTable(ENV), platformMarkupPct: -0.1 })).toThrow(RateCardError);
