@@ -9,6 +9,7 @@ import { env } from "../../../config";
 import { detectEnrichmentKind, isDocumentKind, isImageKind } from "./EnrichmentKindDetector";
 import { buildEnrichmentTrace } from "./EnrichmentTraceBuilder";
 import { getParser } from "../parsers/DocumentParserFactory";
+import type { EnrichmentLedgerContext } from "./enrichmentLedger";
 import { extractDatasetAppendix, extractDocumentBrief, type DocumentJournalContext } from "./DocumentBriefExtractor";
 
 /** Rows from which a data file also gets the LLM's analytical synthesis. */
@@ -16,9 +17,6 @@ export const DATASET_APPENDIX_MIN_ROWS = 200;
 import { analyzeImage } from "../image/ImageAnalyzer";
 import { prepareImageBuffer } from "../image/ImageResizeGuard";
 import type { DocumentTextLayer } from "../../../domain/entities/AssetEnrichmentTrace";
-import { CostTransactionService } from "../../cost/CostTransactionService";
-import { ResourceType } from "../../../domain/entities/CostTransaction";
-import { llmCallCost } from "../../cost/resolveLlmCallCost";
 import { resolveProviderAuthHeader } from "../../llm/providerAuth";
 import { buildDatasetStructuredData, normalizeDatasetBuffer } from "../../datasets/DatasetRuntime";
 import type { PromptExecutionLogRepository } from "../../../domain/repositories/PromptExecutionLogRepository";
@@ -64,59 +62,6 @@ function resolveProvider(catalog: Awaited<ReturnType<GetLlmCatalog["execute"]>>,
         ?? catalog.providers.find(p => p.isActive);
 }
 
-/**
- * Record an enrichment LLM call in the cost ledger.
- *
- * Every asset always carries (userId, projectId) so the double-sandbox
- * is enforced upstream — we just attribute the spend here. Fire-and-forget;
- * never blocks the enrichment pipeline.
- */
-function recordEnrichmentCost(params: {
-    asset: ProjectAsset;
-    providerKey: string;
-    modelId: string;
-    usage: { promptTokens: number; completionTokens: number; totalTokens: number };
-    taskKey: "enrich_document" | "enrich_image" | "enrich_dataset_appendix";
-    sourceContext?: EnrichmentInput["sourceContext"];
-    /** The provider's `usage` object as returned (its charge, when it reports one). */
-    providerUsage?: unknown;
-    promptExecutionLogId?: string;
-}): number | null {
-    const cost = llmCallCost({
-        provider: params.providerKey,
-        modelId: params.modelId,
-        providerUsage: params.providerUsage,
-        usage: params.usage,
-    });
-    // Nothing consumed and nothing charged: no row (an empty reply the provider did not bill).
-    if (!params.usage.totalTokens && cost.providerCostUsd === undefined) return null;
-
-    // Priced with the one rate table (PlatformConfig.costRates) like every other call: this flow
-    // used to price from the environment's rates while the ledger used the platform's.
-    const priced = CostTransactionService.instance.record({
-        userId: params.asset.userId,
-        projectId: params.asset.projectId,
-        resourceType: ResourceType.LLM_BACKGROUND,
-        resourceSubtype: params.modelId,
-        ...cost,
-        sourceRef: {
-            assetId: params.asset.id,
-            conversationId: params.sourceContext?.conversationId,
-            messageId: params.sourceContext?.messageId,
-            backgroundTaskId: params.sourceContext?.backgroundTaskId,
-            ...(params.promptExecutionLogId ? { promptExecutionLogId: params.promptExecutionLogId } : {}),
-        },
-        meta: {
-            taskKey: params.taskKey,
-            provider: params.providerKey,
-            model: params.modelId,
-            assetId: params.asset.id,
-        },
-    });
-
-    return priced.totalEur;
-}
-
 export class AssetEnrichmentPipeline {
 
     /**
@@ -127,6 +72,24 @@ export class AssetEnrichmentPipeline {
      * explain a call that never came back, and the per-call detail (endpoint, rawResponse,
      * finishReason) only exists at the call site itself.
      */
+    /**
+     * Who pays for the enrichment calls and what they are attributed to. Every asset carries
+     * (userId, projectId), so the double sandbox is enforced upstream; each call is an attempt on the
+     * cost ledger, written by the provider gateway.
+     */
+    private ledgerContextFor(input: EnrichmentInput): EnrichmentLedgerContext {
+        return {
+            userId: input.asset.userId,
+            projectId: input.asset.projectId,
+            sourceRef: {
+                assetId: input.asset.id,
+                conversationId: input.sourceContext?.conversationId,
+                messageId: input.sourceContext?.messageId,
+                backgroundTaskId: input.sourceContext?.backgroundTaskId,
+            },
+        };
+    }
+
     private journalContextFor(input: EnrichmentInput, providerKey: string): DocumentJournalContext {
         return {
             promptExecutionLogRepository: input.promptExecutionLogRepository,
@@ -457,25 +420,15 @@ export class AssetEnrichmentPipeline {
                             model: textModel,
                             authHeader,
                             journal: this.journalContextFor(input, provider.provider),
+                            provider: provider.provider,
+                            ledger: this.ledgerContextFor(input),
                         });
                         documentBrief = result.brief;
                         structuredData = result.structuredData ?? earlyStructuredData;
                         llmTokensUsed = (llmTokensUsed ?? 0) + (result.tokensUsed ?? 0);
 
-                        let briefCost: number | null = null;
-                        if (result.usage) {
-                            briefCost = recordEnrichmentCost({
-                                asset: input.asset,
-                                providerKey: provider.provider,
-                                modelId: textModel,
-                                usage: result.usage,
-                                taskKey: "enrich_document",
-                                sourceContext: input.sourceContext,
-                                providerUsage: result.providerUsage,
-                                promptExecutionLogId: result.promptExecutionLogId,
-                            });
-                            llmCostEur = (llmCostEur ?? 0) + (briefCost ?? 0);
-                        }
+                        const briefCost = result.costEur;
+                        llmCostEur = (llmCostEur ?? 0) + (briefCost ?? 0);
                         this.emitLlmExecutionLog({
                             input,
                             eventType: "asset_enrichment_llm_complete",
@@ -518,6 +471,8 @@ export class AssetEnrichmentPipeline {
                             model: textModel,
                             authHeader,
                             journal: this.journalContextFor(input, provider.provider),
+                            provider: provider.provider,
+                            ledger: this.ledgerContextFor(input),
                         });
                         if (structuredData?.dataset) {
                             structuredData.dataset.llmAppendix = appendixResult.appendix;
@@ -527,20 +482,8 @@ export class AssetEnrichmentPipeline {
                         }
                         llmTokensUsed = (llmTokensUsed ?? 0) + (appendixResult.tokensUsed ?? 0);
 
-                        let appendixCost: number | null = null;
-                        if (appendixResult.usage) {
-                            appendixCost = recordEnrichmentCost({
-                                asset: input.asset,
-                                providerKey: provider.provider,
-                                modelId: textModel,
-                                usage: appendixResult.usage,
-                                taskKey: "enrich_dataset_appendix",
-                                sourceContext: input.sourceContext,
-                                providerUsage: appendixResult.providerUsage,
-                                promptExecutionLogId: appendixResult.promptExecutionLogId,
-                            });
-                            llmCostEur = (llmCostEur ?? 0) + (appendixCost ?? 0);
-                        }
+                        const appendixCost = appendixResult.costEur;
+                        llmCostEur = (llmCostEur ?? 0) + (appendixCost ?? 0);
                         this.emitLlmExecutionLog({
                             input,
                             eventType: "asset_enrichment_llm_complete",
@@ -634,7 +577,7 @@ export class AssetEnrichmentPipeline {
         const authHeader = resolveProviderAuthHeader(provider.provider, provider.authType);
 
         const journal = this.journalContextFor(input, provider.provider);
-        const { colorPalette, visualAnalysis, designSignals, tokensUsed, usage, providerUsage, promptExecutionLogId } = await analyzeImage({
+        const { colorPalette, visualAnalysis, designSignals, tokensUsed, usage, costEur } = await analyzeImage({
             buffer: safeBuffer,
             mimeType: safeMime,
             baseUrl: provider.baseUrl,
@@ -647,21 +590,11 @@ export class AssetEnrichmentPipeline {
             workSessionId: journal.workSessionId,
             pipelineRunId: journal.pipelineRunId,
             assetId: journal.assetId,
+            ledger: this.ledgerContextFor(input),
         });
 
-        // ── Cost ledger: attribute vision call to (user, project) ──
-        const llmCostEur = usage
-            ? recordEnrichmentCost({
-                asset: input.asset,
-                providerKey: provider.provider,
-                modelId: visionModel,
-                usage,
-                taskKey: "enrich_image",
-                sourceContext: input.sourceContext,
-                providerUsage,
-                promptExecutionLogId,
-            })
-            : null;
+        // The vision call is an attempt on the cost ledger (the gateway wrote its row).
+        const llmCostEur = costEur;
 
         const trace = buildEnrichmentTrace({
             asset: input.asset,
