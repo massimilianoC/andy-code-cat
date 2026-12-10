@@ -38,8 +38,9 @@ import type { UserRepository } from "../../domain/repositories/UserRepository";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import { HttpError, normalizeHttpError } from "../../presentation/http/errors/httpError";
 import { describeGeneratedJavaScriptSyntaxError } from "../artifacts/generatedJavaScriptSyntax";
-import { CostTransactionService, costEstimateOf } from "../cost/CostTransactionService";
-import { readProviderCost, type ProviderCost } from "../cost/resolveLlmCallCost";
+import { costEstimateOf } from "../cost/CostTransactionService";
+import type { LlmTokenUsage } from "../cost/resolveLlmCallCost";
+import { providerGateway, type PricedAttempt, type ProviderCallContext } from "../billing/ProviderGateway";
 import { buildChatCompletionRequestBody } from "../llm/chatRequestAdapter";
 import { emitLlmFailureLog } from "../llm/llmFailureLog";
 import {
@@ -50,7 +51,6 @@ import {
     buildParseFailureStructured,
     type ArtifactView,
     isGenerationParseFailure,
-    resolveUsageWithFallback,
     type LlmMessage,
     tryBuildSectionContextOpts,
 } from "../llm/llmMessageBuilder";
@@ -137,10 +137,22 @@ export class GenerationStreamReadError extends Error {
 interface ProviderReply {
     rawReply: string;
     rawThinking: string;
-    usage?: { promptTokens: number; completionTokens: number; totalTokens: number };
-    /** What the provider charged, and where the figure came from; absent = the flat rate applies. */
-    providerCost?: ProviderCost;
+    /**
+     * The attempt's ledger row, already written by the provider gateway: its units are the usage
+     * (reported, else estimated) and its price is the one figure the journal and the turn show.
+     */
+    priced: PricedAttempt;
     finishReason?: string;
+}
+
+/** The tokens a priced chat attempt was counted at (reported by the provider, else estimated). */
+function tokenUsageOf(priced: PricedAttempt): LlmTokenUsage {
+    const units = priced.input.units ?? {};
+    return {
+        promptTokens: units.promptTokens ?? 0,
+        completionTokens: units.completionTokens ?? 0,
+        totalTokens: units.totalTokens ?? 0,
+    };
 }
 
 function resolveChatPreviewMaxTokens(requestedMaxTokens?: number): number {
@@ -198,10 +210,6 @@ export function parseLlmChatPreviewBody(raw: unknown): LlmChatPreviewInput {
     }
 
     throw parsed.error;
-}
-
-function isAbortError(error: unknown): boolean {
-    return error instanceof Error && error.name === "AbortError";
 }
 
 /**
@@ -524,7 +532,7 @@ export class GenerateArtifact {
         journal.pendingWritten(promptExecutionLogId);
         // ── end I11 pending write ───────────────────────────────────────────────────
 
-        const requestBody = JSON.stringify(buildChatCompletionRequestBody({
+        const requestBody = buildChatCompletionRequestBody({
             provider: context.providerCatalog.provider,
             model: context.modelId,
             ...(streaming ? { stream: true } : {}),
@@ -532,22 +540,34 @@ export class GenerateArtifact {
             temperature: body.temperature ?? 0.4,
             messages,
             thinkingBudget: body.thinking_budget,
-        }));
+        });
         const headers = {
             "Content-Type": "application/json",
             ...(authHeader ? { Authorization: authHeader } : {}),
+        };
+        // The provider call is one attempt on the cost ledger, whatever its end (C0): the gateway
+        // writes its row before this use case hears the result.
+        const ledger: ProviderCallContext = {
+            userId: input.userId,
+            projectId: input.projectId,
+            resourceType: ResourceType.LLM_CHAT,
+            resourceSubtype: context.modelId,
+            provider: context.providerCatalog.provider,
+            model: context.modelId,
+            sourceRef: { conversationId: body.conversationId, promptExecutionLogId },
+            meta: { isFocusedMode },
         };
 
         let reply: ProviderReply;
         if (streaming) {
             const streamed = await this.dispatchStream({
                 input, startedAt, endpoint, headers, requestBody, context, messages,
-                body, promptExecutionLogId,
+                promptExecutionLogId, ledger,
             });
             if (streamed.kind !== "reply") return streamed;
             reply = streamed.reply;
         } else {
-            reply = await this.dispatchSingle({ endpoint, headers, requestBody, context, messages });
+            reply = await this.dispatchSingle({ endpoint, headers, requestBody, context, messages, ledger });
         }
 
         const result = await this.finalize({
@@ -560,49 +580,62 @@ export class GenerateArtifact {
         return { kind: "completed", result, workSessionId };
     }
 
+    /** The provider's 429 and 404 pass through, so the client sees the real reason; anything else is a 502. */
+    private providerFailure(context: LlmRuntimeContext, providerStatus: number, providerBody: unknown, message: string) {
+        const outStatus = providerStatus === 429 ? 429 : providerStatus === 404 ? 404 : 502;
+        return buildProviderResponseError({
+            statusCode: outStatus,
+            code: outStatus === 429 ? "LLM_PROVIDER_RATE_LIMIT" : outStatus === 404 ? "LLM_MODEL_NOT_FOUND" : "LLM_PROVIDER_REQUEST_FAILED",
+            message,
+            userMessage: outStatus === 429
+                ? "Il provider ha raggiunto il rate limit. Riprova tra poco o seleziona un altro modello."
+                : outStatus === 404
+                    ? "Il modello selezionato non e disponibile presso il provider. Scegli un modello diverso."
+                    : "La chiamata al provider LLM non e andata a buon fine.",
+            provider: context.providerCatalog.provider,
+            model: context.modelId,
+            providerStatus,
+            providerBody,
+        });
+    }
+
     private async dispatchSingle(args: {
         endpoint: string;
         headers: Record<string, string>;
-        requestBody: string;
+        requestBody: Record<string, unknown>;
         context: LlmRuntimeContext;
         messages: LlmMessage[];
+        ledger: ProviderCallContext;
     }): Promise<ProviderReply> {
         const { context } = args;
-        const sfRes = await fetch(args.endpoint, { method: "POST", headers: args.headers, body: args.requestBody });
-        const sfJson = await sfRes.json().catch(() => ({}));
+        // A network error is rethrown as it is, its row (failed, €0) already written.
+        const call = await providerGateway().callJson(args.ledger, {
+            endpoint: args.endpoint,
+            headers: args.headers,
+            body: args.requestBody,
+        }, {
+            pricing: { kind: "chat", usageFallback: { kind: "estimate", messages: args.messages } },
+        });
+        const sfJson = call.json ?? {};
 
-        if (!sfRes.ok) {
+        if (!call.ok) {
             console.error("[LLM provider error]", {
                 provider: context.providerCatalog.provider,
                 model: context.modelId,
-                providerStatus: sfRes.status,
+                providerStatus: call.status,
                 providerBody: sfJson,
             });
-            // Pass through 429 (rate limit) and 404 (model not found) directly
-            // so the client knows the actual reason instead of seeing a generic 502.
-            const outStatus = sfRes.status === 429 ? 429 : sfRes.status === 404 ? 404 : 502;
-            throw buildProviderResponseError({
-                statusCode: outStatus,
-                code: outStatus === 429 ? "LLM_PROVIDER_RATE_LIMIT" : outStatus === 404 ? "LLM_MODEL_NOT_FOUND" : "LLM_PROVIDER_REQUEST_FAILED",
-                message: outStatus === 429
-                    ? "LLM provider rate limit reached"
-                    : outStatus === 404
-                        ? "Model not found at provider"
-                        : "LLM provider call failed",
-                userMessage: outStatus === 429
-                    ? "Il provider ha raggiunto il rate limit. Riprova tra poco o seleziona un altro modello."
-                    : outStatus === 404
-                        ? "Il modello selezionato non e disponibile presso il provider. Scegli un modello diverso."
-                        : "La chiamata al provider LLM non e andata a buon fine.",
-                provider: context.providerCatalog.provider,
-                model: context.modelId,
-                providerStatus: sfRes.status,
-                providerBody: sfJson,
-            });
+            const outStatus = call.status === 429 ? 429 : call.status === 404 ? 404 : 502;
+            throw this.providerFailure(context, call.status, sfJson, outStatus === 429
+                ? "LLM provider rate limit reached"
+                : outStatus === 404
+                    ? "Model not found at provider"
+                    : "LLM provider call failed");
         }
 
         const rawReply = String(sfJson?.choices?.[0]?.message?.content ?? "").trim();
         if (!rawReply) {
+            // The provider answered and the call is paid: its row is on the ledger all the same.
             throw buildProviderResponseError({
                 statusCode: 502,
                 code: "LLM_PROVIDER_EMPTY_RESPONSE",
@@ -614,24 +647,10 @@ export class GenerateArtifact {
             });
         }
 
-        const usage = sfJson?.usage
-            ? {
-                promptTokens: Number(sfJson.usage.prompt_tokens ?? 0),
-                completionTokens: Number(sfJson.usage.completion_tokens ?? 0),
-                totalTokens: Number(sfJson.usage.total_tokens ?? 0),
-            }
-            : undefined;
-        const resolvedUsage = resolveUsageWithFallback({ usage, messages: args.messages, outputText: rawReply });
         return {
             rawReply,
             rawThinking: "",
-            usage,
-            providerCost: readProviderCost({
-                provider: context.providerCatalog.provider,
-                modelId: context.modelId,
-                providerUsage: sfJson?.usage,
-                usage: resolvedUsage,
-            }),
+            priced: call.priced,
             finishReason: sfJson?.choices?.[0]?.finish_reason,
         };
     }
@@ -641,249 +660,113 @@ export class GenerateArtifact {
         startedAt: number;
         endpoint: string;
         headers: Record<string, string>;
-        requestBody: string;
+        requestBody: Record<string, unknown>;
         context: LlmRuntimeContext;
         messages: LlmMessage[];
-        body: LlmChatPreviewInput;
         promptExecutionLogId: string;
+        ledger: ProviderCallContext;
     }): Promise<{ kind: "reply"; reply: ProviderReply } | Exclude<GenerateArtifactOutcome, { kind: "completed" }>> {
         const { input, startedAt, context } = args;
         const sink = input.sink ?? {};
-        const isStopped = input.isStopped ?? (() => false);
-
-        // The provider call is aborted by the caller's signal (client gone, run cancelled) or by
-        // the connect ceiling below, whichever comes first.
-        const fetchAbort = new AbortController();
-        const onExternalAbort = () => fetchAbort.abort();
-        if (input.abortSignal?.aborted) fetchAbort.abort();
-        input.abortSignal?.addEventListener("abort", onExternalAbort);
-        const fetchTimeout = setTimeout(() => fetchAbort.abort(), STREAM_CONNECT_TIMEOUT_MS);
         console.log(`[stream-debug] starting fetch to provider at ${Date.now() - startedAt}ms`);
 
+        // Aborted by the caller's signal (client gone, run cancelled) or by the connect ceiling,
+        // whichever comes first; read through the one chat-completion stream parser.
+        let streamed;
         try {
-            let sfRes: Response;
-            try {
-                sfRes = await fetch(args.endpoint, {
-                    method: "POST",
-                    headers: args.headers,
-                    body: args.requestBody,
-                    signal: fetchAbort.signal,
-                });
-            } catch (fetchErr) {
-                clearTimeout(fetchTimeout);
-                if (isAbortError(fetchErr)) {
-                    console.log(`[stream-debug] AbortError from fetch at ${Date.now() - startedAt}ms`);
-                    return { kind: "aborted" };
-                }
-                console.log(`[stream-debug] fetch threw non-abort error at ${Date.now() - startedAt}ms:`, fetchErr);
-                throw buildProviderResponseError({
-                    statusCode: 502,
-                    code: "LLM_PROVIDER_CONNECTION_FAILED",
-                    message: fetchErr instanceof Error ? fetchErr.message : "Provider connection error",
-                    userMessage: "Non e stato possibile contattare il provider LLM.",
-                    provider: context.providerCatalog.provider,
-                    model: context.modelId,
-                });
-            }
-            clearTimeout(fetchTimeout);
-
-            if (!sfRes.ok || !sfRes.body) {
-                const providerBody = await sfRes.text().catch(() => "");
-                console.log(`[stream-debug] provider error status=${sfRes.status} at ${Date.now() - startedAt}ms body=${providerBody.slice(0, 200)}`);
-                throw buildProviderResponseError({
-                    statusCode: sfRes.status === 429 ? 429 : sfRes.status === 404 ? 404 : 502,
-                    code: sfRes.status === 429 ? "LLM_PROVIDER_RATE_LIMIT" : sfRes.status === 404 ? "LLM_MODEL_NOT_FOUND" : "LLM_PROVIDER_REQUEST_FAILED",
-                    message: `Provider error ${sfRes.status}`,
-                    userMessage: sfRes.status === 429
-                        ? "Il provider ha raggiunto il rate limit. Riprova tra poco o seleziona un altro modello."
-                        : sfRes.status === 404
-                            ? "Il modello selezionato non e disponibile presso il provider. Scegli un modello diverso."
-                            : "La chiamata al provider LLM non e andata a buon fine.",
-                    provider: context.providerCatalog.provider,
-                    model: context.modelId,
-                    providerStatus: sfRes.status,
-                    providerBody,
-                });
-            }
-
-            sink.streamOpened?.();
-            console.log(`[stream-debug] provider response ok, starting stream read at ${Date.now() - startedAt}ms`);
-
-            const reader = sfRes.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = "";
-            let rawReply = "";
-            // Reasoning is billed from the same completion budget as the answer, so on a truncated
-            // call this is the only surviving record of work already paid for.
-            let rawThinking = "";
-            let usage: ProviderReply["usage"];
-            let providerCostUsdStream: number | undefined;
-            let finishReason: string | undefined;
-            let streamAborted = false;
-
-            try {
-                while (true) {
-                    if (isStopped()) { streamAborted = true; break; }
-                    const { done, value } = await reader.read();
-                    if (done) break;
-
-                    buffer += decoder.decode(value, { stream: true });
-                    const lines = buffer.split("\n");
-                    buffer = lines.pop() ?? "";
-
-                    for (const line of lines) {
-                        const trimmed = line.trim();
-                        if (!trimmed.startsWith("data:")) continue;
-
-                        const data = trimmed.slice(5).trim();
-                        if (!data || data === "[DONE]") {
-                            continue;
-                        }
-
-                        try {
-                            const json = JSON.parse(data) as {
-                                choices?: Array<{
-                                    delta?: {
-                                        content?: string;
-                                        reasoning_content?: string;
-                                        reasoning?: string;
-                                        thinking?: string;
-                                    };
-                                    finish_reason?: string | null;
-                                }>;
-                                usage?: {
-                                    prompt_tokens?: number;
-                                    completion_tokens?: number;
-                                    total_tokens?: number;
-                                    /** OpenRouter real cost in USD */
-                                    cost?: number | string;
-                                };
-                            };
-
-                            const delta = json.choices?.[0]?.delta;
-                            const thinking =
-                                delta?.reasoning_content ??
-                                delta?.reasoning ??
-                                delta?.thinking;
-
-                            const content = delta?.content;
-
-                            if (thinking) {
-                                rawThinking += String(thinking);
-                                sink.thinking?.(String(thinking));
-                            }
-
-                            if (content) {
-                                rawReply += String(content);
-                                sink.answer?.(String(content));
-                            }
-
-                            const fr = json.choices?.[0]?.finish_reason;
-                            if (fr) {
-                                finishReason = String(fr);
-                            }
-
-                            if (json.usage) {
-                                usage = {
-                                    promptTokens: Number(json.usage.prompt_tokens ?? 0),
-                                    completionTokens: Number(json.usage.completion_tokens ?? 0),
-                                    totalTokens: Number(json.usage.total_tokens ?? 0),
-                                };
-                                const rc = json.usage.cost;
-                                if (typeof rc === "number") providerCostUsdStream = rc;
-                                else if (typeof rc === "string") { const p = parseFloat(rc); if (!isNaN(p)) providerCostUsdStream = p; }
-                            }
-                        } catch {
-                            // Ignore malformed chunk.
-                        }
-                    }
-                }
-            } catch (streamReadErr) {
-                if (isAbortError(streamReadErr)) {
-                    streamAborted = true;
-                } else {
-                    console.log(`[stream-debug] stream read error at ${Date.now() - startedAt}ms:`, streamReadErr);
-                    const message = streamReadErr instanceof Error ? streamReadErr.message : "Stream read error";
-                    await this.promptExecutionLogRepository.complete(args.promptExecutionLogId, {
-                        status: "failed",
-                        errorMessage: message,
-                        durationMs: Date.now() - startedAt,
-                    }).catch(() => { });
-                    throw new GenerationStreamReadError(message, Date.now() - startedAt);
-                }
-            }
-
-            // The stream carries no final usage object, so whatever was accumulated from the chunks
-            // is passed in as the explicit figure; the shared rule supplies the fallback.
-            const providerCost = readProviderCost({
-                provider: context.providerCatalog.provider,
-                modelId: context.modelId,
-                usage: resolveUsageWithFallback({ usage, messages: args.messages, outputText: rawReply }),
-                explicitCostUsd: providerCostUsdStream,
+            streamed = await providerGateway().callStream(args.ledger, {
+                endpoint: args.endpoint,
+                headers: args.headers,
+                body: args.requestBody,
+                signal: input.abortSignal,
+            }, {
+                opened: () => {
+                    sink.streamOpened?.();
+                    console.log(`[stream-debug] provider response ok, starting stream read at ${Date.now() - startedAt}ms`);
+                },
+                // Reasoning is billed from the same completion budget as the answer, so on a
+                // truncated call it is the only surviving record of work already paid for.
+                thinking: (chunk) => sink.thinking?.(chunk),
+                answer: (chunk) => sink.answer?.(chunk),
+            }, {
+                usageFallback: { kind: "estimate", messages: args.messages },
+                isStopped: input.isStopped,
+                connectTimeoutMs: STREAM_CONNECT_TIMEOUT_MS,
             });
+        } catch (fetchErr) {
+            // A network error before any response; its row (failed, €0) is already written.
+            console.log(`[stream-debug] fetch threw non-abort error at ${Date.now() - startedAt}ms:`, fetchErr);
+            throw buildProviderResponseError({
+                statusCode: 502,
+                code: "LLM_PROVIDER_CONNECTION_FAILED",
+                message: fetchErr instanceof Error ? fetchErr.message : "Provider connection error",
+                userMessage: "Non e stato possibile contattare il provider LLM.",
+                provider: context.providerCatalog.provider,
+                model: context.modelId,
+            });
+        }
 
-            if (streamAborted || isStopped()) {
+        switch (streamed.kind) {
+            case "aborted-before-response":
+                console.log(`[stream-debug] AbortError from fetch at ${Date.now() - startedAt}ms`);
+                return { kind: "aborted" };
+            case "http-error":
+                console.log(`[stream-debug] provider error status=${streamed.status} at ${Date.now() - startedAt}ms body=${streamed.errorBody.slice(0, 200)}`);
+                throw this.providerFailure(context, streamed.status, streamed.errorBody, `Provider error ${streamed.status}`);
+            case "read-error": {
+                console.log(`[stream-debug] stream read error at ${Date.now() - startedAt}ms:`, streamed.error);
+                const message = streamed.error instanceof Error ? streamed.error.message : "Stream read error";
+                await this.promptExecutionLogRepository.complete(args.promptExecutionLogId, {
+                    status: "failed",
+                    errorMessage: message,
+                    durationMs: Date.now() - startedAt,
+                }).catch(() => { });
+                throw new GenerationStreamReadError(message, Date.now() - startedAt);
+            }
+            case "stopped":
                 return {
                     kind: "interrupted",
                     interrupted: await this.recordInterruption({
-                        input, startedAt, context, body: args.body, messages: args.messages,
+                        input, startedAt, context,
                         promptExecutionLogId: args.promptExecutionLogId,
-                        rawReply, rawThinking, usage, providerCost, finishReason,
+                        rawReply: streamed.content,
+                        rawThinking: streamed.thinking,
+                        priced: streamed.priced,
+                        finishReason: streamed.finishReason,
                     }),
                 };
-            }
-
-            return {
-                kind: "reply",
-                reply: { rawReply: rawReply.trim(), rawThinking, usage, providerCost, finishReason },
-            };
-        } finally {
-            clearTimeout(fetchTimeout);
-            input.abortSignal?.removeEventListener("abort", onExternalAbort);
+            case "completed":
+                return {
+                    kind: "reply",
+                    reply: {
+                        rawReply: streamed.content.trim(),
+                        rawThinking: streamed.thinking,
+                        priced: streamed.priced,
+                        finishReason: streamed.finishReason,
+                    },
+                };
         }
     }
 
+    /**
+     * An interrupted generation was still dispatched and still consumed tokens: the gateway wrote
+     * its row (interrupted, priced on the partial reply). The journal is closed as failed with
+     * the partial work, and the client is told what it cost.
+     */
     private async recordInterruption(args: {
         input: GenerateArtifactInput;
         startedAt: number;
         context: LlmRuntimeContext;
-        body: LlmChatPreviewInput;
-        messages: LlmMessage[];
         promptExecutionLogId: string;
         rawReply: string;
         rawThinking: string;
-        usage: ProviderReply["usage"];
-        providerCost?: ProviderCost;
+        priced: PricedAttempt;
         finishReason?: string;
     }): Promise<InterruptedGeneration> {
-        const partialUsage = resolveUsageWithFallback({ usage: args.usage, messages: args.messages, outputText: args.rawReply });
+        const partialUsage = tokenUsageOf(args.priced);
+        // TODO(C0 Z): goes when slice T moves the lifetime token counter onto the ledger.
         this.userRepository.incrementTokensConsumed(args.input.userId, partialUsage.totalTokens).catch(() => { });
-        // An interrupted generation was still dispatched and still consumed tokens: it is on the
-        // ledger like any other call. It used to be priced for the client and recorded nowhere,
-        // so a stopped run spent money no total ever showed.
-        const priced = CostTransactionService.instance.record({
-            userId: args.input.userId,
-            projectId: args.input.projectId,
-            resourceType: ResourceType.LLM_CHAT,
-            resourceSubtype: args.context.modelId,
-            ...(args.providerCost
-                ? { providerCostUsd: args.providerCost.usd, providerCostSource: args.providerCost.source }
-                : {}),
-            units: {
-                promptTokens: partialUsage.promptTokens,
-                completionTokens: partialUsage.completionTokens,
-                totalTokens: partialUsage.totalTokens,
-            },
-            sourceRef: { conversationId: args.body.conversationId, promptExecutionLogId: args.promptExecutionLogId },
-            meta: {
-                provider: args.context.providerCatalog.provider,
-                model: args.context.modelId,
-                finishReason: args.finishReason ?? "interrupted",
-                interrupted: true,
-                streaming: true,
-            },
-        });
-        const partialCost = costEstimateOf(priced);
+        const partialCost = costEstimateOf(args.priced);
         // I11: the journal never got a success write for this run — mark it failed (interrupted)
         // rather than leaving it "pending" forever.
         await this.promptExecutionLogRepository.complete(args.promptExecutionLogId, {
@@ -1074,38 +957,11 @@ export class GenerateArtifact {
         const { input, body, context, messages, isFocusedMode, reply, promptExecutionLogId } = args;
         const streaming = input.transport === "stream";
         const rawReply = reply.rawReply;
-        const resolvedUsage = resolveUsageWithFallback({
-            usage: reply.usage,
-            messages,
-            outputText: rawReply,
-        });
-
-        // ── Cost ledger: the provider answered, so the call is paid for ──────
-        // Written first, before parsing and media resolution, so nothing downstream can lose it;
-        // priced once, so the ledger row, the journal and the turn's costEstimate are one figure.
-        const priced = CostTransactionService.instance.record({
-            userId: input.userId,
-            projectId: input.projectId,
-            resourceType: ResourceType.LLM_CHAT,
-            resourceSubtype: context.modelId,
-            ...(reply.providerCost
-                ? { providerCostUsd: reply.providerCost.usd, providerCostSource: reply.providerCost.source }
-                : {}),
-            units: {
-                promptTokens: resolvedUsage.promptTokens,
-                completionTokens: resolvedUsage.completionTokens,
-                totalTokens: resolvedUsage.totalTokens,
-            },
-            sourceRef: { conversationId: body.conversationId, promptExecutionLogId },
-            meta: {
-                provider: context.providerCatalog.provider,
-                model: context.modelId,
-                finishReason: reply.finishReason,
-                isFocusedMode,
-                ...(streaming ? { streaming: true } : {}),
-            },
-        });
-        // ── end cost ledger ───────────────────────────────────────────────
+        // The call's ledger row was written by the provider gateway before the reply reached
+        // here, so nothing downstream (parsing, media resolution) can lose it; priced once, so the
+        // ledger row, the journal and the turn's costEstimate are one figure.
+        const priced = reply.priced;
+        const resolvedUsage = tokenUsageOf(priced);
 
         const parsed = tryParseStructuredJson(rawReply);
         const generationParseError = isGenerationParseFailure({
@@ -1258,6 +1114,7 @@ export class GenerateArtifact {
             }
         }
         const formattedReply = (parsed.parseValid || focusPatchParseError || generationParseError) ? buildFormattedReply(structured) : rawReply;
+        // TODO(C0 Z): goes when slice T moves the lifetime token counter onto the ledger.
         this.userRepository.incrementTokensConsumed(input.userId, resolvedUsage.totalTokens).catch(() => { });
 
         const result: LlmChatPreviewResult = {

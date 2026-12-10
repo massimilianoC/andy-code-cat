@@ -154,6 +154,25 @@ function ledgerShape(tx: Record<string, any>) {
     };
 }
 
+/** A provider attempt's identity and end (C0): one row per attempt, stored under its attempt id. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function attemptOf(tx: Record<string, any>) {
+    return {
+        outcome: tx.outcome,
+        costBasis: tx.costBasis,
+        totalEur: tx.totalEur,
+        storedUnderAttemptId: typeof tx.attemptId === "string" && String(tx._id) === tx.attemptId,
+    };
+}
+
+/** The rows of the provider attempts this project made after `since`. */
+async function attemptRowsSince(since: Date) {
+    const database = await db();
+    const { CostTransactionService } = await import("../../../../application/cost/CostTransactionService");
+    await CostTransactionService.instance.flush();
+    return database.collection("cost_transactions").find({ projectId, createdAt: { $gt: since } }).toArray();
+}
+
 function sseStreamOf(chunks: unknown[]) {
     const encoder = new TextEncoder();
     const body = new ReadableStream<Uint8Array>({
@@ -273,7 +292,7 @@ describe("chat-preview generation core — characterisation", () => {
 
         // The ledger write is fire-and-forget: give it a moment.
         await vi.waitFor(async () => {
-            const tx = await database.collection("cost_transactions").findOne({ projectId, "meta.streaming": { $exists: false } });
+            const tx = await database.collection("cost_transactions").findOne({ projectId, "meta.streaming": false });
             expect(tx?.resourceType).toBe("llm.chat");
         }, { timeout: 10_000 });
     });
@@ -493,12 +512,13 @@ describe("chat-preview generation core — characterisation", () => {
                     provider: journal?.provider,
                     model: journal?.model,
                     finishReason: "interrupted",
-                    isFocusedMode: undefined,
+                    isFocusedMode: false, // C0: the gateway row carries the call's context (absent before)
                     streaming: true,
                     interrupted: true,
                 },
                 status: "settled",
             });
+            expect(attemptOf(rows[0]!)).toMatchObject({ outcome: "interrupted", storedUnderAttemptId: true });
         } finally {
             await new Promise<void>((resolve) => server.close(() => resolve()));
         }
@@ -531,13 +551,14 @@ describe("chat-preview generation core — characterisation", () => {
                     model: res.body.model,
                     finishReason: "stop",
                     isFocusedMode: false,
-                    streaming: undefined,
+                    streaming: false, // C0: the gateway says so (absent before)
                     interrupted: undefined,
                 },
                 status: "settled",
             });
             // The cost shown is the row's.
             expect(res.body.costEstimate).toMatchObject({ amount: 0.008663, source: "flat-rate" });
+            expect(attemptOf(rows[0]!)).toMatchObject({ outcome: "succeeded", storedUnderAttemptId: true });
         });
 
         it("stream success with the provider's own cost", async () => {
@@ -574,6 +595,7 @@ describe("chat-preview generation core — characterisation", () => {
             });
             expect(result.costEstimate).toMatchObject({ amount: 0.01307, source: "provider", providerCostUsd: 0.0123 });
             expect(result.usage).toEqual({ promptTokens: 1000, completionTokens: 250, totalTokens: 1250 });
+            expect(attemptOf(rows[0]!)).toMatchObject({ outcome: "succeeded", storedUnderAttemptId: true });
         });
 
         it("stream success without reported usage (estimated)", async () => {
@@ -616,6 +638,160 @@ describe("chat-preview generation core — characterisation", () => {
             expect(shape.totalEur).toBeGreaterThan(0);
             expect(result.costEstimate).toMatchObject({ source: "flat-rate" });
             expect(result.usage).toEqual(units);
+            expect(attemptOf(rows[0]!)).toMatchObject({ outcome: "succeeded", storedUnderAttemptId: true });
+        });
+    });
+
+    // C0: every provider attempt has exactly one row; the ones below used to write none.
+    describe("ledger row of a provider attempt that did not produce a generation", () => {
+        const failedRow = { outcome: "failed", costBasis: "none", totalEur: 0, storedUnderAttemptId: true };
+
+        it("non-stream: a provider error is still 502 and writes one failed row at €0", async () => {
+            stubProvider(() => new Response(JSON.stringify({ error: "boom" }), { status: 500, headers: { "Content-Type": "application/json" } }));
+            const since = new Date();
+            const res = await request(app)
+                .post(`/v1/projects/${projectId}/llm/chat-preview`)
+                .set("Authorization", `Bearer ${signToken(ownerUserId)}`)
+                .set("x-project-id", projectId)
+                .send({ message: "Una landing", idempotencyKey: "char-gap-single-500" });
+            expect(res.status).toBe(502);
+            expect(res.body.code).toBe("LLM_PROVIDER_REQUEST_FAILED");
+            const rows = await ledgerRowsOf("char-gap-single-500");
+            expect(rows.map(attemptOf)).toEqual([failedRow]);
+            expect(rows[0]!.meta).toMatchObject({ httpStatus: 500, errorKind: "http", streaming: false });
+            expect(await attemptRowsSince(since)).toHaveLength(1);
+        });
+
+        it("non-stream: a network error is answered as before and writes one failed row at €0", async () => {
+            stubProvider(() => { throw new TypeError("fetch failed"); });
+            const since = new Date();
+            const res = await request(app)
+                .post(`/v1/projects/${projectId}/llm/chat-preview`)
+                .set("Authorization", `Bearer ${signToken(ownerUserId)}`)
+                .set("x-project-id", projectId)
+                .send({ message: "Una landing", idempotencyKey: "char-gap-single-network" });
+            expect(res.status).toBe(500);
+            const rows = await ledgerRowsOf("char-gap-single-network");
+            expect(rows.map(attemptOf)).toEqual([failedRow]);
+            expect(rows[0]!.meta).toMatchObject({ errorKind: "network" });
+            expect(await attemptRowsSince(since)).toHaveLength(1);
+        });
+
+        it("non-stream: an empty 2xx reply is still 502 EMPTY_RESPONSE, and the paid call is on the ledger", async () => {
+            stubProvider(() => jsonProviderReply(""));
+            const res = await request(app)
+                .post(`/v1/projects/${projectId}/llm/chat-preview`)
+                .set("Authorization", `Bearer ${signToken(ownerUserId)}`)
+                .set("x-project-id", projectId)
+                .send({ message: "Una landing", idempotencyKey: "char-gap-single-empty" });
+            expect(res.status).toBe(502);
+            expect(res.body.code).toBe("LLM_PROVIDER_EMPTY_RESPONSE");
+            const rows = await ledgerRowsOf("char-gap-single-empty");
+            expect(rows).toHaveLength(1);
+            expect(ledgerShape(rows[0]!)).toMatchObject({
+                units: { promptTokens: 1200, completionTokens: 300, totalTokens: 1500 },
+                costBasis: "estimate",
+                totalEur: 0.008663,
+            });
+            expect(attemptOf(rows[0]!)).toMatchObject({ outcome: "succeeded", storedUnderAttemptId: true });
+        });
+
+        it("stream: a provider 429 is still a plain HTTP 429 and writes one failed row at €0", async () => {
+            stubProvider(() => new Response("rate limited", { status: 429 }));
+            const res = await request(app)
+                .post(`/v1/projects/${projectId}/llm/chat-preview/stream`)
+                .set("Authorization", `Bearer ${signToken(ownerUserId)}`)
+                .set("x-project-id", projectId)
+                .send({ message: "Una landing", idempotencyKey: "char-gap-stream-429" });
+            expect(res.status).toBe(429);
+            expect(res.body.code).toBe("LLM_PROVIDER_RATE_LIMIT");
+            const rows = await ledgerRowsOf("char-gap-stream-429");
+            expect(rows.map(attemptOf)).toEqual([failedRow]);
+            expect(rows[0]!.meta).toMatchObject({ httpStatus: 429, errorKind: "http", streaming: true });
+        });
+
+        it("stream: a connection failure is still 502 CONNECTION_FAILED and writes one failed row at €0", async () => {
+            stubProvider(() => { throw new TypeError("fetch failed"); });
+            const res = await request(app)
+                .post(`/v1/projects/${projectId}/llm/chat-preview/stream`)
+                .set("Authorization", `Bearer ${signToken(ownerUserId)}`)
+                .set("x-project-id", projectId)
+                .send({ message: "Una landing", idempotencyKey: "char-gap-stream-network" });
+            expect(res.status).toBe(502);
+            expect(res.body.code).toBe("LLM_PROVIDER_CONNECTION_FAILED");
+            const rows = await ledgerRowsOf("char-gap-stream-network");
+            expect(rows.map(attemptOf)).toEqual([failedRow]);
+        });
+
+        it("stream: a read error mid-stream is still an SSE error event, and the partial work is on the ledger", async () => {
+            stubProvider(() => {
+                const encoder = new TextEncoder();
+                let sent = false;
+                const body = new ReadableStream<Uint8Array>({
+                    pull(controller) {
+                        if (!sent) {
+                            sent = true;
+                            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "{\"chat\":" } }] })}\n\n`));
+                            return;
+                        }
+                        controller.error(new Error("socket hang up"));
+                    },
+                });
+                return new Response(body, { status: 200 });
+            });
+            const res = await streamRequest({ message: "Una landing", idempotencyKey: "char-gap-stream-read-error" });
+            const events = parseSse(res.body as string);
+            expect(events.map((event) => event.type)).toEqual(["answer", "error"]);
+            expect(events[1]).toMatchObject({ type: "error", message: "socket hang up" });
+            expect(typeof events[1]!.durationMs).toBe("number");
+
+            const database = await db();
+            const journal = await database.collection("prompt_execution_logs").findOne({ idempotencyKey: "char-gap-stream-read-error" });
+            expect(journal?.status).toBe("failed");
+            expect(journal?.errorMessage).toBe("socket hang up");
+            const rows = await ledgerRowsOf("char-gap-stream-read-error");
+            expect(rows).toHaveLength(1);
+            expect(attemptOf(rows[0]!)).toMatchObject({ outcome: "interrupted", costBasis: "estimate", storedUnderAttemptId: true });
+            expect(rows[0]!.units.completionTokens).toBe(2);
+            expect(rows[0]!.totalEur).toBeGreaterThan(0);
+            expect(rows[0]!.meta).toMatchObject({ errorKind: "read-error", interrupted: true, streaming: true });
+        });
+
+        it("stream: a client gone before the provider answers ends quietly and writes one interrupted row at €0", async () => {
+            let providerSignal: AbortSignal | undefined;
+            stubProvider((init) => new Promise<Response>((_resolve, reject) => {
+                providerSignal = init?.signal ?? undefined;
+                providerSignal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+            }));
+            const since = new Date();
+            const server: Server = app.listen(0);
+            try {
+                const port = (server.address() as AddressInfo).port;
+                const client = new AbortController();
+                const pending = realFetch(`http://127.0.0.1:${port}/v1/projects/${projectId}/llm/chat-preview/stream`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${signToken(ownerUserId)}`,
+                        "x-project-id": projectId,
+                    },
+                    body: JSON.stringify({ message: "Una landing", idempotencyKey: "char-gap-stream-aborted" }),
+                    signal: client.signal,
+                }).catch(() => undefined);
+                await vi.waitFor(() => expect(providerSignal).toBeDefined(), { timeout: 10_000 });
+                client.abort();
+                await pending;
+                await vi.waitFor(() => expect(providerSignal?.aborted).toBe(true), { timeout: 10_000 });
+                const rows = await vi.waitFor(async () => {
+                    const found = await attemptRowsSince(since);
+                    expect(found).toHaveLength(1);
+                    return found;
+                }, { timeout: 10_000 });
+                expect(attemptOf(rows[0]!)).toEqual({ outcome: "interrupted", costBasis: "unknown", totalEur: 0, storedUnderAttemptId: true });
+                expect(rows[0]!.meta).toMatchObject({ errorKind: "aborted", streaming: true });
+            } finally {
+                await new Promise<void>((resolve) => server.close(() => resolve()));
+            }
         });
     });
 });
