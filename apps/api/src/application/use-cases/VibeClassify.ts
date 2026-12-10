@@ -17,6 +17,7 @@ import type { PromptExecutionLogRepository } from "../../domain/repositories/Pro
 import { jsonrepair } from "jsonrepair";
 import { zeroEffortCompletionBudget } from "../llm/zeroEffortBudget";
 import { isSpendRefusal } from "../billing/SpendGate";
+import { runInCreditAction } from "../billing/creditActionScope";
 
 const TASK_KEY = "vibe_intent_classify";
 /** Ledger owner of a call whose caller names no account or project (the routes always do). */
@@ -179,209 +180,212 @@ export class VibeClassify {
     ) { }
 
     async execute(input: VibeClassifyInput): Promise<VibeClassifyResponse> {
-        const echoProject = input.projectId ? { projectId: input.projectId } : {};
-        if (input.generationMode === "website" || input.generationMode === "data_dashboard") {
-            return buildManualModeResponse(input.generationMode, input.projectId);
-        }
-        const platformConfig = await this.platformConfigRepository.get().catch(() => null);
-        const taskSettings = resolvePromptTaskSettingFromConfig(platformConfig, "default", TASK_KEY);
+        // One paid user action (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.2): its calls share one prepaid hold.
+        return runInCreditAction("vibe.classify", async () => {
+            const echoProject = input.projectId ? { projectId: input.projectId } : {};
+            if (input.generationMode === "website" || input.generationMode === "data_dashboard") {
+                return buildManualModeResponse(input.generationMode, input.projectId);
+            }
+            const platformConfig = await this.platformConfigRepository.get().catch(() => null);
+            const taskSettings = resolvePromptTaskSettingFromConfig(platformConfig, "default", TASK_KEY);
 
-        // Feature flag: skip classifier when disabled globally or via task settings
-        if (!env.vibeClassifierEnabled || !taskSettings.enabled) {
-            return { templateId: null, formatHint: null, confidence: 0, reasoning: "classifier disabled", skipped: true, ...echoProject };
-        }
+            // Feature flag: skip classifier when disabled globally or via task settings
+            if (!env.vibeClassifierEnabled || !taskSettings.enabled) {
+                return { templateId: null, formatHint: null, confidence: 0, reasoning: "classifier disabled", skipped: true, ...echoProject };
+            }
 
-        // Legacy operator overrides may still contain the {{TEMPLATE_LIST}} placeholder.
-        // It is substituted with a pointer to the single annotated catalog rendering
-        // appended below, so the catalog is never embedded twice in one prompt.
-        const configuredPrompt = taskSettings.systemTemplate?.trim()
-            ? taskSettings.systemTemplate.replace("{{TEMPLATE_LIST}}", TEMPLATE_LIST_POINTER)
-            : buildClassifySystemPrompt();
-        // Persisted overrides may customize the task but cannot remove the live catalog
-        // or its current selection semantics.
-        const systemPrompt = `${configuredPrompt}\n\n${buildCanonicalPresetSelectionRules()}`;
-        const userMessage = buildUserMessage(input.prompt, input.attachmentMeta);
+            // Legacy operator overrides may still contain the {{TEMPLATE_LIST}} placeholder.
+            // It is substituted with a pointer to the single annotated catalog rendering
+            // appended below, so the catalog is never embedded twice in one prompt.
+            const configuredPrompt = taskSettings.systemTemplate?.trim()
+                ? taskSettings.systemTemplate.replace("{{TEMPLATE_LIST}}", TEMPLATE_LIST_POINTER)
+                : buildClassifySystemPrompt();
+            // Persisted overrides may customize the task but cannot remove the live catalog
+            // or its current selection semantics.
+            const systemPrompt = `${configuredPrompt}\n\n${buildCanonicalPresetSelectionRules()}`;
+            const userMessage = buildUserMessage(input.prompt, input.attachmentMeta);
 
-        const catalog = await this.getLlmCatalog.execute();
-        const activeProviders = catalog.providers.filter((p) => p.isActive);
-        // Never silently fall back to local LM Studio for this background task — see the
-        // "lmstudio" exclusion inside resolveModelSelection's vibe-cascade fallback chain.
-        const selectionInput: ResolveModelSelectionInput = {
-            profile: "vibe-cascade",
-            activeProviders,
-            requestedProvider: input.provider,
-            requestedModel: input.model,
-            taskSettingProvider: taskSettings.provider,
-            taskSettingModel: taskSettings.model,
-            fallbackProvider: FALLBACK_PROVIDER,
-            hardcodedFallbackModel: FALLBACK_MODEL,
-            requireOverrideInCatalog: true,
-            gateOverrideOnOpenAiCompatible: false,
-            // See the same line in VibePrefill and ResolvePipelineModelLock: one selection, one
-            // rule. Classification is the first step of the flow the user's model choice
-            // governs, so answering it on a substitute would mean the template was picked by a
-            // model they never selected.
-            policy: (input.provider || input.model) ? "strict" : "legacy",
-        };
-        const decision = resolveModelSelection(selectionInput);
-        if (input.projectId) {
-            observeModelSelectionShadow(selectionInput, decision, { projectId: input.projectId, taskKey: TASK_KEY });
-        }
-
-        if (decision.blocked) {
-            return {
-                templateId: null,
-                formatHint: null,
-                confidence: 0,
-                reasoning: `requested model unavailable: ${decision.blocked.reason}`,
-                skipped: true,
-                warnings: [
-                    `Il modello selezionato (${input.provider ?? "?"}/${input.model ?? "?"}) non è attivo nel catalogo: `
-                    + `attivalo dal pannello admin o scegline un altro.`,
-                ],
-                ...echoProject,
+            const catalog = await this.getLlmCatalog.execute();
+            const activeProviders = catalog.providers.filter((p) => p.isActive);
+            // Never silently fall back to local LM Studio for this background task — see the
+            // "lmstudio" exclusion inside resolveModelSelection's vibe-cascade fallback chain.
+            const selectionInput: ResolveModelSelectionInput = {
+                profile: "vibe-cascade",
+                activeProviders,
+                requestedProvider: input.provider,
+                requestedModel: input.model,
+                taskSettingProvider: taskSettings.provider,
+                taskSettingModel: taskSettings.model,
+                fallbackProvider: FALLBACK_PROVIDER,
+                hardcodedFallbackModel: FALLBACK_MODEL,
+                requireOverrideInCatalog: true,
+                gateOverrideOnOpenAiCompatible: false,
+                // See the same line in VibePrefill and ResolvePipelineModelLock: one selection, one
+                // rule. Classification is the first step of the flow the user's model choice
+                // governs, so answering it on a substitute would mean the template was picked by a
+                // model they never selected.
+                policy: (input.provider || input.model) ? "strict" : "legacy",
             };
-        }
+            const decision = resolveModelSelection(selectionInput);
+            if (input.projectId) {
+                observeModelSelectionShadow(selectionInput, decision, { projectId: input.projectId, taskKey: TASK_KEY });
+            }
 
-        if (!decision.providerCatalog) {
-            return { templateId: null, formatHint: null, confidence: 0, reasoning: "no active provider", skipped: true, ...echoProject };
-        }
+            if (decision.blocked) {
+                return {
+                    templateId: null,
+                    formatHint: null,
+                    confidence: 0,
+                    reasoning: `requested model unavailable: ${decision.blocked.reason}`,
+                    skipped: true,
+                    warnings: [
+                        `Il modello selezionato (${input.provider ?? "?"}/${input.model ?? "?"}) non è attivo nel catalogo: `
+                        + `attivalo dal pannello admin o scegline un altro.`,
+                    ],
+                    ...echoProject,
+                };
+            }
 
-        const providerCatalog = decision.providerCatalog;
-        const modelId = decision.effective.model;
+            if (!decision.providerCatalog) {
+                return { templateId: null, formatHint: null, confidence: 0, reasoning: "no active provider", skipped: true, ...echoProject };
+            }
 
-        const authHeader = resolveProviderAuthHeader(providerCatalog.provider, providerCatalog.authType);
-        if (!authHeader && providerCatalog.authType !== "none") {
-            return { templateId: null, formatHint: null, confidence: 0, reasoning: "missing API key", skipped: true, ...echoProject };
-        }
+            const providerCatalog = decision.providerCatalog;
+            const modelId = decision.effective.model;
 
-        const messages = [
-            { role: "system" as const, content: systemPrompt },
-            { role: "user" as const, content: userMessage },
-        ];
+            const authHeader = resolveProviderAuthHeader(providerCatalog.provider, providerCatalog.authType);
+            if (!authHeader && providerCatalog.authType !== "none") {
+                return { templateId: null, formatHint: null, confidence: 0, reasoning: "missing API key", skipped: true, ...echoProject };
+            }
 
-        const endpoint = `${providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`;
-        const startedAt = Date.now();
+            const messages = [
+                { role: "system" as const, content: systemPrompt },
+                { role: "user" as const, content: userMessage },
+            ];
 
-        // Journalled before dispatch, never after: a record written only on success cannot explain a
-        // call that never came back, and "the process died mid-call" is exactly the case the journal
-        // has to survive. Failing to journal must not fail the classification, which already
-        // degrades to `skipped` on any error — so the id is optional from here on.
-        const pendingLogId = this.promptExecutionLogRepository && input.projectId && input.userId
-            ? await this.promptExecutionLogRepository.createPending({
-                taskKey: TASK_KEY,
-                projectId: input.projectId,
-                userId: input.userId,
-                workSessionId: input.workSessionId,
-                pipelineRunId: input.pipelineRunId,
-                pipelineStage: "vibe_classify",
-                endpoint,
-                provider: providerCatalog.provider,
-                model: modelId,
-                inputPrompt: input.prompt.slice(0, 2000),
-                renderedSystemPrompt: systemPrompt,
-                renderedUserPrompt: userMessage,
-                contextMeta: { usedMoodboard: false, usedUserProfile: false },
-            }).then((log) => log.id).catch(() => null)
-            : null;
+            const endpoint = `${providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`;
+            const startedAt = Date.now();
 
-        try {
-            // One attempt on the cost ledger, whatever its end (C0): the gateway writes the row
-            // before this use case hears the result. A network error is rethrown and degrades to
-            // `skipped` below, as before; its row (failed, EUR 0) is already written.
-            const call = await providerGateway().callJson({
-                userId: input.userId ?? UNATTRIBUTED,
-                projectId: input.projectId ?? UNATTRIBUTED,
-                resourceType: ResourceType.LLM_PREPROMPT,
-                resourceSubtype: modelId,
-                provider: providerCatalog.provider,
-                model: modelId,
-                sourceRef: { workSessionId: input.workSessionId, promptExecutionLogId: pendingLogId ?? undefined },
-                meta: { taskKey: TASK_KEY, provider: providerCatalog.provider, model: modelId },
-            }, {
-                endpoint,
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(authHeader ? { Authorization: authHeader } : {}),
-                },
-                body: buildChatCompletionRequestBody({
+            // Journalled before dispatch, never after: a record written only on success cannot explain a
+            // call that never came back, and "the process died mid-call" is exactly the case the journal
+            // has to survive. Failing to journal must not fail the classification, which already
+            // degrades to `skipped` on any error — so the id is optional from here on.
+            const pendingLogId = this.promptExecutionLogRepository && input.projectId && input.userId
+                ? await this.promptExecutionLogRepository.createPending({
+                    taskKey: TASK_KEY,
+                    projectId: input.projectId,
+                    userId: input.userId,
+                    workSessionId: input.workSessionId,
+                    pipelineRunId: input.pipelineRunId,
+                    pipelineStage: "vibe_classify",
+                    endpoint,
                     provider: providerCatalog.provider,
                     model: modelId,
-                    // Was min(setting, 512): a reasoning model spent all of it thinking and
-                    // returned no JSON, so the classification was paid for and then skipped.
-                    maxTokens: zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
-                    temperature: taskSettings.temperature,
-                    messages,
-                }),
-            }, {
-                pricing: { kind: "chat", usageFallback: { kind: "zero" } },
-            });
+                    inputPrompt: input.prompt.slice(0, 2000),
+                    renderedSystemPrompt: systemPrompt,
+                    renderedUserPrompt: userMessage,
+                    contextMeta: { usedMoodboard: false, usedUserProfile: false },
+                }).then((log) => log.id).catch(() => null)
+                : null;
 
-            if (!call.ok) {
+            try {
+                // One attempt on the cost ledger, whatever its end (C0): the gateway writes the row
+                // before this use case hears the result. A network error is rethrown and degrades to
+                // `skipped` below, as before; its row (failed, EUR 0) is already written.
+                const call = await providerGateway().callJson({
+                    userId: input.userId ?? UNATTRIBUTED,
+                    projectId: input.projectId ?? UNATTRIBUTED,
+                    resourceType: ResourceType.LLM_PREPROMPT,
+                    resourceSubtype: modelId,
+                    provider: providerCatalog.provider,
+                    model: modelId,
+                    sourceRef: { workSessionId: input.workSessionId, promptExecutionLogId: pendingLogId ?? undefined },
+                    meta: { taskKey: TASK_KEY, provider: providerCatalog.provider, model: modelId },
+                }, {
+                    endpoint,
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(authHeader ? { Authorization: authHeader } : {}),
+                    },
+                    body: buildChatCompletionRequestBody({
+                        provider: providerCatalog.provider,
+                        model: modelId,
+                        // Was min(setting, 512): a reasoning model spent all of it thinking and
+                        // returned no JSON, so the classification was paid for and then skipped.
+                        maxTokens: zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
+                        temperature: taskSettings.temperature,
+                        messages,
+                    }),
+                }, {
+                    pricing: { kind: "chat", usageFallback: { kind: "zero" } },
+                });
+
+                if (!call.ok) {
+                    if (pendingLogId) {
+                        await this.promptExecutionLogRepository!.complete(pendingLogId, {
+                            status: "failed",
+                            durationMs: Date.now() - startedAt,
+                            errorMessage: `provider error ${call.status}`,
+                        }).catch(() => undefined);
+                    }
+                    return { templateId: null, formatHint: null, confidence: 0, reasoning: `provider error ${call.status}`, skipped: true, ...echoProject };
+                }
+
+                const payload = (call.json ?? {}) as Record<string, unknown>;
+                const raw = String((payload?.choices as Array<{ message?: { content?: string } }>)?.[0]?.message?.content ?? "").trim();
+
+                const parsed = parseClassifyResponse(raw);
+
+                // The ledger row is the gateway's; the journal shows the same figure and the same tokens.
                 if (pendingLogId) {
+                    const units = call.priced.input.units ?? {};
+                    // `rawResponse` is the reply before parseClassifyResponse touches it. The parsed
+                    // result records what we concluded; only the raw text records what the model
+                    // actually said, including the cases where it said something we could not read.
                     await this.promptExecutionLogRepository!.complete(pendingLogId, {
-                        status: "failed",
+                        status: "succeeded",
                         durationMs: Date.now() - startedAt,
-                        errorMessage: `provider error ${call.status}`,
+                        usage: {
+                            promptTokens: units.promptTokens ?? 0,
+                            completionTokens: units.completionTokens ?? 0,
+                            totalTokens: units.totalTokens ?? 0,
+                        },
+                        costEstimate: costEstimateOf(call.priced),
+                        finishReason: String(
+                            (payload?.choices as Array<{ finish_reason?: string }>)?.[0]?.finish_reason ?? "",
+                        ) || undefined,
+                        rawResponse: raw,
                     }).catch(() => undefined);
                 }
-                return { templateId: null, formatHint: null, confidence: 0, reasoning: `provider error ${call.status}`, skipped: true, ...echoProject };
+
+                // The LLM is the sole selection authority: enforce only the confidence
+                // threshold. No deterministic post-hoc override exists.
+                const templateId = parsed.confidence >= CONFIDENCE_THRESHOLD ? parsed.templateId : null;
+                const confidence = parsed.confidence;
+                const reasoning = parsed.reasoning;
+
+                const resolution = resolveModeAndTemplate({
+                    prompt: input.prompt,
+                    attachmentMeta: input.attachmentMeta,
+                    requestedMode: input.generationMode,
+                    parsedTemplateId: templateId,
+                    parsedFormatHint: parsed.formatHint,
+                });
+
+                return {
+                    templateId: resolution.templateId,
+                    formatHint: resolution.formatHint,
+                    resolvedMode: resolution.resolvedMode,
+                    confidence,
+                    reasoning,
+                    skipped: false,
+                    ...(input.projectId ? { projectId: input.projectId } : {}),
+                };
+            } catch (error) {
+                // A spend refusal is the user's answer, not a classifier failure to skip past.
+                if (isSpendRefusal(error)) throw error;
+                return { templateId: null, formatHint: null, confidence: 0, reasoning: "classifier error", skipped: true, ...echoProject };
             }
-
-            const payload = (call.json ?? {}) as Record<string, unknown>;
-            const raw = String((payload?.choices as Array<{ message?: { content?: string } }>)?.[0]?.message?.content ?? "").trim();
-
-            const parsed = parseClassifyResponse(raw);
-
-            // The ledger row is the gateway's; the journal shows the same figure and the same tokens.
-            if (pendingLogId) {
-                const units = call.priced.input.units ?? {};
-                // `rawResponse` is the reply before parseClassifyResponse touches it. The parsed
-                // result records what we concluded; only the raw text records what the model
-                // actually said, including the cases where it said something we could not read.
-                await this.promptExecutionLogRepository!.complete(pendingLogId, {
-                    status: "succeeded",
-                    durationMs: Date.now() - startedAt,
-                    usage: {
-                        promptTokens: units.promptTokens ?? 0,
-                        completionTokens: units.completionTokens ?? 0,
-                        totalTokens: units.totalTokens ?? 0,
-                    },
-                    costEstimate: costEstimateOf(call.priced),
-                    finishReason: String(
-                        (payload?.choices as Array<{ finish_reason?: string }>)?.[0]?.finish_reason ?? "",
-                    ) || undefined,
-                    rawResponse: raw,
-                }).catch(() => undefined);
-            }
-
-            // The LLM is the sole selection authority: enforce only the confidence
-            // threshold. No deterministic post-hoc override exists.
-            const templateId = parsed.confidence >= CONFIDENCE_THRESHOLD ? parsed.templateId : null;
-            const confidence = parsed.confidence;
-            const reasoning = parsed.reasoning;
-
-            const resolution = resolveModeAndTemplate({
-                prompt: input.prompt,
-                attachmentMeta: input.attachmentMeta,
-                requestedMode: input.generationMode,
-                parsedTemplateId: templateId,
-                parsedFormatHint: parsed.formatHint,
-            });
-
-            return {
-                templateId: resolution.templateId,
-                formatHint: resolution.formatHint,
-                resolvedMode: resolution.resolvedMode,
-                confidence,
-                reasoning,
-                skipped: false,
-                ...(input.projectId ? { projectId: input.projectId } : {}),
-            };
-        } catch (error) {
-            // A spend refusal is the user's answer, not a classifier failure to skip past.
-            if (isSpendRefusal(error)) throw error;
-            return { templateId: null, formatHint: null, confidence: 0, reasoning: "classifier error", skipped: true, ...echoProject };
-        }
+        });
     }
 }

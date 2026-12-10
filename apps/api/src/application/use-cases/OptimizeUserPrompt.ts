@@ -29,6 +29,8 @@ import { ResourceType } from "../../domain/entities/CostTransaction";
 import { resolveModelSelection, type ResolveModelSelectionInput } from "../llm/modelSelection";
 import { observeModelSelectionShadow } from "../llm/modelSelectionShadow";
 import type { ResolvePipelineModelLock } from "./ResolvePipelineModelLock";
+import { runInCreditAction } from "../billing/creditActionScope";
+import { CreditStoppedError } from "../billing/SpendGate";
 
 const TASK_KEY = "optimize_user_prompt";
 const FALLBACK_PROVIDER = "siliconflow";
@@ -615,83 +617,86 @@ export class OptimizeUserPrompt {
         pipelineRunId?: string;
         optimizeMode?: "initial" | "follow-up";
     }): Promise<OptimizePromptResponse> {
-        const startedAt = Date.now();
-        let preparedContext: PreparedExecutionContext | undefined;
-        let pendingLogId: string | null = null;
+        // One paid user action (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.2): its calls share one prepaid hold.
+        return runInCreditAction("optimize.prompt", async () => {
+            const startedAt = Date.now();
+            let preparedContext: PreparedExecutionContext | undefined;
+            let pendingLogId: string | null = null;
 
-        try {
-            const prepared = await this.prepareExecutionContext(input);
-            if ("skippedResult" in prepared) {
-                return {
-                    ...prepared.skippedResult,
-                    durationMs: Date.now() - startedAt,
-                };
-            }
-
-            preparedContext = prepared.context;
-            pendingLogId = await this.openJournal(input, preparedContext);
-            // A network error is rethrown as it is, its row (failed, €0) already written.
-            const call = await providerGateway().callJson(this.ledgerContext(input, preparedContext, pendingLogId), {
-                endpoint: `${preparedContext.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`,
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(preparedContext.authHeader ? { Authorization: preparedContext.authHeader } : {}),
-                },
-                body: buildChatCompletionRequestBody({
-                    provider: preparedContext.providerCatalog.provider,
-                    model: preparedContext.modelId,
-                    maxTokens: Math.min(preparedContext.taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
-                    temperature: preparedContext.taskSettings.temperature,
-                    messages: preparedContext.messages,
-                }),
-            }, {
-                pricing: { kind: "chat", usageFallback: { kind: "estimate", messages: preparedContext.messages } },
-            });
-
-            const payload = call.json ?? {};
-            if (!call.ok) {
-                throw new Error(`Prompt optimizer provider error ${call.status}`);
-            }
-
-            const optimizerMessage = payload?.choices?.[0]?.message;
-            const finishReasonRaw = String(payload?.choices?.[0]?.finish_reason ?? "stop");
-            const resolvedText = resolveOptimizedText(
-                String(optimizerMessage?.content ?? ""),
-                String(optimizerMessage?.reasoning_content ?? optimizerMessage?.reasoning ?? ""),
-                input.rawPrompt,
-            );
-            const truncated = isOutputLikelyTruncated(resolvedText, input.rawPrompt, finishReasonRaw);
-            const optimizedPrompt = truncated ? input.rawPrompt : resolvedText;
-            const usage = payload?.usage
-                ? {
-                    promptTokens: Number(payload.usage.prompt_tokens ?? 0),
-                    completionTokens: Number(payload.usage.completion_tokens ?? 0),
-                    totalTokens: Number(payload.usage.total_tokens ?? 0),
+            try {
+                const prepared = await this.prepareExecutionContext(input);
+                if ("skippedResult" in prepared) {
+                    return {
+                        ...prepared.skippedResult,
+                        durationMs: Date.now() - startedAt,
+                    };
                 }
-                : estimateTokens({ messages: preparedContext.messages, outputText: optimizedPrompt });
 
-            const result = this.buildResult({
-                startedAt,
-                request: input,
-                context: preparedContext,
-                optimizedPrompt,
-                rawResponse: resolvedText,
-                finishReason: finishReasonRaw,
-                truncated,
-                usage,
-            });
+                preparedContext = prepared.context;
+                pendingLogId = await this.openJournal(input, preparedContext);
+                // A network error is rethrown as it is, its row (failed, €0) already written.
+                const call = await providerGateway().callJson(this.ledgerContext(input, preparedContext, pendingLogId), {
+                    endpoint: `${preparedContext.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`,
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(preparedContext.authHeader ? { Authorization: preparedContext.authHeader } : {}),
+                    },
+                    body: buildChatCompletionRequestBody({
+                        provider: preparedContext.providerCatalog.provider,
+                        model: preparedContext.modelId,
+                        maxTokens: Math.min(preparedContext.taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
+                        temperature: preparedContext.taskSettings.temperature,
+                        messages: preparedContext.messages,
+                    }),
+                }, {
+                    pricing: { kind: "chat", usageFallback: { kind: "estimate", messages: preparedContext.messages } },
+                });
 
-            return await this.persistSuccess({ request: input, context: preparedContext, result, priced: call.priced, pendingLogId });
-        } catch (error) {
-            await this.persistFailureLog({
-                request: { ...input, ...extractLockedModelFields(error) },
-                context: preparedContext,
-                error,
-                startedAt,
-                pendingLogId,
-            });
-            throw error;
-        }
+                const payload = call.json ?? {};
+                if (!call.ok) {
+                    throw new Error(`Prompt optimizer provider error ${call.status}`);
+                }
+
+                const optimizerMessage = payload?.choices?.[0]?.message;
+                const finishReasonRaw = String(payload?.choices?.[0]?.finish_reason ?? "stop");
+                const resolvedText = resolveOptimizedText(
+                    String(optimizerMessage?.content ?? ""),
+                    String(optimizerMessage?.reasoning_content ?? optimizerMessage?.reasoning ?? ""),
+                    input.rawPrompt,
+                );
+                const truncated = isOutputLikelyTruncated(resolvedText, input.rawPrompt, finishReasonRaw);
+                const optimizedPrompt = truncated ? input.rawPrompt : resolvedText;
+                const usage = payload?.usage
+                    ? {
+                        promptTokens: Number(payload.usage.prompt_tokens ?? 0),
+                        completionTokens: Number(payload.usage.completion_tokens ?? 0),
+                        totalTokens: Number(payload.usage.total_tokens ?? 0),
+                    }
+                    : estimateTokens({ messages: preparedContext.messages, outputText: optimizedPrompt });
+
+                const result = this.buildResult({
+                    startedAt,
+                    request: input,
+                    context: preparedContext,
+                    optimizedPrompt,
+                    rawResponse: resolvedText,
+                    finishReason: finishReasonRaw,
+                    truncated,
+                    usage,
+                });
+
+                return await this.persistSuccess({ request: input, context: preparedContext, result, priced: call.priced, pendingLogId });
+            } catch (error) {
+                await this.persistFailureLog({
+                    request: { ...input, ...extractLockedModelFields(error) },
+                    context: preparedContext,
+                    error,
+                    startedAt,
+                    pendingLogId,
+                });
+                throw error;
+            }
+        });
     }
 
     async executeStream(input: {
@@ -710,89 +715,94 @@ export class OptimizeUserPrompt {
         onThinking?: (chunk: string) => void;
         onAnswer?: (chunk: string) => void;
     }): Promise<OptimizePromptResponse> {
-        const startedAt = Date.now();
-        let preparedContext: PreparedExecutionContext | undefined;
-        let pendingLogId: string | null = null;
+        // One paid user action (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.2): its calls share one prepaid hold.
+        return runInCreditAction("optimize.prompt", async () => {
+            const startedAt = Date.now();
+            let preparedContext: PreparedExecutionContext | undefined;
+            let pendingLogId: string | null = null;
 
-        try {
-            const prepared = await this.prepareExecutionContext(input);
-            if ("skippedResult" in prepared) {
-                return {
-                    ...prepared.skippedResult,
-                    durationMs: Date.now() - startedAt,
-                };
+            try {
+                const prepared = await this.prepareExecutionContext(input);
+                if ("skippedResult" in prepared) {
+                    return {
+                        ...prepared.skippedResult,
+                        durationMs: Date.now() - startedAt,
+                    };
+                }
+
+                preparedContext = prepared.context;
+                pendingLogId = await this.openJournal(input, preparedContext);
+                // Read through the gateway's one stream parser. A network error before the response is
+                // rethrown as it is, its row (failed, €0) already written.
+                const streamed = await providerGateway().callStream(this.ledgerContext(input, preparedContext, pendingLogId), {
+                    endpoint: `${preparedContext.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`,
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(preparedContext.authHeader ? { Authorization: preparedContext.authHeader } : {}),
+                    },
+                    body: buildChatCompletionRequestBody({
+                        provider: preparedContext.providerCatalog.provider,
+                        model: preparedContext.modelId,
+                        stream: true,
+                        maxTokens: Math.min(preparedContext.taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
+                        temperature: preparedContext.taskSettings.temperature,
+                        messages: preparedContext.messages,
+                    }),
+                }, {
+                    thinking: (chunk) => handlers?.onThinking?.(chunk),
+                    answer: (chunk) => handlers?.onAnswer?.(chunk),
+                }, {
+                    usageFallback: { kind: "estimate", messages: preparedContext.messages },
+                });
+
+                switch (streamed.kind) {
+                    case "http-error":
+                        throw new Error(`Prompt optimizer provider error ${streamed.status}`);
+                    case "read-error":
+                        // Its row (interrupted, priced on the partial reply) is already written.
+                        throw streamed.error;
+                    case "aborted-before-response":
+                    case "stopped":
+                        // The account's prepaid credit ran out mid-answer (C2 §10.6): its row is
+                        // written (interrupted, priced on the partial) and the user is told why. No
+                        // abort signal and no stop flag of the caller are passed here.
+                        if (streamed.kind === "stopped" && streamed.budgetStop === "credit") throw new CreditStoppedError();
+                        throw new Error("Prompt optimizer stream ended before completion");
+                    case "completed":
+                        break;
+                }
+
+                const rawReply = streamed.content;
+                const reasoningReply = streamed.thinking;
+                const finishReason = streamed.finishReason;
+                const usage = streamed.usage;
+
+                const resolvedStreamText = resolveOptimizedText(rawReply, reasoningReply, input.rawPrompt);
+                const streamFinishReason = finishReason ?? "stop";
+                const streamTruncated = isOutputLikelyTruncated(resolvedStreamText, input.rawPrompt, streamFinishReason);
+                const optimizedPrompt = streamTruncated ? input.rawPrompt : resolvedStreamText;
+                const result = this.buildResult({
+                    startedAt,
+                    request: input,
+                    context: preparedContext,
+                    optimizedPrompt,
+                    rawResponse: (rawReply.trim() || reasoningReply.trim()) || resolvedStreamText,
+                    finishReason: streamFinishReason,
+                    truncated: streamTruncated,
+                    usage,
+                });
+
+                return await this.persistSuccess({ request: input, context: preparedContext, result, priced: streamed.priced, pendingLogId });
+            } catch (error) {
+                await this.persistFailureLog({
+                    request: { ...input, ...extractLockedModelFields(error) },
+                    context: preparedContext,
+                    error,
+                    startedAt,
+                    pendingLogId,
+                });
+                throw error;
             }
-
-            preparedContext = prepared.context;
-            pendingLogId = await this.openJournal(input, preparedContext);
-            // Read through the gateway's one stream parser. A network error before the response is
-            // rethrown as it is, its row (failed, €0) already written.
-            const streamed = await providerGateway().callStream(this.ledgerContext(input, preparedContext, pendingLogId), {
-                endpoint: `${preparedContext.providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`,
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(preparedContext.authHeader ? { Authorization: preparedContext.authHeader } : {}),
-                },
-                body: buildChatCompletionRequestBody({
-                    provider: preparedContext.providerCatalog.provider,
-                    model: preparedContext.modelId,
-                    stream: true,
-                    maxTokens: Math.min(preparedContext.taskSettings.maxCompletionTokens, env.LLM_MAX_COMPLETION_TOKENS),
-                    temperature: preparedContext.taskSettings.temperature,
-                    messages: preparedContext.messages,
-                }),
-            }, {
-                thinking: (chunk) => handlers?.onThinking?.(chunk),
-                answer: (chunk) => handlers?.onAnswer?.(chunk),
-            }, {
-                usageFallback: { kind: "estimate", messages: preparedContext.messages },
-            });
-
-            switch (streamed.kind) {
-                case "http-error":
-                    throw new Error(`Prompt optimizer provider error ${streamed.status}`);
-                case "read-error":
-                    // Its row (interrupted, priced on the partial reply) is already written.
-                    throw streamed.error;
-                case "aborted-before-response":
-                case "stopped":
-                    // No abort signal and no stop flag are passed, so neither can happen here
-                    // (client-disconnect abort is C2).
-                    throw new Error("Prompt optimizer stream ended before completion");
-                case "completed":
-                    break;
-            }
-
-            const rawReply = streamed.content;
-            const reasoningReply = streamed.thinking;
-            const finishReason = streamed.finishReason;
-            const usage = streamed.usage;
-
-            const resolvedStreamText = resolveOptimizedText(rawReply, reasoningReply, input.rawPrompt);
-            const streamFinishReason = finishReason ?? "stop";
-            const streamTruncated = isOutputLikelyTruncated(resolvedStreamText, input.rawPrompt, streamFinishReason);
-            const optimizedPrompt = streamTruncated ? input.rawPrompt : resolvedStreamText;
-            const result = this.buildResult({
-                startedAt,
-                request: input,
-                context: preparedContext,
-                optimizedPrompt,
-                rawResponse: (rawReply.trim() || reasoningReply.trim()) || resolvedStreamText,
-                finishReason: streamFinishReason,
-                truncated: streamTruncated,
-                usage,
-            });
-
-            return await this.persistSuccess({ request: input, context: preparedContext, result, priced: streamed.priced, pendingLogId });
-        } catch (error) {
-            await this.persistFailureLog({
-                request: { ...input, ...extractLockedModelFields(error) },
-                context: preparedContext,
-                error,
-                startedAt,
-                pendingLogId,
-            });
-            throw error;
-        }
+        });
     }
 }

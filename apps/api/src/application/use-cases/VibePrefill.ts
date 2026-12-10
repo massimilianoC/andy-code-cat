@@ -20,6 +20,7 @@ import { STATUS_CODES } from "http";
 import { zeroEffortCompletionBudget } from "../llm/zeroEffortBudget";
 import { ExecutionLogger } from "../services/ExecutionLogger";
 import { isSpendRefusal } from "../billing/SpendGate";
+import { runInCreditAction } from "../billing/creditActionScope";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -648,364 +649,367 @@ export class VibePrefill {
     }
 
     async execute(input: VibePrefillInput): Promise<VibePrefillResponse> {
-        const echoProject = input.projectId ? { projectId: input.projectId } : {};
-        const platformConfig = await this.platformConfigRepository.get().catch(() => null);
-        const taskSettings = resolvePromptTaskSettingFromConfig(platformConfig, "default", TASK_KEY);
-        const resolvedMode = input.generationMode === "data_dashboard" || input.templateId === "data-dashboard" || input.formatHint === "analytics_dashboard"
-            ? "data_dashboard"
-            : "website";
+        // One paid user action (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.2): its calls share one prepaid hold.
+        return runInCreditAction("vibe.prefill", async () => {
+            const echoProject = input.projectId ? { projectId: input.projectId } : {};
+            const platformConfig = await this.platformConfigRepository.get().catch(() => null);
+            const taskSettings = resolvePromptTaskSettingFromConfig(platformConfig, "default", TASK_KEY);
+            const resolvedMode = input.generationMode === "data_dashboard" || input.templateId === "data-dashboard" || input.formatHint === "analytics_dashboard"
+                ? "data_dashboard"
+                : "website";
 
-        const resolvedUiLanguage = normalizeLang(input.uiLanguage);
+            const resolvedUiLanguage = normalizeLang(input.uiLanguage);
 
-        if (!env.vibeClassifierEnabled || !taskSettings.enabled) {
-            return this.fallback({
-                prompt: input.prompt,
-                outputLanguage: resolvedUiLanguage,
-                resolvedMode,
-                attachmentMeta: input.attachmentMeta,
-                echoProject,
-                reason: "task-disabled",
-                userMessage: "Compilazione automatica disattivata: il modulo va compilato manualmente.",
-                detail: { vibeClassifierEnabled: env.vibeClassifierEnabled, taskEnabled: taskSettings.enabled },
-            });
-        }
-
-        const catalog = await this.getLlmCatalog.execute();
-        const activeProviders = catalog.providers.filter((p) => p.isActive);
-        // Never silently fall back to local LM Studio for this background task — prefer any
-        // reliable cloud provider; LM Studio is used only when explicitly configured (override
-        // or superadmin task settings). See resolveModelSelection's vibe-cascade fallback chain.
-        const selectionInput: ResolveModelSelectionInput = {
-            profile: "vibe-cascade",
-            activeProviders,
-            requestedProvider: input.provider,
-            requestedModel: input.model,
-            taskSettingProvider: taskSettings.provider,
-            taskSettingModel: taskSettings.model,
-            fallbackProvider: FALLBACK_PROVIDER,
-            hardcodedFallbackModel: FALLBACK_MODEL,
-            requireOverrideInCatalog: true,
-            gateOverrideOnOpenAiCompatible: false,
-            // Same rule as the pipeline lock: a model the caller named is a decision, and under
-            // "legacy" an unresolvable one is walked past in silence. The prefill is part of the
-            // flow the user's selection is supposed to govern, so it must not quietly answer on
-            // a different model than the run will use — that is the two-parallel-lines problem,
-            // not a graceful degradation. With no explicit request there is nothing to honour
-            // and the background task cascades from its own settings exactly as before.
-            policy: (input.provider || input.model) ? "strict" : "legacy",
-        };
-        const decision = resolveModelSelection(selectionInput);
-
-        // Refuse, do not substitute — but degrade the way this use case already degrades. Every
-        // failure here returns 200 with a manual draft and a visible warning (see fallback's
-        // doc comment); throwing a 409 instead would be a second, contradictory answer to the
-        // same question, so the refusal travels through the existing channel.
-        if (decision.blocked) {
-            return this.fallback({
-                prompt: input.prompt,
-                outputLanguage: resolvedUiLanguage,
-                resolvedMode,
-                attachmentMeta: input.attachmentMeta,
-                echoProject,
-                reason: "requested-model-unavailable",
-                userMessage: `Il modello selezionato (${input.provider ?? "?"}/${input.model ?? "?"}) non è attivo nel catalogo: `
-                    + `attivalo dal pannello admin o scegline un altro. Il brief non è stato precompilato.`,
-                detail: {
-                    requestedProvider: input.provider,
-                    requestedModel: input.model,
-                    blockedCode: decision.blocked.code,
-                    blockedReason: decision.blocked.reason,
-                },
-            });
-        }
-        if (input.projectId) {
-            observeModelSelectionShadow(selectionInput, decision, { projectId: input.projectId, taskKey: TASK_KEY });
-        }
-
-        if (!decision.providerCatalog) {
-            return this.fallback({
-                prompt: input.prompt,
-                outputLanguage: resolvedUiLanguage,
-                resolvedMode,
-                attachmentMeta: input.attachmentMeta,
-                echoProject,
-                reason: "no-active-provider",
-                userMessage: "Nessun provider LLM disponibile per la compilazione automatica: il modulo va compilato manualmente.",
-                detail: { requestedProvider: input.provider, requestedModel: input.model },
-            });
-        }
-
-        const providerCatalog = decision.providerCatalog;
-        const modelId = decision.effective.model;
-
-        const authHeader = resolveProviderAuthHeader(providerCatalog.provider, providerCatalog.authType);
-        if (!authHeader && providerCatalog.authType !== "none") {
-            return this.fallback({
-                prompt: input.prompt,
-                outputLanguage: resolvedUiLanguage,
-                resolvedMode,
-                attachmentMeta: input.attachmentMeta,
-                echoProject,
-                reason: "missing-api-key",
-                userMessage: "Chiave API mancante per il provider selezionato: il modulo va compilato manualmente.",
-                detail: { provider: providerCatalog.provider, authType: providerCatalog.authType },
-            });
-        }
-
-        const userMessage = buildUserMessage(input.prompt, input.attachmentMeta, input.templateId, input.formatHint);
-
-        // Use custom systemTemplate from platform config if set; fall back to hardcoded SYSTEM_PROMPT
-        const defaultSystemPrompt = resolvedMode === "data_dashboard" ? DATA_DASHBOARD_SYSTEM_PROMPT : SYSTEM_PROMPT;
-        const configuredPrompt = taskSettings.systemTemplate?.trim() || defaultSystemPrompt;
-        // The authoritative schema/catalog contract always comes FIRST. An operator override
-        // can never front-run it: if an override is stale or incomplete (e.g. missing fields
-        // from the JSON shape), models overwhelmingly follow the FIRST shape they see, which
-        // previously let a stale admin-page override silently collapse the full 19-field brief
-        // down to whatever subset the stale text listed. The override is now demoted to an
-        // advisory suffix — it may add emphasis or domain guidance, but cannot narrow the shape.
-        const basePrompt = resolvedMode === "data_dashboard"
-            ? configuredPrompt
-            : taskSettings.systemTemplate?.trim()
-                ? `${SYSTEM_PROMPT}\n\n${buildCanonicalPresetSelectionRules()}\n\nOPERATOR SPECIALIZATION (advisory only — the JSON shape and field list above are authoritative and MUST be emitted in full regardless of anything below):\n${configuredPrompt}`
-                : `${SYSTEM_PROMPT}\n\n${buildCanonicalPresetSelectionRules()}`;
-        const contextLayers = [input.layerDContext, input.layerXDataContext].filter((value): value is string => Boolean(value && value.trim()));
-        const proposal = input.variant === "proposal";
-        const guidelines = input.guidelines?.trim();
-        const systemPrompt = [
-            proposal
-                ? [PROPOSAL_SYSTEM_PROMPT, guidelines ? PROPOSAL_GUIDELINES_RULE : ""].filter(Boolean).join("\n")
-                : contextLayers.length > 0
-                    ? `${basePrompt}\n\n${contextLayers.join("\n\n")}`
-                    : basePrompt,
-            guidelines ?? "",
-            proposal ? "" : input.webReferences?.trim() ?? "",
-        ].filter(Boolean).join("\n\n");
-
-        // Bound the provider fetch — without this a stalled provider hangs the request
-        // indefinitely (the catch block below only runs once something actually rejects).
-        const providerAbort = new AbortController();
-        const providerTimeout = setTimeout(() => providerAbort.abort(), 4.5 * 60 * 1000);
-        const endpoint = `${providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`;
-        const llmStartedAt = Date.now();
-        const pendingLogId = this.promptExecutionLogRepository && input.projectId && input.userId
-            ? await this.promptExecutionLogRepository.createPending({
-                taskKey: TASK_KEY,
-                projectId: input.projectId,
-                userId: input.userId,
-                workSessionId: input.workSessionId,
-                pipelineRunId: input.pipelineRunId,
-                pipelineStage: proposal ? "vibe_prefill_proposal" : "vibe_prefill",
-                endpoint,
-                provider: providerCatalog.provider,
-                model: modelId,
-                inputPrompt: input.prompt.slice(0, 2000),
-                renderedSystemPrompt: systemPrompt,
-                renderedUserPrompt: userMessage,
-                contextMeta: { usedMoodboard: false, usedUserProfile: false },
-            }).then((log) => log.id).catch(() => null)
-            : null;
-
-        try {
-            // The proposal asks for little thinking where the provider lets us say so (OpenRouter):
-            // measured on google/gemini-3.8-flash, 9 s and 550 reasoning tokens by default, 3 s and
-            // none with effort "low". A model that refuses the parameter (400) is asked again without.
-            let reasoningEffort: "low" | undefined = proposal ? "low" : undefined;
-            // Each send is one attempt on the cost ledger (C0): the gateway writes its row before
-            // we hear the result, and a re-send names the attempt it retries.
-            const send = (retryOf?: string): Promise<ProviderJsonResult> => providerGateway().callJson({
-                userId: input.userId ?? UNATTRIBUTED,
-                projectId: input.projectId ?? UNATTRIBUTED,
-                resourceType: ResourceType.LLM_BACKGROUND,
-                resourceSubtype: modelId,
-                provider: providerCatalog.provider,
-                model: modelId,
-                sourceRef: { workSessionId: input.workSessionId, promptExecutionLogId: pendingLogId ?? undefined },
-                meta: {
-                    taskKey: TASK_KEY,
-                    provider: providerCatalog.provider,
-                    model: modelId,
-                    maxCompletionTokens: zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
-                },
-                ...(retryOf ? { retryOf } : {}),
-            }, {
-                endpoint,
-                headers: {
-                    "Content-Type": "application/json",
-                    ...(authHeader ? { Authorization: authHeader } : {}),
-                },
-                body: buildChatCompletionRequestBody({
-                    provider: providerCatalog.provider,
-                    model: modelId,
-                    maxTokens: proposal
-                        ? Math.min(PROPOSAL_MAX_TOKENS, zeroEffortCompletionBudget(taskSettings.maxCompletionTokens))
-                        : zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
-                    temperature: proposal ? 0.9 : taskSettings.temperature ?? 0.3,
-                    reasoningEffort,
-                    messages: [
-                        { role: "system" as const, content: systemPrompt },
-                        { role: "user" as const, content: userMessage },
-                    ],
-                }),
-                signal: providerAbort.signal,
-            }, {
-                pricing: { kind: "chat", usageFallback: { kind: "zero" } },
-            });
-            // A provider-side failure (5xx) gets one more attempt on the SAME model: a different
-            // model is the user's choice, proposed in the error, never substituted here.
-            let response = await send();
-            if (reasoningEffort && response.status === 400) {
-                reasoningEffort = undefined;
-                response = await send(response.attemptId);
-            }
-            if (isTransientProviderStatus(response.status)) {
-                await new Promise((resolve) => setTimeout(resolve, 1500));
-                response = await send(response.attemptId);
-            }
-
-            if (!response.ok) {
-                // The provider's own words are the only thing that explains a model that worked
-                // yesterday and fails today (rate limit, context overflow, decommissioned id).
-                // Read it before discarding the response — without this the failure is unknowable.
-                const errorBody = response.text;
-                const alternatives = alternativeModels(activeProviders, { provider: providerCatalog.provider, model: modelId });
-                if (pendingLogId) {
-                    await this.promptExecutionLogRepository!.complete(pendingLogId, {
-                        status: "failed",
-                        durationMs: Date.now() - llmStartedAt,
-                        errorMessage: `provider ${response.status}: ${errorBody.slice(0, 500)}`,
-                    }).catch(() => undefined);
-                }
+            if (!env.vibeClassifierEnabled || !taskSettings.enabled) {
                 return this.fallback({
                     prompt: input.prompt,
                     outputLanguage: resolvedUiLanguage,
                     resolvedMode,
                     attachmentMeta: input.attachmentMeta,
                     echoProject,
-                    reason: "provider-http-error",
-                    userMessage: describeProviderFailure(providerCatalog.provider, modelId, response.status, errorBody)
-                        + proposeAlternatives(alternatives),
-                    detail: {
-                        provider: providerCatalog.provider,
-                        model: modelId,
-                        providerStatus: response.status,
-                        providerStatusText: STATUS_CODES[response.status] ?? "",
-                        providerBody: errorBody.slice(0, 2000),
-                        alternatives,
-                    },
+                    reason: "task-disabled",
+                    userMessage: "Compilazione automatica disattivata: il modulo va compilato manualmente.",
+                    detail: { vibeClassifierEnabled: env.vibeClassifierEnabled, taskEnabled: taskSettings.enabled },
                 });
             }
 
-            const payload = (response.json ?? {}) as Record<string, unknown>;
-            const raw = String(
-                (payload?.choices as Array<{ message?: { content?: string } }>)?.[0]?.message?.content ?? ""
-            ).trim();
-            const finishReason = String(
-                (payload?.choices as Array<{ finish_reason?: string }>)?.[0]?.finish_reason ?? "stop"
-            );
+            const catalog = await this.getLlmCatalog.execute();
+            const activeProviders = catalog.providers.filter((p) => p.isActive);
+            // Never silently fall back to local LM Studio for this background task — prefer any
+            // reliable cloud provider; LM Studio is used only when explicitly configured (override
+            // or superadmin task settings). See resolveModelSelection's vibe-cascade fallback chain.
+            const selectionInput: ResolveModelSelectionInput = {
+                profile: "vibe-cascade",
+                activeProviders,
+                requestedProvider: input.provider,
+                requestedModel: input.model,
+                taskSettingProvider: taskSettings.provider,
+                taskSettingModel: taskSettings.model,
+                fallbackProvider: FALLBACK_PROVIDER,
+                hardcodedFallbackModel: FALLBACK_MODEL,
+                requireOverrideInCatalog: true,
+                gateOverrideOnOpenAiCompatible: false,
+                // Same rule as the pipeline lock: a model the caller named is a decision, and under
+                // "legacy" an unresolvable one is walked past in silence. The prefill is part of the
+                // flow the user's selection is supposed to govern, so it must not quietly answer on
+                // a different model than the run will use — that is the two-parallel-lines problem,
+                // not a graceful degradation. With no explicit request there is nothing to honour
+                // and the background task cascades from its own settings exactly as before.
+                policy: (input.provider || input.model) ? "strict" : "legacy",
+            };
+            const decision = resolveModelSelection(selectionInput);
 
-            // The model's chain of thought, when the provider returns one. Until now this call
-            // COUNTED reasoning tokens for the cost meta and threw the text away — so we knew how
-            // much the model had thought and nothing about what it thought. On a prefill that ends
-            // in `length` that trace is the whole of the work already paid for, and it is what a
-            // resumed attempt continues from instead of starting the thinking over.
-            const reasoningTrace = String(
-                (payload?.choices as Array<{ message?: { reasoning_content?: string; reasoning?: string } }>)
-                    ?.[0]?.message?.reasoning_content
-                ?? (payload?.choices as Array<{ message?: { reasoning?: string } }>)?.[0]?.message?.reasoning
-                ?? "",
-            );
-
-            const websitePrefill = parsePrefillResponse(raw, input.prompt, resolvedUiLanguage, input.templateId);
-            const dataPrefill = resolvedMode === "data_dashboard"
-                ? parseDataDashboardPrefillResponse(raw, input.prompt, input.attachmentMeta)
-                : undefined;
-            // A hard length cutoff means the recovery path (if any) is by definition partial —
-            // never report it as confidently as a clean parse.
-            const confidence = finishReason === "length"
-                ? Math.min(0.5, dataPrefill?.confidence ?? websitePrefill.confidence)
-                : (dataPrefill?.confidence ?? websitePrefill.confidence);
-            const filledOptionalFields = Object.entries(websitePrefill.draft)
-                .filter(([key, value]) => key !== "sourceRequest" && typeof value === "string" && value.trim())
-                .length;
-
-            // The ledger row is the gateway's; the journal shows the same figure and the same tokens.
-            if (pendingLogId) {
-                const units = response.priced.input.units ?? {};
-                // The brief this call returns is what the whole downstream generation is built
-                // on, so `rawResponse` holds the JSON exactly as the model emitted it, before
-                // closeTruncatedJson and the field normalisers get to it. A brief that arrived
-                // half-written and was repaired into shape is a different fact from one the
-                // model actually completed, and only this field can tell them apart.
-                await this.promptExecutionLogRepository!.complete(pendingLogId, {
-                    status: "succeeded",
-                    durationMs: Date.now() - llmStartedAt,
-                    usage: {
-                        promptTokens: units.promptTokens ?? 0,
-                        completionTokens: units.completionTokens ?? 0,
-                        totalTokens: units.totalTokens ?? 0,
+            // Refuse, do not substitute — but degrade the way this use case already degrades. Every
+            // failure here returns 200 with a manual draft and a visible warning (see fallback's
+            // doc comment); throwing a 409 instead would be a second, contradictory answer to the
+            // same question, so the refusal travels through the existing channel.
+            if (decision.blocked) {
+                return this.fallback({
+                    prompt: input.prompt,
+                    outputLanguage: resolvedUiLanguage,
+                    resolvedMode,
+                    attachmentMeta: input.attachmentMeta,
+                    echoProject,
+                    reason: "requested-model-unavailable",
+                    userMessage: `Il modello selezionato (${input.provider ?? "?"}/${input.model ?? "?"}) non è attivo nel catalogo: `
+                        + `attivalo dal pannello admin o scegline un altro. Il brief non è stato precompilato.`,
+                    detail: {
+                        requestedProvider: input.provider,
+                        requestedModel: input.model,
+                        blockedCode: decision.blocked.code,
+                        blockedReason: decision.blocked.reason,
                     },
-                    costEstimate: costEstimateOf(response.priced),
-                    finishReason,
-                    rawResponse: raw,
-                    // Kept when the call did not end cleanly. A "stop" finish means the model
-                    // said what it meant to and the trace is dead weight; anything else means
-                    // work was cut short, and then this is the only record of it.
-                    reasoningTrace: finishReason !== "stop" && reasoningTrace
-                        ? reasoningTrace.slice(0, 20_000)
-                        : undefined,
-                }).catch(() => undefined);
+                });
+            }
+            if (input.projectId) {
+                observeModelSelectionShadow(selectionInput, decision, { projectId: input.projectId, taskKey: TASK_KEY });
             }
 
-            // A partial brief must never leave here looking like a complete one. This bug has
-            // now shipped four times (max_tokens 768 -> 2048 -> 6000 -> 16000), and every time
-            // it reached the user as "the form only filled two sections" rather than as a
-            // model that ran out of room — because `warnings` was populated only when the
-            // prefill was skipped outright, never when it came back truncated.
-            const truncated = finishReason === "length";
-            const truncationWarning = truncated
-                ? `Il modello ${providerCatalog.provider}/${modelId} ha esaurito lo spazio di risposta `
-                  + `(${filledOptionalFields} campi su 17 compilati): il brief è parziale. `
-                  + `I modelli con ragionamento esteso consumano il budget prima di scrivere il brief — `
-                  + `completa i campi mancanti a mano o riprova con un modello senza reasoning.`
-                : undefined;
+            if (!decision.providerCatalog) {
+                return this.fallback({
+                    prompt: input.prompt,
+                    outputLanguage: resolvedUiLanguage,
+                    resolvedMode,
+                    attachmentMeta: input.attachmentMeta,
+                    echoProject,
+                    reason: "no-active-provider",
+                    userMessage: "Nessun provider LLM disponibile per la compilazione automatica: il modulo va compilato manualmente.",
+                    detail: { requestedProvider: input.provider, requestedModel: input.model },
+                });
+            }
 
-            return {
-                draft: websitePrefill.draft,
-                dataDashboardDraft: dataPrefill?.dataDashboardDraft,
-                resolvedMode,
-                confidence,
-                skipped: false,
-                ...(truncationWarning ? { warnings: [truncationWarning] } : {}),
-                ...echoProject,
-            };
-        } catch (error) {
-            // A spend refusal is the user's answer, not a provider failure to fall back from.
-            if (isSpendRefusal(error)) throw error;
-            // Was an empty `catch {}`. An abort after the 4.5-minute timeout, a DNS failure and a
-            // malformed provider payload all produced the identical silent default draft.
-            const aborted = providerAbort.signal.aborted;
-            return this.fallback({
-                prompt: input.prompt,
-                outputLanguage: resolvedUiLanguage,
-                resolvedMode,
-                attachmentMeta: input.attachmentMeta,
-                echoProject,
-                reason: "provider-exception",
-                userMessage: aborted
-                    ? `Il modello ${providerCatalog.provider}/${modelId} non ha risposto entro il tempo massimo: riprova o scegli un altro modello.`
-                    : `Errore di comunicazione con ${providerCatalog.provider}/${modelId}: il modulo va compilato manualmente.`,
-                detail: {
+            const providerCatalog = decision.providerCatalog;
+            const modelId = decision.effective.model;
+
+            const authHeader = resolveProviderAuthHeader(providerCatalog.provider, providerCatalog.authType);
+            if (!authHeader && providerCatalog.authType !== "none") {
+                return this.fallback({
+                    prompt: input.prompt,
+                    outputLanguage: resolvedUiLanguage,
+                    resolvedMode,
+                    attachmentMeta: input.attachmentMeta,
+                    echoProject,
+                    reason: "missing-api-key",
+                    userMessage: "Chiave API mancante per il provider selezionato: il modulo va compilato manualmente.",
+                    detail: { provider: providerCatalog.provider, authType: providerCatalog.authType },
+                });
+            }
+
+            const userMessage = buildUserMessage(input.prompt, input.attachmentMeta, input.templateId, input.formatHint);
+
+            // Use custom systemTemplate from platform config if set; fall back to hardcoded SYSTEM_PROMPT
+            const defaultSystemPrompt = resolvedMode === "data_dashboard" ? DATA_DASHBOARD_SYSTEM_PROMPT : SYSTEM_PROMPT;
+            const configuredPrompt = taskSettings.systemTemplate?.trim() || defaultSystemPrompt;
+            // The authoritative schema/catalog contract always comes FIRST. An operator override
+            // can never front-run it: if an override is stale or incomplete (e.g. missing fields
+            // from the JSON shape), models overwhelmingly follow the FIRST shape they see, which
+            // previously let a stale admin-page override silently collapse the full 19-field brief
+            // down to whatever subset the stale text listed. The override is now demoted to an
+            // advisory suffix — it may add emphasis or domain guidance, but cannot narrow the shape.
+            const basePrompt = resolvedMode === "data_dashboard"
+                ? configuredPrompt
+                : taskSettings.systemTemplate?.trim()
+                    ? `${SYSTEM_PROMPT}\n\n${buildCanonicalPresetSelectionRules()}\n\nOPERATOR SPECIALIZATION (advisory only — the JSON shape and field list above are authoritative and MUST be emitted in full regardless of anything below):\n${configuredPrompt}`
+                    : `${SYSTEM_PROMPT}\n\n${buildCanonicalPresetSelectionRules()}`;
+            const contextLayers = [input.layerDContext, input.layerXDataContext].filter((value): value is string => Boolean(value && value.trim()));
+            const proposal = input.variant === "proposal";
+            const guidelines = input.guidelines?.trim();
+            const systemPrompt = [
+                proposal
+                    ? [PROPOSAL_SYSTEM_PROMPT, guidelines ? PROPOSAL_GUIDELINES_RULE : ""].filter(Boolean).join("\n")
+                    : contextLayers.length > 0
+                        ? `${basePrompt}\n\n${contextLayers.join("\n\n")}`
+                        : basePrompt,
+                guidelines ?? "",
+                proposal ? "" : input.webReferences?.trim() ?? "",
+            ].filter(Boolean).join("\n\n");
+
+            // Bound the provider fetch — without this a stalled provider hangs the request
+            // indefinitely (the catch block below only runs once something actually rejects).
+            const providerAbort = new AbortController();
+            const providerTimeout = setTimeout(() => providerAbort.abort(), 4.5 * 60 * 1000);
+            const endpoint = `${providerCatalog.baseUrl.replace(/\/$/, "")}/chat/completions`;
+            const llmStartedAt = Date.now();
+            const pendingLogId = this.promptExecutionLogRepository && input.projectId && input.userId
+                ? await this.promptExecutionLogRepository.createPending({
+                    taskKey: TASK_KEY,
+                    projectId: input.projectId,
+                    userId: input.userId,
+                    workSessionId: input.workSessionId,
+                    pipelineRunId: input.pipelineRunId,
+                    pipelineStage: proposal ? "vibe_prefill_proposal" : "vibe_prefill",
+                    endpoint,
                     provider: providerCatalog.provider,
                     model: modelId,
-                    aborted,
-                    errorName: error instanceof Error ? error.name : typeof error,
-                    errorMessage: error instanceof Error ? error.message : String(error),
-                    // describeError keeps the socket/TLS code, which String(cause) drops.
-                    errorCause: error instanceof Error && error.cause ? describeError(error.cause) : undefined,
-                },
-            });
-        } finally {
-            clearTimeout(providerTimeout);
-        }
+                    inputPrompt: input.prompt.slice(0, 2000),
+                    renderedSystemPrompt: systemPrompt,
+                    renderedUserPrompt: userMessage,
+                    contextMeta: { usedMoodboard: false, usedUserProfile: false },
+                }).then((log) => log.id).catch(() => null)
+                : null;
+
+            try {
+                // The proposal asks for little thinking where the provider lets us say so (OpenRouter):
+                // measured on google/gemini-3.8-flash, 9 s and 550 reasoning tokens by default, 3 s and
+                // none with effort "low". A model that refuses the parameter (400) is asked again without.
+                let reasoningEffort: "low" | undefined = proposal ? "low" : undefined;
+                // Each send is one attempt on the cost ledger (C0): the gateway writes its row before
+                // we hear the result, and a re-send names the attempt it retries.
+                const send = (retryOf?: string): Promise<ProviderJsonResult> => providerGateway().callJson({
+                    userId: input.userId ?? UNATTRIBUTED,
+                    projectId: input.projectId ?? UNATTRIBUTED,
+                    resourceType: ResourceType.LLM_BACKGROUND,
+                    resourceSubtype: modelId,
+                    provider: providerCatalog.provider,
+                    model: modelId,
+                    sourceRef: { workSessionId: input.workSessionId, promptExecutionLogId: pendingLogId ?? undefined },
+                    meta: {
+                        taskKey: TASK_KEY,
+                        provider: providerCatalog.provider,
+                        model: modelId,
+                        maxCompletionTokens: zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
+                    },
+                    ...(retryOf ? { retryOf } : {}),
+                }, {
+                    endpoint,
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...(authHeader ? { Authorization: authHeader } : {}),
+                    },
+                    body: buildChatCompletionRequestBody({
+                        provider: providerCatalog.provider,
+                        model: modelId,
+                        maxTokens: proposal
+                            ? Math.min(PROPOSAL_MAX_TOKENS, zeroEffortCompletionBudget(taskSettings.maxCompletionTokens))
+                            : zeroEffortCompletionBudget(taskSettings.maxCompletionTokens),
+                        temperature: proposal ? 0.9 : taskSettings.temperature ?? 0.3,
+                        reasoningEffort,
+                        messages: [
+                            { role: "system" as const, content: systemPrompt },
+                            { role: "user" as const, content: userMessage },
+                        ],
+                    }),
+                    signal: providerAbort.signal,
+                }, {
+                    pricing: { kind: "chat", usageFallback: { kind: "zero" } },
+                });
+                // A provider-side failure (5xx) gets one more attempt on the SAME model: a different
+                // model is the user's choice, proposed in the error, never substituted here.
+                let response = await send();
+                if (reasoningEffort && response.status === 400) {
+                    reasoningEffort = undefined;
+                    response = await send(response.attemptId);
+                }
+                if (isTransientProviderStatus(response.status)) {
+                    await new Promise((resolve) => setTimeout(resolve, 1500));
+                    response = await send(response.attemptId);
+                }
+
+                if (!response.ok) {
+                    // The provider's own words are the only thing that explains a model that worked
+                    // yesterday and fails today (rate limit, context overflow, decommissioned id).
+                    // Read it before discarding the response — without this the failure is unknowable.
+                    const errorBody = response.text;
+                    const alternatives = alternativeModels(activeProviders, { provider: providerCatalog.provider, model: modelId });
+                    if (pendingLogId) {
+                        await this.promptExecutionLogRepository!.complete(pendingLogId, {
+                            status: "failed",
+                            durationMs: Date.now() - llmStartedAt,
+                            errorMessage: `provider ${response.status}: ${errorBody.slice(0, 500)}`,
+                        }).catch(() => undefined);
+                    }
+                    return this.fallback({
+                        prompt: input.prompt,
+                        outputLanguage: resolvedUiLanguage,
+                        resolvedMode,
+                        attachmentMeta: input.attachmentMeta,
+                        echoProject,
+                        reason: "provider-http-error",
+                        userMessage: describeProviderFailure(providerCatalog.provider, modelId, response.status, errorBody)
+                            + proposeAlternatives(alternatives),
+                        detail: {
+                            provider: providerCatalog.provider,
+                            model: modelId,
+                            providerStatus: response.status,
+                            providerStatusText: STATUS_CODES[response.status] ?? "",
+                            providerBody: errorBody.slice(0, 2000),
+                            alternatives,
+                        },
+                    });
+                }
+
+                const payload = (response.json ?? {}) as Record<string, unknown>;
+                const raw = String(
+                    (payload?.choices as Array<{ message?: { content?: string } }>)?.[0]?.message?.content ?? ""
+                ).trim();
+                const finishReason = String(
+                    (payload?.choices as Array<{ finish_reason?: string }>)?.[0]?.finish_reason ?? "stop"
+                );
+
+                // The model's chain of thought, when the provider returns one. Until now this call
+                // COUNTED reasoning tokens for the cost meta and threw the text away — so we knew how
+                // much the model had thought and nothing about what it thought. On a prefill that ends
+                // in `length` that trace is the whole of the work already paid for, and it is what a
+                // resumed attempt continues from instead of starting the thinking over.
+                const reasoningTrace = String(
+                    (payload?.choices as Array<{ message?: { reasoning_content?: string; reasoning?: string } }>)
+                        ?.[0]?.message?.reasoning_content
+                    ?? (payload?.choices as Array<{ message?: { reasoning?: string } }>)?.[0]?.message?.reasoning
+                    ?? "",
+                );
+
+                const websitePrefill = parsePrefillResponse(raw, input.prompt, resolvedUiLanguage, input.templateId);
+                const dataPrefill = resolvedMode === "data_dashboard"
+                    ? parseDataDashboardPrefillResponse(raw, input.prompt, input.attachmentMeta)
+                    : undefined;
+                // A hard length cutoff means the recovery path (if any) is by definition partial —
+                // never report it as confidently as a clean parse.
+                const confidence = finishReason === "length"
+                    ? Math.min(0.5, dataPrefill?.confidence ?? websitePrefill.confidence)
+                    : (dataPrefill?.confidence ?? websitePrefill.confidence);
+                const filledOptionalFields = Object.entries(websitePrefill.draft)
+                    .filter(([key, value]) => key !== "sourceRequest" && typeof value === "string" && value.trim())
+                    .length;
+
+                // The ledger row is the gateway's; the journal shows the same figure and the same tokens.
+                if (pendingLogId) {
+                    const units = response.priced.input.units ?? {};
+                    // The brief this call returns is what the whole downstream generation is built
+                    // on, so `rawResponse` holds the JSON exactly as the model emitted it, before
+                    // closeTruncatedJson and the field normalisers get to it. A brief that arrived
+                    // half-written and was repaired into shape is a different fact from one the
+                    // model actually completed, and only this field can tell them apart.
+                    await this.promptExecutionLogRepository!.complete(pendingLogId, {
+                        status: "succeeded",
+                        durationMs: Date.now() - llmStartedAt,
+                        usage: {
+                            promptTokens: units.promptTokens ?? 0,
+                            completionTokens: units.completionTokens ?? 0,
+                            totalTokens: units.totalTokens ?? 0,
+                        },
+                        costEstimate: costEstimateOf(response.priced),
+                        finishReason,
+                        rawResponse: raw,
+                        // Kept when the call did not end cleanly. A "stop" finish means the model
+                        // said what it meant to and the trace is dead weight; anything else means
+                        // work was cut short, and then this is the only record of it.
+                        reasoningTrace: finishReason !== "stop" && reasoningTrace
+                            ? reasoningTrace.slice(0, 20_000)
+                            : undefined,
+                    }).catch(() => undefined);
+                }
+
+                // A partial brief must never leave here looking like a complete one. This bug has
+                // now shipped four times (max_tokens 768 -> 2048 -> 6000 -> 16000), and every time
+                // it reached the user as "the form only filled two sections" rather than as a
+                // model that ran out of room — because `warnings` was populated only when the
+                // prefill was skipped outright, never when it came back truncated.
+                const truncated = finishReason === "length";
+                const truncationWarning = truncated
+                    ? `Il modello ${providerCatalog.provider}/${modelId} ha esaurito lo spazio di risposta `
+                      + `(${filledOptionalFields} campi su 17 compilati): il brief è parziale. `
+                      + `I modelli con ragionamento esteso consumano il budget prima di scrivere il brief — `
+                      + `completa i campi mancanti a mano o riprova con un modello senza reasoning.`
+                    : undefined;
+
+                return {
+                    draft: websitePrefill.draft,
+                    dataDashboardDraft: dataPrefill?.dataDashboardDraft,
+                    resolvedMode,
+                    confidence,
+                    skipped: false,
+                    ...(truncationWarning ? { warnings: [truncationWarning] } : {}),
+                    ...echoProject,
+                };
+            } catch (error) {
+                // A spend refusal is the user's answer, not a provider failure to fall back from.
+                if (isSpendRefusal(error)) throw error;
+                // Was an empty `catch {}`. An abort after the 4.5-minute timeout, a DNS failure and a
+                // malformed provider payload all produced the identical silent default draft.
+                const aborted = providerAbort.signal.aborted;
+                return this.fallback({
+                    prompt: input.prompt,
+                    outputLanguage: resolvedUiLanguage,
+                    resolvedMode,
+                    attachmentMeta: input.attachmentMeta,
+                    echoProject,
+                    reason: "provider-exception",
+                    userMessage: aborted
+                        ? `Il modello ${providerCatalog.provider}/${modelId} non ha risposto entro il tempo massimo: riprova o scegli un altro modello.`
+                        : `Errore di comunicazione con ${providerCatalog.provider}/${modelId}: il modulo va compilato manualmente.`,
+                    detail: {
+                        provider: providerCatalog.provider,
+                        model: modelId,
+                        aborted,
+                        errorName: error instanceof Error ? error.name : typeof error,
+                        errorMessage: error instanceof Error ? error.message : String(error),
+                        // describeError keeps the socket/TLS code, which String(cause) drops.
+                        errorCause: error instanceof Error && error.cause ? describeError(error.cause) : undefined,
+                    },
+                });
+            } finally {
+                clearTimeout(providerTimeout);
+            }
+        });
     }
 }
