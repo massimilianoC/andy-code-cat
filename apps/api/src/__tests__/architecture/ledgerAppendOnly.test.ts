@@ -144,3 +144,27 @@ describe("append-only test helpers", () => {
             .toBe(`const a = "mongodb://x"; \n b('//')`);
     });
 });
+
+/**
+ * The prepaid cache (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.1–10.2) is **mutable by design**:
+ * `credit_accounts` (cached balance and reserve) and `credit_actions` (open holds) are counters, not
+ * records, so they are not append-only. They keep one writer, and the ledger stays the truth: the
+ * reconciler corrects the cache and never writes a credit movement to fix a drift.
+ */
+describe.each(["credit_accounts", "credit_actions"])("%s is a cache with one writer", (collection) => {
+    it("is named only by its store", () => {
+        const offenders = sourceFiles(SRC)
+            .map((file) => path.relative(SRC, file).split(path.sep).join("/"))
+            .filter((rel) => rel !== "infra/billing/MongoCreditHoldStore.ts")
+            .filter((rel) => stripComments(fs.readFileSync(path.join(SRC, rel), "utf8")).includes(`"${collection}"`));
+        expect(offenders).toEqual([]);
+    });
+});
+
+describe("the credit cache reconciler", () => {
+    it("never writes a movement: it reads the ledger and corrects the cache", () => {
+        const source = stripComments(fs.readFileSync(path.join(SRC, "application/billing/CreditCacheReconciler.ts"), "utf8"));
+        expect(source).not.toMatch(/\b(grant|append|adjustment|cancelGrant|restoreGrant)\b/);
+        expect(source).not.toMatch(/Wallet|CreditMovementRepository/);
+    });
+});

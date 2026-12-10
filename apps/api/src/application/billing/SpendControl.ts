@@ -18,12 +18,20 @@ import { SpendGate } from "./SpendGate";
 import { SpendModes } from "./SpendModes";
 import { adminDefaultSpendModeReader } from "./billingSettings";
 import { Wallet } from "./Wallet";
+import { CreditHolds } from "./CreditHolds";
+import { CreditCacheReconciler } from "./CreditCacheReconciler";
+import { MongoCreditAccountStore, MongoCreditActionStore } from "../../infra/billing/MongoCreditHoldStore";
+import { microCreditsFromEur } from "../../domain/billing/Money";
 
 export interface SpendControlParts {
     modes: SpendModes;
     wallet: Wallet;
     gate: SpendGate;
     credits: AccountCredits;
+    /** The prepaid holds (C2, §10). */
+    holds: CreditHolds;
+    /** Corrects the prepaid cache from the ledger (C2, §10.1). */
+    reconciler: CreditCacheReconciler;
 }
 
 let instance: SpendControlParts | null = null;
@@ -37,12 +45,27 @@ function build(): SpendControlParts {
         environmentDefault: env.DEFAULT_SPEND_MODE,
         adminDefault: adminDefaultSpendModeReader(platformConfig),
     });
+    const accounts = new MongoCreditAccountStore();
+    const actions = new MongoCreditActionStore();
+    // The wallet moves the cache with each movement it appends; the holds seed it from the wallet.
+    let holds: CreditHolds | null = null;
     const wallet = new Wallet({
         movements: new MongoCreditMovementRepository(),
         ledger: new MongoCostTransactionRepository(),
         now: () => new Date(),
         paidCreditValidityYears: env.PAID_CREDIT_VALIDITY_YEARS,
+        onMovement: (accountId, amount) => holds!.applyMovement(accountId, amount),
     });
+    holds = new CreditHolds({
+        accounts,
+        actions,
+        ledgerBalance: async (accountId) => (await wallet.balance(accountId)).balance,
+        now: () => new Date(),
+        stepMicro: microCreditsFromEur(env.CREDIT_HOLD_STEP_EUR),
+        leaseMs: env.CREDIT_ACTION_LEASE_MS,
+    });
+    // The gate keeps its balance read for a gateway without holds (C1); the gateway with holds asks
+    // it not to read it (`holdsDecide`): the first hold refuses an account without credit.
     const gate = new SpendGate({ modes, balance: async (accountId) => (await wallet.balance(accountId)).balance });
     const credits = new AccountCredits({
         users: new MongoUserRepository(),
@@ -50,7 +73,14 @@ function build(): SpendControlParts {
         wallet,
         audit: (entry) => AdminAuditLogger.instance.emitAsync(entry),
     });
-    return { modes, wallet, gate, credits };
+    const reconciler = new CreditCacheReconciler({
+        accounts,
+        actions,
+        ledgerBalance: async (accountId) => (await wallet.balance(accountId)).balance,
+        now: () => new Date(),
+        audit: (entry) => AdminAuditLogger.instance.emitAsync(entry).then(() => undefined),
+    });
+    return { modes, wallet, gate, credits, holds, reconciler };
 }
 
 export function spendControl(): SpendControlParts {
