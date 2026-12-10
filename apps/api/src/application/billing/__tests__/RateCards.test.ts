@@ -39,6 +39,24 @@ describe("rate cards", () => {
         expect(await rateCards.ensureSeeded()).toMatchObject({ version: 1, usdToEurRate: 0.85, platformMarkupPct: 0.3 });
     });
 
+    it("a failed read of the old table writes no seed, and a later attempt seeds from it", async () => {
+        const repository = memory();
+        let fail = true;
+        const rateCards = new RateCards({
+            repository,
+            now: () => NOW,
+            bootstrap: ENV,
+            legacyRates: async () => {
+                if (fail) throw new Error("platform_config read timed out");
+                return { usdToEurRate: 0.85 };
+            },
+        });
+        await expect(rateCards.ensureSeeded()).rejects.toThrow("platform_config read timed out");
+        expect(repository.versions).toHaveLength(0);
+        fail = false;
+        expect(await rateCards.ensureSeeded()).toMatchObject({ version: 1, usdToEurRate: 0.85 });
+    });
+
     it("a seed that loses the race keeps the winner's version 1", async () => {
         const repository = memory();
         const latest = repository.latest.bind(repository);

@@ -18,7 +18,10 @@ export interface RateCardsDeps {
     now(): Date;
     /** The `COST_POLICY_*` environment values. */
     bootstrap: RateCardBootstrap;
-    /** The table as it was before C1 (`PlatformConfig.costRates`), read once to seed version 1. */
+    /**
+     * The table as it was before C1 (`PlatformConfig.costRates`), read once to seed version 1.
+     * Null only when there is no config document or no `costRates` field; a failed read throws.
+     */
     legacyRates(): Promise<Partial<RateTable> | null>;
 }
 
@@ -35,11 +38,15 @@ export class RateCards {
     /**
      * Writes version 1 when no version exists, from the old table where it was set and the
      * environment elsewhere. Run at API and worker start; concurrent runs leave one version 1.
+     *
+     * A failed read of the old table throws and writes nothing: seeding from the environment
+     * because the config could not be read for a moment would reprice every later row for good.
+     * The next start or rate refresh tries again.
      */
     async ensureSeeded(): Promise<RateCardVersion> {
         const latest = await this.deps.repository.latest();
         if (latest) return latest;
-        const legacy = await this.deps.legacyRates().catch(() => null);
+        const legacy = await this.deps.legacyRates();
         const now = this.deps.now();
         const first: RateCardVersion = {
             ...bootstrapRateTable(this.deps.bootstrap, legacy),
