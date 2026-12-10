@@ -198,6 +198,25 @@
       "visitsHintInternal_one": "external · {{count}} of yours left out",
       "visitsHintInternal_other": "external · {{count}} of yours left out",
       "deletedNamed": "{{name}} (deleted)"
+    },
+    "credits": {
+      "title": "Service credits",
+      "unit": "credits available",
+      "hint": "Text, image and search usage is deducted from these credits. 100 credits = €1.",
+      "exhausted": "Service credits used up: paid operations are paused until a top-up arrives. Contact support.",
+      "kinds": {
+        "topup": "Top-up",
+        "gift": "Gift",
+        "trial": "Trial",
+        "promo": "Promotion",
+        "adjustment": "Adjustment",
+        "reversal": "Reversal"
+      },
+      "cancelled": "cancelled",
+      "links": {
+        "cancel": "Cancellation",
+        "restore": "Restore"
+      }
     }
   },
   "onboarding": {
@@ -2132,7 +2151,8 @@
       "visits30": "Visits · 30 days",
       "liveSites": "Live sites",
       "submissions": "Form responses",
-      "details": "Details"
+      "details": "Details",
+      "serviceCredits": "Service credits"
     },
     "tabs": {
       "templates": "Templates",
@@ -2702,7 +2722,9 @@
         },
         "rateIs": "rate",
         "inherit": "global",
-        "saveFailed": "Could not save the rates"
+        "saveFailed": "Could not save the rates",
+        "version": "Rates in force: version {{version}}",
+        "versionDefaults": "Rates in force: installation defaults"
       },
       "groups": {
         "llm": "LLM calls",
@@ -2866,7 +2888,24 @@
       "costLink": "Cost policy (markup, infra share, fees per type):",
       "saveConfig": "Save Configuration",
       "savingRates": "Saving rates…",
-      "saveRates": "Save Cost Policy"
+      "saveRates": "Save Cost Policy",
+      "billing": {
+        "title": "Service credits",
+        "hint": "Spend mode of accounts without one of their own. In order: the account's own mode, this choice, DEFAULT_SPEND_MODE from the environment, unlimited.",
+        "defaultLabel": "Default mode",
+        "source": {
+          "admin": "Chosen here by the superadmin.",
+          "environment": "From DEFAULT_SPEND_MODE in the environment.",
+          "builtin": "Built-in value: nothing chosen here or in the environment."
+        },
+        "environmentLabel": "Environment value",
+        "environmentHint": "Removes the choice made here: DEFAULT_SPEND_MODE (or unlimited) applies again.",
+        "useEnvironment": "Use the environment value",
+        "confirm": "Set “{{mode}}” for every account without a mode of its own? It applies from the next call.",
+        "confirmEnvironment": "Remove the choice and go back to the environment value for accounts without a mode of their own?",
+        "loadFailed": "Could not read the credit settings.",
+        "saveFailed": "Save failed."
+      }
     },
     "users": {
       "description": "Accounts, roles and blocks. Open a user to see their projects — published or not — and their usage.",
@@ -2889,7 +2928,8 @@
         "identity": "Identity",
         "permissions": "Permissions",
         "resources": "Projects & usage",
-        "analytics": "Analytics"
+        "analytics": "Analytics",
+        "credits": "Credits"
       },
       "confirm": {
         "title": "Confirm action",
@@ -3014,6 +3054,88 @@
         "rowSubmissions_other": "{{count}} submissions",
         "live": "live",
         "rowLast": "last {{date}}"
+      },
+      "credits": {
+        "loading": "Loading credits…",
+        "loadFailed": "Could not load the account's credits.",
+        "saveFailed": "Saving failed.",
+        "forcePrepaid": "SPEND_ENFORCEMENT_FORCE_PREPAID is on in this installation: unlimited accounts are treated as prepaid.",
+        "modeTitle": "Spend mode",
+        "modeHint": "Decides whether the account may use paid services (text, images, search).",
+        "modeLabel": "Mode",
+        "noRecord": "No mode of its own: the installation default applies ({{mode}}). {{source}}",
+        "confirmMode": "Set the mode “{{mode}}” for this account?",
+        "modes": {
+          "unlimited": "Unlimited",
+          "prepaid": "Prepaid",
+          "blocked": "Blocked"
+        },
+        "balanceTitle": "Service credits",
+        "balanceHint": "100 credits = €1. The balance is the movements minus the charged usage.",
+        "balance": "Balance",
+        "credited": "Credited in total",
+        "charged": "Charged usage",
+        "chargedHint": "Only usage made while the account was prepaid.",
+        "amount": "{{amount}} credits",
+        "grantTitle": "Grant credits",
+        "grantHint": "Each grant is recorded once, even if the button is pressed twice.",
+        "grantAmount": "Amount",
+        "unit": "Unit",
+        "unitCredits": "credits",
+        "kind": "Kind",
+        "kinds": {
+          "topup": "Top-up",
+          "gift": "Gift",
+          "trial": "Trial",
+          "promo": "Promotion",
+          "adjustment": "Adjustment",
+          "reversal": "Reversal"
+        },
+        "kindHints": {
+          "topup": "Credit paid by the customer (recorded by hand for now).",
+          "gift": "Credit given as a gift.",
+          "trial": "Trial credit.",
+          "promo": "Credit from a promotion.",
+          "adjustment": "A correction: may be negative."
+        },
+        "validity": "Validity (days)",
+        "validityHint": "Optional. Without a value the paid-credit validity applies. Recorded, not enforced yet.",
+        "validityInvalid": "The validity must be a whole number of days.",
+        "note": "Internal note",
+        "grant": "Grant",
+        "granted": "Credits granted.",
+        "alreadyGranted": "This grant was already recorded: nothing changed.",
+        "movementsTitle": "Movements",
+        "noMovements": "No movements.",
+        "expires": "expires {{date}}",
+        "modeSource": {
+          "account": "Set on the account",
+          "installation": "Installation default"
+        },
+        "cancelHint": "“Cancel” takes back a grant made by hand, “Restore” gives it back: each step is one more movement, the grant stays in the history.",
+        "cancelScope": "How much to cancel",
+        "cancelScopes": {
+          "unspent": "Only the unspent part",
+          "full": "All of it"
+        },
+        "cancel": "Cancel",
+        "restore": "Restore",
+        "confirmCancel": {
+          "unspent": "Cancel this grant? Only the part not spent yet is taken back.",
+          "full": "Cancel the whole grant? The balance may go below zero and the account is then stopped."
+        },
+        "confirmRestore": "Restore the grant? {{amount}} credits come back.",
+        "cancelDone": "Grant cancelled.",
+        "restoreDone": "Grant restored.",
+        "alreadyDone": "Already recorded: no further movement.",
+        "grantStates": {
+          "live": "Active",
+          "cancelled": "Cancelled"
+        },
+        "links": {
+          "cancel": "Cancellation",
+          "restore": "Restore"
+        }
       }
     },
     "projects": {

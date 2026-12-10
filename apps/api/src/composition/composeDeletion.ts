@@ -38,6 +38,8 @@ import { MongoExportRepository } from "../infra/repositories/MongoExportReposito
 import { MongoCostTransactionRepository } from "../infra/repositories/MongoCostTransactionRepository";
 import { MongoSiteDeploymentRepository } from "../infra/repositories/MongoSiteDeploymentRepository";
 import { getFileStorage } from "../infra/storage/StorageFactory";
+import { MongoCreditMovementRepository } from "../infra/repositories/MongoCreditMovementRepository";
+import { MongoSpendModeRepository } from "../infra/repositories/MongoSpendModeRepository";
 
 /** Every dependency, none optional: a missing one here would silently skip a collection. */
 export function deleteProjectDependencies(): Required<DeleteProjectDependencies> {
@@ -93,6 +95,8 @@ export function composeDeleteUser(): DeleteUser {
         kiosks: new MongoKioskRepository(),
         kioskEditors: new MongoKioskEditorRepository(),
         costTransactions: new MongoCostTransactionRepository(),
+        creditMovements: new MongoCreditMovementRepository(),
+        spendModes: new MongoSpendModeRepository(),
         fileStorage: getFileStorage(),
     });
 }

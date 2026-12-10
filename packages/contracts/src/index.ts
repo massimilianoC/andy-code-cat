@@ -20,6 +20,7 @@ export * from "./modelRouting";
 export * from "./promptExecution";
 export * from "./cost";
 export * from "./costStatement";
+export * from "./credits";
 export * from "./vibecore";
 export * from "./userTemplates";
 export * from "./datasets";

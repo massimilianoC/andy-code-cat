@@ -322,6 +322,11 @@ export interface PlatformConfig {
     accessibility?: Partial<{ layerAvailable: boolean; companionAvailable: boolean; contrastTarget: "AA" | "AAA"; defaultOnNewProjects: boolean }>;
     /** Monthly cost statements; read through resolveCostStatementSettings (absent: e-mail off). */
     costStatements?: Partial<{ emailOnClose: boolean }>;
+    /**
+     * Service credits (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.4): the spend mode of every account
+     * without a record of its own. Absent or null: DEFAULT_SPEND_MODE from the environment, else unlimited.
+     */
+    billing?: Partial<{ defaultSpendMode: "unlimited" | "prepaid" | null }>;
     /** Outgoing e-mail; read through resolveEmailSendingSettings (absent or dailyCap 0: DEFAULT_EMAIL_DAILY_CAP). */
     email?: Partial<{ dailyCap: number }>;
     /** Installation-wide indexing; read through resolvePlatformSeoSettings (absent: indexing on). */
@@ -337,7 +342,10 @@ export interface PlatformConfig {
     updatedAt: Date;
     /** userId of the superadmin that last modified this config. */
     updatedByUserId?: string;
-    /** Live cost-rate overrides. When absent, CostTransactionService falls back to env vars. */
+    /**
+     * The rate table as it was before C1. Read once, to seed rate-card version 1, and never written
+     * again: the rates live in `rate_card_versions` (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.2).
+     */
     costRates?: PlatformCostRates;
     /** Superadmin media-provider policy for deterministic media orchestration. */
     mediaProviderPolicy?: MediaProviderPolicy;

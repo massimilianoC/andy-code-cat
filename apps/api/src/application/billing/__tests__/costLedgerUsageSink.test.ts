@@ -15,7 +15,7 @@ import type { UsageAttemptRow } from "../../../domain/billing/ports/UsageSink";
 
 function serviceWith(create: (tx: Record<string, unknown>) => Promise<unknown>) {
     const repo = { create: vi.fn(create) };
-    return { repo, service: new CostTransactionService(repo as never, { get: async () => null } as never) };
+    return { repo, service: new CostTransactionService(repo as never, { active: async () => null, ensureSeeded: async () => undefined } as never) };
 }
 
 function rowOf(service: CostTransactionService): UsageAttemptRow {

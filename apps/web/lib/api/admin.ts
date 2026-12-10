@@ -3,7 +3,7 @@
  * All functions require the caller to hold the "superadmin" role.
  * The bearer token is injected automatically by the `call` helper.
  */
-import type { AccessibilityPlatformSettings, BackgroundRunLimits, BackgroundRunLimitsDto, CostStatementSettings, EmailSendingSettings, EmailSendingSettingsDto, PlatformSeoSettings } from "@andy-code-cat/contracts";
+import type { AccessibilityPlatformSettings, BackgroundRunLimits, BackgroundRunLimitsDto, CostStatementSettings, EmailSendingSettings, EmailSendingSettingsDto, InstallationSpendModeDto, PlatformBillingSettingsDto, PlatformSeoSettings } from "@andy-code-cat/contracts";
 import { call } from "./call";
 import type { AiUsageAnalyticsDto } from "./assets";
 import type { PreviewSnapshot } from "./snapshots";
@@ -97,6 +97,8 @@ export interface PlatformConfigDto {
     accessibility?: AccessibilityPlatformSettings;
     /** Monthly cost statements: e-mail on close, off by default (MONTHLY_BILLING_SPEC.md B1). */
     costStatements?: CostStatementSettings;
+    /** Service credits: the default spend mode of accounts without one (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.4). */
+    billing?: PlatformBillingSettingsDto;
     /** Outgoing e-mail: the effective daily cap (PROJECT_HUB_SPEC.md §6.1). */
     email?: EmailSendingSettingsDto;
     /** Installation-wide indexing: false = nothing on this instance is indexed (SEO_PUBLISHED_SITES.md). */
@@ -450,6 +452,7 @@ export function updateAdminConfig(
         backgroundRuns: Partial<BackgroundRunLimits>;
         accessibility: Partial<AccessibilityPlatformSettings>;
         costStatements: Partial<CostStatementSettings>;
+        billing: { defaultSpendMode: InstallationSpendModeDto | null };
         email: Partial<EmailSendingSettings>;
         seo: Partial<PlatformSeoSettings>;
     }>

@@ -6,6 +6,7 @@ import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { useAdminV2 } from "@/components/admin-v2/AdminV2Context";
 import { useCloseOnEscape } from "@/components/admin-v2/useCloseOnEscape";
 import UserAnalyticsPanel from "@/components/admin/UserAnalyticsPanel";
+import { UserCreditsPanel } from "@/components/admin-v2/UserCreditsPanel";
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -53,13 +54,14 @@ type ConfirmAction =
     | "toggle-password-reset"
     | "delete-user";
 
-type SidebarTab = "identity" | "permissions" | "resources" | "analytics";
+type SidebarTab = "identity" | "permissions" | "resources" | "analytics" | "credits";
 
 const SIDEBAR_TABS: { id: SidebarTab; label: string }[] = [
     { id: "identity", label: "Identity" },
     { id: "permissions", label: "Permissions" },
     { id: "resources", label: "Projects & usage" },
     { id: "analytics", label: "Analytics" },
+    { id: "credits", label: "Credits" },
 ];
 
 export default function AdminUsersPage() {
@@ -649,6 +651,9 @@ export default function AdminUsersPage() {
 
                                             {/* ── Tab: Analytics ── */}
                                             {sidebarTab === "analytics" && <UserAnalyticsPanel userId={selectedUser.id} />}
+
+                                            {/* ── Tab: Spend mode and service credits ── */}
+                                            {sidebarTab === "credits" && <UserCreditsPanel userId={selectedUser.id} />}
 
                                             {/* ── Tab: Resources ── */}
                                             {sidebarTab === "resources" && (

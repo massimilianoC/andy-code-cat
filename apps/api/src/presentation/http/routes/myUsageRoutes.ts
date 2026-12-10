@@ -11,6 +11,7 @@ import { MongoBackgroundRunRepository } from "../../../infra/repositories/MongoB
 import { MongoFormSubmissionRepository } from "../../../infra/repositories/MongoFormSubmissionRepository";
 import { MongoSiteVisitRepository } from "../../../infra/repositories/MongoSiteVisitRepository";
 import { authMiddleware } from "../middlewares/authMiddleware";
+import { spendControl } from "../../../application/billing/SpendControl";
 import type { RequestWithContext } from "../types";
 
 /**
@@ -49,6 +50,19 @@ export function createMyUsageRoutes(): Router {
                     byDay: siteVisitsByDay,
                 },
             });
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    /**
+     * GET /v1/users/me/credits — the signed-in user's own service credits
+     * (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.7): balance and movements only for a prepaid account.
+     */
+    router.get("/users/me/credits", limiter, authMiddleware, async (req: RequestWithContext, res, next) => {
+        try {
+            res.setHeader("Cache-Control", "no-store");
+            res.json(await spendControl().credits.myCredits(req.auth!.userId));
         } catch (error) {
             next(error);
         }

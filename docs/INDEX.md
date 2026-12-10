@@ -32,7 +32,7 @@ Read in this order before making changes:
 | Document | Description |
 | --- | --- |
 | [docs/architecture/PROMPT_FLOW_MAP.md](architecture/PROMPT_FLOW_MAP.md) | Every LLM call path measured from the code (2026-12-08): routing, model choice, layers per flow, divergences, and the plan to one modular pipeline |
-| [docs/architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) | Account, cost and payments module architecture (planned 2026-12-09, local first): one row per provider attempt, integer money, versioned rate card, spend modes and wallet, live meter and stop, store connector (WooCommerce + TassoPay, no payment code in Andy; no refunds, subscriptions or auto-recharge; owner decisions 2026-12-10), statements, flat-rate invoices; phases C0–C5 |
+| [docs/architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) | Account, cost and payments module architecture (local first): one row per provider attempt, integer money, versioned rate card, spend modes and wallet, live meter and stop, store connector (WooCommerce + TassoPay, no payment code in Andy; no refunds, subscriptions or auto-recharge; owner decisions 2026-12-10), statements, flat-rate invoices; phases C0–C5. C0 and C1 minimal (§9: rate card, spend modes, credit wallet, gate) built 2026-12-10 |
 | [docs/architecture/DATA_MODEL.md](architecture/DATA_MODEL.md) | The MongoDB collections by area, with their repository and specification (kept in sync by a test) |
 | [docs/architecture/BOOTSTRAP_ARCHITECTURE.md](architecture/BOOTSTRAP_ARCHITECTURE.md) | Current implementation shape: services, route surface, frontend modes, media/storage, and governance baseline |
 | [docs/architecture/PLATFORM_CAPABILITY_RUNTIME.md](architecture/PLATFORM_CAPABILITY_RUNTIME.md) | Declarative capability boundary, runtimePlan registry, separate browser assets, generated-JS gate, and mailto privacy contract |
@@ -90,7 +90,7 @@ Read in this order before making changes:
 
 | Document | Description |
 | --- | --- |
-| [docs/specs/COST_TRANSACTION_LEDGER_SPEC.md](specs/COST_TRANSACTION_LEDGER_SPEC.md) | Centralized cost-transaction ledger — atomic per-event billing, configurable rates, policy enforcement, and SuperAdmin cost UI |
+| [docs/specs/COST_TRANSACTION_LEDGER_SPEC.md](specs/COST_TRANSACTION_LEDGER_SPEC.md) | Centralized cost-transaction ledger — atomic per-event billing, configurable rates (the versioned rate card since C1 minimal), policy enforcement, and SuperAdmin cost UI |
 | [docs/specs/ACCOUNT_HUB_AND_PROJECT_TREE.md](specs/ACCOUNT_HUB_AND_PROJECT_TREE.md) | Account Hub and the project tree (proposal 2026-12-09): platform → account → kiosk → project as projects, one inheritance link, override vs narrowing rules, reuse map |
 | [docs/specs/SITE_ADDRESS_TIERS.md](specs/SITE_ADDRESS_TIERS.md) | Site address tiers (planned 2026-12-09; owner decisions §4): customer nickname as third level, sites and kiosks in folders, dedicated third level as an entitlement, address policy per installation; registry of paid entitlements (TODO, 2026-12-10) |
 | [docs/specs/SEO_PUBLISHED_SITES.md](specs/SEO_PUBLISHED_SITES.md) | SEO of published sites: one indexed address per site on the installation's publication domain, metadata recomputed on save, SEO tab in the Project Hub; owner decisions 2026-12-09; phase 1 as built |

@@ -75,6 +75,9 @@ import { resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../applica
 import { resolvePlatformSeoSettings } from "../../../application/seo/platformSeoSettings";
 import { composePublishProject } from "../../../composition/composeVibeEntryStages";
 import { composeAuthTokens } from "../../../composition/composeAccount";
+import { adminCancelCreditSchema, adminGrantCreditsSchema, adminRestoreCreditSchema, adminSetSpendModeSchema } from "@andy-code-cat/contracts";
+import { spendControl } from "../../../application/billing/SpendControl";
+import { accountNotFoundError } from "../../../application/billing/AccountCredits";
 
 
 function getRequiredRouteParam(value: string | undefined, name: string): string {
@@ -271,6 +274,8 @@ export function createAdminRoutes(): Router {
             const before = JSON.stringify(resolvePublicSitesConfig(stored));
             const indexingBefore = resolvePlatformSeoSettings(stored).indexing;
             const updated = await setPlatformConfig.execute(req.auth!.userId, req.body);
+            // The installation default spend mode is enforced by this process from the next call.
+            if (req.body && typeof req.body === "object" && "billing" in req.body) spendControl().modes.invalidateInstallationDefault();
             if (JSON.stringify(updated.publicSites) !== before) {
                 // Every canonical and og:url changed with the addresses: the live heads are re-rendered
                 // in the background (SEO_PUBLISHED_SITES.md); each failure is logged on its project.
@@ -557,6 +562,77 @@ export function createAdminRoutes(): Router {
             const userId = getRequiredRouteParam(req.params.userId, "userId");
             const result = await setUserPasswordResetRequired.execute(userId, req.body);
             res.json(result);
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    // ── Spend mode and service credits (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.7) ──
+    // User ids are ObjectIds (24 hex characters); anything else names no account, and would make the
+    // database driver throw (a 500) instead of answering 404.
+    const creditAccountId = (raw: unknown): string => {
+        const id = getRequiredRouteParam(raw as string, "userId");
+        if (!/^[0-9a-f]{24}$/i.test(id)) throw accountNotFoundError();
+        return id;
+    };
+    router.get("/admin/users/:userId/credits", async (req, res, next) => {
+        try {
+            const userId = creditAccountId(req.params.userId);
+            res.setHeader("Cache-Control", "no-store");
+            res.json(await spendControl().credits.adminView(userId));
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    router.patch("/admin/users/:userId/spend-mode", async (req: RequestWithContext, res, next) => {
+        try {
+            const userId = creditAccountId(req.params.userId);
+            const { mode } = adminSetSpendModeSchema.parse(req.body);
+            res.json(await spendControl().credits.adminSetMode(userId, mode, req.auth!.userId));
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    router.post("/admin/users/:userId/credits", async (req: RequestWithContext, res, next) => {
+        try {
+            const userId = creditAccountId(req.params.userId);
+            const request = adminGrantCreditsSchema.parse(req.body);
+            const result = await spendControl().credits.adminGrant(userId, request, req.auth!.userId);
+            res.status(result.created ? 201 : 200).json(result);
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    // Cancel / restore a grant (reversible soft delete, §9.5). A movement id that cannot exist is a 404.
+    const creditMovementId = (raw: unknown): string => {
+        const id = getRequiredRouteParam(raw as string, "movementId");
+        if (!/^[A-Za-z0-9._:-]{1,120}$/.test(id)) {
+            throw Object.assign(new Error("Grant not found"), { statusCode: 404, code: "CREDIT_GRANT_NOT_FOUND", userMessage: "Accredito non trovato." });
+        }
+        return id;
+    };
+    router.post("/admin/users/:userId/credits/:movementId/cancel", async (req: RequestWithContext, res, next) => {
+        try {
+            const userId = creditAccountId(req.params.userId);
+            const grantId = creditMovementId(req.params.movementId);
+            const request = adminCancelCreditSchema.parse(req.body);
+            const result = await spendControl().credits.adminCancelGrant(userId, grantId, request, req.auth!.userId);
+            res.status(result.created ? 201 : 200).json(result);
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    router.post("/admin/users/:userId/credits/:movementId/restore", async (req: RequestWithContext, res, next) => {
+        try {
+            const userId = creditAccountId(req.params.userId);
+            const grantId = creditMovementId(req.params.movementId);
+            const request = adminRestoreCreditSchema.parse(req.body);
+            const result = await spendControl().credits.adminRestoreGrant(userId, grantId, request, req.auth!.userId);
+            res.status(result.created ? 201 : 200).json(result);
         } catch (err) {
             next(err);
         }

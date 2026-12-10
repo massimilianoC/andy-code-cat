@@ -116,6 +116,8 @@ describe("cost ledger: attempt rows", () => {
         const { getDb } = await import("../../db/mongo");
         const col = (await getDb()).collection("cost_transactions");
         expect(await col.countDocuments({ attemptId: "att-dup" })).toBe(1);
+        // The indexes are created at boot (ensureDatabaseIndexes), not by the reads and writes above.
+        await (repo as unknown as { ensureIndexes(): Promise<void> }).ensureIndexes();
         const indexes = await col.indexes();
         expect(indexes.find((index) => index.key.attemptId === 1)).toMatchObject({
             unique: true, partialFilterExpression: { attemptId: { $type: "string" } },

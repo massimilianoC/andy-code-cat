@@ -1,5 +1,6 @@
 import path from "path";
 import { config as loadEnv } from "dotenv";
+import { isFlagOn } from "./configFlags";
 import { z } from "zod";
 
 // Load .env from monorepo root regardless of cwd
@@ -93,6 +94,21 @@ const envSchema = z.object({
      * checking the cost basis of the production OpenRouter streaming rows (C0, owner risk 1).
      */
     PROVIDER_USAGE_ACCOUNTING: z.string().default("false"),
+    /**
+     * Kill switch of the spend modes (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.4): "true" enforces every
+     * `unlimited` account as `prepaid` (an account without credit is refused); `blocked` stays blocked.
+     * An emergency brake, logged at boot while on.
+     */
+    // Parsed leniently (configFlags.ts): a misspelt value never stops the boot.
+    SPEND_ENFORCEMENT_FORCE_PREPAID: z.string().default("false"),
+    // The spend mode of accounts without a record when the superadmin set none (§9.4). Case and
+    // spaces are forgiven; any other word stops the boot (a money setting must not be guessed).
+    // Unset or empty: no environment default (the built-in unlimited applies).
+    DEFAULT_SPEND_MODE: z.string().optional()
+        .transform((value) => value?.trim().toLowerCase() || undefined)
+        .pipe(z.enum(["unlimited", "prepaid"]).optional()),
+    /** Recorded validity of paid credit, in years (installation parameter; expiry not enforced yet). */
+    PAID_CREDIT_VALIDITY_YEARS: z.coerce.number().int().positive().max(1000).default(100),
     // --- CORS ---
     // Comma-separated list of allowed origins, or "*" for development.
     // Production example: https://app.yourdomain.com
@@ -283,4 +299,5 @@ export const env = {
     enrichmentInjectLayerD: parsed.data.ENRICHMENT_INJECT_LAYER_D === "true",
     vibeClassifierEnabled: parsed.data.VIBE_CLASSIFIER_ENABLED === "true",
     providerUsageAccounting: parsed.data.PROVIDER_USAGE_ACCOUNTING === "true",
+    spendEnforcementForcePrepaid: isFlagOn(parsed.data.SPEND_ENFORCEMENT_FORCE_PREPAID),
 };

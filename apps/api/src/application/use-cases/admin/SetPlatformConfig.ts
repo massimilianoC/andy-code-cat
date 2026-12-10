@@ -5,6 +5,8 @@ import { resolvePublicSitesConfig } from "../../publish/publicSiteAddress";
 import { resolveBackgroundRunLimits } from "../../background/backgroundRunLimits";
 import { resolveAccessibilityPlatform } from "../../accessibility/accessibilitySettings";
 import { resolveCostStatementSettings } from "../../cost/statements/costStatementSettings";
+import { resolveBillingSettings } from "../../billing/billingSettings";
+import { env } from "../../../config";
 import { resolveEmailSendingSettings } from "../../email/emailDailyCap";
 import { resolvePlatformSeoSettings } from "../../seo/platformSeoSettings";
 
@@ -30,6 +32,7 @@ export class SetPlatformConfig {
             backgroundRuns: resolveBackgroundRunLimits(updated),
             accessibility: resolveAccessibilityPlatform(updated),
             costStatements: resolveCostStatementSettings(updated),
+            billing: resolveBillingSettings(updated, env.DEFAULT_SPEND_MODE),
             email: resolveEmailSendingSettings(updated),
             seo: resolvePlatformSeoSettings(updated),
             updatedAt: updated.updatedAt.toISOString(),

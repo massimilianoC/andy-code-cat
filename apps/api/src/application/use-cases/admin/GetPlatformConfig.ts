@@ -5,6 +5,8 @@ import { resolvePublicSitesConfig } from "../../publish/publicSiteAddress";
 import { resolveBackgroundRunLimits } from "../../background/backgroundRunLimits";
 import { resolveAccessibilityPlatform } from "../../accessibility/accessibilitySettings";
 import { resolveCostStatementSettings } from "../../cost/statements/costStatementSettings";
+import { resolveBillingSettings } from "../../billing/billingSettings";
+import { env } from "../../../config";
 import { resolveEmailSendingSettings } from "../../email/emailDailyCap";
 import { EMAIL_VERIFICATION_REQUIRED_DEFAULT } from "../../auth/EmailVerificationPolicy";
 import { resolvePlatformSeoSettings } from "../../seo/platformSeoSettings";
@@ -118,6 +120,7 @@ export class GetPlatformConfig {
             backgroundRuns: resolveBackgroundRunLimits(effective),
             accessibility: resolveAccessibilityPlatform(effective),
             costStatements: resolveCostStatementSettings(effective),
+            billing: resolveBillingSettings(effective, env.DEFAULT_SPEND_MODE),
             email: resolveEmailSendingSettings(effective),
             seo: resolvePlatformSeoSettings(effective),
             updatedAt: effective.updatedAt.toISOString(),

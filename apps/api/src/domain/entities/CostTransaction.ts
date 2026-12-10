@@ -120,6 +120,24 @@ export interface CostTransaction {
     /** The provider's own id of the request (OpenRouter `gen-…`, SiliconFlow `id`). */
     providerRequestId?: string;
 
+    /**
+     * The rate-card version that priced the row (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.2); 0 when
+     * no version could be read and the environment defaults priced it. Absent on rows before C1.
+     */
+    rateCardVersion?: number;
+    /**
+     * The row's customer price in micro-credits (1 € = 100 credits = 10^8 micro-credits), derived once
+     * from `totalEur` when the row is written. Stored as int64; an integer within the safe range here.
+     * Absent on rows before C1.
+     */
+    creditsMicro?: number;
+    /**
+     * True when the row consumes the paying account's prepaid credit: the account was `prepaid` when
+     * the attempt was admitted and the attempt is chargeable (domain/billing/WhoPays.ts). Absent on
+     * rows before C1 (never charged).
+     */
+    charge?: boolean;
+
     /** Immutable snapshot of rates at creation time — for audit. */
     ratesSnapshot: CostRatesSnapshot;
 

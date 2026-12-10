@@ -198,6 +198,25 @@
       "visitsHintInternal_one": "esterne · {{count}} tua esclusa",
       "visitsHintInternal_other": "esterne · {{count}} tue escluse",
       "deletedNamed": "{{name}} (eliminato)"
+    },
+    "credits": {
+      "title": "Crediti di servizio",
+      "unit": "crediti disponibili",
+      "hint": "I consumi di testo, immagini e ricerca vengono scalati da questi crediti. 100 crediti = 1 €.",
+      "exhausted": "Crediti di servizio esauriti: le operazioni a pagamento sono ferme finché non arriva una ricarica. Contatta l'assistenza.",
+      "kinds": {
+        "topup": "Ricarica",
+        "gift": "Omaggio",
+        "trial": "Prova",
+        "promo": "Promozione",
+        "adjustment": "Rettifica",
+        "reversal": "Storno"
+      },
+      "cancelled": "annullato",
+      "links": {
+        "cancel": "Annullamento",
+        "restore": "Ripristino"
+      }
     }
   },
   "onboarding": {
@@ -2132,7 +2151,8 @@
       "visits30": "Visite · 30 giorni",
       "liveSites": "Siti online",
       "submissions": "Risposte ai moduli",
-      "details": "Dettagli"
+      "details": "Dettagli",
+      "serviceCredits": "Crediti di servizio"
     },
     "tabs": {
       "templates": "Template",
@@ -2702,7 +2722,9 @@
         },
         "rateIs": "tariffa",
         "inherit": "globale",
-        "saveFailed": "Impossibile salvare le tariffe"
+        "saveFailed": "Impossibile salvare le tariffe",
+        "version": "Tariffe in vigore: versione {{version}}",
+        "versionDefaults": "Tariffe in vigore: valori predefiniti dell'installazione"
       },
       "groups": {
         "llm": "Chiamate LLM",
@@ -2866,7 +2888,24 @@
       "costLink": "Tariffe (ricarico, quota infrastruttura, commissioni per tipo):",
       "saveConfig": "Salva impostazioni",
       "savingRates": "Salvataggio tariffe…",
-      "saveRates": "Salva tariffe"
+      "saveRates": "Salva tariffe",
+      "billing": {
+        "title": "Crediti di servizio",
+        "hint": "Modalità di spesa degli account che non ne hanno una propria. Vale, in ordine: la modalità dell'account, questa scelta, DEFAULT_SPEND_MODE dell'ambiente, senza limiti.",
+        "defaultLabel": "Modalità predefinita",
+        "source": {
+          "admin": "Scelta qui dal superadmin.",
+          "environment": "Dal valore DEFAULT_SPEND_MODE dell'ambiente.",
+          "builtin": "Valore di base: nessuna scelta qui né nell'ambiente."
+        },
+        "environmentLabel": "Valore dell'ambiente",
+        "environmentHint": "Toglie la scelta fatta qui: torna a valere DEFAULT_SPEND_MODE (o senza limiti).",
+        "useEnvironment": "Usa il valore dell'ambiente",
+        "confirm": "Impostare «{{mode}}» per tutti gli account senza una modalità propria? Vale dalla prossima chiamata.",
+        "confirmEnvironment": "Togliere la scelta e tornare al valore dell'ambiente per gli account senza una modalità propria?",
+        "loadFailed": "Impossibile leggere le impostazioni dei crediti.",
+        "saveFailed": "Salvataggio non riuscito."
+      }
     },
     "users": {
       "description": "Account, ruoli e blocchi. Apri un utente per vedere i suoi progetti, pubblicati o no, e i suoi consumi.",
@@ -2889,7 +2928,8 @@
         "identity": "Profilo",
         "permissions": "Permessi",
         "resources": "Progetti e consumi",
-        "analytics": "Statistiche"
+        "analytics": "Statistiche",
+        "credits": "Crediti"
       },
       "confirm": {
         "title": "Conferma l'operazione",
@@ -3014,6 +3054,88 @@
         "rowSubmissions_other": "{{count}} invii",
         "live": "online",
         "rowLast": "ultima {{date}}"
+      },
+      "credits": {
+        "loading": "Caricamento crediti…",
+        "loadFailed": "Impossibile caricare i crediti dell'account.",
+        "saveFailed": "Salvataggio non riuscito.",
+        "forcePrepaid": "Su questa installazione è attivo SPEND_ENFORCEMENT_FORCE_PREPAID: gli account senza limiti sono trattati come prepagati.",
+        "modeTitle": "Modalità di spesa",
+        "modeHint": "Decide se l'account può usare i servizi a pagamento (testo, immagini, ricerca).",
+        "modeLabel": "Modalità",
+        "noRecord": "Nessuna modalità propria: vale il default dell'installazione ({{mode}}). {{source}}",
+        "confirmMode": "Impostare la modalità «{{mode}}» per questo account?",
+        "modes": {
+          "unlimited": "Senza limiti",
+          "prepaid": "Prepagato",
+          "blocked": "Bloccato"
+        },
+        "balanceTitle": "Crediti di servizio",
+        "balanceHint": "100 crediti = 1 €. Il saldo è la somma dei movimenti meno i consumi addebitati.",
+        "balance": "Saldo",
+        "credited": "Accreditati in totale",
+        "charged": "Consumi addebitati",
+        "chargedHint": "Solo i consumi fatti mentre l'account era prepagato.",
+        "amount": "{{amount}} crediti",
+        "grantTitle": "Accredita crediti",
+        "grantHint": "Ogni accredito viene registrato una sola volta, anche se il pulsante viene premuto due volte.",
+        "grantAmount": "Importo",
+        "unit": "Unità",
+        "unitCredits": "crediti",
+        "kind": "Tipo",
+        "kinds": {
+          "topup": "Ricarica",
+          "gift": "Omaggio",
+          "trial": "Prova",
+          "promo": "Promozione",
+          "adjustment": "Rettifica",
+          "reversal": "Storno"
+        },
+        "kindHints": {
+          "topup": "Credito pagato dal cliente (per ora registrato a mano).",
+          "gift": "Credito regalato.",
+          "trial": "Credito di prova.",
+          "promo": "Credito di una promozione.",
+          "adjustment": "Correzione: può essere negativa."
+        },
+        "validity": "Validità (giorni)",
+        "validityHint": "Facoltativa. Senza valore vale la validità dei crediti pagati. Registrata, non ancora applicata.",
+        "validityInvalid": "La validità deve essere un numero intero di giorni.",
+        "note": "Nota interna",
+        "grant": "Accredita",
+        "granted": "Crediti accreditati.",
+        "alreadyGranted": "Questo accredito era già stato registrato: nessuna modifica.",
+        "movementsTitle": "Movimenti",
+        "noMovements": "Nessun movimento.",
+        "expires": "scade il {{date}}",
+        "modeSource": {
+          "account": "Impostata sull'account",
+          "installation": "Default dell'installazione"
+        },
+        "cancelHint": "«Annulla» toglie un accredito fatto a mano, «Ripristina» lo ridà: ogni passo è un movimento in più, l'accredito resta nello storico.",
+        "cancelScope": "Quanto annullare",
+        "cancelScopes": {
+          "unspent": "Solo la parte non spesa",
+          "full": "Tutto"
+        },
+        "cancel": "Annulla",
+        "restore": "Ripristina",
+        "confirmCancel": {
+          "unspent": "Annullare questo accredito? Viene tolta solo la parte non ancora spesa.",
+          "full": "Annullare tutto l'accredito? Il saldo può andare sotto zero e l'account viene fermato."
+        },
+        "confirmRestore": "Ripristinare l'accredito? Tornano {{amount}} crediti.",
+        "cancelDone": "Accredito annullato.",
+        "restoreDone": "Accredito ripristinato.",
+        "alreadyDone": "Già registrato: nessun movimento in più.",
+        "grantStates": {
+          "live": "Attivo",
+          "cancelled": "Annullato"
+        },
+        "links": {
+          "cancel": "Annullamento",
+          "restore": "Ripristino"
+        }
       }
     },
     "projects": {

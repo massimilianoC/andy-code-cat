@@ -1,29 +1,58 @@
 /**
- * The cost ledger is append-only (C0, COST_TRANSACTION_LEDGER_SPEC.md §0): one immutable row per
- * event, inserted by `MongoCostTransactionRepository` and never updated or deleted. The one write to
- * existing rows is account deletion (`anonymizeUser`, rule 12), marked in its body.
+ * The money collections are append-only (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §1 rule 4):
+ * - the cost ledger (C0, COST_TRANSACTION_LEDGER_SPEC.md §0): one immutable row per event, inserted
+ *   by `MongoCostTransactionRepository`; the one write to existing rows is account deletion
+ *   (`anonymizeUser`, rule 12), marked in its body;
+ * - the credit movements (C1, §9.5), inserted by `MongoCreditMovementRepository`; the one write to
+ *   existing movements is account deletion (`anonymizeAccount`, rule 12), marked in its body;
+ * - the rate-card versions (C1, §9.2), inserted by `MongoRateCardRepository`; never changed.
  *
  * Static, over the source with comments stripped:
- * - outside the repository nothing names the `cost_transactions` collection, except the operator
- *   scripts listed below with their reason;
+ * - outside its repository nothing names the collection, except the operator scripts listed below
+ *   with their reason;
  * - inside the repository no update, replace, delete, find-and-modify or bulk write exists, except
- *   in the body of `anonymizeUser`, which carries the marker.
+ *   in the body of the marked anonymization.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(__dirname, "../..");
-const REPOSITORY = "infra/repositories/MongoCostTransactionRepository.ts";
 const EXCEPTION_MARKER = "// append-only exception: rule 12";
 
-/** Operator scripts that touch the collection directly, each run by hand and never by the app. */
-const ALLOWED_OUTSIDE_REPOSITORY: Record<string, string> = {
-    "scripts/backfill-cost-transactions.ts": "one-time import of pre-ledger costs (inserts only)",
-    "scripts/backfill-cost-ledger-fields.ts": "one-time fill of costBasis/actorUserId on rows written before 2026-12-08",
-    "scripts/migrate-kiosks-to-projects.ts": "one-time rewrite of legacy kiosk ids (KIOSK_MODE.md K1)",
-    "scripts/session-export.js": "read-only export of one work session for debugging",
-};
+interface AppendOnlyCollection {
+    collection: string;
+    repository: string;
+    /** The one method allowed to write existing documents (account deletion), if any. */
+    exception?: string;
+    /** Operator scripts that touch the collection directly, each run by hand and never by the app. */
+    allowedOutside: Record<string, string>;
+}
+
+const APPEND_ONLY: AppendOnlyCollection[] = [
+    {
+        collection: "cost_transactions",
+        repository: "infra/repositories/MongoCostTransactionRepository.ts",
+        exception: "anonymizeUser",
+        allowedOutside: {
+            "scripts/backfill-cost-transactions.ts": "one-time import of pre-ledger costs (inserts only)",
+            "scripts/backfill-cost-ledger-fields.ts": "one-time fill of costBasis/actorUserId on rows written before 2026-12-08",
+            "scripts/migrate-kiosks-to-projects.ts": "one-time rewrite of legacy kiosk ids (KIOSK_MODE.md K1)",
+            "scripts/session-export.js": "read-only export of one work session for debugging",
+        },
+    },
+    {
+        collection: "credit_movements",
+        repository: "infra/repositories/MongoCreditMovementRepository.ts",
+        exception: "anonymizeAccount",
+        allowedOutside: {},
+    },
+    {
+        collection: "rate_card_versions",
+        repository: "infra/repositories/MongoRateCardRepository.ts",
+        allowedOutside: {},
+    },
+];
 
 const MUTATIONS = /\.\s*(update\w*|replace\w*|delete\w*|findOneAnd\w*|bulkWrite|drop\w*|rename)\s*\(/g;
 
@@ -80,29 +109,36 @@ function methodBody(source: string, name: string): [number, number] | null {
     return null;
 }
 
-describe("cost ledger append-only", () => {
+describe.each(APPEND_ONLY)("$collection is append-only", ({ collection, repository, exception, allowedOutside }) => {
     it("is named only by its repository and the operator scripts allowed to", () => {
         const offenders = sourceFiles(SRC)
             .map((file) => path.relative(SRC, file).split(path.sep).join("/"))
-            .filter((rel) => rel !== REPOSITORY && !(rel in ALLOWED_OUTSIDE_REPOSITORY))
-            .filter((rel) => stripComments(fs.readFileSync(path.join(SRC, rel), "utf8")).includes("cost_transactions"));
+            .filter((rel) => rel !== repository && !(rel in allowedOutside))
+            .filter((rel) => stripComments(fs.readFileSync(path.join(SRC, rel), "utf8")).includes(collection));
         expect(offenders).toEqual([]);
         // An allowed script that no longer exists leaves the list.
-        for (const rel of Object.keys(ALLOWED_OUTSIDE_REPOSITORY)) expect(fs.existsSync(path.join(SRC, rel)), rel).toBe(true);
+        for (const rel of Object.keys(allowedOutside)) expect(fs.existsSync(path.join(SRC, rel)), rel).toBe(true);
     });
 
-    it("never updates, replaces or deletes a row, except in anonymizeUser", () => {
-        const raw = fs.readFileSync(path.join(SRC, REPOSITORY), "utf8");
-        const body = methodBody(raw, "anonymizeUser");
-        expect(body, "anonymizeUser must exist").not.toBeNull();
-        const [start, end] = body!;
-        expect(raw.slice(start, end)).toContain(EXCEPTION_MARKER);
-
-        const rest = stripComments(raw.slice(0, start) + raw.slice(end));
-        expect([...rest.matchAll(MUTATIONS)].map((match) => match[0])).toEqual([]);
-        expect(rest).not.toMatch(/\bvoidTransaction\b/);
+    it("never updates, replaces or deletes a document, except in its marked anonymization", () => {
+        const raw = fs.readFileSync(path.join(SRC, repository), "utf8");
+        let rest = raw;
+        if (exception) {
+            const body = methodBody(raw, exception);
+            expect(body, `${exception} must exist`).not.toBeNull();
+            const [start, end] = body!;
+            expect(raw.slice(start, end)).toContain(EXCEPTION_MARKER);
+            rest = raw.slice(0, start) + raw.slice(end);
+        } else {
+            expect(raw).not.toContain(EXCEPTION_MARKER);
+        }
+        const stripped = stripComments(rest);
+        expect([...stripped.matchAll(MUTATIONS)].map((match) => match[0])).toEqual([]);
+        expect(stripped).not.toMatch(/\bvoidTransaction\b/);
     });
+});
 
+describe("append-only test helpers", () => {
     it("strips comments but keeps strings", () => {
         expect(stripComments(`const a = "mongodb://x"; // cost_transactions\n/* cost_transactions */ b('//')`))
             .toBe(`const a = "mongodb://x"; \n b('//')`);

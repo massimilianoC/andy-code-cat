@@ -21,6 +21,7 @@ import { resolveProviderAuthHeader } from "../../llm/providerAuth";
 import { buildDatasetStructuredData, normalizeDatasetBuffer } from "../../datasets/DatasetRuntime";
 import type { PromptExecutionLogRepository } from "../../../domain/repositories/PromptExecutionLogRepository";
 import { ExecutionLogger } from "../../services/ExecutionLogger";
+import { isSpendRefusal } from "../../billing/SpendGate";
 
 export interface EnrichmentInput {
     asset: ProjectAsset;
@@ -283,7 +284,8 @@ export class AssetEnrichmentPipeline {
             });
             return trace;
         } catch (err) {
-            const errorMessage = err instanceof Error ? err.message : String(err);
+            // A spend refusal is recorded with the message the user can act on.
+            const errorMessage = isSpendRefusal(err) ? err.userMessage : err instanceof Error ? err.message : String(err);
             console.error(`[AssetEnrichmentPipeline] enrichment failed for asset ${input.asset.id}:`, err);
             const failedTrace = buildEnrichmentTrace({
                 asset: input.asset,
@@ -441,6 +443,7 @@ export class AssetEnrichmentPipeline {
                             costEur: briefCost,
                         });
                     } catch (briefErr) {
+                        if (isSpendRefusal(briefErr)) throw briefErr;
                         briefErrorMessage = briefErr instanceof Error ? briefErr.message : String(briefErr);
                         this.emitLlmExecutionLog({
                             input,
@@ -496,6 +499,7 @@ export class AssetEnrichmentPipeline {
                             costEur: appendixCost,
                         });
                     } catch (appendixErr) {
+                        if (isSpendRefusal(appendixErr)) throw appendixErr;
                         const appendixErrorMessage = appendixErr instanceof Error ? appendixErr.message : String(appendixErr);
                         this.emitLlmExecutionLog({
                             input,

@@ -14,6 +14,14 @@
  * | stopped, aborted or read error after the response | interrupted | priced on partial usage or fallback | as priced |
  * | refused before the provider (`recordRejection`)   | rejected    | none                            | 0        |
  *
+ * Before any of that, the attempt is admitted by the spend gate (C1 minimal,
+ * ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.6): the paying account (`ctx.userId`) is `unlimited`
+ * (admitted, no balance read), `prepaid` with credit (admitted), or refused — `blocked`, no credit,
+ * or a check that could not be made. A refused attempt never reaches the provider: it writes one
+ * `rejected` row at zero cost and throws `SpendRefusedError`. Each row then says whether it
+ * consumes prepaid credit (`charge`): the account was prepaid when the attempt was admitted and is
+ * still prepaid when the row is written, and the ending is chargeable (domain/billing/WhoPays.ts).
+ *
  * The flow per attempt: choose the `attemptId`, open an outbox marker (best effort), call the
  * provider, write the row through the UsageSink bounded by `ledgerDeadlineMs`, settle the marker. A
  * row the sink did not store in time goes to the outbox spool and is replayed idempotently; a
@@ -30,6 +38,7 @@ import { currentSpendBudget, type SpendBudget } from "../cost/spendBudget";
 import { readProviderCost, type LlmTokenUsage, type ProviderCost } from "../cost/resolveLlmCallCost";
 import { resolveUsageWithFallback, type LlmMessage } from "../llm/llmMessageBuilder";
 import { getSiliconFlowPrice } from "../llm/siliconflowPricing";
+import { chargeOf, type AttemptEnding, type AttemptPricing } from "../../domain/billing/WhoPays";
 import type { AttemptOutcome, CostSourceRef, ResourceType } from "../../domain/entities/CostTransaction";
 import type { ProviderTransport } from "../../domain/billing/ports/ProviderTransport";
 import type { AttemptMarker, UsageOutbox } from "../../domain/billing/ports/UsageOutbox";
@@ -40,6 +49,8 @@ import { costLedgerUsageSink } from "./costLedgerUsageSink";
 import { fetchProviderTransport } from "./fetchProviderTransport";
 import { MemoryUsageOutbox } from "./MemoryUsageOutbox";
 import { providerGatewayDefaults } from "./providerGatewayDefaults";
+import { SpendRefusedError, type Admission } from "./SpendGate";
+import { spendControl } from "./SpendControl";
 
 export type { AttemptOutcome } from "../../domain/entities/CostTransaction";
 
@@ -51,7 +62,10 @@ const _attemptIsPricedCost: PricedAttempt extends PricedCost ? true : never = tr
 void _attemptIsPricedCost;
 
 export interface ProviderCallContext {
-    /** The account that pays: the project's owner. */
+    /**
+     * The account that pays, and the one the spend gate admits: the project's owner; the kiosk owner
+     * for a kiosk guest's work; the run's owner for a background run.
+     */
     userId: string;
     projectId: string;
     /** Default: the cost attribution of the work in progress (stamped by the ledger writer). */
@@ -151,14 +165,18 @@ export type ProviderStreamResult = {
 );
 
 export interface ProviderGateway {
-    /** fetch + body read. ok:false on non-2xx; rethrows fetch's own error (network/abort) AFTER writing the row. */
+    /**
+     * fetch + body read. ok:false on non-2xx; rethrows fetch's own error (network/abort) AFTER writing the row.
+     * Throws `SpendRefusedError` before any provider contact when the spend gate refuses the account.
+     */
     callJson(ctx: ProviderCallContext, req: ProviderHttpRequest, opts?: JsonCallOptions): Promise<ProviderJsonResult>;
     /**
      * Streaming chat completion through the one parser. Never throws for HTTP or stream errors (they
      * are result kinds); a network error before the response is rethrown after its row is written.
+     * Throws `SpendRefusedError` before any provider contact when the spend gate refuses the account.
      */
     callStream(ctx: ProviderCallContext, req: ProviderHttpRequest, sink: ProviderStreamSink, opts?: StreamCallOptions): Promise<ProviderStreamResult>;
-    /** Refusal before the provider: outcome rejected, basis none. Defined in C0, wired in C2. */
+    /** Refusal before the provider: outcome rejected, basis none, `meta.rejectionReason`. */
     recordRejection(ctx: ProviderCallContext, reason: string): Promise<void>;
 }
 
@@ -174,6 +192,16 @@ export interface ProviderGatewayDeps {
     usageAccounting: boolean;
     /** The cost service's pricing, unchanged. */
     price(input: RecordCostInput): PricedCost;
+    /** The spend gate (C1 minimal): every attempt is admitted by it before the provider is contacted. */
+    spend: SpendCheck;
+}
+
+/** What the gateway asks of the spend control. */
+export interface SpendCheck {
+    /** May the account start a paid attempt, and is it prepaid? A check that throws refuses. */
+    admit(accountId: string): Promise<Admission>;
+    /** Is the account prepaid now? Read when a row is written, so a row is charged only while it is. */
+    isPrepaidNow(accountId: string): Promise<boolean>;
 }
 
 /** A marker still open this long after the call started is an orphan for the reconciler. */
@@ -183,6 +211,8 @@ interface Attempt {
     attemptId: string;
     actionId: string;
     ctx: ProviderCallContext;
+    /** The account was prepaid when the attempt was admitted. */
+    prepaid: boolean;
 }
 
 type ObservedMeta = Record<string, unknown>;
@@ -235,7 +265,7 @@ export class ProviderGatewayService implements ProviderGateway {
     constructor(private readonly deps: ProviderGatewayDeps) { }
 
     async callJson(ctx: ProviderCallContext, req: ProviderHttpRequest, opts: JsonCallOptions = {}): Promise<ProviderJsonResult> {
-        const attempt = this.begin(ctx);
+        const attempt = this.begin(ctx, await this.admit(ctx));
         await this.openMarker(attempt);
 
         let response;
@@ -267,12 +297,16 @@ export class ProviderGatewayService implements ProviderGateway {
             text = await response.text();
         } catch (error) {
             // The provider answered and the body broke off: the work may be paid, nothing says how much.
+            // Aborted by the caller (a stop) is paid for; a read error is not, except for an image the
+            // provider accepted, paid at the estimate (who pays, §9.3).
+            const ending: AttemptEnding = isAbortError(error) ? "stopped" : "read-error";
             const row = pricing.kind === "image"
                 ? this.priceImage(attempt, "interrupted", undefined, pricing.images, {
                     streaming: false, httpStatus: response.status, errorKind: isAbortError(error) ? "aborted" : "read-error",
-                })
+                }, undefined, ending)
                 : this.priceTokens(attempt, {
                     outcome: "interrupted",
+                    ending,
                     fallback: pricing.usageFallback,
                     outputText: "",
                     meta: { streaming: false, httpStatus: response.status, errorKind: isAbortError(error) ? "aborted" : "read-error", interrupted: true },
@@ -303,9 +337,10 @@ export class ProviderGatewayService implements ProviderGateway {
         };
 
         const row = pricing.kind === "image"
-            ? this.priceImage(attempt, "succeeded", providerUsage, pricing.images, observed, providerRequestId)
+            ? this.priceImage(attempt, "succeeded", providerUsage, pricing.images, observed, providerRequestId, "completed")
             : this.priceTokens(attempt, {
                 outcome: "succeeded",
+                ending: "completed",
                 reported: usage,
                 providerUsage,
                 fallback: pricing.usageFallback,
@@ -333,7 +368,7 @@ export class ProviderGatewayService implements ProviderGateway {
         sink: ProviderStreamSink,
         opts: StreamCallOptions = {},
     ): Promise<ProviderStreamResult> {
-        const attempt = this.begin(ctx);
+        const attempt = this.begin(ctx, await this.admit(ctx));
         await this.openMarker(attempt);
 
         // Aborted by the caller's signal or by the connect ceiling, whichever comes first.
@@ -414,6 +449,7 @@ export class ProviderGatewayService implements ProviderGateway {
             const outcome: AttemptOutcome = interrupted ? "interrupted" : "succeeded";
             const row = this.priceTokens(attempt, {
                 outcome,
+                ending: read.ended === "error" ? "read-error" : stopped ? "stopped" : "completed",
                 reported: read.usage,
                 providerUsage: read.providerUsage,
                 explicitCostUsd: read.costUsd,
@@ -475,8 +511,25 @@ export class ProviderGatewayService implements ProviderGateway {
     }
 
     async recordRejection(ctx: ProviderCallContext, reason: string): Promise<void> {
-        const attempt = this.begin(ctx);
+        const attempt = this.begin(ctx, { admitted: true, prepaid: false });
         await this.writeRow(this.unpricedRow(attempt, "rejected", "none", { rejectionReason: reason }));
+    }
+
+    /**
+     * The spend gate: admitted → whether the account is prepaid; refused → one zero-cost `rejected`
+     * row, then `SpendRefusedError`. The provider is never contacted for a refused attempt.
+     */
+    private async admit(ctx: ProviderCallContext): Promise<Admission & { admitted: true }> {
+        let admission: Admission;
+        try {
+            admission = await this.deps.spend.admit(ctx.userId);
+        } catch (error) {
+            console.error("[ProviderGateway] spend check failed; the call is refused", { userId: ctx.userId, error: errorMessage(error) });
+            admission = { admitted: false, reason: "rejected_check_failed" };
+        }
+        if (admission.admitted) return admission;
+        await this.recordRejection(ctx, admission.reason);
+        throw new SpendRefusedError(admission.reason);
     }
 
     /** Replays the spooled rows through the sink; returns how many were written. */
@@ -486,11 +539,11 @@ export class ProviderGatewayService implements ProviderGateway {
 
     // ── attempt ───────────────────────────────────────────────────────────────
 
-    private begin(ctx: ProviderCallContext): Attempt {
+    private begin(ctx: ProviderCallContext, admission: Admission & { admitted: true }): Attempt {
         const attemptId = this.deps.newId();
         // `actionId` joins the attribution with slice A; read structurally until then.
         const attribution = currentCostAttribution() as { actionId?: string; kioskId?: string; actorUserId?: string } | undefined;
-        return { attemptId, actionId: ctx.actionId ?? attribution?.actionId ?? attemptId, ctx };
+        return { attemptId, actionId: ctx.actionId ?? attribution?.actionId ?? attemptId, ctx, prepaid: admission.prepaid };
     }
 
     private async openMarker(attempt: Attempt): Promise<void> {
@@ -558,6 +611,7 @@ export class ProviderGatewayService implements ProviderGateway {
         observed: ObservedMeta,
         cost: Pick<RecordCostInput, "providerCostUsd" | "providerCostSource" | "units" | "forcedBasis">,
         providerRequestId?: string,
+        charge = false,
     ): UsageAttemptInput {
         const { ctx } = attempt;
         return {
@@ -581,6 +635,7 @@ export class ProviderGatewayService implements ProviderGateway {
             actionId: attempt.actionId,
             ...(providerRequestId ? { providerRequestId } : {}),
             occurredAt: this.deps.now(),
+            charge,
         };
     }
 
@@ -595,6 +650,7 @@ export class ProviderGatewayService implements ProviderGateway {
 
     private priceTokens(attempt: Attempt, args: {
         outcome: AttemptOutcome;
+        ending: AttemptEnding;
         reported?: LlmTokenUsage;
         providerUsage?: unknown;
         explicitCostUsd?: number;
@@ -619,7 +675,7 @@ export class ProviderGatewayService implements ProviderGateway {
             ...this.costFields(cost),
             units: { promptTokens: usage.promptTokens, completionTokens: usage.completionTokens, totalTokens: usage.totalTokens },
             ...(unpriced ? { forcedBasis: args.reported ? "none" as const : "unknown" as const } : {}),
-        }, args.providerRequestId));
+        }, args.providerRequestId, this.charge(attempt, args.ending, "chat", unpriced)));
     }
 
     private priceImage(
@@ -628,7 +684,8 @@ export class ProviderGatewayService implements ProviderGateway {
         providerUsage: unknown,
         images: number,
         observed: ObservedMeta,
-        providerRequestId?: string,
+        providerRequestId: string | undefined,
+        ending: AttemptEnding,
     ): PricedAttempt {
         // The provider's own figure when it reports one, else the per-image price table.
         let cost: ProviderCost | undefined = readProviderCost({
@@ -641,11 +698,17 @@ export class ProviderGatewayService implements ProviderGateway {
             const price = getSiliconFlowPrice(attempt.ctx.model);
             if (price?.priceUnit === "per_image") cost = { usd: price.input * images, source: "price-table" };
         }
+        const unpriced = !cost && images <= 0;
         return this.row(this.input(attempt, outcome, observed, {
             ...this.costFields(cost),
             units: { imageCount: images },
-            ...(!cost && images <= 0 ? { forcedBasis: "none" as const } : {}),
-        }, providerRequestId));
+            ...(unpriced ? { forcedBasis: "none" as const } : {}),
+        }, providerRequestId, this.charge(attempt, ending, "image", unpriced)));
+    }
+
+    /** Whether the row consumes prepaid credit, as far as the attempt knows (re-checked at write). */
+    private charge(attempt: Attempt, ending: AttemptEnding, pricing: AttemptPricing, unpriced: boolean): boolean {
+        return chargeOf({ prepaid: attempt.prepaid, ending, pricing, unpriced });
     }
 
     private costFields(cost: ProviderCost | undefined): Pick<RecordCostInput, "providerCostUsd" | "providerCostSource"> {
@@ -663,12 +726,29 @@ export class ProviderGatewayService implements ProviderGateway {
     // ── ledger write ──────────────────────────────────────────────────────────
 
     /**
+     * A row is charged only while the account is prepaid: admitted as prepaid and still prepaid now.
+     * Consumption made while the account was unlimited is never deducted, whatever the mode becomes.
+     * A mode that cannot be read now keeps what the admission said.
+     */
+    private async confirmCharge(row: PricedAttempt): Promise<PricedAttempt> {
+        if (row.input.charge !== true) return row;
+        let prepaidNow = true;
+        try {
+            prepaidNow = await this.deps.spend.isPrepaidNow(row.input.userId);
+        } catch (error) {
+            console.warn("[ProviderGateway] spend mode unreadable at write; keeping the admission's", { attemptId: row.input.attemptId, error: errorMessage(error) });
+        }
+        return prepaidNow ? row : { ...row, input: { ...row.input, charge: false } };
+    }
+
+    /**
      * The row is stored, or spooled, before the caller goes on. A sink that fails or is slower than
      * the deadline does not fail the user's call: the row goes to the spool (a late first write and
      * the replay collapse into one row, the sink being idempotent on attemptId). Only a row stored
      * or spooled settles its marker; otherwise the reconciler will find it.
      */
-    private async writeRow(row: PricedAttempt, budget: SpendBudget | undefined = currentSpendBudget()): Promise<void> {
+    private async writeRow(proposed: PricedAttempt, budget: SpendBudget | undefined = currentSpendBudget()): Promise<void> {
+        const row = await this.confirmCharge(proposed);
         // What the attempt cost comes off the budget of the work it belongs to, stored or not.
         if (budget && Number.isFinite(row.totalEur)) budget.remainingEur -= row.totalEur;
         let safe = false;
@@ -710,6 +790,10 @@ function builtInDeps(): ProviderGatewayDeps {
         ledgerDeadlineMs: 3000,
         usageAccounting: env.providerUsageAccounting,
         price: (input) => CostTransactionService.instance.price(input),
+        spend: {
+            admit: (accountId) => spendControl().gate.admit(accountId),
+            isPrepaidNow: async (accountId) => (await spendControl().modes.effective(accountId)) === "prepaid",
+        },
     };
 }
 

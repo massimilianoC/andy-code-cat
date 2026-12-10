@@ -1,4 +1,6 @@
 import type { ICostTransactionRepository } from "../../../domain/repositories/ICostTransactionRepository";
+import type { CreditMovementRepository } from "../../../domain/repositories/CreditMovementRepository";
+import type { SpendModeRepository } from "../../../domain/repositories/SpendModeRepository";
 import type { UserRepository } from "../../../domain/repositories/UserRepository";
 import type { ProjectRepository } from "../../../domain/repositories/ProjectRepository";
 import type { SessionRepository } from "../../../domain/repositories/SessionRepository";
@@ -36,6 +38,10 @@ export interface DeleteUserDependencies {
     kioskEditors: Pick<KioskEditorRepository, "deleteByUser">;
     /** The cost ledger: anonymized, never deleted (ICostTransactionRepository.anonymizeUser). */
     costTransactions: Pick<ICostTransactionRepository, "anonymizeUser">;
+    /** Credit movements: anonymized, never deleted (append-only, rule 12). */
+    creditMovements: Pick<CreditMovementRepository, "anonymizeAccount">;
+    /** The account's spend mode (a setting): deleted. */
+    spendModes: Pick<SpendModeRepository, "deleteByAccount">;
     fileStorage: IFileStorage;
 }
 
@@ -68,7 +74,8 @@ export class AccountDeletionIncompleteError extends Error {
  *
  * Kept on purpose: the superadmin audit log (`admin_audit_logs`) and the TTL-bound
  * `execution_logs`, which exist to outlive the actions they record, and the cost ledger
- * (`cost_transactions`), whose rows stay with the person removed (`userId` → `deleted-user`).
+ * (`cost_transactions`), whose rows stay with the person removed (`userId` → `deleted-user`), as
+ * do the credit movements (`credit_movements`: `accountId` → `deleted-user`, note cleared).
  */
 export class DeleteUser {
     constructor(private readonly deps: DeleteUserDependencies) {}
@@ -113,6 +120,8 @@ export class DeleteUser {
             ["kiosks", () => d.kiosks.deleteByOwner(targetUserId)],
             ["kiosk editors", () => d.kioskEditors.deleteByUser(targetUserId)],
             ["cost ledger (anonymized)", () => d.costTransactions.anonymizeUser(targetUserId)],
+            ["credit movements (anonymized)", () => d.creditMovements.anonymizeAccount(targetUserId)],
+            ["spend mode", () => d.spendModes.deleteByAccount(targetUserId)],
             // Again at the end: a refresh that raced the first revocation leaves no session behind.
             ["sessions", () => d.sessions.deleteAllByUserId(targetUserId)],
         ]);

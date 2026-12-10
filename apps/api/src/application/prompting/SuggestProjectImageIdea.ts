@@ -12,6 +12,7 @@ import { costEstimateOf } from "../cost/CostTransactionService";
 import { providerGateway } from "../billing/ProviderGateway";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import { resolveProviderAuthHeader } from "../llm/providerAuth";
+import { isSpendRefusal } from "../billing/SpendGate";
 
 const TASK_KEY = "suggest_image_direction";
 const FALLBACK_PROVIDER = "siliconflow";
@@ -279,6 +280,8 @@ export class SuggestProjectImageIdea {
             } else {
                 await persistRefusal(fallback.suggestion, message);
             }
+            // A spend refusal reaches the user with its reason, not as a canned suggestion.
+            if (isSpendRefusal(error)) throw error;
             return {
                 suggestion: fallback.suggestion,
                 suggestedPrompt: fallback.suggestedPrompt,
