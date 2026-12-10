@@ -1,6 +1,5 @@
 import type { PlatformConfig } from "../entities/PlatformConfig";
 import type { ProductGovernanceConfig } from "../entities/PlatformConfig";
-import type { PlatformCostRates } from "../entities/PlatformConfig";
 import type { MediaProviderPolicy } from "../entities/PlatformConfig";
 import type { PublicSitesConfig } from "../entities/PlatformConfig";
 import type { UserLimits } from "../entities/User";
@@ -14,6 +13,7 @@ export interface UpdatePlatformConfigInput {
     accessibility?: PlatformConfig["accessibility"];
     /** Merged field by field into the stored statement settings. */
     costStatements?: PlatformConfig["costStatements"];
+    billing?: PlatformConfig["billing"];
     /** Merged field by field into the stored outgoing e-mail settings. */
     email?: PlatformConfig["email"];
     /** Merged field by field into the stored installation-wide SEO settings. */
@@ -32,7 +32,6 @@ export interface UpdatePlatformConfigInput {
         documentContextPolicy: Partial<NonNullable<ProductGovernanceConfig["documentContextPolicy"]>>;
     }>>;
     updatedByUserId?: string;
-    costRates?: Partial<Omit<PlatformCostRates, "updatedAt" | "updatedByUserId">> & { updatedByUserId?: string };
     mediaProviderPolicy?: Partial<{
         stockImage: Partial<MediaProviderPolicy["stockImage"]>;
     }>;

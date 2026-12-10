@@ -407,7 +407,11 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   and superadmin UI) → M4 (editions, later) and open owner decisions:
   [MULTI_DOMAIN_PUBLICATION.md](../specs/MULTI_DOMAIN_PUBLICATION.md). Supersedes the April
   multi-domain plan; DNS, certificates and the edge proxy stay with the infrastructure team.
-- TODO (2026-12-09, prerequisite of prepaid credit): **cost ledger completeness** = phase C0 of [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) (C0 ledger → C1 money module → C2 budget and stop → C3 Stripe top-ups → C4 statements → C5 invoices; local first, no external billing service). Today 17 provider
+- TODO (2026-12-09, prerequisite of prepaid credit): **cost ledger completeness** = phase C0 of [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) (C0 ledger → C1 money module → C2 budget and stop → C3 Stripe top-ups → C4 statements → C5 invoices; local first, no external billing service). **Status 2026-12-10:** C0 built; **C1 minimal built**
+  (beta-hardening B1: rate card, spend modes with kill switch, credit wallet, gate before the
+  provider, superadmin "Crediti" tab, customer "Crediti di servizio"; architecture §9). **Next: B2**
+  (budgets with reservation, pre-call known-cost check, live meter for interactive flows, kiosk/IP
+  caps). The text below is the original 2026-12-09 inventory. Today 17 provider
   calls in 12 use cases each call `CostTransactionService.record()` by hand; the gaps, also found while
   comparing notes with a sibling product: (1) one provider adapter that does not return a response
   until its cost row exists, and a CI architecture test that fails on any provider call outside it;
@@ -507,6 +511,14 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   create-user form, keep `CURRENT_PASSWORD_POLICY_VERSION` coherent.
 
 ## Future Candidate Backlog
+
+### Gift cards and one redeem module (owner idea, 2026-12-10)
+
+Store-issued codes that belong to no account until they are redeemed, then bound and authenticated on
+the account that redeems them. One server use case, and one front-end panel reused in the Account
+Hub and the kiosk: typed code, barcode reader or camera. Purchases open the store through a deep link.
+After the beta-hardening plan (B1–B5), with C3. Spec:
+[GIFT_CARD_REDEEM_MODULE.md](../specs/GIFT_CARD_REDEEM_MODULE.md).
 
 ### Async Project Orchestration & Resumable Generation
 

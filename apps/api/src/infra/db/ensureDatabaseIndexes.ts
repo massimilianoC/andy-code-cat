@@ -13,6 +13,9 @@ import { MongoRecordCollectionRepository } from "../repositories/MongoRecordColl
 import { MongoProjectRecordRepository } from "../repositories/MongoProjectRecordRepository";
 import { MongoCostMonthlyStatementRepository } from "../repositories/MongoCostMonthlyStatementRepository";
 import { MongoAuthTokenRepository } from "../repositories/MongoAuthTokenRepository";
+import { MongoCostTransactionRepository } from "../repositories/MongoCostTransactionRepository";
+import { MongoCreditMovementRepository } from "../repositories/MongoCreditMovementRepository";
+import { MongoRateCardRepository } from "../repositories/MongoRateCardRepository";
 
 /** What the boot step did with the invariant indexes: created (or already there), or why not. */
 export interface IndexReport {
@@ -130,6 +133,11 @@ export async function ensureDatabaseIndexes(db: Db): Promise<IndexReport[]> {
     reports.push(await ensureIndex("cost_monthly_statements", () => new MongoCostMonthlyStatementRepository().ensureIndexes()));
     // Account tokens (SERVICE_PLANS_AND_PAYMENTS.md §2.1): one hash per token, TTL on expiry.
     reports.push(await ensureIndex("auth_tokens", () => new MongoAuthTokenRepository().ensureIndexes()));
+    // Money (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9): created here, never on the spend gate's reads.
+    // (Labels, not collection names: only the money repositories name their collections.)
+    reports.push(await ensureIndex("cost ledger", () => new MongoCostTransactionRepository().ensureIndexes()));
+    reports.push(await ensureIndex("credit movements", () => new MongoCreditMovementRepository().ensureIndexes()));
+    reports.push(await ensureIndex("rate card", () => new MongoRateCardRepository().ensureIndexes()));
     reports.push(await ensureIndex("form_submissions_retention", () => backfillFormSubmissionExpiry(db, env.FORM_SUBMISSION_RETENTION_DAYS)));
 
     for (const report of reports) {

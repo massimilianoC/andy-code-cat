@@ -5,6 +5,11 @@ subscriptions that include credit as a later option (§0 points 4–6, §4.0, ma
 **the credit is a prepaid service credit, not resold AI cost** (§0 points 7–9, owner, 2026-12-09).
 **SP1 built 2026-12-09** (§2.6 "SP1 as built"); SP2–SP6 are not built. §1 describes the code as it was
 before SP1.
+**Built so far (2026-12-10):** C1 minimal of the architecture (§9 there): spend modes
+`unlimited | prepaid | blocked`, the wallet as credit movements granted by the superadmin, the rate
+card, and the gate refusing with `CREDIT_EXHAUSTED` (balance ≤ 0, no reservation yet) or
+`SPEND_BLOCKED`. No decision of this document changes.
+
 **Superseded in part (owner, 2026-12-09, final):** wallet, credits, top-ups and the rate card are
 built **inside Andy**, local first, following
 [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) (phases

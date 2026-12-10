@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AdminHeader } from "@/components/admin-v2/AdminHeader";
-import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import {
@@ -52,7 +51,6 @@ const EMPTY_PRESET: AdminProjectPresetDto = {
 
 export default function AdminPresetsPage() {
     const { t } = useTranslation();
-    const router = useRouter();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [syncing, setSyncing] = useState(false);
@@ -69,12 +67,9 @@ export default function AdminPresetsPage() {
 
     useEffect(() => {
         const token = getToken();
-        if (!token) {
-            router.replace("/login");
-            return;
-        }
+        if (!token) return;
         void loadAll(token);
-    }, [router]);
+    }, []);
 
     async function loadAll(token: string) {
         setLoading(true);

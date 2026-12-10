@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { publicSitesConfigSchema } from "@andy-code-cat/contracts";
+import { isKioskSlug, kioskSlugFormatSchema, publicSitesConfigSchema, SLUG_BLACKLIST } from "@andy-code-cat/contracts";
 import {
     appHostnames,
     decideSiteRequest,
@@ -213,5 +213,19 @@ describe("a kiosk's third-level address (KIOSK_MODE.md §6 step B)", () => {
         expect(redirect({ appOrigin: null })).toBeNull();
         expect(redirect({ config: { ...sub, reservedLabels: ["fiera"] } })).toBeNull();
         expect(redirect({ config: { urlMode: "path", publicDomain: "", sitesOrigin: "" } })).toBeNull();
+    });
+
+    it("the address shown and the host that answers agree for every reserved name", () => {
+        // The UI shows the DTO's publicUrl (resolveKioskPublicUrl); the host is answered only when the
+        // label passes the kiosk slug rule. A name a kiosk can hold must be answered on its address.
+        let kioskNames = 0;
+        for (const name of SLUG_BLACKLIST) {
+            if (!kioskSlugFormatSchema.safeParse(name).success) continue;
+            kioskNames += 1;
+            expect(resolveKioskPublicUrl(name, sub, app), name).toBe(`https://${name}.sites.example.com`);
+            expect(isKioskSlug(name), name).toBe(true);
+            expect(kioskHostRedirect({ label: name, kioskSlug: name, path: "/", config: sub, appOrigin: app }), name).toBe(`${app}/k/${name}`);
+        }
+        expect(kioskNames).toBeGreaterThan(0);
     });
 });

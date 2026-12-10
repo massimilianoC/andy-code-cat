@@ -36,12 +36,15 @@ function createService(dbRates: Record<string, unknown> | null = null) {
             return { id: `tx-${created.length}`, createdAt: new Date(), ...input };
         }),
     };
-    const platformConfigRepo = {
-        get: vi.fn(async () => (dbRates ? { costRates: dbRates } : null)),
+    // The active rate card; the fixture's rates as version 7 (none: the environment defaults, version 0).
+    const rateCards = {
+        active: vi.fn(async () => (dbRates ? { ...dbRates, version: 7 } : null)),
+        ensureSeeded: vi.fn(async () => undefined),
+        saveNext: vi.fn(),
     };
 
     return {
-        service: new CostTransactionService(repo as any, platformConfigRepo as any),
+        service: new CostTransactionService(repo as any, rateCards as any),
         repo,
         created,
         release: () => release?.(),
@@ -224,9 +227,9 @@ describe("CostTransactionService", () => {
         expect(priced.totalEur).toBe(1.0626);
     });
 
-    it("setRates() makes a rate change apply to the next call at once", () => {
+    it("setActiveRateCard() makes a rate change apply to the next call at once", () => {
         const { service } = createService(null);
-        service.setRates({ ...LIVE_RATES, usdToEurRate: 0.5, platformMarkupPct: 0, infraCostPct: 0 } as any);
+        service.setActiveRateCard({ ...LIVE_RATES, usdToEurRate: 0.5, platformMarkupPct: 0, infraCostPct: 0, version: 3 } as any);
 
         const priced = service.price({ userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT, providerCostUsd: 2 });
         expect(priced.totalEur).toBe(1);
@@ -310,13 +313,89 @@ describe("CostTransactionService", () => {
                     return rows.get(id)!;
                 }),
             };
-            const service = new CostTransactionService(repo as any, { get: async () => null } as any);
+            const service = new CostTransactionService(repo as any, { active: async () => null, ensureSeeded: async () => undefined } as any);
             const priced = service.price({ ...call, providerCostUsd: 1, attemptId: "a-1" });
 
             const first = await service.recordAttempt(priced);
             const second = await service.recordAttempt(priced);
             expect(second).toBe(first);
             expect(rows.size).toBe(1);
+        });
+    });
+
+    describe("rate-card seed retried on refresh (§9.2)", () => {
+        const call = { userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT } as const;
+
+        it("a seed that failed at boot is retried when the rates are refreshed, and the seeded version prices", async () => {
+            let seeded = false;
+            const rateCards = {
+                active: vi.fn(async () => (seeded ? { ...LIVE_RATES, version: 1 } : null)),
+                ensureSeeded: vi.fn(async () => {
+                    if (rateCards.ensureSeeded.mock.calls.length === 1) throw new Error("mongo down at boot");
+                    seeded = true;
+                }),
+                saveNext: vi.fn(),
+            };
+            const created: Array<Record<string, unknown>> = [];
+            const repo = { create: vi.fn(async (input: Record<string, unknown>) => { created.push(input); return { id: "tx", createdAt: new Date(), ...input }; }) };
+            const service = new CostTransactionService(repo as any, rateCards as any);
+
+            await service.warmRates();
+            expect(service.activeRateCard()).toBeNull();
+            // The failed refresh did not advance the cache: the next pricing refreshes and seeds.
+            await service.recordAsync({ ...call, providerCostUsd: 1 });
+            expect(rateCards.ensureSeeded).toHaveBeenCalledTimes(2);
+            expect(service.activeRateCard()?.version).toBe(1);
+            expect(created[0]).toMatchObject({ rateCardVersion: 1 });
+        });
+
+        it("does not seed when a version is active", async () => {
+            const { service } = createService(LIVE_RATES);
+            await service.warmRates();
+            expect((service.rateCards as unknown as { ensureSeeded: ReturnType<typeof vi.fn> }).ensureSeeded).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("credits and rate-card version on the row (C1, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.1–9.3)", () => {
+        const call = { userId: "u", projectId: "p", resourceType: ResourceType.LLM_CHAT } as const;
+
+        it("prices micro-credits from the unrounded price: a sub-micro-USD call still costs micro-credits", () => {
+            // An embedding: ~1.9e-7 USD. The ledger's micro-euro total rounds it to 0; the credits do not.
+            const priced = priceCost({ ...call, resourceType: ResourceType.LLM_EMBEDDING, providerCostUsd: 1.9e-7 }, { ...LIVE_RATES, version: 2 });
+            expect(priced.totalEur).toBe(0);
+            expect(priced.creditsMicro).toBeGreaterThan(0);
+            // 1.9e-7 × 0.9 = 1.71e-7 €; +5 % infra, +10 % markup = 1.97505e-7 € = 19.75 micro-credits.
+            expect(priced.creditsMicro).toBe(20);
+        });
+
+        it("agrees with the micro-euro total once amounts are above a micro-euro", () => {
+            const priced = priceCost({ ...call, providerCostUsd: 1 }, LIVE_RATES);
+            expect(priced.totalEur).toBe(1.0395);
+            expect(priced.creditsMicro).toBe(103_950_000);
+        });
+
+        it("records the version that priced the row; 0 when the environment defaults did", () => {
+            expect(priceCost({ ...call, providerCostUsd: 1 }, { ...LIVE_RATES, version: 5 }).rateCardVersion).toBe(5);
+            expect(priceCost({ ...call, providerCostUsd: 1 }, null).rateCardVersion).toBe(0);
+            expect(priceCost({ ...call, providerCostUsd: 1, forcedBasis: "none" }, null).creditsMicro).toBe(0);
+        });
+
+        it("writes rateCardVersion, creditsMicro and charge on the row", async () => {
+            const { service, created } = createService(LIVE_RATES);
+            await service.warmRates();
+            await service.recordAttempt(service.price({ ...call, providerCostUsd: 1, attemptId: "a-1", charge: true }));
+            await service.recordAttempt(service.price({ ...call, providerCostUsd: 1, attemptId: "a-2" }));
+            expect(created[0]).toMatchObject({ rateCardVersion: 7, creditsMicro: 103_950_000, charge: true });
+            expect(created[1]).toMatchObject({ charge: false });
+        });
+
+        it("a row spooled before C1 (no creditsMicro, no version) is written with credits from its total", async () => {
+            const { service, created } = createService(LIVE_RATES);
+            const priced = service.price({ ...call, providerCostUsd: 1, attemptId: "old-1" });
+            const legacy = { ...priced, creditsMicro: undefined, rateCardVersion: undefined };
+            await service.recordAttempt(legacy);
+            expect(created[0]).toMatchObject({ creditsMicro: Math.round(priced.totalEur * 1e8), charge: false });
+            expect(created[0]).not.toHaveProperty("rateCardVersion");
         });
     });
 });

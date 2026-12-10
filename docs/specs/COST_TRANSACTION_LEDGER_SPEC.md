@@ -40,10 +40,15 @@ the caller shows or journals (`costEstimateOf(priced)`) is therefore the ledger'
 Infra share, markup and fixed fee apply on top of every basis (§5.2). A local placeholder image
 (no provider called) writes no row.
 
-**One rate table.** `PlatformConfig.costRates` (superadmin, Cost Policy) with per-type overrides;
-the `COST_POLICY_*` environment variables are bootstrap defaults only (§4). Rates are loaded at API
-and worker start (`warmRates`), refreshed every five minutes, and applied at once when a superadmin
-saves them (`setRates`).
+**One rate table: the rate card (since C1 minimal, 2026-12-10).** The table is the active version of
+`rate_card_versions` (append-only; version 1 seeded once from `PlatformConfig.costRates`, else from
+the `COST_POLICY_*` environment variables, which stay bootstrap defaults only). Saving the Cost Policy
+appends a version; `PlatformConfig.costRates` is no longer read or written. Rates are loaded at API
+and worker start (`warmRates`, which also seeds version 1), refreshed every five minutes, and
+applied at once when a superadmin saves them (`setActiveRateCard`). Every new row carries
+`rateCardVersion`, `creditsMicro` and `charge`: see
+[ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) §9.2–§9.3.
+§4 below describes the table's fields; where it says `PlatformConfig.costRates` read the rate card.
 
 **Actor and kiosk.** Every row carries `actorUserId` (who started the call; defaults to `userId`, the
 account that pays) and, when the call ran for a kiosk, `kioskId`. No kiosk logic reads them yet;
@@ -256,6 +261,10 @@ db.cost_transactions.createIndex({ txId: 1 }, { unique: true });
 ---
 
 ## 4. Cost Rates Configuration — `PlatformConfig.costRates`
+
+> **Superseded in part (2026-12-10, C1 minimal):** the fields below now live in the versions of
+> `rate_card_versions`; a save appends a version instead of updating `PlatformConfig.costRates`
+> (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.2). The fields and their meaning are unchanged.
 
 All rate parameters are stored in the existing `platform_configs` collection under the
 `PlatformConfig` document.  A new `costRates` sub-document replaces the scattered env-var-only

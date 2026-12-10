@@ -22,7 +22,7 @@ import { ResourceType } from "../../../domain/entities/CostTransaction";
 import type { PlatformCostRates } from "../../../domain/entities/PlatformConfig";
 import type { ProviderTransportRequest, ProviderTransportResponse } from "../../../domain/billing/ports/ProviderTransport";
 import type { UsageAttemptRow, UsageSink } from "../../../domain/billing/ports/UsageSink";
-import { testLedger } from "../../../testing/providerGatewaySetup";
+import { testLedger, unlimitedSpend } from "../../../testing/providerGatewaySetup";
 
 const RATES = {
     usdToEurRate: 0.9,
@@ -108,6 +108,7 @@ function setup(send: (request: ProviderTransportRequest) => Promise<ProviderTran
         ledgerDeadlineMs: 3000,
         usageAccounting: false,
         price,
+        spend: unlimitedSpend,
         ...overrides,
     };
     return { gateway: new ProviderGatewayService(deps), sink, outbox, sent, deps };

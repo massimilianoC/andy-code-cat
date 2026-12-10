@@ -16,6 +16,7 @@ import { observeModelSelectionShadow } from "../llm/modelSelectionShadow";
 import type { PromptExecutionLogRepository } from "../../domain/repositories/PromptExecutionLogRepository";
 import { jsonrepair } from "jsonrepair";
 import { zeroEffortCompletionBudget } from "../llm/zeroEffortBudget";
+import { isSpendRefusal } from "../billing/SpendGate";
 
 const TASK_KEY = "vibe_intent_classify";
 /** Ledger owner of a call whose caller names no account or project (the routes always do). */
@@ -377,7 +378,9 @@ export class VibeClassify {
                 skipped: false,
                 ...(input.projectId ? { projectId: input.projectId } : {}),
             };
-        } catch {
+        } catch (error) {
+            // A spend refusal is the user's answer, not a classifier failure to skip past.
+            if (isSpendRefusal(error)) throw error;
             return { templateId: null, formatHint: null, confidence: 0, reasoning: "classifier error", skipped: true, ...echoProject };
         }
     }

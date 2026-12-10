@@ -61,6 +61,7 @@ import { kioskNotFound } from "./ManageKiosks";
 import {
     KIOSK_GUEST_PROPOSAL_TICKET_MS, KIOSK_GUEST_RUN_TICKET_MS, readKioskGuestTicket, signKioskGuestTicket,
 } from "./kioskGuestTicket";
+import { isSpendRefusal } from "../billing/SpendGate";
 
 /** The prefix every guest draft carries, as the Vibe prefill names its drafts (never offered as a guide). */
 export const KIOSK_GUEST_DRAFT_PREFIX = "Vibe draft — ";
@@ -229,7 +230,12 @@ export class KioskGuestCreation {
             prompt,
             ...(input.uiLanguage ? { uiLanguage: input.uiLanguage } : {}),
         })).catch((error: unknown) => {
-            console.warn("[kiosk-guest] proposal failed", { kioskId: kiosk.id, error: error instanceof Error ? error.name : "unknown" });
+            console.warn("[kiosk-guest] proposal failed", {
+                kioskId: kiosk.id,
+                error: error instanceof Error ? error.name : "unknown",
+                // A spend refusal of the kiosk owner's account: the guest sees the generic answer.
+                ...(isSpendRefusal(error) ? { code: error.code } : {}),
+            });
             return null;
         });
         if (!proposal || (!proposal.title && !proposal.summary)) {

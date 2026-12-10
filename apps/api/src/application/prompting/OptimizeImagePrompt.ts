@@ -12,6 +12,7 @@ import { costEstimateOf } from "../cost/CostTransactionService";
 import { providerGateway } from "../billing/ProviderGateway";
 import { ResourceType } from "../../domain/entities/CostTransaction";
 import { resolveProviderAuthHeader } from "../llm/providerAuth";
+import { isSpendRefusal } from "../billing/SpendGate";
 
 const TASK_KEY = "optimize_image_prompt";
 const FALLBACK_PROVIDER = "siliconflow";
@@ -276,6 +277,9 @@ export class OptimizeImagePrompt {
             } else {
                 await persistFailure(message);
             }
+            // A spend refusal is the user's answer (why the image cannot be made), not an optimizer
+            // failure to fall back from with the raw prompt.
+            if (isSpendRefusal(error)) throw error;
             return {
                 optimizedPrompt: fallbackPrompt,
                 provider: input.provider ?? taskSettings.provider ?? FALLBACK_PROVIDER,

@@ -49,6 +49,8 @@ export function CostPolicyEditor({ rates }: { rates: CostRatesDto | null }) {
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    // Each save appends a new rate-card version (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.2).
+    const [version, setVersion] = useState<number | undefined>(rates?.version);
 
     useEffect(() => {
         if (!saved) return;
@@ -67,7 +69,8 @@ export function CostPolicyEditor({ rates }: { rates: CostRatesDto | null }) {
         setSaving(true);
         setError(null);
         try {
-            await updateCostRates({ ...rateForm, perType: cleanPerType(perTypeForm) });
+            const result = await updateCostRates({ ...rateForm, perType: cleanPerType(perTypeForm) });
+            setVersion(result.costRates.version);
             setBaseline({ rates: rateForm, perType: perTypeForm });
             setSaved(true);
         } catch (e: unknown) {
@@ -88,6 +91,9 @@ export function CostPolicyEditor({ rates }: { rates: CostRatesDto | null }) {
             <div>
                 <h2 className="m-0 text-title-sm font-semibold">{t("adminV2.costs.policy.title")}</h2>
                 <p className="m-0 mt-1 max-w-4xl text-label text-muted-foreground">{t("adminV2.costs.policy.hint")}</p>
+                {version !== undefined ? (
+                    <p className="m-0 mt-1 text-caption text-faint">{version === 0 ? t("adminV2.costs.policy.versionDefaults") : t("adminV2.costs.policy.version", { version })}</p>
+                ) : null}
             </div>
             {error ? <p className="m-0 text-label text-destructive">{error}</p> : null}
 

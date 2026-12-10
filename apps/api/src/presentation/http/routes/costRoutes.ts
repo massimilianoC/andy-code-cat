@@ -8,7 +8,8 @@
  *   GET  /v1/admin/cost/dashboard                  → platform-wide dashboard (superadmin)
  *   GET  /v1/admin/cost/transactions               → all transactions (superadmin, filterable;
  *                                                    the only list with the €0 none/unknown attempt rows)
- *   PATCH /v1/admin/cost/rates                     → update PlatformConfig.costRates (superadmin)
+ *   PATCH /v1/admin/cost/rates                     → append a rate-card version (superadmin;
+ *                                                    ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.2)
  */
 
 import { Router } from "express";
@@ -20,18 +21,38 @@ import { requireSuperAdmin } from "../middlewares/requireSuperAdmin";
 import type { RequestWithContext } from "../types";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
 import { MongoCostTransactionRepository } from "../../../infra/repositories/MongoCostTransactionRepository";
-import { MongoPlatformConfigRepository } from "../../../infra/repositories/MongoPlatformConfigRepository";
 import { CostTransactionService } from "../../../application/cost/CostTransactionService";
+import type { RateCardVersion, RateTable } from "../../../domain/billing/RateCard";
+import type { CostRatesDto } from "@andy-code-cat/contracts";
 import type { AttemptOutcome, CostBasis } from "../../../domain/entities/CostTransaction";
 
 const ATTEMPT_OUTCOMES: readonly AttemptOutcome[] = ["succeeded", "failed", "interrupted", "rejected"];
 const COST_BASES: readonly CostBasis[] = ["provider", "price-table", "estimate", "unknown", "none"];
 
+/** A rate-card version in the Cost Policy editor's shape. */
+function rateCardDto(card: RateCardVersion | null): CostRatesDto | null {
+    if (!card) return null;
+    return {
+        version: card.version,
+        effectiveFrom: card.effectiveFrom.toISOString(),
+        usdToEurRate: card.usdToEurRate,
+        platformMarkupPct: card.platformMarkupPct,
+        infraCostPct: card.infraCostPct,
+        textEurPer1kTokens: card.textEurPer1kTokens,
+        imageEurPerAsset: card.imageEurPerAsset,
+        videoEurPerAsset: card.videoEurPerAsset,
+        computeEurPerMs: card.computeEurPerMs,
+        storageEurPerGbMonth: card.storageEurPerGbMonth,
+        ...(card.perType ? { perType: card.perType } : {}),
+        updatedAt: card.createdAt.toISOString(),
+        ...(card.createdByUserId ? { updatedByUserId: card.createdByUserId } : {}),
+    };
+}
+
 export function createCostRoutes(): Router {
     const router = Router();
     const projectRepository = new MongoProjectRepository();
     const costRepo = new MongoCostTransactionRepository();
-    const platformConfigRepo = new MongoPlatformConfigRepository();
     const kioskAwareSandbox = createKioskAwareSandboxMiddleware(projectRepository);
     const kioskRepo = new MongoKioskRepository();
 
@@ -106,11 +127,11 @@ export function createCostRoutes(): Router {
             const from = fromParam && !isNaN(fromParam.getTime()) ? fromParam : undefined;
             const to = toParam && !isNaN(toParam.getTime()) ? toParam : undefined;
 
-            const [breakdown, trend, topProjects, platformConfig] = await Promise.all([
+            const [breakdown, trend, topProjects, rateCard] = await Promise.all([
                 costRepo.breakdownByTypePlatform(from, to),
                 costRepo.trendPlatform(30),
                 costRepo.topProjectsPlatform(from, to, 20),
-                platformConfigRepo.get(),
+                CostTransactionService.instance.rateCards.active(),
             ]);
 
             // Derive platform summary totals by aggregating the breakdown rows
@@ -131,7 +152,7 @@ export function createCostRoutes(): Router {
                 breakdown,
                 trend,
                 topProjects,
-                currentRates: platformConfig?.costRates ?? null,
+                currentRates: rateCardDto(rateCard),
             });
         } catch (error) {
             next(error);
@@ -212,15 +233,13 @@ export function createCostRoutes(): Router {
                 return;
             }
 
-            const updated = await platformConfigRepo.upsert({
-                costRates: { ...rates, updatedByUserId: req.auth!.userId } as Parameters<typeof platformConfigRepo.upsert>[0]["costRates"],
-                updatedByUserId: req.auth!.userId,
-            });
+            // A save appends the next rate-card version; rows already written keep the version that priced them.
+            const saved = await CostTransactionService.instance.rateCards.saveNext(rates as Partial<RateTable>, req.auth!.userId);
 
-            // The saved rates price the very next call: there is one rate table, and this is it.
-            CostTransactionService.instance.setRates(updated.costRates);
+            // The saved version prices the very next call in this process (the worker within five minutes).
+            CostTransactionService.instance.setActiveRateCard(saved);
 
-            res.json({ costRates: updated.costRates });
+            res.json({ costRates: rateCardDto(saved) });
         } catch (error) {
             next(error);
         }

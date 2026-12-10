@@ -19,6 +19,7 @@ import { ProviderGatewayService, type ProviderCallContext } from "../../billing/
 import { SPEND_MARGIN_EUR } from "../../billing/SpendMeter";
 import { priceCost } from "../../cost/CostTransactionService";
 import { BackgroundRunEngine, BackgroundRunStepError, type BackgroundRunSteps } from "../BackgroundRunEngine";
+import { unlimitedSpend } from "../../../testing/providerGatewaySetup";
 
 const RATES = {
     usdToEurRate: 0.9,
@@ -72,6 +73,7 @@ function setup(pieces: number) {
         ledgerDeadlineMs: 3000,
         usageAccounting: false,
         price: (input) => priceCost(input, RATES),
+        spend: unlimitedSpend,
     });
     const ledgerTotal = () => rows.reduce((sum, row) => sum + row.totalEur, 0);
 
@@ -157,6 +159,7 @@ describe("BackgroundRunEngine — the cost ceiling stops a generation mid-stream
                 ledgerDeadlineMs: 3000,
                 usageAccounting: false,
                 price: (input) => priceCost(input, RATES),
+                spend: unlimitedSpend,
             }).callStream(unknown, REQUEST, {}, { usageFallback: { kind: "estimate", messages: [{ role: "user", content: "write the site" }] } });
             expect(stream.kind).toBe("completed");
             return {};

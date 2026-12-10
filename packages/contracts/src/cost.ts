@@ -74,6 +74,12 @@ export interface CostTransactionDto {
     actionId?: string;
     /** The provider's own id of the request (OpenRouter `gen-…`, SiliconFlow `id`). */
     providerRequestId?: string;
+    /** The rate-card version that priced the row (0 = environment defaults). Absent on rows before C1. */
+    rateCardVersion?: number;
+    /** The row's customer price in micro-credits (1 € = 100 credits = 10^8). Absent on rows before C1. */
+    creditsMicro?: number;
+    /** True when the row consumed the paying account's prepaid credit. Absent on rows before C1. */
+    charge?: boolean;
     units: CostUnitsDto;
     sourceRef: CostSourceRefDto;
     meta: Record<string, unknown>;
@@ -151,6 +157,10 @@ export interface ResourceTypeCostPolicyDto {
 }
 
 export interface CostRatesDto {
+    /** The rate-card version these rates are (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.2); 0 = environment defaults. */
+    version?: number;
+    /** From when the version prices calls. */
+    effectiveFrom?: string;
     usdToEurRate: number;
     platformMarkupPct: number;
     infraCostPct: number;

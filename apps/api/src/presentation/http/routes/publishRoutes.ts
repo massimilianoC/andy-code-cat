@@ -27,7 +27,7 @@ import { localFileStorage } from "../../../infra/storage/LocalFileStorage";
 import { composePublishProject } from "../../../composition/composeVibeEntryStages";
 import { UnpublishProject } from "../../../application/use-cases/UnpublishProject";
 import { GetSiteDeployment } from "../../../application/use-cases/GetSiteDeployment";
-import { publishProjectSchema, customSlugSchema, classifySlugFormat, isPublicSiteSlug, siteEventSchema } from "@andy-code-cat/contracts";
+import { publishProjectSchema, customSlugSchema, classifySlugFormat, isKioskSlug, isPublicSiteSlug, siteEventSchema } from "@andy-code-cat/contracts";
 import { publishedFrameAncestors } from "../../../application/publish/publishedFraming";
 import { appHostnames, decideSiteRequest, kioskHostRedirect, resolveBetaSiteUrl, resolvePublicSitesConfig, resolvePublicSiteUrl, subdomainSiteLabel } from "../../../application/publish/publicSiteAddress";
 import { appHttpsOrigin } from "../../../application/forms/defaultFormSettings";
@@ -743,7 +743,8 @@ export function createPublishRoutes() {
             // A kiosk's third-level address (KIOSK_MODE.md §6 step B): the slug namespace is shared,
             // so a label no site holds may be an active kiosk's. Its root leads to the kiosk page on
             // the app origin; nothing else is answered on that host.
-            const kioskSlug = req.path === "/" && isPublicSiteSlug(label) ? (await kioskRead().kiosk(label))?.slug ?? null : null;
+            // The kiosk slug rule, not the site rule: `arcade` is a valid kiosk slug that no site may hold.
+            const kioskSlug = req.path === "/" && isKioskSlug(label) ? (await kioskRead().kiosk(label))?.slug ?? null : null;
             const location = kioskHostRedirect({ label, kioskSlug, path: req.path, config, appOrigin: APP_HTTPS_ORIGIN });
             if (location) {
                 res.setHeader("Cache-Control", "no-store");

@@ -218,6 +218,7 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | `KpiStrip` | 3–5 metrics, whole strip clickable to its detail | `.recap` |
 | `QrCodeMenu` | QR ▾: QR code of the public address, or of the beta address when there is one, as SVG; copy the public link. One component for project cards, kiosk cards and the Kiosk Hub (`components/shell/QrCodeMenu.tsx`) | kiosk mockup `#qr2` |
 | `ArcadeMenu` | the app bar's Arcade split button: Arcade, recent kiosks, *Nuovo kiosk*, *Tutti i kiosk*; a row opens the Kiosk Hub, ↗ starts the kiosk in a new tab (`components/shell/ArcadeMenu.tsx`) | kiosk mockup `#m-arc` |
+| `AuthGate` | the one sign-in check of the signed-in pages: renders nothing until the stored token (and an optional role) is checked, else goes to /login, so no page shell flashes before the redirect. Wraps the admin layout (`role="superadmin"`) and every app page; pages never redirect to /login on a missing token themselves (a test enforces it) (`components/shell/AuthGate.tsx`) | — |
 | `ProjectCard` | full-bleed image, gradient, status, title, meta, signals, hover actions, ⓘ details | `.pc` |
 | `ProjectActionsMenu` | single list of project actions used by card ⋯ and workspace *Project ▾* | `#c0m`, `#m-proj` |
 | `ModelChip` + `ModelPickerDialog` | compact model selector (Automatico + 5 recent) + full picker dialog | `.model`, `#modelModal` |

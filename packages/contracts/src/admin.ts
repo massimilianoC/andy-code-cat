@@ -1,5 +1,6 @@
 import { accessibilityPlatformSchema, type AccessibilityPlatformSettings } from "./accessibility";
 import { costStatementSettingsSchema, type CostStatementSettings } from "./costStatement";
+import { platformBillingSettingsSchema, type PlatformBillingSettingsDto } from "./credits";
 import { emailSendingSettingsSchema, type EmailSendingSettingsDto } from "./emailLog";
 import { z } from "zod";
 import { PUBLISH_URL_MODES, type PublishUrlMode } from "./publish";
@@ -155,6 +156,8 @@ export const setPlatformConfigSchema = z.object({
     accessibility: accessibilityPlatformSchema.partial().strict().optional(),
     /** Monthly cost statements (MONTHLY_BILLING_SPEC.md B1): e-mail on close, off until a superadmin turns it on. */
     costStatements: costStatementSettingsSchema.partial().strict().optional(),
+    /** Service credits (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §9.4): the default spend mode of accounts without a record. */
+    billing: platformBillingSettingsSchema.partial().strict().optional(),
     /** Outgoing e-mail (PROJECT_HUB_SPEC.md §6.1): daily cap; 0 = the default (DEFAULT_EMAIL_DAILY_CAP). */
     email: emailSendingSettingsSchema.partial().strict().optional(),
     /** Installation-wide indexing (SEO_PUBLISHED_SITES.md): false = nothing on this instance is indexed (staging). */
@@ -519,6 +522,7 @@ export interface PlatformConfigDto {
     backgroundRuns: BackgroundRunLimitsDto;
     accessibility: AccessibilityPlatformSettings;
     costStatements: CostStatementSettings;
+    billing: PlatformBillingSettingsDto;
     /** Effective outgoing e-mail settings (the default cap while none is saved). */
     email: EmailSendingSettingsDto;
     /** Effective installation-wide indexing (`indexing: true` while none is saved). */

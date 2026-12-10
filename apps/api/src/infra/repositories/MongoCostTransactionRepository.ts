@@ -18,6 +18,8 @@ import type {
     LedgerUserActivity,
 } from "../../domain/repositories/ICostTransactionRepository";
 import { DELETED_USER_ID } from "../../domain/repositories/ICostTransactionRepository";
+import { microCredits, type MicroCredits } from "../../domain/billing/Money";
+import { int64Of, toBigIntAmount } from "../db/int64";
 import {
     MEDIA_GENERATION_RESOURCE_TYPES,
     NON_BILLABLE_COST_BASES,
@@ -54,8 +56,9 @@ interface CostTransactionDocument extends Omit<CostTransaction, "id"> {
 }
 
 function toEntity(doc: CostTransactionDocument): CostTransaction {
-    const { _id, ...rest } = doc;
-    return { id: _id, ...rest };
+    const { _id, creditsMicro, ...rest } = doc as CostTransactionDocument & { creditsMicro?: unknown };
+    // Stored as int64; an entity carries it as a safe integer (one row is far below 2^53 micro-credits).
+    return { id: _id, ...rest, ...(creditsMicro !== undefined && creditsMicro !== null ? { creditsMicro: Number(toBigIntAmount(creditsMicro)) } : {}) };
 }
 
 function toDoc(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Date }): Omit<CostTransactionDocument, "_id"> {
@@ -79,6 +82,10 @@ function toDoc(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Dat
         ...(tx.outcome ? { outcome: tx.outcome } : {}),
         ...(tx.actionId ? { actionId: tx.actionId } : {}),
         ...(tx.providerRequestId ? { providerRequestId: tx.providerRequestId } : {}),
+        ...(tx.rateCardVersion !== undefined ? { rateCardVersion: tx.rateCardVersion } : {}),
+        // int64 in the collection, so the balance sums integers.
+        ...(tx.creditsMicro !== undefined ? { creditsMicro: int64Of(tx.creditsMicro) as unknown as number } : {}),
+        ...(tx.charge !== undefined ? { charge: tx.charge } : {}),
         ratesSnapshot: tx.ratesSnapshot,
         units: tx.units,
         sourceRef: tx.sourceRef,
@@ -208,9 +215,12 @@ async function buildTrendPipeline(match: Document, days: number): Promise<CostTr
 }
 
 export class MongoCostTransactionRepository implements ICostTransactionRepository {
-    private async col(): Promise<Collection<CostTransactionDocument>> {
+    /**
+     * The ledger's indexes, created once at boot (ensureDatabaseIndexes), never on a read: the spend
+     * gate sums this collection before every paid call of a prepaid account.
+     */
+    async ensureIndexes(): Promise<void> {
         const col = await collection();
-        // Indexes are created lazily — idempotent in MongoDB
         await Promise.all([
             col.createIndex({ userId: 1, createdAt: -1 }),
             col.createIndex({ projectId: 1, createdAt: -1 }),
@@ -225,8 +235,13 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
             col.createIndex({ "sourceRef.assetId": 1 }, { sparse: true }),
             // One row per provider attempt (the row's `_id` is the attempt id as well).
             col.createIndex({ attemptId: 1 }, { unique: true, partialFilterExpression: { attemptId: { $type: "string" } } }),
-        ]).catch(() => { /* Index creation failures are non-fatal */ });
-        return col;
+            // The charged rows of an account: the debit side of its balance (C1).
+            col.createIndex({ userId: 1 }, { name: "cost_transactions_charged_by_user", partialFilterExpression: { charge: true } }),
+        ]);
+    }
+
+    private async col(): Promise<Collection<CostTransactionDocument>> {
+        return collection();
     }
 
     async create(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Date }): Promise<CostTransaction> {
@@ -561,6 +576,15 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
             { $limit: limit },
         ]).toArray();
         return rows.map((r) => ({ projectId: r._id, totalEur: r.totalEur ?? 0 }));
+    }
+
+    async sumChargedCreditsMicro(userId: string): Promise<MicroCredits> {
+        const col = await this.col();
+        const rows = await col.aggregate<{ total?: unknown }>([
+            { $match: { userId, charge: true } },
+            { $group: { _id: null, total: { $sum: "$creditsMicro" } } },
+        ], { useBigInt64: true }).toArray();
+        return microCredits(toBigIntAmount(rows[0]?.total ?? 0));
     }
 
     async anonymizeUser(userId: string): Promise<number> {

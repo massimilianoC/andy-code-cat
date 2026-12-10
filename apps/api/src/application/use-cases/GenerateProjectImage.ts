@@ -23,6 +23,7 @@ import { buildContextAwareImagePrompt, buildImagePromptContextPacket } from "../
 import type { OptimizeImagePrompt } from "../prompting/OptimizeImagePrompt";
 import { SavePlatformAsset } from "./SavePlatformAsset";
 import type { PromptExecutionLogRepository } from "../../domain/repositories/PromptExecutionLogRepository";
+import { isSpendRefusal } from "../billing/SpendGate";
 
 /** SESSION_TRACING_EXECUTION_PLAN.md (retired) WP4b — journal task key for this use case. */
 const TASK_KEY = "generate_project_image";
@@ -454,7 +455,8 @@ export class GenerateProjectImage {
 
                 } catch (error) {
                     const completedAt = new Date();
-                    const message = error instanceof Error ? error.message : "Image generation failed";
+                    // A spend refusal shows its own reason on the failed image (the request already returned).
+                    const message = isSpendRefusal(error) ? error.userMessage : error instanceof Error ? error.message : "Image generation failed";
 
                     if (pendingLogId) {
                         await this.promptExecutionLogRepository!.complete(pendingLogId, {
