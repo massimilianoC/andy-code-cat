@@ -13,6 +13,7 @@ export interface UpdatePlatformConfigInput {
     accessibility?: PlatformConfig["accessibility"];
     /** Merged field by field into the stored statement settings. */
     costStatements?: PlatformConfig["costStatements"];
+    billing?: PlatformConfig["billing"];
     /** Merged field by field into the stored outgoing e-mail settings. */
     email?: PlatformConfig["email"];
     /** Merged field by field into the stored installation-wide SEO settings. */

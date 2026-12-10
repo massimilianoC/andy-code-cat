@@ -22,7 +22,7 @@ export const CREDIT_MOVEMENTS_LISTED = 200;
 
 export interface AccountCreditsDeps {
     users: Pick<UserRepository, "findById">;
-    modes: Pick<SpendModes, "stored" | "effective" | "set" | "forcePrepaid">;
+    modes: Pick<SpendModes, "stored" | "resolve" | "effective" | "set" | "forcePrepaid">;
     wallet: Pick<Wallet, "balance" | "grant" | "movements">;
     /** Awaited: a money action is not answered before its audit entry is written (or the failure logged). */
     audit(entry: Omit<AdminAuditLog, "id" | "createdAt">): Promise<unknown>;
@@ -60,16 +60,18 @@ export class AccountCredits {
 
     async adminView(accountId: string): Promise<AdminAccountCreditsDto> {
         const id = await this.resolveAccount(accountId);
-        const [storedMode, effectiveMode, balance, movements] = await Promise.all([
-            this.deps.modes.stored(id),
-            this.deps.modes.effective(id),
+        const [resolved, balance, movements] = await Promise.all([
+            this.deps.modes.resolve(id),
             this.deps.wallet.balance(id),
             this.deps.wallet.movements(id, CREDIT_MOVEMENTS_LISTED),
         ]);
         return {
             accountId: id,
-            storedMode,
-            effectiveMode,
+            storedMode: resolved.stored,
+            effectiveMode: resolved.mode,
+            modeSource: resolved.source,
+            installationDefaultMode: resolved.installationDefault.mode,
+            installationDefaultSource: resolved.installationDefault.source,
             forcePrepaid: this.deps.modes.forcePrepaid,
             balanceMicroCredits: amount(balance.balance),
             creditedMicroCredits: amount(balance.credited),
@@ -86,7 +88,7 @@ export class AccountCredits {
             actorUserId,
             action: "admin_set_spend_mode",
             targetUserId: id,
-            metadata: { from: previous ?? "unlimited (no record)", to: mode },
+            metadata: { from: previous ?? "installation default (no record)", to: mode },
         });
         return this.adminView(id);
     }

@@ -274,6 +274,8 @@ export function createAdminRoutes(): Router {
             const before = JSON.stringify(resolvePublicSitesConfig(stored));
             const indexingBefore = resolvePlatformSeoSettings(stored).indexing;
             const updated = await setPlatformConfig.execute(req.auth!.userId, req.body);
+            // The installation default spend mode is enforced by this process from the next call.
+            if (req.body && typeof req.body === "object" && "billing" in req.body) spendControl().modes.invalidateInstallationDefault();
             if (JSON.stringify(updated.publicSites) !== before) {
                 // Every canonical and og:url changed with the addresses: the live heads are re-rendered
                 // in the background (SEO_PUBLISHED_SITES.md); each failure is logged on its project.

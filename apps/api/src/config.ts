@@ -101,6 +101,12 @@ const envSchema = z.object({
      */
     // Parsed leniently (configFlags.ts): a misspelt value never stops the boot.
     SPEND_ENFORCEMENT_FORCE_PREPAID: z.string().default("false"),
+    // The spend mode of accounts without a record when the superadmin set none (§9.4). Case and
+    // spaces are forgiven; any other word stops the boot (a money setting must not be guessed).
+    // Unset or empty: no environment default (the built-in unlimited applies).
+    DEFAULT_SPEND_MODE: z.string().optional()
+        .transform((value) => value?.trim().toLowerCase() || undefined)
+        .pipe(z.enum(["unlimited", "prepaid"]).optional()),
     /** Recorded validity of paid credit, in years (installation parameter; expiry not enforced yet). */
     PAID_CREDIT_VALIDITY_YEARS: z.coerce.number().int().positive().max(1000).default(100),
     // --- CORS ---

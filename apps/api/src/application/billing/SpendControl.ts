@@ -10,6 +10,7 @@ import { MongoCostTransactionRepository } from "../../infra/repositories/MongoCo
 import { MongoCreditMovementRepository } from "../../infra/repositories/MongoCreditMovementRepository";
 import { MongoSpendModeRepository } from "../../infra/repositories/MongoSpendModeRepository";
 import { MongoUserRepository } from "../../infra/repositories/MongoUserRepository";
+import { MongoPlatformConfigRepository } from "../../infra/repositories/MongoPlatformConfigRepository";
 import { AdminAuditLogger } from "../services/AdminAuditLogger";
 import { AccountCredits } from "./AccountCredits";
 import { SpendGate } from "./SpendGate";
@@ -26,10 +27,13 @@ export interface SpendControlParts {
 let instance: SpendControlParts | null = null;
 
 function build(): SpendControlParts {
+    const platformConfig = new MongoPlatformConfigRepository();
     const modes = new SpendModes({
         repository: new MongoSpendModeRepository(),
         forcePrepaid: env.spendEnforcementForcePrepaid,
         clock: () => Date.now(),
+        environmentDefault: env.DEFAULT_SPEND_MODE,
+        adminDefault: async () => (await platformConfig.get())?.billing?.defaultSpendMode ?? null,
     });
     const wallet = new Wallet({
         movements: new MongoCreditMovementRepository(),
@@ -59,6 +63,9 @@ export function configureSpendControl(parts: SpendControlParts | null): void {
 
 /** The boot line of the API and the worker: loud while the kill switch is on. */
 export function logSpendEnforcement(processName: string): void {
+    if (env.DEFAULT_SPEND_MODE === "prepaid") {
+        console.info(`[${processName}] DEFAULT_SPEND_MODE=prepaid: accounts without a mode of their own are prepaid unless the superadmin sets another default.`);
+    }
     if (env.spendEnforcementForcePrepaid) {
         console.warn(
             `[${processName}] !!! SPEND_ENFORCEMENT_FORCE_PREPAID=true: every unlimited account is enforced as PREPAID; `

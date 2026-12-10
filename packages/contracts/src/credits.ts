@@ -20,6 +20,29 @@ export type CreditMovementKindDto = (typeof CREDIT_MOVEMENT_KINDS)[number];
 export const ADMIN_GRANT_KINDS = ["topup", "gift", "trial", "promo", "adjustment"] as const;
 export type AdminGrantKindDto = (typeof ADMIN_GRANT_KINDS)[number];
 
+/**
+ * The modes an installation may give to every account without a record of its own. Resolution
+ * order (§9.4): the account's record > PlatformConfig.billing.defaultSpendMode (superadmin) >
+ * DEFAULT_SPEND_MODE (environment) > `unlimited`. `blocked` is never a default.
+ */
+export const INSTALLATION_SPEND_MODES = ["unlimited", "prepaid"] as const;
+export type InstallationSpendModeDto = (typeof INSTALLATION_SPEND_MODES)[number];
+/** Where the installation default comes from: the superadmin's setting, the environment, or neither. */
+export type InstallationDefaultSourceDto = "admin" | "environment" | "builtin";
+
+/** PATCH /v1/admin/config `billing`: null clears the superadmin's setting (the environment applies). */
+export const platformBillingSettingsSchema = z.object({
+    defaultSpendMode: z.enum(INSTALLATION_SPEND_MODES).nullable(),
+}).strict();
+
+export interface PlatformBillingSettingsDto {
+    /** The superadmin's stored setting; null when none (the environment or `unlimited` applies). */
+    defaultSpendMode: InstallationSpendModeDto | null;
+    /** The default applied now to every account without a record (before the kill switch). */
+    effectiveDefaultSpendMode: InstallationSpendModeDto;
+    source: InstallationDefaultSourceDto;
+}
+
 export const adminSetSpendModeSchema = z.object({ mode: spendModeSchema }).strict();
 export type AdminSetSpendModeRequest = z.infer<typeof adminSetSpendModeSchema>;
 
@@ -60,6 +83,11 @@ export interface AdminAccountCreditsDto {
     storedMode: SpendModeDto | null;
     /** The mode enforced now, kill switch included. */
     effectiveMode: SpendModeDto;
+    /** Whether the mode comes from the account's own record or from the installation default. */
+    modeSource: "account" | "installation";
+    /** The installation default applied to accounts without a record, and where it comes from. */
+    installationDefaultMode: InstallationSpendModeDto;
+    installationDefaultSource: InstallationDefaultSourceDto;
     /** `SPEND_ENFORCEMENT_FORCE_PREPAID` is on in this installation. */
     forcePrepaid: boolean;
     /** Σ movements − Σ charged ledger rows, micro-credits. */

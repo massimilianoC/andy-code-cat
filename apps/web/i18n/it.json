@@ -2883,7 +2883,24 @@
       "costLink": "Tariffe (ricarico, quota infrastruttura, commissioni per tipo):",
       "saveConfig": "Salva impostazioni",
       "savingRates": "Salvataggio tariffe…",
-      "saveRates": "Salva tariffe"
+      "saveRates": "Salva tariffe",
+      "billing": {
+        "title": "Crediti di servizio",
+        "hint": "Modalità di spesa degli account che non ne hanno una propria. Vale, in ordine: la modalità dell'account, questa scelta, DEFAULT_SPEND_MODE dell'ambiente, senza limiti.",
+        "defaultLabel": "Modalità predefinita",
+        "source": {
+          "admin": "Scelta qui dal superadmin.",
+          "environment": "Dal valore DEFAULT_SPEND_MODE dell'ambiente.",
+          "builtin": "Valore di base: nessuna scelta qui né nell'ambiente."
+        },
+        "environmentLabel": "Valore dell'ambiente",
+        "environmentHint": "Toglie la scelta fatta qui: torna a valere DEFAULT_SPEND_MODE (o senza limiti).",
+        "useEnvironment": "Usa il valore dell'ambiente",
+        "confirm": "Impostare «{{mode}}» per tutti gli account senza una modalità propria? Vale dalla prossima chiamata.",
+        "confirmEnvironment": "Togliere la scelta e tornare al valore dell'ambiente per gli account senza una modalità propria?",
+        "loadFailed": "Impossibile leggere le impostazioni dei crediti.",
+        "saveFailed": "Salvataggio non riuscito."
+      }
     },
     "users": {
       "description": "Account, ruoli e blocchi. Apri un utente per vedere i suoi progetti, pubblicati o no, e i suoi consumi.",
@@ -3041,7 +3058,7 @@
         "modeTitle": "Modalità di spesa",
         "modeHint": "Decide se l'account può usare i servizi a pagamento (testo, immagini, ricerca).",
         "modeLabel": "Modalità",
-        "noRecord": "Nessuna impostazione salvata: l'account è senza limiti.",
+        "noRecord": "Nessuna modalità propria: vale il default dell'installazione ({{mode}}). {{source}}",
         "confirmMode": "Impostare la modalità «{{mode}}» per questo account?",
         "modes": {
           "unlimited": "Senza limiti",
@@ -3085,7 +3102,11 @@
         "alreadyGranted": "Questo accredito era già stato registrato: nessuna modifica.",
         "movementsTitle": "Movimenti",
         "noMovements": "Nessun movimento.",
-        "expires": "scade il {{date}}"
+        "expires": "scade il {{date}}",
+        "modeSource": {
+          "account": "Impostata sull'account",
+          "installation": "Default dell'installazione"
+        }
       }
     },
     "projects": {

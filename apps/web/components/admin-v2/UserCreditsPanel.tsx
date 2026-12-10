@@ -123,11 +123,17 @@ export function UserCreditsPanel({ userId }: { userId: string }) {
                 <HubSettingsRows>
                     <HubSettingRow
                         label={t("adminPages.users.credits.modeLabel")}
-                        hint={data.storedMode === null ? t("adminPages.users.credits.noRecord") : undefined}
+                        hint={data.modeSource === "installation"
+                            ? t("adminPages.users.credits.noRecord", {
+                                mode: modeLabel(data.installationDefaultMode),
+                                source: t(`adminPages.config.billing.source.${data.installationDefaultSource}`),
+                            })
+                            : undefined}
                     >
                         <Badge variant={MODE_VARIANT[data.effectiveMode]}>{modeLabel(data.effectiveMode)}</Badge>
+                        <Badge variant="outline">{t(`adminPages.users.credits.modeSource.${data.modeSource}`)}</Badge>
                         <HubSegmented<SpendModeDto>
-                            value={data.storedMode ?? "unlimited"}
+                            value={data.storedMode ?? data.installationDefaultMode}
                             options={MODES.map((mode) => ({ value: mode, label: modeLabel(mode) }))}
                             onChange={(mode) => void setMode(mode)}
                             label={t("adminPages.users.credits.modeLabel")}

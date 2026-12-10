@@ -3,11 +3,22 @@
  * §9.4). A write made by this process drops the account's entry at once; another process (API vs
  * worker) sees it within `cacheTtlMs`. The installation's kill switch is applied on every read.
  *
+ * An account without a record takes the installation default: the superadmin's setting
+ * (PlatformConfig.billing.defaultSpendMode) over DEFAULT_SPEND_MODE over `unlimited`. That default
+ * is cached the same way; a superadmin's change made in this process applies at once.
+ *
  * A read has a deadline (`readDeadlineMs`). When it fails or times out, the last mode this process
  * read for the account is used if it is younger than `staleGraceMs` (a Mongo election must not stop
  * every paid call); otherwise the read throws and the gate refuses (fail closed).
  */
-import { effectiveSpendMode, type SpendMode } from "../../domain/billing/SpendMode";
+import {
+    resolveInstallationDefault,
+    resolveSpendMode,
+    type InstallationDefault,
+    type InstallationSpendMode,
+    type ResolvedSpendMode,
+    type SpendMode,
+} from "../../domain/billing/SpendMode";
 import type { SpendModeRepository } from "../../domain/repositories/SpendModeRepository";
 import { withinDeadline } from "./deadline";
 
@@ -26,6 +37,10 @@ export interface SpendModesDeps {
     cacheTtlMs?: number;
     readDeadlineMs?: number;
     staleGraceMs?: number;
+    /** The superadmin's default (PlatformConfig.billing.defaultSpendMode); absent = no setting. */
+    adminDefault?: () => Promise<InstallationSpendMode | null>;
+    /** DEFAULT_SPEND_MODE; absent = unlimited. */
+    environmentDefault?: InstallationSpendMode | undefined;
 }
 
 export class SpendModes {
@@ -35,6 +50,8 @@ export class SpendModes {
      * a write and returns after it must not put the old mode back into the cache.
      */
     private readonly generations = new Map<string, number>();
+    private installation: { value: InstallationDefault; at: number } | null = null;
+    private installationGeneration = 0;
     private readonly ttlMs: number;
     private readonly deadlineMs: number;
     private readonly graceMs: number;
@@ -76,9 +93,55 @@ export class SpendModes {
         }
     }
 
-    /** The mode enforced now: the stored one, kill switch applied. */
+    /**
+     * The mode of accounts without a record, and its source. The superadmin's setting is read with
+     * the same cache, deadline and grace as an account's record.
+     */
+    async installationDefault(): Promise<InstallationDefault> {
+        const environment = this.deps.environmentDefault ?? null;
+        if (!this.deps.adminDefault) return resolveInstallationDefault(null, environment);
+        const now = this.deps.clock();
+        const cached = this.installation;
+        if (cached && now - cached.at < this.ttlMs) return cached.value;
+        const generation = this.installationGeneration;
+        try {
+            const value = resolveInstallationDefault(
+                await withinDeadline(this.deps.adminDefault(), this.deadlineMs, "installation spend mode read"),
+                environment,
+            );
+            if (this.installationGeneration === generation) this.installation = { value, at: now };
+            return value;
+        } catch (error) {
+            if (cached && now - cached.at < this.graceMs) {
+                console.warn("[SpendModes] installation default unreadable; using the last-known one", {
+                    ageMs: now - cached.at,
+                    error: error instanceof Error ? error.message : String(error),
+                });
+                return cached.value;
+            }
+            throw error;
+        }
+    }
+
+    /** The mode enforced now with its provenance: record > installation default, kill switch applied. */
+    async resolve(accountId: string): Promise<ResolvedSpendMode> {
+        const stored = await this.stored(accountId);
+        // The installation default is read only when it decides (no record); the view still names it.
+        const installationDefault = await this.installationDefault();
+        return resolveSpendMode(stored, installationDefault, this.deps.forcePrepaid);
+    }
+
+    /** The mode enforced now. */
     async effective(accountId: string): Promise<SpendMode> {
-        return effectiveSpendMode(await this.stored(accountId), this.deps.forcePrepaid);
+        const stored = await this.stored(accountId);
+        if (stored) return resolveSpendMode(stored, { mode: "unlimited", source: "builtin" }, this.deps.forcePrepaid).mode;
+        return resolveSpendMode(null, await this.installationDefault(), this.deps.forcePrepaid).mode;
+    }
+
+    /** Drops the cached installation default (a superadmin changed it in this process). */
+    invalidateInstallationDefault(): void {
+        this.installationGeneration += 1;
+        this.installation = null;
     }
 
     /** Writes the mode and drops the cached one, so this process enforces it from the next call. */

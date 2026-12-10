@@ -60,7 +60,8 @@ describe("account credits", () => {
         const { credits, audit } = setup();
         const view = await credits.adminSetMode("acc", "prepaid", "admin");
         expect(view.effectiveMode).toBe("prepaid");
-        expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "admin_set_spend_mode", targetUserId: "acc", actorUserId: "admin", metadata: { from: "unlimited (no record)", to: "prepaid" } }));
+        expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "admin_set_spend_mode", targetUserId: "acc", actorUserId: "admin", metadata: { from: "installation default (no record)", to: "prepaid" } }));
+        expect(view).toMatchObject({ storedMode: "prepaid", modeSource: "account", installationDefaultMode: "unlimited", installationDefaultSource: "builtin" });
     });
 
     it("grants 1 € as 100 credits with one audit entry; the same key again changes nothing", async () => {

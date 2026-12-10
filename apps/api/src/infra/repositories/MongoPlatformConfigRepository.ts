@@ -33,6 +33,7 @@ interface PlatformConfigDocument {
     backgroundRuns?: PlatformConfig["backgroundRuns"];
     accessibility?: PlatformConfig["accessibility"];
     costStatements?: PlatformConfig["costStatements"];
+    billing?: PlatformConfig["billing"];
     email?: PlatformConfig["email"];
     seo?: PlatformConfig["seo"];
 }
@@ -52,6 +53,7 @@ function toEntity(doc: PlatformConfigDocument): PlatformConfig {
         backgroundRuns: doc.backgroundRuns,
         ...(doc.accessibility ? { accessibility: doc.accessibility } : {}),
         ...(doc.costStatements ? { costStatements: doc.costStatements } : {}),
+        ...(doc.billing ? { billing: doc.billing } : {}),
         ...(doc.email ? { email: doc.email } : {}),
         ...(doc.seo ? { seo: doc.seo } : {}),
     };
@@ -230,6 +232,9 @@ export class MongoPlatformConfigRepository implements PlatformConfigRepository {
         }
         if (input.accessibility !== undefined) {
             setFields.accessibility = { ...(existingDoc?.accessibility ?? {}), ...input.accessibility };
+        }
+        if (input.billing !== undefined) {
+            setFields.billing = { ...(existingDoc?.billing ?? {}), ...input.billing };
         }
         if (input.costStatements !== undefined) {
             setFields.costStatements = { ...(existingDoc?.costStatements ?? {}), ...input.costStatements };

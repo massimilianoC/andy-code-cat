@@ -15,6 +15,7 @@ import { AdminHeader } from "@/components/admin-v2/AdminHeader";
 import { COST_TYPE_GROUPS } from "@/components/admin-v2/costPolicy";
 import { useAdminV2 } from "@/components/admin-v2/AdminV2Context";
 import { SaveBar } from "@/components/admin-v2/SaveBar";
+import { DefaultSpendModePanel } from "@/components/admin-v2/DefaultSpendModePanel";
 import Link from "next/link";
 
 /** "a, b\nc" → ["a", "b", "c"]: lowercase DNS labels, empty entries dropped. */
@@ -705,6 +706,9 @@ export default function AdminConfigPage() {
                         </fieldset>
                     </CardContent>
                 </Card>
+
+                {/* Service credits: the installation's default spend mode (saves on its own) */}
+                <DefaultSpendModePanel />
             </div>
 
             {/* Last updated */}

@@ -105,4 +105,31 @@ describe("credits routes", () => {
             .send({ movementId: "grant-e2e-0002", amount: { unit: "credits", value: "-5" }, kind: "reversal" });
         expect(res.status).toBe(400);
     });
+
+    it("the superadmin's installation default applies to accounts without a record, at once", async () => {
+        const auth = { Authorization: `Bearer ${adminToken}` };
+        const other = new ObjectId();
+        const { getDb } = await import("../../../../infra/db/mongo");
+        await (await getDb()).collection("users").insertOne({ _id: other, email: "other@example.com", passwordHash: "x", emailVerified: true, isBlocked: false, roles: ["user"], createdAt: new Date() });
+        const otherId = other.toHexString();
+        const otherAuth = { Authorization: `Bearer ${token(otherId, ["user"])}` };
+
+        // Warm the cache with the built-in default first: the change must still apply at once.
+        expect((await request(app).get("/v1/users/me/credits").set(otherAuth)).body).toEqual({ mode: "unlimited" });
+
+        expect((await request(app).patch("/v1/admin/config").set(auth).send({ billing: { defaultSpendMode: "blocked" } })).status).toBe(400);
+        const set = await request(app).patch("/v1/admin/config").set(auth).send({ billing: { defaultSpendMode: "prepaid" } });
+        expect(set.status).toBe(200);
+        expect(set.body.billing).toEqual({ defaultSpendMode: "prepaid", effectiveDefaultSpendMode: "prepaid", source: "admin" });
+
+        const view = await request(app).get(`/v1/admin/users/${otherId}/credits`).set(auth);
+        expect(view.body).toMatchObject({ storedMode: null, effectiveMode: "prepaid", modeSource: "installation", installationDefaultMode: "prepaid", installationDefaultSource: "admin" });
+        expect((await request(app).get("/v1/users/me/credits").set(otherAuth)).body).toMatchObject({ mode: "prepaid", balanceMicroCredits: "0" });
+        // The account with a record of its own keeps it.
+        expect((await request(app).get(`/v1/admin/users/${userId}/credits`).set(auth)).body).toMatchObject({ effectiveMode: "prepaid", modeSource: "account" });
+
+        const cleared = await request(app).patch("/v1/admin/config").set(auth).send({ billing: { defaultSpendMode: null } });
+        expect(cleared.body.billing).toMatchObject({ defaultSpendMode: null, effectiveDefaultSpendMode: "unlimited" });
+        expect((await request(app).get("/v1/users/me/credits").set(otherAuth)).body).toEqual({ mode: "unlimited" });
+    });
 });
