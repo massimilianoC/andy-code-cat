@@ -92,7 +92,7 @@ the cost unification (ledger as the only source, `kioskId`/`actorUserId` on rows
 | A | Arcade becomes the owner's private kiosk (`/arcade` = owner view of a kiosk) | MVP components |
 | B | third-level address `{slug}.<sites host>`, PWA manifest, attract loop and idle reset (physical totem) — **done** (`feat/kiosk-totem`, §11) | subdomain gate, Arcade fullscreen |
 | C | euro budgets per kiosk and per editor | cost unification (ledger only, `kioskId`/`actorUserId`) |
-| D | kiosk brief and instructions inherited by every item (layer K), brand scope `kiosk`, brand applied after generation | BrandAsset, prompt layers |
+| D | kiosk brief and instructions inherited by every item (layer K), brand scope `kiosk`, brand applied after generation. **Stays TODO (owner, 2026-12-10)** for the brand inside games: it is an old requirement, held back because the style card ([STYLE_CARD_AND_BRAND_ASSETS.md](STYLE_CARD_AND_BRAND_ASSETS.md)) is not started, it needs the account → project inheritance walk (AH2, [ACCOUNT_HUB_AND_PROJECT_TREE.md](ACCOUNT_HUB_AND_PROJECT_TREE.md)), and no new prompt paths may be added until the single pipeline (PP-024–PP-029, [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md)) is done. The inheritance of brief and brand through the kiosk as guide is built (§11) | BrandAsset, prompt layers |
 | E | style wheels in the surprise engine (visual, palette, typography, layout, tone, era from `StyleTag.ts`; brand locks wheels; `incompatibleWith` honoured) | arcadeRecipe, styleContextBuilder |
 | F | guests who create (fair stands): moderation, per-device limits, bot check | form-submit stack, budgets |
 | G | other shelves: slides for events, opinions wall, microsite of experiences, weekly game by QR with weekly leaderboard reset | published artifacts on the shelf |
@@ -102,7 +102,7 @@ the cost unification (ledger as the only source, `kioskId`/`actorUserId` on rows
 | Use case | MVP? | How |
 |---|---|---|
 | A new game every week tied to products, QR | yes | owner publishes the game, puts it first on the shelf; guests play by QR; scores per game |
-| Branded casual games at a fair | mostly | MVP covers play + scores + owner brand on the shell; brand inside games needs step D, a totem needs step B |
+| Branded casual games at a fair | mostly | MVP covers play + scores + owner brand on the shell; brand inside games needs step D, a totem needs step B (step B done) |
 | Slides on the fly in a startup | yes, as editor | editors create decks (slides preset), the shelf shows the published decks |
 | Slides from speakers at an event | partly | speakers as editors; voice and presenter view later |
 | Opinions or ideas mailbox during an event | no | needs guests who submit (forms exist on published sites: a published "mailbox" page on the shelf is the cheap path), digest later |

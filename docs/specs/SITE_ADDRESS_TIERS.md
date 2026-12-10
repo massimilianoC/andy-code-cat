@@ -128,6 +128,20 @@ and the downgrade/301 take about 2 days.
 **Still open:** the customer index page at `{nick}.<d>/`, a list of their public sites or a 404
 (recommended: the list, opt-out); and the value of N.
 
+## 4b. Scope for now (owner, 2026-12-10)
+
+Multi-domain publication stays postponed. For now the only control is the **global per-installation
+switch** chosen by the superadmin: **nickname + folders**, or a **third level per project** (today's
+behaviour); §4 point 1.
+
+**TODO: registry of paid entitlements** (what can be sold under licence). A dedicated third-level label
+for a project, sold as a WooCommerce product, is the first example. The payment grants a **quota of N
+labels** to the account, and each assignment of a label to a project consumes one. It is built with the
+store connector (C3 in
+[ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md)): an
+`order.paid` for an entitlement product becomes an entitlement grant instead of a wallet lot, with the
+same signature, idempotency and reversal rules. Not built, not scheduled; it needs the connector first.
+
 ## 5. Shared with Grrag (llmserver, 2026-12-09)
 
 The same model fits Grrag with one difference: its third level is per **organisation** (panel and

@@ -16,6 +16,21 @@
   and reversals for refunds and disputes. Only the store decides what is paid and what is free. The
   app certifies the customer's identity to the store; the store never trusts an e-mail. Andy's side is
   a small **store connector** (§4). The store plugin is a separate GPL project with neutral names.
+- **Decisions of 2026-12-10 (owner):**
+  - **Payment methods** are delegated to WooCommerce, its plugins and the TassoPay plugin (an open
+    protocol that lets credit-based apps use an ordinary web shop for payments, top-ups, codes,
+    entitlements and invoices, with signed grants that each app verifies itself). The open-source app
+    provides only the store connector (C3). A future internal module that talks directly to a payment
+    service is possible but not planned.
+  - **Paid credit does not expire for now.** The expiry stays as a parameter (installation setting,
+    default 100 years); grants keep their own short validity.
+  - **No refunds, no subscriptions and no auto-recharge are built.** Top-ups only. The credit is a
+    service credit, not money to give back; a lawyer confirms the handling of the EU withdrawal right.
+    The `order.refunded` path below stays because the store may still reverse an order (error,
+    dispute).
+  - **Order of work:** the Account Hub shell (AH0, AH1) comes first, as a prerequisite for costing and
+    paid accounts ([ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md) §9).
+  - Decision table: [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md) §10.9.
 
 **Ties together:**
 - [ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md): where the account lives;
@@ -216,9 +231,9 @@ web/
 | Phase | Content | Depends on |
 |---|---|---|
 | **C0 Ledger completeness** (done 2026-12-10, except the two items below) | `ProviderGateway`, one row per attempt with outcome, ids chosen by Andy, awaited write + outbox + reconciler, usage requested explicitly (OpenRouter `usage: {include: true}`), one token counter, Europe/Rome month, CI egress test, append-only test | — |
-| **C1 Money module** | integers, versioned rate card with ECB FX, spend modes, wallet lots, one formatter, audience prop on the cost views, one rate editor | C0 |
+| **C1 Money module** | integers, versioned rate card with ECB FX, spend modes, wallet lots (paid-credit validity as an installation parameter, default 100 years; grants keep their own short expiry), one formatter, audience prop on the cost views, one rate editor | C0 |
 | **C2 Budget and stop** | actions, local budget source, live meter, pre-call check, stop with draft, estimate as warning, guest caps per kiosk and IP, persisted sessions for runs | C0, C1 |
-| **C3 Store connector** | prepare-purchase link, signed `order.paid` / `order.refunded` receiver, pack-table check, wallet lots; later redeem codes and trial requests; Account Hub "Piano e crediti"; test store for the beta | C2, AH1, store plugin v0, the staging stack |
+| **C3 Store connector** | WooCommerce + its plugins + TassoPay take the payment (the only payment path of the open-source app; no refunds, subscriptions or auto-recharge are built): prepare-purchase link, signed `order.paid` / `order.refunded` receiver, pack-table check, wallet lots; later redeem codes, trial requests and entitlement grants (registry of paid entitlements, [SITE_ADDRESS_TIERS.md](../specs/SITE_ADDRESS_TIERS.md) §4b); Account Hub "Piano e crediti"; test store for the beta | C2, AH1, store plugin v0, the staging stack |
 | **C4 Statements** | frozen customer and internal variants | C1 |
 | **C5 Invoices** | none in Andy: the store's e-invoice plugin (or by hand for now) | — |
 

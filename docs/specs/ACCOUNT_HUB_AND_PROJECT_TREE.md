@@ -200,7 +200,14 @@ opens on the platform project (Platform Hub, superadmin) and, for the superadmin
 
 **Order:** AH0 any time. AH1 before SP3, because the plan needs a home. AH2 before SP3's enforcement.
 
+**Decided order (owner, 2026-12-10):** AH0 and AH1 are completed next, as a prerequisite for costing
+and paid accounts (the wallet and the store connector of
+[ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) C3 need
+the Hub's "Piano e crediti" home). AH2 and the later phases keep the order above.
+
 ## 10. Owner decisions needed
+
+**Taken 2026-12-10:** only the order of work (AH0 + AH1 next, §9). The five questions below stay open.
 
 1. **Platform as a project** (inheritable data only, `PlatformConfig` stays for technical settings),
    or the platform level as a Hub over today's config with no project record? Recommended: a
