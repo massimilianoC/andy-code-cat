@@ -1,0 +1,139 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Vibe ledger rows (characterization) > classify on OpenRouter: the provider's own cost 1`] = `
+[
+  {
+    "costBasis": "provider",
+    "metaKeys": [
+      "model",
+      "provider",
+      "taskKey",
+    ],
+    "providerCostUsd": 0.0042,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.preprompt",
+    "sourceRef": {
+      "promptExecutionLogId": undefined,
+      "workSessionId": "ws-1",
+    },
+    "totalEur": 0.004868,
+    "units": {
+      "completionTokens": 200,
+      "promptTokens": 1000,
+      "totalTokens": 1200,
+    },
+  },
+]
+`;
+
+exports[`Vibe ledger rows (characterization) > classify on SiliconFlow: the usage and the price table 1`] = `
+[
+  {
+    "costBasis": "estimate",
+    "metaKeys": [
+      "model",
+      "provider",
+      "taskKey",
+    ],
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.preprompt",
+    "sourceRef": {
+      "promptExecutionLogId": undefined,
+      "workSessionId": "ws-1",
+    },
+    "totalEur": 0.003024,
+    "units": {
+      "completionTokens": 200,
+      "promptTokens": 1000,
+      "totalTokens": 1200,
+    },
+  },
+]
+`;
+
+exports[`Vibe ledger rows (characterization) > classify with no usage reported: zero tokens 1`] = `
+[
+  {
+    "costBasis": "estimate",
+    "metaKeys": [
+      "model",
+      "provider",
+      "taskKey",
+    ],
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.preprompt",
+    "sourceRef": {
+      "promptExecutionLogId": undefined,
+      "workSessionId": "ws-1",
+    },
+    "totalEur": 0,
+    "units": {
+      "completionTokens": 0,
+      "promptTokens": 0,
+      "totalTokens": 0,
+    },
+  },
+]
+`;
+
+exports[`Vibe ledger rows (characterization) > prefill on OpenRouter: the provider's own cost 1`] = `
+[
+  {
+    "costBasis": "provider",
+    "metaKeys": [
+      "filledOptionalFields",
+      "finishReason",
+      "maxCompletionTokens",
+      "model",
+      "provider",
+      "reasoningTokens",
+      "taskKey",
+    ],
+    "providerCostUsd": 0.0123,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.background",
+    "sourceRef": {
+      "promptExecutionLogId": undefined,
+      "workSessionId": "ws-1",
+    },
+    "totalEur": 0.014258,
+    "units": {
+      "completionTokens": 500,
+      "promptTokens": 2000,
+      "totalTokens": 2500,
+    },
+  },
+]
+`;
+
+exports[`Vibe ledger rows (characterization) > prefill on SiliconFlow: the usage, reasoning tokens and meta 1`] = `
+[
+  {
+    "costBasis": "estimate",
+    "metaKeys": [
+      "filledOptionalFields",
+      "finishReason",
+      "maxCompletionTokens",
+      "model",
+      "provider",
+      "reasoningTokens",
+      "taskKey",
+    ],
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.background",
+    "sourceRef": {
+      "promptExecutionLogId": undefined,
+      "workSessionId": "ws-1",
+    },
+    "totalEur": 0.0063,
+    "units": {
+      "completionTokens": 500,
+      "promptTokens": 2000,
+      "totalTokens": 2500,
+    },
+  },
+]
+`;
