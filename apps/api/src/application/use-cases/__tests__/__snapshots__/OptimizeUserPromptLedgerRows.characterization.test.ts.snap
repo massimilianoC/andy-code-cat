@@ -1,0 +1,163 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`OptimizeUserPrompt ledger rows (characterization) > plain, OpenRouter: the provider's own cost 1`] = `
+[
+  {
+    "costBasis": "provider",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "openrouter",
+      "taskKey": "optimize_user_prompt",
+    },
+    "providerCostUsd": 0.0042,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.prompt_opt",
+    "sourceRef": {
+      "conversationId": "conv-1",
+      "promptExecutionLogId": "log-1",
+      "sessionId": "sess-1",
+    },
+    "totalEur": 0.004868,
+    "units": {
+      "completionTokens": 200,
+      "promptTokens": 1000,
+      "totalTokens": 1200,
+    },
+  },
+]
+`;
+
+exports[`OptimizeUserPrompt ledger rows (characterization) > plain, SiliconFlow: the usage and the price table 1`] = `
+[
+  {
+    "costBasis": "estimate",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "siliconflow",
+      "taskKey": "optimize_user_prompt",
+    },
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.prompt_opt",
+    "sourceRef": {
+      "conversationId": "conv-1",
+      "promptExecutionLogId": "log-1",
+      "sessionId": "sess-1",
+    },
+    "totalEur": 0.003024,
+    "units": {
+      "completionTokens": 200,
+      "promptTokens": 1000,
+      "totalTokens": 1200,
+    },
+  },
+]
+`;
+
+exports[`OptimizeUserPrompt ledger rows (characterization) > plain, no usage reported: tokens estimated from the text 1`] = `
+[
+  {
+    "costBasis": "estimate",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "siliconflow",
+      "taskKey": "optimize_user_prompt",
+    },
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.prompt_opt",
+    "sourceRef": {
+      "conversationId": "conv-1",
+      "promptExecutionLogId": "log-1",
+      "sessionId": "sess-1",
+    },
+    "totalEur": 0.001358,
+    "units": {
+      "completionTokens": 21,
+      "promptTokens": 518,
+      "totalTokens": 539,
+    },
+  },
+]
+`;
+
+exports[`OptimizeUserPrompt ledger rows (characterization) > stream, OpenRouter: the provider's own cost 1`] = `
+[
+  {
+    "costBasis": "provider",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "openrouter",
+      "taskKey": "optimize_user_prompt",
+    },
+    "providerCostUsd": 0.0042,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.prompt_opt",
+    "sourceRef": {
+      "conversationId": "conv-1",
+      "promptExecutionLogId": "log-1",
+      "sessionId": "sess-1",
+    },
+    "totalEur": 0.004868,
+    "units": {
+      "completionTokens": 200,
+      "promptTokens": 1000,
+      "totalTokens": 1200,
+    },
+  },
+]
+`;
+
+exports[`OptimizeUserPrompt ledger rows (characterization) > stream, SiliconFlow: the usage and the price table 1`] = `
+[
+  {
+    "costBasis": "estimate",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "siliconflow",
+      "taskKey": "optimize_user_prompt",
+    },
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.prompt_opt",
+    "sourceRef": {
+      "conversationId": "conv-1",
+      "promptExecutionLogId": "log-1",
+      "sessionId": "sess-1",
+    },
+    "totalEur": 0.003024,
+    "units": {
+      "completionTokens": 200,
+      "promptTokens": 1000,
+      "totalTokens": 1200,
+    },
+  },
+]
+`;
+
+exports[`OptimizeUserPrompt ledger rows (characterization) > stream, no usage reported: tokens estimated from the text 1`] = `
+[
+  {
+    "costBasis": "estimate",
+    "meta": {
+      "model": "vendor/model-x",
+      "provider": "siliconflow",
+      "taskKey": "optimize_user_prompt",
+    },
+    "providerCostUsd": 0,
+    "resourceSubtype": "vendor/model-x",
+    "resourceType": "llm.prompt_opt",
+    "sourceRef": {
+      "conversationId": "conv-1",
+      "promptExecutionLogId": "log-1",
+      "sessionId": "sess-1",
+    },
+    "totalEur": 0.001358,
+    "units": {
+      "completionTokens": 21,
+      "promptTokens": 518,
+      "totalTokens": 539,
+    },
+  },
+]
+`;
