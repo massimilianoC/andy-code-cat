@@ -14,6 +14,12 @@ private shared skill. §3.1 (`CreditConfig`, packs, auto top-up), §3.3–§3.4 
 `payment_events`) are superseded where they disagree with the architecture: the estimate never
 refuses, packs are 5/10/20/50/100 € at 100 credits per euro, Stripe identifiers stay inside the
 top-up connector. SP1–SP3, SP5, SP6 stand.
+**Superseded in part (owner, 2026-12-10):** payments are delegated to the WooCommerce store, its
+plugins and the TassoPay plugin; the open-source app ships only the **store connector** (phase C3).
+The Stripe adapter inside Andy (SP4b top-up, SP4c auto-recharge, SP4d subscriptions and statement
+charges: §4.1, §4.3–§4.6 and the Stripe columns of §7) is **not built**; those sections remain as the
+market and fee analysis and as the description of what the store side has to cover. Decisions D4–D11
+are taken: §10.9. Refunds, subscriptions and auto-recharge are not built.
 **Risk tier:** critical (authentication, account security, payments, secrets, paid provider calls;
 AGENTS.md "Proportional Spec-First Delivery").
 **Takes over:** the plan and limit enforcement left open in [SUPER_ADMIN_SPEC.md](SUPER_ADMIN_SPEC.md)
@@ -458,6 +464,12 @@ Order changed on 2026-12-09 (§0.6): **the wallet and the one-off top-up come fi
 auto-recharge (SP4c) and subscriptions / statement charging (SP4d) follow, and are optional. The provider
 analysis and the choice of a billing platform are in §10.4 and §10.10.
 
+**Superseded (owner, 2026-12-10):** SP4b, SP4c and SP4d as written here (a `PaymentProvider` port with
+a Stripe adapter inside Andy) are replaced by the **store connector** (C3 in
+[ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md)):
+WooCommerce, its plugins and the TassoPay plugin take the payment, Andy receives signed grants. No
+refunds, subscriptions or auto-recharge are built. SP4a (wallet) stands.
+
 ### 4.0 Prepaid credit and top-ups (SP4a wallet, SP4b top-up, SP4c auto-recharge)
 
 - **Wallet = funding lots + the ledger.** `credit_lots { lotId, accountId, source: "topup" | "grant" |
@@ -508,7 +520,7 @@ analysis and the choice of a billing platform are in §10.4 and §10.10.
 - **Report for the accounts (§10.6):** per month, top-ups received, consumption, expired, refunded and the
   unused balance at month end, from lots and ledger, in Report costi (superadmin).
 
-### 4.1 One provider port, Stripe first
+### 4.1 One provider port, Stripe first (superseded 2026-12-10: not built, see the note above)
 
 Domain port `PaymentProvider`; first adapter `StripePaymentProvider` in `infra/payments/`. The methods
 are built in the phase order of §4.0: top-up first, subscription and statement methods last.
@@ -545,7 +557,7 @@ With the wallet: `credit_lots` (§4.0) and `credit_topups { accountId, packId, p
 provider, paymentRef, status: "pending" | "paid" | "failed" | "refunded" | "disputed", initiatedBy:
 "customer" | "auto", createdAt }`, unique on (provider, paymentRef).
 
-### 4.3 Charging the statements (SP4d, postpaid accounts only)
+### 4.3 Charging the statements (SP4d, postpaid accounts only; superseded 2026-12-10, not built)
 
 When the worker closes a statement (B1, day 3) and the account has a plan with `usage: "statement"`, a
 saved payment method, `chargeCents > 0` and is not `exempt`, it writes the `billing_charges` row
@@ -554,7 +566,7 @@ version > 1 (a superadmin correction) charges or credits only the difference. Ac
 (today's first adopters) keep being charged by the operator outside Andy from the statement, as now; the
 superadmin marks the charge `paid` or `waived` by hand.
 
-### 4.4 Plan changes (SP4d, when subscriptions are offered)
+### 4.4 Plan changes (SP4d, when subscriptions are offered; not built, subscriptions are not at launch)
 
 A subscription plan with `includedMicroCredit` creates a `subscription` lot on each `invoice.paid`
 (expiry per §10.8.2); top-ups add to it. Checkout starts from the pricing page or "Cambia piano"; the plan changes **only on the webhook**, never
@@ -680,9 +692,9 @@ block a suspended account by hand; the two states are shown side by side in the 
 | **SP2** | E-mail 2FA opt-in, policy, superadmin recovery | 2–3 d |
 | **SP3** | Plan catalogue, resolver, enforcement points and paid-call gate (= MONTHLY_BILLING B3), "Il tuo piano", admin plan editor and user plan section, migration script; customer views show service credits instead of cost (dashboard "Spesa AI", Consumi, kiosk Costi; superadmin views unchanged, §3.5) | 5–7 d |
 | **SP4a** | Wallet: `credit_lots`, balance from lots and ledger, reservation in the gate, per-model cost estimates (§10.8.4), superadmin "Concedi credito" (today's DEMO €1), sign-up grant with abuse checks and event windows, credit view in "Il tuo piano", monthly credit-movements report, internal versioned rate card with superadmin editor, shared credit-ledger package wired in (§0.7) | 5–6 d |
-| **SP4b** | Payment port, Stripe adapter for one-off top-ups (Checkout `payment` mode), pack catalogue, webhooks, refunds, disputes, sales-country check | 3–4 d |
-| **SP4c** | Auto-recharge: saved card, off-session charges, monthly maximum, Customer Portal | 2–3 d |
-| **SP4d** | Subscriptions with included credit, statement charges for postpaid accounts, grace and suspension (optional, §10.8.2) | 5–6 d |
+| **SP4b** | *(superseded by C3, the store connector, 2026-12-10)* Payment port, Stripe adapter for one-off top-ups (Checkout `payment` mode), pack catalogue, webhooks, refunds, disputes, sales-country check | 3–4 d |
+| **SP4c** | *(not planned, 2026-12-10)* Auto-recharge: saved card, off-session charges, monthly maximum, Customer Portal | 2–3 d |
+| **SP4d** | *(not planned, 2026-12-10)* Subscriptions with included credit, statement charges for postpaid accounts, grace and suspension (optional, §10.8.2) | 5–6 d |
 | **SP5** | Terms acceptance and versions, legal pages, abuse reports and takedown reasons | 2–3 d |
 | **SP6** | Home and `/pricing` from the catalogue | 1–2 d |
 
@@ -721,7 +733,7 @@ The prepaid wallet and top-ups, out of scope in the first version of this docume
    (amount per account is the owner's choice).
 3. **Price model.** *Decided 2026-12-09 (§0.6):* prepaid credit with top-up packs; subscriptions with
    included credit stay an option (§10.8.2). Packs of service credits at €5/10/20/50 and the
-   rate card replacing the markup: §0.7–0.8; the open points (expiry, refunds, sales area) are in §10.9.
+   rate card replacing the markup: §0.7–0.8; expiry, refunds, sales area and the other points were decided on 2026-12-10 (§10.9).
 4. **`maxMonthlyTokensK`.** *Recommended:* keep the field, leave it `-1` in every plan and limit on euros
    from the ledger; remove it later if nobody uses it.
 5. **VAT and fiscal data.** How prices are stated (VAT included for consumers, excluded for businesses?)
@@ -976,6 +988,9 @@ product's list asks the same questions: one meeting can settle both.
 
 ### 10.7 Refunds, expiry and consumer law **[lawyer]**
 
+**Superseded in part (owner, 2026-12-10):** no refunds and no expiry of paid credit for now (§10.9 D4, D5); the
+analysis below stays as the legal background. The lawyer still confirms the withdrawal-right handling.
+
 - **Withdrawal.** EU consumers have 14 days to withdraw from a distance contract (Directive 2011/83/EU;
   Codice del Consumo art. 52 ff.); for a service started at their express request within that period they
   owe the part already supplied. Simplest compliant policy: **unused credit of a pack is refunded within
@@ -1122,19 +1137,19 @@ Everything else in §10 agrees with it; these points differ because Andy's produ
 |---|---|---|
 **Taken (owner, 2026-12-09):** D1 packs at €5 / €10 / €20 / €50 VAT included, credits per pack set by the
 rate card; D2 markup replaced by setting the rate card (values open); D3 unit = service credit; D12 shared
-in-house credit-ledger package, Stripe, invoicing API (§0.7–0.8). Still open:
+in-house credit-ledger package, Stripe, invoicing API (§0.7–0.8); D4–D11 taken on 2026-12-10 (below). Still open:
 
 | # | Decision | Recommendation |
 |---|---|---|
 | R1 | Rate-card values (credits per provider euro, credits per pack, margin target) | owner sets them later, before any pack is published; take the net after fee of §10.8.1 as the floor to cover |
-| D4 | Expiry of paid credit | 12 months from purchase, subject to the lawyer; grants 30 days |
-| D5 | Refunds | unused credit of a pack refunded within 14 days on request; otherwise only as the law requires |
-| D6 | Payment methods at launch | Stripe: cards, Apple Pay, Google Pay, Link; Satispay if the MCC allows; PayPal later, never for auto-recharge |
-| D7 | Direct sale or merchant of record | direct Stripe while sales are EU-only and under the threshold; revisit with the accountant |
-| D8 | Subscriptions | not at launch; offer a plan with included service credits plus top-ups when recurring buyers appear |
-| D9 | Free plan size | €1 one-time on default models, events €2–3; a monthly refresh later if abuse stays low |
-| D10 | Sales area | EU only at launch |
-| D11 | Auto-recharge | after packs (SP4c), opt-in, threshold of about €2 worth of credits, at least the €10 pack, monthly maximum default €50 |
+| D4 | Expiry of paid credit | **Decided 2026-12-10:** paid credit does not expire for now. An expiry stays as a parameter (installation setting, default 100 years) so it remains under control and can change later; grants keep their own short validity (30 days proposed) |
+| D5 | Refunds | **Decided 2026-12-10:** none. There is no unused credit to refund: the customer pays the platform, and in exchange the platform grants service credits for generations (§0.7–0.9). **[lawyer]** to confirm the handling of the EU 14-day withdrawal right for consumers (typically the customer's express request to start the service immediately, with acknowledgement of losing the right of withdrawal, collected at checkout) |
+| D6 | Payment methods at launch | **Decided 2026-12-10:** delegated to WooCommerce, its plugins and the TassoPay plugin (TassoPay is an open protocol that lets credit-based apps use an ordinary web shop for payments, top-ups, codes, entitlements and invoices, with signed grants each app verifies itself). The open-source app provides only the store connector (C3); a future internal module connecting directly to a payment service is possible but not planned |
+| D7 | Direct sale or merchant of record | **Decided 2026-12-10:** not applicable inside Andy (the store handles payment and invoices); the accountant check of §10.5 stays |
+| D8 | Subscriptions | **Decided 2026-12-10:** not at launch; top-ups only |
+| D9 | Free plan size | **Decided 2026-12-09, unchanged:** €1 one-time on default models, events €2–3; a monthly refresh later if abuse stays low |
+| D10 | Sales area | **Decided 2026-12-10, confirmed:** EU only |
+| D11 | Auto-recharge | **Decided 2026-12-10:** later (it is close to a subscription); not planned now |
 | D13 | Invoicing API | Fatture in Cloud or Aruba, to be chosen |
 
 ### 10.10 Billing platforms

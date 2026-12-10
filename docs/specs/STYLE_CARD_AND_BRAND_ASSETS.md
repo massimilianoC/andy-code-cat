@@ -135,6 +135,18 @@ sheets are a later step.
 | S5 | Expert "Nuovo": Hub on the card with overlay tutorial, first step | expert users start from a formal brief |
 | S6 | Account card; the onboarding questionnaire and its route are removed | account brand and style, one way to set them |
 
+**Why it is behind (owner, 2026-12-10: stays TODO).** It is an old requirement (the brand inside games, asked on
+2026-12-04) and it waits on three things, each stated in the documents:
+1. **The style card itself is not started** (this document, status "Not started"; steps S1–S6 are all TODO).
+2. **It needs the account → project inheritance walk** (AH2 in
+   [ACCOUNT_HUB_AND_PROJECT_TREE.md](ACCOUNT_HUB_AND_PROJECT_TREE.md): the account project from AH1, then one
+   walk with `ResolveBrandContext` and `ResolveGuideContext`), because the card lives at account level and
+   the brand reaches a game through the chain. The guide → project part of the chain already exists (G2).
+3. **No new prompt paths until the single pipeline is done:** new code follows PP-024–PP-029
+   ([guardrails §10](../agents/PROMPTING_PIPELINE_AGENT_GUARDRAILS.md)); the single pipeline itself is a
+   ROADMAP TODO ([PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md) §7). Each step here must reuse the
+   existing flows and resolvers.
+
 HTML mockups for approval before S3 and S5 (method of `docs/design/ui-review-2026-12/`). S1–S2 come
 first: they are what the owner expects to already work. Each step follows PP-024–PP-029.
 
