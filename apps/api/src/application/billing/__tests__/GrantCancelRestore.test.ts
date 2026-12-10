@@ -76,9 +76,14 @@ describe("cancel and restore a grant", () => {
         await credits.adminRestoreGrant("acc", "grant-0002", { cycle: 1 }, "admin");
         const restoreAgain = await credits.adminRestoreGrant("acc", "grant-0002", { cycle: 1 }, "admin");
         expect(restoreAgain.created).toBe(false);
+        // Cancel 1 again, now that it was restored: not a replay, the state moved on.
+        await expect(credits.adminCancelGrant("acc", "grant-0002", { cycle: 1 }, "admin")).rejects.toMatchObject({ statusCode: 409, code: "CREDIT_GRANT_STATE_CHANGED" });
 
         expect(movements.rows).toHaveLength(3);
         expect(audit).toHaveBeenCalledTimes(2);
+        // Restore 1 again after cancel 2: not a replay either.
+        await credits.adminCancelGrant("acc", "grant-0002", { cycle: 2 }, "admin");
+        await expect(credits.adminRestoreGrant("acc", "grant-0002", { cycle: 1 }, "admin")).rejects.toMatchObject({ code: "CREDIT_GRANT_STATE_CHANGED" });
     });
 
     it("the default cancel takes only the unspent part, and its restore gives back exactly that", async () => {

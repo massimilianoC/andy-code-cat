@@ -201,8 +201,8 @@ export class Wallet {
         const { grant, state } = await this.cancellableGrant(input.accountId, input.grantId);
         const id = cancelMovementId(grant.movementId, input.cycle);
         if (input.cycle <= state.cancels) {
-            // This cycle's cancel exists: a replay. An older cycle means the view was stale.
-            if (input.cycle !== state.cancels) throw STATE_CHANGED();
+            // This cycle's cancel exists: a replay, unless it was restored since (or the view was stale).
+            if (input.cycle !== state.cancels || state.restores >= input.cycle) throw STATE_CHANGED();
             const stored = await this.deps.movements.findById(id);
             if (!stored || !isChainStep(stored, grant.movementId, cancelStep(input.cycle))) throw STATE_CHANGED();
             return { movement: stored, created: false, grant, state };
@@ -245,7 +245,8 @@ export class Wallet {
         const { grant, state } = await this.cancellableGrant(input.accountId, input.grantId);
         const id = restoreMovementId(grant.movementId, input.cycle);
         if (input.cycle <= state.restores) {
-            if (input.cycle !== state.restores) throw STATE_CHANGED();
+            // A replay, unless the grant was cancelled again since (or the view was stale).
+            if (input.cycle !== state.restores || state.cancels > input.cycle) throw STATE_CHANGED();
             const stored = await this.deps.movements.findById(id);
             if (!stored || !isChainStep(stored, grant.movementId, restoreStep(input.cycle))) throw STATE_CHANGED();
             return { movement: stored, created: false, grant, state };
