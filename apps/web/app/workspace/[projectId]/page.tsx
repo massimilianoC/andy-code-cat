@@ -149,6 +149,7 @@ import { ComposerModelChip } from "@/components/workspace-v2/ComposerModelChip";
 import { OpenSiteButton } from "@/components/workspace-v2/OpenSiteButton";
 import { buildWorkspaceTurnRequest, defaultChatModel, FALLBACK_CHAT_DEFAULTS } from "@/lib/workspace/workspaceTurnRequest";
 import { clearSession, getRoles } from "@/lib/token-store";
+import { AuthGate } from "@/components/shell/AuthGate";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
     ssr: false,
@@ -655,10 +656,7 @@ function WorkspacePageContent() {
 
     useEffect(() => {
         const t = getToken();
-        if (!t) {
-            router.replace("/login");
-            return;
-        }
+        if (!t) return;
         setToken(t);
         setCheckingAuth(false);
 
@@ -5473,8 +5471,10 @@ const textareaStyle: React.CSSProperties = {
 
 export default function WorkspacePage() {
     return (
-        <WorkspaceLayoutProvider>
-            <WorkspacePageContent />
-        </WorkspaceLayoutProvider>
+        <AuthGate>
+            <WorkspaceLayoutProvider>
+                <WorkspacePageContent />
+            </WorkspaceLayoutProvider>
+        </AuthGate>
     );
 }

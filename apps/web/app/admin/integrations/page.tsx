@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { AdminHeader } from "@/components/admin-v2/AdminHeader";
-import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { getToken } from "@/lib/token-store";
 import {
@@ -67,7 +66,6 @@ const FALLBACK_PROVIDER_OPTIONS: { value: StockProviderId; label: string }[] = [
 
 export default function AdminIntegrationsPage() {
     const { t } = useTranslation();
-    const router = useRouter();
     const [keys, setKeys] = useState<ServiceApiKeyDto[]>([]);
     const [envStatus, setEnvStatus] = useState<EnvKeyStatusDto | null>(null);
     const [loading, setLoading] = useState(true);
@@ -90,7 +88,7 @@ export default function AdminIntegrationsPage() {
 
     useEffect(() => {
         const token = getToken();
-        if (!token) { router.replace("/login"); return; }
+        if (!token) return;
         Promise.all([listServiceKeys(token), getServiceKeyEnvStatus(token), getAdminConfig(token)])
             .then(([ks, es, cfg]) => {
                 setKeys(ks.keys);
@@ -104,7 +102,7 @@ export default function AdminIntegrationsPage() {
             })
             .catch((e) => setError(String(e)))
             .finally(() => setLoading(false));
-    }, [router]);
+    }, []);
 
     async function handleSeedFromEnv() {
         const token = getToken();

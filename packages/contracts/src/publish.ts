@@ -68,7 +68,16 @@ export type PublishUrlMode = (typeof PUBLISH_URL_MODES)[number];
  * the app route a site slug must avoid does not collide with it. Only the kiosk entry `/arcade` is
  * released, being the natural name of the default kiosk; every other reserved name stays reserved.
  */
-const KIOSK_ALLOWED_RESERVED: readonly string[] = ["arcade"];
+export const KIOSK_ALLOWED_RESERVED: readonly string[] = ["arcade"];
+
+/**
+ * True when `segment` can be a kiosk slug: the site slug rule, except the names in
+ * KIOSK_ALLOWED_RESERVED. The kiosk's third-level host lookup uses this rule, not the site rule,
+ * so every address a kiosk can be given is also answered.
+ */
+export function isKioskSlug(segment: string): boolean {
+    return SLUG_FORMAT_RE.test(segment) && (KIOSK_ALLOWED_RESERVED.includes(segment) || !isReservedSlug(segment));
+}
 
 /** The kiosk slug shape: a site slug, except the names in KIOSK_ALLOWED_RESERVED. */
 export const kioskSlugFormatSchema = z
@@ -76,7 +85,7 @@ export const kioskSlugFormatSchema = z
     .regex(SLUG_FORMAT_RE, {
         message: "Slug must be 2-30 lowercase characters (a-z, 0-9, hyphens), no leading/trailing hyphens",
     })
-    .refine((s) => KIOSK_ALLOWED_RESERVED.includes(s) || !isReservedSlug(s), { message: "This name is reserved" });
+    .refine((s) => isKioskSlug(s), { message: "This name is reserved" });
 
 export const customSlugSchema = z
     .string()
