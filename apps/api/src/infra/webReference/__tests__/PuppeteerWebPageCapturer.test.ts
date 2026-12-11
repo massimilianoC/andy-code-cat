@@ -5,7 +5,7 @@
 import type { Browser } from "puppeteer";
 import { describe, expect, it, vi } from "vitest";
 import { WebCaptureError } from "../../../domain/webReference/WebReference";
-import { CHROME_SLOT, closeBrowserBounded, PuppeteerWebPageCapturer, ROOT_REFUSAL } from "../PuppeteerWebPageCapturer";
+import { CHROME_SLOT, closeBrowserBounded, PuppeteerWebPageCapturer, ROOT_REFUSAL, SANDBOX_UNAVAILABLE } from "../PuppeteerWebPageCapturer";
 import { Semaphore } from "../semaphore";
 import { fixtureGuard } from "./fixtureServer";
 
@@ -48,6 +48,17 @@ describe("PuppeteerWebPageCapturer lifecycle", () => {
         expect(error.code).toBe("unavailable");
         expect(error.message).toBe(ROOT_REFUSAL);
         expect(launchBrowser).not.toHaveBeenCalled();
+    });
+
+    it("reports a runtime without Chrome's sandbox as unavailable, launched once and never unsandboxed", async () => {
+        const launchBrowser = vi.fn().mockRejectedValue(new Error("Failed to launch the browser process!\nsetuid sandbox: failed to move to new namespaces"));
+        const capturer = new PuppeteerWebPageCapturer(fixtureGuard(), { executablePath: process.execPath, launchBrowser, currentUid: () => 1000 });
+        const error = await captureError(capturer.capture("http://fixture.test/"));
+        expect(error.code).toBe("unavailable");
+        expect(error.message).toBe(SANDBOX_UNAVAILABLE);
+        expect(launchBrowser).toHaveBeenCalledTimes(1);
+        const args = (launchBrowser.mock.calls[0] as unknown as [{ args: string[] }])[0].args;
+        expect(args.some((arg) => /no-sandbox|setuid-sandbox/.test(arg))).toBe(false);
     });
 
     it("never passes --no-sandbox to Chrome", async () => {
