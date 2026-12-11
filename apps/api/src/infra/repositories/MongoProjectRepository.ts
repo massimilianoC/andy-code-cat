@@ -2,7 +2,7 @@ import { ObjectId, type Collection, type Filter } from "mongodb";
 import type { Project, ProjectFormSettings, ProjectNotificationSettings, ProjectSeo, ProjectSiteMeta, ProjectTemplateResolution } from "../../domain/entities/Project";
 import type { ProjectRepository, AdminProjectFilters, AdminProjectListResult, ProjectIdentity, ProjectKind } from "../../domain/repositories/ProjectRepository";
 import { getDb } from "../db/mongo";
-import { ARTIFACT_PROJECT, KIOSK_PROJECT, PROJECTS_COLLECTION } from "./projectKinds";
+import { ARTIFACT_OR_KIOSK_PROJECT, ARTIFACT_PROJECT, KIOSK_PROJECT, PROJECTS_COLLECTION } from "./projectKinds";
 
 interface ProjectDocument {
     _id: ObjectId;
@@ -20,8 +20,8 @@ interface ProjectDocument {
     createdAt: Date;
     deletedAt?: Date;
     parentProjectId?: string;
-    /** Absent on every project this repository reads (projectKinds.ts). */
-    kind?: "kiosk";
+    /** Absent on every project this repository lists (projectKinds.ts); "kiosk" for an identity read. */
+    kind?: "kiosk" | "account";
 }
 
 /**
@@ -189,9 +189,10 @@ export class MongoProjectRepository implements ProjectRepository {
     async findIdentityForUser(projectId: string, userId: string): Promise<ProjectIdentity | null> {
         if (!ObjectId.isValid(projectId) || !ObjectId.isValid(userId)) return null;
         const collection = await this.collection();
-        // Either kind, not deleted: the identity every project has (projectKinds.ts).
+        // An artifact project or a kiosk, not deleted: the identity those projects have
+        // (projectKinds.ts). Never the account project, which would otherwise read as an artifact.
         const doc = await collection.findOne(
-            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), deletedAt: { $exists: false } },
+            { _id: new ObjectId(projectId), ownerUserId: new ObjectId(userId), deletedAt: { $exists: false }, ...(ARTIFACT_OR_KIOSK_PROJECT as Filter<ProjectDocument>) },
             { projection: { name: 1, kind: 1, parentProjectId: 1, coverAssetId: 1 } },
         );
         if (!doc) return null;
