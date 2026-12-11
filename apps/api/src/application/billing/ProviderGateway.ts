@@ -738,7 +738,11 @@ export class ProviderGatewayService implements ProviderGateway {
         }
         const clamp = clampOutputTokens({ requested, affordableMicro: affordable, outputMicroPerToken: estimate.outputMicroPerToken, reasoning });
         if (clamp.kind === "refused") return this.refuse(ctx, shortOf());
-        const sent = clamp.kind === "clamped" ? clamp.maxTokens : requested;
+        let sent = clamp.kind === "clamped" ? clamp.maxTokens : requested;
+        // A call held up front that names no `max_tokens` is sent with the figure its hold covers:
+        // without it the provider's own default (often far larger) could spend past the hold
+        // (review should-fix 6).
+        if (sent === undefined && upFront && estimate.outputMicroPerToken > 0) sent = UNCLAMPED_OUTPUT_TOKENS;
         const claim = action.claim(upFront ? estimate.costMicro(promptTokens, sent ?? UNCLAMPED_OUTPUT_TOKENS) : promptMicro);
         if (sent === undefined || sent === requested) return { ...opened, claim, estimate, promptTokens, body: req.body };
         const key = req.body.max_tokens === undefined && req.body.max_completion_tokens !== undefined ? "max_completion_tokens" : "max_tokens";

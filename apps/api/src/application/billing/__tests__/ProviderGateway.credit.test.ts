@@ -22,6 +22,7 @@ import { priceCost } from "../../cost/CostTransactionService";
 import { runWithSpendBudget } from "../../cost/spendBudget";
 import { ResourceType } from "../../../domain/entities/CostTransaction";
 import { microCreditsFromEur } from "../../../domain/billing/Money";
+import { UNCLAMPED_OUTPUT_TOKENS } from "../../../domain/billing/CreditHold";
 import type { ProviderTransportResponse } from "../../../domain/billing/ports/ProviderTransport";
 import type { UsageAttemptRow } from "../../../domain/billing/ports/UsageSink";
 import { memoryCreditHolds } from "../../../testing/memoryCreditHolds";
@@ -166,6 +167,26 @@ describe("provider gateway: prepaid holds (C2)", () => {
         const { gateway, sentBody } = setup(async () => json(200, REPLY), PREPAID, 5);
         await gateway.callJson(CHAT, { ...REQUEST, body: { ...REQUEST.body, max_tokens: 100 } });
         expect(sentBody().max_tokens).toBe(100);
+    });
+
+    it("sends a single answer that names no max_tokens with the figure its hold covers (review should-fix 6)", async () => {
+        const plenty = setup(async () => json(200, REPLY), PREPAID, 50);
+        await plenty.gateway.callJson(CHAT, REQUEST);
+        expect(plenty.sentBody().max_tokens).toBe(UNCLAMPED_OUTPUT_TOKENS);
+        expect(plenty.rows[0]!.input.meta).toMatchObject({ maxTokensClamped: { requested: null, sent: UNCLAMPED_OUTPUT_TOKENS } });
+
+        const scarce = setup(async () => json(200, REPLY), PREPAID, 0.5);
+        await scarce.gateway.callJson(CHAT, REQUEST);
+        const sent = Number(scarce.sentBody().max_tokens);
+        expect(sent).toBeGreaterThanOrEqual(256);
+        expect(sent).toBeLessThan(UNCLAMPED_OUTPUT_TOKENS);
+    });
+
+    it("leaves a plain stream that names no max_tokens to the live meter when the credit reaches the unclamped figure", async () => {
+        const { gateway, sentBody } = setup(async () => sse(longAnswer(1)), PREPAID, 50);
+        await gateway.callStream(CHAT, { ...REQUEST, body: { ...REQUEST.body, stream: true } }, {}, {});
+        // The meter stops a plain stream; only the clamp (when credit is short) sets max_tokens.
+        expect(sentBody().max_tokens).toBeUndefined();
     });
 
     it("refuses a reasoning call whose minimum answer the credit cannot reach; the same call without reasoning goes, clamped", async () => {

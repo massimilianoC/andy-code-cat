@@ -618,6 +618,8 @@ Before the request leaves, the gateway holds what is already known of the call:
   reasoning tokens never reach the live meter (review should-fix 5);
 - a **single (non-streamed) answer**, which cannot be stopped half-way: its whole possible cost
   (prompt + `max_tokens`, or 8192 when unbounded), as far as the credit goes, then clamped (§10.5).
+  A call held up front that names no `max_tokens` is sent with the figure its hold covers (8192 or
+  the clamp), never with the provider's default (review should-fix 6).
 
 A refusal here is `CREDIT_EXHAUSTED` (`rejected_balance`) when nothing could ever be held, otherwise
 `CREDIT_INSUFFICIENT` (402, `rejected_insufficient_credit`). An estimate from history is never a
