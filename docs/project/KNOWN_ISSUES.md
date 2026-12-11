@@ -17,12 +17,17 @@ marking it done in place — this file is a queue, not a changelog.
 Found by the 2026-11-28 security review and not closed by the fixes that followed it. Each needs
 its own change and, where noted, an operator decision.
 
-- **Page capture runs untrusted HTML in an unrestricted browser.** The thumbnail/PDF capture
-  (`infra/capture/PuppeteerCaptureService.ts`) starts Chromium without its sandbox and loads
-  snapshot HTML with JavaScript on and no request filtering, inside the API container, which runs
-  as root and holds every secret. Needed: request interception allowing only public `http(s)`
-  addresses, Chromium's own sandbox under a non-root image user, a time and memory ceiling per
-  capture, and ideally a separate capture container with no secrets and no database access.
+- **Page capture still shares the API container (narrowed by B4b, 2026-12-11).** Done: the API
+  and worker images run as the non-root `node` user (entrypoint `apps/api/docker-entrypoint.sh`;
+  page capture refuses root in production), every capture request goes through the web-reference
+  guarded egress proxy and a request screen (public `http(s)` only, plus the API's own public
+  origin; `infra/capture/captureNetwork.ts`), and Chromium starts with its sandbox when the runtime
+  grants user namespaces (`infra/capture/captureBrowser.ts`). Left: under Docker's default seccomp
+  profile the sandbox is unavailable, so production captures run `--no-sandbox` as `node` (a
+  renderer exploit reaches uid 1000 in the API container, which can still read the env and write
+  `./data`); enabling it needs a seccomp profile that adds user namespaces (operator decision,
+  `docs/guides/LOCAL_DOCKER_START.md`, "Non-root API image"). Also left: a time and memory ceiling
+  per capture, and ideally a separate capture container with no secrets and no database access.
 - **Production accepts placeholder secrets and a wildcard CORS origin.** `config.ts` only warns
   when `JWT_*`/`EXPORT_JWT_SECRET` are short or equal to the example values, or `CORS_ORIGIN` is
   `*`. `install.sh` generates proper values, a hand-copied `.env.example` does not. Needed: refuse

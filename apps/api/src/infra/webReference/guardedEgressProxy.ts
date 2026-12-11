@@ -17,10 +17,13 @@ import net from "node:net";
 import type { AddressInfo } from "node:net";
 import type { GuardVerdict, UrlGuard } from "../../domain/webReference/urlGuard";
 
+/** What the pins need from a guard: a verdict for a bare host and port. */
+export type HostGuard = Pick<UrlGuard, "checkHost">;
+
 /** One guard verdict per host:port for the lifetime of a capture: both layers use the same address. */
 export class GuardPins {
     private readonly verdicts = new Map<string, Promise<GuardVerdict>>();
-    constructor(private readonly guard: UrlGuard) { }
+    constructor(private readonly guard: HostGuard) { }
 
     check(hostname: string, port: number, scheme: "http:" | "https:"): Promise<GuardVerdict> {
         const key = `${scheme}//${hostname.toLowerCase()}:${port}`;
@@ -31,6 +34,21 @@ export class GuardPins {
         }
         return verdict;
     }
+}
+
+/**
+ * Chrome flags that send every connection through the guarded proxy at `proxyUrl`: no bypass (not even
+ * loopback), no name resolution of Chrome's own (only the proxy resolves, through the guard), and no
+ * WebRTC UDP outside the proxy. Shared by every headless capture that loads untrusted pages.
+ */
+export function proxiedBrowserArgs(proxyUrl: string): string[] {
+    return [
+        `--proxy-server=${proxyUrl}`,
+        "--proxy-bypass-list=<-loopback>",
+        "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+    ];
 }
 
 export interface EgressProxyStats {

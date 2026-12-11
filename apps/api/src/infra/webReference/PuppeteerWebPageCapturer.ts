@@ -30,7 +30,8 @@ import {
     type PageCapture,
     type PageCapturer,
 } from "../../domain/webReference/WebReference";
-import { GuardPins, startGuardedEgressProxy, type EgressProxy } from "./guardedEgressProxy";
+import { isSandboxLaunchFailure } from "../capture/captureBrowser";
+import { GuardPins, proxiedBrowserArgs, startGuardedEgressProxy, type EgressProxy } from "./guardedEgressProxy";
 import { EXTRACT_PAGE, HIDE_CONSENT_OVERLAYS, SCROLL_FOR_LAZY_CONTENT } from "./pageScripts";
 import { Semaphore } from "./semaphore";
 
@@ -45,6 +46,10 @@ const CLOSE_TIMEOUT_MS = 3_000;
 
 export const ROOT_REFUSAL =
     "the web-reference capture needs the isolated capturer (STYLE_FROM_URL §4); Chrome will not run unsandboxed as root";
+
+/** A non-root process where Chrome cannot build its sandbox (Docker's default seccomp blocks user namespaces). */
+export const SANDBOX_UNAVAILABLE =
+    "Chrome's sandbox is not available in this runtime (user namespaces refused); the web-reference capture never runs unsandboxed";
 
 /** One headless Chrome per process for web references. */
 export const CHROME_SLOT = new Semaphore(1, () => new WebCaptureError("aborted", "aborted while waiting for the browser"));
@@ -120,7 +125,11 @@ export class PuppeteerWebPageCapturer implements PageCapturer {
                     throw new WebCaptureError("unavailable", `no browser at ${this.executablePath}`);
                 }
                 launching = this.launchBrowser(this.launchOptions(activeProxy));
-                const browser = await launching;
+                const browser = await launching.catch((error: unknown) => {
+                    // Not a failure of this page: the server cannot render any (CAPTURE_UNAVAILABLE_REASON).
+                    if (isSandboxLaunchFailure(error)) throw new WebCaptureError("unavailable", SANDBOX_UNAVAILABLE);
+                    throw error;
+                });
                 launched = browser;
                 if (signal.aborted) throw abortReason();
                 const context = await browser.createBrowserContext({ downloadBehavior: { policy: "deny" } });
@@ -191,12 +200,8 @@ export class PuppeteerWebPageCapturer implements PageCapturer {
             executablePath: this.executablePath,
             // Never `--no-sandbox`: see ROOT_REFUSAL.
             args: [
-                `--proxy-server=${proxy.url}`,
-                "--proxy-bypass-list=<-loopback>",
                 // Chrome never resolves a name itself: only the proxy does, through the guard.
-                "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
-                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-                "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+                ...proxiedBrowserArgs(proxy.url),
                 "--disable-background-networking",
                 "--disable-component-update",
                 "--disable-default-apps",

@@ -3,8 +3,11 @@
  * run in headless Chromium on the version as the preview delivers it (bundle inline). Static facts
  * are the scanner's job; these only check what has to run to be known.
  */
-import puppeteer, { type Browser, type Page } from "puppeteer";
+import type { Browser, Page } from "puppeteer";
 import type { ProbeOutcome, StressProbe } from "../../application/stress/stressBatch";
+import { GuardPins, proxiedBrowserArgs, startGuardedEgressProxy, type EgressProxy } from "../webReference/guardedEgressProxy";
+import { launchCaptureBrowser } from "./captureBrowser";
+import { defaultCaptureGuard, screenCaptureRequest } from "./captureNetwork";
 
 export interface ProbeInput {
     /** The full document as delivered (runtime inline, css and js inline). */
@@ -32,20 +35,29 @@ export function inlineDelivery(html: string, css: string, js: string): string {
     return doc;
 }
 
+/** One browser for a whole batch: its proxy counts bytes across every page, so no per-capture cap here. */
+const BATCH_TRANSFER_BYTES = Number.MAX_SAFE_INTEGER;
+
+/** The same launch and network boundary as page capture (captureBrowser.ts, captureNetwork.ts). */
 export class StressProber {
     private browser: Browser | null = null;
+    private proxy: EgressProxy | null = null;
+    private pins: GuardPins | null = null;
 
     async open(): Promise<void> {
-        this.browser = await puppeteer.launch({
-            headless: true,
-            args: ["--no-sandbox", "--disable-setuid-sandbox", "--autoplay-policy=no-user-gesture-required"],
-            ...(process.env.PUPPETEER_EXECUTABLE_PATH ? { executablePath: process.env.PUPPETEER_EXECUTABLE_PATH } : {}),
-        });
+        this.pins = new GuardPins(await defaultCaptureGuard());
+        this.proxy = await startGuardedEgressProxy({ pins: this.pins, maxTransferBytes: BATCH_TRANSFER_BYTES });
+        this.browser = (await launchCaptureBrowser([
+            ...proxiedBrowserArgs(this.proxy.url),
+            "--autoplay-policy=no-user-gesture-required",
+        ])).browser;
     }
 
     async close(): Promise<void> {
         await this.browser?.close().catch(() => undefined);
         this.browser = null;
+        await this.proxy?.close();
+        this.proxy = null;
     }
 
     async run(input: ProbeInput): Promise<ProbeRun> {
@@ -60,6 +72,9 @@ export class StressProber {
         };
         const page = await this.browser.newPage();
         try {
+            const pins = this.pins!;
+            await page.setRequestInterception(true);
+            page.on("request", (request) => { void screenCaptureRequest(request, pins); });
             await page.setViewport({ width: 1280, height: 800 });
             const errors: string[] = [];
             page.on("pageerror", (error) => errors.push(error instanceof Error ? error.message : String(error)));

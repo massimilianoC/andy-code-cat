@@ -42,13 +42,15 @@ RUN mkdir -p apps/api/node_modules
 
 FROM node:22.23.5-alpine AS prod
 # Chromium needed for Puppeteer at runtime — https://pptr.dev/guides/docker
+# su-exec: the entrypoint drops from root to the `node` user (see docker-entrypoint.sh).
 RUN apk add --no-cache \
     chromium \
     nss \
     freetype \
     harfbuzz \
     ca-certificates \
-    ttf-freefont
+    ttf-freefont \
+    su-exec
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 WORKDIR /workspace
@@ -66,5 +68,11 @@ RUN node -e "const fs=require('fs');const deps=Object.keys(require('./apps/api/p
 # container reports the version of the code inside it, so API and web cannot silently drift.
 ARG RELEASE_VERSION=unknown
 ENV RELEASE_VERSION=$RELEASE_VERSION
+# The API and the worker never run as root: the entrypoint gives the data directory to `node`
+# (uid 1000) and drops to it. Page capture renders untrusted HTML in Chromium inside this container,
+# which holds the database URI and the provider keys (docs/project/KNOWN_ISSUES.md, "Page capture").
+COPY apps/api/docker-entrypoint.sh /usr/local/bin/andy-entrypoint.sh
+RUN chmod 0755 /usr/local/bin/andy-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/andy-entrypoint.sh"]
 EXPOSE 4000
 CMD ["node", "apps/api/dist/index.js"]

@@ -4,13 +4,16 @@ Status: implemented (U0 guard, U1 capture + tokens + context block, static style
 into Vibe (U2, §7) with the result shown at once (card in the composer, the run notification and the
 Project Hub, with "Rileggi").
 **Two layers.** The static reading (HTML + linked CSS, no browser, §4.1) always runs and is the base;
-the browser capture refines it when it can run. The capture refuses to run as root (Chrome would need
-`--no-sandbox`) and the API container runs as root, so in production today, and on arm64 dev
-machines (§8), links are read **statically**: a server-rendered site gives approximate tokens
+the browser capture refines it when it can run. The capture runs only with Chrome's sandbox: it
+refuses root (Chrome would need `--no-sandbox`) and, since B4b (the production image runs as the
+non-root `node` user), reports "unavailable" when the runtime refuses the sandbox's user namespaces,
+as Docker's default seccomp profile does. So in production today, and on arm64 dev machines (§8),
+links are read **statically**: a server-rendered site gives approximate tokens
 ("declared in the site's CSS, approximate"); a site whose HTML is an empty JavaScript shell is
 `unreadable` with a reason that says so and asks for a screenshot. A Vibe run never fails because of
 a link. Measured tokens in production wait for the isolated capturer (STYLE_FROM_URL.md §4) or a
-non-root container. Try any site from the terminal: `npm run web-reference:try -w apps/api -- <url>` (§8).
+runtime that grants the sandbox (LOCAL_DOCKER_START.md, "Non-root API image"). Try any site from the
+terminal: `npm run web-reference:try -w apps/api -- <url>` (§8).
 Owning analysis: `STYLE_FROM_URL.md` (branch `docs/style-from-url`, §3 pipeline, §4 SSRF, §8 owner
 decisions). Earlier proposal: [WEB_REFERENCE_FETCH_SPEC.md](WEB_REFERENCE_FETCH_SPEC.md).
 
