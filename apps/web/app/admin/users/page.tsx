@@ -34,6 +34,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { accountHubHref } from "@/lib/account/accountHub";
 import {
     Dialog,
     DialogContent,
@@ -463,7 +464,15 @@ export default function AdminUsersPage() {
                                             </div>
                                         )}
                                     </div>
-                                    <Button variant="ghost" size="sm" onClick={closeSidebar} className="shrink-0">{t("adminPages.common.close")}</Button>
+                                    <div className="flex shrink-0 items-center gap-1">
+                                        {/* The account's Hub, as the superadmin sees it (ACCOUNT_HUB_AND_PROJECT_TREE.md AH1). */}
+                                        {selectedUser ? (
+                                            <Button asChild variant="outline" size="sm">
+                                                <Link href={accountHubHref({ section: "info", userId: selectedUser.id })}>{t("adminPages.users.panel.openAccountHub")}</Link>
+                                            </Button>
+                                        ) : null}
+                                        <Button variant="ghost" size="sm" onClick={closeSidebar} className="shrink-0">{t("adminPages.common.close")}</Button>
+                                    </div>
                                 </div>
                             </div>
 

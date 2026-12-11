@@ -445,7 +445,8 @@ the owner's plan (`KIOSK_GUEST_UNAVAILABLE`).
 
 ### 3.5 "Il tuo piano" in Consumi
 
-A section at the top of the Consumi tab (`UsageDashboard`), built from the existing KPI and usage
+(Since 2026-12-11 the Consumi tab is the Account Hub's Costi, and the plan's home is the Hub's
+"Piano e crediti", AH4: ACCOUNT_HUB_AND_PROJECT_TREE.md §9.2.) A section at the top of the Consumi tab (`UsageDashboard`), built from the existing KPI and usage
 components: plan name; each limit as used / max with a bar; the month's spend against the cap (the
 statement draft's figure); billing status (attivo · pagamento non riuscito, paga entro il … · sospeso);
 buttons **Cambia piano** (pricing, then checkout) and **Gestisci pagamento** (the provider's portal);

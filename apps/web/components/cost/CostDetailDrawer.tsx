@@ -15,19 +15,18 @@ import CostBreakdownTree from "./CostBreakdownTree";
 import {
     getProjectCostSummary,
     getProjectCostTransactions,
-    getUserCostSummary,
-    type ProjectCostSummaryDto,
-    type UserCostSummaryDto,
     type CostTypeBreakdownDto,
     type CostTransactionDto,
 } from "@/lib/api/cost";
 
+/**
+ * A project's cost detail, opened from its cost badge. Only projects: the account's figures live in
+ * the Account Hub's Costi (ACCOUNT_HUB_AND_PROJECT_TREE.md §5, the user branch was unreachable).
+ */
 interface CostDetailDrawerProps {
     open: boolean;
     onClose: () => void;
-    projectId?: string;
-    userId?: string;
-    scope: "project" | "user" | "system";
+    projectId: string;
     label?: string;
 }
 
@@ -64,7 +63,6 @@ export default function CostDetailDrawer({
     open,
     onClose,
     projectId,
-    scope,
     label,
 }: CostDetailDrawerProps) {
     const [state, setState] = useState<LoadState>("idle");
@@ -77,19 +75,11 @@ export default function CostDetailDrawer({
 
         const fetchAll = async () => {
             try {
-                let summaryData: ProjectCostSummaryDto | UserCostSummaryDto;
-                let txData: CostTransactionDto[] = [];
-
-                if (scope === "project" && projectId) {
-                    const [summary, txResult] = await Promise.all([
-                        getProjectCostSummary(projectId),
-                        getProjectCostTransactions(projectId, 1, 50),
-                    ]);
-                    summaryData = summary;
-                    txData = txResult.items;
-                } else {
-                    summaryData = await getUserCostSummary();
-                }
+                const [summaryData, txResult] = await Promise.all([
+                    getProjectCostSummary(projectId),
+                    getProjectCostTransactions(projectId, 1, 50),
+                ]);
+                const txData = txResult.items;
 
                 setData({
                     breakdown: summaryData.breakdown,
@@ -108,7 +98,7 @@ export default function CostDetailDrawer({
         };
 
         void fetchAll();
-    }, [open, projectId, scope]);
+    }, [open, projectId]);
 
     // Group transactions by resourceType for the tree
     const groups = (() => {
@@ -125,8 +115,7 @@ export default function CostDetailDrawer({
         }));
     })();
 
-    const scopeLabel = scope === "project" ? "Progetto" : scope === "user" ? "Utente" : "Piattaforma";
-    const title = label ? `Costi — ${label}` : `Dettaglio costi — ${scopeLabel}`;
+    const title = label ? `Costi — ${label}` : "Dettaglio costi — Progetto";
 
     return (
         <Dialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>

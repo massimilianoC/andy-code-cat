@@ -8,6 +8,7 @@ import { saveSession, setPasswordChangeRequired } from "@/lib/token-store";
 import type { LoginResult } from "@/lib/api";
 import { AccountNotice, AccountPageCard } from "@/components/account/AccountPageCard";
 import { takeLoginEmail } from "@/lib/accountLinks";
+import { applySavedLanguage } from "@/lib/language";
 
 function LoginContent() {
     const router = useRouter();
@@ -23,6 +24,8 @@ function LoginContent() {
     function handleSuccess(data: LoginResult) {
         saveSession(data.accessToken, data.refreshToken);
         setPasswordChangeRequired(data.requiresPasswordChange);
+        // The language saved on the account, from any browser (AH0).
+        void applySavedLanguage(data.accessToken);
         // Style onboarding is offered, not imposed: the dashboard asks once and "not now" is the default.
         router.push(afterOnboarding ? "/dashboard?welcome=1" : "/dashboard");
     }

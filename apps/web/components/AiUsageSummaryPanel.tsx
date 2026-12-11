@@ -98,7 +98,6 @@ export default function AiUsageSummaryPanel({
                                             <CostBadge
                                                 amount={analytics.totals.totalCost ?? 0}
                                                 projectId={projectId}
-                                                scope="project"
                                                 variant="kpi"
                                             />
                                         ) : (

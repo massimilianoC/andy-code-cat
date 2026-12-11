@@ -481,7 +481,7 @@ answer (the guest does not pay); the server log names the refusal code.
   `POST /v1/admin/users/:userId/credits`. Contracts in `packages/contracts/src/credits.ts`.
 - **Customer** (`GET /v1/users/me/credits`): for a `prepaid` account, the balance and the movements
   (kind, amount, date; never the admin note); for other modes only the mode. The dashboard KPI strip
-  and the Consumi tab show "Crediti di servizio" only for `prepaid` accounts; `unlimited` accounts see
+  and the Consumi tab (since 2026-12-11 the Account Hub's "Crediti di servizio" section) show "Crediti di servizio" only for `prepaid` accounts; `unlimited` accounts see
   what they saw before. Wording per rule 13.
 
 ### 9.8 Three ways to stop someone, as built

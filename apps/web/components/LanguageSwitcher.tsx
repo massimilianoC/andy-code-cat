@@ -2,6 +2,8 @@
 
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
+import { chooseLanguage } from "@/lib/language";
+import { getToken } from "@/lib/token-store";
 
 const LANGS = [
     { code: "it", flag: "🇮🇹" },
@@ -25,7 +27,7 @@ export function LanguageSwitcher({ className }: LanguageSwitcherProps) {
             {LANGS.map(({ code, flag }) => (
                 <button
                     key={code}
-                    onClick={() => i18n.changeLanguage(code)}
+                    onClick={() => void chooseLanguage(code, getToken())}
                     className={cn(
                         "text-base leading-none px-1 py-0.5 rounded transition-opacity",
                         current === code

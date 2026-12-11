@@ -399,8 +399,8 @@ owner.
     rejection in `kiosk.rejectedItemIds` (same write; see "Pending items closed" below). Unknown or
     not queued: `KIOSK_PENDING_NOT_FOUND` 404. Repository methods in the "Approval (owner side)" block.
   - **Editor grants retired (owner side):** the editors UI, `/v1/users/me/kiosk-editors*` and
-    `ManageKioskEditors` are removed; the `kiosk_editors` data is untouched and still read by
-    `KioskEditorRuns` until the guest side replaces it.
+    `ManageKioskEditors` are removed; the `kiosk_editors` data is untouched. The guest side then
+    retired `KioskEditorRuns` too (below, K3/K4): no route reads the records any more.
   - **Tests:** contracts `kioskOwnerHub.contract.test.ts`; api `kioskOwnerHub.e2e.test.ts` (approve,
     reject, ownership, shelf limit, address removal and Arcade's address, generator validation,
     `betaUrl`); web `library.test.ts` (library, slides, reel editor) and `kioskHub.test.ts` (menu
@@ -464,7 +464,9 @@ owner.
     as the seed (`composerProposalPrompt`) and offers "↩ Ripristina il mio testo".
   - **Retired:** the editors' `GET /v1/kiosks/:slug/viewer`, `POST /v1/kiosks/:slug/runs`,
     `KioskEditorRuns`, `KioskEditorBar` and `kioskGamePrompt`. The `kiosk_editors` records are kept
-    untouched (and still served by the owner's `/v1/users/me/kiosk-editors*` routes).
+    untouched and are served by no route (the owner's `/v1/users/me/kiosk-editors*` routes went with
+    the owner side, above); only the account deletion removes them. The collection is dropped after
+    the owner confirms the deletion (ACCOUNT_HUB_AND_PROJECT_TREE.md §5).
   - **Security notes:**
     - Guards in front of any work, in this order: per-IP limit (proposals 20/h, runs 5/h), per-kiosk
       limit (120/h, proposals and runs together, keyed by slug), path shape, JSON only (415), an app

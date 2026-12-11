@@ -7,7 +7,7 @@ import type { UserPreferencesRepository } from "../../domain/repositories/UserPr
 interface UserPreferencesDocument {
     _id: string;
     userId: string;
-    preferredLanguage: string;
+    preferredLanguage?: string;
     preferredModel?: string;
     preferredProvider?: string;
     createdAt: Date;
@@ -18,7 +18,7 @@ function toEntity(doc: UserPreferencesDocument): UserPreferences {
     return {
         id: doc._id,
         userId: doc.userId,
-        preferredLanguage: doc.preferredLanguage ?? "en",
+        ...(doc.preferredLanguage ? { preferredLanguage: doc.preferredLanguage } : {}),
         preferredModel: doc.preferredModel,
         preferredProvider: doc.preferredProvider,
         createdAt: doc.createdAt,
@@ -49,7 +49,7 @@ export class MongoUserPreferencesRepository implements UserPreferencesRepository
             await col.insertOne({
                 _id: id,
                 userId: input.userId,
-                preferredLanguage: input.preferredLanguage ?? "en",
+                ...(input.preferredLanguage ? { preferredLanguage: input.preferredLanguage } : {}),
                 preferredModel: input.preferredModel,
                 preferredProvider: input.preferredProvider,
                 createdAt: now,
@@ -79,10 +79,11 @@ export class MongoUserPreferencesRepository implements UserPreferencesRepository
             { userId },
             {
                 $set: setFields,
+                // The language is never defaulted: absent means "not chosen yet". (It was set here as
+                // well as in $set, a path conflict that failed the first save of a language.)
                 $setOnInsert: {
                     _id: randomUUID(),
                     userId,
-                    preferredLanguage: input.preferredLanguage ?? "en",
                     createdAt: now,
                 },
             },

@@ -3575,7 +3575,6 @@ function WorkspacePageContent() {
             onNewBlankProject={() => leaveProject(() => router.push("/dashboard?create=blank"))}
             onCreateFromTemplate={(template) => leaveProject(() => router.push(`/dashboard?create=${template.id}`))}
             onShowAllTemplates={() => leaveProject(() => router.push("/dashboard?tab=templates"))}
-            onOpenUsage={() => leaveProject(() => router.push("/dashboard?tab=usage"))}
             onLogout={() => leaveProject(() => { clearSession(); router.replace("/login"); })}
         />
         <LeaveGuardDialog

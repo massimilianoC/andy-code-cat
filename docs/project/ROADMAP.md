@@ -220,7 +220,7 @@ Non-goal for this track:
 
 ## R3.5 — User Settings Panel & API Key Management
 
-> **2026-12-09:** the settings panel becomes the **Account Hub** on the project tree (platform → account → kiosk → project), proposal in [ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md), phases AH0–AH5, awaiting owner decisions §10. TODO.
+> **2026-12-09:** the settings panel becomes the **Account Hub** on the project tree (platform → account → kiosk → project), proposal in [ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md), phases AH0–AH5. **AH0 + AH1 built 2026-12-11** (§9.2); AH2–AH5 TODO, owner decisions §10 open.
 
 
 **Status: 🔲 Planned — prerequisite for R4 BaaS integrations.**
@@ -414,7 +414,8 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   independent review: prepaid holds with reservation and lease, cache reconciled with the ledger,
   pre-call known-cost check, `max_tokens` clamp, live meter and stop with draft for every prepaid
   stream, kiosk caps per kiosk and per guest network as ledger sums in the Rome window, neutral guest
-  refusal and throttled owner notice; R1 closed). **Next: B3** of the beta-hardening plan. Left from C2:
+  refusal and throttled owner notice; R1 closed). **B3 done 2026-12-11** (Account Hub AH0 + AH1,
+branch `feat/b3-account-hub` awaiting independent review; see the Account Hub entry below). Left from C2:
   persisted sessions for runs. The text below is the original 2026-12-09 inventory. Today 17 provider
   calls in 12 use cases each call `CostTransactionService.record()` by hand; the gaps, also found while
   comparing notes with a sibling product: (1) one provider adapter that does not return a response
@@ -490,7 +491,12 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
     EU sales only; the free plan stays €1 one-time. Records: [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md)
     §10.9 (D4–D11) and [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md).
   - **Order of work:** Account Hub AH0 + AH1 next, as a prerequisite for costing and paid accounts
-    ([ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md) §9).
+    ([ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md) §9). **Done
+    2026-12-11 (B3)**, as built in that spec §9.2: account project (kind `account`, lazy and
+    race-safe, excluded from every enumeration), the Account Hub from the Project Hub shell, the menu's
+    one "Account" entry, the superadmin's view of any account, saved language, voluntary password
+    change, sign out of all devices. Taken by default, owner to confirm: the onboarding questionnaire
+    stays (§10 Q3) and the `admin/users` detail stays with an "Apri Account Hub" link (§10 Q5).
   - **Addresses:** multi-domain stays postponed; only the per-installation switch (nickname + folders,
     or a third level per project). TODO: a registry of paid entitlements, for example a dedicated
     third-level label sold as a WooCommerce product, granted as a quota of N labels by `order.paid` and

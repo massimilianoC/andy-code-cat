@@ -54,8 +54,10 @@ Global app bar (every page)  ─ Andy · release · search ⌘K · Arcade ▾ ·
 │
 ├─ Home / Dashboard
 │    Vibe full screen (mode bar: Vibe · Guidata · Esperto · …)  ← sticky, content slides over it
-│    Usage recap strip  → tab Consumi
-│    Tabs: Progetti · Template · Kiosk · Consumi · Guida
+│    Usage recap strip  → Account Hub, Costi
+│    Tabs: Progetti · Template · Kiosk · Guida
+│    Account Hub (dialog, `?account=<section>`): Spazio (Info · Brief e stile · Media e brand ·
+│      Costi · Fatture e report · Crediti) · Account (Profilo · Sicurezza · Preferenze)
 │
 ├─ Workspace (one project)
 │    Workspace bar ─ ← · Project ▾ · Build/Didattica · [versions v12 ▾] · € · Export ▾ · [Pubblica ●]
@@ -80,7 +82,7 @@ A control lives at the narrowest scope that fully contains what it changes.
 
 | The feature changes or shows… | Its home | Never put it in |
 |---|---|---|
-| The user's account, preferences, language, brand, billing/usage | Avatar menu (and Consumi tab for usage) | Global bar as its own button |
+| The user's account, preferences, language, brand, billing/usage | Avatar menu → one "Account" entry, the Account Hub (ACCOUNT_HUB_AND_PROJECT_TREE.md §9.2) | Global bar as its own button, a dashboard tab, a separate dialog per setting |
 | A way to start something new | Home mode bar (a new **mode**) or *Esperto ▾* | A new header button |
 | Background activity (runs, publishes, failures) | Notifications 🔔 | Toasts only, or a banner |
 | A project's settings, data, analytics, media, accessibility | Project Hub, as a section or a settings row | Workspace toolbar, dashboard card |
@@ -208,7 +210,7 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | Component | Purpose | Mockup reference |
 |---|---|---|
 | `AppBar` | global bar on every page (logo+release, search, Arcade, Esperto, bell, avatar) | `.dh` |
-| `AccountMenu` | Brand, style preferences, language, Consumi, guide, Superadmin, logout | `#m-acc` |
+| `AccountMenu` | one "Account" entry (opens the Account Hub), the quick language switch that saves, Superadmin, logout | `#m-acc` |
 | `NotificationBell` | today's `NotificationPanel` content in a popover | `#m-notif` |
 | `ModeBar` | extensible list of creation modes; config-driven (`id, label, hint, icon, route`) | `.modes` |
 | `GeneratorComposer` | brief first (*La tua idea* + 🎲 *Sorprendimi*), then *Scegli le caratteristiche*: one row per reel, accent icon tile + label + chips (emoji + text, chosen = primary); every word from the `GeneratorConfig`; popup or inline; lock state when a run already used the choices. Used by kiosk, Vibe, Guided, Expert (new project) and as **the** Project Hub *Brief e stile* panel; style rows = the moodboard's style-tag categories (KIOSK_MODE §12.7) | kiosk mockup `.cdlg` |
@@ -230,7 +232,7 @@ Each component is built once under `apps/web/components/ui/` (primitives) or
 | `ChatMessage` | user bubble (*Tu*, primary tint, right) vs Andy card (avatar, name, left) | `workspace-alt.html` `.um` / `.am` |
 | `PublishMenu` | publish status, URL, beta URL, copy, slug, update, unpublish | `#m-pub` |
 | `VersionMenu` | version list, activate, recover, delete | `#m-ver` |
-| `SidebarNav` | **reference component.** `HubSidebar` takes its groups of sections from the caller; `ProjectHub`/`ProjectHubDialog` take a `sections` prop (rows + panels), so the Kiosk Hub is the Project Hub with the kiosk's sections (KIOSK_MODE §12.1.4). Icon tile in section accent (§4.1b) + label 13–13.5 px medium + pill counter (primary pill = new items, red pill = failures), group labels 11.5 px uppercase, active = primary tile + left bar | hub `.nav`, admin `.nav a` |
+| `SidebarNav` | **reference component.** `HubSidebar` takes its groups of sections from the caller; `ProjectHub`/`ProjectHubDialog` take a `sections` prop (rows + panels), so the Kiosk Hub is the Project Hub with the kiosk's sections (KIOSK_MODE §12.1.4) and the Account Hub with the account's (`components/account/AccountHubDialog.tsx`, ACCOUNT_HUB_AND_PROJECT_TREE.md §9.2: every section an existing component given props). Icon tile in section accent (§4.1b) + label 13–13.5 px medium + pill counter (primary pill = new items, red pill = failures), group labels 11.5 px uppercase, active = primary tile + left bar | hub `.nav`, admin `.nav a` |
 | `FindInPage` | "Cerca una funzione": lights matching sections, highlights rows, Enter = next | `findhl.js` |
 | `SettingsGroup` / `SettingsRow` | label (+hint) left, control right; one save bar per page. Built for the Hub panels as `HubSettingsGroup`, `HubSettingsRows`, `HubSettingRow`, with `HubSwitch`, `HubSegmented`, `HubChoiceCards` and `HubTextSetting` (own *Salva*, reports unsaved input to the Hub's guard) in `components/hub-v2/HubControls.tsx` | `.sg`, `.row` |
 | `SaveBar` | appears only when there are unsaved changes | `.savebar` |

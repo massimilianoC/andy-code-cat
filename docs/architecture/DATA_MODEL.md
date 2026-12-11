@@ -16,7 +16,7 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | `users` | `MongoUserRepository` | accounts, roles, verification, `tokenVersion` (revocation) | `docs/security/SECURITY_BASELINE.md` |
 | `sessions` | `MongoSessionRepository` | refresh-token sessions | `docs/guides/AUTH_HARDENING.md` |
 | `auth_tokens` | `MongoAuthTokenRepository` | single-use e-mail verification and password-reset tokens, sha256 only, bound to the address hash, one unused per account and purpose (`slot`), TTL on expiry | `docs/specs/SERVICE_PLANS_AND_PAYMENTS.md` §2 |
-| `user_preferences` | `MongoUserPreferencesRepository` | per-user UI and model preferences | — |
+| `user_preferences` | `MongoUserPreferencesRepository` | per-user UI and model preferences; `preferredLanguage` (the interface language, saved by `lib/language.ts`) is absent until the user picks one | `docs/specs/ACCOUNT_HUB_AND_PROJECT_TREE.md` §9.2 |
 | `user_style_profiles` | `MongoUserStyleProfileRepository` | the user's style profile | `docs/specs/ONBOARDING_AND_STYLE_PROFILING_SPEC.md` |
 | `user_templates` | `MongoUserTemplateRepository` | templates saved by a user | — |
 | `service_api_keys` | `MongoServiceApiKeyRepository` | keys for platform service calls | `docs/specs/USER_SETTINGS_AND_API_KEYS_SPEC.md` |
@@ -27,7 +27,7 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 
 | Collection | Repository | Holds | Reference |
 | --- | --- | --- | --- |
-| `projects` | `MongoProjectRepository`, `MongoKioskRepository` | projects, preset, form and notification settings, cover. A kiosk is a project with `kind: "kiosk"` and its configuration in `kiosk` (slug shared with published sites, shelf, status); `MongoProjectRepository` reads only projects without `kind`, `MongoKioskRepository` only kiosks (`projectKinds.ts`) | `docs/specs/PROJECT_HUB_SPEC.md`, `docs/specs/KIOSK_MODE.md` §12.4 |
+| `projects` | `MongoProjectRepository`, `MongoKioskRepository`, `MongoAccountProjectRepository` | projects, preset, form and notification settings, cover. A kiosk is a project with `kind: "kiosk"` and its configuration in `kiosk` (slug shared with published sites, shelf, status). The account project (`kind: "account"`, one per user: `ownerUserId`, `name`, `createdAt`) is created on the Account Hub's first open; unique partial index `projects_account_owner_unique` on `ownerUserId` where `kind` is `account` (created at boot). `MongoProjectRepository` reads only projects without `kind` (its identity lookup also kiosks), `MongoKioskRepository` only kiosks, `MongoAccountProjectRepository` only account projects (`projectKinds.ts`) | `docs/specs/PROJECT_HUB_SPEC.md`, `docs/specs/KIOSK_MODE.md` §12.4, `docs/specs/ACCOUNT_HUB_AND_PROJECT_TREE.md` §9.2 |
 | `project_presets` | `MongoProjectPresetRepository` | the preset catalogue (seeded) | `docs/specs/PRESET_TYPED_SPECS.md`, `docs/runbooks/PRESET_RESEED.md` |
 | `project_moodboards` | `MongoProjectMoodboardRepository` | per-project style and brief | `docs/specs/ONBOARDING_AND_STYLE_PROFILING_SPEC.md` |
 | `conversations` | `MongoConversationRepository` | workspace chat and its messages | `docs/specs/ARTIFACT_LIFECYCLE_SPEC.md` |

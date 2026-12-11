@@ -15,6 +15,7 @@ import type { BackgroundRunRepository } from "../../../domain/repositories/Backg
 import type { ServiceApiKeyRepository } from "../../../domain/repositories/ServiceApiKeyRepository";
 import type { KioskRepository } from "../../../domain/repositories/KioskRepository";
 import type { KioskEditorRepository } from "../../../domain/repositories/KioskEditorRepository";
+import type { AccountProjectRepository } from "../../../domain/repositories/AccountProjectRepository";
 import type { IFileStorage } from "../../../infra/storage/IFileStorage";
 import type { DeleteProject } from "../DeleteProject";
 
@@ -34,6 +35,8 @@ export interface DeleteUserDependencies {
     serviceApiKeys: ServiceApiKeyRepository;
     /** The account's kiosks (its shelves; the items are its projects, deleted above). */
     kiosks: Pick<KioskRepository, "deleteByOwner">;
+    /** The account's own project (kind `account`, ACCOUNT_HUB_AND_PROJECT_TREE.md AH1): never in `listForUser`. */
+    accountProjects: Pick<AccountProjectRepository, "deleteByOwner">;
     /** Editor grants the account gave or holds. */
     kioskEditors: Pick<KioskEditorRepository, "deleteByUser">;
     /** The cost ledger: anonymized, never deleted (ICostTransactionRepository.anonymizeUser). */
@@ -70,7 +73,8 @@ export class AccountDeletionIncompleteError extends Error {
  *    published directories and visitor data. A project that cannot be deleted stops the account
  *    deletion there.
  * 3. Account-level files, then account-level records: library and brand assets, templates,
- *    preferences, style profile, notifications, exports, background runs, service keys.
+ *    preferences, style profile, notifications, exports, background runs, service keys, kiosks,
+ *    the account project.
  * 4. The account row, last and only when everything before it succeeded. Until then the account
  *    stays, blocked, and the deletion can be repeated: every step is idempotent.
  *
@@ -120,6 +124,7 @@ export class DeleteUser {
             ["background runs", () => d.backgroundRuns.deleteByUser(targetUserId)],
             ["service keys", () => d.serviceApiKeys.deleteByUser(targetUserId)],
             ["kiosks", () => d.kiosks.deleteByOwner(targetUserId)],
+            ["account project", () => d.accountProjects.deleteByOwner(targetUserId)],
             ["kiosk editors", () => d.kioskEditors.deleteByUser(targetUserId)],
             ["cost ledger (anonymized)", () => d.costTransactions.anonymizeUser(targetUserId)],
             ["credit movements (anonymized)", () => d.creditMovements.anonymizeAccount(targetUserId)],

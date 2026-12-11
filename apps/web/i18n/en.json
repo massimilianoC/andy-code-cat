@@ -132,7 +132,6 @@
       "promptCopied": "Prompt copied to clipboard",
       "noPrompt": "No prompt configured for this project"
     },
-    "stylePrefs": "Preferences",
     "welcomePrefs": {
       "title": "Would you like to set your preferences and favourite styles?",
       "description": "It takes a couple of minutes: your tastes become the starting point of every project. You can also do it later from the “Preferences” button at the top.",
@@ -429,6 +428,11 @@
       "errors": {
         "confirmationMismatch": "Password confirmation does not match.",
         "generic": "Unable to update the password."
+      },
+      "voluntary": {
+        "title": "Change password",
+        "description": "Changing it ends every open session, this device included: you will sign in again with the new password.",
+        "cancel": "Cancel"
       }
     }
   },
@@ -777,7 +781,8 @@
       "audience": "Audience / Target",
       "feature": "Required features",
       "sector": "Sector / Domain",
-      "reference": "References"
+      "reference": "References",
+      "identity": "Who you are"
     },
     "openData": "Data",
     "cancel": "Cancel",
@@ -2120,10 +2125,9 @@
     "account": {
       "open": "Account and preferences",
       "title": "Account",
-      "usage": "Usage",
-      "brand": "Brand identity",
       "language": "Language",
-      "newUi": "New interface (beta)"
+      "newUi": "New interface (beta)",
+      "hub": "Account"
     },
     "beta": {
       "try": "Try the new interface",
@@ -2157,7 +2161,6 @@
     },
     "tabs": {
       "templates": "Templates",
-      "usage": "Usage",
       "guide": "Guide"
     },
     "card": {
@@ -2999,7 +3002,8 @@
         "openInProjects": "Open in Projects",
         "custom": "custom",
         "deleteHint": "Permanently deletes this user account. Projects remain as orphaned records.",
-        "delete": "Delete user"
+        "delete": "Delete user",
+        "openAccountHub": "Open Account Hub"
       },
       "dialog": {
         "title": "Create User",
@@ -4283,6 +4287,83 @@
       "platform_domain": "Domain",
       "platform_event": "Platform event",
       "platform_fixed": "Fixed fee"
+    }
+  },
+  "accountHub": {
+    "brand": {
+      "title": "Brand identity",
+      "lead": "Your account's brand assets apply to all your projects: after the platform's and before each project's own."
+    },
+    "title": "Account",
+    "loadError": "Unable to load the account.",
+    "superadminView": "Superadmin view",
+    "nav": {
+      "space": "Space",
+      "account": "Account",
+      "info": "Info",
+      "brief": "Brief and style",
+      "brand": "Media and brand",
+      "costs": "Costs",
+      "reports": "Invoices and reports",
+      "credits": "Service credits",
+      "profile": "Profile",
+      "security": "Security",
+      "preferences": "Preferences"
+    },
+    "info": {
+      "space": "Your space",
+      "spaceHint": "The account's space: your projects, kiosks and shared style live here.",
+      "name": "Space name",
+      "nameHint": "How the space appears in the Account Hub.",
+      "address": "Address",
+      "addressHint": "The nickname and the space's page will come with site addresses.",
+      "addressLater": "Not available yet",
+      "since": "Account created on",
+      "superadmin": "Superadmin",
+      "superadminHint": "Roles, blocking, limits and password reset stay in Users.",
+      "state": "State",
+      "active": "Active",
+      "blocked": "Blocked",
+      "manage": "Account management",
+      "manageHint": "Opens the console's Users panel.",
+      "openUsers": "Open Users"
+    },
+    "brief": {
+      "title": "Your account's card",
+      "lead": "Who you are, your sector and your style: they apply to all your projects, which can override them.",
+      "questionnaire": "These are the choices of the welcome questionnaire: edit them here or take the questionnaire again.",
+      "openQuestionnaire": "Take the questionnaire again",
+      "tagsHint": "Up to five choices per category."
+    },
+    "profile": {
+      "title": "Profile",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "email": "E-mail",
+      "emailHint": "Changing the e-mail will come with verification of the new address.",
+      "emailAdminHint": "The address is edited in Users.",
+      "verified": "Verified",
+      "unverified": "Not verified"
+    },
+    "security": {
+      "title": "Security",
+      "password": "Password",
+      "passwordHint": "Changing it ends every open session.",
+      "changePassword": "Change password",
+      "sessions": "Sessions",
+      "sessionsHint": "Signs out of every device, this one included.",
+      "sessionsAdminHint": "Ends every session of this account: it will have to sign in again.",
+      "revoke": "Sign out of all devices",
+      "revokeConfirm": "Sign out of all devices? You will have to sign in again here too.",
+      "revokeConfirmAdmin": "End every session of {{email}}?",
+      "revoked": "Sessions ended.",
+      "revokeError": "Unable to end the sessions."
+    },
+    "preferences": {
+      "title": "Preferences",
+      "language": "Language",
+      "languageHint": "Saved on the account: it applies on every device.",
+      "notSaved": "Applied here, but not saved on the account: try again."
     }
   }
 }

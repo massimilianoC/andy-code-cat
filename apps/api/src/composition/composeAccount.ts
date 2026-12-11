@@ -11,6 +11,10 @@ import { MongoAuthTokenRepository } from "../infra/repositories/MongoAuthTokenRe
 import { MongoEmailOutboxRepository } from "../infra/repositories/MongoEmailOutboxRepository";
 import { MongoPlatformConfigRepository } from "../infra/repositories/MongoPlatformConfigRepository";
 import { composeEmailQueue } from "./composeEmail";
+import { AccountHub } from "../application/account/AccountHub";
+import { MongoAccountProjectRepository } from "../infra/repositories/MongoAccountProjectRepository";
+import { MongoSessionRepository } from "../infra/repositories/MongoSessionRepository";
+import { MongoUserRepository } from "../infra/repositories/MongoUserRepository";
 
 /**
  * Origin of the web app, where the account pages live: the first https origin of CORS_ORIGIN (as
@@ -39,4 +43,13 @@ export function composeAccountEmails(tokens: AuthTokens = composeAuthTokens()): 
 
 export function composeEmailVerificationPolicy(): EmailVerificationPolicy {
     return platformEmailVerificationPolicy({ config: new MongoPlatformConfigRepository(), devBypass: env.authBypassEmailVerification });
+}
+
+/** The Account Hub (ACCOUNT_HUB_AND_PROJECT_TREE.md AH1): the account project, the profile, the sessions. */
+export function composeAccountHub(): AccountHub {
+    return new AccountHub({
+        users: new MongoUserRepository(),
+        accountProjects: new MongoAccountProjectRepository(),
+        sessions: new MongoSessionRepository(),
+    });
 }

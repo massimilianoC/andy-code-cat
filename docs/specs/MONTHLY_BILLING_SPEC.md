@@ -161,7 +161,7 @@ a decimal comma. Excel: sheets *Riepilogo, Progetti, Modelli, Tipi, Kiosk, Giorn
 numbers with a euro format, written with SheetJS — already a dependency of the API for reading
 spreadsheets, so no new package.
 
-**Web.** Consumi tab → *Report mensili* (month, total, bozza/chiuso, ↗ report, CSV, Excel). The report page
+**Web.** Consumi tab (since 2026-12-11 the Account Hub's *Fatture e report*, ACCOUNT_HUB_AND_PROJECT_TREE.md §9.2) → *Report mensili* (month, total, bozza/chiuso, ↗ report, CSV, Excel). The report page
 `/dashboard/reports/costs/[period]` (superadmin: `/dashboard/reports/costs/[period]/[userId]`) opens in a new
 tab, renders the statement as it is, and prints as black on white. It lives under `/dashboard` because a
 new root segment (`/reports`) would become a reserved slug and could shadow a published site at
