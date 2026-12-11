@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, Link2Off, Trash2 } from "lucide-react";
-import { KIOSK_TITLE_MAX_CHARS } from "@andy-code-cat/contracts";
+import { KIOSK_TITLE_MAX_CHARS, SLUG_MAX_CHARS } from "@andy-code-cat/contracts";
 import { guideCandidates } from "@/lib/projectGuide";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -36,7 +36,7 @@ export function KioskHubInfo({ kiosk, projects, save, onDelete }: KioskSectionPr
                         hint={kiosk.isDefault && !kiosk.slug ? t("kioskHub.info.arcadePersonal") : t("kioskHub.info.addressHint")}
                         htmlFor="kiosk-hub-slug"
                     >
-                        <HubTextSetting id="kiosk-hub-slug" value={kiosk.slug ?? ""} maxLength={63} prefix="/k/" placeholder={kiosk.isDefault ? "arcade-di-casa" : "fiera-2026"}
+                        <HubTextSetting id="kiosk-hub-slug" value={kiosk.slug ?? ""} maxLength={SLUG_MAX_CHARS} prefix="/k/" placeholder={kiosk.isDefault ? "arcade-di-casa" : "fiera-2026"}
                             normalize={(value) => value.toLowerCase()}
                             onSave={(value) => (value.trim() ? save({ slug: value.trim() }) : save({ slug: null }))} />
                         {kiosk.slug ? (

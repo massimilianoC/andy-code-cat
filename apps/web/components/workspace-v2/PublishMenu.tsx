@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Copy, ExternalLink, Globe, Link2 } from "lucide-react";
-import type { SiteDeploymentDto } from "@andy-code-cat/contracts";
+import { SLUG_MAX_CHARS, type SiteDeploymentDto } from "@andy-code-cat/contracts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -157,7 +157,7 @@ export function PublishMenu(props: PublishMenuProps) {
                         <div className="space-y-1.5 rounded-md border border-solid border-border p-2">
                             <Input
                                 value={slug.input}
-                                maxLength={30}
+                                maxLength={SLUG_MAX_CHARS}
                                 placeholder={t("workspace.ui.slugPlaceholder")}
                                 onChange={(event) => slug.updateInput(event.target.value)}
                                 className="h-8 text-label"
