@@ -613,6 +613,9 @@ Before the request leaves, the gateway holds what is already known of the call:
 - a **streamed chat**: the prompt (estimated tokens × input price: text at 4 characters per token,
   each image part at a fixed 1600 tokens, never its base64) and the smallest useful answer
   (§10.5) plus the margin;
+- a **reasoning stream** (the request asks to reason, or the catalogue says the model reasons):
+  like a single answer, its whole clamped cost, because its hidden
+  reasoning tokens never reach the live meter (review should-fix 5);
 - a **single (non-streamed) answer**, which cannot be stopped half-way: its whole possible cost
   (prompt + `max_tokens`, or 8192 when unbounded), as far as the credit goes, then clamped (§10.5).
 

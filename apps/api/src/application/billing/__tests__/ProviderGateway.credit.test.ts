@@ -247,6 +247,40 @@ describe("provider gateway: prepaid holds (C2)", () => {
         expect(accounts.accounts.get("acc-1")).toMatchObject({ balanceMicro: eur(2) - charged, reservedMicro: 0n });
     });
 
+    describe("a reasoning stream (review should-fix 5)", () => {
+        const reasoningBody = { ...REQUEST.body, stream: true, max_tokens: 4096, reasoning: { effort: "high" } };
+
+        it("holds its whole clamped cost before the request leaves: hidden reasoning tokens are covered", async () => {
+            const credit = { held: 0n };
+            const run = setup(async () => {
+                credit.held = [...run.actions.actions.values()][0]!.holdMicro;
+                return sse(longAnswer(1));
+            }, PREPAID, 3);
+            await run.gateway.callStream(CHAT, { ...REQUEST, body: reasoningBody }, {}, {});
+            const promptTokens = Math.ceil(("hi".length) / 4);
+            expect(credit.held).toBeGreaterThanOrEqual(ESTIMATE.costMicro(promptTokens, 4096));
+        });
+
+        it("a plain stream holds only what its first step needs", async () => {
+            const credit = { held: 0n };
+            const run = setup(async () => {
+                credit.held = [...run.actions.actions.values()][0]!.holdMicro;
+                return sse(longAnswer(1));
+            }, PREPAID, 3);
+            await run.gateway.callStream(CHAT, { ...REQUEST, body: { ...REQUEST.body, stream: true, max_tokens: 4096 } }, {}, {});
+            expect(credit.held).toBe(STEP);
+        });
+
+        it("two concurrent reasoning streams cannot both count on the same free credit", async () => {
+            const { gateway, transport } = setup(async () => sse(longAnswer(1)), PREPAID, 3);
+            const outcomes = await runInCreditAction("generation", () => Promise.allSettled([1, 2].map(() =>
+                gateway.callStream(CHAT, { ...REQUEST, body: reasoningBody }, {}, {}))));
+            expect(outcomes.map((outcome) => outcome.status).sort()).toEqual(["fulfilled", "rejected"]);
+            expect((outcomes.find((outcome) => outcome.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ code: "CREDIT_INSUFFICIENT" });
+            expect(transport.send).toHaveBeenCalledTimes(1);
+        });
+    });
+
     describe("concurrent calls inside one action (review B2)", () => {
         const FALLBACK = { usageFallback: { kind: "estimate" as const, messages: [{ role: "user" as const, content: "hi" }] } };
         const charged = (rows: UsageAttemptRow[]) => rows.filter((row) => row.input.charge === true).reduce((sum, row) => sum + BigInt(row.creditsMicro ?? 0), 0n);

@@ -720,9 +720,10 @@ export class ProviderGatewayService implements ProviderGateway {
         const promptMicro = estimate.costMicro(promptTokens, 0);
         const requested = requestedMaxTokens(req.body);
         const reasoning = requestAsksForReasoning(req.body) || estimate.reasoning === true;
-        // A single answer cannot be stopped half-way: it holds its whole clamped cost before the
-        // request leaves.
-        const upFront = !call.streaming;
+        // A single answer cannot be stopped half-way, and a reasoning stream spends hidden tokens the
+        // live meter never sees (review should-fix 5): both hold their whole clamped cost before the
+        // request leaves, beyond what the action's other calls in flight spend.
+        const upFront = !call.streaming || reasoning;
         let affordable: bigint;
         if (upFront) {
             await action.cover(estimate.costMicro(promptTokens, requested ?? UNCLAMPED_OUTPUT_TOKENS) + margin);
