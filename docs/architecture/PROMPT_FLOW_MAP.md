@@ -263,6 +263,14 @@ platform default with one function, `pinAutomaticModel` (`application/llm/catalo
 browser's copy (`apps/web/components/dashboard-v2/modelChoice.ts`) only names the default in the
 label. Internal callers that name no model (the kiosk guest proposal) still cascade as before.
 
+**One behaviour change (independent review S1).** The kiosk owner's "Sorprendimi" calls
+`/vibecore/prefill` with no model (`apps/web/app/k/[slug]/page.tsx`). It used to cascade from the
+`vibe_intent_prefill` task setting; now it gets the platform dialogue default, as the Arcade proposal
+and every kiosk run do. The kiosk guest's proposal (`composeKiosk.ts`) calls the stage directly and
+still cascades from the task setting, so in one kiosk the owner's and the guest's proposals can run on
+different models and prices. Accepted as intended for P6. **Owner decision pending:** pin the guest
+proposal too, which is best done by moving the pin into the stages (review N1, audit P7).
+
 ### 3.5 Optimize (row 9)
 
 - **Model.** The run lock when one is present (`OptimizeUserPrompt.ts:483-494`). Otherwise
