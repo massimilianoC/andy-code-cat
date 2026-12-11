@@ -390,8 +390,10 @@ function priceCost(input, rates): PricedCost {
 ```
 
 `platformMarkupPct`, `infraCostPct`, `fixedFeeEur`, `textEurPer1kTokens` and the asset rate can be
-overridden per `ResourceType` (`costRates.perType`). `perType.useProviderCost` is stored but not
-read: a provider figure, when one exists, is always preferred.
+overridden per `ResourceType` (`costRates.perType`). A provider figure, when one exists, is always
+preferred. The former `perType.useProviderCost` option was saved but never read. It was retired
+on 2026-12-11 (B5 audit B4): the editor and the validation no longer accept it. Versions stored
+before still hold it and stay readable, and the next saved version drops it.
 
 ---
 

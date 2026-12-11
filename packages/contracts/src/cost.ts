@@ -150,8 +150,6 @@ export interface ResourceTypeCostPolicyDto {
     tokenRateEurPer1k?: number;
     /** For image / video types: base rate per generated asset (EUR). Unset = use global imageEurPerAsset / videoEurPerAsset. */
     assetRateEur?: number;
-    /** When true AND the provider reports actual cost (e.g. OpenRouter), that is used as the base instead of flat-rate. */
-    useProviderCost?: boolean;
     /** Informational note shown in the admin UI — not used in cost computation. */
     note?: string;
 }

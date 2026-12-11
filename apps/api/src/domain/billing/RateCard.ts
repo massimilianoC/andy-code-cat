@@ -97,7 +97,11 @@ export function mergeRateTable(base: RateTable, patch: Partial<RateTable>): Rate
         const value = patch[field];
         if (typeof value === "number") merged[field] = value;
     }
-    if (patch.perType) merged.perType = { ...(base.perType ?? {}), ...patch.perType };
+    const perType = patch.perType ? { ...(base.perType ?? {}), ...patch.perType } : base.perType;
+    // A version stored before the option was retired keeps it; the next version does not.
+    const kept = perType ? withoutRetiredFields(perType) : undefined;
+    if (kept && Object.keys(kept).length > 0) merged.perType = kept;
+    else delete merged.perType;
     return merged;
 }
 
@@ -121,11 +125,32 @@ export class RateCardError extends Error {
 /** Every rate finite and not negative; the FX rate above zero; a percentage below 10 (1000 %). */
 const RESOURCE_TYPES: ReadonlySet<string> = new Set(Object.values(ResourceType));
 const PER_TYPE_NUMBERS = ["markupPct", "infraPct", "fixedFeeEur", "tokenRateEurPer1k", "assetRateEur"] as const;
-const PER_TYPE_FIELDS: ReadonlySet<string> = new Set([...PER_TYPE_NUMBERS, "useProviderCost", "note"]);
+const PER_TYPE_FIELDS: ReadonlySet<string> = new Set([...PER_TYPE_NUMBERS, "note"]);
+/**
+ * Per-type fields a stored version may still hold but no save writes again. `useProviderCost` was
+ * validated and saved and never read by pricing (B5 audit B4): it is not implemented, so it is gone
+ * from the editor and the validation. Stored versions stay as they are, readable; a new version
+ * built over one drops the field.
+ */
+const RETIRED_PER_TYPE_FIELDS: readonly string[] = ["useProviderCost"];
+
+/** The policies without retired fields; a policy left empty is dropped. */
+function withoutRetiredFields(perType: Record<string, ResourceTypeCostPolicy>): Record<string, ResourceTypeCostPolicy> {
+    const kept: Record<string, ResourceTypeCostPolicy> = {};
+    for (const [type, policy] of Object.entries(perType)) {
+        if (!policy || typeof policy !== "object") {
+            kept[type] = policy;
+            continue;
+        }
+        const fields = Object.fromEntries(Object.entries(policy).filter(([key]) => !RETIRED_PER_TYPE_FIELDS.includes(key)));
+        if (Object.keys(fields).length > 0) kept[type] = fields as ResourceTypeCostPolicy;
+    }
+    return kept;
+}
 
 /** Only the overrides of known resource types: an old table's stray key is not carried into version 1. */
 function knownPerType(perType: Record<string, ResourceTypeCostPolicy>): Record<string, ResourceTypeCostPolicy> {
-    return Object.fromEntries(Object.entries(perType).filter(([type]) => RESOURCE_TYPES.has(type)));
+    return withoutRetiredFields(Object.fromEntries(Object.entries(perType).filter(([type]) => RESOURCE_TYPES.has(type))));
 }
 
 function assertValidPerType(perType: unknown): void {
@@ -151,9 +176,6 @@ function assertValidPerType(perType: unknown): void {
             if ((key === "markupPct" || key === "infraPct") && value > 10) {
                 throw new RateCardError(`perType.${type}.${key} above 1000 %`, `Ricarico e quota infrastruttura di ${type} sono frazioni (0.1 = 10%).`);
             }
-        }
-        if (fields.useProviderCost !== undefined && typeof fields.useProviderCost !== "boolean") {
-            throw new RateCardError(`perType.${type}.useProviderCost must be a boolean`, `L'opzione costo del fornitore di ${type} non è valida.`);
         }
         if (fields.note !== undefined && (typeof fields.note !== "string" || fields.note.length > 500)) {
             throw new RateCardError(`perType.${type}.note must be a string up to 500 characters`, `La nota di ${type} non è valida.`);

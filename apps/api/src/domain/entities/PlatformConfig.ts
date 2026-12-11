@@ -246,7 +246,10 @@ export interface ResourceTypeCostPolicy {
     tokenRateEurPer1k?: number;
     /** For image / video types: EUR per generated asset. */
     assetRateEur?: number;
-    /** When true, prefer provider-reported cost over flat-rate estimate. */
+    /**
+     * Retired (B5 audit B4): saved, never read by pricing. Versions stored before may still hold it;
+     * the validation refuses it and a new version drops it (`domain/billing/RateCard.ts`).
+     */
     useProviderCost?: boolean;
     /** Informational note (not used in cost computation). */
     note?: string;
