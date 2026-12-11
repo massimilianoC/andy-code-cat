@@ -301,11 +301,17 @@ first, then strengthened in the repair if necessary.
 Implemented per `docs/specs/PROMPT_LAYER_SSOT_SPEC.md` /
 `PROMPT_LAYER_SSOT_EXECUTION_PLAN.md` (retired).
 
-- **`PP-020` MUST:** composition happens ONLY inside `resolveContext()` in
-  `llmRoutes.ts`, via `composeSystemPromptWithLayers()` (the deprecated
-  `composeSystemPrompt()` wrapper has been removed — it has zero call sites).
-  The `/llm/prompt-preview` dry-run endpoint reuses `resolveContext()`; it does
-  not call the composer directly.
+- **`PP-020` MUST:** the generation system prompt is composed ONLY inside
+  `ResolvePromptExecution.execute()`
+  (`apps/api/src/application/use-cases/ResolvePromptExecution.ts`), which calls
+  `composeSystemPromptWithLayers()` (`application/llm/systemPromptComposer.ts`).
+  One instance is wired by `composition/composeGenerationEngine.ts` for the API
+  and the background worker. `GenerateArtifact` resolves every generation turn
+  through it (chat, focused edit, background turn), and the
+  `GET /projects/:projectId/llm/prompt-preview` dry run in `llmRoutes.ts` calls
+  the same `resolvePromptExecution.execute()` without a provider call. Neither
+  calls the composer directly. The old `resolveContext()` in `llmRoutes.ts` and
+  the `composeSystemPrompt()` wrapper no longer exist.
 - **`PP-020` MUST:** every new layer be registered in `PROMPT_LAYER_DESCRIPTORS`
   (`systemPromptComposer.ts`) — this is the only place layer order/identity is
   declared. Do not introduce a parallel registry.
@@ -320,8 +326,8 @@ Implemented per `docs/specs/PROMPT_LAYER_SSOT_SPEC.md` /
   `docs/specs/TEMPLATE_SKILLS_LAYER_S_IMPLEMENTATION.md` and governed by
   `docs/specs/TEMPLATE_SKILLS_LAYER_S_POLICY.md`.
 - **`PP-020` MUST:** real generation, prompt preview, and persisted traces all
-  use the same `resolveContext()` composition path. Do not add a second Layer S
-  preview/composition path.
+  use the same `ResolvePromptExecution` composition path. Do not add a second
+  Layer S preview/composition path.
 
 ---
 
@@ -366,8 +372,16 @@ rules freeze that count.
   enters only as data under a header that says so, sanitised and bounded.
 - **`PP-026` MUST:** choose models only through `resolveModelSelection` / the existing cascades.
   No new hard-coded provider or model fallback; refuse instead of substituting (Rule Zero).
-- **`PP-027` MUST:** journal before the call (`createPending` → `complete`/`fail`) and record cost
-  through `CostTransactionService`; use `providerAuth`, never a private auth-header helper.
+- **`PP-027` MUST:** send every call to a paid provider through `ProviderGateway`
+  (`apps/api/src/application/billing/ProviderGateway.ts`): `providerGateway().callJson(...)` or
+  `.callStream(...)`, and `.recordRejection(...)` for a refusal before the provider. The gateway is
+  the only cost path. It admits the attempt at the spend gate, holds and meters prepaid credit, and
+  writes exactly one ledger row per attempt through `costLedgerUsageSink`, with pricing done by
+  `CostTransactionService`. Its transport (`fetchProviderTransport.ts`) is the only provider
+  `fetch`. Never call `fetch` on a provider, and never write a cost row yourself
+  (`CostTransactionService.record*` is the sink's job, not a flow's). Journal before the call
+  (`createPending` → `complete`/`fail`). Build the auth header with `providerAuth`
+  (`resolveProviderAuthHeader`), never a private helper.
 - **`PP-028` MUST:** when a change touches a flow, fix in the same change any divergence the map
   lists for the lines it touches, if it is small (step 1–3 items of §7.2); otherwise leave it and
   say so in the commit.

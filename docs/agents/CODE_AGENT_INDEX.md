@@ -170,6 +170,76 @@ apps/web/lib/
   notifications.tsx                    ← NotificationsProvider + useNotifications(), merges local and persisted notifications
 ```
 
+### Application folder map (re-measured 2026-12-11, B5 audit R2)
+
+The tree above lists the oldest modules only. Every folder of `apps/api/src/application/` today:
+
+```text
+apps/api/src/application/
+  use-cases/        ← the classic use cases. Generation core: ResolvePromptExecution (the one
+                      system-prompt composition, PP-020), GenerateArtifact (chat, focused edit,
+                      background turn), ResolvePipelineModelLock, LaunchWorkspacePipeline and
+                      LaunchGuidedProject (guided and Vibe launch: run, canonical brief, moodboard),
+                      VibeClassify, VibePrefill, OptimizeUserPrompt, the didactic use cases
+  vibe/             ← VibeEntryStages: classify, prefill, workspace launch as stages, shared by the
+                      HTTP routes and the background worker
+  background/       ← the worker's engine and the run kinds (StartVibeBackgroundRun,
+                      VibeBackgroundRunSteps, WorkspaceTurnRunSteps), docs/specs/BACKGROUND_RUNS.md
+  llm/              ← composer and layers (systemPromptComposer, llmMessageBuilder,
+                      styleContextBuilder, accessibilityLayer), catalogue and routing (catalogModels
+                      with resolvePlatformDefault and pinAutomaticModel, modelSelection,
+                      liveProviderCatalog, default*Catalog), providerAuth, siliconflowPricing
+  prompting/        ← canonical brief (buildCanonicalGenerationBrief), image prompt and image-idea
+                      flows, template-draft instructions
+  guide/            ← ResolveGuideContext: the guide project's guidelines block (PP-025)
+  webReference/     ← web pages read as style references and their context block
+  documents/        ← attachment parsing, enrichment and Layer D context
+  billing/          ← ProviderGateway (every paid provider call, PP-027), its transport
+                      (fetchProviderTransport, the only provider fetch), SpendGate and SpendControl,
+                      CreditHolds, AccountCredits, RateCards, costLedgerUsageSink, outbox and
+                      reconcilers
+  cost/             ← CostTransactionService (pricing and the ledger's one writer), statements,
+                      cost attribution, spend budget
+  account/          ← AccountHub: the account project and the Account Hub (AH1)
+  auth/             ← tokens, e-mail verification, password reset, platform terms
+  kiosk/            ← kiosks (ManageKiosks), guest creation and refusals, public kiosk reads, scores,
+                      activity and cost reports, docs/specs/KIOSK_MODE.md
+  arcade/           ← Arcade game state
+  leaderboard/      ← leaderboards of published games
+  projectData/      ← the owner's data panel over every record-storing capability
+  projectRecords/   ← owner-edited project records
+  siteData/         ← published-site data collections read by `Andy.data`
+  forms/            ← published-form capture, validation, owner settings, GDPR requests
+  email/            ← outbox, daily quota, e-mail log
+  publish/          ← public site addresses, framing
+  seo/              ← project SEO, SEO image, platform SEO settings
+  siteMeta/         ← site metadata derived at save
+  analytics/        ← anonymous site visits and events
+  legal/            ← site legal facts and policy page
+  accessibility/    ← accessibility settings (Layer W)
+  media/            ← artifact media resolution, image generation, media notifications
+  artifacts/        ← artifact scanner, edit ops, conformance, content hash
+  platform-runtime/ ← artifact services for `window.Andy`
+  exportKit/        ← ZIP export kit server
+  datasets/         ← dataset runtime and digests
+  didactic/         ← didactic artifact instrumentation
+  projects/         ← project cover
+  services/         ← execution logger, pipeline trace, system notifier, admin audit, thumbnails
+  errors/           ← error description
+  stress/           ← stress batch (scripts only)
+
+apps/api/src/composition/   ← one wiring per module (composeGenerationEngine,
+                              composeVibeEntryStages, composeProviderGateway, composeKiosk,
+                              composeAccount, composeDeletion, composeCostStatements, ...)
+```
+
+Rule for every LLM or image call: it goes through `providerGateway().callJson` / `.callStream`
+(`application/billing/ProviderGateway.ts`). No `fetch` to a provider outside
+`fetchProviderTransport.ts`, and no cost row written outside the gateway's sink
+(`PROMPTING_PIPELINE_AGENT_GUARDRAILS.md`, PP-027). Model choice goes through the existing cascades
+(PP-026). An "Automatico" request (no model named) is pinned on the server by `pinAutomaticModel`,
+and the web never sends a default it computed.
+
 ⚠️ **Route ordering in app.ts**: `createUserProfileRoutes()` MUST be registered BEFORE `createProjectRoutes()` — the `projectRoutes` router has a global `router.use(authMiddleware)` that blocks `/v1/style-tags` (public route) if it comes first.
 
 ## Artifact Media Orchestrator Continuation Notes

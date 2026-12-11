@@ -256,6 +256,13 @@ platform default too (`pipelineOverride ?? platformDefaultModel`), and any inter
 itself is still created late (`LaunchWorkspacePipeline.ts:60-66`): the model is the same, but PP-023
 is held by the route, not by the lock.
 
+*Update 2026-12-11 (B5 audit P6):* the browser no longer sends the default it computed. With
+"Automatico" the Vibe home, its composer proposal and the Arcade send no model. The server pins the
+platform default with one function, `pinAutomaticModel` (`application/llm/catalogModels.ts`), used by
+`StartVibeBackgroundRun` and by the `/vibecore/classify` and `/vibecore/prefill` routes. The
+browser's copy (`apps/web/components/dashboard-v2/modelChoice.ts`) only names the default in the
+label. Internal callers that name no model (the kiosk guest proposal) still cascade as before.
+
 ### 3.5 Optimize (row 9)
 
 - **Model.** The run lock when one is present (`OptimizeUserPrompt.ts:483-494`). Otherwise
