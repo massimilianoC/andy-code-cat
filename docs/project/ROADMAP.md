@@ -49,7 +49,7 @@ The product is now **beyond the original bootstrap phase**. The core platform is
 - [x] Project CRUD with owner isolation (double sandbox)
 - [x] Multi-provider LLM catalog (SiliconFlow, OpenRouter, LM Studio)
 - [x] AI page generation via chat (Layer 1 — Chat Preview)
-- [x] GrapesJS visual editor (WYSIWYG)
+- [x] GrapesJS visual editor (WYSIWYG): retired, the unused panel was removed in B4a (2026-12-11)
 - [x] Focused edit — AI edits a selected section within the full page context
 - [x] Section-aware context optimization (40–60% token reduction)
 - [x] Export to static HTML (ZIP download)

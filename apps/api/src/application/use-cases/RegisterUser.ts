@@ -44,7 +44,8 @@ export class RegisterUser {
         const normalizedEmail = input.email.trim().toLowerCase();
 
         const terms = await this.terms.current();
-        if (terms.enforced && (input.termsVersion !== terms.termsVersion || input.privacyVersion !== terms.privacyVersion)) {
+        // A filled honeypot skips this check, so a bot gets the uniform 202 below, never a telling 400.
+        if (terms.enforced && !input.hp && (input.termsVersion !== terms.termsVersion || input.privacyVersion !== terms.privacyVersion)) {
             throw Object.assign(new Error("Terms not accepted"), {
                 statusCode: 400,
                 code: ACCOUNT_ERROR_CODES.termsNotAccepted,

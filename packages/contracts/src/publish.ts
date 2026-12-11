@@ -18,7 +18,7 @@ export const RESERVED_ROOT_SEGMENTS = [
     "k",
     // the app origin's robots.txt (SEO_PUBLISHED_SITES.md, installation-wide indexing)
     "robots.txt",
-    // web static assets (apps/web/public)
+    // formerly the GrapesJS editor's static assets (removed in B4a): kept reserved
     "grapesjs",
     // api root mounts
     "v1", "p", "health", "version",

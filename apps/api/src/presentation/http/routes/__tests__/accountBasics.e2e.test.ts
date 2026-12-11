@@ -563,6 +563,9 @@ describe("account basics (SP1)", () => {
             expect(refused.status).toBe(400);
             expect(refused.body.code).toBe("TERMS_NOT_ACCEPTED");
         }
+        // A filled honeypot gets the uniform answer, not the terms refusal, and nothing is created.
+        expect((await post("/v1/auth/register", { email: "terms-bot@example.test", password: PASSWORD, hp: "x" }, ip)).status).toBe(202);
+        expect(await db.collection("users").findOne({ email: "terms-bot@example.test" })).toBeNull();
         expect(await db.collection("users").findOne({ email: "terms-new@example.test" })).toBeNull();
         expect(await outboxFor("terms-new@example.test")).toHaveLength(0);
         expect((await outboxFor(existing)).filter((mail) => mail.type === "account_signup_existing")).toHaveLength(0);
