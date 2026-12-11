@@ -50,5 +50,11 @@
   },
   "optionalDependencies": {
     "@esbuild/win32-x64": "0.27.7"
+  },
+  "overrides": {
+    "basic-ftp": "^6.2.6",
+    "next": {
+      "postcss": "^8.5.34"
+    }
   }
 }

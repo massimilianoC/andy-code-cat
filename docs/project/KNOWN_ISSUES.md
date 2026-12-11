@@ -42,9 +42,8 @@ its own change and, where noted, an operator decision.
   behind one NAT share a budget. Key authenticated routes by user id, use a shared store if the API
   ever runs more than one instance, set `X-Forwarded-Host` explicitly in every vhost, and verify on
   each server that `req.ip` is the client address and not a header the client can supply.
-- **Web app surface.** `next` 14 and `xlsx` (see "Dependencies" below); the unused GrapesJS
-  component and dependency; no CSP on the app (at least `script-src 'self'`, `frame-ancestors
-  'self'`, `object-src 'none'`); access and refresh tokens in `localStorage` — consider a refresh
+- **Web app surface.** `next` 14 (see "Dependencies" below); no CSP on the app (at least
+  `script-src 'self'`, `frame-ancestors 'self'`, `object-src 'none'`); access and refresh tokens in `localStorage` — consider a refresh
   token in an `HttpOnly; Secure; SameSite=Strict` cookie scoped to `/v1/auth`.
 - **Session binding of access tokens.** Roles are now read from the account record on every
   request and a role change revokes the sessions, but an access token stays valid until it expires
@@ -64,23 +63,44 @@ its own change and, where noted, an operator decision.
 - **Didactic Q&A listing** filters by project only; adding the owner to the repository filter would
   make it independent of the route check.
 
-## Dependencies — advisories that need a major upgrade
+## Dependencies — advisories left open (B4a, 2026-12-11)
 
-Measured with `npm audit --omit=dev` on 2026-11-25, after `npm audit fix` (non-breaking) brought
-the count from 39 to 27. What is left needs a major upgrade or a replacement, each with its own
-regression pass:
+Re-measured on 2026-12-11 against the 105 open Dependabot alerts of `main` (6 critical, 49 high).
+Phase B4a fixed every critical and high alert that closes without a breaking major upgrade:
+`adm-zip` 0.6.1, `sharp` 0.35.6 (optional dependency of the api), `postcss` 8.5.34 (the api's own
+copy and, through a root `overrides` entry, the copy `next` 14 pins), `basic-ftp` 6.2.6 (root
+`overrides`; its 6.0 break is only a safer FTP default), `cross-spawn` 7.1.2, `underscore` 1.13.8
+and `mongodb` 6.22.0 (closes the critical GHSA-77w5, "timeout can expose other users' replies").
+The unused GrapesJS component, its stylesheet and the `grapesjs` dependency were removed. `adm-zip`
+0.6 and `sharp` 0.35 list breaking changes; none touches the calls Andy makes (`getEntries` /
+`getData`; `resize`, `jpeg`, `toBuffer`), and both are covered by the parser tests and a sharp smoke run.
 
-- **`next` 14.2.x (critical)** — the 14 line gets no further fixes; the advisories close at 16.x.
-  The biggest item: App Router, middleware and `next.config.mjs` need a migration pass.
-- **`xlsx` 0.18.5 (high, no npm fix)** — SheetJS no longer publishes to npm. Either install the
-  maintained build from the SheetJS CDN tarball or replace it. Exposure: spreadsheets uploaded as
-  project documents are parsed server-side.
-- **`puppeteer` 24 → 25**, **`sharp` → 0.35**, **`zod` 3 → 4**, **`minio` 7.1**, **`archiver` 8**,
-  **`adm-zip` 0.6**, **`grapesjs` 0.23** — major bumps; `zod` is shared through
-  `packages/contracts` and touches every schema.
-- `npm audit fix` also moved `puppeteer` to 24.43, whose types drop `networkidle0` for
-  `page.setContent` (`PuppeteerCaptureService.ts`). It is held at 24.40.0 until the capture code is
-  adapted.
+`npm audit --omit=dev`: **before** 32 (3 critical, 18 high, 11 moderate) → **after** 22 (2 critical,
+9 high, 11 moderate). Dependabot counts drop when the branch reaches `main`.
+
+What is left, critical and high only (Dependabot alert numbers in brackets):
+
+| Package | Manifests (alerts) | Severity | Why it is left | Exposure today, mitigation |
+| --- | --- | --- | --- | --- |
+| `next` 14.2.35 | `apps/web/package.json` (4, 19, 30, 31, 33, 83, 91, 95, 128, 129, 195, 197), `package-lock.json` (10, 20, 44, 45, 47, 84, 92, 96, 134, 142, 196, 198) | 6 critical, 18 high | The 14 line gets no fixes; first patched 15.5.28 (major, App Router and middleware migration) | The app uses no `next/image`: B4a sets `images.unoptimized`, so `/_next/image` answers 404 and the optimizer advisories (RCE via AVIF/SVG, DoS, disk cache) are closed in practice. No Server Actions, no `rewrites`, no i18n Pages Router; the middleware rewrites only to the fixed internal API address. Server Components DoS and cache advisories remain. |
+| `zod` 3.25.76 | `apps/api/package.json` (191), `packages/contracts/package.json` (192), `package-lock.json` (193) | high | Fixed only in 4.6.6 (major; every schema in `packages/contracts`) | Memory exhaustion on oversized collections: request bodies are capped (`express.json` 8 MB, upload limits). |
+| `extract-zip` 2.0.1 | `package-lock.json` (110, 127) | high | No patched version | Used only by `@puppeteer/browsers` to unpack a downloaded browser; images use the system Chromium with the download skipped. Closes with `puppeteer` 26 (major). |
+| `decode-uri-component` 0.2.2 | `package-lock.json` (225) | high | Fixed in 0.5.1, ESM-only; `query-string` 7 (CJS) under `minio` 8.0.7, the latest, requires 0.2 | `minio` calls only `stringify`, which never decodes: unreachable. |
+| `xlsx` | `apps/api/package.json` (28, 29), `package-lock.json` (39, 40) | high | **Already fixed**: installed 0.20.3 from the SheetJS CDN tarball; Dependabot cannot read a tarball version | None. The owner can dismiss these four as "inaccurate". |
+
+Also reported by `npm audit` but not by Dependabot, all needing a major upgrade:
+
+- **`mongodb`** (critical): GHSA-qmhq (SRV record validation, matters only with `mongodb+srv://`; the
+  stacks use `mongodb://`) and GHSA-c5cf (OIDC, not used) close in 7.9 (major).
+- **`puppeteer` 24 → 26** (high: `puppeteer`, `puppeteer-core`, `@puppeteer/browsers`,
+  `chromium-bidi`, `proxy-agent` chain): belongs with the capture-sandbox slice (see "Page capture"
+  above). Held at 24.40 because 24.43 types drop `networkidle0` for `page.setContent`.
+- **`minio`** / **`query-string`**: the `decode-uri-component` chain above.
+
+Follow-ups, each with its own regression pass: `next` 15.5.x (or 16), `zod` 4, `puppeteer` 26,
+`mongodb` 7, then the moderates (`qs` under `express` 4, `css-what` under `cheerio`, `glob`,
+`minimatch`, `stream-json` under `minio`). No major upgrade of `next`, `react`, `express`, `mongodb`
+or `vitest` was made in B4a.
 
 ## First install — no guided wizard yet
 
