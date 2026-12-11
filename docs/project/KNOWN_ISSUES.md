@@ -143,6 +143,30 @@ through the shared cascade/lock the rest of the programme now enforces. An opera
 model off in `/admin/models` does not govern these three paths. Same bug class the SSOT programme
 existed to eliminate — see `SSOT_STATUS.md` (retired) §"Top open items" for the full citation trail.
 
+## Billing — SiliconFlow dialogue default has no price (B5 audit B3, 2026-12-11)
+
+The SiliconFlow catalogue's dialogue default `MiniMaxAI/MiniMax-M3`
+(`apps/api/src/application/llm/defaultSiliconFlowCatalog.ts`) has no row in
+`application/llm/siliconflowPricing.ts`. Neither do the supplemental `moonshotai/Kimi-K3`,
+`Qwen/Qwen3.6-35B-A3B`, `Qwen/Qwen3.5-397B-A17B` and `Qwen/Qwen3.5-122B-A10B`. Without a table or
+catalogue price, a prepaid call's pre-call estimate falls back to the rate card's flat rate
+(`application/billing/callPricing.ts`, `estimateChatCall`), and the ledger row is priced `estimate`.
+
+Where production sends dialogue: the hosted deploy runs LLM work on OpenRouter, with
+`gemini-3.8-flash` as the default (`docs/specs/SERVICE_PLANS_AND_PAYMENTS.md` §10.3). SiliconFlow
+stays on for FLUX images. SiliconFlow dialogue is still reachable, though. It is
+`LLM_DEFAULT_PROVIDER` whenever `install.sh` gets a SiliconFlow key, it is the hard-coded fallback
+in six use cases (audit P4), and MiniMax-M3 appears in the production ledger sample of §10.3.
+
+The fix is left open on purpose. The table's source CSV (`docs/cost-providers/siliconflow_pricing.csv`,
+named in the table's header) is not in this repository, and no other file holds a per-token price for
+these models. §10.3 gives only a ledger average per call, which is not a provider price. Nobody may
+invent a price. Until the table is refreshed from SiliconFlow's pricing page, the operator can set
+the model's `priceInputUsdPerM` and `priceOutputUsdPerM` through the admin model route
+(`adminRoutes.ts`, model PATCH). No admin screen shows these fields yet. A generation call then
+passes that catalogue price to the gateway (`GenerateArtifact.ts`, `catalogTokenPrice`), and
+`estimateChatCall` uses it when the table has no row.
+
 ## Publishing — media resolution on the published site
 
 Root cause found and mitigated 2026-08-31 (see `docs/guides/GITFLOW_RELEASE_POLICY.md` §"Private,

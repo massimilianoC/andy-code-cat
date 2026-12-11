@@ -143,9 +143,9 @@ describe("arcade new game: surprise me and the model wheel", () => {
         expect(options[2]!.isDefault).toBe(false);
     });
 
-    it("starts the run on the chosen model, or on the default Automatico names", () => {
-        expect(arcadeRunModel(null, providers, "openrouter")).toEqual({ provider: "openrouter", model: "google/gemini-x" });
-        expect(arcadeRunModel({ provider: "openrouter", model: "moonshot/kimi" }, providers, "openrouter")).toEqual({ provider: "openrouter", model: "moonshot/kimi" });
+    it("starts the run on the chosen model; with Automatico it sends none, and the server pins the default (B5 P6)", () => {
+        expect(arcadeRunModel(null)).toBeUndefined();
+        expect(arcadeRunModel({ provider: "openrouter", model: "moonshot/kimi" })).toEqual({ provider: "openrouter", model: "moonshot/kimi" });
     });
 });
 

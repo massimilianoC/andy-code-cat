@@ -104,3 +104,16 @@ describe("rate cards", () => {
         expect(repository.versions).toHaveLength(1);
     });
 });
+
+describe("rate cards and the retired useProviderCost option (B5 audit B4)", () => {
+    it("an active version stored with useProviderCost stays readable, and the next save drops it", async () => {
+        const { rateCards, repository } = cards();
+        const first = await rateCards.ensureSeeded();
+        repository.versions[0] = { ...first, perType: { "llm.chat": { markupPct: 0.3, useProviderCost: true } } } as never;
+        expect((await rateCards.active())?.perType).toEqual({ "llm.chat": { markupPct: 0.3, useProviderCost: true } });
+
+        const saved = await rateCards.saveNext({ usdToEurRate: 0.95 }, "admin-1");
+        expect(saved).toMatchObject({ version: 2, usdToEurRate: 0.95 });
+        expect(saved.perType).toEqual({ "llm.chat": { markupPct: 0.3 } });
+    });
+});

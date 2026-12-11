@@ -57,6 +57,7 @@ describe("LaunchWorkspacePipeline", () => {
             userId: "user-1",
             projectId: "project-1",
             intake,
+            brief: expect.stringContaining("Runner Lab"),
         });
         expect(resolvePipelineModelLock.createRun).toHaveBeenCalledWith({
             projectId: "project-1",

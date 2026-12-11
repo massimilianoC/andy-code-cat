@@ -36,6 +36,12 @@ export class LaunchGuidedProject {
         userId: string;
         projectId: string;
         intake: GuidedLaunchInput;
+        /**
+         * The brief this launch certifies, when the caller already built it (the edited one, from
+         * `briefOverride`). The moodboard then holds the same text the run certifies (B5 audit D2);
+         * without it the brief is derived from the intake.
+         */
+        brief?: string;
     }): Promise<{
         conversationId: string;
         jobId: string;
@@ -43,7 +49,7 @@ export class LaunchGuidedProject {
         suggestedNextActions: string[];
         workspace: GenerationWorkspace;
     }> {
-        const normalizedBrief = buildNormalizedBrief(input.intake);
+        const normalizedBrief = input.brief ?? buildNormalizedBrief(input.intake);
         const styleNotes = buildStyleNotes(input.intake);
 
         await this.moodboardRepository.upsert(input.projectId, input.userId, {

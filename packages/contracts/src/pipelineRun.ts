@@ -208,6 +208,15 @@ export const launchWorkspaceSchema = z.object({
 export type LaunchWorkspaceInput = z.infer<typeof launchWorkspaceSchema>;
 
 /**
+ * The longest brief text a project may hold: the edited brief a launch may certify, and the copy the
+ * launch writes into `moodboard.projectBrief`, which the Hub's Brief tab sends back on every save.
+ * One bound for both, so a brief the run accepts is never one the Hub refuses (B5 audit D1). A
+ * brief derived from an intake at every field's maximum stays under it (39,271 characters, measured by
+ * `LaunchGuidedProject.moodboard.test.ts`).
+ */
+export const CANONICAL_BRIEF_MAX_CHARS = 40_000;
+
+/**
  * I12 of the SSOT program — the request shape for
  * POST /projects/:projectId/pipeline/launch-workspace (apps/api/src/presentation/http/routes/
  * pipelineRoutes.ts). Distinct from `launchWorkspaceSchema` above (which assumes a
@@ -254,7 +263,7 @@ export const launchWorkspacePipelineSchema = z.object({
      * matches what gets sent certifies nothing. Omitted when the user did not edit, in which
      * case the server builds the brief from the intake fields as usual.
      */
-    briefOverride: z.string().trim().min(1).max(40000).optional(),
+    briefOverride: z.string().trim().min(1).max(CANONICAL_BRIEF_MAX_CHARS).optional(),
 });
 export type LaunchWorkspacePipelineInput = z.infer<typeof launchWorkspacePipelineSchema>;
 

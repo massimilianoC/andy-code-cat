@@ -402,3 +402,29 @@ describe("CostTransactionService", () => {
         });
     });
 });
+
+describe("unitRates: the rates a cost display shows come from the active rate card (B5 audit B5)", () => {
+    it("reads the active card, with the resource type's override, not the environment", async () => {
+        const { service } = createService({
+            ...LIVE_RATES,
+            textEurPer1kTokens: 0.009,
+            imageEurPerAsset: 0.3,
+            perType: { [ResourceType.LLM_BACKGROUND]: { tokenRateEurPer1k: 0.002 } },
+        });
+        await service.warmRates();
+        expect(service.unitRates(ResourceType.LLM_BACKGROUND)).toEqual({ textEurPer1kTokens: 0.002, imageEurPerAsset: 0.3, videoEurPerAsset: 0.2 });
+        expect(service.unitRates(ResourceType.LLM_CHAT)).toEqual({ textEurPer1kTokens: 0.009, imageEurPerAsset: 0.3, videoEurPerAsset: 0.2 });
+    });
+
+    it("are the rates a flat-rate call of that type is priced with", async () => {
+        const { service } = createService({ ...LIVE_RATES, perType: { [ResourceType.LLM_BACKGROUND]: { tokenRateEurPer1k: 0.002 } } });
+        await service.warmRates();
+        const priced = service.price({ userId: "u", projectId: "p", resourceType: ResourceType.LLM_BACKGROUND, units: { totalTokens: 1000 } } as never);
+        expect(priced.ratesSnapshot.textEurPer1kTokens).toBe(service.unitRates(ResourceType.LLM_BACKGROUND).textEurPer1kTokens);
+    });
+
+    it("with no card read, the environment defaults pricing also falls back to", () => {
+        const { service } = createService(null);
+        expect(service.unitRates(ResourceType.LLM_BACKGROUND)).toEqual({ textEurPer1kTokens: 0.005, imageEurPerAsset: 0.1, videoEurPerAsset: 0.2 });
+    });
+});

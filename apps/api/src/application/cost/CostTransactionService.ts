@@ -334,6 +334,17 @@ export class CostTransactionService {
         this._ratesCachedAt = 0;
     }
 
+    /**
+     * The unit rates a resource type is priced with now: the active rate card with the type's
+     * override, the environment defaults only while no card was read, as `price` uses them. What a
+     * cost display shows (B5 audit B5): never the `COST_POLICY_*` environment on its own.
+     */
+    unitRates(resourceType: string): { textEurPer1kTokens: number; imageEurPerAsset: number; videoEurPerAsset: number } {
+        this.refreshRatesIfStale();
+        const rates = resolveRates(this._cachedRates, resourceType);
+        return { textEurPer1kTokens: rates.textEurPer1kTokens, imageEurPerAsset: rates.imageEurPerAsset, videoEurPerAsset: rates.videoEurPerAsset };
+    }
+
     /** Prices a call with the current rates, without writing anything. */
     price(input: RecordCostInput): PricedCost {
         this.refreshRatesIfStale();

@@ -349,10 +349,11 @@ export function VibeCoreEntry({ token, mode, onModeChange, heroSlot, belowCompos
     const [recoveryProjectId, setRecoveryProjectId] = useState<string | null>(null);
     const [recoveryBusy, setRecoveryBusy] = useState(false);
     const [pipelineOverride, setPipelineOverride] = useState<PipelineModelOverride | null>(null);
-    // The model the whole pipeline runs on: the user's choice, or with "Automatico" the platform
-    // default the picker shows. Classification and brief must not answer on another model than the
-    // one the box names (owner, 2026-12-04: one selected model for the whole pipeline).
-    const pipelineModel = () => pipelineOverride ?? platformDefaultModel(providersCatalog, catalogActiveProvider) ?? undefined;
+    // The model the whole pipeline runs on: the user's choice, or with "Automatico" nothing — the
+    // server pins the platform default (`pinAutomaticModel`) for classification, brief and run
+    // alike, so it is the one decision (owner, 2026-12-04: one selected model for the whole
+    // pipeline; B5 audit P6). The default is computed here only for the label.
+    const pipelineModel = () => pipelineOverride ?? undefined;
     const [modelOverrideOpen, setModelOverrideOpen] = useState(false);
     const [attachmentPolicy, setAttachmentPolicy] = useState(DEFAULT_ATTACHMENT_POLICY);
     const generationMode: EntryGenerationMode = "auto";

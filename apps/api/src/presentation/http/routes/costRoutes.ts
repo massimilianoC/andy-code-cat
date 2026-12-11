@@ -221,7 +221,6 @@ export function createCostRoutes(): Router {
                     for (const pk of policyNumericKeys) {
                         if (typeof policy[pk] === "number") clean[pk] = policy[pk];
                     }
-                    if (typeof policy.useProviderCost === "boolean") clean.useProviderCost = policy.useProviderCost;
                     if (typeof policy.note === "string") clean.note = String(policy.note).slice(0, 200);
                     if (Object.keys(clean).length > 0) perType[typeKey] = clean;
                 }

@@ -472,8 +472,8 @@ branch `feat/b3-account-hub` awaiting independent review; see the Account Hub en
   the task route writes no cost; `actorUserId` and `kioskId` on every row; journal hygiene of
   [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md) §7.2 step 1 done. Old rows stay valid;
   optional backfill `apps/api/src/scripts/backfill-cost-ledger-fields.ts` (dry run by default),
-  not run anywhere. Open: `perType.useProviderCost` not honoured; the workspace-turn cap counts
-  the turn's latest journal row only.
+  not run anywhere. Open: the workspace-turn cap counts the turn's latest journal row only.
+  (`perType.useProviderCost` was retired, not implemented, on 2026-12-11, B5 audit B4.)
 - TODO (owner 2026-12-04): **KIOSK mode** — a branded Arcade for in-store or trade-fair experiences.
   Same dynamics as the Arcade (shelf, gamepad/touch runtime, leaderboard), but every game carries the
   customer's brand: characters, PNG assets, colours, template, phrases, product and character names,
