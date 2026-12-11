@@ -9,9 +9,10 @@
  *   behind is not a drift. The correction sets the cached balance only while it still holds the value
  *   measured (one conditional write) and records an audit event (old value, new value, reason,
  *   actor). It **never writes a movement**: adjustments are only for corrections an admin decides.
- * - **Reserved.** With no open action on the account, nothing can be reserved: a `reservedMicro`
- *   left above zero (a process that died between two cache writes) is reset to zero the same way,
- *   with an audit event. While actions are open the sweeper releases expired holds instead.
+ * - **Reserved.** The cached reserve must equal what the account's open actions hold (Σ hold −
+ *   released). A difference (a process that died between two cache writes, a step whose write was
+ *   ambiguous) is corrected the same way: stable on two measurements, conditional write, audit
+ *   event. The sweeper releases the holds of expired actions; this only fixes the cache.
  *
  * Run by the worker on a timer and by the operator script `scripts/reconcile-credit-cache.ts`.
  */
@@ -26,7 +27,7 @@ export interface CreditCacheAuditEntry {
 
 export interface CreditCacheReconcilerDeps {
     accounts: CreditAccountStore;
-    actions: Pick<CreditActionStore, "countOpen">;
+    actions: Pick<CreditActionStore, "sumOpenHolds">;
     ledgerBalance(accountId: string): Promise<bigint>;
     now(): Date;
     audit(entry: CreditCacheAuditEntry): Promise<void>;
@@ -47,7 +48,14 @@ export interface CreditReconcileReport {
 /** The actor of the reconciler's audit events. */
 export const CREDIT_RECONCILER_ACTOR = "system:credit-reconciler";
 
-type Measurement = { cached: bigint; ledger: bigint; reserved: bigint } | null;
+type Measurement = {
+    cached: bigint;
+    ledger: bigint;
+    balanceStable: boolean;
+    reserved: bigint;
+    openHolds: bigint;
+    reservedStable: boolean;
+} | null;
 
 export class CreditCacheReconciler {
     private readonly confirmDelayMs: number;
@@ -83,67 +91,73 @@ export class CreditCacheReconciler {
         return report;
     }
 
-    /** One account: the balance against the ledger, then a reserve left with no open action. */
+    /**
+     * One account: the cached balance against the ledger, the cached reserve against what its open
+     * actions hold. Each field is corrected only when it differs by the same amount on two
+     * measurements `confirmDelayMs` apart, the cache unchanged around each (review should-fix 2: an
+     * action ended a moment before its account was released is not a drift).
+     */
     async reconcileAccount(accountId: string): Promise<{ balance: "in-step" | "corrected" | "unconfirmed"; reserved: "in-step" | "reset" }> {
-        const balance = await this.reconcileBalance(accountId);
-        const reserved = await this.reconcileReserved(accountId);
+        const first = await this.measure(accountId);
+        if (first && first.balanceStable && first.cached === first.ledger && first.reservedStable && first.reserved === first.openHolds) {
+            return { balance: "in-step", reserved: "in-step" };
+        }
+        await this.sleep(this.confirmDelayMs);
+        const second = await this.measure(accountId);
+        const balance = await this.settleBalance(accountId, first, second);
+        const reserved = await this.settleReserved(accountId, first, second);
         return { balance, reserved };
     }
 
-    /** The cache and the ledger, read with the cache unchanged on both sides of the aggregation; null when it moved. */
+    /**
+     * The cache, the ledger and the open holds, with the cache read on both sides of the aggregations:
+     * a field that moved meanwhile is not stable and is not judged on this measurement.
+     */
     private async measure(accountId: string): Promise<Measurement> {
         const before = await this.deps.accounts.find(accountId);
         if (!before) return null;
-        const ledger = await this.deps.ledgerBalance(accountId);
+        const [ledger, openHolds] = await Promise.all([this.deps.ledgerBalance(accountId), this.deps.actions.sumOpenHolds(accountId)]);
         const after = await this.deps.accounts.find(accountId);
-        if (!after || after.balanceMicro !== before.balanceMicro) return null;
-        return { cached: after.balanceMicro, ledger, reserved: after.reservedMicro };
+        if (!after) return null;
+        return {
+            cached: after.balanceMicro,
+            ledger,
+            balanceStable: after.balanceMicro === before.balanceMicro,
+            reserved: after.reservedMicro,
+            openHolds,
+            reservedStable: after.reservedMicro === before.reservedMicro,
+        };
     }
 
-    private async reconcileBalance(accountId: string): Promise<"in-step" | "corrected" | "unconfirmed"> {
-        const first = await this.measure(accountId);
-        if (first && first.cached === first.ledger) return "in-step";
-        await this.sleep(this.confirmDelayMs);
-        const second = await this.measure(accountId);
-        if (!first || !second) return "unconfirmed";
-        if (second.cached === second.ledger) return "in-step";
+    private async settleBalance(accountId: string, first: Measurement, second: Measurement): Promise<"in-step" | "corrected" | "unconfirmed"> {
+        if (second?.balanceStable && second.cached === second.ledger) return "in-step";
+        if (!first?.balanceStable || !second?.balanceStable) return "unconfirmed";
         if (second.ledger - second.cached !== first.ledger - first.cached) return "unconfirmed";
         const corrected = await this.deps.accounts.correctBalance(accountId, second.cached, second.ledger, this.deps.now());
         if (!corrected) return "unconfirmed";
-        await this.deps.audit({
-            actorUserId: CREDIT_RECONCILER_ACTOR,
-            action: "system_corrected_credit_cache",
-            targetUserId: accountId,
-            metadata: {
-                field: "balanceMicro",
-                oldValue: second.cached.toString(),
-                newValue: second.ledger.toString(),
-                reason: "cache differed from the ledger (Σ movements − Σ charged rows) on two measurements",
-            },
-        }).catch((error: unknown) => console.error("[credit-reconciler] audit event not written", { accountId, error: error instanceof Error ? error.message : String(error) }));
+        await this.audit(accountId, "balanceMicro", second.cached, second.ledger, "cache differed from the ledger (Σ movements − Σ charged rows) on two measurements");
         console.warn("[credit-reconciler] cached balance corrected from the ledger", { accountId, oldValue: second.cached.toString(), newValue: second.ledger.toString() });
         return "corrected";
     }
 
-    private async reconcileReserved(accountId: string): Promise<"in-step" | "reset"> {
-        const state = await this.deps.accounts.find(accountId);
-        if (!state || state.reservedMicro === 0n) return "in-step";
-        if (await this.deps.actions.countOpen(accountId) > 0) return "in-step";
-        // Conditional on the value read: an action that opened since has moved it, and the reset is skipped.
-        const reset = await this.deps.accounts.correctReserved(accountId, state.reservedMicro, 0n, this.deps.now());
+    private async settleReserved(accountId: string, first: Measurement, second: Measurement): Promise<"in-step" | "reset"> {
+        if (!first?.reservedStable || !second?.reservedStable) return "in-step";
+        if (second.reserved === second.openHolds) return "in-step";
+        if (second.reserved - second.openHolds !== first.reserved - first.openHolds) return "in-step";
+        // Conditional on the value read: an action that moved it since makes the write a no-op.
+        const reset = await this.deps.accounts.correctReserved(accountId, second.reserved, second.openHolds, this.deps.now());
         if (!reset) return "in-step";
+        await this.audit(accountId, "reservedMicro", second.reserved, second.openHolds, "reserve differed from what the open actions hold (Σ hold − released) on two measurements: a process ended between two cache writes");
+        console.warn("[credit-reconciler] reserved credit set to what the open actions hold", { accountId, oldValue: second.reserved.toString(), newValue: second.openHolds.toString() });
+        return "reset";
+    }
+
+    private async audit(accountId: string, field: "balanceMicro" | "reservedMicro", oldValue: bigint, newValue: bigint, reason: string): Promise<void> {
         await this.deps.audit({
             actorUserId: CREDIT_RECONCILER_ACTOR,
             action: "system_corrected_credit_cache",
             targetUserId: accountId,
-            metadata: {
-                field: "reservedMicro",
-                oldValue: state.reservedMicro.toString(),
-                newValue: "0",
-                reason: "credit reserved with no open action (a process ended between two cache writes)",
-            },
+            metadata: { field, oldValue: oldValue.toString(), newValue: newValue.toString(), reason },
         }).catch((error: unknown) => console.error("[credit-reconciler] audit event not written", { accountId, error: error instanceof Error ? error.message : String(error) }));
-        console.warn("[credit-reconciler] reserved credit with no open action reset", { accountId, oldValue: state.reservedMicro.toString() });
-        return "reset";
     }
 }

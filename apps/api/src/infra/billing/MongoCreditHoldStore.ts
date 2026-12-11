@@ -46,7 +46,9 @@ interface CreditActionDocument {
     ref?: Record<string, string>;
 }
 
-const FREE = { $subtract: ["$balanceMicro", "$reservedMicro"] };
+/** A reserve below zero (a cache write lost) counts as zero: it never makes credit appear (review should-fix 2). */
+const RESERVED = { $max: ["$reservedMicro", 0] };
+const FREE = { $subtract: ["$balanceMicro", RESERVED] };
 
 function toAccount(doc: CreditAccountDocument): CreditAccountState {
     return {
@@ -108,7 +110,7 @@ export class MongoCreditAccountStore implements CreditAccountStore {
             { _id: accountId, $expr: { $gt: [FREE, marginMicro] } } as Document,
             [
                 { $set: { lastGrantMicro: { $min: [FREE, stepMicro] } } },
-                { $set: { reservedMicro: { $add: ["$reservedMicro", "$lastGrantMicro"] }, updatedAt: now } },
+                { $set: { reservedMicro: { $add: [RESERVED, "$lastGrantMicro"] }, updatedAt: now } },
             ],
             { returnDocument: "after", useBigInt64: true, projection: { lastGrantMicro: 1 } },
         );
@@ -241,5 +243,13 @@ export class MongoCreditActionStore implements CreditActionStore {
 
     async countOpen(accountId: string): Promise<number> {
         return (await this.col()).countDocuments({ accountId, status: "open" });
+    }
+
+    async sumOpenHolds(accountId: string): Promise<bigint> {
+        const [row] = await (await this.col()).aggregate<{ total: unknown }>([
+            { $match: { accountId, status: "open" } },
+            { $group: { _id: null, total: { $sum: { $subtract: [{ $toLong: "$holdMicro" }, { $toLong: "$releasedMicro" }] } } } },
+        ], { useBigInt64: true }).toArray();
+        return row ? toBigIntAmount(row.total as never) : 0n;
     }
 }

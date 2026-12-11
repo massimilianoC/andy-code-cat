@@ -90,4 +90,6 @@ export interface CreditActionStore {
     listExpired(now: Date, limit: number): Promise<string[]>;
     /** How many actions of the account are open. */
     countOpen(accountId: string): Promise<number>;
+    /** Σ (hold − released) of the account's open actions: what its cached reserve should be. */
+    sumOpenHolds(accountId: string): Promise<bigint>;
 }

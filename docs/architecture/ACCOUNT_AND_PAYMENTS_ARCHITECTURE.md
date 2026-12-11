@@ -541,8 +541,11 @@ One document per prepaid account: `{_id: accountId, balanceMicro, reservedMicro,
   `scripts/reconcile-credit-cache.ts`) compares each cached balance with the ledger. A difference seen
   twice, 5 s apart, with the same delta and the cache unchanged around each aggregation, is corrected
   with a conditional write (the value read) and an audit event `system_corrected_credit_cache`
-  (actor `system:credit-reconciler`, `field`, `oldValue`, `newValue`, `reason`). A `reservedMicro` left
-  by a crash is reset to 0 only when the account has no open action, the same way. **The reconciler
+  (actor `system:credit-reconciler`, `field`, `oldValue`, `newValue`, `reason`). The cached
+  `reservedMicro` is compared, the same way (stable on two measurements), with what the account's
+  open actions hold (Σ hold − released) and set to it: the moment between an action's end and its
+  account's release is not a drift. A reserve below zero counts as zero in every hold (the pipeline
+  clamps it), so a lost cache write never makes credit appear. **The reconciler
   never writes a movement**: an `adjustment` is a decision about money, the cache is not
   (`ledgerAppendOnly.test.ts` checks it statically).
 - Known windows, all bounded by one call and corrected by the reconciler: a cache write that fails

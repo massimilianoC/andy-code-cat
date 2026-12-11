@@ -33,10 +33,11 @@ export class MemoryCreditAccountStore implements CreditAccountStore {
         this.calls.push("reserve");
         const state = this.accounts.get(accountId);
         if (!state) return null;
-        const free = state.balanceMicro - state.reservedMicro;
+        const reserved = state.reservedMicro > 0n ? state.reservedMicro : 0n;
+        const free = state.balanceMicro - reserved;
         if (free <= marginMicro) return 0n;
         const grant = free < stepMicro ? free : stepMicro;
-        state.reservedMicro += grant;
+        state.reservedMicro = reserved + grant;
         state.updatedAt = now;
         return grant;
     }
@@ -154,6 +155,13 @@ export class MemoryCreditActionStore implements CreditActionStore {
     async countOpen(accountId: string): Promise<number> {
         this.calls.push("countOpen");
         return [...this.actions.values()].filter((record) => record.accountId === accountId && record.status === "open").length;
+    }
+
+    async sumOpenHolds(accountId: string): Promise<bigint> {
+        this.calls.push("sumOpenHolds");
+        return [...this.actions.values()]
+            .filter((record) => record.accountId === accountId && record.status === "open")
+            .reduce((sum, record) => sum + record.holdMicro - record.releasedMicro, 0n);
     }
 }
 

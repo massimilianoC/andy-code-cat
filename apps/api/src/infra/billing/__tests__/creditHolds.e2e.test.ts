@@ -305,4 +305,56 @@ describe("prepaid holds on mongod (C2)", () => {
         expect(await reconciler.reconcileAccount("acc-1")).toEqual({ balance: "unconfirmed", reserved: "in-step" });
         await open.close();
     });
+
+    describe("the reserve against the open holds (review should-fix 2)", () => {
+        async function reconcilerWith(sleep: () => Promise<void>, audit: CreditCacheAuditEntry[] = []) {
+            const { CreditCacheReconciler } = await import("../../../application/billing/CreditCacheReconciler");
+            return new CreditCacheReconciler({
+                accounts, actions,
+                ledgerBalance: async (accountId) => (await wallet.balance(accountId)).balance,
+                now: () => clock,
+                audit: async (entry) => { audit.push(entry); },
+                sleep,
+            });
+        }
+
+        it("leaves the moment between an action's end and its account's release alone: never below zero", async () => {
+            await topUp("acc-1", eur(2));
+            const holds = holdsWith();
+            const action = await holds.start({ accountId: "acc-1", feature: "closing" });
+            // The action document is ended; the account's release has not landed yet.
+            await actions.end(action.id, "closed", clock);
+            const reconciler = await reconcilerWith(async () => { await accounts.release("acc-1", STEP, clock); });
+            expect(await reconciler.reconcileAccount("acc-1")).toEqual({ balance: "in-step", reserved: "in-step" });
+            expect(await cache("acc-1")).toMatchObject({ reservedMicro: 0n });
+        });
+
+        it("sets a stuck reserve to what the open actions hold, not to zero, while an action is open", async () => {
+            await topUp("acc-1", eur(2));
+            const holds = holdsWith();
+            const open = await holds.start({ accountId: "acc-1", feature: "open" });
+            const db = await getDb();
+            // A step reserved whose action write never landed (an ambiguous addHold).
+            await db.collection("credit_accounts").updateOne({ _id: "acc-1" as never }, { $inc: { reservedMicro: STEP } });
+            const audit: CreditCacheAuditEntry[] = [];
+            const reconciler = await reconcilerWith(async () => undefined, audit);
+            expect(await reconciler.reconcileAccount("acc-1")).toEqual({ balance: "in-step", reserved: "reset" });
+            expect(await cache("acc-1")).toMatchObject({ reservedMicro: STEP });
+            expect(audit[0]!.metadata).toMatchObject({ field: "reservedMicro", oldValue: (STEP * 2n).toString(), newValue: STEP.toString() });
+            await open.close();
+            expect(await cache("acc-1")).toMatchObject({ reservedMicro: 0n });
+        });
+
+        it("a reserve below zero never makes credit appear: the next hold counts it as zero", async () => {
+            await topUp("acc-1", eur(0.1));
+            const holds = holdsWith();
+            await (await holds.start({ accountId: "acc-1", feature: "seed" })).close();
+            const db = await getDb();
+            await db.collection("credit_accounts").updateOne({ _id: "acc-1" as never }, { $set: { reservedMicro: -eur(5) } });
+            const action = await holds.start({ accountId: "acc-1", feature: "after" });
+            expect(action.heldMicro).toBe(eur(0.1));
+            expect(await cache("acc-1")).toMatchObject({ reservedMicro: eur(0.1) });
+            await action.close();
+        });
+    });
 });
