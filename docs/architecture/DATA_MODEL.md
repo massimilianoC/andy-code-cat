@@ -76,7 +76,7 @@ project, its `projectId`; repositories filter on both (double sandbox, `AGENTS.m
 | `email_outbox` | `MongoEmailOutboxRepository` | outgoing e-mail and its delivery log; `priorityRank` orders the queue under the daily cap | `docs/specs/PROJECT_HUB_SPEC.md` |
 | `email_daily_sends` | `MongoEmailDailySendRepository` | messages handed to the transport per Europe/Rome day, by priority (daily cap; TTL 400 days) | `docs/specs/PROJECT_HUB_SPEC.md` §6.1 |
 | `system_notifications` | `MongoSystemNotificationRepository` | in-app notifications | `docs/specs/PROJECT_HUB_SPEC.md` |
-| `notification_throttles` | `MongoNotificationThrottleRepository` | one document per throttled notice (`_id` = key, `until`), taken atomically; TTL on `until`. Today the kiosk owner's "guests refused" notice, at most one per kiosk per hour (C2) | `docs/specs/KIOSK_MODE.md` |
+| `notification_throttles` | `MongoNotificationThrottleRepository` | one document per throttled notice (`_id` = key, `until`), taken atomically; TTL on `until`. Today the kiosk owner's "guests refused" notice, at most one per kiosk and reason per hour (C2) | `docs/specs/KIOSK_MODE.md` |
 
 ## Statistics, logs and cost
 

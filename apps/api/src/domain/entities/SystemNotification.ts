@@ -16,7 +16,7 @@ export type SystemNotificationSourceEventType =
     | "background_run_done"
     | "background_run_failed"
     | "form_submission_received"
-    /** A kiosk turned guests away for a cap or for credit (C2, KioskGuestRefusalNotifier): once per kiosk per hour. */
+    /** A kiosk turned guests away for a cap or for credit (C2, KioskGuestRefusalNotifier): once per kiosk and reason per hour. */
     | "kiosk_guest_refused";
 
 export interface SystemNotification {

@@ -492,7 +492,7 @@ owner.
       `503 KIOSK_GUEST_UNAVAILABLE`, «Il servizio è momentaneamente non disponibile, riprova più
       tardi.», never that the operator ran out (`KIOSK_GUEST_QUOTA_REACHED` and
       `KIOSK_GUEST_SPEND_CAP_REACHED` are no longer sent). The owner gets the real reason as a
-      notification (`kiosk_guest_refused`), at most one per kiosk per hour (`notification_throttles`).
+      notification (`kiosk_guest_refused`), at most one per kiosk and reason per hour (`notification_throttles`).
       The in-memory rate limiters write no row.
     - **The spending caps are soft, the count is hard:** the caps are checked at each start and
       proposal, against what the ledger holds then; runs already in flight keep spending, so a month

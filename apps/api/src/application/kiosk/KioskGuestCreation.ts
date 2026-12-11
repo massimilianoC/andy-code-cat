@@ -28,7 +28,7 @@
  * - every refusal at a cap or for credit writes one zero-cost `rejected` ledger row
  *   (`meta.rejectionReason`); the guest reads only a neutral "temporarily unavailable"
  *   (`KIOSK_GUEST_UNAVAILABLE`), never that the operator ran out; the owner gets the real reason
- *   (KioskGuestRefusalNotifier, at most once per kiosk per hour);
+ *   (KioskGuestRefusalNotifier, at most once per kiosk and reason per hour);
  * - the item is placed (approval queue, or the end of a hand-picked shelf) BEFORE the run starts, on
  *   the run's own project; no room → refused, nothing started, the count given back;
  * - publish mode "approve": the run publishes nothing (publishing held); the owner's approval
@@ -136,7 +136,7 @@ export interface KioskGuestCreationDependencies {
     ownerSpendRefusal?(ownerUserId: string): Promise<SpendRefusalReason | null>;
     /** One zero-cost `rejected` ledger row (the provider gateway's `recordRejection`). */
     recordRefusal?(ctx: ProviderCallContext, reason: string): Promise<void>;
-    /** The owner learns the real reason (KioskGuestRefusalNotifier: once per kiosk per hour). */
+    /** The owner learns the real reason (KioskGuestRefusalNotifier: once per kiosk and reason per hour). */
     notifyOwner?(kiosk: Kiosk, reason: KioskGuestRefusalReason, facts?: { networkCapEur?: number }): Promise<unknown>;
     ticketKey: string;
     now?: () => Date;

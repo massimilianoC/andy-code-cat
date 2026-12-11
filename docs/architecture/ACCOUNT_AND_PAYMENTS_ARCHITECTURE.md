@@ -689,7 +689,7 @@ flat values) rather than a new `price-table` label.
   `KIOSK_GUEST_QUOTA_REACHED` and `KIOSK_GUEST_SPEND_CAP_REACHED` stay in the contracts for pages opened
   before C2 and read the same neutral text.
 - **The owner** gets the real reason through the notifications (`kiosk_guest_refused`), **at most one
-  per kiosk per hour** across the API and the worker (`notification_throttles`, one atomic upsert).
+  per kiosk and reason per hour** across the API and the worker (`notification_throttles`, one atomic upsert).
 
 ### 10.9 Configuration
 

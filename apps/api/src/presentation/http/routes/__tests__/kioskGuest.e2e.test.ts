@@ -556,10 +556,11 @@ describe("kiosk guests", () => {
             const started = await guestPost(guestApp, "/v1/kiosks/sala-giochi/guest-runs", RUN);
             expect(started.body.code).toBe("KIOSK_GUEST_UNAVAILABLE");
             expect((await kioskDoc("sala-giochi"))?.kiosk.guestUsage).toMatchObject({ creations: 3 });
-            // Every refusal at a cap writes its row; the owner's notice stays one per kiosk per hour.
+            // Every refusal at a cap writes its row; the owner's notice stays one per kiosk and reason per
+            // hour (the monthly count's notice of the test above is another reason, told on its own).
             await flushLedger();
             expect(await (await db()).collection("cost_transactions").countDocuments({ kioskId: salaId, "meta.rejectionReason": "rejected_kiosk_spend_cap" })).toBe(2);
-            expect(await (await db()).collection("system_notifications").countDocuments({ sourceEventType: "kiosk_guest_refused", projectId: salaId })).toBe(1);
+            expect(await (await db()).collection("system_notifications").countDocuments({ sourceEventType: "kiosk_guest_refused", projectId: salaId, "metadata.reason": "rejected_kiosk_spend_cap" })).toBe(1);
 
             // A row of the owner's own run inside the kiosk carries the kiosk, not `kioskGuest`: not summed.
             const { MongoCostTransactionRepository } = await import("../../../../infra/repositories/MongoCostTransactionRepository");

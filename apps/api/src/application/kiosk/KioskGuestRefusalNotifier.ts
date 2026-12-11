@@ -56,11 +56,15 @@ function reasonText(kiosk: Pick<Kiosk, "title" | "settings">, reason: KioskGuest
 export class KioskGuestRefusalNotifier {
     constructor(private readonly deps: KioskGuestRefusalNotifierDeps) { }
 
-    /** Tells the owner, unless the kiosk had a notice in the last hour. Never throws. */
+    /**
+     * Tells the owner, unless the kiosk had a notice for the same reason in the last hour: a second
+     * reason (the balance after the kiosk's cap, say) is news and is told (review should-fix 7).
+     * Never throws.
+     */
     async notify(kiosk: Pick<Kiosk, "id" | "ownerUserId" | "title" | "settings">, reason: KioskGuestRefusalReason, facts: { networkCapEur?: number } = {}): Promise<boolean> {
         try {
             const now = this.deps.now();
-            const free = await this.deps.throttle.tryAcquire(`kiosk-guest-refused:${kiosk.id}`, new Date(now.getTime() + KIOSK_GUEST_REFUSAL_NOTICE_MS), now);
+            const free = await this.deps.throttle.tryAcquire(`kiosk-guest-refused:${kiosk.id}:${reason}`, new Date(now.getTime() + KIOSK_GUEST_REFUSAL_NOTICE_MS), now);
             if (!free) return false;
             await this.deps.emit({
                 projectId: kiosk.id,
