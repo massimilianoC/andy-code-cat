@@ -104,6 +104,10 @@ all caps are `-1` (unlimited) and plan is `"unlimited"` unless overridden by the
 > Plans, their enforcement and payments are now specified in [SERVICE_PLANS_AND_PAYMENTS.md](SERVICE_PLANS_AND_PAYMENTS.md).
 > Enforcement hooks will be added in a future billing milestone.
 > The data model is intentionally forward-compatible.
+> **Re-verified 2026-12-11 (B4a, SERVICE_PLANS_AND_PAYMENTS.md §2.7 point 4):** read only by the
+> superadmin's user list, user detail, limit editor and config page; not copied at registration; checked
+> nowhere. Both admin notices now also name what does bound an account (spend mode and service credits,
+> background-run limits, per-project asset quota, kiosk caps). Stored values are kept.
 
 ### `PlatformConfig` (singleton collection `platform_config`)
 
