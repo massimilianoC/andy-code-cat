@@ -4,7 +4,7 @@ import { OwnOriginGuard, captureOwnOrigins } from "../captureNetwork";
 
 describe("captureOwnOrigins (B4b review S1)", () => {
     it("keeps an origin the operator set, in every environment", () => {
-        expect(captureOwnOrigins("https://andysite.app", "https://andysite.app", "production")).toEqual(["https://andysite.app"]);
+        expect(captureOwnOrigins("https://sites.example.test", "https://sites.example.test", "production")).toEqual(["https://sites.example.test"]);
     });
     it("drops the localhost fallback in production, so a page never reaches the API on loopback", () => {
         expect(captureOwnOrigins(undefined, "http://localhost:4000", "production")).toEqual([]);
@@ -19,7 +19,7 @@ const resolver: HostResolver = async (hostname) => {
     const table: Record<string, string[]> = {
         "api.example.test": ["10.1.2.3"], // the installation's own origin, behind split DNS
         "public.example.test": ["93.184.216.34"],
-        "internal.example.test": ["192.168.1.1"],
+        "internal.example.test": ["10.20.30.40"],
         localhost: ["127.0.0.1"],
     };
     const answer = table[hostname];
