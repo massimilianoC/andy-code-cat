@@ -14,6 +14,9 @@ import { VerifyEmail } from "../../../application/auth/VerifyEmail";
 import { RequestPasswordReset, ResendVerificationEmail } from "../../../application/auth/AccountEmailRequests";
 import { ConfirmPasswordReset } from "../../../application/auth/ConfirmPasswordReset";
 import { composeAccountEmails, composeAuthTokens, composeEmailVerificationPolicy } from "../../../composition/composeAccount";
+import { platformTermsPolicy } from "../../../application/auth/PlatformTerms";
+import { accountMailWork } from "../../../application/auth/AfterAnswer";
+import { env } from "../../../config";
 
 /**
  * Limits on the authentication routes (security review M2). Every attempt costs a bcrypt hash, so
@@ -93,7 +96,7 @@ export function createAuthRoutes(): Router {
     const tokens = composeAuthTokens();
     const accountEmails = composeAccountEmails(tokens);
 
-    const registerUser = new RegisterUser(userRepository, accountEmails);
+    const registerUser = new RegisterUser(userRepository, accountEmails, env.authBypassEmailVerification, accountMailWork, platformTermsPolicy(platformConfigRepository));
     const loginUser = new LoginUser(userRepository, projectRepository, sessionRepository, verificationPolicy);
     const refreshSession = new RefreshSession(sessionRepository, userRepository, verificationPolicy);
     const changePassword = new ChangePassword(userRepository, sessionRepository);

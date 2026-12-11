@@ -20,6 +20,8 @@ export interface CreateUserInput {
     lastName?: string;
     emailVerified: boolean;
     llmPreferences?: UserLlmPreferences;
+    /** Recorded only while acceptance is enforced (SERVICE_PLANS_AND_PAYMENTS.md §2.7). */
+    termsAcceptance?: { termsVersion: string; privacyVersion: string; acceptedAt: Date };
 }
 
 export interface UpdateUserProfileInput {

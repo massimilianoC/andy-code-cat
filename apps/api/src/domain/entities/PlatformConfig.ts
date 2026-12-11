@@ -1,4 +1,4 @@
-import type { PublishUrlMode } from "@andy-code-cat/contracts";
+import type { PlatformTermsSettings, PublishUrlMode } from "@andy-code-cat/contracts";
 import type { UserLimits } from "./User";
 
 export interface ProductPromptTemplates {
@@ -331,6 +331,11 @@ export interface PlatformConfig {
     email?: Partial<{ dailyCap: number }>;
     /** Installation-wide indexing; read through resolvePlatformSeoSettings (absent: indexing on). */
     seo?: Partial<{ indexing: boolean }>;
+    /**
+     * Platform terms acceptance at registration (SERVICE_PLANS_AND_PAYMENTS.md §2.7); read through
+     * resolvePlatformTerms (absent or incomplete: not enforced). No admin switch yet: see the spec.
+     */
+    terms?: Partial<PlatformTermsSettings>;
     /** When false, the public POST /v1/auth/register endpoint returns 403. */
     registrationOpen: boolean;
     /** When true, newly registered users must verify their email before accessing the platform. */

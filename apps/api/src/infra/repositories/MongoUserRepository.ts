@@ -19,6 +19,10 @@ interface UserDocument {
     limits?: UserLimits;
     tokensConsumedLifetime?: number;
     tokenVersion?: number;
+    termsVersion?: string;
+    termsAcceptedAt?: Date;
+    privacyVersion?: string;
+    privacyAcceptedAt?: Date;
     createdAt: Date;
 }
 
@@ -37,6 +41,8 @@ function mapDocument(doc: UserDocument): User {
         llmPreferences: doc.llmPreferences,
         tokensConsumedLifetime: doc.tokensConsumedLifetime,
         ...(typeof doc.tokenVersion === "number" ? { tokenVersion: doc.tokenVersion } : {}),
+        ...(doc.termsAcceptedAt ? { termsVersion: doc.termsVersion, termsAcceptedAt: doc.termsAcceptedAt } : {}),
+        ...(doc.privacyAcceptedAt ? { privacyVersion: doc.privacyVersion, privacyAcceptedAt: doc.privacyAcceptedAt } : {}),
         createdAt: doc.createdAt
     };
 }
@@ -64,6 +70,12 @@ export class MongoUserRepository implements UserRepository {
                 isBlocked: false,
                 roles: ["user"],
                 llmPreferences: input.llmPreferences,
+                ...(input.termsAcceptance ? {
+                    termsVersion: input.termsAcceptance.termsVersion,
+                    termsAcceptedAt: input.termsAcceptance.acceptedAt,
+                    privacyVersion: input.termsAcceptance.privacyVersion,
+                    privacyAcceptedAt: input.termsAcceptance.acceptedAt,
+                } : {}),
                 createdAt: now
             });
         } catch (error) {
