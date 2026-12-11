@@ -10,6 +10,72 @@ database.
 
 ---
 
+## 2026.12.11.2 — Service credits C2: budget and stop for prepaid accounts, neutral kiosk guest refusal
+
+> Staging was skipped for this release: the staging instance does not exist yet
+> (docs/guides/GITFLOW_RELEASE_POLICY.md, "Staging Before Production").
+
+### Budget and stop (B2 = C2)
+
+Specified in §10 of `docs/architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md`. It applies only to
+accounts whose effective spend mode is `prepaid`: an `unlimited` account makes no read or write on the
+new collections and its requests are sent exactly as before.
+
+- **Credit cache:** `credit_accounts` keeps each prepaid account's balance and what its open actions
+  hold. The ledger stays the truth: the worker reconciles the cache with it every 15 minutes, corrects
+  only a drift confirmed twice, records an audit event and never writes a credit movement.
+- **Holds per action:** every paid user action of a prepaid account holds credit before spending it
+  (`credit_actions`), a step at a time, with a lease renewed while it runs. The worker releases the
+  holds of expired leases every minute.
+- **Pre-call check and `max_tokens` clamp:** the known part of a call (prompt, image price, the
+  whole cost of a single answer or a reasoning stream) is held before the request leaves; an answer
+  is clamped to what the credit covers, and a call that cannot afford a useful answer is refused
+  (`CREDIT_INSUFFICIENT`, `CREDIT_EXHAUSTED`, `MODEL_NOT_PRICED` for an unpriced model).
+- **Mid-stream stop:** a prepaid stream stops when its hold can no longer grow. The partial is kept
+  as a failed attempt, never as the current version, and the user reads
+  `CREDIT_EXHAUSTED_DURING_ACTION`.
+- **Kiosk caps as ledger sums:** the kiosk monthly spending cap and the monthly creation count use the
+  Europe/Rome month; an optional per-network daily cap across kiosks (off by default). Each refusal
+  writes one zero-cost `rejected` ledger row on the owner, and guest rows carry a daily network key
+  (`guestIpKey`, an HMAC; the IP itself is never stored).
+
+### Behaviour change for kiosk guests
+
+This affects every kiosk, including those of unlimited owners:
+
+- When a kiosk cap (monthly spending, monthly creations) or the owner's credit refuses a guest, the guest
+  now reads a neutral answer, 503 `KIOSK_GUEST_UNAVAILABLE` («Il servizio è momentaneamente non
+  disponibile, riprova più tardi.»), instead of 429 `KIOSK_GUEST_QUOTA_REACHED` or
+  `KIOSK_GUEST_SPEND_CAP_REACHED`. The old codes stay in the contracts for pages opened before the
+  update and show the same neutral text.
+- The kiosk owner gets the real reason as a notification (`kiosk_guest_refused`), at most one per
+  kiosk and reason per hour.
+- The kiosk month now starts at 00:00 Europe/Rome on the first of the month (it was UTC).
+
+### Tests
+
+- API test servers listen on 127.0.0.1 (`loopbackListenSetup.ts`), ending the port collisions behind
+  the e2e 404 flakes.
+
+### Upgrade notes
+
+- Rebuild `api`, `worker` and `web`. No data migration.
+- **No new setting is required.** New variables, all with safe defaults; leave them unset:
+  `CREDIT_HOLD_STEP_EUR` (0.2, range 0.01–5), `CREDIT_ACTION_LEASE_MS` (120000, range
+  30000–1800000), `KIOSK_GUEST_IP_DAILY_CAP_EUR` (0 = off; a totem, a school or an office behind one
+  NAT is one network, so set a value only when the owner decides one). A value out of range stops
+  the boot.
+- New collections, created on first use by a prepaid account: `credit_accounts`, `credit_actions`.
+  With every account unlimited they stay empty.
+- New indexes, created at boot: `credit_actions_open_lease` (partial), `credit_actions_account_status`
+  and `credit_actions_closed_ttl` (30 days) on `credit_actions`; `notification_throttles_ttl` on
+  `notification_throttles`.
+- The worker starts two new timers: `credit-holds` (every minute) and `credit-cache` (every 15
+  minutes). They log only when they release a hold or correct the cache.
+- Manual reconcile, if ever needed: `node apps/api/dist/scripts/reconcile-credit-cache.js`.
+
+---
+
 ## 2026.12.11.1 — Service credits (C1 minimal): spend modes, credit grants, versioned rate card
 
 > Staging was skipped for this release: the staging instance does not exist yet
