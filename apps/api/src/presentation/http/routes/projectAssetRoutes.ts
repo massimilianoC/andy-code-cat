@@ -30,6 +30,8 @@ import { SuggestProjectImageIdea } from "../../../application/prompting/SuggestP
 import { buildImagePromptContextPacket } from "../../../application/prompting/buildImagePromptContext";
 import { AssetEnrichmentPipeline } from "../../../application/documents/enrichment/AssetEnrichmentPipeline";
 import { env } from "../../../config";
+import { CostTransactionService } from "../../../application/cost/CostTransactionService";
+import { ResourceType } from "../../../domain/entities/CostTransaction";
 import { MongoServiceApiKeyRepository } from "../../../infra/repositories/MongoServiceApiKeyRepository";
 import { RegenerateStockProjectImage } from "../../../application/use-cases/RegenerateStockProjectImage";
 import { buildStockProviderOrder, resolveMediaProviderPolicy } from "../../../application/media/mediaProviderPolicy";
@@ -417,11 +419,8 @@ export function createProjectAssetRoutes(): Router {
                                                 imageCost: 0,
                                                 videoCost: 0,
                                             },
-                                            unitRates: {
-                                                textEurPer1kTokens: env.COST_POLICY_TEXT_EUR_PER_1K_TOKENS,
-                                                imageEurPerAsset: env.COST_POLICY_IMAGE_EUR_PER_ASSET,
-                                                videoEurPerAsset: env.COST_POLICY_VIDEO_EUR_PER_ASSET,
-                                            },
+                                            // The active rate card's rates for the type enrichment is billed as (B5 audit B5).
+                                            unitRates: CostTransactionService.instance.unitRates(ResourceType.LLM_BACKGROUND),
                                         } : undefined,
                                     },
                                 ).catch(() => {});
