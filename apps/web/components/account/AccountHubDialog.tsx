@@ -110,7 +110,12 @@ export function AccountHubDialog({ token, target, onSection, onClose }: {
     const revoke = useCallback(async () => {
         try {
             if (target.userId) {
-                await revokeAccountSessions(token, target.userId);
+                const result = await revokeAccountSessions(token, target.userId);
+                // A superadmin who revokes their own account loses this session too: sign in again.
+                if (result.reauthRequired) {
+                    clearSession();
+                    window.location.href = "/login";
+                }
                 return true;
             }
             await revokeMySessions(token);

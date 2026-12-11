@@ -289,8 +289,12 @@ at `/dashboard?account=<section>[&user=<id>]` (`lib/account/accountHub.ts`); oth
 there. The dashboard's Consumi tab and brand dialog are removed; `?tab=usage` opens Costi; the KPI
 strip opens Costi. Utenti's user panel has "Apri Account Hub".
 
-**Also fixed.** `HubBriefTab` looked the style-tag catalog up by "visual" while
-`GET /v1/style-tags` keys it "TC-VISUAL": the Project Hub never offered a style tag. It reads both.
+**Found, fixed only for the account.** `HubBriefTab` looks the style-tag catalog up by "visual" while
+`GET /v1/style-tags` keys it "TC-VISUAL", so the Project Hub has never offered a style tag. The account's
+card reads the real keys (`catalogTags`). The Project Hub keeps its old behaviour (`hubCatalogTags`)
+because offering project tags would widen what reaches generation and image prompts
+(`styleContextBuilder`, `buildImagePromptContext`): **owner decision pending** (B3 review, 2026-12-11).
+The five-tag cap per category now applies in both scopes, matching `UpdateProjectMoodboard`.
 
 **Not done in AH1 (left as written above):** the e-mail change (SP1 has no user e-mail change: the
 field is read-only with a hint), 2FA (SP2, no UI promise), the nickname (AH3), Pagina e SEO and

@@ -44,7 +44,7 @@ export const updateMyAccountSchema = z.object({
 
 export type UpdateMyAccountInput = z.infer<typeof updateMyAccountSchema>;
 
-/** `POST /v1/auth/logout-all` and the superadmin's `POST /v1/admin/users/:userId/sessions/revoke`. */
+/** `POST /v1/users/me/sessions/revoke` and the superadmin's `POST /v1/admin/users/:userId/sessions/revoke`. */
 export interface SessionsRevokedDto {
     revoked: true;
     /** The caller's own tokens are among the revoked ones: sign in again. */

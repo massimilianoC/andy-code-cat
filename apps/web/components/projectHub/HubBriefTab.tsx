@@ -51,7 +51,10 @@ export const ACCOUNT_TAG_CATEGORIES: readonly TagCategory[] = [
     { key: "feature", field: "featureTags" },
 ];
 
-/** At most five tags per category on the account's card (the profile's contract). */
+/**
+ * At most five tags per category, on the account's card (the profile's contract) and on a project's
+ * moodboard (`UpdateProjectMoodboard`'s MAX_TAGS_PER_CATEGORY): a sixth would fail the whole save.
+ */
 export const ACCOUNT_TAGS_PER_CATEGORY = 5;
 
 /**
@@ -60,6 +63,15 @@ export const ACCOUNT_TAGS_PER_CATEGORY = 5;
  */
 export function catalogTags(catalog: StyleTagCatalog, key: string): StyleTagDef[] {
     return catalog[`TC-${key.toUpperCase()}`] ?? catalog[key] ?? [];
+}
+
+/**
+ * The tags a Brief tab offers. The account's card reads the catalog by its real keys. A project's Hub
+ * keeps reading it by the plain key, as it always has (so it offers none in production): offering
+ * project tags would widen what reaches generation and image prompts, an owner decision (B3 review).
+ */
+export function hubCatalogTags(catalog: StyleTagCatalog, key: string, account: boolean): StyleTagDef[] {
+    return account ? catalogTags(catalog, key) : (catalog[key] ?? []);
 }
 
 const TEXTAREA =
@@ -131,13 +143,13 @@ export function HubBriefTab(props: HubBriefTabProps) {
     const toggleTag = useCallback((field: string, tagId: string) => {
         setMoodboard((m) => {
             const current = (m[field] ?? []) as string[];
-            if (!current.includes(tagId) && account && current.length >= ACCOUNT_TAGS_PER_CATEGORY) return m;
+            if (!current.includes(tagId) && current.length >= ACCOUNT_TAGS_PER_CATEGORY) return m;
             const next = current.includes(tagId) ? current.filter((id) => id !== tagId) : [...current, tagId];
             return { ...m, [field]: next };
         });
         setDirty(true);
         setMessage(null);
-    }, [account]);
+    }, []);
 
     const save = async (): Promise<boolean> => {
         setSaving(true);
@@ -244,11 +256,11 @@ export function HubBriefTab(props: HubBriefTabProps) {
 
             <HubCard id="hub-brief-tags" title={t("hub.brief.tagsTitle")} description={t(account ? "accountHub.brief.tagsHint" : "hub.brief.tagsHint")} icon={<Palette className="w-4 h-4" />}>
             <div className="space-y-4">
-                {categories.every(({ key }) => catalogTags(catalog, key).length === 0) ? (
+                {categories.every(({ key }) => hubCatalogTags(catalog, key, account).length === 0) ? (
                     <p className="text-sm text-muted-foreground">{t("hub.brief.noTags")}</p>
                 ) : null}
                 {categories.map(({ key, field }) => {
-                    const catTags = catalogTags(catalog, key);
+                    const catTags = hubCatalogTags(catalog, key, account);
                     if (catTags.length === 0) return null;
                     const selected = (moodboard[field] ?? []) as string[];
                     return (
