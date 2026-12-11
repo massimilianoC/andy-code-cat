@@ -48,10 +48,17 @@ export class LaunchWorkspacePipeline {
         suggestedNextActions: string[];
         workspace: GenerationWorkspace;
     }> {
+        // The wizard lets the user edit the brief before launching. When they did, THAT text is
+        // what the workspace will send, so it is what the run has to certify — re-deriving the
+        // brief from the intake here would freeze a hash for text nobody ever sends. Built once:
+        // the moodboard copy written by the launch is the same text (B5 audit D2).
+        const brief = buildCanonicalGenerationBrief(input.intake, input.intake.briefOverride);
+
         const launched = await this.launchGuidedProject.execute({
             userId: input.userId,
             projectId: input.projectId,
             intake: input.intake,
+            brief: brief.content,
         });
 
         const run = await this.resolvePipelineModelLock.createRun({
@@ -88,10 +95,6 @@ export class LaunchWorkspacePipeline {
             },
         });
 
-        // The wizard lets the user edit the brief before launching. When they did, THAT text is
-        // what the workspace will send, so it is what the run has to certify — re-deriving the
-        // brief from the intake here would freeze a hash for text nobody ever sends.
-        const brief = buildCanonicalGenerationBrief(input.intake, input.intake.briefOverride);
         const finalRun = await this.pipelineRunRepository.attachCanonicalBrief(run.id, brief);
 
         tracePipeline({

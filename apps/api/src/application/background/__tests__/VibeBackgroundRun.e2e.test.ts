@@ -633,7 +633,7 @@ describe("background run — the Vibe flow carried by the worker", () => {
             const caffe = await request(app).post("/v1/projects").set("Authorization", auth()).send({ name: "Caffè Solidale" });
             const caffeId = caffe.body.project.id as string;
             // A guide made with Vibe: its moodboard holds the structured brief of its own site, as the
-            // Vibe flow writes it (longer than the Hub's 500-character field, so stored directly).
+            // Vibe flow writes it (stored directly, as the launch writes it).
             const brief = buildCanonicalGenerationBrief({
                 businessName: "Caffè Solidale",
                 presetId: "landing",
