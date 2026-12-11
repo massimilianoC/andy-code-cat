@@ -25,9 +25,16 @@ if [ "$(id -u)" = "0" ]; then
         *) data_dir="$(pwd)/$data_dir" ;;
     esac
     for sub in $STORAGE_DIRS; do
-        mkdir -p "$data_dir/$sub"
+        # A folder that cannot be created or re-owned (a dangling link, NFS root_squash, a file removed
+        # while api and worker start together) is reported, never a reason to keep the container down:
+        # the API then reports its own write errors (B4b review N2).
+        if ! mkdir -p "$data_dir/$sub"; then
+            echo "[entrypoint] warning: cannot create $data_dir/$sub" >&2
+            continue
+        fi
         # -xdev: stay on that file system. chown -h: a symlink is re-owned itself, never its target.
-        find "$data_dir/$sub" -xdev \( ! -user "$APP_USER" -o ! -group "$APP_USER" \) -exec chown -h "$APP_USER:$APP_USER" {} +
+        find "$data_dir/$sub" -xdev \( ! -user "$APP_USER" -o ! -group "$APP_USER" \) -exec chown -h "$APP_USER:$APP_USER" {} + \
+            || echo "[entrypoint] warning: some files in $data_dir/$sub could not be given to $APP_USER" >&2
     done
     export HOME=/home/node
     exec su-exec "$APP_USER:$APP_USER" "$@"

@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { PUBLIC_WEB_POLICY, UrlGuard, type HostResolver } from "../../../domain/webReference/urlGuard";
-import { OwnOriginGuard } from "../captureNetwork";
+import { OwnOriginGuard, captureOwnOrigins } from "../captureNetwork";
+
+describe("captureOwnOrigins (B4b review S1)", () => {
+    it("keeps an origin the operator set, in every environment", () => {
+        expect(captureOwnOrigins("https://andysite.app", "https://andysite.app", "production")).toEqual(["https://andysite.app"]);
+    });
+    it("drops the localhost fallback in production, so a page never reaches the API on loopback", () => {
+        expect(captureOwnOrigins(undefined, "http://localhost:4000", "production")).toEqual([]);
+        expect(captureOwnOrigins("  ", "http://localhost:4000", "production")).toEqual([]);
+    });
+    it("keeps the fallback outside production, for local captures", () => {
+        expect(captureOwnOrigins(undefined, "http://localhost:4000", "development")).toEqual(["http://localhost:4000"]);
+    });
+});
 
 const resolver: HostResolver = async (hostname) => {
     const table: Record<string, string[]> = {

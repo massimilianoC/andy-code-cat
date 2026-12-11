@@ -87,11 +87,23 @@ export class OwnOriginGuard implements HostGuard {
     }
 }
 
+/**
+ * The own origins a capture may load besides the public web. In production only an origin the
+ * operator set explicitly: with PUBLIC_API_BASE_URL unset, config falls back to
+ * http://localhost:<port>, and allowing that would let a generated page reach the API on loopback,
+ * around nginx (B4b review S1). Outside production the fallback is kept, for local captures.
+ */
+export function captureOwnOrigins(explicit: string | undefined, resolved: string, nodeEnv: string): string[] {
+    if (explicit?.trim()) return [resolved];
+    return nodeEnv === "production" ? [] : [resolved];
+}
+
 /** The production guard of page capture: public web, plus the API's own public origin. */
 export async function defaultCaptureGuard(): Promise<HostGuard> {
     // Loaded here, not at module load: importing the capture service must not parse the environment.
     const { env } = await import("../../config");
-    return new OwnOriginGuard(new UrlGuard(dnsHostResolver, PUBLIC_WEB_POLICY), dnsHostResolver, [env.PUBLIC_API_BASE_URL]);
+    const origins = captureOwnOrigins(process.env.PUBLIC_API_BASE_URL, env.PUBLIC_API_BASE_URL, env.NODE_ENV);
+    return new OwnOriginGuard(new UrlGuard(dnsHostResolver, PUBLIC_WEB_POLICY), dnsHostResolver, origins);
 }
 
 /** First layer, on every request of a capture page. The proxy enforces the same verdicts again. */

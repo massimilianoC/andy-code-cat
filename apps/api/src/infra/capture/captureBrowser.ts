@@ -57,7 +57,9 @@ export function resetCaptureSandboxProbe(): void {
 /** Chromium exited because it could not build its sandbox (namespaces refused, setuid helper failed). */
 export function isSandboxLaunchFailure(error: unknown): boolean {
     const message = error instanceof Error ? error.message : String(error);
-    return /sandbox|namespace|zygote/i.test(message);
+    // Chromium's own sandbox messages only: "zygote" alone also appears in unrelated launch failures
+    // (out of memory, a missing library), which must not switch the sandbox off (B4b review N1).
+    return /no usable sandbox|setuid sandbox|suid sandbox|move to new (user |pid )?namespace|unshare.*(operation not permitted|EPERM)|credentials\.cc.*operation not permitted/i.test(message);
 }
 
 function currentUid(): number | undefined {

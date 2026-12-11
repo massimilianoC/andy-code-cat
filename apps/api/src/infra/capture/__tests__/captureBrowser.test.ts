@@ -58,6 +58,12 @@ describe("launchCaptureBrowser", () => {
         expect(messages).toHaveLength(1);
     });
 
+    it("a zygote crash without a sandbox message is not taken for a missing sandbox (review N1)", async () => {
+        const launch = vi.fn().mockRejectedValue(new Error("Failed to launch the browser process!\n[1:1:ERROR:zygote_host_impl_linux.cc(273)] Failed to adjust OOM score of renderer"));
+        await expect(launchCaptureBrowser([], { launch, uid: () => 1000, nodeEnv: "production", log })).rejects.toThrow(/OOM/);
+        expect(launch).toHaveBeenCalledTimes(1);
+    });
+
     it("a launch failure unrelated to the sandbox is thrown, never retried unsandboxed", async () => {
         const launch = vi.fn().mockRejectedValue(new Error("Browser was not found at the configured executablePath"));
         await expect(launchCaptureBrowser([], { launch, uid: () => 1000, nodeEnv: "production", log })).rejects.toThrow(/not found/);
