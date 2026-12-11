@@ -249,6 +249,34 @@ describe("VibeCore Routes — POST /v1/vibecore/classify", () => {
         expect(res.status).toBe(200);
     });
 
+    // ─── "Automatico": the server pins the model (B5 audit P6) ─────────────────
+
+    it("a request with no model runs on the platform default, pinned by the server; a named one is kept", async () => {
+        const { composeGetLlmCatalog } = await import("../../../../composition/composeGenerationEngine");
+        const { resolvePlatformDefault } = await import("../../../../application/llm/catalogModels");
+        const { getDb } = await import("../../../../infra/db/mongo");
+        const catalog = await composeGetLlmCatalog().execute();
+        const expected = resolvePlatformDefault(catalog.providers, catalog.activeProvider);
+        expect(expected).toBeDefined();
+        const token = signToken(userId);
+
+        const classified = await request(app)
+            .post("/v1/vibecore/classify")
+            .set("Authorization", `Bearer ${token}`)
+            .send({ prompt: "automatico: una landing per una pasticceria" });
+        expect(classified.status).toBe(200);
+        const intake = await (await getDb()).collection("vibe_intakes").findOne({ prompt: "automatico: una landing per una pasticceria" });
+        expect(intake).toMatchObject({ requestedProvider: expected!.provider, requestedModel: expected!.model });
+
+        const named = await request(app)
+            .post("/v1/vibecore/classify")
+            .set("Authorization", `Bearer ${token}`)
+            .send({ prompt: "scelto: una landing per una gelateria", provider: "openrouter", model: "moonshot/kimi" });
+        expect(named.status).toBe(200);
+        const namedIntake = await (await getDb()).collection("vibe_intakes").findOne({ prompt: "scelto: una landing per una gelateria" });
+        expect(namedIntake).toMatchObject({ requestedProvider: "openrouter", requestedModel: "moonshot/kimi" });
+    });
+
     // ─── Blocked user ─────────────────────────────────────────────────────────
 
     it("403 when user is blocked", async () => {

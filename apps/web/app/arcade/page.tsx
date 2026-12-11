@@ -535,7 +535,7 @@ function ArcadePageContent() {
     const proposeGame = useCallback(async (values: Record<string, string>, seed: string): Promise<{ title: string; story: string } | null> => {
         if (!token) return null;
         try {
-            const model = arcadeRunModel(modelChoice, providers, activeProvider);
+            const model = arcadeRunModel(modelChoice);
             const result = await prefillGuidedDraft(token, {
                 prompt: composerProposalPrompt(generator, values, seed, lang),
                 projectId: proposalProjectRef.current ?? undefined,
@@ -562,13 +562,13 @@ function ArcadePageContent() {
         } catch {
             return null;
         }
-    }, [token, modelChoice, providers, activeProvider, lang, guideId, generator]);
+    }, [token, modelChoice, lang, guideId, generator]);
 
     const startArcadeRun = useCallback(async (prompt: string, projectId?: string, presetId?: string): Promise<boolean> => {
         if (!token || creating) return false;
         setCreating(true);
         try {
-            const model = arcadeRunModel(modelChoice, providers, activeProvider);
+            const model = arcadeRunModel(modelChoice);
             // The proposal's draft got the guide chosen then; "Nessuna" chosen since clears it (the
             // run only sets a guide, it never removes one).
             if (projectId && !guideId && proposalGuideRef.current) await updateProject(token, projectId, { parentProjectId: null });
@@ -591,7 +591,7 @@ function ArcadePageContent() {
         } finally {
             setCreating(false);
         }
-    }, [token, creating, lang, t, loadLibrary, modelChoice, providers, activeProvider, guideId, runKioskId]);
+    }, [token, creating, lang, t, loadLibrary, modelChoice, guideId, runKioskId]);
 
     // With Andy's proposal in the brief, the run gets that title and story as the player's idea (the
     // surprise line would ask it to invent new ones) and the project the proposal was billed to.

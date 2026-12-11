@@ -184,3 +184,21 @@ export function resolvePlatformDefault(
     }
     return undefined;
 }
+
+/**
+ * "Automatico": a request that names no model is pinned to the platform default — the model the
+ * pickers name — and every later step runs on it (owner, 2026-12-04: one selected model for the
+ * whole pipeline). This is the one place the choice is made for an "Automatico" request: the web
+ * sends no model and shows the same default only as a label (B5 audit P6). A request that names a
+ * provider or a model is returned untouched; with no default in the catalog the request stays as
+ * it came, and each step cascades on its own settings as before.
+ */
+export async function pinAutomaticModel<T extends { provider?: string; model?: string }>(
+    input: T,
+    catalog: { execute(): Promise<{ providers: LlmProviderCatalog[]; activeProvider: string }> },
+): Promise<T> {
+    if (input.provider || input.model) return input;
+    const { providers, activeProvider } = await catalog.execute();
+    const pinned = resolvePlatformDefault(providers, activeProvider);
+    return pinned ? { ...input, provider: pinned.provider, model: pinned.model } : input;
+}

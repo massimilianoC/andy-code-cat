@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LlmProviderCatalog } from "../../../domain/entities/LlmCatalog";
-import { dedupeModelsById, resolveComposerCascade, resolvePlatformDefault } from "../catalogModels";
+import { dedupeModelsById, pinAutomaticModel, resolveComposerCascade, resolvePlatformDefault } from "../catalogModels";
 
 /**
  * Characterization tests for the composer cascade extracted out of ResolvePromptExecution.
@@ -298,5 +298,29 @@ describe("resolvePlatformDefault", () => {
         expect(resolvePlatformDefault([onlyQualityCheck], "openrouter"))
             .toEqual({ provider: "openrouter", model: "google/gemini-2.5-pro" });
         expect(resolvePlatformDefault([provider({ provider: "openrouter" })], "openrouter")).toBeUndefined();
+    });
+});
+
+describe("pinAutomaticModel (\"Automatico\": the server's pin, B5 audit P6)", () => {
+    const openrouter = provider({
+        provider: "openrouter",
+        models: [model({ id: "google/gemini-3.8-flash", provider: "openrouter", isDefault: true })],
+    });
+    const catalog = (providers: LlmProviderCatalog[]) => ({ execute: async () => ({ providers, activeProvider: "openrouter" }) });
+
+    it("pins a request that names no model to the platform default the pickers show", async () => {
+        await expect(pinAutomaticModel({ prompt: "x" }, catalog([openrouter])))
+            .resolves.toEqual({ prompt: "x", provider: "openrouter", model: "google/gemini-3.8-flash" });
+    });
+
+    it("leaves a named model alone, without reading the catalog", async () => {
+        const unread = { execute: async () => { throw new Error("catalog read"); } };
+        await expect(pinAutomaticModel({ provider: "openrouter", model: "moonshot/kimi" }, unread))
+            .resolves.toEqual({ provider: "openrouter", model: "moonshot/kimi" });
+    });
+
+    it("with no default in the catalog, leaves the request as it came", async () => {
+        await expect(pinAutomaticModel({ prompt: "x" }, catalog([provider({ provider: "openrouter" })])))
+            .resolves.toEqual({ prompt: "x" });
     });
 });

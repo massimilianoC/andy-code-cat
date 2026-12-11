@@ -75,7 +75,8 @@ export function buildArcadeGamePrompt(recipe: ArcadeRecipe, options: { surprise?
 /**
  * The model wheel of the new-game screen: "Automatico" first (the platform default, named, the
  * same one the Vibe home shows), then every active model of every active provider. The run is
- * started with the chosen model for the whole pipeline, exactly as the Vibe home does.
+ * started with the chosen model for the whole pipeline, exactly as the Vibe home does; with
+ * Automatico it is started with none and the server pins the named default.
  */
 export interface ArcadeModelOption {
     /** null = Automatico (the platform default). */
@@ -102,9 +103,12 @@ export function arcadeModelOptions(providers: readonly LlmProviderCatalogDto[], 
     return options;
 }
 
-/** The model a run starts with: the choice, or with Automatico the default the wheel names. */
-export function arcadeRunModel(choice: ModelRef | null, providers: readonly LlmProviderCatalogDto[], activeProvider?: string): ModelRef | undefined {
-    return choice ?? platformDefaultModel(providers, activeProvider) ?? undefined;
+/**
+ * The model a run (or a proposal) is sent with: the choice, or with Automatico none — the server
+ * pins the default the wheel names (`pinAutomaticModel`), so the web never decides it (B5 audit P6).
+ */
+export function arcadeRunModel(choice: ModelRef | null): ModelRef | undefined {
+    return choice ?? undefined;
 }
 
 export const ARCADE_MODEL_KEY = "andy-arcade-model";
