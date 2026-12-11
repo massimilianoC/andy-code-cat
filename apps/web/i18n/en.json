@@ -7,13 +7,6 @@
     "login": "Sign in",
     "register": "Get started"
   },
-  "home": {
-    "sub": "Build extraordinary websites with AI.",
-    "cta": {
-      "login": "Sign in",
-      "register": "Get started"
-    }
-  },
   "login": {
     "title": "Sign in",
     "description": "Enter your email and password to access your account.",

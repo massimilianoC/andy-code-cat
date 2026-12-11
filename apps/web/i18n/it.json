@@ -7,13 +7,6 @@
     "login": "Accedi",
     "register": "Crea account"
   },
-  "home": {
-    "sub": "Crea siti straordinari con l'intelligenza artificiale.",
-    "cta": {
-      "login": "Accedi",
-      "register": "Inizia ora"
-    }
-  },
   "login": {
     "title": "Accedi",
     "description": "Inserisci email e password per accedere al tuo account.",
