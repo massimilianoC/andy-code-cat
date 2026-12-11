@@ -21,7 +21,7 @@
  *   Europe/Rome month. It is checked at start, so runs already in flight may overshoot it; the
  *   monthly count is the hard limit;
  * - the daily spending cap of one guest network across kiosks (C2, §10.8): the ledger rows carrying
- *   its salted hash since 00:00 Europe/Rome;
+ *   its day key (kioskGuestNetworkKey) since 00:00 Europe/Rome;
  * - the monthly count of guest creations, reserved atomically on the kiosk and given back when the
  *   start is refused;
  * - the kiosk owner's prepaid credit, before a run is queued (the spend gate);
@@ -72,9 +72,23 @@ import {
 import { isSpendRefusal, type SpendRefusalReason } from "../billing/SpendGate";
 import type { ProviderCallContext } from "../billing/ProviderGateway";
 import { ResourceType } from "../../domain/entities/CostTransaction";
-import { dayStartOf, periodOf, periodRange } from "../cost/statements/costStatementPeriod";
-import { hashSubmitterIp } from "../forms/SubmitPublishedForm";
+import { dayStartOf, localDay, periodOf, periodRange } from "../cost/statements/costStatementPeriod";
+import { createHmac } from "node:crypto";
 import type { KioskGuestRefusalReason } from "./KioskGuestRefusalNotifier";
+
+/** The label the guest network key is derived under: never the form-submission hash (review should-fix 8). */
+const KIOSK_GUEST_KEY_LABEL = "kiosk-guest";
+
+/**
+ * A guest network's opaque key on the ledger: HMAC-SHA256 under a key derived from the IP salt for
+ * kiosk guests only, over the Rome day and the network. The same network on another day, or in a
+ * form submission, gives an unrelated key, so rows cannot be linked across days or features; within
+ * one day every row of the network carries the same key, which is what the daily cap sums.
+ */
+export function kioskGuestNetworkKey(salt: string, network: string, now: Date): string {
+    const key = createHmac("sha256", salt).update(KIOSK_GUEST_KEY_LABEL, "utf8").digest();
+    return createHmac("sha256", key).update(`${localDay(now)}|${network}`, "utf8").digest("hex");
+}
 
 /** The prefix every guest draft carries, as the Vibe prefill names its drafts (never offered as a guide). */
 export const KIOSK_GUEST_DRAFT_PREFIX = "Vibe draft — ";
@@ -209,9 +223,9 @@ export class KioskGuestCreation {
         return kiosk;
     }
 
-    /** The guest network's opaque key (salted hash), when the route named the network and a salt is set. */
-    private guestIpKey(network: string | undefined): string | undefined {
-        return network && this.deps.ipHashSalt ? hashSubmitterIp(this.deps.ipHashSalt, network) : undefined;
+    /** The guest network's opaque key of the Rome day of `now`, when the route named the network and a salt is set. */
+    private guestIpKey(network: string | undefined, now: Date): string | undefined {
+        return network && this.deps.ipHashSalt ? kioskGuestNetworkKey(this.deps.ipHashSalt, network, now) : undefined;
     }
 
     /**
@@ -283,7 +297,7 @@ export class KioskGuestCreation {
         }
         const now = this.now();
         await this.sweepDrafts(kiosk);
-        const guestIpKey = this.guestIpKey(input.network);
+        const guestIpKey = this.guestIpKey(input.network, now);
         await this.assertSpendCaps(kiosk, now, "proposal", guestIpKey);
 
         const generator = kioskGenerator(kiosk);
@@ -369,7 +383,7 @@ export class KioskGuestCreation {
         const ticketed = input.proposalTicket ? readKioskGuestTicket(this.deps.ticketKey, input.proposalTicket, "proposal", kiosk.id, now) : null;
         if (input.proposalTicket && !ticketed) throw refusal(400, "KIOSK_GUEST_TICKET_INVALID", "This proposal has expired");
         await this.sweepDrafts(kiosk);
-        const guestIpKey = this.guestIpKey(input.network);
+        const guestIpKey = this.guestIpKey(input.network, now);
         await this.assertSpendCaps(kiosk, now, "run", guestIpKey);
         // The owner's credit before anything is queued: the run's calls would be refused in the worker.
         const ownerRefusal = await this.deps.ownerSpendRefusal?.(kiosk.ownerUserId);

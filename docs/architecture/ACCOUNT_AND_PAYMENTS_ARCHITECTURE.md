@@ -673,9 +673,13 @@ flat values) rather than a new `price-table` label.
 - **Per-network daily cap** (`KIOSK_GUEST_IP_DAILY_CAP_EUR`, **default 0 = off**: a totem, a school or
   an office behind one NAT is one network, so the installation sets a value only when the owner decides
   one; TODO, the owner's direction: an installation default overridable per kiosk): Σ of the guest
-  rows carrying the network's `guestIpKey` since 00:00 Europe/Rome, across kiosks. `guestIpKey` is the
-  salted hash (the form-submit salt) of the network as the rate limiter groups it (IPv6 by /56), set on
-  every row of a guest's proposal and run; the IP itself is never stored. No cache on these sums.
+  rows carrying the network's `guestIpKey` since 00:00 Europe/Rome, across kiosks. `guestIpKey` is a
+  day key: HMAC-SHA256, under a key derived from the IP salt with the label `kiosk-guest`, of the Rome
+  day and the network as the rate limiter groups it (IPv6 by /56). It is set on every row of a guest's
+  proposal and run, taken when the proposal or run starts; the IP itself is never stored. The same
+  network gives an unrelated key on another day and in a form submission, so rows cannot be linked
+  across days or with the form hashes (review should-fix 8); a run that crosses midnight keeps the key
+  of the day it started. No cache on these sums.
 - **Monthly creations** stay the atomic counter on the kiosk (a count, not money).
 - **The owner's credit** is checked before a guest run is queued (the gate), and the proposal's calls
   hold it like any other action.

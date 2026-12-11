@@ -479,8 +479,8 @@ owner.
       the **per-network daily cap** (C2, `KIOSK_GUEST_IP_DAILY_CAP_EUR`, default 0 = off, since a
       totem or a school behind one NAT is one network; TODO: a per-kiosk override of the installation
       value):
-      the guest rows carrying the network's `guestIpKey` (salted hash of the network as the rate
-      limiter groups it, never the IP) since 00:00 Europe/Rome, across kiosks; the owner's prepaid
+      the guest rows carrying the network's `guestIpKey` (a day key: HMAC of the Rome day and the
+      network as the rate limiter groups it, under a key derived for kiosk guests; never the IP) since 00:00 Europe/Rome, across kiosks; the owner's prepaid
       credit before a run is queued; the monthly count reserved atomically on the kiosk
       (`kiosk.guestUsage {month, creations}`, Rome month, one conditional update) and given back
       when the start is refused. A 429 from the run start (the owner's runs in flight) reads
