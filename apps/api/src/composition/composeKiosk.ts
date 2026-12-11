@@ -28,6 +28,12 @@ import { MongoProjectPresetRepository } from "../infra/repositories/MongoProject
 import { MongoProjectRepository } from "../infra/repositories/MongoProjectRepository";
 import { MongoSiteDeploymentRepository } from "../infra/repositories/MongoSiteDeploymentRepository";
 import { MongoUserRepository } from "../infra/repositories/MongoUserRepository";
+import { MongoNotificationThrottleRepository } from "../infra/repositories/MongoNotificationThrottleRepository";
+import { KioskGuestRefusalNotifier } from "../application/kiosk/KioskGuestRefusalNotifier";
+import { SystemNotifier } from "../application/services/SystemNotifier";
+import { spendControl } from "../application/billing/SpendControl";
+import { providerGateway } from "../application/billing/ProviderGateway";
+import { resolveFormIpHashSalt } from "../application/forms/SubmitPublishedForm";
 import { composeBackgroundRunStart } from "./composeBackgroundRunStart";
 import { composeDeleteProject } from "./composeDeletion";
 import { composeGetLlmCatalog } from "./composeGenerationEngine";
@@ -111,6 +117,11 @@ export function composeKioskGuestCreation(options: { read?: ReadPublicKiosk; sta
     const costs = new MongoCostTransactionRepository();
     const prefill = composeVibePrefillStage(composeGetLlmCatalog());
     const drafts = composeKioskGuestDraftStore();
+    const refusalNotifier = new KioskGuestRefusalNotifier({
+        throttle: new MongoNotificationThrottleRepository(),
+        emit: (input) => SystemNotifier.instance.emitAsync(input),
+        now: () => new Date(),
+    });
 
     return new KioskGuestCreation({
         read: options.read ?? composeReadPublicKiosk(),
@@ -138,6 +149,17 @@ export function composeKioskGuestCreation(options: { read?: ReadPublicKiosk; sta
         },
         // Only the guests' rows: the owner's own runs inside the kiosk are not the guests' budget.
         spentSince: (kioskId, since) => costs.sumCost({ kioskId, kioskGuest: true, since }),
+        // One guest network across every kiosk, per Europe/Rome day (C2, §10.8).
+        spentByNetworkSince: (guestIpKey, since) => costs.sumCost({ guestIpKey, kioskGuest: true, since }),
+        networkDailyCapEur: env.KIOSK_GUEST_IP_DAILY_CAP_EUR,
+        ipHashSalt: resolveFormIpHashSalt(env),
+        // The spend gate with its balance read (prepaid only): an owner without credit queues no guest run.
+        ownerSpendRefusal: async (ownerUserId) => {
+            const admission = await spendControl().gate.admit(ownerUserId).catch(() => ({ admitted: false as const, reason: "rejected_check_failed" as const }));
+            return admission.admitted ? null : admission.reason;
+        },
+        recordRefusal: (ctx, reason) => providerGateway().recordRejection(ctx, reason),
+        notifyOwner: (kiosk, reason, facts) => refusalNotifier.notify(kiosk, reason, facts),
         ticketKey: resolveKioskTicketKey(env),
     });
 }

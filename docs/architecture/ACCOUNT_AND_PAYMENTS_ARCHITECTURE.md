@@ -1,8 +1,10 @@
 # Account, Cost and Payments: Module Architecture
 
 **Status:** Planned (2026-12-09, revised): **local first**. C0 built (2026-12-10); **C1 minimal built**
-(beta-hardening B1, 2026-12-10, §9: rate card, spend modes, wallet, gate). C1's remaining parts, C2–C5
-not built.
+(beta-hardening B1, 2026-12-10, §9: rate card, spend modes, wallet, gate); **C2 budget and stop built**
+(beta-hardening B2, 2026-12-11, §10: holds with reservation, live meter and stop, clamp, kiosk caps as
+ledger sums), on branch `feat/b2-budgets-holds` awaiting independent review. C1's remaining parts and
+C3–C5 not built.
 **Risk tier:** critical (money, credit enforcement, provider calls).
 **Owner direction (2026-12-09):**
 - **Andy is fully independent.** Its credits and costs module lives in Andy's own account manager, with
@@ -235,7 +237,7 @@ web/
 |---|---|---|
 | **C0 Ledger completeness** (done 2026-12-10, except the two items below) | `ProviderGateway`, one row per attempt with outcome, ids chosen by Andy, awaited write + outbox + reconciler, usage requested explicitly (OpenRouter `usage: {include: true}`), one token counter, Europe/Rome month, CI egress test, append-only test | — |
 | **C1 Money module** (minimal part built 2026-12-10, §9; ECB FX, lots, one formatter, audience prop remain) | integers, versioned rate card with ECB FX, spend modes, wallet lots (paid-credit validity as an installation parameter, default 100 years; grants keep their own short expiry), one formatter, audience prop on the cost views, one rate editor | C0 |
-| **C2 Budget and stop** | actions, local budget source, live meter, pre-call check, stop with draft, estimate as warning, guest caps per kiosk and IP, persisted sessions for runs | C0, C1 |
+| **C2 Budget and stop** (built 2026-12-11, §10; persisted sessions for runs remain) | actions, local budget source, live meter, pre-call check, stop with draft, estimate as warning, guest caps per kiosk and IP, persisted sessions for runs | C0, C1 |
 | **C3 Store connector** | WooCommerce + its plugins + TassoPay take the payment (the only payment path of the open-source app; no refunds, subscriptions or auto-recharge are built): prepare-purchase link, signed `order.paid` / `order.refunded` receiver, pack-table check, wallet lots; later redeem codes, trial requests and entitlement grants (registry of paid entitlements, [SITE_ADDRESS_TIERS.md](../specs/SITE_ADDRESS_TIERS.md) §4b); Account Hub "Piano e crediti"; test store for the beta | C2, AH1, store plugin v0, the staging stack |
 | **C4 Statements** | frozen customer and internal variants | C1 |
 | **C5 Invoices** | none in Andy: the store's e-invoice plugin (or by hand for now) | — |
@@ -252,8 +254,13 @@ integer money, the rate card (`rate_card_versions`, version 1 seeded from the ol
 with kill switch, the wallet (`credit_movements`), `rateCardVersion` / `creditsMicro` / `charge` on
 every new ledger row, the gate in the gateway, the superadmin "Crediti" tab and the customer's
 "Crediti di servizio". Not built from C1: ECB FX per period, lots with expiry enforcement, one
-formatter for every cost view, the audience prop. Next: B2 (C2's budgets with reservation, pre-call
-check, live meter, guest caps).
+formatter for every cost view, the audience prop.
+
+C2 status (2026-12-11): built as specified in §10 (branch `feat/b2-budgets-holds`): the prepaid cache
+(`credit_accounts`) with its reconciler, actions with holds and leases (`credit_actions`), the hold that
+grows while a stream is metered, the pre-call check on known cost, the `max_tokens` clamp, the stop that
+keeps the partial, and the kiosk caps as ledger sums in the Rome window with a neutral answer to guests.
+R1 (Rome month for kiosks) is closed. Not built from C2: persisted sessions for runs. Next: B3.
 
 C0–C2 are useful with no payments at all: correct costs, a live cost on screen, clean stops for kiosk
 and run caps, and the €1 demo as a `prepaid` grant set by the superadmin.
@@ -512,3 +519,210 @@ Evidence: unit tests for Money, rate-card selection, spend modes (cache, kill sw
 (balance, idempotency, cancel/restore chains), the gate (refusals, no provider call, zero-cost rows) and the who-pays
 flags; the architecture tests for paid egress and append-only (extended to `credit_movements` and
 `rate_card_versions`).
+
+## 10. C2 budget and stop (beta-hardening B2, 2026-12-11)
+
+Built on branch `feat/b2-budgets-holds`. Everything below applies to accounts whose **effective spend
+mode is `prepaid`**. An `unlimited` account behaves exactly as before C2: no hold, no cache read or
+write, no clamp (the gateway asks the gate with `holdsDecide` and stops there when the admission says
+`prepaid: false`). `blocked` is still refused by the gate before anything here runs.
+
+### 10.1 The cache: `credit_accounts`, and the ledger as the truth
+
+One document per prepaid account: `{_id: accountId, balanceMicro, reservedMicro, updatedAt}` (int64).
+
+- `balanceMicro` is a **cache** of Σ movements − Σ charged ledger rows (the wallet's balance, §9.5). It
+  is created lazily from those two aggregations the first time a hold needs it, and moved by one `$inc`
+  in the same code path that writes a movement (`Wallet` → `onMovement`) or a charged ledger row
+  (`costLedgerUsageSink` → `CreditHolds.applyCharge`), once per created row (never on a replay that
+  found the row stored).
+- `reservedMicro` is the sum of what open actions hold (§10.2).
+- **Drift.** `CreditCacheReconciler` (worker, every 15 minutes; script
+  `scripts/reconcile-credit-cache.ts`) compares each cached balance with the ledger. A difference seen
+  twice, 5 s apart, with the same delta and the cache unchanged around each aggregation, is corrected
+  with a conditional write (the value read) and an audit event `system_corrected_credit_cache`
+  (actor `system:credit-reconciler`, `field`, `oldValue`, `newValue`, `reason`). The cached
+  `reservedMicro` is compared, the same way (stable on two measurements), with what the account's
+  open actions hold (Σ hold − released) and set to it: the moment between an action's end and its
+  account's release is not a drift. A reserve below zero counts as zero in every hold (the pipeline
+  clamps it), so a lost cache write never makes credit appear. **The reconciler
+  never writes a movement**: an `adjustment` is a decision about money, the cache is not
+  (`ledgerAppendOnly.test.ts` checks it statically).
+- Known windows, all bounded by one call and corrected by the reconciler: a cache write that fails
+  after its row is stored; a movement or charge landing while the cache document is being created
+  lazily. Each errs by at most that row; the reconciler confirms and fixes it.
+- `credit_accounts` and `credit_actions` are **mutable by design** (counters, not records): they are not
+  in the append-only test, which instead checks they have one writer (`infra/billing/MongoCreditHoldStore.ts`).
+  Account deletion removes both (`DeleteUser`, step "prepaid cache").
+
+### 10.2 Actions and holds: `credit_actions`
+
+Every paid user action of a prepaid account holds credit before it spends it. An action is opened
+lazily, at the first paid attempt inside an entry point wrapped in `runInCreditAction(feature, work)`
+(`application/billing/creditActionScope.ts`, AsyncLocalStorage): nothing is opened for an unlimited
+account, and nested entry points join the outer action. An attempt outside any wrapped entry point
+gets an action of its own (`attempt:<resourceType>`), closed with the attempt.
+
+- **Hold.** One `findOneAndUpdate` on `credit_accounts` with a pipeline update: filter
+  `$expr: (balanceMicro − reservedMicro) > marginMicro`; update `reservedMicro += min(free, stepMicro)`.
+  No read-then-write, no version filter, no retry: under concurrency each hold gets what is free at
+  its turn, and only an account with no more than the margin free is refused.
+- **Step** `CREDIT_HOLD_STEP_EUR` (default 0.20 €); **margin** 0.02 € (`SPEND_MARGIN_EUR`).
+- **Action document** `{_id: actionId, accountId, feature, holdMicro, chargedMicro, releasedMicro,
+  status: open|closed|expired, leaseUntil, openedAt, closedAt?, ref?}`. Every write to it is
+  conditional on `status: "open"`, so the process and the sweeper never both release a hold.
+- **Lease** `CREDIT_ACTION_LEASE_MS` (default 2 min), renewed every third of it while the action is
+  open. The worker's sweeper (every minute; also the script) ends actions whose lease passed and
+  releases their hold; a process that comes back finds its action ended and gives back any step it
+  takes after that.
+- **Charges inside an action.** A charged row written inside an open action lowers `reservedMicro` by
+  `min(charge, hold left)` in the same `$inc` that lowers `balanceMicro`. Closing the action releases
+  the rest. A charge that lands after the action ended moves only the balance.
+- **Background runs.** The worker opens one action per pick-up of a run (`run:<runId>:<attempt>`)
+  around all its steps. The run's per-step cost ceiling (`spendBudget`) and the account's credit both
+  meter the stream; **the narrower stops first** (`budget.exhaustedBy: "ceiling" | "credit"`). A run
+  stopped for credit fails with `CREDIT_EXHAUSTED_DURING_ACTION` and its partial kept as a failed
+  attempt, never the current version.
+
+Wrapped entry points (feature names): `generation` (GenerateArtifact: workspace chat turn, focused
+edit, the run's generation step), `vibe.classify`, `vibe.prefill` (prefill, brief, proposal variants),
+`optimize.prompt` (execute and stream), `optimize.image-prompt`, `image.suggest`, `image.generate`
+(interactive and background), `enrichment` (AssetEnrichmentPipeline: document brief, image analysis),
+`didactic.knowledge`, `didactic.ask`, `template.draft`, `kiosk-guest.proposal`, `background-run`.
+
+### 10.3 Growing the hold
+
+A metered stream grows its action's hold a step at a time when its running cost comes within the
+margin of what the hold covers (the same conditional `findOneAndUpdate`). It is stopped **only when an
+extension fails**. An action costing three steps or more runs to the end while the account has credit
+(tested).
+
+**Concurrent calls of one action** (review B2, 2026-12-11) share its hold, so they are checked
+together: each call in flight keeps a claim on the action (a stream's live meter, or the whole price a
+call holds up front: an image, a single answer). A stream goes on while the **sum** of the claims plus
+one margin per call in flight stays below what the hold covers; an image or a single answer is held
+beyond what the other claims already spend. A claim is released once its call's row is written (its
+charge has then come off the hold). Three streams of one action under `Promise.all` with 0.50 € stop
+together within one margin of the credit (tested).
+
+### 10.4 Pre-call check on known cost
+
+Before the request leaves, the gateway holds what is already known of the call:
+- an **image**: its price (the SiliconFlow per-image table and/or the rate card's flat image rate, the
+  dearer) plus the margin; refused if the hold cannot cover it;
+- a **streamed chat**: the prompt (estimated tokens × input price: text at 4 characters per token,
+  each image part at a fixed 1600 tokens, never its base64) and the smallest useful answer
+  (§10.5) plus the margin;
+- a **reasoning stream** (the request asks to reason, or the catalogue says the model reasons):
+  like a single answer, its whole clamped cost, because its hidden
+  reasoning tokens never reach the live meter (review should-fix 5);
+- a **single (non-streamed) answer**, which cannot be stopped half-way: its whole possible cost
+  (prompt + `max_tokens`, or 8192 when unbounded), as far as the credit goes, then clamped (§10.5).
+  A call held up front that names no `max_tokens` is sent with the figure its hold covers (8192 or
+  the clamp), never with the provider's default (review should-fix 6).
+
+A refusal here is `CREDIT_EXHAUSTED` (`rejected_balance`) when nothing could ever be held, otherwise
+`CREDIT_INSUFFICIENT` (402, `rejected_insufficient_credit`). An estimate from history is never a
+refusal (only a warning, where shown).
+
+### 10.5 `max_tokens` clamp
+
+For prepaid calls priced per output token: `max_tokens = min(requested, floor(affordable / output
+price per token))`, where affordable is what the action can reach (streams: hold left + free beyond
+the margin; single answers: the hold) minus the prompt and the margin. The minimum useful answer is
+256 tokens, **4096 for a reasoning call** (the request asks to reason, or the catalogue says the model
+reasons), never more than the caller asked for. Below the minimum the call is not made and is recorded
+as a refusal. The clamp is written on the row (`meta.maxTokensClamped: {requested, sent}`) and sent as
+`max_tokens` (or `max_completion_tokens` when the caller used that).
+
+### 10.6 Live meter and stop for interactive streams
+
+Every prepaid stream is metered (`SpendMeter`, chars/4 per token, priced with the call's estimate):
+before each read, if the running cost plus the margin reaches what the hold covers, the hold grows; if
+it cannot, the stream is stopped. The row is `interrupted`, charged for what was used (who pays, §9.3),
+with `meta.stopReason: "budget"` and `meta.budgetLimit: "credit"`; the result carries
+`budgetStop: "credit"`. The partial is kept as a failed attempt in the journal (GenerateArtifact's
+`recordInterruption`), never as the current version. The user reads
+`CREDIT_EXHAUSTED_DURING_ACTION`: «I crediti di servizio sono finiti durante l'operazione: il lavoro parziale non è stato applicato e la versione attuale non è cambiata. Per continuare serve una ricarica: contatta l'assistenza.» No screen shows the partial yet (it is in the journal only), so
+the message does not promise a draft. The workspace shows this text for a background turn (the run's
+error message), the run notification under its code. (the generation SSE `interrupted` event carries `stopReason`, `code`, `userMessage`; the
+prompt optimiser and the didactic answer throw `CreditStoppedError`; a run fails with it).
+
+### 10.7 Models and prices
+
+The pre-call price of a chat call is the dearer of the bases that could price its row
+(`application/billing/callPricing.ts`), read from memory only (no network on the write path; FX stays
+the rate card's):
+
+| Model | Basis used before the call |
+|---|---|
+| SiliconFlow model in the per-token table | the table (the row is priced from it) |
+| OpenRouter model with `PROVIDER_USAGE_ACCOUNTING=true` and a catalogue price | the catalogue (the provider reports the cost) |
+| OpenRouter model with a catalogue price, usage accounting off | the dearer of the catalogue and the rate card's flat text rate |
+| any model with no table or catalogue price (unknown, local, a cache miss) | the rate card's flat text rate (`textEurPer1kTokens`): usable, never free |
+| a model the flat rate also prices at 0 (flat rate set to 0) | not priced: **refused for prepaid** with `MODEL_NOT_PRICED` (422, `rejected_not_priced`) |
+| images | the SiliconFlow per-image table and the flat image rate, the dearer; neither → `MODEL_NOT_PRICED` |
+
+Rows priced at the flat rate keep `costBasis: "estimate"` (the existing label for the rate card's
+flat values) rather than a new `price-table` label.
+
+### 10.8 Kiosk guests: caps as ledger sums, neutral refusal, owner notice
+
+- **Kiosk monthly spending cap**: Σ of the kiosk's guest rows since 00:00 Europe/Rome of the first of
+  the month (R1 closed: the kiosk month and the monthly creation count are Rome months now).
+- **Per-network daily cap** (`KIOSK_GUEST_IP_DAILY_CAP_EUR`, **default 0 = off**: a totem, a school or
+  an office behind one NAT is one network, so the installation sets a value only when the owner decides
+  one; TODO, the owner's direction: an installation default overridable per kiosk): Σ of the guest
+  rows carrying the network's `guestIpKey` since 00:00 Europe/Rome, across kiosks. `guestIpKey` is a
+  day key: HMAC-SHA256, under a key derived from the IP salt with the label `kiosk-guest`, of the Rome
+  day and the network as the rate limiter groups it (IPv6 by /56). It is set on every row of a guest's
+  proposal and run, taken when the proposal or run starts; the IP itself is never stored. The same
+  network gives an unrelated key on another day and in a form submission, so rows cannot be linked
+  across days or with the form hashes (review should-fix 8); a run that crosses midnight keeps the key
+  of the day it started. No cache on these sums.
+- **Monthly creations** stay the atomic counter on the kiosk (a count, not money).
+- **The owner's credit** is checked before a guest run is queued (the gate), and the proposal's calls
+  hold it like any other action.
+- **Every refusal** at a cap or for credit writes one zero-cost `rejected` row on the owner
+  (`meta.rejectionReason`: `rejected_kiosk_spend_cap`, `rejected_ip_spend_cap`,
+  `rejected_kiosk_quota`, or the gate's reason), carrying the kiosk and the guest's `guestIpKey`.
+  Refusals by the in-memory rate limiters (per IP and per kiosk per hour) write no row, so a flood
+  cannot grow the ledger.
+- **The guest** reads only `KIOSK_GUEST_UNAVAILABLE` (503): «Il servizio è momentaneamente non
+  disponibile, riprova più tardi.» It never says that the operator ran out. The older codes
+  `KIOSK_GUEST_QUOTA_REACHED` and `KIOSK_GUEST_SPEND_CAP_REACHED` stay in the contracts for pages opened
+  before C2 and read the same neutral text.
+- **The owner** gets the real reason through the notifications (`kiosk_guest_refused`), **at most one
+  per kiosk and reason per hour** (`notification_throttles`, one atomic upsert). Only the API sends
+  it: every guest refusal happens there, at the proposal or the start of a run (a run already queued
+  that stops for credit fails like any run of the owner, told by its run notification, not by this one).
+
+### 10.9 Configuration
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `CREDIT_HOLD_STEP_EUR` | 0.2 | one hold step (0.01–5) |
+| `CREDIT_ACTION_LEASE_MS` | 120000 | an action's lease (30 s–30 min), renewed every third |
+| `KIOSK_GUEST_IP_DAILY_CAP_EUR` | 0 (off) | what one guest network may spend per Rome day across kiosks (0 = off) |
+
+### 10.10 Acceptance (observable)
+
+1. An unlimited account makes no read or write on `credit_accounts` / `credit_actions` and its
+   requests are sent as asked (tested with zero store calls).
+2. 50 concurrent actions with charges on one account on a real mongod: `reservedMicro ≤ balanceMicro`
+   at every sample, Σ charged never above the credit, and 50 concurrent holds with credit for all get a
+   full step each (no false refusal, no retry).
+3. An action costing three steps grows its hold and completes; the stream stops only when an
+   extension fails, keeps its partial and says `stopReason: "budget"`, `budgetLimit: "credit"`.
+4. A charge inside an action lowers `reservedMicro` by `min(charge, hold left)`; closing releases the
+   rest; an expired lease is swept once and the dead action cannot grow.
+5. The reconciler corrects a confirmed drift with an audit event and writes no movement; a moving
+   difference is left for the next run.
+6. A reasoning call whose 4096-token minimum is not affordable is refused before the provider; the
+   same call without reasoning goes, clamped.
+7. Kiosk caps are ledger sums in the Rome window; every refusal writes a `rejected` row; the guest
+   reads the neutral message; the owner gets one notice per kiosk per hour.
+
+Evidence: `infra/billing/__tests__/creditHolds.e2e.test.ts` (mongod), `ProviderGateway.credit.test.ts`,
+`callPricing.test.ts`, `CreditHold.test.ts`, `KioskGuestRefusalNotifier.test.ts`,
+`kioskGuest.e2e.test.ts`, `ledgerAppendOnly.test.ts`, `providerEgress.test.ts`.

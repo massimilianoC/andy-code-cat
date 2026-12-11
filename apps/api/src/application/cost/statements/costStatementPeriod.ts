@@ -82,6 +82,12 @@ export function periodOf(instant: Date): string {
     return format(f.year, f.month);
 }
 
+/** 00:00 Europe/Rome of the day an instant falls in: the start of a daily cap's window. */
+export function dayStartOf(instant: Date): Date {
+    const f = localFields(instant);
+    return localMidnight(f.year, f.month, f.day);
+}
+
 /** The local day of an instant, "YYYY-MM-DD". */
 export function localDay(instant: Date): string {
     const f = localFields(instant);

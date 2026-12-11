@@ -6,6 +6,7 @@
 import { configureProviderGateway, type ProviderGatewayService } from "../application/billing/ProviderGateway";
 import { costLedgerUsageSink } from "../application/billing/costLedgerUsageSink";
 import { ReconcileCostAttempts } from "../application/billing/ReconcileCostAttempts";
+import { spendControl } from "../application/billing/SpendControl";
 import { CostTransactionService } from "../application/cost/CostTransactionService";
 import { MongoUsageOutbox } from "../infra/billing/MongoUsageOutbox";
 import { MongoCostTransactionRepository } from "../infra/repositories/MongoCostTransactionRepository";
@@ -24,7 +25,8 @@ export interface ComposedProviderGateway {
 
 export function composeProviderGateway(): ComposedProviderGateway {
     const outbox = new MongoUsageOutbox();
-    const gateway = configureProviderGateway({ outbox });
+    // The prepaid holds (C2): read only for prepaid accounts, never for unlimited ones.
+    const gateway = configureProviderGateway({ outbox, credit: spendControl().holds });
     const reconciler = new ReconcileCostAttempts({
         markers: outbox,
         ledger: new MongoCostTransactionRepository(),

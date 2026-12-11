@@ -60,6 +60,8 @@ export interface CostScope {
     kioskId?: string;
     /** Only rows spent for the kiosk's anonymous guests (`kioskGuest`), not the owner's own runs. */
     kioskGuest?: boolean;
+    /** Only rows paid for a guest network (`guestIpKey`, the per-IP guest spending cap). */
+    guestIpKey?: string;
     /** Rows written at or after this instant. */
     since?: Date;
 }

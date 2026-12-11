@@ -17,7 +17,12 @@ export type AdminAuditAction =
     /** A grant cancelled (reversible soft delete, §9.5). */
     | "admin_cancelled_credit"
     /** A cancelled grant restored (§9.5). */
-    | "admin_restored_credit";
+    | "admin_restored_credit"
+    /**
+     * The prepaid cache (`credit_accounts`) corrected from the ledger by the reconciler (C2, §10.1):
+     * old value, new value, reason. The actor is `system:credit-reconciler`, not a person.
+     */
+    | "system_corrected_credit_cache";
 
 export interface AdminAuditLog {
     /** UUID primary key. */

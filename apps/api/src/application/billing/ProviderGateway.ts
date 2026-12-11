@@ -22,6 +22,13 @@
  * consumes prepaid credit (`charge`): the account was prepaid when the attempt was admitted and is
  * still prepaid when the row is written, and the ending is chargeable (domain/billing/WhoPays.ts).
  *
+ * A `prepaid` account's attempt also runs inside a credit action (C2, §10): the action of the user
+ * action in progress (`runInCreditAction`), or one of its own. Before the call the action's hold
+ * must cover what is known of its cost (the prompt, or the image price: the pre-call check); a
+ * chat call's `max_tokens` is clamped to what the credit can pay; a stream is metered live and
+ * grows the hold step by step, and is stopped (`meta.stopReason: "budget"`, `budgetLimit:
+ * "credit"`) only when the hold can grow no more. An `unlimited` account touches none of it.
+ *
  * The flow per attempt: choose the `attemptId`, open an outbox marker (best effort), call the
  * provider, write the row through the UsageSink bounded by `ledgerDeadlineMs`, settle the marker. A
  * row the sink did not store in time goes to the outbox spool and is replayed idempotently; a
@@ -49,8 +56,12 @@ import { costLedgerUsageSink } from "./costLedgerUsageSink";
 import { fetchProviderTransport } from "./fetchProviderTransport";
 import { MemoryUsageOutbox } from "./MemoryUsageOutbox";
 import { providerGatewayDefaults } from "./providerGatewayDefaults";
-import { SpendRefusedError, type Admission } from "./SpendGate";
+import { SpendRefusedError, type Admission, type SpendRefusalReason } from "./SpendGate";
 import { spendControl } from "./SpendControl";
+import type { CreditAction, CreditClaim, CreditHolds } from "./CreditHolds";
+import { currentCreditActionScope } from "./creditActionScope";
+import { estimateChatCall, estimateImageCall, reasoningRequested, type ChatPriceEstimate } from "./callPricing";
+import { clampOutputTokens, minOutputTokens, UNCLAMPED_OUTPUT_TOKENS } from "../../domain/billing/CreditHold";
 
 export type { AttemptOutcome } from "../../domain/entities/CostTransaction";
 
@@ -156,6 +167,12 @@ export type ProviderStreamResult = {
     usage?: LlmTokenUsage;
     providerUsage?: unknown;
     providerRequestId?: string;
+    /**
+     * Set on a `stopped` stream that a spending limit stopped: the run's cost ceiling, or the
+     * prepaid account's credit (its hold could grow no more). The caller keeps the partial as a
+     * failed attempt or draft, never as the current version.
+     */
+    budgetStop?: "run-ceiling" | "credit";
 } & (
     | { kind: "completed" }
     | { kind: "stopped" }
@@ -194,12 +211,32 @@ export interface ProviderGatewayDeps {
     price(input: RecordCostInput): PricedCost;
     /** The spend gate (C1 minimal): every attempt is admitted by it before the provider is contacted. */
     spend: SpendCheck;
+    /**
+     * The prepaid holds (C2, §10). Absent: a prepaid account is admitted by the gate alone (C1);
+     * the API and the worker always install them. Never read for an `unlimited` account.
+     */
+    credit?: CreditHolds;
+}
+
+/** The credit side of one prepaid attempt: its action, and whether the attempt opened it alone. */
+interface CreditLease {
+    action: CreditAction;
+    /** Opened for this attempt only (no action in progress): closed when the attempt ends. */
+    own: boolean;
+    /** What this call spends, uncharged, among the action's calls in flight (released after its row). */
+    claim: CreditClaim;
+    estimate?: ChatPriceEstimate;
+    promptTokens: number;
+    /** The request body to send (its `max_tokens` clamped when the credit asks for it). */
+    body: Record<string, unknown>;
+    /** What the clamp did, for the row's meta. */
+    clamp?: { requested: number | null; sent: number };
 }
 
 /** What the gateway asks of the spend control. */
 export interface SpendCheck {
     /** May the account start a paid attempt, and is it prepaid? A check that throws refuses. */
-    admit(accountId: string): Promise<Admission>;
+    admit(accountId: string, options?: { holdsDecide?: boolean }): Promise<Admission>;
     /** Is the account prepaid now? Read when a row is written, so a row is charged only while it is. */
     isPrepaidNow(accountId: string): Promise<boolean>;
 }
@@ -213,6 +250,10 @@ interface Attempt {
     ctx: ProviderCallContext;
     /** The account was prepaid when the attempt was admitted. */
     prepaid: boolean;
+    /** The prepaid credit action the attempt spends from (C2). */
+    creditActionId?: string;
+    /** Facts of the credit check for the row's meta (`maxTokensClamped`). */
+    creditMeta?: ObservedMeta;
 }
 
 type ObservedMeta = Record<string, unknown>;
@@ -257,6 +298,12 @@ function withDeadline(work: Promise<unknown>, ms: number): Promise<"done" | "tim
     return Promise.race([work.then(() => "done" as const), deadline]).finally(() => clearTimeout(timer));
 }
 
+/** The request's output ceiling (`max_tokens`, else `max_completion_tokens`), when it names one. */
+function requestedMaxTokens(body: Record<string, unknown>): number | undefined {
+    const value = Number(body.max_tokens ?? body.max_completion_tokens);
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : undefined;
+}
+
 function errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }
@@ -265,7 +312,20 @@ export class ProviderGatewayService implements ProviderGateway {
     constructor(private readonly deps: ProviderGatewayDeps) { }
 
     async callJson(ctx: ProviderCallContext, req: ProviderHttpRequest, opts: JsonCallOptions = {}): Promise<ProviderJsonResult> {
-        const attempt = this.begin(ctx, await this.admit(ctx));
+        const admission = await this.admit(ctx);
+        const pricing = opts.pricing ?? { kind: "chat" as const };
+        const credit = await this.creditFor(ctx, admission, req, pricing.kind === "image"
+            ? { kind: "image", images: pricing.images }
+            : { kind: "chat", streaming: false });
+        try {
+            return await this.callJsonAdmitted(ctx, credit ? { ...req, body: credit.body } : req, opts, this.begin(ctx, admission, credit));
+        } finally {
+            credit?.claim.release();
+            if (credit?.own) await this.closeOwnAction(credit.action);
+        }
+    }
+
+    private async callJsonAdmitted(ctx: ProviderCallContext, req: ProviderHttpRequest, opts: JsonCallOptions, attempt: Attempt): Promise<ProviderJsonResult> {
         await this.openMarker(attempt);
 
         let response;
@@ -368,7 +428,24 @@ export class ProviderGatewayService implements ProviderGateway {
         sink: ProviderStreamSink,
         opts: StreamCallOptions = {},
     ): Promise<ProviderStreamResult> {
-        const attempt = this.begin(ctx, await this.admit(ctx));
+        const admission = await this.admit(ctx);
+        const credit = await this.creditFor(ctx, admission, req, { kind: "chat", streaming: true, tokenPricePerM: opts.tokenPricePerM });
+        try {
+            return await this.callStreamAdmitted(ctx, credit ? { ...req, body: credit.body } : req, sink, opts, this.begin(ctx, admission, credit), credit);
+        } finally {
+            credit?.claim.release();
+            if (credit?.own) await this.closeOwnAction(credit.action);
+        }
+    }
+
+    private async callStreamAdmitted(
+        ctx: ProviderCallContext,
+        req: ProviderHttpRequest,
+        sink: ProviderStreamSink,
+        opts: StreamCallOptions,
+        attempt: Attempt,
+        credit: CreditLease | undefined,
+    ): Promise<ProviderStreamResult> {
         await this.openMarker(attempt);
 
         // Aborted by the caller's signal or by the connect ceiling, whichever comes first.
@@ -425,26 +502,37 @@ export class ProviderGatewayService implements ProviderGateway {
 
             sink.opened?.();
             const budget = opts.budget ?? currentSpendBudget();
-            const metered = budget ? this.meterFor(ctx, req, opts) : undefined;
-            let budgetTripped = false;
+            // A prepaid account's stream is metered with its credit estimate (active for every priced
+            // model, flat rate included); otherwise only a run's budget meters it, as before C2.
+            const metered = credit?.estimate
+                ? this.creditMeter(credit.estimate, credit.promptTokens)
+                : budget ? this.meterFor(ctx, req, opts) : undefined;
+            let tripped: "run-ceiling" | "credit" | undefined;
             const handlers = metered
                 ? {
                     thinking: (chunk: string) => { metered.add(chunk); sink.thinking?.(chunk); },
                     answer: (chunk: string) => { metered.add(chunk); sink.answer?.(chunk); },
                 }
                 : { thinking: sink.thinking, answer: sink.answer };
-            const isStopped = metered && budget
-                ? () => {
+            const creditCheck = credit?.estimate && metered ? this.creditStop(credit, metered, () => { tripped = "credit"; }) : undefined;
+            const isStopped = metered && (budget || creditCheck)
+                ? (): boolean | Promise<boolean> => {
                     if (opts.isStopped?.() === true) return true;
-                    if (!metered.shouldStop(budget.remainingEur)) return false;
-                    budgetTripped = true;
-                    return true;
+                    // The narrower limit wins: the run's ceiling, then the account's credit.
+                    if (budget && metered.shouldStop(budget.remainingEur)) {
+                        tripped = "run-ceiling";
+                        return true;
+                    }
+                    return creditCheck ? creditCheck() : false;
                 }
                 : opts.isStopped;
             const read = await readChatCompletionStream(response.body, { handlers, isStopped });
             const stopped = read.ended === "stopped" || (read.ended === "done" && opts.isStopped?.() === true);
-            const budgetStop = budgetTripped && read.ended === "stopped" && opts.isStopped?.() !== true;
-            if (budgetStop && budget) budget.exhausted = true;
+            const budgetStop = tripped && read.ended === "stopped" && opts.isStopped?.() !== true ? tripped : undefined;
+            if (budgetStop && budget) {
+                budget.exhausted = true;
+                budget.exhaustedBy = budgetStop === "credit" ? "credit" : "ceiling";
+            }
             const interrupted = stopped || read.ended === "error";
             const outcome: AttemptOutcome = interrupted ? "interrupted" : "succeeded";
             const row = this.priceTokens(attempt, {
@@ -464,6 +552,7 @@ export class ProviderGatewayService implements ProviderGateway {
                     ...(interrupted ? { interrupted: true } : {}),
                     ...(read.ended === "error" ? { errorKind: "read-error" } : {}),
                     ...(budgetStop ? { stopReason: "budget" } : {}),
+                    ...(budgetStop === "credit" ? { budgetLimit: "credit" } : {}),
                     ...(metered && !metered.active ? { meterInactive: metered.inactiveReason } : {}),
                 },
             });
@@ -475,6 +564,7 @@ export class ProviderGatewayService implements ProviderGateway {
                 priced: row,
                 content: read.content,
                 thinking: read.thinking,
+                ...(budgetStop ? { budgetStop } : {}),
                 ...(read.finishReason ? { finishReason: read.finishReason } : {}),
                 ...(read.usage ? { usage: read.usage } : {}),
                 ...(read.providerUsage ? { providerUsage: read.providerUsage } : {}),
@@ -510,6 +600,174 @@ export class ProviderGatewayService implements ProviderGateway {
         });
     }
 
+    /** A prepaid stream's meter: the credit estimate's figure, the ledger's own pricing (callPricing.ts). */
+    private creditMeter(estimate: ChatPriceEstimate, promptTokens: number): SpendMeter {
+        return new SpendMeter({
+            promptTokens,
+            toEur: () => 0,
+            costEurOf: (prompt, output) => Number(estimate.costMicro(prompt, output)) / 100_000_000,
+        });
+    }
+
+    /**
+     * The credit check of a prepaid stream, before each read: while what **all** the action's calls in
+     * flight are spending stays a margin below what the hold covers, go on; when it comes close, grow
+     * the hold by a step and go on; stop only when the hold cannot grow (`tripped`). Concurrent
+     * streams of one action compare their sum, so together they never spend beyond the credit
+     * (review B2). A check that fails stops too (fail closed).
+     */
+    private creditStop(credit: CreditLease, meter: SpendMeter, tripped: () => void): () => boolean | Promise<boolean> {
+        const holds = this.deps.credit!;
+        const estimate = credit.estimate!;
+        return () => {
+            credit.claim.raise(estimate.costMicro(credit.promptTokens, meter.outputTokens));
+            // One margin per call in flight: each may read one more chunk after this check.
+            const margins = holds.marginMicro * BigInt(Math.max(1, credit.action.inFlightCount));
+            if (credit.action.inFlightMicro + margins < credit.action.remainingMicro) return false;
+            return credit.action.extend().then(
+                (grown) => {
+                    if (grown) return false;
+                    tripped();
+                    return true;
+                },
+                (error: unknown) => {
+                    console.error("[ProviderGateway] credit hold could not grow; the stream is stopped", { actionId: credit.action.id, error: errorMessage(error) });
+                    tripped();
+                    return true;
+                },
+            );
+        };
+    }
+
+    /**
+     * The credit side of a prepaid attempt (C2, §10): the action it spends from, the pre-call check on
+     * known cost and the `max_tokens` clamp. Nothing for an unlimited account (no read, no write) or
+     * without holds installed. Refuses (one zero-cost rejected row, then `SpendRefusedError`) when the
+     * credit cannot pay what is known of the call, when nothing prices it, or when the check fails.
+     */
+    private async creditFor(
+        ctx: ProviderCallContext,
+        admission: Admission & { admitted: true },
+        req: ProviderHttpRequest,
+        call: { kind: "chat"; streaming: boolean; tokenPricePerM?: TokenPricePerM } | { kind: "image"; images: number },
+    ): Promise<CreditLease | undefined> {
+        const holds = this.deps.credit;
+        if (!admission.prepaid || !holds) return undefined;
+        let opened: { action: CreditAction; own: boolean };
+        try {
+            opened = await this.openCreditAction(ctx, holds);
+        } catch (error) {
+            console.error("[ProviderGateway] credit action could not be opened; the call is refused", { userId: ctx.userId, error: errorMessage(error) });
+            return this.refuse(ctx, "rejected_check_failed");
+        }
+        try {
+            return await this.checkCredit(ctx, req, call, opened, holds);
+        } catch (error) {
+            if (opened.own) await this.closeOwnAction(opened.action);
+            if (error instanceof SpendRefusedError) throw error;
+            console.error("[ProviderGateway] credit check failed; the call is refused", { userId: ctx.userId, error: errorMessage(error) });
+            return this.refuse(ctx, "rejected_check_failed");
+        }
+    }
+
+    /** The action of the user action in progress for this account (opened at its first attempt), else one of its own. */
+    private async openCreditAction(ctx: ProviderCallContext, holds: CreditHolds): Promise<{ action: CreditAction; own: boolean }> {
+        const scope = currentCreditActionScope();
+        if (!scope || scope.ended) {
+            return { action: await holds.start({ accountId: ctx.userId, feature: `attempt:${ctx.resourceType}` }), own: true };
+        }
+        const existing = scope.opened.get(ctx.userId);
+        if (existing) {
+            const action = await existing.catch(() => undefined);
+            if (action?.isOpen) return { action, own: false };
+        }
+        const opening = holds.start({
+            accountId: ctx.userId,
+            feature: scope.feature,
+            // The entry point's id goes to the scope's first action; any later one gets its own.
+            ...(scope.actionId && scope.opened.size === 0 ? { actionId: scope.actionId } : {}),
+            ...(scope.ref ? { ref: scope.ref } : {}),
+        });
+        scope.opened.set(ctx.userId, opening);
+        return { action: await opening, own: false };
+    }
+
+    private async checkCredit(
+        ctx: ProviderCallContext,
+        req: ProviderHttpRequest,
+        call: { kind: "chat"; streaming: boolean; tokenPricePerM?: TokenPricePerM } | { kind: "image"; images: number },
+        opened: { action: CreditAction; own: boolean },
+        holds: CreditHolds,
+    ): Promise<CreditLease> {
+        const { action } = opened;
+        const margin = holds.marginMicro;
+        // Nothing could ever be held: the account has no credit. Something was: not enough for this.
+        const shortOf = (): SpendRefusalReason => (action.heldMicro === 0n ? "rejected_balance" : "rejected_insufficient_credit");
+        const priceInput = { userId: ctx.userId, projectId: ctx.projectId, resourceType: ctx.resourceType, provider: ctx.provider, model: ctx.model, price: this.deps.price };
+
+        if (call.kind === "image") {
+            const cost = estimateImageCall(priceInput, call.images);
+            if (cost === null) return this.refuse(ctx, "rejected_not_priced");
+            // The image's price is known: the hold covers it, beyond what the action's other calls in
+            // flight are spending, before the request leaves.
+            if (!(await action.cover(cost + margin))) return this.refuse(ctx, shortOf());
+            return { ...opened, claim: action.claim(cost), promptTokens: 0, body: req.body };
+        }
+
+        const estimate = estimateChatCall({ ...priceInput, usageAccounting: this.deps.usageAccounting, ...(call.tokenPricePerM ? { tokenPricePerM: call.tokenPricePerM } : {}) });
+        if (!estimate.priced) return this.refuse(ctx, "rejected_not_priced");
+        const promptTokens = estimatePromptTokens(req.body.messages);
+        const promptMicro = estimate.costMicro(promptTokens, 0);
+        const requested = requestedMaxTokens(req.body);
+        // What the request says wins; only a request silent on it takes the catalogue's fact.
+        const reasoning = reasoningRequested(req.body) ?? estimate.reasoning === true;
+        // A single answer cannot be stopped half-way, and a reasoning stream spends hidden tokens the
+        // live meter never sees (review should-fix 5): both hold their whole clamped cost before the
+        // request leaves, beyond what the action's other calls in flight spend.
+        const upFront = !call.streaming || reasoning;
+        let affordable: bigint;
+        if (upFront) {
+            await action.cover(estimate.costMicro(promptTokens, requested ?? UNCLAMPED_OUTPUT_TOKENS) + margin);
+            affordable = action.uncommittedMicro - promptMicro - margin;
+        } else {
+            // Pre-call check on known cost: the prompt and the smallest useful answer must be held now;
+            // the stream grows the hold as it goes, so the clamp reads what the action can reach.
+            if (!(await action.cover(estimate.costMicro(promptTokens, minOutputTokens(reasoning, requested)) + margin))) {
+                return this.refuse(ctx, shortOf());
+            }
+            affordable = (await action.reachableMicro()) - promptMicro - margin;
+        }
+        const clamp = clampOutputTokens({ requested, affordableMicro: affordable, outputMicroPerToken: estimate.outputMicroPerToken, reasoning });
+        if (clamp.kind === "refused") return this.refuse(ctx, shortOf());
+        let sent = clamp.kind === "clamped" ? clamp.maxTokens : requested;
+        // A call held up front that names no `max_tokens` is sent with the figure its hold covers:
+        // without it the provider's own default (often far larger) could spend past the hold
+        // (review should-fix 6).
+        if (sent === undefined && upFront && estimate.outputMicroPerToken > 0) sent = UNCLAMPED_OUTPUT_TOKENS;
+        const claim = action.claim(upFront ? estimate.costMicro(promptTokens, sent ?? UNCLAMPED_OUTPUT_TOKENS) : promptMicro);
+        if (sent === undefined || sent === requested) return { ...opened, claim, estimate, promptTokens, body: req.body };
+        const key = req.body.max_tokens === undefined && req.body.max_completion_tokens !== undefined ? "max_completion_tokens" : "max_tokens";
+        return {
+            ...opened,
+            claim,
+            estimate,
+            promptTokens,
+            body: { ...req.body, [key]: sent },
+            clamp: { requested: requested ?? null, sent },
+        };
+    }
+
+    private async refuse(ctx: ProviderCallContext, reason: SpendRefusalReason): Promise<never> {
+        await this.recordRejection(ctx, reason);
+        throw new SpendRefusedError(reason);
+    }
+
+    private async closeOwnAction(action: CreditAction): Promise<void> {
+        await action.close().catch((error: unknown) => {
+            console.warn("[ProviderGateway] credit action not closed; the sweeper will release its hold", { actionId: action.id, error: errorMessage(error) });
+        });
+    }
+
     async recordRejection(ctx: ProviderCallContext, reason: string): Promise<void> {
         const attempt = this.begin(ctx, { admitted: true, prepaid: false });
         await this.writeRow(this.unpricedRow(attempt, "rejected", "none", { rejectionReason: reason }));
@@ -522,7 +780,7 @@ export class ProviderGatewayService implements ProviderGateway {
     private async admit(ctx: ProviderCallContext): Promise<Admission & { admitted: true }> {
         let admission: Admission;
         try {
-            admission = await this.deps.spend.admit(ctx.userId);
+            admission = await (this.deps.credit ? this.deps.spend.admit(ctx.userId, { holdsDecide: true }) : this.deps.spend.admit(ctx.userId));
         } catch (error) {
             console.error("[ProviderGateway] spend check failed; the call is refused", { userId: ctx.userId, error: errorMessage(error) });
             admission = { admitted: false, reason: "rejected_check_failed" };
@@ -539,11 +797,18 @@ export class ProviderGatewayService implements ProviderGateway {
 
     // ── attempt ───────────────────────────────────────────────────────────────
 
-    private begin(ctx: ProviderCallContext, admission: Admission & { admitted: true }): Attempt {
+    private begin(ctx: ProviderCallContext, admission: Admission & { admitted: true }, credit?: CreditLease): Attempt {
         const attemptId = this.deps.newId();
         // `actionId` joins the attribution with slice A; read structurally until then.
         const attribution = currentCostAttribution() as { actionId?: string; kioskId?: string; actorUserId?: string } | undefined;
-        return { attemptId, actionId: ctx.actionId ?? attribution?.actionId ?? attemptId, ctx, prepaid: admission.prepaid };
+        return {
+            attemptId,
+            actionId: ctx.actionId ?? attribution?.actionId ?? attemptId,
+            ctx,
+            prepaid: admission.prepaid,
+            ...(credit ? { creditActionId: credit.action.id } : {}),
+            ...(credit?.clamp ? { creditMeta: { maxTokensClamped: credit.clamp } } : {}),
+        };
     }
 
     private async openMarker(attempt: Attempt): Promise<void> {
@@ -628,11 +893,14 @@ export class ProviderGatewayService implements ProviderGateway {
                 model: ctx.model,
                 ...ctx.meta,
                 ...(ctx.retryOf ? { retryOf: ctx.retryOf } : {}),
+                ...(attempt.creditActionId ? { creditActionId: attempt.creditActionId } : {}),
+                ...attempt.creditMeta,
                 ...definedEntries(observed),
             },
             attemptId: attempt.attemptId,
             outcome,
             actionId: attempt.actionId,
+            ...(attempt.creditActionId ? { creditActionId: attempt.creditActionId } : {}),
             ...(providerRequestId ? { providerRequestId } : {}),
             occurredAt: this.deps.now(),
             charge,
@@ -791,9 +1059,10 @@ function builtInDeps(): ProviderGatewayDeps {
         usageAccounting: env.providerUsageAccounting,
         price: (input) => CostTransactionService.instance.price(input),
         spend: {
-            admit: (accountId) => spendControl().gate.admit(accountId),
+            admit: (accountId, options) => spendControl().gate.admit(accountId, options),
             isPrepaidNow: async (accountId) => (await spendControl().modes.effective(accountId)) === "prepaid",
         },
+        // The prepaid holds (C2) are installed by composeProviderGateway (API and worker).
     };
 }
 

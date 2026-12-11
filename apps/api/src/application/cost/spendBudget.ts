@@ -13,6 +13,11 @@ export interface SpendBudget {
     remainingEur: number;
     /** Set by the gateway when it stopped a stream because of this budget. */
     exhausted?: boolean;
+    /**
+     * Which limit stopped it: this budget (`ceiling`, the run's cost ceiling) or the paying
+     * account's prepaid credit (`credit`, C2 §10.6), whichever was narrower.
+     */
+    exhaustedBy?: "ceiling" | "credit";
 }
 
 const storage = new AsyncLocalStorage<SpendBudget>();

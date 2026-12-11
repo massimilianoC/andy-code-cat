@@ -75,8 +75,10 @@ describe("what a visitor may do", () => {
     });
 
     it("words a refusal by its code, never with the server's text", () => {
-        expect(kioskGuestErrorKey("KIOSK_GUEST_QUOTA_REACHED")).toBe("kioskGuest.error.quota");
-        expect(kioskGuestErrorKey("KIOSK_GUEST_SPEND_CAP_REACHED")).toBe("kioskGuest.error.budget");
+        // Caps and the owner's credit read neutrally (C2): never that the operator ran out.
+        expect(kioskGuestErrorKey("KIOSK_GUEST_UNAVAILABLE")).toBe("kioskGuest.error.unavailable");
+        expect(kioskGuestErrorKey("KIOSK_GUEST_QUOTA_REACHED")).toBe("kioskGuest.error.unavailable");
+        expect(kioskGuestErrorKey("KIOSK_GUEST_SPEND_CAP_REACHED")).toBe("kioskGuest.error.unavailable");
         expect(kioskGuestErrorKey("KIOSK_RATE_LIMITED")).toBe("kioskGuest.error.busy");
         expect(kioskGuestErrorKey("KIOSK_GUEST_TICKET_INVALID")).toBe("kioskGuest.error.expired");
         expect(kioskGuestErrorKey("SOMETHING_ELSE")).toBe("kioskGuest.error.generic");

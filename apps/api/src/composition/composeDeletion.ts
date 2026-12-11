@@ -40,6 +40,7 @@ import { MongoSiteDeploymentRepository } from "../infra/repositories/MongoSiteDe
 import { getFileStorage } from "../infra/storage/StorageFactory";
 import { MongoCreditMovementRepository } from "../infra/repositories/MongoCreditMovementRepository";
 import { MongoSpendModeRepository } from "../infra/repositories/MongoSpendModeRepository";
+import { MongoCreditAccountStore } from "../infra/billing/MongoCreditHoldStore";
 
 /** Every dependency, none optional: a missing one here would silently skip a collection. */
 export function deleteProjectDependencies(): Required<DeleteProjectDependencies> {
@@ -97,6 +98,7 @@ export function composeDeleteUser(): DeleteUser {
         costTransactions: new MongoCostTransactionRepository(),
         creditMovements: new MongoCreditMovementRepository(),
         spendModes: new MongoSpendModeRepository(),
+        creditCache: new MongoCreditAccountStore(),
         fileStorage: getFileStorage(),
     });
 }

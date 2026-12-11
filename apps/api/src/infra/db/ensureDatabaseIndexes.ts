@@ -14,6 +14,8 @@ import { MongoProjectRecordRepository } from "../repositories/MongoProjectRecord
 import { MongoCostMonthlyStatementRepository } from "../repositories/MongoCostMonthlyStatementRepository";
 import { MongoAuthTokenRepository } from "../repositories/MongoAuthTokenRepository";
 import { MongoCostTransactionRepository } from "../repositories/MongoCostTransactionRepository";
+import { MongoCreditActionStore } from "../billing/MongoCreditHoldStore";
+import { MongoNotificationThrottleRepository } from "../repositories/MongoNotificationThrottleRepository";
 import { MongoCreditMovementRepository } from "../repositories/MongoCreditMovementRepository";
 import { MongoRateCardRepository } from "../repositories/MongoRateCardRepository";
 
@@ -138,6 +140,9 @@ export async function ensureDatabaseIndexes(db: Db): Promise<IndexReport[]> {
     reports.push(await ensureIndex("cost ledger", () => new MongoCostTransactionRepository().ensureIndexes()));
     reports.push(await ensureIndex("credit movements", () => new MongoCreditMovementRepository().ensureIndexes()));
     reports.push(await ensureIndex("rate card", () => new MongoRateCardRepository().ensureIndexes()));
+    // C2 (§10): the prepaid actions' sweeper and reconciler reads; the owner notices' throttle.
+    reports.push(await ensureIndex("credit actions", () => new MongoCreditActionStore().ensureIndexes()));
+    reports.push(await ensureIndex("notification_throttles", () => new MongoNotificationThrottleRepository().ensureIndexes()));
     reports.push(await ensureIndex("form_submissions_retention", () => backfillFormSubmissionExpiry(db, env.FORM_SUBMISSION_RETENTION_DAYS)));
 
     for (const report of reports) {

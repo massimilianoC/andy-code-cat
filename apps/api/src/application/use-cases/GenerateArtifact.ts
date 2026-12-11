@@ -71,7 +71,8 @@ import type { AddMessage } from "./AddMessage";
 import type { CommitArtifactVersion } from "./CommitArtifactVersion";
 import type { OpenWorkSession } from "./OpenWorkSession";
 import type { LlmRuntimeContext, ResolvePromptExecution } from "./ResolvePromptExecution";
-import { isSpendRefusal } from "../billing/SpendGate";
+import { CreditStoppedError, isSpendRefusal } from "../billing/SpendGate";
+import { runInCreditAction } from "../billing/creditActionScope";
 
 /**
  * I11 (SSOT program): a "pending" PromptExecutionLog older than this is treated as abandoned
@@ -116,6 +117,14 @@ export interface InterruptedGeneration {
     costEstimate: LlmChatPreviewResult["costEstimate"];
     durationMs: number;
     partialReply?: string;
+    /**
+     * Set when a spending limit stopped the stream (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.6):
+     * the account's prepaid credit ran out mid-answer. The partial is kept in the journal as a failed
+     * attempt, never as the current version; `userMessage` says so in Italian.
+     */
+    stopReason?: "budget";
+    code?: string;
+    userMessage?: string;
 }
 
 export type GenerateArtifactOutcome =
@@ -256,44 +265,47 @@ export class GenerateArtifact {
     ) { }
 
     async execute(input: GenerateArtifactInput): Promise<GenerateArtifactOutcome> {
-        const startedAt = input.startedAt ?? Date.now();
-        // I11 (SSOT program): set once the durable pending record is written, read wherever this
-        // generation exits (success, interrupted, or failure) to complete that record.
-        let promptExecutionLogId: string | undefined;
-        // Set once the row has its final status: a failure after that point (persisting the
-        // turn) must not rewrite a succeeded generation as failed.
-        let journalClosed = false;
+        // One paid user action (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.2): its calls share one prepaid hold.
+        return runInCreditAction("generation", async () => {
+            const startedAt = input.startedAt ?? Date.now();
+            // I11 (SSOT program): set once the durable pending record is written, read wherever this
+            // generation exits (success, interrupted, or failure) to complete that record.
+            let promptExecutionLogId: string | undefined;
+            // Set once the row has its final status: a failure after that point (persisting the
+            // turn) must not rewrite a succeeded generation as failed.
+            let journalClosed = false;
 
-        try {
-            return await this.run(input, startedAt, {
-                pendingWritten: (id) => { promptExecutionLogId = id; },
-                journalClosed: () => { journalClosed = true; },
-            });
-        } catch (error) {
-            if (error instanceof GenerationStreamReadError) {
+            try {
+                return await this.run(input, startedAt, {
+                    pendingWritten: (id) => { promptExecutionLogId = id; },
+                    journalClosed: () => { journalClosed = true; },
+                });
+            } catch (error) {
+                if (error instanceof GenerationStreamReadError) {
+                    throw error;
+                }
+                const normalized = normalizeHttpError(error);
+                const raw = input.rawBody as { provider?: string; model?: string } | undefined;
+                emitLlmFailureLog({
+                    projectId: input.projectId,
+                    durationMs: Date.now() - startedAt,
+                    provider: raw?.provider,
+                    model: raw?.model,
+                    code: normalized.code,
+                    message: normalized.userMessage,
+                    details: normalized.details,
+                });
+                // I11: best-effort — never let a failed journal write mask the real error.
+                if (promptExecutionLogId && !journalClosed) {
+                    this.promptExecutionLogRepository.complete(promptExecutionLogId, {
+                        status: "failed",
+                        errorMessage: normalized.userMessage,
+                        durationMs: Date.now() - startedAt,
+                    }).catch(() => { });
+                }
                 throw error;
             }
-            const normalized = normalizeHttpError(error);
-            const raw = input.rawBody as { provider?: string; model?: string } | undefined;
-            emitLlmFailureLog({
-                projectId: input.projectId,
-                durationMs: Date.now() - startedAt,
-                provider: raw?.provider,
-                model: raw?.model,
-                code: normalized.code,
-                message: normalized.userMessage,
-                details: normalized.details,
-            });
-            // I11: best-effort — never let a failed journal write mask the real error.
-            if (promptExecutionLogId && !journalClosed) {
-                this.promptExecutionLogRepository.complete(promptExecutionLogId, {
-                    status: "failed",
-                    errorMessage: normalized.userMessage,
-                    durationMs: Date.now() - startedAt,
-                }).catch(() => { });
-            }
-            throw error;
-        }
+        });
     }
 
     /**
@@ -746,6 +758,7 @@ export class GenerateArtifact {
                         rawThinking: streamed.thinking,
                         priced: streamed.priced,
                         finishReason: streamed.finishReason,
+                        ...(streamed.budgetStop ? { budgetStop: streamed.budgetStop } : {}),
                     }),
                 };
             case "completed":
@@ -775,7 +788,9 @@ export class GenerateArtifact {
         rawThinking: string;
         priced: PricedAttempt;
         finishReason?: string;
+        budgetStop?: "run-ceiling" | "credit";
     }): Promise<InterruptedGeneration> {
+        const creditStop = args.budgetStop === "credit" ? new CreditStoppedError() : undefined;
         const partialUsage = tokenUsageOf(args.priced);
         // TODO(C0 T): goes when slice T moves the lifetime token counter onto the ledger.
         this.userRepository.incrementTokensConsumed(args.input.userId, partialUsage.totalTokens).catch(() => { });
@@ -784,9 +799,11 @@ export class GenerateArtifact {
         // rather than leaving it "pending" forever.
         await this.promptExecutionLogRepository.complete(args.promptExecutionLogId, {
             status: "failed",
-            errorMessage: "Generation interrupted (client disconnect or timeout)",
+            errorMessage: creditStop
+                ? "Generation stopped: the account's prepaid credit ran out (partial kept as a draft)"
+                : args.budgetStop ? "Generation stopped at the run's cost ceiling" : "Generation interrupted (client disconnect or timeout)",
             durationMs: Date.now() - args.startedAt,
-            finishReason: args.finishReason ?? "interrupted",
+            finishReason: args.budgetStop ? "budget" : args.finishReason ?? "interrupted",
             // The work already paid for: an interrupted generation is precisely the case where the
             // partial answer and the reasoning behind it are worth more than the error message,
             // because they are what a resumed attempt would start from instead of starting over.
@@ -800,6 +817,8 @@ export class GenerateArtifact {
             costEstimate: partialCost,
             durationMs: Date.now() - args.startedAt,
             partialReply: args.rawReply.length > 0 ? args.rawReply.slice(0, 200) : undefined,
+            ...(args.budgetStop ? { stopReason: "budget" as const } : {}),
+            ...(creditStop ? { code: creditStop.code, userMessage: creditStop.userMessage } : {}),
         };
     }
 

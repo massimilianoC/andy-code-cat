@@ -140,6 +140,8 @@ export interface BackgroundRunOrigin {
     editorUserId?: string;
     /** Started by an anonymous guest of the kiosk (access "guests"), within the kiosk's caps. */
     guest?: true;
+    /** The guest's network as an opaque salted hash (never the IP): its rows count toward the per-IP cap (C2 §10.8). */
+    guestIpKey?: string;
 }
 
 export interface BackgroundRun {

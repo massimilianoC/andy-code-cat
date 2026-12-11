@@ -42,6 +42,8 @@ export interface DeleteUserDependencies {
     creditMovements: Pick<CreditMovementRepository, "anonymizeAccount">;
     /** The account's spend mode (a setting): deleted. */
     spendModes: Pick<SpendModeRepository, "deleteByAccount">;
+    /** The prepaid cache and holds of the account (C2, caches of the ledger): deleted. */
+    creditCache?: { deleteAccount(accountId: string): Promise<void> };
     fileStorage: IFileStorage;
 }
 
@@ -122,6 +124,7 @@ export class DeleteUser {
             ["cost ledger (anonymized)", () => d.costTransactions.anonymizeUser(targetUserId)],
             ["credit movements (anonymized)", () => d.creditMovements.anonymizeAccount(targetUserId)],
             ["spend mode", () => d.spendModes.deleteByAccount(targetUserId)],
+            ["prepaid cache", () => d.creditCache?.deleteAccount(targetUserId) ?? Promise.resolve()],
             // Again at the end: a refresh that raced the first revocation leaves no session behind.
             ["sessions", () => d.sessions.deleteAllByUserId(targetUserId)],
         ]);

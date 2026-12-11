@@ -318,7 +318,10 @@ describe("CostTransactionService", () => {
 
             const first = await service.recordAttempt(priced);
             const second = await service.recordAttempt(priced);
-            expect(second).toBe(first);
+            expect(second.transaction).toBe(first.transaction);
+            // Only the write that created the row says so: the prepaid cache is debited once (C2).
+            expect(first.created).toBe(true);
+            expect(second.created).toBe(false);
             expect(rows.size).toBe(1);
         });
     });

@@ -8,6 +8,7 @@ import type { BackgroundRun } from "../../domain/entities/BackgroundRun";
 import type { BackgroundRunRepository } from "../../domain/repositories/BackgroundRunRepository";
 import { RunInterrupt, type BackgroundRunEngine } from "./BackgroundRunEngine";
 import { runWithCostAttribution } from "../cost/costAttribution";
+import { runInCreditAction } from "../billing/creditActionScope";
 
 export interface BackgroundRunWorkerOptions {
     workerId: string;
@@ -118,9 +119,16 @@ export class BackgroundRunWorker {
                 kioskId: run.origin.kioskId,
                 ...(run.origin.editorUserId ? { actorUserId: run.origin.editorUserId } : {}),
                 ...(run.origin.guest ? { guest: true as const } : {}),
+                ...(run.origin.guest && run.origin.guestIpKey ? { guestIpKey: run.origin.guestIpKey } : {}),
             }
             : null;
-        const done = runWithCostAttribution(attribution, () => this.engine.process(run, this.options.workerId, controller.signal))
+        // One prepaid credit action per pick-up of the run (C2, §10.2): every step's calls share its
+        // hold; a worker that dies leaves it to the sweeper. Nothing is opened for an unlimited owner.
+        const done = runWithCostAttribution(attribution, () => runInCreditAction(
+            "background-run",
+            () => this.engine.process(run, this.options.workerId, controller.signal),
+            { actionId: `run:${run.id}:${run.attempts}`, ref: { runId: run.id } },
+        ))
             .then((ended) => {
                 console.log(`[background-worker] ${run.id} left at ${ended?.status ?? "lease lost"}`);
             })

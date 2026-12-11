@@ -83,6 +83,7 @@ export class MongoBackgroundRunRepository implements BackgroundRunRepository {
                     kioskId: input.origin.kioskId,
                     ...(input.origin.editorUserId ? { editorUserId: input.origin.editorUserId } : {}),
                     ...(input.origin.guest ? { guest: true as const } : {}),
+                    ...(input.origin.guest && input.origin.guestIpKey ? { guestIpKey: input.origin.guestIpKey } : {}),
                 },
             } : {}),
             status: "queued",

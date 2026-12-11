@@ -12,6 +12,7 @@ export default defineConfig({
         hookTimeout: 60000,
         // Unit test files (not *.e2e.test.ts) get an in-memory ledger for the provider gateway
         // (`testLedger.rows`), so no unit test can write a real cost row by accident.
-        setupFiles: ["src/testing/providerGatewaySetup.ts"],
+        // Every ephemeral test listener on 127.0.0.1: no port shared across workers (loopbackListenSetup.ts).
+        setupFiles: ["src/testing/loopbackListenSetup.ts", "src/testing/providerGatewaySetup.ts"],
     },
 });

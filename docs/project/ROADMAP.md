@@ -409,9 +409,13 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   multi-domain plan; DNS, certificates and the edge proxy stay with the infrastructure team.
 - TODO (2026-12-09, prerequisite of prepaid credit): **cost ledger completeness** = phase C0 of [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) (C0 ledger → C1 money module → C2 budget and stop → C3 Stripe top-ups → C4 statements → C5 invoices; local first, no external billing service). **Status 2026-12-10:** C0 built; **C1 minimal built**
   (beta-hardening B1: rate card, spend modes with kill switch, credit wallet, gate before the
-  provider, superadmin "Crediti" tab, customer "Crediti di servizio"; architecture §9). **Next: B2**
-  (budgets with reservation, pre-call known-cost check, live meter for interactive flows, kiosk/IP
-  caps). The text below is the original 2026-12-09 inventory. Today 17 provider
+  provider, superadmin "Crediti" tab, customer "Crediti di servizio"; architecture §9). **B2 done
+  2026-12-11** (C2 budget and stop, architecture §10, branch `feat/b2-budgets-holds` awaiting
+  independent review: prepaid holds with reservation and lease, cache reconciled with the ledger,
+  pre-call known-cost check, `max_tokens` clamp, live meter and stop with draft for every prepaid
+  stream, kiosk caps per kiosk and per guest network as ledger sums in the Rome window, neutral guest
+  refusal and throttled owner notice; R1 closed). **Next: B3** of the beta-hardening plan. Left from C2:
+  persisted sessions for runs. The text below is the original 2026-12-09 inventory. Today 17 provider
   calls in 12 use cases each call `CostTransactionService.record()` by hand; the gaps, also found while
   comparing notes with a sibling product: (1) one provider adapter that does not return a response
   until its cost row exists, and a CI architecture test that fails on any provider call outside it;

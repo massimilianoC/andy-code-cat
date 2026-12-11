@@ -20,6 +20,10 @@ import { SPEND_MARGIN_EUR } from "../../billing/SpendMeter";
 import { priceCost } from "../../cost/CostTransactionService";
 import { BackgroundRunEngine, BackgroundRunStepError, type BackgroundRunSteps } from "../BackgroundRunEngine";
 import { unlimitedSpend } from "../../../testing/providerGatewaySetup";
+import { memoryCreditHolds } from "../../../testing/memoryCreditHolds";
+import { runInCreditAction } from "../../billing/creditActionScope";
+import { CreditStoppedError } from "../../billing/SpendGate";
+import { microCreditsFromEur } from "../../../domain/billing/Money";
 
 const RATES = {
     usdToEurRate: 0.9,
@@ -170,5 +174,36 @@ describe("BackgroundRunEngine — the cost ceiling stops a generation mid-stream
         expect(last().status).toBe("failed");
         expect(last().error).toMatchObject({ code: "BACKGROUND_RUN_COST_CEILING" });
         expect(rows[0]!.input.meta).toMatchObject({ meterInactive: expect.any(String) });
+    });
+
+    it("a prepaid account's credit running out mid-stream fails the run with the credit error, in true words (review should-fix 4)", async () => {
+        const { repo, steps, last } = setup(40);
+        const credit = memoryCreditHolds({ "owner-1": microCreditsFromEur(0.05) as bigint });
+        const execute = steps.execute;
+        steps.execute = async (step, ctx) => {
+            if (step !== "generating") return execute(step, ctx);
+            const stream = await new ProviderGatewayService({
+                transport: { send: async () => longGeneration(40) },
+                sink: { write: async () => undefined },
+                outbox: new MemoryUsageOutbox(),
+                newId: () => "attempt-prepaid",
+                now: () => new Date("2026-12-10T10:00:00Z"),
+                ledgerDeadlineMs: 3000,
+                usageAccounting: false,
+                price: (input) => priceCost(input, RATES),
+                spend: { admit: async () => ({ admitted: true, prepaid: true }), isPrepaidNow: async () => true },
+                credit: credit.holds,
+            }).callStream(CALL, REQUEST, {}, { usageFallback: { kind: "estimate", messages: [{ role: "user", content: "write the site" }] } });
+            expect(stream.budgetStop).toBe("credit");
+            throw new BackgroundRunStepError("BACKGROUND_RUN_GENERATION_INTERRUPTED", "The generation stopped before the model finished answering.");
+        };
+        const engine = new BackgroundRunEngine(repo, steps, { maxCostEur: 5, maxAttempts: 3 });
+
+        await runInCreditAction("background-run", () => engine.process(last(), "w-1", new AbortController().signal));
+
+        expect(last().status).toBe("failed");
+        expect(last().error).toMatchObject({ code: "CREDIT_EXHAUSTED_DURING_ACTION", message: new CreditStoppedError().userMessage });
+        expect(last().error?.message).toContain("non è stato applicato");
+        expect(last().error?.message).not.toContain("bozza");
     });
 });
