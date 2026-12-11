@@ -344,22 +344,23 @@ export class CostTransactionService {
     async recordAsync(input: RecordCostInput | PricedCost): Promise<CostTransaction> {
         if (!isPriced(input)) await this.refreshRatesIfStale(true);
         const priced = isPriced(input) ? input : priceCost(input, this._cachedRates);
-        return this.persistTracked(priced);
+        return (await this.persistTracked(priced)).transaction;
     }
 
     /**
      * Writes the row of one provider attempt and resolves once it is stored. Idempotent: the row is
      * stored under `priced.input.attemptId`, so writing the same attempt again (a retry after a
-     * timeout, a replay from the outbox) leaves one row and returns it. Throws when the write fails,
+     * timeout, a replay from the outbox) leaves one row and returns it with `created: false`: the
+     * prepaid cache moves only for the write that created the row (C2). Throws when the write fails,
      * so the caller can keep the row for a later replay.
      */
-    async recordAttempt(priced: PricedCost): Promise<CostTransaction> {
+    async recordAttempt(priced: PricedCost): Promise<{ transaction: CostTransaction; created: boolean }> {
         if (!priced.input.attemptId) throw new Error("recordAttempt needs an attemptId");
         return this.persistTracked(priced);
     }
 
     /** Every write goes through here, so `flush()` sees awaited and background writes alike. */
-    private persistTracked(priced: PricedCost): Promise<CostTransaction> {
+    private persistTracked(priced: PricedCost): Promise<{ transaction: CostTransaction; created: boolean }> {
         const write = this.persist(priced);
         const settled = write.then(() => undefined, () => undefined).finally(() => { this.pending.delete(settled); });
         this.pending.add(settled);
@@ -403,7 +404,7 @@ export class CostTransactionService {
         return this._ratesRefresh;
     }
 
-    private async persist(priced: PricedCost): Promise<CostTransaction> {
+    private async persist(priced: PricedCost): Promise<{ transaction: CostTransaction; created: boolean }> {
         const { input } = priced;
         // A kiosk run or a kiosk guest's proposal: its rows carry the kiosk (costAttribution.ts).
         const attribution = currentCostAttribution();
@@ -411,13 +412,19 @@ export class CostTransactionService {
         // The action an attribution names (a request, a background run), read defensively: older
         // attributions carry none.
         const actionId = input.actionId ?? (attribution as { actionId?: string } | undefined)?.actionId ?? input.attemptId;
-        return this.repo.create({
-            txId: generateTxId(),
+        const guestOfKiosk = Boolean(kioskId && attribution?.guest && attribution.kioskId === kioskId);
+        // A fresh id per write: the repository returns the row already stored under the attempt id
+        // when this write is a replay, and that row carries the first write's txId.
+        const txId = generateTxId();
+        const transaction = await this.repo.create({
+            txId,
             userId: input.userId,
             actorUserId: input.actorUserId ?? attribution?.actorUserId ?? input.userId,
             ...(kioskId ? { kioskId } : {}),
             // A guest's work (not the owner's own inside the kiosk): the guest spending cap's rows.
-            ...(kioskId && attribution?.guest && attribution.kioskId === kioskId ? { kioskGuest: true as const } : {}),
+            ...(guestOfKiosk ? { kioskGuest: true as const } : {}),
+            // The guest's network, hashed: the per-IP spending cap's rows (KIOSK_MODE.md, C2 §10.8).
+            ...(guestOfKiosk && attribution?.guestIpKey ? { guestIpKey: attribution.guestIpKey } : {}),
             projectId: input.projectId,
             resourceType: input.resourceType,
             resourceSubtype: input.resourceSubtype,
@@ -443,5 +450,6 @@ export class CostTransactionService {
             status: "settled",
             ...(input.occurredAt ? { createdAt: input.occurredAt } : {}),
         });
+        return { transaction, created: transaction?.txId === txId };
     }
 }

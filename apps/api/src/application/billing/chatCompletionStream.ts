@@ -149,7 +149,11 @@ export function isAbortError(error: unknown): boolean {
  */
 export async function readChatCompletionStream(
     body: ReadableStream<Uint8Array>,
-    options: { handlers?: ChatCompletionStreamHandlers; isStopped?: () => boolean } = {},
+    /**
+     * Checked before each read. May answer with a promise (a prepaid hold being extended, C2):
+     * the read waits for it. A plain boolean is not awaited.
+     */
+    options: { handlers?: ChatCompletionStreamHandlers; isStopped?: () => boolean | Promise<boolean> } = {},
 ): Promise<ChatCompletionStreamState & ChatCompletionStreamEnd> {
     const parser = new ChatCompletionStreamParser(options.handlers);
     const isStopped = options.isStopped ?? (() => false);
@@ -158,7 +162,8 @@ export async function readChatCompletionStream(
     let end: ChatCompletionStreamEnd = { ended: "done" };
     try {
         while (true) {
-            if (isStopped()) {
+            const stop = isStopped();
+            if (stop === true || (stop !== false && await stop)) {
                 end = { ended: "stopped" };
                 reader.cancel().catch(() => { });
                 break;

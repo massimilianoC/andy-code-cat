@@ -26,7 +26,7 @@ import { MongoWorkerHeartbeat } from "./infra/repositories/MongoWorkerHeartbeat"
 import { composeCostStatementCloser } from "./composition/composeCostStatements";
 import { composeProviderGateway, startOutboxTimer, SPOOL_DRAIN_WORKER_MS } from "./composition/composeProviderGateway";
 import { MongoCostMonthlyStatementRepository } from "./infra/repositories/MongoCostMonthlyStatementRepository";
-import { logSpendEnforcement } from "./application/billing/SpendControl";
+import { logSpendEnforcement, spendControl } from "./application/billing/SpendControl";
 
 installProcessSafetyNet("background-worker");
 
@@ -39,6 +39,10 @@ const EMAIL_DRAIN_MS = 15_000;
 const HEARTBEAT_EVERY_MS = 10_000;
 /** How often due monthly cost statements are closed (MONTHLY_BILLING_SPEC.md B1); idempotent, so any period works. */
 const COST_STATEMENT_CLOSE_MS = 60 * 60_000;
+/** How often expired prepaid holds are released (C2). */
+const CREDIT_SWEEP_MS = 60_000;
+/** How often the prepaid cache is reconciled with the ledger (C2). */
+const CREDIT_RECONCILE_MS = 15 * 60_000;
 
 async function main(): Promise<void> {
     await getDb();
@@ -121,6 +125,18 @@ async function main(): Promise<void> {
     };
     const outboxTimer = startOutboxTimer("provider-outbox", SPOOL_DRAIN_WORKER_MS, outboxTick);
 
+    // Prepaid holds (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10): the holds of actions whose process
+    // died are released every minute; the cache is reconciled with the ledger every 15 minutes.
+    const { holds: creditHolds, reconciler: creditReconciler } = spendControl();
+    const holdsTimer = startOutboxTimer("credit-holds", CREDIT_SWEEP_MS, async () => {
+        const swept = await creditHolds.sweepExpired();
+        if (swept > 0) console.log("[credit-holds] expired holds released", { swept });
+    });
+    const creditCacheTimer = startOutboxTimer("credit-cache", CREDIT_RECONCILE_MS, async () => {
+        const report = await creditReconciler.run();
+        if (report.balanceCorrected > 0 || report.reservedReset > 0 || report.failed > 0) console.log("[credit-cache] reconcile", report);
+    });
+
     let shuttingDown = false;
     const shutdown = async (signal: string) => {
         if (shuttingDown) return;
@@ -128,6 +144,8 @@ async function main(): Promise<void> {
         if (emailTimer) clearInterval(emailTimer);
         clearInterval(statementTimer);
         clearInterval(outboxTimer);
+        clearInterval(holdsTimer);
+        clearInterval(creditCacheTimer);
         console.log(`[background-worker] ${signal}: stopping, releasing ${worker.activeRunIds.length} run(s)`);
         await worker.stop(SHUTDOWN_GRACE_MS);
         const db = await getDb();

@@ -35,6 +35,11 @@ export interface WalletDeps {
     now(): Date;
     /** `PAID_CREDIT_VALIDITY_YEARS` (default 100): the recorded expiry of paid credit. */
     paidCreditValidityYears: number;
+    /**
+     * Called once for each movement this wallet appends (never for a replay that found it stored):
+     * the prepaid cache follows it with one `$inc` (C2, §10.1). Must not throw.
+     */
+    onMovement?(accountId: string, amount: MicroCredits): Promise<void>;
 }
 
 export interface WalletBalance {
@@ -162,6 +167,8 @@ export class Wallet {
             if (stored.accountId !== input.accountId || stored.kind !== input.kind || stored.amountMicroCredits !== input.amount) {
                 throw new IdempotencyKeyReusedError(input.movementId);
             }
+        } else {
+            await this.deps.onMovement?.(input.accountId, input.amount);
         }
         return result;
     }
@@ -287,6 +294,7 @@ export class Wallet {
             throw grantError(409, "CREDIT_CHAIN_KEY_TAKEN", `Movement ${movement.movementId} exists and is not this chain step`,
                 "Questo accredito non si può annullare o ripristinare da qui: la sua chiave è occupata da un altro movimento. Contatta lo sviluppo.");
         }
+        if (result.created) await this.deps.onMovement?.(movement.accountId, movement.amountMicroCredits);
         const chain = await this.deps.movements.listChains([grant.movementId]);
         return { ...result, grant, state: grantChainState(grant.movementId, chain) };
     }

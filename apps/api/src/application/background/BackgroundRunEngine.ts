@@ -12,6 +12,7 @@
  */
 import type { BackgroundRun, BackgroundRunOutputs, BackgroundRunStep } from "../../domain/entities/BackgroundRun";
 import { runWithSpendBudget, type SpendBudget } from "../cost/spendBudget";
+import { CreditStoppedError } from "../billing/SpendGate";
 import { isTerminalStatus, statusAfter, stepToRun } from "../../domain/entities/BackgroundRun";
 import type { BackgroundRunRepository } from "../../domain/repositories/BackgroundRunRepository";
 import type { CostScope } from "../../domain/repositories/ICostTransactionRepository";
@@ -106,6 +107,15 @@ function describe(error: unknown): { code: string; message: string; details?: Re
     return { code, message: message.slice(0, 500), ...(details ? { details } : {}) };
 }
 
+/**
+ * A step stopped mid-stream because the paying account's prepaid credit ran out (C2, §10.6): the
+ * run ends failed, its partial work kept as a failed attempt (never the current version).
+ */
+function creditStoppedError(): BackgroundRunStepError {
+    const stopped = new CreditStoppedError();
+    return new BackgroundRunStepError(stopped.code, stopped.userMessage);
+}
+
 /** The one error of the cost ceiling: raised after a step that crossed it, or when a call was stopped mid-stream at it. */
 function costCeilingError(costEur: number, maxCostEur: number): BackgroundRunStepError {
     return new BackgroundRunStepError(
@@ -166,15 +176,17 @@ export class BackgroundRunEngine {
                 try {
                     outputs = await runWithSpendBudget(budget, () => this.steps.execute(step, { run, workerId, signal }));
                 } catch (error) {
-                    // A generation stopped at the ceiling surfaces as an interrupted one: say what it was.
+                    // A generation stopped at the ceiling (or at the account's credit) surfaces as an
+                    // interrupted one: say what it was.
                     if (budget.exhausted && !(error instanceof RunInterrupt) && !signal.aborted) {
+                        if (budget.exhaustedBy === "credit") throw creditStoppedError();
                         throw costCeilingError(await this.steps.measureCostEur({ run, workerId, signal }), maxCostEur);
                     }
                     throw error;
                 }
                 this.throwIfInterrupted(signal);
                 const costEur = await this.steps.measureCostEur({ run, workerId, signal });
-                if (budget.exhausted) throw costCeilingError(costEur, maxCostEur);
+                if (budget.exhausted) throw budget.exhaustedBy === "credit" ? creditStoppedError() : costCeilingError(costEur, maxCostEur);
 
                 run = await this.write(run.id, workerId, {
                     status: statusAfter(step, run.kind),

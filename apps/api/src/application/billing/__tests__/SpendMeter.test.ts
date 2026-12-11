@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimatePromptTokens, SPEND_MARGIN_EUR, SpendMeter } from "../SpendMeter";
+import { estimatePromptTokens, IMAGE_PROMPT_TOKENS, SPEND_MARGIN_EUR, SpendMeter } from "../SpendMeter";
 
 // 1 EUR per USD keeps the arithmetic readable; the gateway passes the ledger's own pricing.
 const identity = (usd: number) => usd;
@@ -82,8 +82,20 @@ describe("estimatePromptTokens", () => {
         expect(estimatePromptTokens(undefined)).toBe(1);
     });
 
-    it("counts a structured content by its JSON", () => {
-        const parts = [{ type: "text", text: "hello" }];
-        expect(estimatePromptTokens([{ role: "user", content: parts }])).toBe(Math.ceil(JSON.stringify(parts).length / 4));
+    it("counts the text parts of a structured content by their text", () => {
+        const parts = [{ type: "text", text: "hello world!" }, { type: "text", text: "abcd" }];
+        expect(estimatePromptTokens([{ role: "user", content: parts }])).toBe(4);
+    });
+
+    it("counts each image at a fixed figure, never its base64 (review should-fix 3)", () => {
+        const dataUrl = `data:image/png;base64,${"A".repeat(1_400_000)}`;
+        const parts = [{ type: "text", text: "a".repeat(400) }, { type: "image_url", image_url: { url: dataUrl } }];
+        expect(estimatePromptTokens([{ role: "user", content: parts }])).toBe(100 + IMAGE_PROMPT_TOKENS);
+        expect(estimatePromptTokens([{ role: "user", content: [{ type: "input_image", image_url: dataUrl }, { type: "image_url", image_url: { url: "https://x/y.png" } }] }])).toBe(2 * IMAGE_PROMPT_TOKENS);
+    });
+
+    it("counts other parts by their JSON", () => {
+        const part = { type: "input_audio", input_audio: { format: "wav" } };
+        expect(estimatePromptTokens([{ role: "user", content: [part] }])).toBe(Math.ceil(JSON.stringify(part).length / 4));
     });
 });

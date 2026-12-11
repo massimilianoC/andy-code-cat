@@ -109,6 +109,16 @@ const envSchema = z.object({
         .pipe(z.enum(["unlimited", "prepaid"]).optional()),
     /** Recorded validity of paid credit, in years (installation parameter; expiry not enforced yet). */
     PAID_CREDIT_VALIDITY_YEARS: z.coerce.number().int().positive().max(1000).default(100),
+    /** C2 (§10): one hold step of a prepaid action, in euro (0.01–5). */
+    CREDIT_HOLD_STEP_EUR: z.coerce.number().min(0.01).max(5).default(0.2),
+    /** C2 (§10): how long a prepaid action's hold lives without a renewal, ms (30 s – 30 min). */
+    CREDIT_ACTION_LEASE_MS: z.coerce.number().int().min(30_000).max(30 * 60_000).default(120_000),
+    /**
+     * C2 (§10.8): what one guest network may spend per Europe/Rome day across kiosks, in euro.
+     * 0 = off, the default: a totem, a school or an office behind one NAT is one network, so the
+     * installation sets a value only when the owner decides one (TODO: a per-kiosk override).
+     */
+    KIOSK_GUEST_IP_DAILY_CAP_EUR: z.coerce.number().min(0).max(100).default(0),
     // --- CORS ---
     // Comma-separated list of allowed origins, or "*" for development.
     // Production example: https://app.yourdomain.com

@@ -57,7 +57,7 @@ export interface KioskEditorGrant {
     editorUserId: string;
     monthlyCreations: number;
     monthlyImprovements: number;
-    /** Usage of `month` (UTC, "YYYY-MM"); another month reads as zero. */
+    /** Usage of `month` (Europe/Rome since C2, "YYYY-MM"); another month reads as zero. */
     usage: { month: string; creations: number; improvements: number };
     createdAt: Date;
     updatedAt: Date;
@@ -65,9 +65,15 @@ export interface KioskEditorGrant {
 
 export type KioskRunKind = "creations" | "improvements";
 
-/** "YYYY-MM" of an instant, in UTC: the window of an editor's monthly counts. */
+const ROME_MONTH = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit" });
+
+/**
+ * "YYYY-MM" of an instant in Europe/Rome, the one calendar of money (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md
+ * §1): the window of a kiosk's monthly counts and caps. Until C2 (2026-12-11) it was the UTC month (R1).
+ */
 export function kioskUsageMonth(at: Date): string {
-    return at.toISOString().slice(0, 7);
+    const parts = Object.fromEntries(ROME_MONTH.formatToParts(at).map((part) => [part.type, part.value]));
+    return `${parts.year}-${parts.month}`;
 }
 
 /** The usage of `month`: a grant last used in another month has used nothing in this one. */

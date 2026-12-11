@@ -457,7 +457,8 @@ describe("chat-preview generation core — characterisation", () => {
             return new Response(body, { status: 200 });
         });
 
-        const server: Server = app.listen(0);
+        // 127.0.0.1, never the wildcard: no port shared with another worker's server (loopbackListenSetup.ts).
+        const server: Server = await new Promise<Server>((resolve) => { const listening = app.listen(0, "127.0.0.1", () => resolve(listening)); });
         try {
             const port = (server.address() as AddressInfo).port;
             const client = new AbortController();
@@ -764,7 +765,8 @@ describe("chat-preview generation core — characterisation", () => {
                 providerSignal?.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
             }));
             const since = new Date();
-            const server: Server = app.listen(0);
+            // 127.0.0.1, never the wildcard: no port shared with another worker's server (loopbackListenSetup.ts).
+            const server: Server = await new Promise<Server>((resolve) => { const listening = app.listen(0, "127.0.0.1", () => resolve(listening)); });
             try {
                 const port = (server.address() as AddressInfo).port;
                 const client = new AbortController();

@@ -22,6 +22,7 @@ import { buildDatasetStructuredData, normalizeDatasetBuffer } from "../../datase
 import type { PromptExecutionLogRepository } from "../../../domain/repositories/PromptExecutionLogRepository";
 import { ExecutionLogger } from "../../services/ExecutionLogger";
 import { isSpendRefusal } from "../../billing/SpendGate";
+import { runInCreditAction } from "../../billing/creditActionScope";
 
 export interface EnrichmentInput {
     asset: ProjectAsset;
@@ -140,23 +141,47 @@ export class AssetEnrichmentPipeline {
     }
 
     async enrich(input: EnrichmentInput): Promise<AssetEnrichmentTrace> {
-        if (!env.enrichmentEnabled) {
-            return this.skippedTrace(input.asset, "enrichment disabled via ENRICHMENT_ENABLED=false");
-        }
+        // One paid user action (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.2): its calls share one prepaid hold.
+        return runInCreditAction("enrichment", async () => {
+            if (!env.enrichmentEnabled) {
+                return this.skippedTrace(input.asset, "enrichment disabled via ENRICHMENT_ENABLED=false");
+            }
 
-        // ── Idempotency guard ─────────────────────────────────────────────────
-        // If the asset already has a complete enrichment trace (status=ready AND
-        // renderedFragment present) we skip the expensive LLM pass entirely and
-        // return the cached result.  The caller can force a re-run by passing
-        // forceRe-enrich=true (not wired yet — reserved for future admin endpoint).
-        // This prevents double-billing and double-processing when the same physical
-        // file is attached to multiple conversations in the same project.
-        const existingTrace = input.asset.enrichmentTrace;
-        if (
-            existingTrace &&
-            existingTrace.provenance.enrichmentStatus === "ready" &&
-            existingTrace.renderedFragment
-        ) {
+            // ── Idempotency guard ─────────────────────────────────────────────────
+            // If the asset already has a complete enrichment trace (status=ready AND
+            // renderedFragment present) we skip the expensive LLM pass entirely and
+            // return the cached result.  The caller can force a re-run by passing
+            // forceRe-enrich=true (not wired yet — reserved for future admin endpoint).
+            // This prevents double-billing and double-processing when the same physical
+            // file is attached to multiple conversations in the same project.
+            const existingTrace = input.asset.enrichmentTrace;
+            if (
+                existingTrace &&
+                existingTrace.provenance.enrichmentStatus === "ready" &&
+                existingTrace.renderedFragment
+            ) {
+                ExecutionLogger.instance.emit({
+                    projectId: input.asset.projectId,
+                    conversationId: input.sourceContext?.conversationId,
+                    messageId: input.sourceContext?.messageId,
+                    domain: "system",
+                    eventType: "asset_enrichment_started",
+                    level: "info",
+                    status: "success",
+                    metadata: {
+                        assetId: input.asset.id,
+                        assetKind: existingTrace.assetKind,
+                        mimeType: input.asset.mimeType,
+                        skipped: true,
+                        reason: "trace_already_ready",
+                        backgroundTaskId: input.sourceContext?.backgroundTaskId ?? null,
+                    },
+                });
+                return existingTrace;
+            }
+
+            const assetKind = detectEnrichmentKind(input.asset.mimeType);
+            const startMs = Date.now();
             ExecutionLogger.instance.emit({
                 projectId: input.asset.projectId,
                 conversationId: input.sourceContext?.conversationId,
@@ -167,163 +192,142 @@ export class AssetEnrichmentPipeline {
                 status: "success",
                 metadata: {
                     assetId: input.asset.id,
-                    assetKind: existingTrace.assetKind,
+                    assetKind,
                     mimeType: input.asset.mimeType,
-                    skipped: true,
-                    reason: "trace_already_ready",
                     backgroundTaskId: input.sourceContext?.backgroundTaskId ?? null,
                 },
             });
-            return existingTrace;
-        }
 
-        const assetKind = detectEnrichmentKind(input.asset.mimeType);
-        const startMs = Date.now();
-        ExecutionLogger.instance.emit({
-            projectId: input.asset.projectId,
-            conversationId: input.sourceContext?.conversationId,
-            messageId: input.sourceContext?.messageId,
-            domain: "system",
-            eventType: "asset_enrichment_started",
-            level: "info",
-            status: "success",
-            metadata: {
-                assetId: input.asset.id,
-                assetKind,
-                mimeType: input.asset.mimeType,
-                backgroundTaskId: input.sourceContext?.backgroundTaskId ?? null,
-            },
-        });
-
-        // Save pending trace immediately so UI can show "analyzing…"
-        const pendingTrace = buildEnrichmentTrace({
-            asset: input.asset,
-            assetKind,
-            provenance: pendingProvenance("pending"),
-            textLayer: null,
-            documentBrief: null,
-            colorPalette: null,
-            visualAnalysis: null,
-            designSignals: null,
-        });
-        pendingTrace.provenance.enrichmentStatus = "pending";
-        await input.assetRepository.saveEnrichmentTrace(
-            input.asset.id,
-            input.asset.projectId,
-            pendingTrace,
-        );
-
-        try {
-            if (isDocumentKind(assetKind) && env.enrichmentDocumentParsing) {
-                const trace = await this.enrichDocument(input, assetKind, startMs);
-                ExecutionLogger.instance.emit({
-                    projectId: input.asset.projectId,
-                    conversationId: input.sourceContext?.conversationId,
-                    messageId: input.sourceContext?.messageId,
-                    domain: "system",
-                    eventType: "asset_enrichment_completed",
-                    level: "info",
-                    status: "success",
-                    durationMs: Date.now() - startMs,
-                    metadata: {
-                        assetId: input.asset.id,
-                        assetKind,
-                        enrichmentStatus: trace.provenance.enrichmentStatus,
-                    },
-                });
-                return trace;
-            }
-
-            if (isImageKind(assetKind) && env.enrichmentImageAnalysis) {
-                const trace = await this.enrichImage(input, assetKind, startMs);
-                ExecutionLogger.instance.emit({
-                    projectId: input.asset.projectId,
-                    conversationId: input.sourceContext?.conversationId,
-                    messageId: input.sourceContext?.messageId,
-                    domain: "system",
-                    eventType: "asset_enrichment_completed",
-                    level: "info",
-                    status: "success",
-                    durationMs: Date.now() - startMs,
-                    metadata: {
-                        assetId: input.asset.id,
-                        assetKind,
-                        enrichmentStatus: trace.provenance.enrichmentStatus,
-                    },
-                });
-                return trace;
-            }
-
-            const trace = await this.saveTrace(input, buildEnrichmentTrace({
+            // Save pending trace immediately so UI can show "analyzing…"
+            const pendingTrace = buildEnrichmentTrace({
                 asset: input.asset,
                 assetKind,
-                provenance: {
-                    ...pendingProvenance("none"),
-                    enrichmentStatus: "skipped",
-                    processingMs: Date.now() - startMs,
-                },
-                textLayer: null,
-                documentBrief: null,
-                colorPalette: null,
-                visualAnalysis: null,
-                designSignals: null,
-            }));
-            ExecutionLogger.instance.emit({
-                projectId: input.asset.projectId,
-                conversationId: input.sourceContext?.conversationId,
-                messageId: input.sourceContext?.messageId,
-                domain: "system",
-                eventType: "asset_enrichment_skipped",
-                level: "info",
-                status: "partial",
-                durationMs: Date.now() - startMs,
-                metadata: {
-                    assetId: input.asset.id,
-                    assetKind,
-                },
-            });
-            return trace;
-        } catch (err) {
-            // A spend refusal is recorded with the message the user can act on.
-            const errorMessage = isSpendRefusal(err) ? err.userMessage : err instanceof Error ? err.message : String(err);
-            console.error(`[AssetEnrichmentPipeline] enrichment failed for asset ${input.asset.id}:`, err);
-            const failedTrace = buildEnrichmentTrace({
-                asset: input.asset,
-                assetKind,
-                provenance: {
-                    ...pendingProvenance("error"),
-                    enrichmentStatus: "failed",
-                    processingMs: Date.now() - startMs,
-                    errorMessage,
-                },
+                provenance: pendingProvenance("pending"),
                 textLayer: null,
                 documentBrief: null,
                 colorPalette: null,
                 visualAnalysis: null,
                 designSignals: null,
             });
+            pendingTrace.provenance.enrichmentStatus = "pending";
             await input.assetRepository.saveEnrichmentTrace(
                 input.asset.id,
                 input.asset.projectId,
-                failedTrace,
+                pendingTrace,
             );
-            ExecutionLogger.instance.emit({
-                projectId: input.asset.projectId,
-                conversationId: input.sourceContext?.conversationId,
-                messageId: input.sourceContext?.messageId,
-                domain: "system",
-                eventType: "asset_enrichment_failed",
-                level: "error",
-                status: "failure",
-                durationMs: Date.now() - startMs,
-                metadata: {
-                    assetId: input.asset.id,
+
+            try {
+                if (isDocumentKind(assetKind) && env.enrichmentDocumentParsing) {
+                    const trace = await this.enrichDocument(input, assetKind, startMs);
+                    ExecutionLogger.instance.emit({
+                        projectId: input.asset.projectId,
+                        conversationId: input.sourceContext?.conversationId,
+                        messageId: input.sourceContext?.messageId,
+                        domain: "system",
+                        eventType: "asset_enrichment_completed",
+                        level: "info",
+                        status: "success",
+                        durationMs: Date.now() - startMs,
+                        metadata: {
+                            assetId: input.asset.id,
+                            assetKind,
+                            enrichmentStatus: trace.provenance.enrichmentStatus,
+                        },
+                    });
+                    return trace;
+                }
+
+                if (isImageKind(assetKind) && env.enrichmentImageAnalysis) {
+                    const trace = await this.enrichImage(input, assetKind, startMs);
+                    ExecutionLogger.instance.emit({
+                        projectId: input.asset.projectId,
+                        conversationId: input.sourceContext?.conversationId,
+                        messageId: input.sourceContext?.messageId,
+                        domain: "system",
+                        eventType: "asset_enrichment_completed",
+                        level: "info",
+                        status: "success",
+                        durationMs: Date.now() - startMs,
+                        metadata: {
+                            assetId: input.asset.id,
+                            assetKind,
+                            enrichmentStatus: trace.provenance.enrichmentStatus,
+                        },
+                    });
+                    return trace;
+                }
+
+                const trace = await this.saveTrace(input, buildEnrichmentTrace({
+                    asset: input.asset,
                     assetKind,
-                    errorMessage,
-                },
-            });
-            return failedTrace;
-        }
+                    provenance: {
+                        ...pendingProvenance("none"),
+                        enrichmentStatus: "skipped",
+                        processingMs: Date.now() - startMs,
+                    },
+                    textLayer: null,
+                    documentBrief: null,
+                    colorPalette: null,
+                    visualAnalysis: null,
+                    designSignals: null,
+                }));
+                ExecutionLogger.instance.emit({
+                    projectId: input.asset.projectId,
+                    conversationId: input.sourceContext?.conversationId,
+                    messageId: input.sourceContext?.messageId,
+                    domain: "system",
+                    eventType: "asset_enrichment_skipped",
+                    level: "info",
+                    status: "partial",
+                    durationMs: Date.now() - startMs,
+                    metadata: {
+                        assetId: input.asset.id,
+                        assetKind,
+                    },
+                });
+                return trace;
+            } catch (err) {
+                // A spend refusal is recorded with the message the user can act on.
+                const errorMessage = isSpendRefusal(err) ? err.userMessage : err instanceof Error ? err.message : String(err);
+                console.error(`[AssetEnrichmentPipeline] enrichment failed for asset ${input.asset.id}:`, err);
+                const failedTrace = buildEnrichmentTrace({
+                    asset: input.asset,
+                    assetKind,
+                    provenance: {
+                        ...pendingProvenance("error"),
+                        enrichmentStatus: "failed",
+                        processingMs: Date.now() - startMs,
+                        errorMessage,
+                    },
+                    textLayer: null,
+                    documentBrief: null,
+                    colorPalette: null,
+                    visualAnalysis: null,
+                    designSignals: null,
+                });
+                await input.assetRepository.saveEnrichmentTrace(
+                    input.asset.id,
+                    input.asset.projectId,
+                    failedTrace,
+                );
+                ExecutionLogger.instance.emit({
+                    projectId: input.asset.projectId,
+                    conversationId: input.sourceContext?.conversationId,
+                    messageId: input.sourceContext?.messageId,
+                    domain: "system",
+                    eventType: "asset_enrichment_failed",
+                    level: "error",
+                    status: "failure",
+                    durationMs: Date.now() - startMs,
+                    metadata: {
+                        assetId: input.asset.id,
+                        assetKind,
+                        errorMessage,
+                    },
+                });
+                return failedTrace;
+            }
+        });
     }
 
     private async enrichDocument(

@@ -69,6 +69,7 @@ function toDoc(tx: Omit<CostTransaction, "id" | "createdAt"> & { createdAt?: Dat
         actorUserId: tx.actorUserId ?? tx.userId,
         ...(tx.kioskId ? { kioskId: tx.kioskId } : {}),
         ...(tx.kioskGuest ? { kioskGuest: true as const } : {}),
+        ...(tx.guestIpKey ? { guestIpKey: tx.guestIpKey } : {}),
         projectId: tx.projectId,
         resourceType: tx.resourceType,
         resourceSubtype: tx.resourceSubtype,
@@ -104,6 +105,7 @@ function scopeMatch(scope: CostScope): Document {
     if (scope.promptExecutionLogId) match["sourceRef.promptExecutionLogId"] = scope.promptExecutionLogId;
     if (scope.kioskId) match.kioskId = scope.kioskId;
     if (scope.kioskGuest) match.kioskGuest = true;
+    if (scope.guestIpKey) match.guestIpKey = scope.guestIpKey;
     if (scope.since) match.createdAt = { $gte: scope.since };
     return match;
 }
@@ -230,6 +232,8 @@ export class MongoCostTransactionRepository implements ICostTransactionRepositor
             col.createIndex({ status: 1 }),
             col.createIndex({ txId: 1 }, { unique: true }),
             col.createIndex({ kioskId: 1, createdAt: -1 }, { sparse: true }),
+            // The per-IP guest spending cap (C2 §10.8): a guest network's rows since the start of the day.
+            col.createIndex({ guestIpKey: 1, createdAt: -1 }, { name: "cost_transactions_guest_ip", partialFilterExpression: { guestIpKey: { $type: "string" } } }),
             col.createIndex({ "sourceRef.conversationId": 1 }, { sparse: true }),
             col.createIndex({ "sourceRef.promptExecutionLogId": 1 }, { sparse: true }),
             col.createIndex({ "sourceRef.assetId": 1 }, { sparse: true }),

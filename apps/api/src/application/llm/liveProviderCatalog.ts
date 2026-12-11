@@ -79,6 +79,30 @@ export function clearLiveModelCatalogCache(): void {
     localDiscoveryFailures.clear();
 }
 
+/**
+ * What this process last discovered about a model, read from the cache only (never the network;
+ * an expired entry still answers): its per-token price and whether it reasons. The provider
+ * gateway's pre-call check of a prepaid account reads it (ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10).
+ */
+export function cachedModelFacts(provider: string, modelId: string): {
+    inputUsdPerM?: number;
+    outputUsdPerM?: number;
+    reasoning?: boolean;
+} | undefined {
+    for (const [key, entry] of liveModelCache) {
+        if (!key.startsWith(`${provider}|`)) continue;
+        const model = entry.models.find((candidate) => candidate.id === modelId);
+        if (!model) continue;
+        const parameters = model.supportedParameters ?? [];
+        return {
+            ...(typeof model.priceInputUsdPerM === "number" ? { inputUsdPerM: model.priceInputUsdPerM } : {}),
+            ...(typeof model.priceOutputUsdPerM === "number" ? { outputUsdPerM: model.priceOutputUsdPerM } : {}),
+            ...(parameters.length > 0 ? { reasoning: parameters.includes("reasoning") || parameters.includes("include_reasoning") } : {}),
+        };
+    }
+    return undefined;
+}
+
 function assignPriceTiers(models: RuntimeModel[]): RuntimeModel[] {
     const paidPrices = models
         .map((model) => model.priceInputUsdPerM)

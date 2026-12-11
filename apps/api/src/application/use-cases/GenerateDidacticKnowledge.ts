@@ -12,6 +12,7 @@ import type { DidacticArtifactKnowledge, DidacticTopic, DidacticQuiz } from "../
 import type { DidacticArtifactKnowledgeRepository } from "../../domain/repositories/DidacticArtifactKnowledgeRepository";
 import type { PreviewSnapshot } from "../../domain/entities/PreviewSnapshot";
 import type { PromptExecutionLogRepository } from "../../domain/repositories/PromptExecutionLogRepository";
+import { runInCreditAction } from "../billing/creditActionScope";
 
 const TASK_KEY = "didactic_knowledge_generate";
 
@@ -140,218 +141,221 @@ export class GenerateDidacticKnowledge {
     ) {}
 
     async execute(input: Input): Promise<Output> {
-        const startMs = Date.now();
-        const { snapshot, llmContext, uiLanguage } = input;
+        // One paid user action (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.2): its calls share one prepaid hold.
+        return runInCreditAction("didactic.knowledge", async () => {
+            const startMs = Date.now();
+            const { snapshot, llmContext, uiLanguage } = input;
 
-        // 1. Instrument HTML
-        const { instrumentedHtml, idIndex } = instrumentArtifactHtml(snapshot.artifacts.html);
-        const cssLines = snapshot.artifacts.css.split("\n").length;
-        const jsLines = snapshot.artifacts.js.split("\n").length;
+            // 1. Instrument HTML
+            const { instrumentedHtml, idIndex } = instrumentArtifactHtml(snapshot.artifacts.html);
+            const cssLines = snapshot.artifacts.css.split("\n").length;
+            const jsLines = snapshot.artifacts.js.split("\n").length;
 
-        // 2. Build prompt
-        const { system, user } = buildDidacticPrompt({
-            mode: "generate",
-            artifacts: { html: instrumentedHtml, css: snapshot.artifacts.css, js: snapshot.artifacts.js },
-            promptingTrace: snapshot.metadata?.promptingTrace,
-            uiLanguage,
-        });
-
-        // 3. Call LLM
-        const body = buildChatCompletionRequestBody({
-            provider: llmContext.provider,
-            model: llmContext.model,
-            messages: [
-                { role: "system", content: system },
-                { role: "user", content: user },
-            ],
-            maxTokens: llmContext.maxTokens,
-            temperature: llmContext.temperature,
-        });
-
-        const url = `${llmContext.baseUrl}/chat/completions`;
-        const headers: Record<string, string> = {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${llmContext.apiKey}`,
-        };
-
-        // Journalled before dispatch, never after: a record written only on success cannot explain a
-        // call that never came back. Failing to journal must not fail the generation, so the id is
-        // optional from here on (docs/specs/WORK_SESSION_TRACING_SPEC.md §2).
-        const pendingLogId = this.promptExecutionLogRepository && input.projectId && input.userId
-            ? await this.promptExecutionLogRepository.createPending({
-                taskKey: TASK_KEY,
-                projectId: input.projectId,
-                userId: input.userId,
-                workSessionId: input.workSessionId,
-                pipelineRunId: input.pipelineRunId,
-                pipelineStage: "didactic_knowledge",
-                endpoint: url,
-                provider: llmContext.provider,
-                model: llmContext.model,
-                inputPrompt: user.slice(0, 2000),
-                renderedSystemPrompt: system,
-                renderedUserPrompt: user,
-                contextMeta: { usedMoodboard: false, usedUserProfile: false },
-            }).then((log) => log.id).catch(() => null)
-            : null;
-        // Tracks whether the row was already resolved as "succeeded" (a raw reply was received) so
-        // a downstream parse failure below does not re-complete it as "failed" — the provider call
-        // itself succeeded, this app just could not turn the reply into structured knowledge.
-        let journalResolved = false;
-
-        try {
-            // One attempt on the cost ledger, whatever its end (C0): the gateway writes the row
-            // (awaited, bounded) before this use case hears the result. The provider answering means
-            // the call is paid for, so the row exists before parsing: a reply this app cannot parse
-            // is still on the ledger, and the panel's re-read of the ledger on reply finds it. A
-            // network error is rethrown as it is, its row (failed, EUR 0) already written.
-            const call = await providerGateway().callJson({
-                userId: input.userId,
-                projectId: input.projectId,
-                resourceType: ResourceType.LLM_DIDACTIC_KNOWLEDGE,
-                resourceSubtype: llmContext.model,
-                provider: llmContext.provider,
-                model: llmContext.model,
-                sourceRef: { promptExecutionLogId: pendingLogId ?? undefined },
-                meta: { provider: llmContext.provider, model: llmContext.model, snapshotId: input.snapshotId },
-            }, {
-                endpoint: url,
-                headers,
-                body,
-            }, {
-                pricing: { kind: "chat", usageFallback: { kind: "zero" } },
-            });
-            if (!call.ok) {
-                throw new Error(`LLM request failed: ${call.status} ${call.text || "unknown"}`);
-            }
-
-            const json = call.json ?? {};
-            const rawReply = String(json.choices?.[0]?.message?.content ?? "");
-            const usage = call.usage
-                ? {
-                      promptTokens: call.usage.promptTokens,
-                      completionTokens: call.usage.completionTokens,
-                      totalTokens: call.usage.totalTokens,
-                  }
-                : undefined;
-            const finishReason = String(json.choices?.[0]?.finish_reason ?? "") || undefined;
-
-            // The ledger row is the gateway's: the journal and the number returned to the panel are
-            // the same figure.
-            const priced = call.priced;
-
-            if (pendingLogId) {
-                const journalCostEstimate = costEstimateOf(priced);
-
-                // `rawResponse` is the reply exactly as the provider sent it, before
-                // parseDidacticJson's repair chain touches it — see the field's own doc comment on
-                // `PromptExecutionLog` for why that distinction matters (run f51ee098).
-                await this.promptExecutionLogRepository!.complete(pendingLogId, {
-                    status: "succeeded",
-                    durationMs: Date.now() - startMs,
-                    usage,
-                    costEstimate: journalCostEstimate,
-                    finishReason,
-                    rawResponse: rawReply,
-                }).catch(() => undefined);
-                journalResolved = true;
-            }
-
-            // 4. Parse JSON
-            const parsed = parseDidacticJson(rawReply);
-            if (!parsed) {
-                console.error("[Didactic] Failed to parse JSON. Raw reply (first 2000 chars):", rawReply.slice(0, 2000));
-                throw new Error("Failed to parse didactic knowledge JSON");
-            }
-
-            // 5. Validate anchors
-            const allAnchors = [
-                ...parsed.topics.flatMap((t) => t.anchors),
-                ...parsed.quizzes.flatMap((q) => q.anchors),
-            ];
-            const { valid: validAnchors, dropped: droppedAnchors } = validateAnchors(allAnchors, idIndex, {
-                html: instrumentedHtml.split("\n").length,
-                css: cssLines,
-                js: jsLines,
+            // 2. Build prompt
+            const { system, user } = buildDidacticPrompt({
+                mode: "generate",
+                artifacts: { html: instrumentedHtml, css: snapshot.artifacts.css, js: snapshot.artifacts.js },
+                promptingTrace: snapshot.metadata?.promptingTrace,
+                uiLanguage,
             });
 
-            // Replace anchors in topics/quizzes with only valid ones (drop invalid)
-            const validAnchorSet = new Set(validAnchors);
-
-            const cleanTopics = parsed.topics.map((t) => ({
-                ...t,
-                anchors: t.anchors.filter((a) => validAnchorSet.has(a)),
-            }));
-            const cleanQuizzes = parsed.quizzes.map((q) => ({
-                ...q,
-                anchors: q.anchors.filter((a) => validAnchorSet.has(a)),
-            }));
-
-            // The knowledge is kept either way: a thin answer is still worth more to the user than
-            // an error, and re-asking would double the cost of a call that already read the whole
-            // artifact. It is reported, not discarded — the same choice the generated-JavaScript
-            // check makes at this boundary.
-            const shortfall = measureShortfall(cleanTopics.length, cleanQuizzes.length);
-
-            // 6. Persist
-            const groundingHash = computeGroundingHash(snapshot);
-            const knowledge: DidacticArtifactKnowledge = {
-                id: crypto.randomUUID(),
-                projectId: input.projectId,
-                snapshotId: input.snapshotId,
-                userId: input.userId,
-                overview: parsed.overview,
-                topics: cleanTopics,
-                quizzes: cleanQuizzes,
-                groundingHash,
-                model: llmContext.model,
+            // 3. Call LLM
+            const body = buildChatCompletionRequestBody({
                 provider: llmContext.provider,
-                generatedAt: new Date(),
+                model: llmContext.model,
+                messages: [
+                    { role: "system", content: system },
+                    { role: "user", content: user },
+                ],
+                maxTokens: llmContext.maxTokens,
+                temperature: llmContext.temperature,
+            });
+
+            const url = `${llmContext.baseUrl}/chat/completions`;
+            const headers: Record<string, string> = {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${llmContext.apiKey}`,
             };
 
-            const saved = await this.repo.upsert(knowledge);
-
-            // 7. Cost + log
-            const durationMs = Date.now() - startMs;
-            // What was actually spent, not a placeholder. This returned zero unconditionally, so
-            // the panel told the user a generation costing several cents had cost nothing.
-            const costEstimate = { providerCostEur: priced.providerCostEur, totalEur: priced.totalEur };
-
-            ExecutionLogger.instance.emit({
-                projectId: input.projectId,
-                snapshotId: input.snapshotId,
-                domain: "llm",
-                eventType: "didactic_knowledge_generate",
-                level: "info",
-                status: droppedAnchors.length > 0 ? "partial" : "success",
-                durationMs,
-                metadata: {
+            // Journalled before dispatch, never after: a record written only on success cannot explain a
+            // call that never came back. Failing to journal must not fail the generation, so the id is
+            // optional from here on (docs/specs/WORK_SESSION_TRACING_SPEC.md §2).
+            const pendingLogId = this.promptExecutionLogRepository && input.projectId && input.userId
+                ? await this.promptExecutionLogRepository.createPending({
+                    taskKey: TASK_KEY,
+                    projectId: input.projectId,
+                    userId: input.userId,
+                    workSessionId: input.workSessionId,
+                    pipelineRunId: input.pipelineRunId,
+                    pipelineStage: "didactic_knowledge",
+                    endpoint: url,
                     provider: llmContext.provider,
                     model: llmContext.model,
-                    promptTokens: usage?.promptTokens,
-                    completionTokens: usage?.completionTokens,
-                    topicsCount: cleanTopics.length,
-                    quizzesCount: cleanQuizzes.length,
-                    droppedAnchors: droppedAnchors.length,
-                    // Recorded on the run itself so "the didactic panel looked thin" is answerable
-                    // from the journal weeks later, without re-running anything.
-                    shortfall: shortfall ?? undefined,
-                },
-            });
+                    inputPrompt: user.slice(0, 2000),
+                    renderedSystemPrompt: system,
+                    renderedUserPrompt: user,
+                    contextMeta: { usedMoodboard: false, usedUserProfile: false },
+                }).then((log) => log.id).catch(() => null)
+                : null;
+            // Tracks whether the row was already resolved as "succeeded" (a raw reply was received) so
+            // a downstream parse failure below does not re-complete it as "failed" — the provider call
+            // itself succeeded, this app just could not turn the reply into structured knowledge.
+            let journalResolved = false;
 
-            return { knowledge: saved, costEstimate, shortfall };
-        } catch (error) {
-            if (pendingLogId && !journalResolved) {
-                await this.promptExecutionLogRepository!.complete(pendingLogId, {
-                    status: "failed",
-                    durationMs: Date.now() - startMs,
-                    // Not `error.message`: a network failure's message is always "fetch failed",
-                    // and a journal row that records only that cannot tell a DNS miss from an
-                    // expired certificate weeks later.
-                    errorMessage: describeError(error),
-                }).catch(() => undefined);
+            try {
+                // One attempt on the cost ledger, whatever its end (C0): the gateway writes the row
+                // (awaited, bounded) before this use case hears the result. The provider answering means
+                // the call is paid for, so the row exists before parsing: a reply this app cannot parse
+                // is still on the ledger, and the panel's re-read of the ledger on reply finds it. A
+                // network error is rethrown as it is, its row (failed, EUR 0) already written.
+                const call = await providerGateway().callJson({
+                    userId: input.userId,
+                    projectId: input.projectId,
+                    resourceType: ResourceType.LLM_DIDACTIC_KNOWLEDGE,
+                    resourceSubtype: llmContext.model,
+                    provider: llmContext.provider,
+                    model: llmContext.model,
+                    sourceRef: { promptExecutionLogId: pendingLogId ?? undefined },
+                    meta: { provider: llmContext.provider, model: llmContext.model, snapshotId: input.snapshotId },
+                }, {
+                    endpoint: url,
+                    headers,
+                    body,
+                }, {
+                    pricing: { kind: "chat", usageFallback: { kind: "zero" } },
+                });
+                if (!call.ok) {
+                    throw new Error(`LLM request failed: ${call.status} ${call.text || "unknown"}`);
+                }
+
+                const json = call.json ?? {};
+                const rawReply = String(json.choices?.[0]?.message?.content ?? "");
+                const usage = call.usage
+                    ? {
+                          promptTokens: call.usage.promptTokens,
+                          completionTokens: call.usage.completionTokens,
+                          totalTokens: call.usage.totalTokens,
+                      }
+                    : undefined;
+                const finishReason = String(json.choices?.[0]?.finish_reason ?? "") || undefined;
+
+                // The ledger row is the gateway's: the journal and the number returned to the panel are
+                // the same figure.
+                const priced = call.priced;
+
+                if (pendingLogId) {
+                    const journalCostEstimate = costEstimateOf(priced);
+
+                    // `rawResponse` is the reply exactly as the provider sent it, before
+                    // parseDidacticJson's repair chain touches it — see the field's own doc comment on
+                    // `PromptExecutionLog` for why that distinction matters (run f51ee098).
+                    await this.promptExecutionLogRepository!.complete(pendingLogId, {
+                        status: "succeeded",
+                        durationMs: Date.now() - startMs,
+                        usage,
+                        costEstimate: journalCostEstimate,
+                        finishReason,
+                        rawResponse: rawReply,
+                    }).catch(() => undefined);
+                    journalResolved = true;
+                }
+
+                // 4. Parse JSON
+                const parsed = parseDidacticJson(rawReply);
+                if (!parsed) {
+                    console.error("[Didactic] Failed to parse JSON. Raw reply (first 2000 chars):", rawReply.slice(0, 2000));
+                    throw new Error("Failed to parse didactic knowledge JSON");
+                }
+
+                // 5. Validate anchors
+                const allAnchors = [
+                    ...parsed.topics.flatMap((t) => t.anchors),
+                    ...parsed.quizzes.flatMap((q) => q.anchors),
+                ];
+                const { valid: validAnchors, dropped: droppedAnchors } = validateAnchors(allAnchors, idIndex, {
+                    html: instrumentedHtml.split("\n").length,
+                    css: cssLines,
+                    js: jsLines,
+                });
+
+                // Replace anchors in topics/quizzes with only valid ones (drop invalid)
+                const validAnchorSet = new Set(validAnchors);
+
+                const cleanTopics = parsed.topics.map((t) => ({
+                    ...t,
+                    anchors: t.anchors.filter((a) => validAnchorSet.has(a)),
+                }));
+                const cleanQuizzes = parsed.quizzes.map((q) => ({
+                    ...q,
+                    anchors: q.anchors.filter((a) => validAnchorSet.has(a)),
+                }));
+
+                // The knowledge is kept either way: a thin answer is still worth more to the user than
+                // an error, and re-asking would double the cost of a call that already read the whole
+                // artifact. It is reported, not discarded — the same choice the generated-JavaScript
+                // check makes at this boundary.
+                const shortfall = measureShortfall(cleanTopics.length, cleanQuizzes.length);
+
+                // 6. Persist
+                const groundingHash = computeGroundingHash(snapshot);
+                const knowledge: DidacticArtifactKnowledge = {
+                    id: crypto.randomUUID(),
+                    projectId: input.projectId,
+                    snapshotId: input.snapshotId,
+                    userId: input.userId,
+                    overview: parsed.overview,
+                    topics: cleanTopics,
+                    quizzes: cleanQuizzes,
+                    groundingHash,
+                    model: llmContext.model,
+                    provider: llmContext.provider,
+                    generatedAt: new Date(),
+                };
+
+                const saved = await this.repo.upsert(knowledge);
+
+                // 7. Cost + log
+                const durationMs = Date.now() - startMs;
+                // What was actually spent, not a placeholder. This returned zero unconditionally, so
+                // the panel told the user a generation costing several cents had cost nothing.
+                const costEstimate = { providerCostEur: priced.providerCostEur, totalEur: priced.totalEur };
+
+                ExecutionLogger.instance.emit({
+                    projectId: input.projectId,
+                    snapshotId: input.snapshotId,
+                    domain: "llm",
+                    eventType: "didactic_knowledge_generate",
+                    level: "info",
+                    status: droppedAnchors.length > 0 ? "partial" : "success",
+                    durationMs,
+                    metadata: {
+                        provider: llmContext.provider,
+                        model: llmContext.model,
+                        promptTokens: usage?.promptTokens,
+                        completionTokens: usage?.completionTokens,
+                        topicsCount: cleanTopics.length,
+                        quizzesCount: cleanQuizzes.length,
+                        droppedAnchors: droppedAnchors.length,
+                        // Recorded on the run itself so "the didactic panel looked thin" is answerable
+                        // from the journal weeks later, without re-running anything.
+                        shortfall: shortfall ?? undefined,
+                    },
+                });
+
+                return { knowledge: saved, costEstimate, shortfall };
+            } catch (error) {
+                if (pendingLogId && !journalResolved) {
+                    await this.promptExecutionLogRepository!.complete(pendingLogId, {
+                        status: "failed",
+                        durationMs: Date.now() - startMs,
+                        // Not `error.message`: a network failure's message is always "fetch failed",
+                        // and a journal row that records only that cannot tell a DNS miss from an
+                        // expired certificate weeks later.
+                        errorMessage: describeError(error),
+                    }).catch(() => undefined);
+                }
+                throw error;
             }
-            throw error;
-        }
+        });
     }
 }

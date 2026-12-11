@@ -90,6 +90,11 @@ export interface CostTransaction {
      * kiosk's guest spending cap sums. The owner's own runs inside the kiosk carry `kioskId` only.
      */
     kioskGuest?: true;
+    /**
+     * The network of the guest whose work the row paid for, as an opaque salted hash (never the IP):
+     * the rows the per-IP guest spending cap sums (C2, ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md §10.8).
+     */
+    guestIpKey?: string;
     projectId: string;
 
     resourceType: ResourceType;

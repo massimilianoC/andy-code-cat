@@ -36,6 +36,12 @@ export interface SpendMeterInit {
     promptTokens: number;
     /** USD of provider cost to EUR as the ledger will price it. */
     toEur(usd: number): number;
+    /**
+     * The ledger's EUR for a call of these token counts, when the caller prices it itself (a prepaid
+     * account's estimate, callPricing.ts, which also covers models with only the flat rate). Wins over
+     * `price` + `toEur` and makes the meter active.
+     */
+    costEurOf?(promptTokens: number, outputTokens: number): number;
     marginEur?: number;
 }
 
@@ -52,6 +58,7 @@ export class SpendMeter {
     }
 
     get active(): boolean {
+        if (this.init.costEurOf) return true;
         return usable(this.init.price?.inputUsdPerM) && usable(this.init.price?.outputUsdPerM);
     }
 
@@ -78,6 +85,7 @@ export class SpendMeter {
 
     /** What the ledger would write for the call so far, EUR; 0 when inactive. */
     get costEur(): number {
+        if (this.init.costEurOf) return this.init.costEurOf(Math.max(1, this.init.promptTokens), this.outputTokens);
         return this.active ? this.init.toEur(this.costUsd) : 0;
     }
 
@@ -87,13 +95,36 @@ export class SpendMeter {
     }
 }
 
-/** Prompt size in tokens from the request's messages, the way the estimate fallback counts it. */
+/**
+ * Tokens one image in a prompt is counted as, before the call (review should-fix 3). Providers bill
+ * an image by its size, not by its encoding: OpenAI about 85-1105 tokens by detail and tiles,
+ * Anthropic about (width x height) / 750 up to about 1600, Gemini 258. 1600 is the upper end of what
+ * the vision models in use bill for one image; a base64 `data:` URL counted as text read a 1 MB
+ * image as about 330k tokens and refused prepaid image analysis.
+ */
+export const IMAGE_PROMPT_TOKENS = 1_600;
+
+const IMAGE_PART_TYPES = new Set(["image_url", "input_image", "image"]);
+
+/** Characters of one content part: its text, a fixed figure for an image, else its JSON. */
+function partChars(part: unknown): number {
+    if (typeof part === "string") return part.length;
+    if (!part || typeof part !== "object") return 0;
+    const typed = part as { type?: unknown; text?: unknown };
+    if (typeof typed.type === "string" && IMAGE_PART_TYPES.has(typed.type)) return IMAGE_PROMPT_TOKENS * CHARS_PER_TOKEN;
+    if (typed.type === "text" && typeof typed.text === "string") return typed.text.length;
+    return JSON.stringify(part).length;
+}
+
+/** Prompt size in tokens from the request's messages: text by its length, each image at `IMAGE_PROMPT_TOKENS`. */
 export function estimatePromptTokens(messages: unknown): number {
     if (!Array.isArray(messages)) return 1;
     let chars = 0;
     for (const message of messages) {
         const content = (message as { content?: unknown } | null)?.content;
-        chars += typeof content === "string" ? content.length : content === undefined ? 0 : JSON.stringify(content).length;
+        if (typeof content === "string") chars += content.length;
+        else if (Array.isArray(content)) for (const part of content) chars += partChars(part);
+        else if (content !== undefined && content !== null) chars += JSON.stringify(content).length;
     }
     return Math.max(1, Math.ceil(chars / CHARS_PER_TOKEN));
 }

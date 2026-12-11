@@ -219,8 +219,16 @@ export const KIOSK_GUEST_ERROR_CODES = [
     "KIOSK_GUEST_CREATION_OFF",
     /** Sorprendimi is switched off on this kiosk. */
     "KIOSK_GUEST_SURPRISE_OFF",
+    /** Kept for pages opened before C2 (2026-12-11): the API now answers KIOSK_GUEST_UNAVAILABLE instead. */
     "KIOSK_GUEST_QUOTA_REACHED",
+    /** Kept for pages opened before C2 (2026-12-11): the API now answers KIOSK_GUEST_UNAVAILABLE instead. */
     "KIOSK_GUEST_SPEND_CAP_REACHED",
+    /**
+     * A cap of the kiosk (spending, per-network spending, monthly creations) or the owner's prepaid
+     * credit refused the guest (C2): a neutral answer that never says the operator ran out; the owner
+     * is told the real reason.
+     */
+    "KIOSK_GUEST_UNAVAILABLE",
     "KIOSK_GUEST_PRESET_REFUSED",
     "KIOSK_GUEST_TICKET_INVALID",
     "KIOSK_GUEST_INVALID",
