@@ -986,6 +986,10 @@
         "noChange": "The content is identical to the current version, so no new version was created.",
         "commitFailedLabel": "The preview was not saved",
         "commitFailed": "The generation succeeded but the version was not recorded, so the preview still shows the previous one. The reply is in the chat.",
+        "saveFailedLabel": "Not saved",
+        "saveFailed": "The changes were not saved. Try again; if it keeps failing, reload the page (your changes stay in the editor until you leave).",
+        "noConversation": "There is no conversation open for this project yet, so there is no version to save onto. Send a first message or open a version from the history.",
+        "editNoReply": "The preview did not hand over the edits. Reload the preview and save again.",
         "invalidJs": "The model produced invalid JavaScript, so the version was not saved and the preview still shows the previous one. Ask in chat to fix the script.",
         "invalidJsLabel": "Damaged artifact"
       },
