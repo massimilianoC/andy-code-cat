@@ -515,6 +515,9 @@ describe("kiosk guests", () => {
             await flushLedger();
             const rejected = await (await db()).collection("cost_transactions").findOne({ kioskId: salaId, "meta.rejectionReason": "rejected_kiosk_quota" });
             expect(rejected).toMatchObject({ userId: owner.toHexString(), outcome: "rejected", totalEur: 0, kioskGuest: true });
+            // The row's project is the kiosk's own project document (K1), owned by the owner.
+            expect(await (await db()).collection("projects").findOne({ _id: new ObjectId(rejected!.projectId as string), kind: "kiosk" }))
+                .toMatchObject({ ownerUserId: owner });
             // The owner is told the real reason, once.
             const notices = await (await db()).collection("system_notifications").find({ sourceEventType: "kiosk_guest_refused", projectId: salaId }).toArray();
             expect(notices).toHaveLength(1);

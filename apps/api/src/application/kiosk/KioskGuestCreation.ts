@@ -258,6 +258,8 @@ export class KioskGuestCreation {
         if (!facts.recorded && this.deps.recordRefusal) {
             await runWithCostAttribution({ kioskId: kiosk.id, guest: true, ...(guestIpKey ? { guestIpKey } : {}) }, () => this.deps.recordRefusal!({
                 userId: kiosk.ownerUserId,
+                // Since K1 a kiosk is a project document (`projects`, kind "kiosk"): its id is the
+                // project the refusal belongs to, not a stand-in (review nit).
                 projectId: kiosk.id,
                 kioskId: kiosk.id,
                 resourceType: ResourceType.LLM_BACKGROUND,
