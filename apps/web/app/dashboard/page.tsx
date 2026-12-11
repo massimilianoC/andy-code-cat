@@ -554,9 +554,9 @@ function DashboardPageContent() {
                 <Dialog open={brandOpen} onOpenChange={setBrandOpen}>
                     <DialogContent className="max-w-lg w-full">
                         <DialogHeader>
-                            <DialogTitle>My Brand Identity</DialogTitle>
+                            <DialogTitle>{t("accountHub.brand.title")}</DialogTitle>
                             <DialogDescription className="text-xs">
-                                User-scoped brand assets are injected into all your projects, after platform-level assets and before project-specific ones.
+                                {t("accountHub.brand.lead")}
                             </DialogDescription>
                         </DialogHeader>
                         <BrandAssetsManager scope="user" token={token} allowFileUpload={true} />

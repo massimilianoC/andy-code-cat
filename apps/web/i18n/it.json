@@ -4284,5 +4284,11 @@
       "platform_event": "Evento piattaforma",
       "platform_fixed": "Costo fisso"
     }
+  },
+  "accountHub": {
+    "brand": {
+      "title": "Identità del brand",
+      "lead": "Gli elementi del brand del tuo account valgono per tutti i tuoi progetti: dopo quelli della piattaforma e prima di quelli di ogni progetto."
+    }
   }
 }

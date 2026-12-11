@@ -4284,5 +4284,11 @@
       "platform_event": "Platform event",
       "platform_fixed": "Fixed fee"
     }
+  },
+  "accountHub": {
+    "brand": {
+      "title": "Brand identity",
+      "lead": "Your account's brand assets apply to all your projects: after the platform's and before each project's own."
+    }
   }
 }
