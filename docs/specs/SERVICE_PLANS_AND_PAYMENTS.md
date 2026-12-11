@@ -9,6 +9,8 @@ before SP1.
 `unlimited | prepaid | blocked`, the wallet as credit movements granted by the superadmin, the rate
 card, and the gate refusing with `CREDIT_EXHAUSTED` (balance ≤ 0, no reservation yet) or
 `SPEND_BLOCKED`. No decision of this document changes.
+**B4a (2026-12-11):** terms acceptance at registration as a mechanism, off by default (§2.7, §5.2);
+`UserLimits` re-verified as not enforced (§2.7 point 4).
 
 **Superseded in part (owner, 2026-12-09, final):** wallet, credits, top-ups and the rate card are
 built **inside Andy**, local first, following

@@ -358,7 +358,7 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
 - TODO (owner 2026-12-02, parked): layer-value analysis for prompt optimisation — ablation batch (6 fixed briefs × variants full / without S / without C / without the preset module, ~24 generations, ~€2–3), scored by the M1 scanner plus a blind owner comparison; a layer that moves neither is removed. Also: prompt-caching order test (fixed layers first).
 - Prompt slimming: done 2026-12-01 (Alpine/GSAP/Chart.js out, Tailwind on request, top-10) and 2026-12-02 (M-5 one visual-direction skill, M-8 brief once per turn, D-2 one media contract, F-1/F-2 libraries and canvas rules by format family): system prompt −24% to −38% per preset (`apps/api/src/scripts/measure-system-prompt.ts`). Still open from the review: M-2/M-3/M-4/M-6/M-7, D-7/D-9/D-10, and the prompt-caching order test (fixed layers first).
 - Export kit step 2 (`andy-data.js`); browser checks of the model-fit and unsaved-editor dialogs.
-- Legal: site policy page and `data-andy-legal` links delivered (2026.12.01.17); still open: platform terms, GDPR art. 30 register, terms acceptance at registration, legal review of the default texts.
+- Legal: site policy page and `data-andy-legal` links delivered (2026.12.01.17); terms acceptance at registration built as a mechanism, off until the owner supplies the texts (B4a, SERVICE_PLANS_AND_PAYMENTS.md §2.7); still open: platform terms and privacy texts, the registration checkbox, GDPR art. 30 register, legal review of the default texts.
 - Superadmin backend fixes ([SUPER_ADMIN_SPEC.md](../specs/SUPER_ADMIN_SPEC.md) TODO list); real-cost ledger.
 - Container hardening (non-root, `cap_drop`, `no-new-privileges`).
 - Artifact scanner stress batch (not a priority); site-mirror to Hostinger (last).
@@ -415,7 +415,10 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   pre-call known-cost check, `max_tokens` clamp, live meter and stop with draft for every prepaid
   stream, kiosk caps per kiosk and per guest network as ledger sums in the Rome window, neutral guest
   refusal and throttled owner notice; R1 closed). **B3 done 2026-12-11** (Account Hub AH0 + AH1,
-branch `feat/b3-account-hub` awaiting independent review; see the Account Hub entry below). Left from C2:
+branch `feat/b3-account-hub` awaiting independent review; see the Account Hub entry below). **B4a done
+  2026-12-11** (branch `feat/b4a-hardening` awaiting review: non-major advisories closed, cost-report
+  pages gated, terms acceptance mechanism off by default, `UserLimits` notices; SERVICE_PLANS_AND_PAYMENTS.md
+  §2.7, left advisories in KNOWN_ISSUES.md). Left from C2:
   persisted sessions for runs. The text below is the original 2026-12-09 inventory. Today 17 provider
   calls in 12 use cases each call `CostTransactionService.record()` by hand; the gaps, also found while
   comparing notes with a sibling product: (1) one provider adapter that does not return a response
