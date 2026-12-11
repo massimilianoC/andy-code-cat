@@ -610,7 +610,8 @@ together within one margin of the credit (tested).
 Before the request leaves, the gateway holds what is already known of the call:
 - an **image**: its price (the SiliconFlow per-image table and/or the rate card's flat image rate, the
   dearer) plus the margin; refused if the hold cannot cover it;
-- a **streamed chat**: the prompt (estimated tokens × input price) and the smallest useful answer
+- a **streamed chat**: the prompt (estimated tokens × input price: text at 4 characters per token,
+  each image part at a fixed 1600 tokens, never its base64) and the smallest useful answer
   (§10.5) plus the margin;
 - a **single (non-streamed) answer**, which cannot be stopped half-way: its whole possible cost
   (prompt + `max_tokens`, or 8192 when unbounded), as far as the credit goes, then clamped (§10.5).
