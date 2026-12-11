@@ -303,8 +303,15 @@ export class CreditAction {
         }
         const now = this.deps.now();
         const added = await this.holds.within(this.deps.actions.addHold(this.id, granted, this.holds.leaseFrom(now)), "credit action hold")
-            .catch(async (error: unknown) => {
-                await this.deps.accounts.release(this.accountId, granted, this.deps.now()).catch(() => undefined);
+            .catch((error: unknown) => {
+                // Ambiguous (a timeout, a lost reply): the step may be on the action document already.
+                // Releasing it here, and again at close or sweep, would release it twice and leave
+                // `reservedMicro` too low (review should-fix 1). The action is abandoned instead: it is
+                // no longer renewed or closed by this process, so the sweeper ends it when its lease
+                // passes and releases what its document holds; a step that never reached the document
+                // is put right by the reconciler (reserved against the open holds).
+                this.exhausted = true;
+                this.markEnded();
                 throw error;
             });
         if (!added) {
