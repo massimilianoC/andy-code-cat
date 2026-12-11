@@ -476,7 +476,9 @@ owner.
       refused by the strict envelope); the preset only from the generator's format row; the monthly
       spending cap from the guests' ledger rows (`kioskGuest`) carrying the kiosk's id since 00:00
       Europe/Rome of the first of the month (proposals count; UTC until C2, R1 closed 2026-12-11);
-      the **per-network daily cap** (C2, `KIOSK_GUEST_IP_DAILY_CAP_EUR`, default 0.50 €, 0 = off):
+      the **per-network daily cap** (C2, `KIOSK_GUEST_IP_DAILY_CAP_EUR`, default 0 = off, since a
+      totem or a school behind one NAT is one network; TODO: a per-kiosk override of the installation
+      value):
       the guest rows carrying the network's `guestIpKey` (salted hash of the network as the rate
       limiter groups it, never the IP) since 00:00 Europe/Rome, across kiosks; the owner's prepaid
       credit before a run is queued; the monthly count reserved atomically on the kiosk

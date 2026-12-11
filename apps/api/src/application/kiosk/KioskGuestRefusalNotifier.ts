@@ -35,8 +35,9 @@ function reasonText(kiosk: Pick<Kiosk, "title" | "settings">, reason: KioskGuest
             return `Gli ospiti del kiosk ${name} hanno raggiunto il tetto di spesa del mese (${kiosk.settings.guestMonthlySpendCapEur.toFixed(2)} €). `
                 + "Le loro nuove richieste sono sospese fino al mese prossimo, o finché non alzi il tetto nelle impostazioni del kiosk.";
         case "rejected_ip_spend_cap":
-            return `Un visitatore del kiosk ${name} ha raggiunto il tetto di spesa giornaliero per rete`
-                + `${networkCapEur !== undefined ? ` (${networkCapEur.toFixed(2)} €)` : ""}: le sue richieste sono sospese fino a domani. Gli altri visitatori possono continuare.`;
+            return `Una rete da cui si usa il kiosk ${name} ha raggiunto il tetto di spesa giornaliero per rete`
+                + `${networkCapEur !== undefined ? ` (${networkCapEur.toFixed(2)} €)` : ""}: le richieste degli ospiti da quella rete sono sospese fino a domani. `
+                + "Chi usa la stessa connessione (per esempio un totem, una scuola o un ufficio) è sospeso allo stesso modo.";
         case "rejected_kiosk_quota":
             return `Gli ospiti del kiosk ${name} hanno usato tutte le creazioni del mese (${kiosk.settings.guestMonthlyCreations}). `
                 + "Le nuove creazioni riprendono il mese prossimo, o subito se alzi il limite nelle impostazioni del kiosk.";

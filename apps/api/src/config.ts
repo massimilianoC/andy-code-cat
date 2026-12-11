@@ -113,8 +113,12 @@ const envSchema = z.object({
     CREDIT_HOLD_STEP_EUR: z.coerce.number().min(0.01).max(5).default(0.2),
     /** C2 (§10): how long a prepaid action's hold lives without a renewal, ms (30 s – 30 min). */
     CREDIT_ACTION_LEASE_MS: z.coerce.number().int().min(30_000).max(30 * 60_000).default(120_000),
-    /** C2 (§10.8): what one guest network may spend per Europe/Rome day across kiosks, in euro (0 = no cap). */
-    KIOSK_GUEST_IP_DAILY_CAP_EUR: z.coerce.number().min(0).max(100).default(0.5),
+    /**
+     * C2 (§10.8): what one guest network may spend per Europe/Rome day across kiosks, in euro.
+     * 0 = off, the default: a totem, a school or an office behind one NAT is one network, so the
+     * installation sets a value only when the owner decides one (TODO: a per-kiosk override).
+     */
+    KIOSK_GUEST_IP_DAILY_CAP_EUR: z.coerce.number().min(0).max(100).default(0),
     // --- CORS ---
     // Comma-separated list of allowed origins, or "*" for development.
     // Production example: https://app.yourdomain.com

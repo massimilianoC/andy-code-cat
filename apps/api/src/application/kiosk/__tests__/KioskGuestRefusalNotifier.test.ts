@@ -41,6 +41,16 @@ describe("kiosk guest refusal notice", () => {
         expect(emit.mock.calls[2]![0].message).toContain("crediti di servizio");
     });
 
+    it("says a network cap suspends everyone on that network, never that other visitors can go on", async () => {
+        const emit = vi.fn(async (_input: { message: string }) => undefined);
+        const notifier = new KioskGuestRefusalNotifier({ throttle: memoryThrottle(), emit, now: () => new Date() });
+        await notifier.notify(KIOSK, "rejected_ip_spend_cap", { networkCapEur: 0.5 });
+        const message = emit.mock.calls[0]![0].message;
+        expect(message).toContain("0.50 €");
+        expect(message).toContain("stessa connessione");
+        expect(message).not.toContain("Gli altri visitatori possono continuare");
+    });
+
     it("never throws: a notice that cannot be written does not touch the guest's answer", async () => {
         const notifier = new KioskGuestRefusalNotifier({
             throttle: { tryAcquire: async () => { throw new Error("mongo down"); } },

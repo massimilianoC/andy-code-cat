@@ -33,6 +33,8 @@ process.env.STORAGE_ADAPTER = "local";
 process.env.DATA_DIR = DATA_DIR;
 process.env.CORS_ORIGIN = APP_ORIGIN;
 process.env.BACKGROUND_RUN_MAX_PER_USER = "100";
+// Off by default (C2 §10.8); set here so the per-network cap is exercised.
+process.env.KIOSK_GUEST_IP_DAILY_CAP_EUR = "0.5";
 
 // The Guided prefill, "proposal" variant: one paid call (a ledger row), then a title and a summary.
 const prefill = vi.hoisted(() => ({ mode: "ok" as "ok" | "skip", calls: [] as Array<{ userId: string; projectId: string; prompt: string; variant?: string }> }));
@@ -606,7 +608,7 @@ describe("kiosk guests", () => {
             await flushLedger();
             const mine = await (await db()).collection("cost_transactions").findOne({ kioskId: salaId, kioskGuest: true, guestIpKey: { $type: "string" } });
             const guestIpKey = mine!.guestIpKey as string;
-            // Today (Europe/Rome) the same network spent 1 € on another kiosk: over the 0.50 € default.
+            // Today (Europe/Rome) the same network spent 1 € on another kiosk: over the 0.50 € set above.
             await (await db()).collection("cost_transactions").insertOne({
                 txId: "TX-OTHER-KIOSK", userId: stranger.toHexString(), kioskId: new ObjectId().toHexString(), kioskGuest: true, guestIpKey, projectId: newGame, resourceType: "llm_background",
                 providerCostUsd: 0, providerCostEur: 1, infraCostEur: 0, platformMarkupEur: 0, totalEur: 1, ratesSnapshot: {}, units: {}, sourceRef: {}, meta: {}, status: "settled", createdAt: new Date(),

@@ -653,7 +653,9 @@ flat values) rather than a new `price-table` label.
 
 - **Kiosk monthly spending cap**: Σ of the kiosk's guest rows since 00:00 Europe/Rome of the first of
   the month (R1 closed: the kiosk month and the monthly creation count are Rome months now).
-- **Per-network daily cap** (`KIOSK_GUEST_IP_DAILY_CAP_EUR`, default 0.50 €; 0 = off): Σ of the guest
+- **Per-network daily cap** (`KIOSK_GUEST_IP_DAILY_CAP_EUR`, **default 0 = off**: a totem, a school or
+  an office behind one NAT is one network, so the installation sets a value only when the owner decides
+  one; TODO, the owner's direction: an installation default overridable per kiosk): Σ of the guest
   rows carrying the network's `guestIpKey` since 00:00 Europe/Rome, across kiosks. `guestIpKey` is the
   salted hash (the form-submit salt) of the network as the rate limiter groups it (IPv6 by /56), set on
   every row of a guest's proposal and run; the IP itself is never stored. No cache on these sums.
@@ -678,7 +680,7 @@ flat values) rather than a new `price-table` label.
 |---|---|---|
 | `CREDIT_HOLD_STEP_EUR` | 0.2 | one hold step (0.01–5) |
 | `CREDIT_ACTION_LEASE_MS` | 120000 | an action's lease (30 s–30 min), renewed every third |
-| `KIOSK_GUEST_IP_DAILY_CAP_EUR` | 0.5 | what one guest network may spend per Rome day across kiosks (0 = off) |
+| `KIOSK_GUEST_IP_DAILY_CAP_EUR` | 0 (off) | what one guest network may spend per Rome day across kiosks (0 = off) |
 
 ### 10.10 Acceptance (observable)
 
