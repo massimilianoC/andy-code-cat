@@ -107,11 +107,10 @@ export function WorkspaceHeader({
                     >
                         €{totalCostEur.toFixed(2)}
                     </Button>
-                ) : totalCostEur > 0 ? (
+                ) : totalCostEur > 0 && projectId ? (
                     <CostBadge
                         amount={totalCostEur}
                         projectId={projectId}
-                        scope="project"
                         label="Costo progetto"
                         className="workspace-header-cost"
                     />

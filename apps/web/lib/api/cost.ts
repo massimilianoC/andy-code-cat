@@ -40,10 +40,6 @@ export async function getProjectCostTransactions(
     );
 }
 
-export async function getUserCostSummary(): Promise<UserCostSummaryDto> {
-    return call<UserCostSummaryDto>("GET", "/v1/users/me/cost", undefined, authHeader());
-}
-
 export async function getAdminCostDashboard(
     from?: string,
     to?: string,

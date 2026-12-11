@@ -195,7 +195,7 @@ export function ProjectCardV2({ project, template, onOpen, onOpenSettings, onOpe
                                 <dt className="text-faint">{t("dashboardV2.card.versions")}</dt><dd>{snapCount > 0 ? snapCount : "—"}</dd>
                                 {project.artifactStatus?.artifact ? (<><dt className="text-faint">{t("dashboardV2.card.features")}</dt><dd className="flex flex-wrap gap-1"><ArtifactBadges status={project.artifactStatus} /></dd></>) : null}
                                 {project.totalCostEur != null && project.totalCostEur > 0 ? (
-                                    <><dt className="text-faint">{t("dashboardV2.card.cost")}</dt><dd><CostBadge amount={project.totalCostEur} projectId={project.id} scope="project" label="Costo LLM" /></dd></>
+                                    <><dt className="text-faint">{t("dashboardV2.card.cost")}</dt><dd><CostBadge amount={project.totalCostEur} projectId={project.id} label="Costo LLM" /></dd></>
                                 ) : null}
                                 <dt className="text-faint">{t("dashboardV2.card.created")}</dt>
                                 <dd>{new Date(project.createdAt).toLocaleDateString(i18n.language || undefined, { day: "numeric", month: "short", year: "numeric" })}</dd>
