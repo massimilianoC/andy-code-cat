@@ -1,5 +1,6 @@
 export * from "./api";
 export * from "./auth";
+export * from "./account";
 export * from "./conversation";
 export * from "./llm";
 export * from "./mediaManifest";

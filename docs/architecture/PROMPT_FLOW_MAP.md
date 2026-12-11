@@ -5,6 +5,12 @@ Scope: `apps/api`, `apps/web`, `packages/contracts` at `feat/kiosk-guide-project
 below are from the files as they now stand. Every claim carries a `file:line`. Paths are relative to
 `apps/api/src` unless they start with `apps/web` or `docs`.
 
+> **Re-measured 2026-12-11** in [SSOT_REAUDIT_2026-12-11.md](../audits/SSOT_REAUDIT_2026-12-11.md) §2, at
+> `develop` `13598044`. No new path or builder was added. All 16 provider calls now go through
+> `ProviderGateway`, which applies the spend gate and writes one ledger row per attempt. The §7.2 steps 2–6 are
+> still open. One correction to §0 point 5: didactic still hard-codes a `Bearer` header and does not use
+> `providerAuth`. The line numbers below are those of 2026-12-08.
+
 ## 0. Verdict in five lines
 
 1. **There is one real layered pipeline, and only one.** `ResolvePromptExecution` builds the layers
@@ -249,6 +255,21 @@ without a model — the interactive Vibe prefill with "Automatico" in the browse
 platform default too (`pipelineOverride ?? platformDefaultModel`), and any internal caller.* The lock
 itself is still created late (`LaunchWorkspacePipeline.ts:60-66`): the model is the same, but PP-023
 is held by the route, not by the lock.
+
+*Update 2026-12-11 (B5 audit P6):* the browser no longer sends the default it computed. With
+"Automatico" the Vibe home, its composer proposal and the Arcade send no model. The server pins the
+platform default with one function, `pinAutomaticModel` (`application/llm/catalogModels.ts`), used by
+`StartVibeBackgroundRun` and by the `/vibecore/classify` and `/vibecore/prefill` routes. The
+browser's copy (`apps/web/components/dashboard-v2/modelChoice.ts`) only names the default in the
+label. Internal callers that name no model (the kiosk guest proposal) still cascade as before.
+
+**One behaviour change (independent review S1).** The kiosk owner's "Sorprendimi" calls
+`/vibecore/prefill` with no model (`apps/web/app/k/[slug]/page.tsx`). It used to cascade from the
+`vibe_intent_prefill` task setting; now it gets the platform dialogue default, as the Arcade proposal
+and every kiosk run do. The kiosk guest's proposal (`composeKiosk.ts`) calls the stage directly and
+still cascades from the task setting, so in one kiosk the owner's and the guest's proposals can run on
+different models and prices. Accepted as intended for P6. **Owner decision pending:** pin the guest
+proposal too, which is best done by moving the pin into the stages (review N1, audit P7).
 
 ### 3.5 Optimize (row 9)
 

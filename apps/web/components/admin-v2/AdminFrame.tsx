@@ -111,7 +111,6 @@ export function AdminFrame({ children }: { children: ReactNode }) {
                 onNewBlankProject={() => router.push("/dashboard?create=blank")}
                 onCreateFromTemplate={(template) => router.push(`/dashboard?create=${template.id}`)}
                 onShowAllTemplates={() => router.push("/dashboard?tab=templates")}
-                onOpenUsage={() => router.push("/dashboard?tab=usage")}
                 onLogout={() => { clearSession(); router.replace("/login"); }}
             />
             <div className="flex h-screen overflow-hidden bg-background pt-14">

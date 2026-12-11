@@ -1,58 +1,16 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { LoginForm } from "@/components/LoginForm";
-import { saveSession, setPasswordChangeRequired } from "@/lib/token-store";
-import type { LoginResult } from "@/lib/api";
-import { AccountNotice, AccountPageCard } from "@/components/account/AccountPageCard";
-import { takeLoginEmail } from "@/lib/accountLinks";
-
-function LoginContent() {
-    const router = useRouter();
-    const searchParams = useSearchParams();
-    const { t } = useTranslation();
-    const afterOnboarding = searchParams.get("registered") === "1";
-    // The address typed at sign-up, handed over in session storage (never in the URL), read once.
-    const [prefillEmail, setPrefillEmail] = useState<string | undefined>(undefined);
-    useEffect(() => {
-        setPrefillEmail(takeLoginEmail() ?? undefined);
-    }, []);
-
-    function handleSuccess(data: LoginResult) {
-        saveSession(data.accessToken, data.refreshToken);
-        setPasswordChangeRequired(data.requiresPasswordChange);
-        // Style onboarding is offered, not imposed: the dashboard asks once and "not now" is the default.
-        router.push(afterOnboarding ? "/dashboard?welcome=1" : "/dashboard");
-    }
-
-    return (
-        <AccountPageCard
-            title={t("login.title")}
-            description={t("login.description")}
-            footer={(
-                <>
-                    {t("login.noAccount")}{" "}
-                    <a href="/register" className="text-primary hover:underline font-medium">
-                        {t("login.createAccount")}
-                    </a>
-                </>
-            )}
-        >
-            <div className="flex flex-col gap-4">
-                {/* After sign-up: the same words whether the address was new or known (§2.2). */}
-                {afterOnboarding && <AccountNotice>{t("login.registeredNotice")}</AccountNotice>}
-                <LoginForm key={prefillEmail ?? ""} onSuccess={handleSuccess} prefillEmail={prefillEmail} />
-            </div>
-        </AccountPageCard>
-    );
-}
+import { Suspense } from "react";
+import { LoginPanel } from "@/components/account/LoginPanel";
+import { AndyWelcome } from "@/components/account/AndyWelcome";
 
 export default function LoginPage() {
     return (
         <Suspense fallback={null}>
-            <LoginContent />
+            <div className="py-8">
+                <AndyWelcome />
+                <LoginPanel />
+            </div>
         </Suspense>
     );
 }

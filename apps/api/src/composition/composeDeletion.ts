@@ -15,6 +15,7 @@ import { MongoSystemNotificationRepository } from "../infra/repositories/MongoSy
 import { MongoServiceApiKeyRepository } from "../infra/repositories/MongoServiceApiKeyRepository";
 import { MongoKioskRepository } from "../infra/repositories/MongoKioskRepository";
 import { MongoKioskEditorRepository } from "../infra/repositories/MongoKioskEditorRepository";
+import { MongoAccountProjectRepository } from "../infra/repositories/MongoAccountProjectRepository";
 import { composeProjectDataRegistry } from "./composeProjectData";
 import { MongoProjectRepository } from "../infra/repositories/MongoProjectRepository";
 import { MongoProjectMoodboardRepository } from "../infra/repositories/MongoProjectMoodboardRepository";
@@ -94,6 +95,7 @@ export function composeDeleteUser(): DeleteUser {
         backgroundRuns: new MongoBackgroundRunRepository(),
         serviceApiKeys: new MongoServiceApiKeyRepository(),
         kiosks: new MongoKioskRepository(),
+        accountProjects: new MongoAccountProjectRepository(),
         kioskEditors: new MongoKioskEditorRepository(),
         costTransactions: new MongoCostTransactionRepository(),
         creditMovements: new MongoCreditMovementRepository(),

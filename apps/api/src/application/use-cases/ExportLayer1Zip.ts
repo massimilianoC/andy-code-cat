@@ -603,8 +603,9 @@ export class ExportLayer1Zip {
                 captureRuntime.artifacts.js,
             );
             const [captureJpg, capturePdf] = await Promise.all([
-                captureHtml(captureHtmlDoc, "jpg").catch(() => null),
-                captureHtml(captureHtmlDoc, "pdf").catch(() => null),
+                // A failed capture leaves the preview out of the ZIP; the reason is logged (B4b review N4).
+                captureHtml(captureHtmlDoc, "jpg").catch((error: unknown) => { console.warn("[export] preview.jpg capture failed:", error instanceof Error ? error.message : error); return null; }),
+                captureHtml(captureHtmlDoc, "pdf").catch((error: unknown) => { console.warn("[export] preview.pdf capture failed:", error instanceof Error ? error.message : error); return null; }),
             ]);
 
             const files: Record<string, string | Buffer> = {

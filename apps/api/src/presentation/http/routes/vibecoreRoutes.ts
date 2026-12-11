@@ -21,6 +21,7 @@ import { ManageProject } from "../../../application/use-cases/ManageProject";
 import { MongoProjectRepository } from "../../../infra/repositories/MongoProjectRepository";
 import { composeGetLlmCatalog } from "../../../composition/composeGenerationEngine";
 import { composeVibeClassifyStage, composeVibePrefillStage } from "../../../composition/composeVibeEntryStages";
+import { pinAutomaticModel } from "../../../application/llm/catalogModels";
 import { composeReadProjectWebReferences } from "../../../composition/composeProjectWebReferences";
 import { PREFILL_LINK_READING_TIMEOUT_MS } from "../../../application/vibe/VibeEntryStages";
 import { readVibeLinksSchema, type ReadVibeLinksResponse } from "@andy-code-cat/contracts";
@@ -245,14 +246,17 @@ export function createVibecoreRoutes(): Router {
                 // A resubmission carries the previous session id (x-work-session-id) and continues
                 // it; a fresh prompt starts a new intent (VibeClassifyStage).
                 const headerSessionId = String(req.headers[WORK_SESSION_HEADER] ?? "").trim() || undefined;
+                // "Automatico" (no model named): pinned here, as a background run is, so the step
+                // answers on the model the picker names; the web never chooses it (B5 audit P6).
+                const requested = await pinAutomaticModel({ provider: parsed.data.provider, model: parsed.data.model }, getLlmCatalog);
                 const { result, workSessionId } = await vibeClassifyStage.execute({
                     userId,
                     projectId,
                     prompt: parsed.data.prompt,
                     attachmentMeta,
                     generationMode: parsed.data.generationMode,
-                    provider: parsed.data.provider,
-                    model: parsed.data.model,
+                    provider: requested.provider,
+                    model: requested.model,
                     continuingSessionId: req.workSession?.id ?? headerSessionId,
                 });
 
@@ -316,6 +320,8 @@ export function createVibecoreRoutes(): Router {
                 const warnings = buildAttachmentWarnings(attachmentMeta, attachmentPolicy);
 
                 const prefillHeaderSessionId = String(req.headers[WORK_SESSION_HEADER] ?? "").trim() || undefined;
+                // "Automatico": the same pin as classify and the background run (B5 audit P6).
+                const requested = await pinAutomaticModel({ provider: parsed.data.provider, model: parsed.data.model }, getLlmCatalog);
                 const { result } = await vibePrefillStage.execute({
                     userId,
                     projectId,
@@ -325,8 +331,8 @@ export function createVibecoreRoutes(): Router {
                     generationMode: parsed.data.generationMode,
                     templateId: parsed.data.templateId ?? null,
                     formatHint: parsed.data.formatHint ?? null,
-                    provider: parsed.data.provider,
-                    model: parsed.data.model,
+                    provider: requested.provider,
+                    model: requested.model,
                     uiLanguage: parsed.data.uiLanguage,
                     continuingSessionId: req.workSession?.id ?? prefillHeaderSessionId,
                     variant: parsed.data.variant,

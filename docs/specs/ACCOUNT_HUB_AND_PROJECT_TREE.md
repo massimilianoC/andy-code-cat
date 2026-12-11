@@ -1,7 +1,8 @@
 # Account Hub and the Project Tree: Platform → Account → Kiosk → Project
 
-**Status:** Proposal (2026-12-09), analysis only, nothing built. It needs owner decisions (§10)
-before any phase starts.
+**Status:** AH0 and AH1 built (2026-12-11, branch `feat/b3-account-hub`, §9.2), awaiting
+independent review; AH2–AH5 Proposal. Two of the §10 questions were taken by default for AH1 and
+need the owner's confirmation (§10).
 **Risk tier:** high (data model, inheritance of style and limits, permissions, every surface that
 shows costs).
 
@@ -205,9 +206,115 @@ and paid accounts (the wallet and the store connector of
 [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) C3 need
 the Hub's "Piano e crediti" home). AH2 and the later phases keep the order above.
 
+### 9.1 AH0 and AH1: acceptance (phase B3, 2026-12-11)
+
+Risk tier **critical** (authorization of a new superadmin view, session revocation, a new project
+kind). Observable acceptance, each pinned by a test:
+
+- **AH0.** A signed-in user changes their password from the Hub without being forced, and every
+  session ends; the language they pick is saved on the account and applied at the next sign-in on
+  any browser; `CostDetailDrawer` has only its project branch; the brand dialog reads in English when
+  the interface is English; KIOSK_MODE says the editor routes are retired, in one voice.
+- **Account project.** `GET /v1/users/me/account` creates the caller's account project on first call
+  and returns the same one afterwards, also under concurrent first calls (one record, a unique
+  index). It never appears where projects are enumerated: project lists, the admin list and counts,
+  Arcade shelves, kiosk shelves, guides, publication, export, the workspace, analytics totals. The
+  account deletion removes it.
+- **Account Hub.** The Project Hub dialog with the account's sections; every section is an existing
+  component given props. The credits section appears only for a prepaid account. The menu has one
+  "Account" entry; `/dashboard?tab=usage` opens the Hub's Costi.
+- **Authorization.** Another user gets nothing of an account (the `/users/me` routes read only the
+  caller); a superadmin opens any account through `/v1/admin/users/:userId/account`; an `admin`
+  without `superadmin` gets 403 there, as on every `/admin` route.
+- **No prompt change.** No prompt builder, layer or resolver is touched (PP-024..029); the account
+  project carries no data any prompt reads.
+
+### 9.2 AH0 and AH1 as built (2026-12-11)
+
+**AH0.** None of the five items was already done.
+- *Voluntary password change:* `PasswordChangeDialog` takes `voluntary={{ onCancel }}` (closable,
+  its own title, "Annulla" instead of logout); the API already ended every session on a change.
+- *Saved language:* `UserPreferences.preferredLanguage` is optional (no more "en" default written
+  on first read); `lib/language.ts` is the one way to change the language (i18n + localStorage +
+  `PUT /v1/users/me/preferences` when signed in) and applies the saved one after sign-in. Used by
+  the account menu, the language switcher and the Hub's Preferenze.
+- *`CostDetailDrawer`:* the user branch (unreachable) and `getUserCostSummary` removed; the
+  `/v1/users/me/cost` endpoint is untouched.
+- *Brand dialog:* in i18n (`accountHub.brand.*`), then replaced by the Hub's Media e brand.
+- *KIOSK_MODE:* :401 and :467 now say the same thing (records kept, no route serves them).
+
+**Account project.** A record in `projects` with `kind: "account"`, `ownerUserId`, `name`,
+`createdAt` (DATA_MODEL.md). `MongoAccountProjectRepository` is the only reader and writer.
+- *Lazy, idempotent, race-safe:* the first `GET /v1/users/me/account` creates it; a unique partial
+  index `projects_account_owner_unique` (ownerUserId where kind is `account`, ensured at boot) makes
+  concurrent first calls end with one record (insert, on duplicate key read the winner: the default
+  kiosk's pattern). Default name: the person's name, else the e-mail's local part.
+- *Excluded everywhere projects are enumerated:* every project read already filtered artifact
+  projects (`projectKinds.ts`) except `findIdentityForUser` (kiosk-aware sandbox, guides, moodboard),
+  which took any kind and mapped an unknown one to "artifact". It now reads artifact projects and
+  kiosks only, so every project route answers 403 for the account project, it cannot be a guide nor
+  sit on a shelf, it is not published, exported, counted in `/v1/admin/stats` nor in usage. Pinned by
+  `accountHub.e2e.test.ts` (and the test fails without the filter). The account deletion removes it.
+- *What it holds:* only its name in AH1. No prompt reads it; the Hub's Brief e stile and Media e
+  brand still edit the account-level records they edited before (`UserStyleProfile`, brand assets
+  scope `user`). Moving them onto the account project is AH2 (`resolveInherited`), not done.
+
+**Routes.** `GET` / `PATCH /v1/users/me/account` (the caller only; PATCH takes `name`, `firstName`,
+`lastName`, `.strict()`: never the e-mail or roles), `POST /v1/users/me/sessions/revoke` (bumps
+`tokenVersion`, deletes the refresh sessions: "Esci da tutti i dispositivi"). Superadmin:
+`GET /v1/admin/users/:userId/account`, `POST /v1/admin/users/:userId/sessions/revoke`, behind the
+`/admin` router's `requireSuperAdmin` (an `admin` gets 403; a malformed or unknown id 404).
+
+**The Hub.** `components/account/AccountHubDialog.tsx`: `ProjectHubDialog` with `sections`, as the
+Kiosk Hub. Every section is an existing component given props (`accountSectionBody`):
+
+| Section | Owner | Superadmin on any account |
+|---|---|---|
+| Info | space name (editable), address "not available yet" (AH3), since | read-only, roles and state, link to Utenti |
+| Brief e stile | `HubBriefTab scope="account"`: the style profile's ten tag categories (the questionnaire's data) and a link to `/onboarding?edit=1` | — |
+| Media e brand | `BrandAssetsManager scope="user"` | — |
+| Costi | `UsageDashboard` | `UserAnalyticsPanel` |
+| Fatture e report | `MonthlyCostReports` | — |
+| Crediti di servizio | `ServiceCreditsCard`, only when `GET /v1/users/me/credits` says prepaid; no top-up | `UserCreditsPanel` (B1), always |
+| Profilo | first and last name; e-mail read-only with its verified state | read-only |
+| Sicurezza | change password (voluntary dialog), sign out of all devices | sign the account out of all devices |
+| Preferenze | language (saved) | — |
+
+The superadmin's view shows what the admin routes can read and act on; Brief, Media, Fatture and
+Preferenze read `/users/me` and stay the owner's (a superadmin route for them is AH2 work).
+
+**Entry points.** The account menu has one "Account" entry and the saved quick language switch;
+Consumi, Identità del brand and Preferenze di stile are gone from it. The Hub opens on the dashboard
+at `/dashboard?account=<section>[&user=<id>]` (`lib/account/accountHub.ts`); other pages' menus go
+there. The dashboard's Consumi tab and brand dialog are removed; `?tab=usage` opens Costi; the KPI
+strip opens Costi. Utenti's user panel has "Apri Account Hub".
+
+**Found, fixed only for the account.** `HubBriefTab` looks the style-tag catalog up by "visual" while
+`GET /v1/style-tags` keys it "TC-VISUAL", so the Project Hub has never offered a style tag. The account's
+card reads the real keys (`catalogTags`). The Project Hub keeps its old behaviour (`hubCatalogTags`)
+because offering project tags would widen what reaches generation and image prompts
+(`styleContextBuilder`, `buildImagePromptContext`): **owner decision pending** (B3 review, 2026-12-11).
+The five-tag cap per category now applies in both scopes, matching `UpdateProjectMoodboard`.
+
+**Not done in AH1 (left as written above):** the e-mail change (SP1 has no user e-mail change: the
+field is read-only with a hint), 2FA (SP2, no UI promise), the nickname (AH3), Pagina e SEO and
+Analytics sections, one cost panel instead of `UsageDashboard` / `UserAnalyticsPanel` /
+`AiUsageSummaryPanel`, the KPI strip's own fetch, `User.llmPreferences` folded into `UserPreferences`,
+`/admin/brand` as Platform Hub, dropping `kiosk_editors`.
+
 ## 10. Owner decisions needed
 
-**Taken 2026-12-10:** only the order of work (AH0 + AH1 next, §9). The five questions below stay open.
+**Taken 2026-12-10:** only the order of work (AH0 + AH1 next, §9).
+
+**Taken by default for AH1 (2026-12-11), owner to confirm:**
+- **Q3, not retired.** The onboarding questionnaire stays: the Hub's Brief e stile shows and edits
+  the same `UserStyleProfile` and links to `/onboarding?edit=1`, which keeps working. Retiring it is
+  a one-line removal once the owner confirms (the recommendation below is unchanged).
+- **Q5, not replaced.** The `admin/users` detail panel stays as it is (with B1's Credits tab); it
+  gains "Apri Account Hub", which opens the superadmin's view of that account.
+- **Q1, Q2, Q4** are AH2/AH3 matters and stay open.
+
+The five questions:
 
 1. **Platform as a project** (inheritable data only, `PlatformConfig` stays for technical settings),
    or the platform level as a Hub over today's config with no project record? Recommended: a

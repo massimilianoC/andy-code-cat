@@ -14,7 +14,8 @@ export type UpdateUserPreferencesInput = z.infer<typeof updateUserPreferencesSch
 export interface UserPreferencesDto {
     id: string;
     userId: string;
-    preferredLanguage: string;
+    /** The interface language the user chose; absent until they choose one. */
+    preferredLanguage?: string;
     preferredModel?: string;
     preferredProvider?: string;
     createdAt: string;

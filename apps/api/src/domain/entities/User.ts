@@ -46,6 +46,15 @@ export interface User {
      * differs, so a stolen token does not outlive the revocation by up to its TTL. Absent means 0.
      */
     tokenVersion?: number;
+    /**
+     * Platform terms and privacy notice accepted at registration (SERVICE_PLANS_AND_PAYMENTS.md §2.7):
+     * the versions the form showed and when. Absent: no acceptance recorded (every account created
+     * before acceptance was enforced, or while it is off).
+     */
+    termsVersion?: string;
+    termsAcceptedAt?: Date;
+    privacyVersion?: string;
+    privacyAcceptedAt?: Date;
     createdAt: Date;
 }
 

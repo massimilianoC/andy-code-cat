@@ -37,4 +37,26 @@ describe("AuthGate", () => {
         }
         expect(readFileSync(path.join(APP, "admin/layout.tsx"), "utf8")).toContain('<AuthGate role="superadmin">');
     });
+
+    it("leaves no page or layout unclassified: each is public, under the admin gate, or gated itself (B4a)", () => {
+        // Public on purpose: sign-in and sign-up pages, kiosks (/k/*), the forms privacy notice, and
+        // layouts that only pass their children through. A new page must be added to one side.
+        const isPublic = (rel: string) =>
+            rel.startsWith("(public)/") || rel.startsWith("k/") || rel.startsWith("privacy/") ||
+            ["layout.tsx", "arcade/layout.tsx"].includes(rel);
+        // Renders nothing and forwards to a gated page.
+        const redirectOnly = ["dashboard/kiosks/page.tsx"];
+        const unguarded = pages(APP)
+            .map((file) => path.relative(APP, file).split(path.sep).join("/"))
+            .filter((rel) => !isPublic(rel) && !rel.startsWith("admin/") && !redirectOnly.includes(rel))
+            .filter((rel) => !readFileSync(path.join(APP, rel), "utf8").includes("<AuthGate"));
+        expect(unguarded).toEqual([]);
+    });
+
+    it("gates the cost-report pages, the other account's report for the superadmin only", () => {
+        expect(readFileSync(path.join(APP, "dashboard/reports/costs/[period]/page.tsx"), "utf8")).toContain("<AuthGate>");
+        expect(readFileSync(path.join(APP, "dashboard/reports/costs/[period]/[userId]/page.tsx"), "utf8")).toContain('<AuthGate role="superadmin">');
+        const report = readFileSync(path.resolve(APP, "../components/cost-reports/CostReportPage.tsx"), "utf8");
+        expect(report).not.toMatch(/router\.replace\("\/login"\)/);
+    });
 });

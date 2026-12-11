@@ -90,6 +90,71 @@ docker compose build api && docker compose up -d --force-recreate --no-deps api
 
 ---
 
+## Non-root API image (upgrade from a root image, B4b)
+
+The production API image (`apps/api/Dockerfile`, target `prod`; the `api` and `worker` services)
+no longer runs as root. Its entrypoint (`apps/api/docker-entrypoint.sh`) starts as root, gives the
+API's own storage folders under `DATA_DIR` (default `/workspace/data`, the `./data` bind mount) to
+the image's `node` user (uid/gid 1000), and drops to that user with `su-exec`. Only `uploads`,
+`exports`, `workspaces`, `www`, `profiles` and `thumbnails` are touched; the data root itself and
+anything else in it (a `mongodb/`, `minio/` or `certs/` folder) are left alone. Only the owner
+changes: modes and contents stay, so nginx keeps reading `www/`. The dev target (`docker-compose.yml`)
+is unchanged and still runs as root.
+
+Page capture (thumbnails, JPG/PDF exports) refuses to start Chromium as root when
+`NODE_ENV=production`, and every request of a captured page goes through the guarded egress proxy:
+public `http(s)` destinations on ports 80/443 only, plus the API's own `PUBLIC_API_BASE_URL` origin
+(where saved pages load `/p/media/...`). Loopback, private, link-local (169.254.169.254) and
+docker-network names are refused.
+
+**No compose change is needed.** Upgrade an existing deployment:
+
+1. Back up as usual (MongoDB dump and the `./data` folders).
+2. Optional, to know how long the first start takes: count what will change owner (on the host,
+   from the stack directory):
+   `sudo find data/uploads data/exports data/workspaces data/www data/profiles data/thumbnails ! -user 1000 | wc -l`
+   The first start re-owns those entries (seconds for tens of thousands of files); later starts
+   find nothing to do.
+3. Build and recreate `api` and `worker` the usual way (`build api` → `up -d --no-deps api worker`).
+4. Check:
+   - `docker top andy-code-cat-api` and `docker top andy-code-cat-worker`: the `node` process runs
+     as uid `1000` (`docker exec` itself still enters as root, so do not judge by `docker exec … id`);
+   - `curl -s localhost:4000/health`;
+   - save a version in a project and check that its thumbnail appears; the API log then shows once
+     `[capture] Chromium's sandbox is not available in this runtime …` under Docker's default
+     seccomp profile (see below);
+   - `ls -ln data/` on the host: the six folders belong to `1000:1000`, any other folder keeps its owner.
+5. Rollback: the previous (root) image reads and writes node-owned files as before; nothing to undo.
+
+Notes for the operator:
+
+- On the host, uid 1000 now owns those folders. If a host account has uid 1000
+  (`getent passwd 1000`), it can write them without sudo.
+- Scripts run with `docker exec andy-code-cat-api node apps/api/dist/scripts/…` still run as root;
+  prefer `docker exec -u node …`. Files a root script leaves in the storage folders are given back to
+  `node` at the next start.
+- A compose `user:` on api or worker is honoured: the entrypoint then changes nothing, and the
+  folders must already be writable by that user.
+
+**Chromium's sandbox.** It needs unprivileged user namespaces, which Docker's default seccomp
+profile refuses (measured with Docker 29 on arm64 and on amd64 under emulation). The capture then
+runs `--no-sandbox` as `node`, never as root. The web-reference capture never runs unsandboxed and
+reports "capture unavailable" (links are read statically), as before. Check a server's runtime:
+
+```bash
+docker exec -u node andy-code-cat-api sh -c 'chromium-browser --headless=new --disable-gpu --dump-dom about:blank >/dev/null 2>&1 && echo sandbox: available || echo sandbox: unavailable'
+```
+
+Enabling the sandbox is an owner decision, not part of this upgrade: it needs a seccomp profile that
+is Docker's default plus user namespaces (`clone`/`unshare`/`setns` with namespace flags), applied
+with `security_opt: ["seccomp=<profile>.json"]` on api and worker. The code detects it by itself
+(no flag). Do not use `cap_add: [SYS_ADMIN]` (worse than no sandbox), and do not use
+`seccomp=unconfined` on the API (it removes the syscall filter from the process that holds the
+secrets). On amd64 with user namespaces allowed, the sandboxed capture was measured working; on
+arm64 Alpine Chromium crashes its GPU process inside the sandbox (see WEB_REFERENCE_MODULE.md §8).
+
+---
+
 ## Data Storage
 
 All persistent data lives in bind mounts under `./data/`:

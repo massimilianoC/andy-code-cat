@@ -17,7 +17,9 @@ function webRootSegments(): string[] {
         }
     };
     collect(path.join(WEB_ROOT, "app"));
-    for (const entry of fs.readdirSync(path.join(WEB_ROOT, "public"))) segments.add(entry);
+    // public/ may be absent (git keeps no empty folder; its last file, GrapesJS's stylesheet, went in B4a).
+    const publicDir = path.join(WEB_ROOT, "public");
+    if (fs.existsSync(publicDir)) for (const entry of fs.readdirSync(publicDir)) segments.add(entry);
     return [...segments].sort();
 }
 

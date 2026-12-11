@@ -1722,7 +1722,12 @@ function WorkspacePageContent() {
 
     /** Saves the editor content as a version; returns its id, or null when nothing was saved. */
     const handleSaveEditorSnapshot = useCallback(async (): Promise<string | null> => {
-        if (!token || !activeConvId) return null;
+        if (!token) return null;
+        if (!activeConvId) {
+            // Never a silent no-op: say why nothing was saved.
+            addNotification({ label: t("workspace.notifications.snapshot.saveFailedLabel"), status: "error", message: t("workspace.notifications.snapshot.noConversation") });
+            return null;
+        }
         setIsSavingEditorSnapshot(true);
         try {
             const result = await commitArtifactVersion(token, {
@@ -1748,15 +1753,24 @@ function WorkspacePageContent() {
             if (await handleStaleArtifactBase(err)) return null;
             if (err instanceof ApiError && err.status === 401) {
                 window.dispatchEvent(new CustomEvent("session-expired"));
+                return null;
             }
+            // A failed save used to be swallowed: the user saw nothing and thought it had worked.
+            addNotification({
+                label: t("workspace.notifications.snapshot.saveFailedLabel"),
+                status: "error",
+                message: (err instanceof ApiError && err.userMessage) || t("workspace.notifications.snapshot.saveFailed"),
+            });
             return null;
         } finally {
             setIsSavingEditorSnapshot(false);
         }
-    }, [token, projectId, activeConvId, editorHtml, editorCss, editorJs, loadSnapshots, addNotification, handleStaleArtifactBase]);
+    }, [token, projectId, activeConvId, editorHtml, editorCss, editorJs, loadSnapshots, addNotification, handleStaleArtifactBase, t]);
 
     // EDIT saves are accepted only while EDIT mode is on (read from a ref: the listener is long-lived).
     const editModeRef = useRef(editMode);
+    // Pending "save" request to the preview iframe (handleTriggerEditSave): cleared by its answer.
+    const editSaveWaitRef = useRef<number | null>(null);
     useEffect(() => { editModeRef.current = editMode; }, [editMode]);
 
     // Receive element selections + EDIT mode messages from the sandboxed preview iframe
@@ -1790,6 +1804,10 @@ function WorkspacePageContent() {
             if (event.data.type === "pf-edit-save") {
                 // Triggered when user confirms save from EDIT Light mode — never outside EDIT mode.
                 if (!editModeRef.current) return;
+                if (editSaveWaitRef.current) {
+                    window.clearTimeout(editSaveWaitRef.current);
+                    editSaveWaitRef.current = null;
+                }
                 const ops = Array.isArray(event.data.ops) ? (event.data.ops as WysiwygEditOp[]) : [];
                 void handleCommitEditVersionRef.current(ops);
             }
@@ -1932,8 +1950,15 @@ function WorkspacePageContent() {
      * Ask the iframe for its edits (pf-edit-save { ops }), then commit them as a new version.
      */
     const handleTriggerEditSave = useCallback(() => {
+        if (editSaveWaitRef.current) window.clearTimeout(editSaveWaitRef.current);
+        // The preview must answer with pf-edit-save; if it was reloaded or never answers, say so
+        // instead of doing nothing.
+        editSaveWaitRef.current = window.setTimeout(() => {
+            editSaveWaitRef.current = null;
+            setDockNotice({ tone: "error", text: t("workspace.notifications.snapshot.editNoReply") });
+        }, 8000);
         iframeRef.current?.contentWindow?.postMessage({ type: "pf-edit-trigger-save" }, "*");
-    }, []);
+    }, [t]);
 
     /**
      * Called after receiving pf-edit-save from the iframe: the edits, as operations on the source.
@@ -1944,7 +1969,11 @@ function WorkspacePageContent() {
      * stored the inlined CSS, the compiled form and the page state as the version).
      */
     const handleCommitEditVersion = useCallback(async (rawOps: WysiwygEditOp[]) => {
-        if (!token || !activeConvId) return;
+        if (!token) return;
+        if (!activeConvId) {
+            setDockNotice({ tone: "error", text: t("workspace.notifications.snapshot.noConversation") });
+            return;
+        }
         setIsSavingEditVersion(true);
         let editProducedVersion = true;
         try {
@@ -3575,7 +3604,6 @@ function WorkspacePageContent() {
             onNewBlankProject={() => leaveProject(() => router.push("/dashboard?create=blank"))}
             onCreateFromTemplate={(template) => leaveProject(() => router.push(`/dashboard?create=${template.id}`))}
             onShowAllTemplates={() => leaveProject(() => router.push("/dashboard?tab=templates"))}
-            onOpenUsage={() => leaveProject(() => router.push("/dashboard?tab=usage"))}
             onLogout={() => leaveProject(() => { clearSession(); router.replace("/login"); })}
         />
         <LeaveGuardDialog

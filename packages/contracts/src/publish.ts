@@ -18,7 +18,7 @@ export const RESERVED_ROOT_SEGMENTS = [
     "k",
     // the app origin's robots.txt (SEO_PUBLISHED_SITES.md, installation-wide indexing)
     "robots.txt",
-    // web static assets (apps/web/public)
+    // formerly the GrapesJS editor's static assets (removed in B4a): kept reserved
     "grapesjs",
     // api root mounts
     "v1", "p", "health", "version",
@@ -31,9 +31,12 @@ export const SLUG_BLACKLIST: readonly string[] = [
     "www", "api", "app", "mail", "pageforge", "cdn", "static",
 ];
 
+/** The longest slug (site or kiosk address): the bound of SLUG_FORMAT_RE, for input fields. */
+export const SLUG_MAX_CHARS = 30;
+
 // Single source of truth for the slug shape. 2 chars (both alphanumeric) or 3-30 with
-// interior hyphens. Mirror this exactly in any client-side pre-validation.
-export const SLUG_FORMAT_RE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
+// interior hyphens. Clients import it (and SLUG_MAX_CHARS) instead of copying it.
+export const SLUG_FORMAT_RE = new RegExp(`^[a-z0-9][a-z0-9-]{0,${SLUG_MAX_CHARS - 2}}[a-z0-9]$`);
 
 /**
  * The shape of a generated publishId (8 lowercase hex chars). Slugs and publishIds share the

@@ -13,8 +13,9 @@ const LOCAL_PROVIDERS = new Set(["lmstudio"]);
 
 /**
  * What "Automatico" resolves to for a Vibe run with no model chosen — for the label only. Mirrors
- * `resolvePlatformDefault` (apps/api/src/application/llm/catalogModels.ts), which the server uses
- * to lock the run (ResolvePipelineModelLock.createRun). The choice itself is never made here.
+ * `resolvePlatformDefault` (apps/api/src/application/llm/catalogModels.ts). The choice itself is
+ * never made here: with "Automatico" the web sends no model and the server pins this default
+ * (`pinAutomaticModel`), so its result must never be sent as the run's model (B5 audit P6).
  */
 export function platformDefaultModel(providers: readonly LlmProviderCatalogDto[], preferredProvider?: string): ModelRef | null {
     const active = providers.filter((provider) => provider.isActive);

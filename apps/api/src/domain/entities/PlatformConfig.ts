@@ -1,4 +1,4 @@
-import type { PublishUrlMode } from "@andy-code-cat/contracts";
+import type { PlatformTermsSettings, PublishUrlMode } from "@andy-code-cat/contracts";
 import type { UserLimits } from "./User";
 
 export interface ProductPromptTemplates {
@@ -246,7 +246,10 @@ export interface ResourceTypeCostPolicy {
     tokenRateEurPer1k?: number;
     /** For image / video types: EUR per generated asset. */
     assetRateEur?: number;
-    /** When true, prefer provider-reported cost over flat-rate estimate. */
+    /**
+     * Retired (B5 audit B4): saved, never read by pricing. Versions stored before may still hold it;
+     * the validation refuses it and a new version drops it (`domain/billing/RateCard.ts`).
+     */
     useProviderCost?: boolean;
     /** Informational note (not used in cost computation). */
     note?: string;
@@ -331,6 +334,11 @@ export interface PlatformConfig {
     email?: Partial<{ dailyCap: number }>;
     /** Installation-wide indexing; read through resolvePlatformSeoSettings (absent: indexing on). */
     seo?: Partial<{ indexing: boolean }>;
+    /**
+     * Platform terms acceptance at registration (SERVICE_PLANS_AND_PAYMENTS.md §2.7); read through
+     * resolvePlatformTerms (absent or incomplete: not enforced). No admin switch yet: see the spec.
+     */
+    terms?: Partial<PlatformTermsSettings>;
     /** When false, the public POST /v1/auth/register endpoint returns 403. */
     registrationOpen: boolean;
     /** When true, newly registered users must verify their email before accessing the platform. */

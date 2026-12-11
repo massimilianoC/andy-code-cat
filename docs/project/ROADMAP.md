@@ -49,7 +49,7 @@ The product is now **beyond the original bootstrap phase**. The core platform is
 - [x] Project CRUD with owner isolation (double sandbox)
 - [x] Multi-provider LLM catalog (SiliconFlow, OpenRouter, LM Studio)
 - [x] AI page generation via chat (Layer 1 — Chat Preview)
-- [x] GrapesJS visual editor (WYSIWYG)
+- [x] GrapesJS visual editor (WYSIWYG): retired, the unused panel was removed in B4a (2026-12-11)
 - [x] Focused edit — AI edits a selected section within the full page context
 - [x] Section-aware context optimization (40–60% token reduction)
 - [x] Export to static HTML (ZIP download)
@@ -220,7 +220,7 @@ Non-goal for this track:
 
 ## R3.5 — User Settings Panel & API Key Management
 
-> **2026-12-09:** the settings panel becomes the **Account Hub** on the project tree (platform → account → kiosk → project), proposal in [ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md), phases AH0–AH5, awaiting owner decisions §10. TODO.
+> **2026-12-09:** the settings panel becomes the **Account Hub** on the project tree (platform → account → kiosk → project), proposal in [ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md), phases AH0–AH5. **AH0 + AH1 built 2026-12-11** (§9.2); AH2–AH5 TODO, owner decisions §10 open.
 
 
 **Status: 🔲 Planned — prerequisite for R4 BaaS integrations.**
@@ -358,7 +358,7 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
 - TODO (owner 2026-12-02, parked): layer-value analysis for prompt optimisation — ablation batch (6 fixed briefs × variants full / without S / without C / without the preset module, ~24 generations, ~€2–3), scored by the M1 scanner plus a blind owner comparison; a layer that moves neither is removed. Also: prompt-caching order test (fixed layers first).
 - Prompt slimming: done 2026-12-01 (Alpine/GSAP/Chart.js out, Tailwind on request, top-10) and 2026-12-02 (M-5 one visual-direction skill, M-8 brief once per turn, D-2 one media contract, F-1/F-2 libraries and canvas rules by format family): system prompt −24% to −38% per preset (`apps/api/src/scripts/measure-system-prompt.ts`). Still open from the review: M-2/M-3/M-4/M-6/M-7, D-7/D-9/D-10, and the prompt-caching order test (fixed layers first).
 - Export kit step 2 (`andy-data.js`); browser checks of the model-fit and unsaved-editor dialogs.
-- Legal: site policy page and `data-andy-legal` links delivered (2026.12.01.17); still open: platform terms, GDPR art. 30 register, terms acceptance at registration, legal review of the default texts.
+- Legal: site policy page and `data-andy-legal` links delivered (2026.12.01.17); terms acceptance at registration built as a mechanism, off until the owner supplies the texts (B4a, SERVICE_PLANS_AND_PAYMENTS.md §2.7); still open: platform terms and privacy texts, the registration checkbox, GDPR art. 30 register, legal review of the default texts.
 - Superadmin backend fixes ([SUPER_ADMIN_SPEC.md](../specs/SUPER_ADMIN_SPEC.md) TODO list); real-cost ledger.
 - Container hardening (non-root, `cap_drop`, `no-new-privileges`).
 - Artifact scanner stress batch (not a priority); site-mirror to Hostinger (last).
@@ -414,7 +414,11 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   independent review: prepaid holds with reservation and lease, cache reconciled with the ledger,
   pre-call known-cost check, `max_tokens` clamp, live meter and stop with draft for every prepaid
   stream, kiosk caps per kiosk and per guest network as ledger sums in the Rome window, neutral guest
-  refusal and throttled owner notice; R1 closed). **Next: B3** of the beta-hardening plan. Left from C2:
+  refusal and throttled owner notice; R1 closed). **B3 done 2026-12-11** (Account Hub AH0 + AH1,
+branch `feat/b3-account-hub` awaiting independent review; see the Account Hub entry below). **B4a done
+  2026-12-11** (branch `feat/b4a-hardening` awaiting review: non-major advisories closed, cost-report
+  pages gated, terms acceptance mechanism off by default, `UserLimits` notices; SERVICE_PLANS_AND_PAYMENTS.md
+  §2.7, left advisories in KNOWN_ISSUES.md). Left from C2:
   persisted sessions for runs. The text below is the original 2026-12-09 inventory. Today 17 provider
   calls in 12 use cases each call `CostTransactionService.record()` by hand; the gaps, also found while
   comparing notes with a sibling product: (1) one provider adapter that does not return a response
@@ -468,8 +472,8 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
   the task route writes no cost; `actorUserId` and `kioskId` on every row; journal hygiene of
   [PROMPT_FLOW_MAP.md](../architecture/PROMPT_FLOW_MAP.md) §7.2 step 1 done. Old rows stay valid;
   optional backfill `apps/api/src/scripts/backfill-cost-ledger-fields.ts` (dry run by default),
-  not run anywhere. Open: `perType.useProviderCost` not honoured; the workspace-turn cap counts
-  the turn's latest journal row only.
+  not run anywhere. Open: the workspace-turn cap counts the turn's latest journal row only.
+  (`perType.useProviderCost` was retired, not implemented, on 2026-12-11, B5 audit B4.)
 - TODO (owner 2026-12-04): **KIOSK mode** — a branded Arcade for in-store or trade-fair experiences.
   Same dynamics as the Arcade (shelf, gamepad/touch runtime, leaderboard), but every game carries the
   customer's brand: characters, PNG assets, colours, template, phrases, product and character names,
@@ -490,7 +494,12 @@ H3 featured image → A1 visit analytics → A2 runtime errors.
     EU sales only; the free plan stays €1 one-time. Records: [SERVICE_PLANS_AND_PAYMENTS.md](../specs/SERVICE_PLANS_AND_PAYMENTS.md)
     §10.9 (D4–D11) and [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md).
   - **Order of work:** Account Hub AH0 + AH1 next, as a prerequisite for costing and paid accounts
-    ([ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md) §9).
+    ([ACCOUNT_HUB_AND_PROJECT_TREE.md](../specs/ACCOUNT_HUB_AND_PROJECT_TREE.md) §9). **Done
+    2026-12-11 (B3)**, as built in that spec §9.2: account project (kind `account`, lazy and
+    race-safe, excluded from every enumeration), the Account Hub from the Project Hub shell, the menu's
+    one "Account" entry, the superadmin's view of any account, saved language, voluntary password
+    change, sign out of all devices. Taken by default, owner to confirm: the onboarding questionnaire
+    stays (§10 Q3) and the `admin/users` detail stays with an "Apri Account Hub" link (§10 Q5).
   - **Addresses:** multi-domain stays postponed; only the per-installation switch (nickname + folders,
     or a third level per project). TODO: a registry of paid entitlements, for example a dedicated
     third-level label sold as a WooCommerce product, granted as a quota of N labels by `order.paid` and

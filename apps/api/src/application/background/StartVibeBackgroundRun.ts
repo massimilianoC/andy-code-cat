@@ -12,7 +12,7 @@ import type { ProjectAssetRepository } from "../../domain/repositories/ProjectAs
 import type { ProjectRepository } from "../../domain/repositories/ProjectRepository";
 import type { ManageProject } from "../use-cases/ManageProject";
 import type { LlmProviderCatalog } from "../../domain/entities/LlmCatalog";
-import { resolvePlatformDefault } from "../llm/catalogModels";
+import { pinAutomaticModel } from "../llm/catalogModels";
 import { HttpError } from "../../presentation/http/errors/httpError";
 
 /** Same rule as the home: the project is named after the start of the prompt until the brief renames it. */
@@ -43,11 +43,7 @@ export class StartVibeBackgroundRun {
         // pickers show, and every step — classification, brief, generation — runs on it. Left
         // empty, the early steps answered on their own task settings, another model than the
         // one the box named (owner, 2026-12-04: one selected model for the whole pipeline).
-        const input = parsed.provider || parsed.model ? parsed : await (async () => {
-            const catalog = await d.getLlmCatalog.execute();
-            const fallback = resolvePlatformDefault(catalog.providers, catalog.activeProvider);
-            return fallback ? { ...parsed, provider: fallback.provider, model: fallback.model } : parsed;
-        })();
+        const input = await pinAutomaticModel(parsed, d.getLlmCatalog);
         await d.assertCanStart({ provider: input.provider, model: input.model });
 
         const { maxPerUser } = await d.limits();

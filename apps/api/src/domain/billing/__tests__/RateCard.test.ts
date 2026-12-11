@@ -62,7 +62,9 @@ describe("RateCard", () => {
     it("validates perType: known types, known fields, non-negative numbers (a negative markupPct is refused)", () => {
         const base = bootstrapRateTable(ENV);
         const withPerType = (perType: unknown) => ({ ...base, perType }) as never;
-        expect(() => assertValidRateTable(withPerType({ "llm.chat": { markupPct: 0.2, fixedFeeEur: 0.01, useProviderCost: true, note: "ok" } }))).not.toThrow();
+        expect(() => assertValidRateTable(withPerType({ "llm.chat": { markupPct: 0.2, fixedFeeEur: 0.01, note: "ok" } }))).not.toThrow();
+        // Retired (B5 audit B4): it was saved but never read by pricing, so a save may not set it.
+        expect(() => assertValidRateTable(withPerType({ "llm.chat": { useProviderCost: true } }))).toThrow(RateCardError);
         expect(() => assertValidRateTable(withPerType({ "llm.chat": { markupPct: -0.1 } }))).toThrow(RateCardError);
         expect(() => assertValidRateTable(withPerType({ "llm.chat": { infraPct: 11 } }))).toThrow(RateCardError);
         expect(() => assertValidRateTable(withPerType({ "llm.chat": { fixedFeeEur: Number.NaN } }))).toThrow(RateCardError);
@@ -72,6 +74,17 @@ describe("RateCard", () => {
         expect(() => assertValidRateTable(withPerType({ "llm.chat": { useProviderCost: "yes" } }))).toThrow(RateCardError);
         expect(() => assertValidRateTable(withPerType({ "llm.chat": null }))).toThrow(RateCardError);
         expect(() => assertValidRateTable(withPerType([]))).toThrow(RateCardError);
+    });
+
+    it("drops the retired useProviderCost a stored version holds, so the next save is valid (B5 audit B4)", () => {
+        const stored = bootstrapRateTable(ENV, { perType: { "llm.chat": { markupPct: 0.3, useProviderCost: true } } as never });
+        expect(stored.perType).toEqual({ "llm.chat": { markupPct: 0.3 } });
+        const base = { ...bootstrapRateTable(ENV), perType: { "llm.chat": { markupPct: 0.3, useProviderCost: false }, "image.gen": { useProviderCost: true } } } as never;
+        const merged = mergeRateTable(base, { usdToEurRate: 0.95 });
+        expect(merged.perType).toEqual({ "llm.chat": { markupPct: 0.3 } });
+        expect(() => assertValidRateTable(merged)).not.toThrow();
+        const patched = mergeRateTable(base, { perType: { "llm.chat": { markupPct: 0.4, useProviderCost: true } } as never });
+        expect(patched.perType).toEqual({ "llm.chat": { markupPct: 0.4 } });
     });
 
     it("does not carry an old table's unknown perType key into version 1", () => {

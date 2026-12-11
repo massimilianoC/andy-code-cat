@@ -5,7 +5,7 @@ import { revealProjectCard, takeReturnProject } from "@/lib/returnToProject";
 import { useRouter } from "next/navigation";
 import { getProjectSessionSummary } from "@/lib/api/projects";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Sparkles, LayoutTemplate, Files, FileImage, Presentation, FormInput, GalleryVertical, RectangleEllipsis, BarChart3, ChevronDown, FolderOpen, Gauge, MonitorPlay, PlayCircle } from "lucide-react";
+import { Sparkles, LayoutTemplate, Files, FileImage, Presentation, FormInput, GalleryVertical, RectangleEllipsis, BarChart3, ChevronDown, FolderOpen, MonitorPlay, PlayCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
     listProjects,
@@ -30,8 +30,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { VibeCoreEntry } from "@/components/dashboard/VibeCoreEntry";
-import { UsageDashboard } from "@/components/dashboard/UsageDashboard";
-import { MonthlyCostReports } from "@/components/cost-reports/MonthlyCostReports";
 import { PROJECTS_CHANGED_EVENT, useNotifications } from "@/lib/notifications";
 import type { EntryMode } from "@/components/dashboard/ModeSelector";
 import {
@@ -42,7 +40,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { BrandAssetsManager } from "@/components/brand/BrandAssetsManager";
 import { AppBar } from "@/components/shell/AppBar";
 import { topTemplates, type TopTemplate } from "@/components/shell/topTemplates";
 import type { SearchEntry } from "@/components/shell/searchEntries";
@@ -50,7 +47,8 @@ import { AndySprite } from "@/components/brand/AndySprite";
 import { ModeBar } from "@/components/dashboard-v2/ModeBar";
 import { ModelChip } from "@/components/dashboard-v2/ModelChip";
 import { KpiStrip } from "@/components/dashboard-v2/KpiStrip";
-import { ServiceCreditsCard } from "@/components/dashboard-v2/ServiceCreditsCard";
+import { AccountHubDialog } from "@/components/account/AccountHubDialog";
+import { parseAccountHubTarget, type AccountHubTarget } from "@/lib/account/accountHub";
 import { DashboardTabs } from "@/components/dashboard-v2/DashboardTabs";
 import { SITE_GENERATOR } from "@/lib/generators/site";
 import { ProjectCardV2 } from "@/components/dashboard-v2/ProjectCardV2";
@@ -62,7 +60,8 @@ import { KioskCreateDialog, KioskTab } from "@/components/kiosk/KioskTab";
 import { KioskHubDialog, type KioskHubSection } from "@/components/kiosk/KioskHubDialog";
 import { AuthGate } from "@/components/shell/AuthGate";
 
-type DashTab = "projects" | "templates" | "kiosks" | "usage" | "guide";
+// Consumi moved to the Account Hub's Costi (ACCOUNT_HUB_AND_PROJECT_TREE.md AH1): `?tab=usage` opens it.
+type DashTab = "projects" | "templates" | "kiosks" | "guide";
 
 const RECENT_KEY = "pf_recent_projects";
 const MAX_RECENTS = 3;
@@ -140,7 +139,8 @@ function DashboardPageContent() {
     const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
     const [passwordChangeRequired, setPasswordChangeRequiredState] = useState(false);
     const [canAccessSuperadmin, setCanAccessSuperadmin] = useState(false);
-    const [brandOpen, setBrandOpen] = useState(false);
+    // The Account Hub (AH1): the account menu's entry, `?account=<section>`, the old `?tab=usage`.
+    const [accountHub, setAccountHub] = useState<AccountHubTarget | null>(null);
     // Style onboarding is optional: offered once, right after registration, never imposed.
     const [welcomePrefsOpen, setWelcomePrefsOpen] = useState(false);
     // VibeCore mode: lifted here so Guided opens dialog overlay, Project resets on return
@@ -195,19 +195,23 @@ function DashboardPageContent() {
     }, [token]);
 
     // Requests from the workspace's global bar (new interface): `?create=blank|<presetId>` opens the
-    // create dialog, `?tab=templates|usage` opens that tab. One-shot: the query is removed.
+    // create dialog, `?tab=templates|guide|projects|kiosks` opens that tab, `?account=<section>` (and the old
+    // `?tab=usage`) the Account Hub. One-shot: the query is removed.
     useEffect(() => {
         if (checkingAuth || !token) return;
         const params = new URLSearchParams(window.location.search);
         const create = params.get("create");
         const tab = params.get("tab");
         const kioskTarget = parseKioskHubTarget(window.location.search);
-        if (!create && !tab) return;
+        const accountTarget = parseAccountHubTarget(window.location.search);
+        if (!create && !tab && !accountTarget) return;
         if (create && create !== "blank" && presetCatalog.length === 0) return; // wait for the catalogue
-        if (tab === "templates" || tab === "usage" || tab === "guide" || tab === "projects" || tab === "kiosks") {
+        if (tab === "templates" || tab === "guide" || tab === "projects" || tab === "kiosks") {
             setDashTab(tab);
             setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
         }
+        // Another account's Hub is the superadmin's only (the API answers 403 to anyone else).
+        if (accountTarget) setAccountHub(accountTarget.userId && !getRoles().includes("superadmin") ? { section: accountTarget.section } : accountTarget);
         if (tab === "kiosks" && kioskTarget) openKiosk(kioskTarget);
         if (create === "blank") {
             setSelectedPresetId(undefined);
@@ -225,6 +229,8 @@ function DashboardPageContent() {
         params.delete("create");
         params.delete("tab");
         params.delete("kiosk");
+        params.delete("account");
+        params.delete("user");
         const query = params.toString();
         window.history.replaceState(window.history.state, "", `/dashboard${query ? `?${query}` : ""}`);
     }, [checkingAuth, token, presetCatalog]);
@@ -550,18 +556,13 @@ function DashboardPageContent() {
                     onCompleted={() => setPasswordChangeRequiredState(false)}
                 />
             ) : null}
-            {token ? (
-                <Dialog open={brandOpen} onOpenChange={setBrandOpen}>
-                    <DialogContent className="max-w-lg w-full">
-                        <DialogHeader>
-                            <DialogTitle>My Brand Identity</DialogTitle>
-                            <DialogDescription className="text-xs">
-                                User-scoped brand assets are injected into all your projects, after platform-level assets and before project-specific ones.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <BrandAssetsManager scope="user" token={token} allowFileUpload={true} />
-                    </DialogContent>
-                </Dialog>
+            {token && accountHub ? (
+                <AccountHubDialog
+                    token={token}
+                    target={accountHub}
+                    onSection={(section) => setAccountHub((current) => (current ? { ...current, section } : current))}
+                    onClose={() => setAccountHub(null)}
+                />
             ) : null}
             <Dialog open={welcomePrefsOpen && !passwordChangeRequired} onOpenChange={setWelcomePrefsOpen}>
                 <DialogContent className="max-w-md w-full">
@@ -596,8 +597,7 @@ function DashboardPageContent() {
                 onNewBlankProject={openBlankProject}
                 onCreateFromTemplate={(template: TopTemplate) => handleCreateFromPreset(template.id, template.label)}
                 onShowAllTemplates={() => { setDashTab("templates"); scrollTo(tabsRef); }}
-                onOpenBrand={() => setBrandOpen(true)}
-                onOpenUsage={() => { setDashTab("usage"); scrollTo(tabsRef); }}
+                onOpenAccount={(section) => setAccountHub({ section: section ?? "info" })}
                 onOpenKiosk={openKiosk}
                 onLogout={handleLogout}
             />
@@ -639,7 +639,7 @@ function DashboardPageContent() {
 
                 {token ? (
                     <main className="relative z-10 mx-auto min-h-[calc(100dvh-56px)] w-full max-w-screen-2xl bg-background px-10 pb-24 pt-10">
-                        <KpiStrip token={token} onOpen={() => { setDashTab("usage"); scrollTo(tabsRef); }} />
+                        <KpiStrip token={token} onOpen={() => setAccountHub({ section: "costs" })} />
                         <div ref={tabsRef} className="scroll-mt-16">
                             <DashboardTabs<DashTab>
                                 value={dashTab}
@@ -648,7 +648,6 @@ function DashboardPageContent() {
                                     { id: "projects", label: t("dashboard.projects.title"), icon: <FolderOpen className="h-4 w-4" />, count: projects.length },
                                     { id: "templates", label: t("dashboardV2.tabs.templates"), icon: <LayoutTemplate className="h-4 w-4" /> },
                                     { id: "kiosks", label: t("kioskHub.tab.title"), icon: <MonitorPlay className="h-4 w-4" />, count: kiosks?.length },
-                                    { id: "usage", label: t("dashboardV2.tabs.usage"), icon: <Gauge className="h-4 w-4" /> },
                                     { id: "guide", label: t("dashboardV2.tabs.guide"), icon: <PlayCircle className="h-4 w-4" />, count: guideNews > 0 ? guideNews : undefined },
                                 ]}
                             />
@@ -673,7 +672,6 @@ function DashboardPageContent() {
                                 onOpen={(kiosk) => setKioskHub({ kioskId: kiosk.id, section: "info" })}
                                 onCreate={() => setKioskCreateOpen(true)} />
                         ) : null}
-                        {dashTab === "usage" ? <><ServiceCreditsCard token={token} /><UsageDashboard token={token} /><MonthlyCostReports token={token} /></> : null}
                         {dashTab === "guide" ? (
                             <GuideTab onSeen={markGuideSeen} />
                         ) : null}

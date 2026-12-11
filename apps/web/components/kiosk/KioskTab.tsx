@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
-import { KIOSK_MAX_PER_OWNER, KIOSK_TITLE_MAX_CHARS, type KioskDto } from "@andy-code-cat/contracts";
+import { KIOSK_MAX_PER_OWNER, KIOSK_TITLE_MAX_CHARS, SLUG_MAX_CHARS, type KioskDto } from "@andy-code-cat/contracts";
 import type { Project } from "@/lib/api/projects";
 import { createKiosk } from "@/lib/api/kiosks";
 import { Button } from "@/components/ui/button";
@@ -75,7 +75,7 @@ export function KioskCreateDialog({ open, token, onOpenChange, onCreated }: { op
                         <Label htmlFor="kiosk-new-slug">{t("kioskHub.info.address")}</Label>
                         <div className="flex items-center gap-1.5">
                             <span className="text-label text-faint">/k/</span>
-                            <Input id="kiosk-new-slug" value={slug} maxLength={63} placeholder="fiera-2026" onChange={(event) => setSlug(event.target.value.toLowerCase())} />
+                            <Input id="kiosk-new-slug" value={slug} maxLength={SLUG_MAX_CHARS} placeholder="fiera-2026" onChange={(event) => setSlug(event.target.value.toLowerCase())} />
                         </div>
                         <p className="m-0 text-caption text-faint">{t("kioskHub.info.addressHint")}</p>
                     </div>

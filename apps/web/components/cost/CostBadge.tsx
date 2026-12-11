@@ -4,11 +4,10 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import CostDetailDrawer from "./CostDetailDrawer";
 
+/** A project's cost, opening its detail (the only scope: every caller passes a project). */
 export interface CostBadgeProps {
     amount: number;
-    projectId?: string;
-    userId?: string;
-    scope: "project" | "user" | "system";
+    projectId: string;
     label?: string;
     /** When true renders as a small inline badge; otherwise as a KPI card value */
     variant?: "inline" | "kpi";
@@ -25,8 +24,6 @@ function formatEur(amount: number): string {
 export default function CostBadge({
     amount,
     projectId,
-    userId,
-    scope,
     label,
     variant = "inline",
     className,
@@ -62,8 +59,6 @@ export default function CostBadge({
                     open={open}
                     onClose={() => setOpen(false)}
                     projectId={projectId}
-                    userId={userId}
-                    scope={scope}
                     label={label}
                 />
             )}

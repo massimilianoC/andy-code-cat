@@ -9,8 +9,12 @@ export interface UserPreferences {
     id: string;
     userId: string;
 
-    /** BCP-47 language code for output language preference. Default: "en". */
-    preferredLanguage: string;
+    /**
+     * The interface language the user chose (BCP-47; the web app applies "it" and "en"). Absent
+     * until the user picks one: the browser's language is used meanwhile
+     * (ACCOUNT_HUB_AND_PROJECT_TREE.md §9, AH0 "saved language"). Read by no prompt.
+     */
+    preferredLanguage?: string;
 
     /** Default LLM model identifier (e.g. "deepseek-v3"). Optional. */
     preferredModel?: string;

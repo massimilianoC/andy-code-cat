@@ -74,7 +74,7 @@ import type { RequestWithContext } from "../types";
 import { resolvePublicSitesConfig, resolvePublicSiteUrl } from "../../../application/publish/publicSiteAddress";
 import { resolvePlatformSeoSettings } from "../../../application/seo/platformSeoSettings";
 import { composePublishProject } from "../../../composition/composeVibeEntryStages";
-import { composeAuthTokens } from "../../../composition/composeAccount";
+import { composeAccountHub, composeAuthTokens } from "../../../composition/composeAccount";
 import { adminCancelCreditSchema, adminGrantCreditsSchema, adminRestoreCreditSchema, adminSetSpendModeSchema } from "@andy-code-cat/contracts";
 import { spendControl } from "../../../application/billing/SpendControl";
 import { accountNotFoundError } from "../../../application/billing/AccountCredits";
@@ -633,6 +633,27 @@ export function createAdminRoutes(): Router {
             const request = adminRestoreCreditSchema.parse(req.body);
             const result = await spendControl().credits.adminRestoreGrant(userId, grantId, request, req.auth!.userId);
             res.status(result.created ? 201 : 200).json(result);
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    // ── Any account's Hub (ACCOUNT_HUB_AND_PROJECT_TREE.md §4, AH1) ──
+    // Superadmin only, as every route here (requireSuperAdmin above): an `admin` gets 403. Opening
+    // creates the account project of an account that has none yet, as its owner's first open does.
+    const accountHub = composeAccountHub();
+    router.get("/admin/users/:userId/account", async (req, res, next) => {
+        try {
+            res.setHeader("Cache-Control", "no-store");
+            res.json({ account: await accountHub.open(creditAccountId(req.params.userId)) });
+        } catch (err) {
+            next(err);
+        }
+    });
+
+    router.post("/admin/users/:userId/sessions/revoke", async (req: RequestWithContext, res, next) => {
+        try {
+            res.json(await accountHub.revokeSessions(creditAccountId(req.params.userId), req.auth!.userId));
         } catch (err) {
             next(err);
         }

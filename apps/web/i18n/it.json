@@ -7,13 +7,6 @@
     "login": "Accedi",
     "register": "Crea account"
   },
-  "home": {
-    "sub": "Crea siti straordinari con l'intelligenza artificiale.",
-    "cta": {
-      "login": "Accedi",
-      "register": "Inizia ora"
-    }
-  },
   "login": {
     "title": "Accedi",
     "description": "Inserisci email e password per accedere al tuo account.",
@@ -132,7 +125,6 @@
       "promptCopied": "Prompt copiato negli appunti",
       "noPrompt": "Nessun prompt configurato per questo progetto"
     },
-    "stylePrefs": "Preferenze",
     "welcomePrefs": {
       "title": "Vuoi impostare preferenze e stili preferiti?",
       "description": "Bastano un paio di minuti: i tuoi gusti diventano il punto di partenza di ogni progetto. Puoi farlo anche più tardi dal pulsante «Preferenze» in alto.",
@@ -429,6 +421,11 @@
       "errors": {
         "confirmationMismatch": "La conferma password non corrisponde.",
         "generic": "Impossibile aggiornare la password."
+      },
+      "voluntary": {
+        "title": "Cambia password",
+        "description": "Dopo il cambio tutte le sessioni aperte si chiudono, anche su questo dispositivo: accederai di nuovo con la nuova password.",
+        "cancel": "Annulla"
       }
     }
   },
@@ -777,7 +774,8 @@
       "audience": "Audience / Target",
       "feature": "Funzionalità richieste",
       "sector": "Settore / Ambito",
-      "reference": "Riferimenti"
+      "reference": "Riferimenti",
+      "identity": "Chi sei"
     },
     "openData": "Dati",
     "cancel": "Annulla",
@@ -988,6 +986,10 @@
         "noChange": "Il contenuto è identico alla versione corrente: nessuna nuova versione creata.",
         "commitFailedLabel": "L'anteprima non è stata salvata",
         "commitFailed": "La generazione è riuscita ma la versione non è stata registrata, quindi l'anteprima resta quella precedente. La risposta è nella chat.",
+        "saveFailedLabel": "Non salvato",
+        "saveFailed": "Le modifiche non sono state salvate. Riprova; se continua a non funzionare ricarica la pagina (le modifiche restano nell'editor finché non esci).",
+        "noConversation": "Questo progetto non ha ancora una conversazione aperta, quindi non c'è una versione su cui salvare. Invia un primo messaggio o apri una versione dalla cronologia.",
+        "editNoReply": "La preview non ha consegnato le modifiche. Ricarica la preview e salva di nuovo.",
         "invalidJs": "Il modello ha prodotto JavaScript non valido, quindi la versione non è stata salvata e l'anteprima resta quella precedente. Chiedi in chat di correggere lo script.",
         "invalidJsLabel": "Artefatto danneggiato"
       },
@@ -2120,10 +2122,9 @@
     "account": {
       "open": "Account e preferenze",
       "title": "Account",
-      "usage": "Consumi",
-      "brand": "Identità del brand",
       "language": "Lingua",
-      "newUi": "Nuova interfaccia (beta)"
+      "newUi": "Nuova interfaccia (beta)",
+      "hub": "Account"
     },
     "beta": {
       "try": "Prova la nuova interfaccia",
@@ -2157,7 +2158,6 @@
     },
     "tabs": {
       "templates": "Template",
-      "usage": "Consumi",
       "guide": "Guida"
     },
     "card": {
@@ -2879,7 +2879,7 @@
       "limits": {
         "title": "Limiti predefiniti per utente",
         "desc": "Valori previsti per i nuovi account. Usa -1 per nessun limite.",
-        "notice": "Non vengono copiati nei nuovi account e non sono ancora controllati da nessuna parte, quindi non hanno effetto. Solo lettura finché non saranno applicati (vedi la lista TODO in SUPER_ADMIN_SPEC.md).",
+        "notice": "Non vengono copiati nei nuovi account e nessuna parte della piattaforma li controlla: non hanno effetto e restano in sola lettura finché non arriveranno i piani (SERVICE_PLANS_AND_PAYMENTS.md §3). Oggi un account è limitato da: modalità di spesa e crediti di servizio, controllati prima di ogni operazione a pagamento (Crediti di servizio, qui sotto, e scheda Crediti di ogni utente); esecuzioni in background per utente e costo massimo per esecuzione (Esecuzioni in background); 50 file e 100 MB di risorse per progetto; tetti di spesa dei kiosk.",
         "plan": "Nome del piano",
         "maxProjects": "Progetti massimi (-1 = ∞)",
         "maxTokens": "Token massimi al mese (K)",
@@ -2992,14 +2992,15 @@
         "usage": "Consumi",
         "lifetimeTokens": "Token consumati in totale",
         "planLimits": "Piano e limiti",
-        "limitsNotice": "Salvati sull'account, ma nessuna parte della piattaforma li controlla ancora: un utente può superare ogni valore qui sotto. Solo lettura finché non saranno applicati (vedi la lista TODO in SUPER_ADMIN_SPEC.md).",
+        "limitsNotice": "Salvati sull'account, ma nessuna parte della piattaforma li controlla: un utente può superare ogni valore qui sotto. Solo lettura finché non arriveranno i piani (SERVICE_PLANS_AND_PAYMENTS.md §3). Ciò che limita davvero questo account: la modalità di spesa e i crediti di servizio (scheda Crediti), le esecuzioni in background per utente e il costo massimo per esecuzione (Configurazione), 50 file e 100 MB di risorse per progetto, i tetti di spesa dei suoi kiosk.",
         "plan": "Piano",
         "maxProjects": "Progetti massimi",
         "projects": "Progetti ({{count}})",
         "openInProjects": "Apri in Progetti",
         "custom": "personalizzato",
         "deleteHint": "Elimina definitivamente questo account. I progetti restano, senza proprietario.",
-        "delete": "Elimina utente"
+        "delete": "Elimina utente",
+        "openAccountHub": "Apri Account Hub"
       },
       "dialog": {
         "title": "Crea utente",
@@ -4283,6 +4284,83 @@
       "platform_domain": "Dominio",
       "platform_event": "Evento piattaforma",
       "platform_fixed": "Costo fisso"
+    }
+  },
+  "accountHub": {
+    "brand": {
+      "title": "Identità del brand",
+      "lead": "Gli elementi del brand del tuo account valgono per tutti i tuoi progetti: dopo quelli della piattaforma e prima di quelli di ogni progetto."
+    },
+    "title": "Account",
+    "loadError": "Impossibile caricare l'account.",
+    "superadminView": "Vista superadmin",
+    "nav": {
+      "space": "Spazio",
+      "account": "Account",
+      "info": "Info",
+      "brief": "Brief e stile",
+      "brand": "Media e brand",
+      "costs": "Costi",
+      "reports": "Fatture e report",
+      "credits": "Crediti di servizio",
+      "profile": "Profilo",
+      "security": "Sicurezza",
+      "preferences": "Preferenze"
+    },
+    "info": {
+      "space": "Il tuo spazio",
+      "spaceHint": "Lo spazio dell'account: i progetti, i kiosk e lo stile comune vivono qui.",
+      "name": "Nome dello spazio",
+      "nameHint": "Come appare lo spazio nell'Account Hub.",
+      "address": "Indirizzo",
+      "addressHint": "Il soprannome e la pagina dello spazio arriveranno con gli indirizzi dei siti.",
+      "addressLater": "Non ancora disponibile",
+      "since": "Account creato il",
+      "superadmin": "Superadmin",
+      "superadminHint": "Ruoli, blocco, limiti e reset della password restano in Utenti.",
+      "state": "Stato",
+      "active": "Attivo",
+      "blocked": "Bloccato",
+      "manage": "Gestione account",
+      "manageHint": "Apre il pannello Utenti della console.",
+      "openUsers": "Apri Utenti"
+    },
+    "brief": {
+      "title": "La scheda del tuo account",
+      "lead": "Chi sei, il tuo settore e il tuo stile: valgono per tutti i tuoi progetti, che possono ridefinirli.",
+      "questionnaire": "Sono le stesse scelte del questionario iniziale: puoi modificarle qui o rifare il questionario.",
+      "openQuestionnaire": "Rifai il questionario",
+      "tagsHint": "Fino a cinque scelte per categoria."
+    },
+    "profile": {
+      "title": "Profilo",
+      "firstName": "Nome",
+      "lastName": "Cognome",
+      "email": "E-mail",
+      "emailHint": "Il cambio di e-mail arriverà con la verifica del nuovo indirizzo.",
+      "emailAdminHint": "L'indirizzo si modifica in Utenti.",
+      "verified": "Verificata",
+      "unverified": "Da verificare"
+    },
+    "security": {
+      "title": "Sicurezza",
+      "password": "Password",
+      "passwordHint": "Cambiarla chiude tutte le sessioni aperte.",
+      "changePassword": "Cambia password",
+      "sessions": "Sessioni",
+      "sessionsHint": "Esce da tutti i dispositivi, compreso questo.",
+      "sessionsAdminHint": "Chiude tutte le sessioni di questo account: dovrà accedere di nuovo.",
+      "revoke": "Esci da tutti i dispositivi",
+      "revokeConfirm": "Uscire da tutti i dispositivi? Dovrai accedere di nuovo anche qui.",
+      "revokeConfirmAdmin": "Chiudere tutte le sessioni di {{email}}?",
+      "revoked": "Sessioni chiuse.",
+      "revokeError": "Impossibile chiudere le sessioni."
+    },
+    "preferences": {
+      "title": "Preferenze",
+      "language": "Lingua",
+      "languageHint": "Salvata sull'account: vale su ogni dispositivo.",
+      "notSaved": "Applicata qui, ma non salvata sull'account: riprova."
     }
   }
 }

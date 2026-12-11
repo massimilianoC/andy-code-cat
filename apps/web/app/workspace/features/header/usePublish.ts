@@ -18,7 +18,7 @@ import {
     getPendingSiteDataApproval,
     schemaConflictOf,
 } from "../../../../lib/api";
-import type { ApproveSiteDataCollectionsInput, SiteDataApprovalRequiredDto, SiteDataSeedIgnoredDto } from "@andy-code-cat/contracts";
+import { SLUG_FORMAT_RE, type ApproveSiteDataCollectionsInput, type SiteDataApprovalRequiredDto, type SiteDataSeedIgnoredDto } from "@andy-code-cat/contracts";
 import { resolvePublicDeploymentUrl } from "./publishUrl";
 import { buildVersionIndex } from "../versions/versionNumbering";
 
@@ -229,7 +229,7 @@ export function usePublish({
             setSlugCheckState("available");
             return;
         }
-        if (!/^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/.test(slug)) {
+        if (!SLUG_FORMAT_RE.test(slug)) {
             setSlugCheckState("invalid");
             return;
         }

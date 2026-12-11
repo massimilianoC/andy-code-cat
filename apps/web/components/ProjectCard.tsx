@@ -347,7 +347,6 @@ export default function ProjectCard({ project, onOpen, onOpenData, onOpenSetting
                             <CostBadge
                                 amount={project.totalCostEur}
                                 projectId={project.id}
-                                scope="project"
                                 label="Costo LLM"
                             />
                         )}

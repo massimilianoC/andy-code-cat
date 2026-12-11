@@ -5,6 +5,7 @@ import { MongoExportRepository } from "../repositories/MongoExportRepository";
 import { MongoSiteDeploymentRepository } from "../repositories/MongoSiteDeploymentRepository";
 import { MongoBackgroundRunRepository } from "../repositories/MongoBackgroundRunRepository";
 import { MongoKioskRepository } from "../repositories/MongoKioskRepository";
+import { MongoAccountProjectRepository } from "../repositories/MongoAccountProjectRepository";
 import { MongoKioskEditorRepository } from "../repositories/MongoKioskEditorRepository";
 import { MongoFormSubmissionRepository } from "../repositories/MongoFormSubmissionRepository";
 import { MongoLeaderboardRepository } from "../repositories/MongoLeaderboardRepository";
@@ -125,6 +126,8 @@ export async function ensureDatabaseIndexes(db: Db): Promise<IndexReport[]> {
     // Kiosks (KIOSK_MODE.md): one slug per kiosk; the namespace shared with sites is publicSlugNamespace.ts.
     reports.push(await ensureIndex("kiosks", () => new MongoKioskRepository().ensureIndexes()));
     reports.push(await ensureIndex("kiosk_editors", () => new MongoKioskEditorRepository().ensureIndexes()));
+    // Account projects (ACCOUNT_HUB_AND_PROJECT_TREE.md AH1): one per user, the lazy creation's guard.
+    reports.push(await ensureIndex("account projects", () => new MongoAccountProjectRepository().ensureIndexes()));
     // Capability collections (PROJECT_DATA_STORE.md §8): every scope index is created here, at boot.
     reports.push(await ensureIndex("leaderboard_scores", () => new MongoLeaderboardRepository().ensureIndexes()));
     reports.push(await ensureIndex("project_state", () => new MongoArcadeStateRepository().ensureIndexes()));

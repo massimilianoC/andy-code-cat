@@ -14,9 +14,16 @@ interface PasswordChangeDialogProps {
     open: boolean;
     token: string;
     onCompleted: () => void;
+    /**
+     * The user's own choice (Account Hub → Sicurezza, ACCOUNT_HUB_AND_PROJECT_TREE.md AH0): the
+     * dialog can be closed (`onCancel`) and reads as a change, not as a requirement. Without it, the
+     * forced update of a legacy password: no way out but signing out.
+     */
+    voluntary?: { onCancel: () => void };
 }
 
-export function PasswordChangeDialog({ open, token, onCompleted }: PasswordChangeDialogProps) {
+/** Changing the password ends every session (ChangePassword revokes them): the user signs in again. */
+export function PasswordChangeDialog({ open, token, onCompleted, voluntary }: PasswordChangeDialogProps) {
     const { t } = useTranslation();
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
@@ -69,16 +76,24 @@ export function PasswordChangeDialog({ open, token, onCompleted }: PasswordChang
         window.location.href = "/login";
     }
 
+    function handleCancel() {
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+        setError(null);
+        voluntary?.onCancel();
+    }
+
     return (
-        <Dialog open={open}>
-            <DialogContent className="sm:max-w-md" onInteractOutside={(event) => event.preventDefault()}>
+        <Dialog open={open} onOpenChange={voluntary ? (value) => { if (!value && !submitting) handleCancel(); } : undefined}>
+            <DialogContent className="sm:max-w-md" onInteractOutside={voluntary ? undefined : (event) => event.preventDefault()}>
                 <DialogHeader>
                     <div className="flex items-center gap-2">
-                        <DialogTitle>{t("security.passwordChange.title")}</DialogTitle>
-                        <Badge variant="accent">{t("security.passwordChange.badge")}</Badge>
+                        <DialogTitle>{t(voluntary ? "security.passwordChange.voluntary.title" : "security.passwordChange.title")}</DialogTitle>
+                        {voluntary ? null : <Badge variant="accent">{t("security.passwordChange.badge")}</Badge>}
                     </div>
                     <DialogDescription>
-                        {t("security.passwordChange.description")}
+                        {t(voluntary ? "security.passwordChange.voluntary.description" : "security.passwordChange.description")}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -126,9 +141,15 @@ export function PasswordChangeDialog({ open, token, onCompleted }: PasswordChang
                     ) : null}
 
                     <DialogFooter className="gap-2 sm:gap-2">
-                        <Button type="button" variant="outline" onClick={handleLogout} disabled={submitting}>
-                            {t("security.passwordChange.logout")}
-                        </Button>
+                        {voluntary ? (
+                            <Button type="button" variant="outline" onClick={handleCancel} disabled={submitting}>
+                                {t("security.passwordChange.voluntary.cancel")}
+                            </Button>
+                        ) : (
+                            <Button type="button" variant="outline" onClick={handleLogout} disabled={submitting}>
+                                {t("security.passwordChange.logout")}
+                            </Button>
+                        )}
                         <Button type="submit" disabled={submitting}>
                             {submitting ? t("security.passwordChange.submitting") : t("security.passwordChange.submit")}
                         </Button>
