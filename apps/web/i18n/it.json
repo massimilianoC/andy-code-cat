@@ -476,6 +476,7 @@
         "BACKGROUND_RUN_BRIEF_UNAVAILABLE": "Non sono riuscito a scrivere il brief in automatico. Completalo a mano dal progetto.",
         "BACKGROUND_RUN_BRIEF_INCOMPLETE": "Il brief scritto in automatico è incompleto. Completalo a mano dal progetto.",
         "BACKGROUND_RUN_COST_CEILING": "Fermata: ha superato il tetto di costo previsto per una generazione in background.",
+        "CREDIT_EXHAUSTED_DURING_ACTION": "I crediti di servizio sono finiti durante l'operazione: il lavoro parziale non è stato applicato e la versione attuale non è cambiata. Per continuare serve una ricarica: contatta l'assistenza.",
         "BACKGROUND_RUN_GENERATION_TIMEOUT": "La generazione ha impiegato troppo tempo ed è stata fermata.",
         "BACKGROUND_RUN_GENERATION_INTERRUPTED": "La generazione si è interrotta prima che il modello finisse.",
         "BACKGROUND_RUN_NO_ARTIFACT": "Il modello ha risposto senza produrre il sito.",

@@ -638,9 +638,9 @@ it cannot, the stream is stopped. The row is `interrupted`, charged for what was
 with `meta.stopReason: "budget"` and `meta.budgetLimit: "credit"`; the result carries
 `budgetStop: "credit"`. The partial is kept as a failed attempt in the journal (GenerateArtifact's
 `recordInterruption`), never as the current version. The user reads
-`CREDIT_EXHAUSTED_DURING_ACTION`: «I crediti di servizio sono finiti durante l'operazione: il lavoro
-parziale è stato conservato come bozza e non sostituisce la versione attuale. Per continuare serve una
-ricarica.» (the generation SSE `interrupted` event carries `stopReason`, `code`, `userMessage`; the
+`CREDIT_EXHAUSTED_DURING_ACTION`: «I crediti di servizio sono finiti durante l'operazione: il lavoro parziale non è stato applicato e la versione attuale non è cambiata. Per continuare serve una ricarica: contatta l'assistenza.» No screen shows the partial yet (it is in the journal only), so
+the message does not promise a draft. The workspace shows this text for a background turn (the run's
+error message), the run notification under its code. (the generation SSE `interrupted` event carries `stopReason`, `code`, `userMessage`; the
 prompt optimiser and the didactic answer throw `CreditStoppedError`; a run fails with it).
 
 ### 10.7 Models and prices

@@ -122,8 +122,12 @@ export class SpendGate {
 export class CreditStoppedError extends Error {
     readonly statusCode = 402;
     readonly code = "CREDIT_EXHAUSTED_DURING_ACTION";
-    readonly userMessage = "I crediti di servizio sono finiti durante l'operazione: il lavoro parziale è stato conservato come bozza "
-        + "e non sostituisce la versione attuale. Per continuare serve una ricarica.";
+    /**
+     * What the user reads (the workspace shows it for a background turn, the notification for a run).
+     * No screen shows the partial yet: the text says only what is true (review should-fix 4).
+     */
+    readonly userMessage = "I crediti di servizio sono finiti durante l'operazione: il lavoro parziale non è stato applicato "
+        + "e la versione attuale non è cambiata. Per continuare serve una ricarica: contatta l'assistenza.";
 
     constructor() {
         super("Prepaid action stopped: credit ran out mid-stream");
