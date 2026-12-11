@@ -291,6 +291,49 @@ governed by the UI rules test) and the public layout; no new reserved root segme
 
 **Not in SP1:** 2FA (SP2), captcha adapter (§2.5, only if abuse appears), terms acceptance (SP5).
 
+### 2.7 Beta hardening B4a (2026-12-11): acceptance list
+
+Phase B4a of the beta-hardening plan makes the existing system safe enough to give accounts to
+beta users. It takes the mechanism part of §5.2 forward and settles what `UserLimits` does today.
+Done when:
+
+1. **Dependencies.** Every critical and high advisory that closes without a breaking major upgrade
+   is closed; each one left open is listed with its reason in
+   [KNOWN_ISSUES.md](../project/KNOWN_ISSUES.md) ("Dependencies"); `npm audit --omit=dev` is
+   recorded before and after.
+2. **No protected page paints for an anonymous visitor.** Every page and layout under
+   `apps/web/app` is public (sign-in and sign-up pages, kiosks `/k/*`, the forms privacy notice),
+   under the admin layout's gate, or wrapped in the shared `AuthGate`; a test fails on an
+   unclassified page. The two cost-report pages render nothing before the session check, and the
+   other account's report needs the superadmin role in the browser too (the API already refuses it).
+3. **Terms acceptance, mechanism only, off by default.** No platform terms of service and no
+   platform privacy notice exist yet (only the forms notice for site visitors, `/privacy/moduli`),
+   and the texts are the owner's to supply (§9 decision 10). So B4a ships:
+   - `PlatformConfig.terms { required, termsVersion, termsUrl, privacyVersion, privacyUrl }`, read
+     through `resolvePlatformTerms`: acceptance is **enforced only when `required` is true and the
+     four other fields are set**, so a half-filled section never blocks sign-up. Absent: off.
+   - `POST /v1/auth/register` takes `termsVersion` and `privacyVersion`, the versions the form showed.
+     While enforced, a missing or different version answers **400 `TERMS_NOT_ACCEPTED`** with an
+     Italian `userMessage`, before the address is looked up: nothing is created, nothing is sent, and
+     the answer is the same for a new and a known address. While not enforced the fields are ignored.
+   - A new account stores `termsVersion`, `termsAcceptedAt`, `privacyVersion`, `privacyAcceptedAt`
+     (the registration instant), only while enforced.
+   - **Existing accounts are not blocked:** the fields are absent, which records that no acceptance
+     exists; sign-in, refresh and every route behave as before.
+   - Left to the owner (TODO): the texts and where they are served (`/legal/*` or external URLs),
+     the required checkbox on `/register` with links to them (it reads the settings through a public
+     endpoint, as `/v1/platform/indexing`), the switch in `/admin/config`, and the blocking
+     re-acceptance dialog at sign-in when a version rises (§5.2). **Do not set `terms.required`
+     before the checkbox exists:** the form would not send the versions and every sign-up would be
+     refused.
+4. **`UserLimits` says what it is.** Verified in code: `user.limits` and
+   `PlatformConfig.defaultUserLimits` are read only by the superadmin's user list, user detail, limit
+   editor and config page; `RegisterUser` does not copy them; no use case checks them. They are not
+   enforced. The two admin notices (`/admin/config` and the user panel) now also say what does bound
+   an account today: the spend mode and service credits behind the spend gate, the background-run
+   limits (runs per user, cost cap per run), the per-project asset quota (50 files, 100 MB) and the
+   kiosk caps. Nothing stored is deleted; enforcement stays with SP3 (§3.2–§3.3).
+
 ## 3. Plan catalogue and limits (phase SP3)
 
 ### 3.1 The catalogue is data
@@ -640,6 +683,10 @@ for the others). With the module off the home is as today. `<brand-domain>` link
 `https://<service-domain>/` and `/pricing`; the app holds no brand-site content.
 
 ### 5.2 Terms of service and acceptable use
+
+**Mechanism built in B4a (§2.7 point 3):** the settings live in `PlatformConfig.terms`, not
+`legal.platform`, and the user fields are flat (`termsVersion`, `termsAcceptedAt`, `privacyVersion`,
+`privacyAcceptedAt`); off by default, no text, no checkbox yet.
 
 - `PlatformConfig.legal.platform { termsVersion, termsUrl, aupUrl, privacyUrl, abuseEmail }`, data
   like the rest; the texts are the operator's (served from `/legal/*` pages backed by configured
