@@ -2875,7 +2875,7 @@
       "limits": {
         "title": "Limiti predefiniti per utente",
         "desc": "Valori previsti per i nuovi account. Usa -1 per nessun limite.",
-        "notice": "Non vengono copiati nei nuovi account e non sono ancora controllati da nessuna parte, quindi non hanno effetto. Solo lettura finché non saranno applicati (vedi la lista TODO in SUPER_ADMIN_SPEC.md).",
+        "notice": "Non vengono copiati nei nuovi account e nessuna parte della piattaforma li controlla: non hanno effetto e restano in sola lettura finché non arriveranno i piani (SERVICE_PLANS_AND_PAYMENTS.md §3). Oggi un account è limitato da: modalità di spesa e crediti di servizio, controllati prima di ogni operazione a pagamento (Crediti di servizio, qui sotto, e scheda Crediti di ogni utente); esecuzioni in background per utente e costo massimo per esecuzione (Esecuzioni in background); 50 file e 100 MB di risorse per progetto; tetti di spesa dei kiosk.",
         "plan": "Nome del piano",
         "maxProjects": "Progetti massimi (-1 = ∞)",
         "maxTokens": "Token massimi al mese (K)",
@@ -2988,7 +2988,7 @@
         "usage": "Consumi",
         "lifetimeTokens": "Token consumati in totale",
         "planLimits": "Piano e limiti",
-        "limitsNotice": "Salvati sull'account, ma nessuna parte della piattaforma li controlla ancora: un utente può superare ogni valore qui sotto. Solo lettura finché non saranno applicati (vedi la lista TODO in SUPER_ADMIN_SPEC.md).",
+        "limitsNotice": "Salvati sull'account, ma nessuna parte della piattaforma li controlla: un utente può superare ogni valore qui sotto. Solo lettura finché non arriveranno i piani (SERVICE_PLANS_AND_PAYMENTS.md §3). Ciò che limita davvero questo account: la modalità di spesa e i crediti di servizio (scheda Crediti), le esecuzioni in background per utente e il costo massimo per esecuzione (Configurazione), 50 file e 100 MB di risorse per progetto, i tetti di spesa dei suoi kiosk.",
         "plan": "Piano",
         "maxProjects": "Progetti massimi",
         "projects": "Progetti ({{count}})",

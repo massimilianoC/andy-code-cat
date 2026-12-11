@@ -2875,7 +2875,7 @@
       "limits": {
         "title": "Default user limits",
         "desc": "Intended defaults for new accounts. Use -1 for unlimited.",
-        "notice": "Not copied to new accounts and not checked anywhere yet, so they have no effect. Read-only until enforced (see the TODO list in SUPER_ADMIN_SPEC.md).",
+        "notice": "Not copied to new accounts and checked by no part of the platform: they have no effect and stay read-only until plans arrive (SERVICE_PLANS_AND_PAYMENTS.md §3). What bounds an account today: the spend mode and service credits, checked before every paid operation (Service credits below, and each user's Credits tab); background runs per user and the cost cap per run (Background runs); 50 files and 100 MB of assets per project; the kiosk spending caps.",
         "plan": "Plan name",
         "maxProjects": "Max projects (-1 = ∞)",
         "maxTokens": "Max tokens/month (K)",
@@ -2988,7 +2988,7 @@
         "usage": "Usage",
         "lifetimeTokens": "Lifetime tokens consumed",
         "planLimits": "Plan & limits",
-        "limitsNotice": "Stored on the account, but no part of the platform checks them yet: a user can exceed every value below. Shown read-only until they are enforced (see the TODO list in SUPER_ADMIN_SPEC.md).",
+        "limitsNotice": "Stored on the account, but no part of the platform checks them: a user can exceed every value below. Read-only until plans arrive (SERVICE_PLANS_AND_PAYMENTS.md §3). What actually bounds this account: the spend mode and service credits (Credits tab), background runs per user and the cost cap per run (Configuration), 50 files and 100 MB of assets per project, and its kiosks' spending caps.",
         "plan": "Plan",
         "maxProjects": "Max projects",
         "projects": "Projects ({{count}})",

@@ -36,6 +36,7 @@ interface PlatformConfigDocument {
     billing?: PlatformConfig["billing"];
     email?: PlatformConfig["email"];
     seo?: PlatformConfig["seo"];
+    terms?: PlatformConfig["terms"];
 }
 
 function toEntity(doc: PlatformConfigDocument): PlatformConfig {
@@ -56,6 +57,7 @@ function toEntity(doc: PlatformConfigDocument): PlatformConfig {
         ...(doc.billing ? { billing: doc.billing } : {}),
         ...(doc.email ? { email: doc.email } : {}),
         ...(doc.seo ? { seo: doc.seo } : {}),
+        ...(doc.terms ? { terms: doc.terms } : {}),
     };
 }
 

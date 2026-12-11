@@ -51,12 +51,19 @@ export type AuthTokenPurpose = keyof typeof AUTH_TOKEN_TTL_MS;
 /** A link token as it travels in a URL fragment and in a request body (43 base64url characters). */
 export const accountLinkTokenSchema = z.string().trim().regex(/^[A-Za-z0-9_-]{32,128}$/, "Invalid token");
 
+/** A version label of the platform terms or privacy notice, as the operator sets it (e.g. "2026-12-11"). */
+export const platformTermsVersionSchema = z.string().trim().min(1).max(64);
+
 /**
  * Registration also carries `hp`, a honeypot field the form hides from people: a bot that fills it
- * gets the same answer as everyone and nothing is created.
+ * gets the same answer as everyone and nothing is created. `termsVersion` and `privacyVersion` are
+ * the versions of the terms and privacy notice the form showed and the person accepted; they are
+ * required only while the installation enforces acceptance (SERVICE_PLANS_AND_PAYMENTS.md §2.7).
  */
 export const registerRequestSchema = registerSchema.extend({
   hp: z.string().max(200).optional(),
+  termsVersion: platformTermsVersionSchema.optional(),
+  privacyVersion: platformTermsVersionSchema.optional(),
 });
 
 /** Verification resend and password-reset request: one address, always answered 202. */
@@ -94,7 +101,21 @@ export const ACCOUNT_ERROR_CODES = {
   accountSuspended: "ACCOUNT_SUSPENDED",
   /** A verification or reset token that is unknown, used or expired (400); one code, no detail. */
   tokenInvalid: "TOKEN_INVALID",
+  /** Registration without accepting the current terms and privacy notice, while enforced (400). */
+  termsNotAccepted: "TERMS_NOT_ACCEPTED",
 } as const;
+
+/**
+ * Platform terms acceptance at registration (SERVICE_PLANS_AND_PAYMENTS.md §2.7, §5.2). Stored in
+ * `PlatformConfig.terms`; enforced only when `required` is true and every other field is set.
+ */
+export interface PlatformTermsSettings {
+  required: boolean;
+  termsVersion: string;
+  termsUrl: string;
+  privacyVersion: string;
+  privacyUrl: string;
+}
 
 /** Web paths of the account pages; a link's token travels in the fragment (`#t=…`), never in the query. */
 export const ACCOUNT_LINK_PATHS = {

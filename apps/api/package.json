@@ -26,7 +26,7 @@
     },
     "dependencies": {
         "@andy-code-cat/contracts": "0.1.0",
-        "adm-zip": "^0.5.17",
+        "adm-zip": "^0.6.1",
         "archiver": "^7.0.1",
         "bcryptjs": "^2.4.3",
         "cheerio": "^1.2.0",
@@ -40,12 +40,12 @@
         "jsonwebtoken": "^9.0.2",
         "mammoth": "^1.9.0",
         "minio": "^8.0.6",
-        "mongodb": "^6.7.0",
+        "mongodb": "^6.22.0",
         "morgan": "^1.10.0",
         "multer": "^2.1.1",
         "nodemailer": "10.6.0",
         "pdf-parse": "^1.1.1",
-        "postcss": "^8.4.31",
+        "postcss": "^8.5.34",
         "puppeteer": "^24.40.0",
         "rtf-parser": "^1.3.3",
         "undici": "^7.30.5",
@@ -54,10 +54,9 @@
         "zod": "^3.23.8"
     },
     "optionalDependencies": {
-        "sharp": "^0.33.0"
+        "sharp": "^0.35.6"
     },
     "devDependencies": {
-        "@types/adm-zip": "^0.5.8",
         "@types/archiver": "^7.0.0",
         "@types/bcryptjs": "^2.4.6",
         "@types/cookie-parser": "^1.4.7",

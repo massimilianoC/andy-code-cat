@@ -382,7 +382,7 @@ New features speak the new UI language and are built from what exists:
 3. **Never use old CSS class names** (`.card`, `.form-group`, `.status`, `.link`, `.subtitle`) in new components — these are legacy public-layout globals; use shadcn Card, Badge, and Tailwind text utilities instead.
 4. **Never add new light-theme color classes** (`bg-white`, `text-gray-*`, `border-gray-*`, `bg-indigo-*`) — use semantic tokens: `bg-card`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `border-border`.
 5. **Dark theme palette** is defined in `tailwind.config.ts` under `theme.extend.colors` — never hardcode hex values.
-6. **Do NOT touch** `components/GrapesJsEditorPanel.tsx` or any workspace/Monaco editor component.
+6. **Do NOT touch** any workspace/Monaco editor component. (The GrapesJS panel was removed in B4a, 2026-12-11.)
 
 ### Available UI Primitives (`apps/web/components/ui/`)
 
@@ -409,7 +409,7 @@ New features speak the new UI language and are built from what exists:
 | `app/(public)/` | nav bar + 640px main | Landing, login, register |
 | `app/dashboard/` | none (full-width) | Dashboard shell |
 | `app/onboarding/` | none (full-width) | Onboarding wizard |
-| `app/workspace/` | none (full-width) | GrapesJS + AI editor |
+| `app/workspace/` | none (full-width) | AI editor workspace |
 
 ### Adding New Packages
 

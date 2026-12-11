@@ -533,6 +533,52 @@ describe("account basics (SP1)", () => {
         expect((await repo.upsert({ emailVerificationRequired: false })).emailVerificationRequired).toBe(false);
     });
 
+    it("asks for the current terms at sign-up only while enforced; existing accounts sign in as before (B4a)", async () => {
+        const ip = nextIp();
+        const TERMS = { termsVersion: "t-2026-12", termsUrl: "https://example.test/terms", privacyVersion: "p-2026-12", privacyUrl: "https://example.test/privacy" };
+
+        // Off (no section): versions are not needed and nothing is recorded.
+        expect((await post("/v1/auth/register", { email: "terms-off@example.test", password: PASSWORD }, ip)).status).toBe(202);
+        const off = await db.collection("users").findOne({ email: "terms-off@example.test" });
+        expect(off).not.toHaveProperty("termsAcceptedAt");
+
+        // Switched on but incomplete (no privacy URL): still off, a half-filled section never blocks sign-up.
+        await db.collection("platform_config").insertOne({ _id: "global" as never, registrationOpen: true, terms: { ...TERMS, required: true, privacyUrl: " " } });
+        expect((await post("/v1/auth/register", { email: "terms-incomplete@example.test", password: PASSWORD }, ip)).status).toBe(202);
+        await db.collection("platform_config").deleteMany({});
+
+        // Enforced: an account that existed before is not blocked.
+        await db.collection("platform_config").insertOne({ _id: "global" as never, registrationOpen: true, emailVerificationRequired: false, terms: { ...TERMS, required: true } });
+        const existing = "terms-existing@example.test";
+        await seedAccount(existing);
+        expect((await post("/v1/auth/login", { email: existing, password: PASSWORD }, ip)).status).toBe(200);
+
+        // No versions, an old version, or a known address without versions: the same refusal, nothing created or sent.
+        for (const body of [
+            { email: "terms-new@example.test", password: PASSWORD },
+            { email: "terms-new@example.test", password: PASSWORD, termsVersion: "t-old", privacyVersion: TERMS.privacyVersion },
+            { email: existing, password: PASSWORD },
+        ]) {
+            const refused = await post("/v1/auth/register", body, ip);
+            expect(refused.status).toBe(400);
+            expect(refused.body.code).toBe("TERMS_NOT_ACCEPTED");
+        }
+        // A filled honeypot gets the uniform answer, not the terms refusal, and nothing is created.
+        expect((await post("/v1/auth/register", { email: "terms-bot@example.test", password: PASSWORD, hp: "x" }, ip)).status).toBe(202);
+        expect(await db.collection("users").findOne({ email: "terms-bot@example.test" })).toBeNull();
+        expect(await db.collection("users").findOne({ email: "terms-new@example.test" })).toBeNull();
+        expect(await outboxFor("terms-new@example.test")).toHaveLength(0);
+        expect((await outboxFor(existing)).filter((mail) => mail.type === "account_signup_existing")).toHaveLength(0);
+
+        // The versions the form showed: the account records them and when.
+        const accepted = await post("/v1/auth/register", { email: "terms-new@example.test", password: PASSWORD, termsVersion: TERMS.termsVersion, privacyVersion: TERMS.privacyVersion }, ip);
+        expect(accepted.status).toBe(202);
+        const created = await db.collection("users").findOne({ email: "terms-new@example.test" });
+        expect(created).toMatchObject({ termsVersion: TERMS.termsVersion, privacyVersion: TERMS.privacyVersion });
+        expect(created!.termsAcceptedAt).toBeInstanceOf(Date);
+        expect(created!.privacyAcceptedAt).toEqual(created!.termsAcceptedAt);
+    });
+
     it("never logs a token", async () => {
         const tokens = (await db.collection("email_outbox").find({ "message.text": /#t=/ }).toArray())
             .map((mail) => /#t=([A-Za-z0-9_-]+)/.exec(String(mail.message.text))?.[1])
