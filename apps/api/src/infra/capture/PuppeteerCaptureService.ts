@@ -1,9 +1,17 @@
 /**
  * Shared Puppeteer capture service.
  * Used by CapturePreviewSnapshot use-case and ExportLayer1Zip for ZIP embeds.
+ *
+ * The HTML is untrusted (user- and AI-generated, JavaScript on): Chromium starts as a non-root user,
+ * sandboxed when the runtime allows it (captureBrowser.ts), and every request goes through the guarded
+ * egress proxy and the request screen (captureNetwork.ts): no private, loopback or link-local address.
  */
-import puppeteer, { type Page } from "puppeteer";
+import type { Browser, Page } from "puppeteer";
 import type { PresetOutputSpec } from "../../domain/entities/ProjectPreset";
+import { GuardPins, proxiedBrowserArgs, startGuardedEgressProxy, type HostGuard } from "../webReference/guardedEgressProxy";
+import { closeBrowserBounded } from "../webReference/PuppeteerWebPageCapturer";
+import { launchCaptureBrowser } from "./captureBrowser";
+import { CAPTURE_MAX_TRANSFER_BYTES, defaultCaptureGuard, screenCaptureRequest } from "./captureNetwork";
 
 export type CaptureFormat = "jpg" | "pdf";
 
@@ -11,6 +19,10 @@ export interface CaptureHtmlOptions {
     outputSpec?: Pick<PresetOutputSpec, "pageModel" | "sectionModel" | "aspectRatio" | "printReady"> | null;
     /** An Arcade game: the capture waits for the game to draw and frames its canvas (ARCADE_LIBRARY_REVIEW.md). */
     game?: boolean;
+    /** Test seam: the guard of every request. Production uses defaultCaptureGuard() (captureNetwork.ts). */
+    guard?: HostGuard;
+    /** Told about each request refused by the network boundary (diagnostics and tests). */
+    onRefused?: (host: string, reason: string) => void;
 }
 
 /** A version that is an Arcade game: it calls the Arcade SDK (the scanner's `AndyArcade` global). */
@@ -205,18 +217,21 @@ export async function captureHtml(
     format: CaptureFormat,
     options?: CaptureHtmlOptions,
 ): Promise<Buffer> {
-    const launchOptions: Parameters<typeof puppeteer.launch>[0] = {
-        headless: true,
-        // Audio may start without a gesture: a game's "press any key" splash must not cover the capture.
-        args: ["--no-sandbox", "--disable-setuid-sandbox", "--autoplay-policy=no-user-gesture-required"],
-    };
-    if (process.env.PUPPETEER_EXECUTABLE_PATH) {
-        launchOptions.executablePath = process.env.PUPPETEER_EXECUTABLE_PATH;
-    }
-
-    const browser = await puppeteer.launch(launchOptions);
+    const pins = new GuardPins(options?.guard ?? await defaultCaptureGuard());
+    const proxy = await startGuardedEgressProxy({ pins, maxTransferBytes: CAPTURE_MAX_TRANSFER_BYTES });
+    let browser: Browser | null = null;
     try {
-        const page = await browser.newPage();
+        const launched = await launchCaptureBrowser([
+            ...proxiedBrowserArgs(proxy.url),
+            // Audio may start without a gesture: a game's "press any key" splash must not cover the capture.
+            "--autoplay-policy=no-user-gesture-required",
+        ]);
+        browser = launched.browser;
+        const page = await launched.browser.newPage();
+        await page.setRequestInterception(true);
+        page.on("request", (request) => {
+            void screenCaptureRequest(request, pins, options?.onRefused);
+        });
         const pdfPolicy = format === "pdf"
             ? resolvePdfCapturePolicy(html, "", options?.outputSpec)
             : null;
@@ -317,6 +332,7 @@ export async function captureHtml(
             return Buffer.from(bytes);
         }
     } finally {
-        await browser.close();
+        if (browser) await closeBrowserBounded(browser);
+        await proxy.close();
     }
 }
