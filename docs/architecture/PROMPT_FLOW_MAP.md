@@ -5,6 +5,12 @@ Scope: `apps/api`, `apps/web`, `packages/contracts` at `feat/kiosk-guide-project
 below are from the files as they now stand. Every claim carries a `file:line`. Paths are relative to
 `apps/api/src` unless they start with `apps/web` or `docs`.
 
+> **Re-measured 2026-12-11** in [SSOT_REAUDIT_2026-12-11.md](../audits/SSOT_REAUDIT_2026-12-11.md) §2, at
+> `develop` `13598044`. No new path or builder was added. All 16 provider calls now go through
+> `ProviderGateway`, which applies the spend gate and writes one ledger row per attempt. The §7.2 steps 2–6 are
+> still open. One correction to §0 point 5: didactic still hard-codes a `Bearer` header and does not use
+> `providerAuth`. The line numbers below are those of 2026-12-08.
+
 ## 0. Verdict in five lines
 
 1. **There is one real layered pipeline, and only one.** `ResolvePromptExecution` builds the layers
