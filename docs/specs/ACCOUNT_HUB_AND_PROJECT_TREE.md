@@ -205,6 +205,29 @@ and paid accounts (the wallet and the store connector of
 [ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md](../architecture/ACCOUNT_AND_PAYMENTS_ARCHITECTURE.md) C3 need
 the Hub's "Piano e crediti" home). AH2 and the later phases keep the order above.
 
+### 9.1 AH0 and AH1: acceptance (phase B3, 2026-12-11)
+
+Risk tier **critical** (authorization of a new superadmin view, session revocation, a new project
+kind). Observable acceptance, each pinned by a test:
+
+- **AH0.** A signed-in user changes their password from the Hub without being forced, and every
+  session ends; the language they pick is saved on the account and applied at the next sign-in on
+  any browser; `CostDetailDrawer` has only its project branch; the brand dialog reads in English when
+  the interface is English; KIOSK_MODE says the editor routes are retired, in one voice.
+- **Account project.** `GET /v1/users/me/account` creates the caller's account project on first call
+  and returns the same one afterwards, also under concurrent first calls (one record, a unique
+  index). It never appears where projects are enumerated: project lists, the admin list and counts,
+  Arcade shelves, kiosk shelves, guides, publication, export, the workspace, analytics totals. The
+  account deletion removes it.
+- **Account Hub.** The Project Hub dialog with the account's sections; every section is an existing
+  component given props. The credits section appears only for a prepaid account. The menu has one
+  "Account" entry; `/dashboard?tab=usage` opens the Hub's Costi.
+- **Authorization.** Another user gets nothing of an account (the `/users/me` routes read only the
+  caller); a superadmin opens any account through `/v1/admin/users/:userId/account`; an `admin`
+  without `superadmin` gets 403 there, as on every `/admin` route.
+- **No prompt change.** No prompt builder, layer or resolver is touched (PP-024..029); the account
+  project carries no data any prompt reads.
+
 ## 10. Owner decisions needed
 
 **Taken 2026-12-10:** only the order of work (AH0 + AH1 next, §9). The five questions below stay open.
