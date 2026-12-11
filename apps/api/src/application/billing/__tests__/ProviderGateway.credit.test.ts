@@ -6,6 +6,12 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
+// The catalogue's facts for one model that reasons; every other model is unknown to it, as before.
+vi.mock("../../llm/liveProviderCatalog", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../llm/liveProviderCatalog")>()),
+    cachedModelFacts: (provider: string, model: string) => (provider === "openrouter" && model === "vendor/reasoner" ? { reasoning: true } : undefined),
+}));
+
 vi.hoisted(() => {
     process.env.NODE_ENV = "test";
     process.env.JWT_ACCESS_SECRET ??= "test-access-secret-min-32-chars-!!xyz";
@@ -266,6 +272,18 @@ describe("provider gateway: prepaid holds (C2)", () => {
         const charged = rows.reduce((sum, row) => sum + BigInt(row.creditsMicro ?? 0), 0n);
         expect(action!.chargedMicro).toBe(charged);
         expect(accounts.accounts.get("acc-1")).toMatchObject({ balanceMicro: eur(2) - charged, reservedMicro: 0n });
+    });
+
+    it("an explicit reasoning off in the request wins over the catalogue's fact (review nit)", async () => {
+        const reasoner = { ...CHAT, model: "vendor/reasoner" };
+        const silent = setup(async () => sse(longAnswer(1)), PREPAID, 1);
+        // The catalogue says the model reasons: the 4096-token minimum is beyond 1 €, refused.
+        await expect(silent.gateway.callStream(reasoner, { ...REQUEST, body: { ...REQUEST.body, stream: true } }, {}, {})).rejects.toMatchObject({ code: "CREDIT_INSUFFICIENT" });
+
+        const off = setup(async () => sse(longAnswer(1)), PREPAID, 1);
+        const result = await off.gateway.callStream(reasoner, { ...REQUEST, body: { ...REQUEST.body, stream: true, reasoning: { enabled: false } } }, {}, {});
+        expect(result.kind).toBe("completed");
+        expect(Number(off.sentBody().max_tokens)).toBeGreaterThanOrEqual(256);
     });
 
     describe("a reasoning stream (review should-fix 5)", () => {

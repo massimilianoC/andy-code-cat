@@ -121,16 +121,27 @@ export function estimateImageCall(input: Omit<CallPriceInput, "tokenPricePerM" |
     return candidates.reduce((max, value) => (value > max ? value : max), 0n);
 }
 
-/** Whether the request asks the model to reason (OpenRouter `reasoning`, `include_reasoning`, `thinking`). */
-export function requestAsksForReasoning(body: Record<string, unknown>): boolean {
+/**
+ * What the request says about reasoning (OpenRouter `reasoning`, `include_reasoning`, `thinking`,
+ * `enable_thinking`): true when it asks for it, false when it explicitly turns it off, undefined
+ * when it says nothing (the catalogue's fact then decides).
+ */
+export function reasoningRequested(body: Record<string, unknown>): boolean | undefined {
     const reasoning = body.reasoning;
     if (reasoning && typeof reasoning === "object") {
         const r = reasoning as { enabled?: unknown; effort?: unknown; exclude?: unknown };
-        if (r.enabled === false || r.effort === "none") return false;
-        return true;
+        return !(r.enabled === false || r.effort === "none");
     }
     if (body.include_reasoning === true) return true;
+    if (body.include_reasoning === false) return false;
     const thinking = body.thinking;
-    if (thinking && typeof thinking === "object" && (thinking as { type?: unknown }).type !== "disabled") return true;
-    return body.enable_thinking === true;
+    if (thinking && typeof thinking === "object") return (thinking as { type?: unknown }).type !== "disabled";
+    if (body.enable_thinking === true) return true;
+    if (body.enable_thinking === false) return false;
+    return undefined;
+}
+
+/** Whether the request asks the model to reason. */
+export function requestAsksForReasoning(body: Record<string, unknown>): boolean {
+    return reasoningRequested(body) === true;
 }

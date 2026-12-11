@@ -60,7 +60,7 @@ import { SpendRefusedError, type Admission, type SpendRefusalReason } from "./Sp
 import { spendControl } from "./SpendControl";
 import type { CreditAction, CreditClaim, CreditHolds } from "./CreditHolds";
 import { currentCreditActionScope } from "./creditActionScope";
-import { estimateChatCall, estimateImageCall, requestAsksForReasoning, type ChatPriceEstimate } from "./callPricing";
+import { estimateChatCall, estimateImageCall, reasoningRequested, type ChatPriceEstimate } from "./callPricing";
 import { clampOutputTokens, minOutputTokens, UNCLAMPED_OUTPUT_TOKENS } from "../../domain/billing/CreditHold";
 
 export type { AttemptOutcome } from "../../domain/entities/CostTransaction";
@@ -719,7 +719,8 @@ export class ProviderGatewayService implements ProviderGateway {
         const promptTokens = estimatePromptTokens(req.body.messages);
         const promptMicro = estimate.costMicro(promptTokens, 0);
         const requested = requestedMaxTokens(req.body);
-        const reasoning = requestAsksForReasoning(req.body) || estimate.reasoning === true;
+        // What the request says wins; only a request silent on it takes the catalogue's fact.
+        const reasoning = reasoningRequested(req.body) ?? estimate.reasoning === true;
         // A single answer cannot be stopped half-way, and a reasoning stream spends hidden tokens the
         // live meter never sees (review should-fix 5): both hold their whole clamped cost before the
         // request leaves, beyond what the action's other calls in flight spend.

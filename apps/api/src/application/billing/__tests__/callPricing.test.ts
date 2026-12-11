@@ -11,7 +11,7 @@ vi.hoisted(() => {
     process.env.EXPORT_JWT_SECRET ??= "test-export-secret-min-32-chars-!!xyz";
     process.env.MONGODB_URI ??= "mongodb://127.0.0.1:27017/placeholder";
 });
-import { estimateChatCall, estimateImageCall, requestAsksForReasoning } from "../callPricing";
+import { estimateChatCall, estimateImageCall, reasoningRequested, requestAsksForReasoning } from "../callPricing";
 import { priceCost } from "../../cost/CostTransactionService";
 import { ResourceType } from "../../../domain/entities/CostTransaction";
 
@@ -65,5 +65,17 @@ describe("a request that asks for reasoning", () => {
         [{ model: "m" }, false],
     ])("%j → %s", (body, expected) => {
         expect(requestAsksForReasoning(body)).toBe(expected);
+    });
+
+    it.each([
+        [{ reasoning: { enabled: false } }, false],
+        [{ reasoning: { effort: "none" } }, false],
+        [{ include_reasoning: false }, false],
+        [{ thinking: { type: "disabled" } }, false],
+        [{ enable_thinking: false }, false],
+        [{ reasoning: { effort: "low" } }, true],
+        [{ model: "m" }, undefined],
+    ])("says %j → %s; silence is undefined, so the catalogue decides only then", (body, expected) => {
+        expect(reasoningRequested(body)).toBe(expected);
     });
 });
