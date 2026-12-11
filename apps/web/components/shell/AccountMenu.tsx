@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 import { CircleUser, Gauge, Languages, LogOut, Palette, Shield, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { UI_LANGUAGES, chooseLanguage, toUiLanguage } from "@/lib/language";
+import { getToken } from "@/lib/token-store";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -21,8 +23,6 @@ interface AccountMenuProps {
     guardNavigation?: (go: () => void) => void;
 }
 
-const LANGS = ["it", "en"] as const;
-
 /**
  * Everything that is about the person rather than a project: language, brand identity, style
  * preferences, consumption, superadmin, logout. One place, one menu.
@@ -31,7 +31,7 @@ export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onL
     const { t, i18n } = useTranslation();
     const router = useRouter();
     const go = (href: string) => (guardNavigation ? guardNavigation(() => router.push(href)) : router.push(href));
-    const lang = i18n.language?.split("-")[0] ?? "it";
+    const lang = toUiLanguage(i18n.language) ?? "it";
 
     return (
         <DropdownMenu>
@@ -69,7 +69,7 @@ export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onL
                 <div className="flex items-center gap-2 px-2 py-1.5">
                     <Languages className="h-4 w-4 text-faint" />
                     <span className="flex-1">{t("shell.account.language")}</span>
-                    {LANGS.map((code) => (
+                    {UI_LANGUAGES.map((code) => (
                         <Button
                             key={code}
                             type="button"
@@ -77,7 +77,7 @@ export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onL
                             variant={lang === code ? "secondary" : "ghost"}
                             className={lang === code ? "uppercase" : "bg-transparent uppercase"}
                             aria-pressed={lang === code}
-                            onClick={() => void i18n.changeLanguage(code)}
+                            onClick={() => void chooseLanguage(code, getToken())}
                         >
                             {code}
                         </Button>
