@@ -140,7 +140,7 @@ describe("LaunchWorkspacePipeline: the moodboard holds the brief the run certifi
 
         const result = await useCase.execute({ userId: "u-1", projectId: "p-1", intake });
 
-        const certified = attachCanonicalBrief.mock.calls[0][1].content;
+        const certified = attachCanonicalBrief.mock.calls[0]![1].content;
         expect(certified).toBe(edited);
         expect(h.moodboard()!.projectBrief).toBe(edited);
         expect(result.normalizedBrief).toBe(edited);
@@ -159,7 +159,7 @@ describe("LaunchWorkspacePipeline: the moodboard holds the brief the run certifi
             { attachCanonicalBrief } as never,
         );
         await useCase.execute({ userId: "u-1", projectId: "p-1", intake: launchWorkspacePipelineSchema.parse(vibeIntake) });
-        expect(h.moodboard()!.projectBrief).toBe(attachCanonicalBrief.mock.calls[0][1].content);
+        expect(h.moodboard()!.projectBrief).toBe(attachCanonicalBrief.mock.calls[0]![1].content);
         expect(h.moodboard()!.projectBrief).toContain("[SOURCE_REQUEST]");
     });
 });

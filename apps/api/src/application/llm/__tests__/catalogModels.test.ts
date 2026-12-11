@@ -307,9 +307,10 @@ describe("pinAutomaticModel (\"Automatico\": the server's pin, B5 audit P6)", ()
         models: [model({ id: "google/gemini-3.8-flash", provider: "openrouter", isDefault: true })],
     });
     const catalog = (providers: LlmProviderCatalog[]) => ({ execute: async () => ({ providers, activeProvider: "openrouter" }) });
+    const automatic = (): { prompt: string; provider?: string; model?: string } => ({ prompt: "x" });
 
     it("pins a request that names no model to the platform default the pickers show", async () => {
-        await expect(pinAutomaticModel({ prompt: "x" }, catalog([openrouter])))
+        await expect(pinAutomaticModel(automatic(), catalog([openrouter])))
             .resolves.toEqual({ prompt: "x", provider: "openrouter", model: "google/gemini-3.8-flash" });
     });
 
@@ -320,7 +321,7 @@ describe("pinAutomaticModel (\"Automatico\": the server's pin, B5 audit P6)", ()
     });
 
     it("with no default in the catalog, leaves the request as it came", async () => {
-        await expect(pinAutomaticModel({ prompt: "x" }, catalog([provider({ provider: "openrouter" })])))
+        await expect(pinAutomaticModel(automatic(), catalog([provider({ provider: "openrouter" })])))
             .resolves.toEqual({ prompt: "x" });
     });
 });
