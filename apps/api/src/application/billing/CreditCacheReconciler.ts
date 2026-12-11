@@ -143,7 +143,10 @@ export class CreditCacheReconciler {
     private async settleReserved(accountId: string, first: Measurement, second: Measurement): Promise<"in-step" | "reset"> {
         if (!first?.reservedStable || !second?.reservedStable) return "in-step";
         if (second.reserved === second.openHolds) return "in-step";
-        if (second.reserved - second.openHolds !== first.reserved - first.openHolds) return "in-step";
+        // Both values, not only their difference, must hold still between the two measurements:
+        // otherwise two different actions caught in the same kind of gap (e.g. reserve → addHold)
+        // would read as a stable drift and the reset would undercount a pending hold.
+        if (second.reserved !== first.reserved || second.openHolds !== first.openHolds) return "in-step";
         // Conditional on the value read: an action that moved it since makes the write a no-op.
         const reset = await this.deps.accounts.correctReserved(accountId, second.reserved, second.openHolds, this.deps.now());
         if (!reset) return "in-step";

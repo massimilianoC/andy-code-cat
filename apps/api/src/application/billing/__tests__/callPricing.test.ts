@@ -70,7 +70,8 @@ describe("a request that asks for reasoning", () => {
     it.each([
         [{ reasoning: { enabled: false } }, false],
         [{ reasoning: { effort: "none" } }, false],
-        [{ include_reasoning: false }, false],
+        // OpenRouter's include_reasoning:false only hides the reasoning; the model still reasons and bills it.
+        [{ include_reasoning: false }, undefined],
         [{ thinking: { type: "disabled" } }, false],
         [{ enable_thinking: false }, false],
         [{ reasoning: { effort: "low" } }, true],

@@ -345,6 +345,24 @@ describe("prepaid holds on mongod (C2)", () => {
             expect(await cache("acc-1")).toMatchObject({ reservedMicro: 0n });
         });
 
+        it("leaves the reserve alone when both values moved between the looks, even with the same difference", async () => {
+            await topUp("acc-1", eur(2));
+            const holds = holdsWith();
+            const first = await holds.start({ accountId: "acc-1", feature: "first" });
+            const db = await getDb();
+            // A stuck step (reserved, never on an action) …
+            await db.collection("credit_accounts").updateOne({ _id: "acc-1" as never }, { $inc: { reservedMicro: STEP } });
+            // … and, between the reconciler's two looks, another action opens: reserve and holds both grow by one step.
+            let second: Awaited<ReturnType<typeof holds.start>> | undefined;
+            const audit: CreditCacheAuditEntry[] = [];
+            const reconciler = await reconcilerWith(async () => { second = await holds.start({ accountId: "acc-1", feature: "second" }); }, audit);
+            expect(await reconciler.reconcileAccount("acc-1")).toEqual({ balance: "in-step", reserved: "in-step" });
+            expect(audit).toEqual([]);
+            expect(await cache("acc-1")).toMatchObject({ reservedMicro: STEP * 3n });
+            await second!.close();
+            await first.close();
+        });
+
         it("a reserve below zero never makes credit appear: the next hold counts it as zero", async () => {
             await topUp("acc-1", eur(0.1));
             const holds = holdsWith();

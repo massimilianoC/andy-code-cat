@@ -133,7 +133,8 @@ export function reasoningRequested(body: Record<string, unknown>): boolean | und
         return !(r.enabled === false || r.effort === "none");
     }
     if (body.include_reasoning === true) return true;
-    if (body.include_reasoning === false) return false;
+    // `include_reasoning: false` only hides the reasoning on OpenRouter: the model still reasons and
+    // bills for it, so it is not an "off" switch and the catalogue's fact decides.
     const thinking = body.thinking;
     if (thinking && typeof thinking === "object") return (thinking as { type?: unknown }).type !== "disabled";
     if (body.enable_thinking === true) return true;

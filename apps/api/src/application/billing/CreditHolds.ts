@@ -131,7 +131,8 @@ export class CreditHolds {
     async freeBeyondMargin(accountId: string): Promise<bigint> {
         const state = await this.within(this.deps.accounts.find(accountId), "credit account read");
         if (!state) return 0n;
-        const free = state.balanceMicro - state.reservedMicro - this.marginMicro;
+        const reserved = state.reservedMicro > 0n ? state.reservedMicro : 0n; // a negative reserve counts as zero
+        const free = state.balanceMicro - reserved - this.marginMicro;
         return free > 0n ? free : 0n;
     }
 
