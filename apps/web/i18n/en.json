@@ -429,6 +429,11 @@
       "errors": {
         "confirmationMismatch": "Password confirmation does not match.",
         "generic": "Unable to update the password."
+      },
+      "voluntary": {
+        "title": "Change password",
+        "description": "Changing it ends every open session, this device included: you will sign in again with the new password.",
+        "cancel": "Cancel"
       }
     }
   },

@@ -429,6 +429,11 @@
       "errors": {
         "confirmationMismatch": "La conferma password non corrisponde.",
         "generic": "Impossibile aggiornare la password."
+      },
+      "voluntary": {
+        "title": "Cambia password",
+        "description": "Dopo il cambio tutte le sessioni aperte si chiudono, anche su questo dispositivo: accederai di nuovo con la nuova password.",
+        "cancel": "Annulla"
       }
     }
   },
