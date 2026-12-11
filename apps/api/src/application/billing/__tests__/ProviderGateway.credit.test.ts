@@ -60,11 +60,12 @@ function sse(chunks: string[]): ProviderTransportResponse {
 }
 
 const chunk = (payload: unknown) => `data: ${JSON.stringify(payload)}\n\n`;
-/** `count` chunks of 200 characters (50 metered tokens each), then the usage the provider reports. */
-function longAnswer(count: number) {
+/** `count` chunks of `size` characters (size/4 metered tokens each), then the usage the provider reports. */
+function longAnswer(count: number, size = 200) {
+    const tokens = count * (size / 4);
     return [
-        ...Array.from({ length: count }, () => chunk({ choices: [{ delta: { content: "x".repeat(200) } }] })),
-        chunk({ choices: [{ delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: count * 50, total_tokens: 10 + count * 50 } }),
+        ...Array.from({ length: count }, () => chunk({ choices: [{ delta: { content: "x".repeat(size) } }] })),
+        chunk({ choices: [{ delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: tokens, total_tokens: 10 + tokens } }),
         "data: [DONE]\n\n",
     ];
 }
@@ -244,5 +245,42 @@ describe("provider gateway: prepaid holds (C2)", () => {
         const charged = rows.reduce((sum, row) => sum + BigInt(row.creditsMicro ?? 0), 0n);
         expect(action!.chargedMicro).toBe(charged);
         expect(accounts.accounts.get("acc-1")).toMatchObject({ balanceMicro: eur(2) - charged, reservedMicro: 0n });
+    });
+
+    describe("concurrent calls inside one action (review B2)", () => {
+        const FALLBACK = { usageFallback: { kind: "estimate" as const, messages: [{ role: "user" as const, content: "hi" }] } };
+        const charged = (rows: UsageAttemptRow[]) => rows.filter((row) => row.input.charge === true).reduce((sum, row) => sum + BigInt(row.creditsMicro ?? 0), 0n);
+
+        it("three streams under Promise.all never spend beyond the balance by more than one call's margin", async () => {
+            // Chunks of 10 tokens (about 0.006 € at this dear rate), as a provider streams them.
+            const { gateway, rows, accounts } = setup(async () => sse(longAnswer(150, 40)), PREPAID, 0.5);
+            const results = await runInCreditAction("generation", () => Promise.all([1, 2, 3].map(() =>
+                gateway.callStream(CHAT, { ...REQUEST, body: { ...REQUEST.body, stream: true } }, {}, FALLBACK))));
+            // Each stream alone would cost about 0.86 €: the credit stopped them together.
+            expect(results.every((result) => result.kind === "stopped" && result.budgetStop === "credit")).toBe(true);
+            expect(charged(rows)).toBeLessThanOrEqual(eur(0.5) + MARGIN);
+            const state = accounts.accounts.get("acc-1")!;
+            expect(state.balanceMicro).toBeGreaterThanOrEqual(-MARGIN);
+            expect(state.reservedMicro).toBe(0n);
+        });
+
+        it("five streams with credit for all complete, and the hold grows for their sum", async () => {
+            const { gateway, rows, accounts } = setup(async () => sse(longAnswer(4)), PREPAID, 5);
+            const results = await runInCreditAction("generation", () => Promise.all([1, 2, 3, 4, 5].map(() =>
+                gateway.callStream(CHAT, { ...REQUEST, body: { ...REQUEST.body, stream: true } }, {}, FALLBACK))));
+            expect(results.map((result) => result.kind)).toEqual(["completed", "completed", "completed", "completed", "completed"]);
+            expect(accounts.accounts.get("acc-1")).toMatchObject({ balanceMicro: eur(5) - charged(rows), reservedMicro: 0n });
+        });
+
+        it("concurrent images hold their prices together: only those the credit covers go", async () => {
+            const { gateway, rows, transport, accounts } = setup(async () => json(200, { data: [{ url: "x" }] }), PREPAID, 0.3);
+            const outcomes = await runInCreditAction("image.generate", () => Promise.allSettled([1, 2, 3, 4].map(() =>
+                gateway.callJson(IMAGE, REQUEST, { pricing: { kind: "image", images: 1 } }))));
+            const sent = transport.send.mock.calls.length;
+            expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(sent);
+            expect(sent).toBeLessThan(4);
+            expect(charged(rows)).toBeLessThanOrEqual(eur(0.3));
+            expect(accounts.accounts.get("acc-1")!.balanceMicro).toBeGreaterThanOrEqual(0n);
+        });
     });
 });

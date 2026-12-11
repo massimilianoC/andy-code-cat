@@ -190,6 +190,18 @@ export class CreditHolds {
 }
 
 /**
+ * What one call of an action is spending and has not been charged for yet: its live meter, or the
+ * price it holds up front (an image, a single answer, a reasoning stream). Released once the call's
+ * row is written (its charge has then come off the hold).
+ */
+export interface CreditClaim {
+    readonly micro: bigint;
+    /** Raises the claim to `micro` (a claim never shrinks while the call runs). */
+    raise(micro: bigint): void;
+    release(): void;
+}
+
+/**
  * One open action of a prepaid account in this process. Its local figures are this process's view;
  * the action document is authoritative for what was released (every write to it is conditional on
  * the action being open, so the sweeper and this process never both release the same hold).
@@ -204,6 +216,11 @@ export class CreditAction {
     exhausted = false;
     private readonly renewTimer: ReturnType<typeof setInterval>;
     private extending: Promise<boolean> | null = null;
+    /**
+     * The calls in flight inside this action and what each is spending, uncharged: concurrent calls
+     * of one action compare their **sum** with the hold, never each its own meter (review B2).
+     */
+    private readonly claims = new Set<{ micro: bigint }>();
 
     constructor(
         private readonly holds: CreditHolds,
@@ -227,6 +244,42 @@ export class CreditAction {
     /** What the hold still covers: granted − what charges took off it. */
     get remainingMicro(): bigint {
         return this.held - this.released;
+    }
+
+    /** Σ of what the calls in flight are spending and has not been charged yet. */
+    get inFlightMicro(): bigint {
+        let sum = 0n;
+        for (const claim of this.claims) sum += claim.micro;
+        return sum;
+    }
+
+    /** How many calls of this action are in flight. */
+    get inFlightCount(): number {
+        return this.claims.size;
+    }
+
+    /** The hold left once the calls in flight are paid: what one more call may still count on. */
+    get uncommittedMicro(): bigint {
+        return this.remainingMicro - this.inFlightMicro;
+    }
+
+    /** Registers one call in flight, spending `micro` so far. */
+    claim(micro = 0n): CreditClaim {
+        const entry = { micro: micro > 0n ? micro : 0n };
+        this.claims.add(entry);
+        return {
+            get micro() { return entry.micro; },
+            raise: (value: bigint) => { if (value > entry.micro) entry.micro = value; },
+            release: () => { this.claims.delete(entry); },
+        };
+    }
+
+    /** Grows the hold until it covers the calls in flight plus `extraMicro`; false when it cannot. */
+    async cover(extraMicro: bigint): Promise<boolean> {
+        while (this.uncommittedMicro < extraMicro) {
+            if (!(await this.extend())) return this.uncommittedMicro >= extraMicro;
+        }
+        return true;
     }
 
     /**
@@ -278,7 +331,7 @@ export class CreditAction {
      */
     async reachableMicro(): Promise<bigint> {
         if (this.ended) return 0n;
-        return this.remainingMicro + await this.holds.freeBeyondMargin(this.accountId);
+        return this.uncommittedMicro + await this.holds.freeBeyondMargin(this.accountId);
     }
 
     /** @internal: a charge of this action was stored; returns what comes off the account's `reserved`. */

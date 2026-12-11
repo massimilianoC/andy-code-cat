@@ -58,7 +58,7 @@ import { MemoryUsageOutbox } from "./MemoryUsageOutbox";
 import { providerGatewayDefaults } from "./providerGatewayDefaults";
 import { SpendRefusedError, type Admission, type SpendRefusalReason } from "./SpendGate";
 import { spendControl } from "./SpendControl";
-import type { CreditAction, CreditHolds } from "./CreditHolds";
+import type { CreditAction, CreditClaim, CreditHolds } from "./CreditHolds";
 import { currentCreditActionScope } from "./creditActionScope";
 import { estimateChatCall, estimateImageCall, requestAsksForReasoning, type ChatPriceEstimate } from "./callPricing";
 import { clampOutputTokens, minOutputTokens, UNCLAMPED_OUTPUT_TOKENS } from "../../domain/billing/CreditHold";
@@ -223,6 +223,8 @@ interface CreditLease {
     action: CreditAction;
     /** Opened for this attempt only (no action in progress): closed when the attempt ends. */
     own: boolean;
+    /** What this call spends, uncharged, among the action's calls in flight (released after its row). */
+    claim: CreditClaim;
     estimate?: ChatPriceEstimate;
     promptTokens: number;
     /** The request body to send (its `max_tokens` clamped when the credit asks for it). */
@@ -318,6 +320,7 @@ export class ProviderGatewayService implements ProviderGateway {
         try {
             return await this.callJsonAdmitted(ctx, credit ? { ...req, body: credit.body } : req, opts, this.begin(ctx, admission, credit));
         } finally {
+            credit?.claim.release();
             if (credit?.own) await this.closeOwnAction(credit.action);
         }
     }
@@ -430,6 +433,7 @@ export class ProviderGatewayService implements ProviderGateway {
         try {
             return await this.callStreamAdmitted(ctx, credit ? { ...req, body: credit.body } : req, sink, opts, this.begin(ctx, admission, credit), credit);
         } finally {
+            credit?.claim.release();
             if (credit?.own) await this.closeOwnAction(credit.action);
         }
     }
@@ -606,16 +610,20 @@ export class ProviderGatewayService implements ProviderGateway {
     }
 
     /**
-     * The credit check of a prepaid stream, before each read: while the running cost stays a margin
-     * below what the hold covers, go on; when it comes close, grow the hold by a step and go on; stop
-     * only when the hold cannot grow (`tripped`). A check that fails stops too (fail closed).
+     * The credit check of a prepaid stream, before each read: while what **all** the action's calls in
+     * flight are spending stays a margin below what the hold covers, go on; when it comes close, grow
+     * the hold by a step and go on; stop only when the hold cannot grow (`tripped`). Concurrent
+     * streams of one action compare their sum, so together they never spend beyond the credit
+     * (review B2). A check that fails stops too (fail closed).
      */
     private creditStop(credit: CreditLease, meter: SpendMeter, tripped: () => void): () => boolean | Promise<boolean> {
         const holds = this.deps.credit!;
         const estimate = credit.estimate!;
         return () => {
-            const spentMicro = estimate.costMicro(credit.promptTokens, meter.outputTokens);
-            if (spentMicro + holds.marginMicro < credit.action.remainingMicro) return false;
+            credit.claim.raise(estimate.costMicro(credit.promptTokens, meter.outputTokens));
+            // One margin per call in flight: each may read one more chunk after this check.
+            const margins = holds.marginMicro * BigInt(Math.max(1, credit.action.inFlightCount));
+            if (credit.action.inFlightMicro + margins < credit.action.remainingMicro) return false;
             return credit.action.extend().then(
                 (grown) => {
                     if (grown) return false;
@@ -700,9 +708,10 @@ export class ProviderGatewayService implements ProviderGateway {
         if (call.kind === "image") {
             const cost = estimateImageCall(priceInput, call.images);
             if (cost === null) return this.refuse(ctx, "rejected_not_priced");
-            // The image's price is known: the hold covers it before the request leaves.
-            if (!(await action.growTo(cost + margin))) return this.refuse(ctx, shortOf());
-            return { ...opened, promptTokens: 0, body: req.body };
+            // The image's price is known: the hold covers it, beyond what the action's other calls in
+            // flight are spending, before the request leaves.
+            if (!(await action.cover(cost + margin))) return this.refuse(ctx, shortOf());
+            return { ...opened, claim: action.claim(cost), promptTokens: 0, body: req.body };
         }
 
         const estimate = estimateChatCall({ ...priceInput, usageAccounting: this.deps.usageAccounting, ...(call.tokenPricePerM ? { tokenPricePerM: call.tokenPricePerM } : {}) });
@@ -711,30 +720,34 @@ export class ProviderGatewayService implements ProviderGateway {
         const promptMicro = estimate.costMicro(promptTokens, 0);
         const requested = requestedMaxTokens(req.body);
         const reasoning = requestAsksForReasoning(req.body) || estimate.reasoning === true;
+        // A single answer cannot be stopped half-way: it holds its whole clamped cost before the
+        // request leaves.
+        const upFront = !call.streaming;
         let affordable: bigint;
-        if (call.streaming) {
+        if (upFront) {
+            await action.cover(estimate.costMicro(promptTokens, requested ?? UNCLAMPED_OUTPUT_TOKENS) + margin);
+            affordable = action.uncommittedMicro - promptMicro - margin;
+        } else {
             // Pre-call check on known cost: the prompt and the smallest useful answer must be held now;
             // the stream grows the hold as it goes, so the clamp reads what the action can reach.
-            if (!(await action.growTo(estimate.costMicro(promptTokens, minOutputTokens(reasoning, requested)) + margin))) {
+            if (!(await action.cover(estimate.costMicro(promptTokens, minOutputTokens(reasoning, requested)) + margin))) {
                 return this.refuse(ctx, shortOf());
             }
             affordable = (await action.reachableMicro()) - promptMicro - margin;
-        } else {
-            // A single answer cannot be stopped half-way: hold its whole possible cost, as far as the
-            // credit goes, and clamp the output to what the hold covers.
-            await action.growTo(estimate.costMicro(promptTokens, requested ?? UNCLAMPED_OUTPUT_TOKENS) + margin);
-            affordable = action.remainingMicro - promptMicro - margin;
         }
         const clamp = clampOutputTokens({ requested, affordableMicro: affordable, outputMicroPerToken: estimate.outputMicroPerToken, reasoning });
         if (clamp.kind === "refused") return this.refuse(ctx, shortOf());
-        if (clamp.kind === "unchanged") return { ...opened, estimate, promptTokens, body: req.body };
+        const sent = clamp.kind === "clamped" ? clamp.maxTokens : requested;
+        const claim = action.claim(upFront ? estimate.costMicro(promptTokens, sent ?? UNCLAMPED_OUTPUT_TOKENS) : promptMicro);
+        if (sent === undefined || sent === requested) return { ...opened, claim, estimate, promptTokens, body: req.body };
         const key = req.body.max_tokens === undefined && req.body.max_completion_tokens !== undefined ? "max_completion_tokens" : "max_tokens";
         return {
             ...opened,
+            claim,
             estimate,
             promptTokens,
-            body: { ...req.body, [key]: clamp.maxTokens },
-            clamp: { requested: requested ?? null, sent: clamp.maxTokens },
+            body: { ...req.body, [key]: sent },
+            clamp: { requested: requested ?? null, sent },
         };
     }
 

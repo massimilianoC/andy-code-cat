@@ -594,6 +594,14 @@ margin of what the hold covers (the same conditional `findOneAndUpdate`). It is 
 extension fails**. An action costing three steps or more runs to the end while the account has credit
 (tested).
 
+**Concurrent calls of one action** (review B2, 2026-12-11) share its hold, so they are checked
+together: each call in flight keeps a claim on the action (a stream's live meter, or the whole price a
+call holds up front: an image, a single answer). A stream goes on while the **sum** of the claims plus
+one margin per call in flight stays below what the hold covers; an image or a single answer is held
+beyond what the other claims already spend. A claim is released once its call's row is written (its
+charge has then come off the hold). Three streams of one action under `Promise.all` with 0.50 € stop
+together within one margin of the credit (tested).
+
 ### 10.4 Pre-call check on known cost
 
 Before the request leaves, the gateway holds what is already known of the call:
