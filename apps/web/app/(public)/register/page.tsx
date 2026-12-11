@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AccountNotice, AccountPageCard } from "@/components/account/AccountPageCard";
 import { rememberLoginEmail } from "@/lib/accountLinks";
+import { AndyWelcome } from "@/components/account/AndyWelcome";
 
 export default function RegisterPage() {
     const router = useRouter();
@@ -48,6 +49,8 @@ export default function RegisterPage() {
     }
 
     return (
+        <div className="py-8">
+        <AndyWelcome />
         <AccountPageCard
             title={t("register.title")}
             description={t("register.description")}
@@ -136,5 +139,6 @@ export default function RegisterPage() {
                 </Button>
             </form>
         </AccountPageCard>
+        </div>
     );
 }
