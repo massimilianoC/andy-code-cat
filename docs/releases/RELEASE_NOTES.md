@@ -10,6 +10,44 @@ database.
 
 ---
 
+## 2026.12.11.3 — Account Hub, sign-in home, hardening (deps, capture as non-root, SSRF guard), SSOT fixes
+
+**What changes**
+- **Account Hub (AH0, AH1).** One "Account" entry in the menu opens the account's Hub. It has these sections:
+  - Info;
+  - Brief and style;
+  - Media and brand;
+  - Costs;
+  - Invoices;
+  - Profile;
+  - Security: change password, sign out everywhere;
+  - Preferences: language, saved on the account;
+  - Service credits, shown to prepaid accounts only.
+
+  A superadmin can open any account's Hub.
+- **Home.** `/` opens straight on sign-in, with Andy's 8-bit cat above it.
+- **Workspace.**
+  - A save that does not happen now always says why: a failed code save, no open conversation, or a preview that does not hand over its edits.
+  - The Hub's Brief tab saves again on guided and Vibe projects (contract limits raised; one brief).
+- **"Automatico"** is decided by the server only.
+- **Security.**
+  - Dependency fixes for 21 high advisories and the mongodb driver critical. The unused GrapesJS panel is removed.
+  - The cost-report pages are behind the auth gate.
+  - Page capture goes through the guarded egress proxy: generated pages can no longer reach loopback, private or metadata addresses.
+- **Terms acceptance at registration.** The mechanism is in place behind `PlatformConfig.terms`, which is **off**.
+
+**Upgrade notes**
+- **API and worker images run as the `node` user (uid 1000).** The new entrypoint gives the six storage folders under `DATA_DIR` to `node`, then drops root. No compose change is needed.
+  - Check `docker top` shows uid 1000.
+  - Check that a thumbnail is generated.
+  - See LOCAL_DOCKER_START, "Non-root API image".
+- **Chromium sandbox.** It runs `--no-sandbox` under Docker's default seccomp, as non-root, and refuses root in production.
+- **Captures** take a few seconds longer (egress proxy).
+- **Upgrade steps.** Rebuild api, worker and web. There is no migration.
+- **Staging.** No staging instance exists yet; this release goes straight to production with the post-deploy checks.
+
+---
+
 ## 2026.12.11.2 — Service credits C2: budget and stop for prepaid accounts, neutral kiosk guest refusal
 
 > Staging was skipped for this release: the staging instance does not exist yet
