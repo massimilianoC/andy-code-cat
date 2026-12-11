@@ -2,10 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { CircleUser, Gauge, Languages, LogOut, Palette, Shield, SlidersHorizontal } from "lucide-react";
+import { CircleUser, Languages, LogOut, Shield, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UI_LANGUAGES, chooseLanguage, toUiLanguage } from "@/lib/language";
 import { getToken } from "@/lib/token-store";
+import { accountHubHref, type AccountHubSection } from "@/lib/account/accountHub";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,21 +18,23 @@ import {
 
 interface AccountMenuProps {
     canAccessSuperadmin: boolean;
-    onOpenBrand?: () => void;
-    onOpenUsage?: () => void;
+    /** Opens the Account Hub in place (the dashboard); elsewhere the menu goes to the dashboard's. */
+    onOpenAccount?: (section?: AccountHubSection) => void;
     onLogout: () => void;
     guardNavigation?: (go: () => void) => void;
 }
 
 /**
- * Everything that is about the person rather than a project: language, brand identity, style
- * preferences, consumption, superadmin, logout. One place, one menu.
+ * Everything that is about the person rather than a project: one "Account" entry that opens the
+ * Account Hub (ACCOUNT_HUB_AND_PROJECT_TREE.md §4, AH1: brand, style, costs, reports, profile,
+ * security, preferences), a quick language switch that saves, superadmin, logout.
  */
-export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onLogout, guardNavigation }: AccountMenuProps) {
+export function AccountMenu({ canAccessSuperadmin, onOpenAccount, onLogout, guardNavigation }: AccountMenuProps) {
     const { t, i18n } = useTranslation();
     const router = useRouter();
     const go = (href: string) => (guardNavigation ? guardNavigation(() => router.push(href)) : router.push(href));
     const lang = toUiLanguage(i18n.language) ?? "it";
+    const openAccount = () => (onOpenAccount ? onOpenAccount("info") : go(accountHubHref({ section: "info" })));
 
     return (
         <DropdownMenu>
@@ -50,21 +53,9 @@ export function AccountMenu({ canAccessSuperadmin, onOpenBrand, onOpenUsage, onL
                 <DropdownMenuLabel className="text-caption font-medium uppercase tracking-wide text-faint">
                     {t("shell.account.title")}
                 </DropdownMenuLabel>
-                {onOpenUsage ? (
-                    <DropdownMenuItem className="gap-2 text-label" onSelect={onOpenUsage}>
-                        <Gauge className="h-4 w-4 text-faint" />
-                        {t("shell.account.usage")}
-                    </DropdownMenuItem>
-                ) : null}
-                {onOpenBrand ? (
-                    <DropdownMenuItem className="gap-2 text-label" onSelect={onOpenBrand}>
-                        <Palette className="h-4 w-4 text-faint" />
-                        {t("shell.account.brand")}
-                    </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem className="gap-2 text-label" onSelect={() => go("/onboarding?edit=1")}>
-                    <SlidersHorizontal className="h-4 w-4 text-faint" />
-                    {t("dashboard.stylePrefs")}
+                <DropdownMenuItem className="gap-2 text-label" onSelect={openAccount}>
+                    <UserRound className="h-4 w-4 text-faint" />
+                    {t("shell.account.hub")}
                 </DropdownMenuItem>
                 <div className="flex items-center gap-2 px-2 py-1.5">
                     <Languages className="h-4 w-4 text-faint" />

@@ -132,7 +132,6 @@
       "promptCopied": "Prompt copiato negli appunti",
       "noPrompt": "Nessun prompt configurato per questo progetto"
     },
-    "stylePrefs": "Preferenze",
     "welcomePrefs": {
       "title": "Vuoi impostare preferenze e stili preferiti?",
       "description": "Bastano un paio di minuti: i tuoi gusti diventano il punto di partenza di ogni progetto. Puoi farlo anche più tardi dal pulsante «Preferenze» in alto.",
@@ -782,7 +781,8 @@
       "audience": "Audience / Target",
       "feature": "Funzionalità richieste",
       "sector": "Settore / Ambito",
-      "reference": "Riferimenti"
+      "reference": "Riferimenti",
+      "identity": "Chi sei"
     },
     "openData": "Dati",
     "cancel": "Annulla",
@@ -2125,10 +2125,9 @@
     "account": {
       "open": "Account e preferenze",
       "title": "Account",
-      "usage": "Consumi",
-      "brand": "Identità del brand",
       "language": "Lingua",
-      "newUi": "Nuova interfaccia (beta)"
+      "newUi": "Nuova interfaccia (beta)",
+      "hub": "Account"
     },
     "beta": {
       "try": "Prova la nuova interfaccia",
@@ -2162,7 +2161,6 @@
     },
     "tabs": {
       "templates": "Template",
-      "usage": "Consumi",
       "guide": "Guida"
     },
     "card": {
@@ -3004,7 +3002,8 @@
         "openInProjects": "Apri in Progetti",
         "custom": "personalizzato",
         "deleteHint": "Elimina definitivamente questo account. I progetti restano, senza proprietario.",
-        "delete": "Elimina utente"
+        "delete": "Elimina utente",
+        "openAccountHub": "Apri Account Hub"
       },
       "dialog": {
         "title": "Crea utente",
@@ -4294,6 +4293,77 @@
     "brand": {
       "title": "Identità del brand",
       "lead": "Gli elementi del brand del tuo account valgono per tutti i tuoi progetti: dopo quelli della piattaforma e prima di quelli di ogni progetto."
+    },
+    "title": "Account",
+    "loadError": "Impossibile caricare l'account.",
+    "superadminView": "Vista superadmin",
+    "nav": {
+      "space": "Spazio",
+      "account": "Account",
+      "info": "Info",
+      "brief": "Brief e stile",
+      "brand": "Media e brand",
+      "costs": "Costi",
+      "reports": "Fatture e report",
+      "credits": "Crediti di servizio",
+      "profile": "Profilo",
+      "security": "Sicurezza",
+      "preferences": "Preferenze"
+    },
+    "info": {
+      "space": "Il tuo spazio",
+      "spaceHint": "Lo spazio dell'account: i progetti, i kiosk e lo stile comune vivono qui.",
+      "name": "Nome dello spazio",
+      "nameHint": "Come appare lo spazio nell'Account Hub.",
+      "address": "Indirizzo",
+      "addressHint": "Il soprannome e la pagina dello spazio arriveranno con gli indirizzi dei siti.",
+      "addressLater": "Non ancora disponibile",
+      "since": "Account creato il",
+      "superadmin": "Superadmin",
+      "superadminHint": "Ruoli, blocco, limiti e reset della password restano in Utenti.",
+      "state": "Stato",
+      "active": "Attivo",
+      "blocked": "Bloccato",
+      "manage": "Gestione account",
+      "manageHint": "Apre il pannello Utenti della console.",
+      "openUsers": "Apri Utenti"
+    },
+    "brief": {
+      "title": "La scheda del tuo account",
+      "lead": "Chi sei, il tuo settore e il tuo stile: valgono per tutti i tuoi progetti, che possono ridefinirli.",
+      "questionnaire": "Sono le stesse scelte del questionario iniziale: puoi modificarle qui o rifare il questionario.",
+      "openQuestionnaire": "Rifai il questionario",
+      "tagsHint": "Fino a cinque scelte per categoria."
+    },
+    "profile": {
+      "title": "Profilo",
+      "firstName": "Nome",
+      "lastName": "Cognome",
+      "email": "E-mail",
+      "emailHint": "Il cambio di e-mail arriverà con la verifica del nuovo indirizzo.",
+      "emailAdminHint": "L'indirizzo si modifica in Utenti.",
+      "verified": "Verificata",
+      "unverified": "Da verificare"
+    },
+    "security": {
+      "title": "Sicurezza",
+      "password": "Password",
+      "passwordHint": "Cambiarla chiude tutte le sessioni aperte.",
+      "changePassword": "Cambia password",
+      "sessions": "Sessioni",
+      "sessionsHint": "Esce da tutti i dispositivi, compreso questo.",
+      "sessionsAdminHint": "Chiude tutte le sessioni di questo account: dovrà accedere di nuovo.",
+      "revoke": "Esci da tutti i dispositivi",
+      "revokeConfirm": "Uscire da tutti i dispositivi? Dovrai accedere di nuovo anche qui.",
+      "revokeConfirmAdmin": "Chiudere tutte le sessioni di {{email}}?",
+      "revoked": "Sessioni chiuse.",
+      "revokeError": "Impossibile chiudere le sessioni."
+    },
+    "preferences": {
+      "title": "Preferenze",
+      "language": "Lingua",
+      "languageHint": "Salvata sull'account: vale su ogni dispositivo.",
+      "notSaved": "Applicata qui, ma non salvata sull'account: riprova."
     }
   }
 }

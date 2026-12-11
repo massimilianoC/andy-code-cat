@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { VersionBadge } from "@/components/VersionBadge";
 import { adminSearchEntries } from "@/components/admin-v2/adminSections";
 import { kioskHubHref, type KioskHubTarget } from "@/lib/kiosk/kioskHub";
+import type { AccountHubSection } from "@/lib/account/accountHub";
 import { AccountMenu } from "./AccountMenu";
 import { ArcadeMenu } from "./ArcadeMenu";
 import { AppSearch } from "./AppSearch";
@@ -24,8 +25,11 @@ export interface AppBarProps {
     onNewBlankProject: () => void;
     onCreateFromTemplate: (template: TopTemplate) => void;
     onShowAllTemplates: () => void;
-    onOpenBrand?: () => void;
-    onOpenUsage?: () => void;
+    /**
+     * The account menu's one entry: open the Account Hub (ACCOUNT_HUB_AND_PROJECT_TREE.md AH1). The
+     * dashboard opens it in place; elsewhere the menu goes to the dashboard's (`?account=`).
+     */
+    onOpenAccount?: (section?: AccountHubSection) => void;
     onLogout: () => void;
     /** Inside a project: every link of the bar goes through the leave guard (unsaved changes). */
     guardNavigation?: (go: () => void) => void;
@@ -100,8 +104,7 @@ export function AppBar(props: AppBarProps) {
                 <NotificationBell />
                 <AccountMenu
                     canAccessSuperadmin={props.canAccessSuperadmin}
-                    onOpenBrand={props.onOpenBrand}
-                    onOpenUsage={props.onOpenUsage}
+                    onOpenAccount={props.onOpenAccount}
                     onLogout={props.onLogout}
                     guardNavigation={guard}
                 />
