@@ -986,6 +986,10 @@
         "noChange": "Il contenuto è identico alla versione corrente: nessuna nuova versione creata.",
         "commitFailedLabel": "L'anteprima non è stata salvata",
         "commitFailed": "La generazione è riuscita ma la versione non è stata registrata, quindi l'anteprima resta quella precedente. La risposta è nella chat.",
+        "saveFailedLabel": "Non salvato",
+        "saveFailed": "Le modifiche non sono state salvate. Riprova; se continua a non funzionare ricarica la pagina (le modifiche restano nell'editor finché non esci).",
+        "noConversation": "Questo progetto non ha ancora una conversazione aperta, quindi non c'è una versione su cui salvare. Invia un primo messaggio o apri una versione dalla cronologia.",
+        "editNoReply": "La preview non ha consegnato le modifiche. Ricarica la preview e salva di nuovo.",
         "invalidJs": "Il modello ha prodotto JavaScript non valido, quindi la versione non è stata salvata e l'anteprima resta quella precedente. Chiedi in chat di correggere lo script.",
         "invalidJsLabel": "Artefatto danneggiato"
       },
