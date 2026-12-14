@@ -522,6 +522,21 @@ branch `feat/b3-account-hub` awaiting independent review; see the Account Hub en
   create-user form (`adminCreateUserSchema`) accepts 8 or more. To do: add the bundled common-passwords
   list (and decide whether to keep the character-class rules), apply the same check to the admin
   create-user form, keep `CURRENT_PASSWORD_POLICY_VERSION` coherent.
+- TODO (owner 2026-12-14, priority: reliability of the live sites): **atomic publish switch.**
+  **Today:** `PublishProject` renders the chosen snapshot and `LocalFileStorage.writePublishFiles`
+  rewrites the files one by one in place, in `<wwwRoot>/<publishId>/` and in the custom-slug
+  directory. While a publish, republish or rollback runs, a visitor can receive the new HTML with the old
+  CSS or JS (the content-hash asset names reduce this but do not prevent it). A failed write leaves
+  a half-written site. A file the new version no longer has (a removed page) stays online.
+  **To do:** render each publish into a new immutable directory keyed by render (for example
+  `<publishId>/.r/<snapshotId>-<contentHash>/`), then make it live with one atomic step: a symlink
+  swap (`rename` of a temporary link over the live one), or a pointer read by the server. Keep the
+  previous N renders so that a rollback is only the pointer moving back (instant, no re-render), then
+  remove the older ones. Also record the rollback as its own `publish_history` action
+  (`rollback`, with an optional reason), next to `publish` and `republish`. Check the nginx and
+  sites routing for symlinks (`disable_symlinks`, path bounds in `resolvePublishFile`) and the
+  `rerenderLive` / `rerenderAllLive` paths. Origin: a design comparison with a sibling voice
+  project, 2026-12-14.
 
 ## Future Candidate Backlog
 
