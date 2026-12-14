@@ -5,6 +5,29 @@
 > **Guiding principle:** RAG is an external service queried via API. Andy Code Cat does not host embeddings.
 > It acts as an orchestrator (document ingestion → RAG API) and as a secure proxy (widget → BaaS → RAG API).
 
+## 0. Direction (owner, 2026-12-14)
+
+- **No hurry.** This stays a postponed track (ROADMAP R5). It does not displace the current
+  priorities.
+- **First provider: Grrag**, the sibling RAG service (llmServer), through the `RagProviderAdapter`
+  of §5. Text chat over documents comes first. RAG is judged more interesting than voice for
+  generated sites.
+  - Grrag already offers an embeddable RAG chat (`embed-chat`: one project of documents, an
+    organisation key delegated server-side, an iframe or loader snippet). Andy either proxies
+    queries through BaaS (§2) or places Grrag's own widget, and keeps the key on the server in
+    both cases. Decide when the track starts, against Grrag's embed contract at that time.
+  - Candidate addition: at each publish, send the published site's text to the project's RAG
+    collection, so that the chatbot answers from the version that is live.
+- **Voice comes later**, from the sibling voice-agent service, segreteria-ai: phone through
+  Asterisk today, browser voice later through Asterisk WebRTC or Pipecat's WebRTC transport. That
+  service plans its own session API and widget for chat and voice, with Grrag as the knowledge
+  source. When it exists, it is a second adapter behind the same port, and Andy's core does not
+  change.
+- **Andy stays independent.** The chatbot is an optional module behind configuration, never
+  required by the core or by the open-source distribution. Widget injection follows the
+  single-pipeline prompt rules (no new prompt paths). Before a widget ships, check the published
+  sites' CSP for the provider's iframe or script.
+
 ---
 
 ## 1. Problem and Solution
