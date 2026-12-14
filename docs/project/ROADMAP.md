@@ -289,6 +289,9 @@ See [docs/specs/USER_SETTINGS_AND_API_KEYS_SPEC.md](../specs/USER_SETTINGS_AND_A
 **Notes**
 
 - This remains a valuable extension, but it should come **after** the services layer and publication governance are mature.
+- Direction (owner, 2026-12-14), no hurry: the first adapter is **Grrag** (RAG text chat). **Voice comes
+  later** from the segreteria-ai service, as a second adapter behind the same port. See
+  [RAG_CHATBOT_SPEC.md](../specs/RAG_CHATBOT_SPEC.md) §0.
 
 ---
 
